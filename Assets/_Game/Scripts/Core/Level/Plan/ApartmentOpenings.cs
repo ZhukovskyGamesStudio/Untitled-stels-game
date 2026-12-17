@@ -44,25 +44,6 @@ namespace Stealth.Level
             }
         }
 
-        /// <summary>The lift's doorway on every floor: in the middle of the shaft's wall onto the landing.</summary>
-        internal static void LiftDoorways(PlanContext c)
-        {
-            var plan = c.Plan;
-            if (!plan.HasLift) return;
-            var well = plan.LiftWell;
-            float z = well.yMin * HousePlan.Res, x0 = well.xMin * HousePlan.Res, x1 = well.xMax * HousePlan.Res;
-            for (int i = 0; i < plan.Walls.Count; i++)
-            {
-                var w = plan.Walls[i];
-                if (w.Exterior || w.Floor < c.Ground || (w.RoomA >= 0) == (w.RoomB >= 0)) continue; // (not in the basement)
-                int room = Mathf.Max(w.RoomA, w.RoomB);
-                if (plan.Rooms[room].Type != RoomType.Corridor) continue;
-                var mid = (w.A + w.B) / 2f;
-                if (Mathf.Abs(w.A.y - z) > 0.01f || Mathf.Abs(w.B.y - z) > 0.01f || mid.x < x0 || mid.x > x1) continue;
-                plan.Openings.Add(new PlanOpening { Wall = i, Kind = EdgeType.Lift, At = w.Length / 2f, Width = LevelMetrics.LiftDoorWidth });
-            }
-        }
-
         /// <summary>A bathroom's door is a narrow one (<see cref="LevelMetrics.NarrowDoorWidth"/>), as in a real flat.</summary>
         internal static bool NarrowDoor(HousePlan plan, (int, int) key) =>
             plan.Rooms[key.Item1].Type == RoomType.Bathroom || plan.Rooms[key.Item2].Type == RoomType.Bathroom;

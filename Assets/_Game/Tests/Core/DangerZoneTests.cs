@@ -82,6 +82,24 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheGreenRoomsAreBusyWithTheirStaff()
+        {
+            // a robot of the staff per so many m² of green floor (SecuritySettings.GreenPer1000): the living part looks worked in
+            var s = new SecuritySettings();
+            float area = 0f;
+            int staff = 0;
+            foreach (var l in TestHouses.Corpus(Houses))
+            {
+                foreach (var r in l.Rooms)
+                    if (l.ZoneOf(r.Id) == DangerZone.Green) area += r.Area;
+                foreach (var r in l.RobotSpawns)
+                    if (!RobotRoster.IsDevice(r.Kind) && RobotRoster.ZoneOf(r.Kind) == DangerZone.Green) staff++;
+            }
+            float per1000 = staff / (area / 1000f);
+            Assert.Greater(per1000, s.RobotsIn(DangerZone.Green, 1000f, 0, 1) * 0.6f, $"{staff} staff on {area:0} m² of green floor");
+        }
+
+        [Test]
         public void TrapsKeepOutOfGreenRooms()
         {
             int green = 0, other = 0;

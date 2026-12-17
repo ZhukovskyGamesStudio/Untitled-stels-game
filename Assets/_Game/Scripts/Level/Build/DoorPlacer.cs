@@ -64,23 +64,28 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// The lift's doors on this floor's landing (+Z out onto the landing, the room's side of the wall) and, on the ground
+        /// A lift's doors on this floor's landing (+Z out onto the landing, the room's side of the wall) and, on the ground
         /// floor, the cab in the well behind them (+Z towards the landings).
         /// </summary>
         internal void PlaceLiftDoor(Vector3 mid, Vector3 along, List<Vector3> inner)
         {
             var landing = inner.Count > 0 ? inner[0] : Quaternion.Euler(0f, -90f, 0f) * along;
+            var lifts = Layout.Lifts;
+            var behind = new Vector2(mid.x - landing.x, mid.z - landing.z);
+            int lift = 0;
+            while (lift < lifts.Count && !lifts[lift].Area.Contains(behind)) lift++;
+            if (lift == lifts.Count) return;
             if (Art.LiftDoor != null)
-                Place(Art.LiftDoor, $"LiftDoor{CurrentFloor}", mid, Quaternion.LookRotation(landing)).GetComponent<LiftDoor>()?.Configure(CurrentFloor);
+                Place(Art.LiftDoor, $"LiftDoor{lift}_{CurrentFloor}", mid, Quaternion.LookRotation(landing)).GetComponent<LiftDoor>()?.Configure(lift, CurrentFloor);
             if (CurrentFloor != Layout.Ground || Art.LiftCab == null) return; // (it stands on the street's floor: never in the basement)
             var cab = Art.LiftCab.GetComponent<LiftCab>();
             float half = cab != null ? cab.HalfSize.y : 1.05f;
             // the cab's front a few centimetres off the shaft's wall, its middle in the well across
-            var well = Layout.LiftWell;
+            var well = lifts[lift].Area;
             var at = new Vector3(well.center.x, 0f, well.center.y);
             var front = mid - landing * (LevelMetrics.WallThickness / 2f + 0.03f + half);
             at += Vector3.Project(front - at, landing);
-            Place(Art.LiftCab, "LiftCab", at, Quaternion.LookRotation(landing)).GetComponent<LiftCab>()?.Configure(Layout.Floors, Layout.Ground);
+            Place(Art.LiftCab, $"LiftCab{lift}", at, Quaternion.LookRotation(landing)).GetComponent<LiftCab>()?.Configure(lift, Layout.Floors, Layout.Ground);
         }
 
         /// <summary>The vault's doorway (<see cref="LevelLayout.VaultDoorway"/>) — wider, for the round bank door.</summary>

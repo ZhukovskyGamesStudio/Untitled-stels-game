@@ -137,7 +137,7 @@ namespace Stealth.Tests
         [Test]
         public void SecurityCountsAndRosterFollowTheSettings()
         {
-            var calm = new SecuritySettings { Robots = 0, RobotsPer1000 = 0f, RobotsPer1000PerHouse = 0f, Devices = 0, DevicesPer1000PerHouse = 0f, Cameras = 0, CamerasPer1000PerHouse = 0f, Lasers = 0, LasersPer1000PerHouse = 0f,
+            var calm = new SecuritySettings { Robots = 0, GreenPer1000 = 0f, GreenPer1000PerHouse = 0f, YellowPer1000 = 0f, YellowPer1000PerHouse = 0f, RedPer1000 = 0f, RedPer1000PerHouse = 0f, Devices = 0, DevicesPer1000PerHouse = 0f, Cameras = 0, CamerasPer1000PerHouse = 0f, Lasers = 0, LasersPer1000PerHouse = 0f,
                 SleepingGuards = 0, Wards = new WardSettings { Rooms = 0, RoomsPerHouse = 0, MaxRooms = 0 } };
             var l = TestHouses.Make(9, 1, null, calm);
             // only the traps of the vault or the hidden room (Wards, they are always guarded)

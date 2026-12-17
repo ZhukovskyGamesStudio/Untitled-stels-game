@@ -11,7 +11,7 @@ namespace Stealth.Tests
     /// pockets grey, atrium voids dark blue, walls black, railings blue, doors green, open passages light, vents orange,
     /// slots violet, stairs yellow, furniture as dots, robots red, the hatch white.
     /// PLANZONES=1 draws the danger zones alone: rooms coloured by zone (<see cref="ZoneColor"/>), corridors paler, walls
-    /// with their doorways as gaps, the stairs dark with white treads, the entry and exit hatches labelled IN and OUT, the
+    /// with their doorways as gaps, the stairs dark with white treads and an arrow on each floor (green up, red down), the entry and exit hatches labelled IN and OUT, the
     /// terminals labelled by kind (C cameras, H hacking, M map, D the storage room's doors) — no furniture, robots or vents.
     /// </summary>
     [Explicit("writes pictures: Tools/dev.sh plans"), Category("Report")]
@@ -197,6 +197,8 @@ namespace Stealth.Tests
             'A' => new[] { "###", "#.#", "###", "#.#", "#.#" },
             'L' => new[] { "#..", "#..", "#..", "#..", "###" },
             'X' => new[] { "#.#", "#.#", ".#.", "#.#", "#.#" },
+            '^' => new[] { ".#.", "###", "#.#", ".#.", ".#." },
+            'v' => new[] { ".#.", ".#.", "#.#", "###", ".#." },
             _ => new[] { "...", "...", "...", "...", "..." },
         };
 
@@ -299,6 +301,14 @@ namespace Stealth.Tests
                             if (alongX) Line(f, new Vector2(a.xMin + t, a.yMin + 0.15f), new Vector2(a.xMin + t, a.yMax - 0.15f), Color.white, 0.12f);
                             else Line(f, new Vector2(a.xMin + 0.15f, a.yMin + t), new Vector2(a.xMax - 0.15f, a.yMin + t), Color.white, 0.12f);
                     }
+                }
+                // which way each flight goes from this floor; two flights over one another share their place side by side
+                foreach (var s in l.Stairs)
+                {
+                    var c = StairHoles.StairArea(s, 0f).center;
+                    bool Shared(int other) => l.Stairs.Exists(o => o.Floor == other && StairHoles.StairArea(o, 0f).Contains(c));
+                    Label(new Vector3(c.x - (Shared(s.Floor - 1) ? 1f : 0f), LevelLayout.FloorY(s.Floor), c.y), "^", new Color(0.1f, 0.6f, 0.15f));
+                    Label(new Vector3(c.x + (Shared(s.Floor + 1) ? 1f : 0f), LevelLayout.FloorY(s.Floor + 1), c.y), "v", new Color(0.8f, 0.1f, 0.1f));
                 }
                 // the charging rooms (CHG) and the prison (JAIL) at their middles; an overload terminal (X) with a line to the room it burns
                 var charge = new Color(0.75f, 0.35f, 0.05f);

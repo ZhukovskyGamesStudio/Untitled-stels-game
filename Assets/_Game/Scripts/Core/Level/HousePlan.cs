@@ -158,6 +158,26 @@ namespace Stealth.Level
         public float Width;
         /// <summary>A vent up under the ceiling (<see cref="LevelMetrics.HighVentSill"/>): reached by the crates stacked under it on both sides.</summary>
         public bool High;
+        /// <summary>A hospital's street door: its main entrance, or the ambulances'.</summary>
+        public StreetDoor Street { get; init; }
+    }
+
+    /// <summary>What a door onto the street is for: a hospital's main entrance and its emergency entrance have a canopy of their own (<see cref="EntrancePorch"/>).</summary>
+    public enum StreetDoor { Plain, Main, Emergency }
+
+    /// <summary>
+    /// A lift: the well its cab rides in, cells, the same on every floor — the front of a sealed shaft (pocket cells) with its
+    /// doorway (<see cref="EdgeType.Lift"/>) onto the landing on each floor.
+    /// </summary>
+    public sealed class PlanLift
+    {
+        public RectInt Well { get; init; }
+        /// <summary>From the well onto the landing (a unit step of the raster).</summary>
+        public Vector2Int Out { get; init; }
+        /// <summary>A hospital's bed lift, not the visitors'.</summary>
+        public bool Beds { get; init; }
+        /// <summary>The well in the world (x, z).</summary>
+        public Rect Area => new(Well.xMin * HousePlan.Res, Well.yMin * HousePlan.Res, Well.width * HousePlan.Res, Well.height * HousePlan.Res);
     }
 
     /// <summary>
@@ -231,11 +251,10 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// The apartment block's lift (width 0: none): the well its cab rides in, cells, the same on every floor — the front
-        /// of a sealed shaft (pocket cells) with its doorway (<see cref="EdgeType.Lift"/>) onto the landing on each floor.
+        /// The lifts of the apartment block (one) and of the hospital (<see cref="LiftPlanner"/>), in the order their numbers go by
+        /// (<see cref="LiftRules.Key"/>); at most <see cref="LiftRules.Most"/>.
         /// </summary>
-        public RectInt LiftWell;
-        public bool HasLift => LiftWell.width > 0;
+        public readonly List<PlanLift> Lifts = new();
         /// <summary>The apartment block's balconies (floors above the ground).</summary>
         public readonly List<PlanBalcony> Balconies = new();
         /// <summary>The sloped ducts from a storey's void up to the next one's (<see cref="RiserPlanner"/>).</summary>

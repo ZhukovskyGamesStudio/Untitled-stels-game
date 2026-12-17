@@ -71,8 +71,12 @@ MonoBehaviour:
   Security:
     Enemies: 1
     Robots: 1
-    RobotsPer1000: 0
-    RobotsPer1000PerHouse: 0
+    GreenPer1000: 0
+    GreenPer1000PerHouse: 0
+    YellowPer1000: 0
+    YellowPer1000PerHouse: 0
+    RedPer1000: 0
+    RedPer1000PerHouse: 0
     Devices: 0
     DevicesPer1000: 0
     DevicesPer1000PerHouse: 0

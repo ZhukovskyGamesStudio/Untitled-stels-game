@@ -25,6 +25,7 @@ namespace Stealth.Level
         /// <summary>
         /// The building's floor area (per storey, m²) the program needs: the fullest floor's rooms with its lobby or stair
         /// halls, plus the corridors' share (<see cref="BuildingSettings.CorridorShare"/>: corridors are not rooms).
+        /// A hospital's further stair halls are not counted: they come out of its rooms, the building stays in its range of sizes.
         /// </summary>
         public static float FootprintArea(RoomProgram p, BuildingSettings b)
         {

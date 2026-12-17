@@ -44,7 +44,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// One floor's blocks and corridors (<paramref name="floor"/> −1: the ground floor, from the lobby; above it from the
-        /// stair hall it arrives in, the halls of that floor kept whole).
+        /// main stair hall it arrives in, the halls of that floor kept whole).
         /// </summary>
         static void PlanFloor(PlanContext c, BlockPlan bp, int floor, System.Random rng)
         {
@@ -70,13 +70,20 @@ namespace Stealth.Level
             {
                 Reserve(c.Lobby);
                 bp.LobbyBlock = 0;
-                foreach (var h in c.Halls) Reserve(h.hall);
+                // (a hospital: only the halls that stand here; the other plans were drawn with the upper floors' halls kept too)
+                foreach (var h in c.Halls) if (h.floor == 0 || !c.B.Hospital) Reserve(h.hall);
             }
             else
             {
-                // the halls of this floor: the one from below first (the corridors start there)
-                foreach (var h in c.Halls) if (h.floor + 1 == floor) { bp.LobbyBlock = bp.Reserved.Count; Reserve(h.hall); }
+                // the halls of this floor: the ones from below first (the corridors start at the main one)
+                foreach (var h in c.Halls) if (h.floor + 1 == floor) { if (bp.LobbyBlock < 0) bp.LobbyBlock = bp.Reserved.Count; Reserve(h.hall); }
                 foreach (var h in c.Halls) if (h.floor == floor) { if (bp.LobbyBlock < 0) bp.LobbyBlock = bp.Reserved.Count; Reserve(h.hall); }
+            }
+            // a hospital's lifts: the landing a block of its own on every floor, the shafts no floor at all
+            foreach (var core in c.LiftCores)
+            {
+                Reserve(core.Landing);
+                foreach (var p in core.Shafts.allPositionsWithin) bp.In[p.x / M, p.y / M] = false;
             }
             // the scheme's own parts first: a racetrack's core, the courts, the front of house, the halves of a mirrored plan
             int lo = 8, hi = bp.Station ? 16 : 15;
@@ -127,6 +134,9 @@ namespace Stealth.Level
                     net.Loops(3);
                     break;
                 default:
+                    // (a hospital's lifts: a corridor before every landing, whatever the floor's blocks are)
+                    foreach (var core in c.LiftCores) { var (from, to) = core.Before; net.Line(from, to, false); }
+                    if (c.LiftCores.Count > 0) net.Join();
                     net.Grow(c);
                     net.Loops(4);
                     break;

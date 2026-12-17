@@ -19,6 +19,12 @@ namespace Stealth.Level
             switch (ClinicRooms.PharmacyLayoutOf(Layout.Seed, room.Id))
             {
                 case PharmacyLayout.Stock:
+                    if (!RoomCounts.ContainsKey(PropKind.PharmacyTable)) // (the middle took none in a small room: at a wall, its drawers to the room)
+                    {
+                        s.Item(s.P(R(-0.4f, 0.4f), PropFootprints.BackOf(PropKind.PharmacyTable), ClinicRooms.PharmacyTableTop));
+                        s.Add(PropKind.PharmacyTable, s.P(0, PropFootprints.BackOf(PropKind.PharmacyTable)), s.Back);
+                        return PropFootprints.FootprintOf(PropKind.PharmacyTable).width + 0.1f;
+                    }
                     if (roll < 55) return s.Single(PropKind.PharmacySteelShelf, PropFootprints.FootprintOf(PropKind.PharmacySteelShelf).width + 0.02f);
                     if (roll < 66) return s.Single(PropKind.Boxes, 0.9f);
                     break;

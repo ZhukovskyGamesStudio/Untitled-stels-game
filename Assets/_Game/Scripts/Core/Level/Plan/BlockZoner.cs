@@ -33,12 +33,17 @@ namespace Stealth.Level
             var (onCorridor, nearCorridor) = OnCorridor(regions, borders);
             if (!bp.Station && !bp.Office && f == c.Floors - 1 && f > 0)
             {
-                Theatres(regions, owner, nx, nz, nearCorridor);
+                HospitalRooms.MakeTheatres(regions, owner, nx, nz, nearCorridor, c.B.HospitalOf.Theatres);
                 borders = RegionGrid.Borders(owner, nx, nz);
             }
             if (bp.Station) BlockRoomTypes.TypeStation(c, f, regions, rng);
             else if (bp.Office) BlockRoomTypes.TypeOffice(c, f, regions, rng);
-            else BlockRoomTypes.TypeHospital(c, f, regions, rng, onCorridor, nearCorridor);
+            else
+            {
+                BlockRoomTypes.TypeHospital(c, f, regions, rng, onCorridor, nearCorridor);
+                HospitalRooms.Cut(c, f, regions, owner, rng);
+                borders = RegionGrid.Borders(owner, nx, nz);
+            }
             BlockRoomTypes.KeepReachable(regions, borders);
             FitRects(regions);
             RoomTyper.AssignTypes(c, f, regions);
@@ -220,35 +225,6 @@ namespace Stealth.Level
                 if (regions[b].Type == RoomType.Corridor && regions[a].Type != RoomType.Corridor) { nearCorridor.Add(regions[a]); into?.Add(regions[a]); }
             }
             return (onCorridor, nearCorridor);
-        }
-
-        /// <summary>
-        /// A hospital's top floor: two theatres want two plain rooms 5.5 m across on a corridor — two rooms of a row join into
-        /// one where there are not enough.
-        /// </summary>
-        static void Theatres(List<PlanRegion> regions, int[,] owner, int nx, int nz, HashSet<PlanRegion> nearCorridor)
-        {
-            bool Theatre(PlanRegion r) => r.Cells.Count > 0 && r.Type != RoomType.Corridor && !r.Fixed && BlockRoomTypes.Square(r) && BlockRoomTypes.Thin(r) >= 11 && BlockRoomTypes.AreaOf(r) >= 26f && BlockRoomTypes.AreaOf(r) <= 80f && nearCorridor.Contains(r);
-            int have = 0;
-            foreach (var r in regions) if (Theatre(r)) have++;
-            var near = RegionGrid.Borders(owner, nx, nz);
-            foreach (var kv in near)
-            {
-                if (have >= 2) break;
-                var (i, j) = kv.Key;
-                var a = regions[i]; var b2 = regions[j];
-                if (a.Cells.Count == 0 || b2.Cells.Count == 0 || a.Fixed || b2.Fixed || a.Type == RoomType.Corridor || b2.Type == RoomType.Corridor) continue;
-                if (!nearCorridor.Contains(a) && !nearCorridor.Contains(b2) || Theatre(a) || Theatre(b2)) continue;
-                var ba = RegionGrid.BoundsOf(a.Cells); var bb = RegionGrid.BoundsOf(b2.Cells);
-                var u = new RectInt(Mathf.Min(ba.xMin, bb.xMin), Mathf.Min(ba.yMin, bb.yMin), 0, 0);
-                u.xMax = Mathf.Max(ba.xMax, bb.xMax); u.yMax = Mathf.Max(ba.yMax, bb.yMax);
-                float sum = BlockRoomTypes.AreaOf(a) + BlockRoomTypes.AreaOf(b2);
-                // together a plain rectangle, wide enough for the table and its machines
-                if (u.width * u.height != a.Cells.Count + b2.Cells.Count || Mathf.Min(u.width, u.height) < 11 || sum < 26f || sum > 80f) continue;
-                if (!nearCorridor.Contains(a)) { (i, j) = (j, i); (a, b2) = (b2, a); }
-                RegionGrid.Absorb(regions, owner, j, i);
-                if (Theatre(a)) have++;
-            }
         }
 
         /// <summary>

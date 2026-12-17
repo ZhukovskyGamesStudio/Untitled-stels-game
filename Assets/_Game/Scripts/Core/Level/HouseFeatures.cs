@@ -251,7 +251,7 @@ namespace Stealth.Level
                 if (i == l.StorageDoorway || (l.StorageRoom >= 0 && behind.Contains(l.StorageRoom))) continue; // so has the storage room
                 // no room two storeys high behind it: from a gallery above a player drops in past the door — and is shut in
                 bool atrium = false;
-                foreach (int r in behind) atrium |= plan.Rooms[r].Levels > 1;
+                foreach (int r in behind) atrium |= plan.Rooms[r].Levels > 1 || l.IsLiftLobby(r); // (nor a lift's landing: one rides up into it)
                 if (atrium) continue;
                 var d = l.Doorways[i];
                 // the key: a room on this side, not the lobby, far from the door; on a table if there is one

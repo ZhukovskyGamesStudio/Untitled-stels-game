@@ -141,8 +141,9 @@ namespace Stealth.Level
                 l.Terminals.Add((pick, kind));
                 if (kiosk) l.KioskTerminals.Add(pick);
             }
-            // a charging room's overload terminal: in its zones (the core), the desk or kiosk spot nearest the room — none
-            // there, that room has none; a stand always (one look for it, not the robots' console)
+            // a charging room's overload terminal: in its zones (the core), the desk or kiosk spot nearest the room but never
+            // in a charging room (it works from afar: its screen shows the room) — none there, that room has none; a stand
+            // always (one look for it, not the robots' console)
             var overZones = s.ZonesOf(TerminalKind.Overload);
             foreach (int room in l.ChargingRooms)
             {
@@ -155,7 +156,7 @@ namespace Stealth.Level
                     foreach (int d in from)
                     {
                         var p = l.Props[d].Position;
-                        if (!DangerZones.In(l, overZones, p)) continue;
+                        if (!DangerZones.In(l, overZones, p) || l.IsChargingRoom(l.Plan.RoomAt(p + Vector3.up * 0.3f)?.Id ?? -1)) continue;
                         float far = new Vector2(p.x - at.x, p.z - at.z).magnitude + Mathf.Abs(p.y - at.y) * 2f;
                         if (far < best) { best = far; pick = d; kiosk = stand; }
                     }

@@ -1,9 +1,10 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Stealth.Level
 {
     /// <summary>
-    /// The apartment block's lift cab (prefab Level/LiftCab, one per house that has a lift): its root stands in the well on
+    /// A lift's cab (prefab Level/LiftCab, one per lift of the house): its root stands in the well on
     /// the ground floor, +Z towards the landings; <see cref="Car"/> (floor, walls, ceiling, lamp, the floor buttons) rides
     /// up and down to where <see cref="LiftRules.CabFloor"/> has it from the replicated state — every peer the same.
     /// A player standing in it is carried with it (<see cref="CarryAt"/>, used by the owner's motor). Robots never ride:
@@ -19,8 +20,18 @@ namespace Stealth.Level
         [Tooltip("The cab's inside, half extents in its own frame (x across, z from the back to the doors).")]
         [SerializeField] internal Vector2 HalfSize = new(1.3f, 1.05f);
 
-        /// <summary>The cab of this house, or null (no lift).</summary>
-        public static LiftCab Current { get; private set; }
+        static readonly List<LiftCab> s_All = new();
+        public static readonly Registry<LiftCab> All = new(s_All);
+
+        /// <summary>The cab of one of this house's lifts, or null (no such lift).</summary>
+        public static LiftCab Of(int lift)
+        {
+            foreach (var cab in s_All) if (cab.Lift == lift) return cab;
+            return null;
+        }
+
+        /// <summary>Which of the house's lifts (<see cref="HousePlan.Lifts"/>).</summary>
+        public int Lift { get; private set; }
 
         static float FloorTime => Configs.Tuning.Level.Building.LiftFloorTime;
         static float DoorTime => Configs.Tuning.Level.Building.LiftDoorTime;
@@ -31,20 +42,21 @@ namespace Stealth.Level
         /// Sets it up for a house of <paramref name="floors"/> storeys: a button for each from <paramref name="lowest"/> (the
         /// street's floor: the lift does not go down into the apartment block's basement), bottom up.
         /// </summary>
-        public void Configure(int floors, int lowest = 0)
+        public void Configure(int lift, int floors, int lowest = 0)
         {
+            Lift = lift;
             Floors = Mathf.Max(1, floors);
             for (int i = 0; i < Buttons.Length; i++)
             {
                 if (Buttons[i] == null) continue;
                 int floor = lowest + i;
                 Buttons[i].gameObject.SetActive(floor < Floors);
-                if (floor < Floors) Buttons[i].Configure(floor);
+                if (floor < Floors) Buttons[i].Configure(LiftRules.Key(lift, floor));
             }
         }
 
         /// <summary>The cab's floor height above the ground floor now, metres.</summary>
-        public float CabHeight => LiftRules.CabFloor(World.State.Lift, World.State.Now, FloorTime, DoorTime) * LevelMetrics.FloorHeight;
+        public float CabHeight => LiftRules.CabFloor(World.State.LiftAt(Lift), World.State.Now, FloorTime, DoorTime) * LevelMetrics.FloorHeight;
 
         /// <summary>A point inside the cab (on its floor, under its ceiling).</summary>
         public bool Holds(Vector3 p)
@@ -57,13 +69,14 @@ namespace Stealth.Level
         /// <summary>How far the cab carries a rider standing at <paramref name="p"/> over the last <paramref name="dt"/> seconds (0: not in it).</summary>
         public static float CarryAt(Vector3 p, float dt)
         {
-            if (Current == null || !Current.Holds(p)) return 0f;
             double now = World.State.Now;
-            return LiftRules.Carry(World.State.Lift, now - dt, now, FloorTime, DoorTime);
+            foreach (var cab in s_All)
+                if (cab.Holds(p)) return LiftRules.Carry(World.State.LiftAt(cab.Lift), now - dt, now, FloorTime, DoorTime);
+            return 0f;
         }
 
-        void OnEnable() => Current = this;
-        void OnDisable() { if (Current == this) Current = null; }
+        void OnEnable() => s_All.Add(this);
+        void OnDisable() => s_All.Remove(this);
 
         void Update()
         {
@@ -74,7 +87,7 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            Current = default;
+            s_All.Clear();
         }
     }
 }

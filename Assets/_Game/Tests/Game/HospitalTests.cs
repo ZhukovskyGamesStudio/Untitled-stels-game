@@ -76,7 +76,7 @@ namespace Stealth.Tests
         [Test]
         public void TheHospitalHasItsDepartmentsOnCorridorsThatTurn()
         {
-            int stations = 0, wardFloors = 0, pairs = 0, houses = 0;
+            int stations = 0, wardFloors = 0, built = 0, wanted = 0;
             foreach (var l in Hospitals())
             {
                 string name = $"{l.Seed}/{l.LevelIndex}";
@@ -98,11 +98,12 @@ namespace Stealth.Tests
                 }
                 // a theatre's one door must not shut a room in: now and then only one fits
                 int theatres = l.Rooms.Count(r => r.Type == RoomType.Operating && r.Floor == l.Floors - 1);
-                Assert.That(theatres, Is.InRange(1, 2), $"{name}: theatres on the top floor");
-                houses++;
-                if (theatres == 2) pairs++;
+                Assert.That(theatres, Is.InRange(1, 4), $"{name}: theatres on the top floor");
+                int program = HospitalProfile.Of(l.Seed).Theatres;
+                wanted += program;
+                built += Mathf.Min(theatres, program);
             }
-            Assert.GreaterOrEqual(pairs, houses * 0.7f, $"two theatres on the top floor: {pairs} of {houses}");
+            Assert.GreaterOrEqual(built, wanted * 0.6f, $"the theatres the hospital's character asks for: {built} of {wanted}");
             Assert.GreaterOrEqual(stations, wardFloors * 0.7f, $"nurse stations on the ward floors: {stations} of {wardFloors}");
         }
 
@@ -276,7 +277,7 @@ namespace Stealth.Tests
             int houses = 0, archives = 0, ownPieces = 0, tables = 0;
             var layouts = new HashSet<ArchiveLayout>();
             var seen = new System.Text.StringBuilder();
-            foreach (var l in TestHouses.First(HouseKind.Hospital, 12, seed => 1 + seed % 4))
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 30, seed => 1 + seed % 4))
             {
                 houses++;
                 string name = $"{l.Seed}/{l.LevelIndex}";
@@ -613,7 +614,7 @@ namespace Stealth.Tests
         {
             int labs = 0, benched = 0, consulting = 0, withDesk = 0;
             var practices = new HashSet<Practice>();
-            foreach (var l in GeneralHospitals())
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 30, seed => 1 + seed % 4).Where(l => ClinicRooms.SpecialtyOf(l.Seed) == HospitalSpecialty.General))
             {
                 string name = $"{l.Seed}/{l.LevelIndex}";
                 List<PropKind> In(PlanRoom r) => l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r).Select(p => p.Kind).ToList();
@@ -759,6 +760,19 @@ namespace Stealth.Tests
                     }
             }
             Assert.Greater(pairs, 0, "rows back to back in the corpus");
+        }
+
+        [Test]
+        public void TwoHospitalsAreNotPaintedAlike()
+        {
+            var look = VisualStyles.LookOf(Hospitals()[0]).Dress(new StyleGeometry());
+            foreach (RoomType type in System.Enum.GetValues(typeof(RoomType)))
+                if (HospitalProfile.WearsFinish(type)) Assert.AreEqual(HospitalProfile.Finishes, look.RoomLooks.Count(r => r.Room == type), $"{type}: a look for every finish");
+            foreach (var type in new[] { RoomType.Infirmary, RoomType.Lobby })
+                Assert.AreEqual(HospitalProfile.Finishes + 2, look.RoomLooks.Count(r => r.Room == type), $"{type}: the finishes and the two clinics' own");
+            Assert.AreEqual(HospitalProfile.Finishes, Enumerable.Range(1, 60).Select(HospitalProfile.FinishOf).Distinct().Count(), "every finish comes by the seed");
+            foreach (var l in Hospitals())
+                Assert.AreEqual(1, l.Rooms.Where(r => r.Type == RoomType.Corridor).Select(r => DecorLooks.LookPick(r, l)).Distinct().Count(), $"{l.Seed}: one finish through the house");
         }
 
         [Test]

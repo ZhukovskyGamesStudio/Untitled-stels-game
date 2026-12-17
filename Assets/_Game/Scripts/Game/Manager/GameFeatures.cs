@@ -90,8 +90,8 @@ namespace Stealth.Game
                 case UseKind.HandDryer: RunDryerServer(player, index, thing.Point); break;
                 case UseKind.LightSwitch: if (thing is LightSwitch s) SwitchLightsServer(s.Room); break;
                 case UseKind.ExitButton: if (thing is ExitButton b) m_Game.Locks.EscapeStorageServer(player, b.Door); break;
-                case UseKind.LiftCall: m_Game.Lifts.LiftServer(player, index, false); break;
-                case UseKind.LiftFloor: m_Game.Lifts.LiftServer(player, index, true); break;
+                case UseKind.LiftCall: m_Game.Lifts.LiftServer(player, LiftRules.LiftOf(index), LiftRules.FloorOf(index), false); break;
+                case UseKind.LiftFloor: m_Game.Lifts.LiftServer(player, LiftRules.LiftOf(index), LiftRules.FloorOf(index), true); break;
                 case UseKind.SafeKey: m_Game.CodeSafes.SafeKeyServer(player, index); break;
                 case UseKind.Clothes: TakeClothesServer(player); break;
                 case UseKind.Stall: m_Game.CampSite.StallServer(player, index); break;

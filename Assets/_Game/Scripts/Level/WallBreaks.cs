@@ -49,7 +49,7 @@ namespace Stealth.Level
             foreach (var s in l.Stairs)
                 if ((s.Floor == w.Floor || s.Floor + 1 == w.Floor) && StairHoles.StairArea(s, 0.3f).Overlaps(area)) return false;
             if (LevelGeometry.StairBands(w, l.Stairs).Exists(b => at + width / 2f > b.from - 0.2f && at - width / 2f < b.to + 0.2f)) return false;
-            if (l.HasLift && l.LiftWell.Overlaps(area)) return false;
+            if (l.OverLiftWell(area)) return false;
             // nothing standing against the wall there on either side, nothing mounted on it
             float y = LevelLayout.FloorY(w.Floor);
             var mid = new Vector3(mid2.x, y, mid2.y);

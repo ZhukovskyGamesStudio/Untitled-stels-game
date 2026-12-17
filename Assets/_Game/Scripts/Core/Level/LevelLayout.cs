@@ -248,6 +248,8 @@ namespace Stealth.Level
         public bool Exterior { get; init; }
         /// <summary>A vent under the ceiling, climbed to by the crates under it (<see cref="PlanOpening.High"/>).</summary>
         public bool High { get; init; }
+        /// <summary>A hospital's main entrance or its ambulances' (<see cref="PlanOpening.Street"/>).</summary>
+        public StreetDoor Street { get; init; }
     }
 
     /// <summary>Pure data describing a generated building. Identical on every peer for the same seed.</summary>
@@ -557,13 +559,23 @@ namespace Stealth.Level
 
         public static int FloorOf(float y) => Mathf.Max(0, Mathf.FloorToInt((y + 0.75f) / LevelMetrics.FloorHeight));
 
-        /// <summary>The apartment block has a lift (<see cref="HousePlan.LiftWell"/>): its cab, a doorway on every landing.</summary>
-        public bool HasLift => Plan != null && Plan.HasLift;
+        /// <summary>The house's lifts (<see cref="HousePlan.Lifts"/>): each has its cab and a doorway on every landing.</summary>
+        public IReadOnlyList<PlanLift> Lifts => Plan != null ? Plan.Lifts : System.Array.Empty<PlanLift>();
 
-        /// <summary>The lift's well in the world (x, z), the same on every floor.</summary>
-        public Rect LiftWell => HasLift
-            ? new Rect(Plan.LiftWell.xMin * HousePlan.Res, Plan.LiftWell.yMin * HousePlan.Res, Plan.LiftWell.width * HousePlan.Res, Plan.LiftWell.height * HousePlan.Res)
-            : default;
+        /// <summary>The room is a hospital's lift lobby (<see cref="LiftPlanner"/>): its lifts are a way between the floors, so no lock shuts it and no hatch takes its floor.</summary>
+        public bool IsLiftLobby(int room)
+        {
+            if (room < 0 || Plan.Rooms[room].Type != RoomType.Hall) return false;
+            foreach (var d in Doorways) if (d.Kind == EdgeType.Lift && (d.RoomA == room || d.RoomB == room)) return true;
+            return false;
+        }
+
+        /// <summary>A lift's well lies under this rectangle (x, z; the same on every floor).</summary>
+        public bool OverLiftWell(Rect area)
+        {
+            foreach (var lift in Lifts) if (lift.Area.Overlaps(area)) return true;
+            return false;
+        }
 
         /// <summary>The room at <paramref name="p"/> (its floor from p.y), or null between rooms / outside.</summary>
         public PlanRoom RoomAt(Vector3 p) => Plan?.RoomAt(p);

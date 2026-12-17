@@ -51,6 +51,9 @@ namespace Stealth.Level
             m_GreenTraps = new System.Random(LevelRandom.Mix(l.Seed, Salt.GreenTraps, 0));
         }
 
+        /// <summary>The zones that get robots of their own, in the order their robots are placed (the green staff last: the storage workers come out of them).</summary>
+        static readonly DangerZone[] Zones = { DangerZone.Red, DangerZone.Yellow, DangerZone.Green };
+
         internal void Run(int storageWorkers)
         {
             var freshDevices = RobotRoster.Newcomers(m_S.Roster.Devices, m_Level);
@@ -66,8 +69,10 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// The robots: every floor gets at least one, then they spread (bigger rooms more likely); the house that introduces a
-        /// kind shows it; the storage workers, the dead parts' renegades, the guards on their docks, the prison.
+        /// The robots: each zone gets its own count by its floor area (<see cref="SecuritySettings.RobotsIn"/>: the green rooms'
+        /// staff, the yellow and red ones by the house's number and the team), a robot in a room of its zone (bigger and deeper
+        /// rooms more likely); the house that introduces a kind shows it; the storage workers, the dead parts' renegades, the
+        /// guards on their docks, the prison.
         /// </summary>
         void Robots(int storageWorkers)
         {
@@ -76,32 +81,46 @@ namespace Stealth.Level
             var rng = m_Rng;
             var open = m_Open;
             int level = m_Level;
-            int robots = s.RobotsFor(l.FloorArea, level, l.Players);
-            // the guards rest on their docks (at least SleepingGuards of them)
             var table = s.Roster.Robots;
             var freshRobots = RobotRoster.Newcomers(table, level);
             var bays = new HashSet<int>(); // the rooms the nurses took as their bays
-            // (a house that introduces more kinds than it has robots still shows each of them)
-            for (int i = 0; i < (robots > 0 ? Mathf.Max(robots, freshRobots.Count) : 0); i++)
+            // how many each zone wants, by its own floor (the open rooms: not the vault, the hidden room or the dead part)
+            var want = new int[Zones.Length];
+            for (int z = 0; z < Zones.Length; z++)
             {
-                // the house that introduces a kind shows it, in a room dangerous enough for it
-                bool fresh = i < freshRobots.Count && RobotRoster.HouseScale(freshRobots[i], l.Kind, s.Roster.ByHouse) > 0f;
-                var rooms = fresh ? open.FindAll(c => DangerZones.Rank(l.ZoneOf(c.Id)) >= DangerZones.Rank(RobotRoster.ZoneOf(freshRobots[i]))) : open;
+                float area = 0f;
+                foreach (var r in open) if (l.ZoneOf(r.Id) == Zones[z]) area += r.Area;
+                want[z] = s.RobotsIn(Zones[z], area, level, l.Players);
+            }
+            int robots = 0;
+            foreach (int n in want) robots += n;
+            // the house that introduces a kind shows it (in its zone's count; a house of more new kinds than robots still shows each)
+            var slots = new List<(DangerZone zone, bool fresh)>();
+            var freshKinds = new List<RobotKind>();
+            foreach (var k in robots > 0 ? freshRobots : new List<RobotKind>())
+            {
+                if (RobotRoster.HouseScale(k, l.Kind, s.Roster.ByHouse) <= 0f) continue;
+                var z = RobotRoster.ZoneOf(k);
+                slots.Add((z, true));
+                freshKinds.Add(k);
+                want[System.Array.IndexOf(Zones, z)]--;
+            }
+            for (int z = 0; z < Zones.Length; z++)
+                for (int n = 0; n < want[z]; n++) slots.Add((Zones[z], false));
+            for (int i = 0; i < slots.Count; i++)
+            {
+                var (own, fresh) = slots[i];
+                // a robot of a zone in a room of that zone; none: a more dangerous one; none: any open room
+                var rooms = fresh ? new List<PlanRoom>() : open.FindAll(c => l.ZoneOf(c.Id) == own);
+                if (rooms.Count == 0) rooms = open.FindAll(c => DangerZones.Rank(l.ZoneOf(c.Id)) >= DangerZones.Rank(own));
                 if (rooms.Count == 0) rooms = open;
-                // Every floor gets at least one robot, then they spread (bigger rooms more likely; nobody is shut in the vault).
-                PlanRoom room;
-                if (i < l.Floors)
-                {
-                    var onFloor = rooms.FindAll(c => c.Floor == i);
-                    room = onFloor.Count > 0 ? Weighted(onFloor, rng, l, s.DeepRoomWeight) : rooms[rng.Next(rooms.Count)];
-                }
-                else room = Weighted(rooms, rng, l, s.DeepRoomWeight);
+                var room = Weighted(rooms, rng, l, s.DeepRoomWeight);
                 var pos = PatrolPlan.SpotIn(l, room, rng, 1.2f);
                 if (room.Floor == 0 && Vector3.Distance(pos, l.HatchPosition) < MinDeviceDistanceToHatch) pos = room.Center;
                 // who works in a room is a matter of its zone: staff in the green ones, guards from the yellow, the worst in the red
                 var zone = l.ZoneOf(room.Id);
                 RobotKind Pick() => RobotRoster.PickRobot(table, level, rng, zone, l.Kind, s.Roster, s.Danger.OwnZoneWeight);
-                var kind = fresh ? freshRobots[i] : Pick();
+                var kind = fresh ? freshKinds[i] : Pick();
                 // workers haul loot to the storage room: no storage room, no workers
                 for (int k = 0; k < 6 && kind == RobotKind.Worker && l.StorageRoom < 0; k++) kind = Pick();
                 if (kind == RobotKind.Worker && l.StorageRoom < 0) kind = zone == DangerZone.Green ? RobotKind.Listener : RobotKind.Guard;
@@ -109,8 +128,7 @@ namespace Stealth.Level
                 // 2026-12-05); the new roll only in that case, so other houses keep their robots
                 if (kind == RobotKind.Spider && l.IsChargingRoom(room.Id))
                 {
-                    var others = rooms.FindAll(c => !l.IsChargingRoom(c.Id) && (i >= l.Floors || c.Floor == i)); // (every floor keeps its robot)
-                    if (others.Count == 0) others = rooms.FindAll(c => !l.IsChargingRoom(c.Id));
+                    var others = rooms.FindAll(c => !l.IsChargingRoom(c.Id));
                     if (others.Count == 0) others = open.FindAll(c => !l.IsChargingRoom(c.Id));
                     if (others.Count > 0)
                     {
@@ -130,7 +148,7 @@ namespace Stealth.Level
                 if (RobotRoster.KeepsBay(kind))
                 {
                     var pick = new System.Random(LevelRandom.Mix(l.Seed, Salt.NurseBays, i + 1));
-                    if (SecurityPlanner.BayFor(l, open, bays, pick, i < l.Floors ? room.Floor : -1) is PlanRoom bay) // (a floor's own robot stays on it)
+                    if (SecurityPlanner.BayFor(l, open, bays, pick, -1) is PlanRoom bay)
                     {
                         bays.Add(bay.Id);
                         room = bay;
@@ -140,7 +158,7 @@ namespace Stealth.Level
                 }
                 l.RobotSpawns.Add(new RobotSpawn { Kind = kind, Floor = room.Floor, Position = pos, Rotation = Quaternion.Euler(0, rng.Next(360), 0) });
             }
-            StorageWorkers(l, rng, s, open, storageWorkers, freshRobots.Count);
+            StorageWorkers(l, rng, s, open, storageWorkers, freshKinds.Count);
             if (robots > 0) DeadRenegades(l, s, m_Dead); // (a house without robots: none there either)
             DockGuards(l, s);
             Prison.Plan(l); // where the guards take whoever they knock out
@@ -278,7 +296,7 @@ namespace Stealth.Level
             OwnDoors(l);
         }
 
-        /// <summary>Some of the doors are locked (own stream: the rest of the house does not shift). Never next to the lobby.</summary>
+        /// <summary>Some of the doors are locked (own stream: the rest of the house does not shift). Never next to the lobby or of a lift's landing.</summary>
         void Locks()
         {
             var l = m_L;
@@ -287,7 +305,10 @@ namespace Stealth.Level
             for (int i = 0; i < l.AutoDoors.Count; i++)
             {
                 bool lobby = (l.AutoDoors[i].position - l.HatchPosition).magnitude < HatchPlacer.HatchClear;
-                if (locks.NextDouble() < m_B.LockedDoorChance && !lobby && i != l.BoothDoor) l.LockedDoors.Add(i);
+                if (locks.NextDouble() >= m_B.LockedDoorChance || lobby || i == l.BoothDoor) continue;
+                var at = DoorRules.DoorwayAt(l, l.AutoDoors[i].position);
+                if (l.IsLiftLobby(at.RoomA) || l.IsLiftLobby(at.RoomB)) continue;
+                l.LockedDoors.Add(i);
             }
         }
     }

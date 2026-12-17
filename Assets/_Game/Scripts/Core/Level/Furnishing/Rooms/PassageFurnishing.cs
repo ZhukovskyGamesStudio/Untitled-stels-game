@@ -19,6 +19,7 @@ namespace Stealth.Level
                 case RoomType.Lobby when Layout.PlanKind == HouseKind.Apartments: return EntranceHallWall(s, roll);
                 case RoomType.Corridor when Layout.PlanKind == HouseKind.Hospital: return WardCorridorWall(s, roll);
                 case RoomType.Corridor: return CorridorWall(s, roll);
+                case RoomType.Hall when LiftAt(room) is PlanLift lift: return LiftLobbyWall(s, lift, roll);
                 case RoomType.Hall: return HallWall(s, roll);
                 case RoomType.Lobby when Layout.PlanKind == HouseKind.Hospital: return AdmissionsWall(s, roll);
                 case RoomType.Lobby when Layout.PlanKind == HouseKind.Garage: return WaitingAreaWall(s, roll);
@@ -43,16 +44,45 @@ namespace Stealth.Level
                 case RoomType.Lobby when Layout.PlanKind == HouseKind.Hospital: AdmissionsIsland(s, roll); return;
                 case RoomType.Lobby when Layout.PlanKind == HouseKind.Garage: WaitingAreaIsland(s, roll); return;
                 case RoomType.Lobby: LobbyIsland(s, roll); return;
+                case RoomType.Hall when LiftAt(room) != null: return; // (the way to the lifts)
                 case RoomType.Hall: HallIsland(s, roll); return;
             }
         }
 
         float LandingWall(GroupSpot s, int roll)
         {
-            // the landing: a notice board, the fire hose cabinet (the lift is a real one now: ApartmentOpenings.LiftDoorways)
+            // the landing: a notice board, the fire hose cabinet (the lift is a real one now: LiftPlanner.Doorways)
             if (roll < 50) return s.Hung(PropKind.NoticeBoard, 1.25f);
             if (roll < 80) return s.Hung(PropKind.FireCabinet, 0.45f);
             return s.Single(PropKind.Plant, 0.75f);
+        }
+
+        /// <summary>The lift whose landing in a hospital this room is, or null (<see cref="LiftPlanner"/>).</summary>
+        PlanLift LiftAt(PlanRoom room)
+        {
+            foreach (var lift in Layout.Lifts)
+            {
+                var at = lift.Area.center + new Vector2(lift.Out.x * lift.Area.width, lift.Out.y * lift.Area.height);
+                if (Layout.Plan.SpaceAt(room.Floor, at) == room.Id) return lift;
+            }
+            return null;
+        }
+
+        float LiftLobbyWall(GroupSpot s, PlanLift lift, int roll)
+        {
+            // the bed lift's: what waits to go up to the theatres; the visitors': the board of the floors, a chair, a plant
+            if (lift.Beds)
+            {
+                if (roll < 40) return s.Along(PropKind.Gurney);
+                if (roll < 60) return s.Single(PropKind.LinenCart, 0.75f);
+                if (roll < 85) return s.Hung(PropKind.HandSanitizer, 0.3f);
+                return s.Hung(PropKind.FireCabinet, 0.45f);
+            }
+            if (roll < 30) return s.Single(PropKind.DirectoryBoard, 0.85f);
+            if (roll < 50) return s.Single(PropKind.Wheelchair, 0.75f);
+            if (roll < 70) return s.Single(PropKind.Plant, 0.75f);
+            if (roll < 90) return s.Hung(PropKind.HandSanitizer, 0.3f);
+            return s.Hung(PropKind.FireCabinet, 0.45f);
         }
 
         float WardCorridorWall(GroupSpot s, int roll)
@@ -159,16 +189,43 @@ namespace Stealth.Level
                     return s.Row(PropKind.WaitingSeats, 2, 2.5f);
                 case AnchorOption.Seats + 1:
                     return s.Single(PropKind.WaitingSeats, 2.5f);
+                case AnchorOption.AdmissionsDesk: return AdmissionsCounter(s, 2);
+                case AnchorOption.AdmissionsDesk + 1: return AdmissionsCounter(s, 1);
+                case AnchorOption.AdmissionsBoard: return s.Single(PropKind.DirectoryBoard, 0.85f);
+                case AnchorOption.AdmissionsChair: return s.Single(PropKind.Wheelchair, 0.75f);
                 case AnchorOption.Mailboxes:
                     { s.Add(PropKind.Mailboxes, s.P(0, PropFootprints.BackOf(PropKind.Mailboxes)), s.Face, solid: false); return 1.25f; } // on the wall
             }
             return 0f;
         }
 
+        /// <summary>The hospital's reception: one or two desks end to end out from a wall, the staff's chairs between them and the wall.</summary>
+        float AdmissionsCounter(GroupSpot s, int desks)
+        {
+            var d = PropFootprints.FootprintOf(PropKind.ReceptionDesk);
+            float v = WallGap + 1.05f - d.yMin;
+            for (int k = 0; k < desks; k++)
+            {
+                float u = (k - (desks - 1) / 2f) * d.width;
+                s.Add(PropKind.ReceptionDesk, s.P(u, v), s.Face);
+                s.Add(PropKind.Chair, s.P(u + R(-0.3f, 0.3f), WallGap + 0.5f), s.Face);
+                s.Item(s.P(u - 0.4f, v + 0.33f, 1.31f)); // (on the transaction ledge, as below)
+            }
+            return desks * d.width + 0.1f;
+        }
+
+        /// <summary>The lobby has its reception already (<see cref="AnchorOption.AdmissionsDesk"/>).</summary>
+        bool HasReception()
+        {
+            foreach (var p in Layout.Props)
+                if (p.Kind == PropKind.ReceptionDesk) return true;
+            return false;
+        }
+
         void AdmissionsIsland(GroupSpot s, double roll)
         {
-            // the admissions desk, rows of waiting seats back to back
-            if (roll < 0.45)
+            // the admissions desk (where no wall took it), rows of waiting seats back to back
+            if (roll < 0.45 && !HasReception())
             {
                 s.Add(PropKind.ReceptionDesk, s.P(0, 0), s.Face);
                 s.Add(PropKind.Chair, s.P(0, -0.85f), s.Face);

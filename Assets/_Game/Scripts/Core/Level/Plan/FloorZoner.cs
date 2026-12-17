@@ -69,6 +69,11 @@ namespace Stealth.Level
                 var h = c.Halls[i];
                 if (h.floor == f || h.floor + 1 == f) g.Claim(h.hall, new PlanRegion { Type = RoomType.Hall, Shape = RoomShape.Hall, Fixed = true, Hall = i });
             }
+            foreach (var core in c.LiftCores)
+            {
+                g.Claim(core.Landing, new PlanRegion { Type = RoomType.Hall, Shape = RoomShape.Hall, Fixed = true });
+                foreach (var p in core.Shafts.allPositionsWithin) g.Owner[p.x, p.y] = -2; // (sealed once the floor is zoned: LiftPlanner.Seal)
+            }
         }
 
         /// <summary>Corridor spines along the wings (some floors / wings are open plan).</summary>

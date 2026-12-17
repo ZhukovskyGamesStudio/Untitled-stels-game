@@ -176,6 +176,24 @@ namespace Stealth.Level
             return best == s ? 0 : best == e ? 1 : best == n ? 2 : 3;
         }
 
+        /// <summary>
+        /// The side of a house its street runs along: the one its main entrance opens to (a hospital's forecourt may lie
+        /// further from the street than from a neighbour), else the one nearest the lobby.
+        /// </summary>
+        public static int FrontOf(LevelLayout l)
+        {
+            foreach (var d in l.Doorways)
+            {
+                if (d.Street != StreetDoor.Main) continue;
+                var way = d.Rotation * Vector3.forward;
+                bool alongX = Mathf.Abs(way.x) > Mathf.Abs(way.z);
+                var at = new Vector2(d.Position.x, d.Position.z);
+                var lobby = new Vector2(l.Lobby.Center.x, l.Lobby.Center.z);
+                return alongX ? (at.x > lobby.x ? 1 : 3) : at.y > lobby.y ? 2 : 0;
+            }
+            return SideNearest(new Rect(0f, 0f, l.SizeX, l.SizeZ), new Vector2(l.Lobby.Center.x, l.Lobby.Center.z));
+        }
+
         /// <summary>The gap between two rectangles (0 when they touch or overlap).</summary>
         public static float Gap(Rect a, Rect b) =>
             new Vector2(Mathf.Max(0f, Mathf.Max(a.xMin - b.xMax, b.xMin - a.xMax)), Mathf.Max(0f, Mathf.Max(a.yMin - b.yMax, b.yMin - a.yMax))).magnitude;

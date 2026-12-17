@@ -895,8 +895,11 @@ namespace Stealth.Game
         /// <summary>The team's hack slots (every peer): one more while anyone carries an upgraded keyboard.</summary>
         public int MaxHacked => Crafting.CraftedHackSlots();
 
-        /// <summary>Where the lift goes and since when (server; replicated by the network twin).</summary>
-        public LiftState Lift { get; set; } = LiftState.ParkedAt(0);
+        readonly LiftState[] m_Lifts = { LiftState.ParkedAt(0), LiftState.ParkedAt(0), LiftState.ParkedAt(0) }; // (LiftRules.Most)
+
+        /// <summary>Where a lift goes and since when (server; replicated by the network twin).</summary>
+        public LiftState LiftAt(int lift) => m_Lifts[lift];
+        public void SetLift(int lift, LiftState state) => m_Lifts[lift] = state;
 
         /// <summary>Where the job stands, for the task list (every peer: from the replicated keys and the layout).</summary>
         public UI.ObjectiveState ObjectiveStage

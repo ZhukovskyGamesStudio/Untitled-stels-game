@@ -41,6 +41,8 @@ namespace Stealth.Level
         public Vector2 At { get; init; }
         public Vector2 Out { get; init; }
         public float Width { get; init; }
+        /// <summary>A hospital's main entrance or its ambulances': they have a canopy (<see cref="EntrancePorch"/>).</summary>
+        public StreetDoor Street { get; init; }
     }
 
     /// <summary>
@@ -81,7 +83,7 @@ namespace Stealth.Level
                 var probe = at + n * (HousePlan.Res / 2f);
                 int px = Mathf.FloorToInt(probe.x / HousePlan.Res), pz = Mathf.FloorToInt(probe.y / HousePlan.Res);
                 if (px >= 0 && pz >= 0 && px < plan.NX && pz < plan.NZ && site.Built[px, pz]) n = -n; // that side is the house
-                site.Doors.Add(new YardDoor { At = at, Out = n, Width = d.Width });
+                site.Doors.Add(new YardDoor { At = at, Out = n, Width = d.Width, Street = d.Street });
             }
             site.Keep.AddRange(l.ShaftHoles);
             return site;
@@ -89,7 +91,7 @@ namespace Stealth.Level
     }
 
     /// <summary>What a 0.5 m cell of the plot became.</summary>
-    public enum YardCell : byte { Out, House, Paving, Apron, Path, Park, Lawn }
+    public enum YardCell : byte { Out, House, Paving, Apron, Path, Park, Lawn, Drive }
 
     /// <summary>A car park of the yard: its cells, the plot's edge it opens onto, how many bays and whether an aisle runs in front of them.</summary>
     public struct YardCarPark
@@ -219,7 +221,7 @@ namespace Stealth.Level
                 for (int i = a.x; i <= b.x; i++)
                 {
                     var c = At(i, j);
-                    if (c is YardCell.Out or YardCell.House or YardCell.Apron or YardCell.Park) return false;
+                    if (c is YardCell.Out or YardCell.House or YardCell.Apron or YardCell.Park or YardCell.Drive) return false;
                     if (c == YardCell.Path && !onPaths) return false;
                 }
             return true;
@@ -287,12 +289,13 @@ namespace Stealth.Level
             System.Random Rng(int step) => new(LevelRandom.Mix(site.Seed, Salt.Yard, step));
             Aprons(y, site);
             Paths(y);
+            int lit = EntrancePorch.Build(y, site, into); // (a hospital's: nothing elsewhere)
             CarParks(y, into, settings, look, Rng(0));
             Lawns(y, settings, look, Rng(1));
             Ground(y, into);
             Edges(y, into, look, Rng(3));
             Plants(y, into, settings, look, Rng(2));
-            Furnish(y, site, into, settings, look, Rng(4));
+            Furnish(y, site, into, settings, look, Rng(4), lit);
             return y;
         }
 
@@ -311,9 +314,9 @@ namespace Stealth.Level
         static Bounds Solid(Rect r, float y0, float height) => new(new Vector3(r.center.x, y0 + height / 2f, r.center.y), new Vector3(r.width, height, r.height));
 
         /// <summary>The top of the ground at a spot: a lawn, a path's slabs, a car park's asphalt or the plain paving.</summary>
-        static float Top(Yard y, Vector2 p) => y.At(p) switch { YardCell.Lawn => LawnTop, YardCell.Path or YardCell.Apron => PathTop, YardCell.Park => ParkTop, _ => CityPlan.WalkTop };
+        static float Top(Yard y, Vector2 p) => y.At(p) switch { YardCell.Lawn => LawnTop, YardCell.Path or YardCell.Apron => PathTop, YardCell.Park or YardCell.Drive => ParkTop, _ => CityPlan.WalkTop };
 
-        static void Thing(Yard y, City c, Rect r, float y0, float height)
+        internal static void Thing(Yard y, City c, Rect r, float y0, float height)
         {
             y.Things.Add(r);
             c.Solids.Add(Solid(r, y0, height));
@@ -619,6 +622,8 @@ namespace Stealth.Level
         {
             foreach (var r in Rects(y, YardCell.Path, YardCell.Apron))
                 c.Boxes.Add(new CityBox(new Vector3(r.xMin, CityPlan.WalkTop, r.yMin), new Vector3(r.xMax, PathTop, r.yMax), CitySlot.Stone, CitySlot.Stone));
+            foreach (var r in Rects(y, YardCell.Drive))
+                c.Boxes.Add(new CityBox(new Vector3(r.xMin, CityPlan.WalkTop, r.yMin), new Vector3(r.xMax, ParkTop, r.yMax), CitySlot.Road, CitySlot.Road));
             foreach (var r in y.Lawns)
             {
                 var box = new CityBox(new Vector3(r.xMin, CityPlan.WalkTop, r.yMin), new Vector3(r.xMax, LawnTop, r.yMax), CitySlot.Concrete, CitySlot.Grass);
@@ -700,7 +705,10 @@ namespace Stealth.Level
                 {
                     var e0 = y.EdgeCell(alley, u, 0);
                     var e1 = y.EdgeCell(alley, u, 1);
-                    return y.At(e0.x, e0.y) == YardCell.Lawn && (fence || y.At(e1.x, e1.y) == YardCell.Lawn);
+                    if (y.At(e0.x, e0.y) != YardCell.Lawn || !fence && y.At(e1.x, e1.y) != YardCell.Lawn) return false;
+                    // (an apron's edge may lie inside a cell of lawn: no hedge over it)
+                    Rect r0 = y.CellRect(e0.x, e0.y), r1 = y.CellRect(e1.x, e1.y);
+                    return !y.Aprons.Exists(q => q.Overlaps(r0) || !fence && q.Overlaps(r1));
                 }
                 for (int u = 0; u < len;)
                 {
@@ -747,9 +755,8 @@ namespace Stealth.Level
         /// Lamps beside the paths (some lit: their pools keep off the walls, the light has no shadows), benches facing the
         /// paths with a bin beside some, a bin by some doors, a bike rack beside a door; a lamp at the back of a car park.
         /// </summary>
-        static void Furnish(Yard y, YardSite site, City c, YardSettings settings, YardLook look, System.Random rng)
+        static void Furnish(Yard y, YardSite site, City c, YardSettings settings, YardLook look, System.Random rng, int lit)
         {
-            int lit = 0;
             float pool = LampLight * Mathf.Tan(LampCone / 2f * Mathf.Deg2Rad);
             int clear = Mathf.CeilToInt((pool + 0.3f) / Res) + 1;
             bool Lamp(Vector2 p)

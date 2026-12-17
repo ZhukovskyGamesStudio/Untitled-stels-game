@@ -83,10 +83,26 @@ namespace Stealth.Level
             Finish,          // the building's bounds, windows, dimming
         };
 
+        /// <summary>So many of a hospital's first plans are held to <see cref="WaysUpOk"/>; the later ones only to being walkable.</summary>
+        internal const int WaysUpAttempts = 8;
+
+        /// <summary>
+        /// A hospital's every two storeys are joined by all its staircases and by a planned sloped duct (user, 2026-12-14/15;
+        /// <see cref="VentPlan"/> joins it up later), and by a lift whose every landing opens into the way through the floor. The slope
+        /// needs a plain room on the facade, and the second stair hall takes some of those: one plan in three lacks one.
+        /// </summary>
+        internal static bool WaysUpOk(HousePlan plan, List<Stair> stairs, BuildingSettings b)
+        {
+            for (int f = 0; f + 1 < plan.Floors; f++)
+                if (stairs.FindAll(s => s.Floor == f).Count < b.HospitalStairs || !plan.Risers.Exists(r => r.Floor == f)) return false;
+            return !b.HospitalLifts || plan.Lifts.Count > 0 && LiftPlanner.LandingsOpen(plan);
+        }
+
         static void DrawPlan(House h)
         {
             var building = h.Building;
             var (area, floors) = building.SizeOf(h.Kind, h.Seed);
+            if (building.Hospital) building.Profile = HospitalProfile.Of(h.Seed); // (its settings are this house's own copy: HouseKinds.Apply)
             if (building.Apartments) floors++; // its basement under the ground floor (HousePlan.Ground)
             // what the house is made of comes first: its rooms, their types and sizes (corridors not counted); the plan is
             // then laid out to hold them. A storage room (it brings the workers) is decided here, from the house's own stream.
@@ -122,7 +138,8 @@ namespace Stealth.Level
                 HouseRules.Of(l).AfterDoorways(l);
                 l.HatchPosition = HatchPlacer.EntryHatch(l);
                 long planMs = watch.ElapsedMilliseconds;
-                bool countOk = building.RoomCountOk(BuildingSettings.CountRooms(l)) && building.RoomAreasOk(l) && building.CorridorsOk(l) && building.TypesOk(l);
+                bool countOk = building.RoomCountOk(BuildingSettings.CountRooms(l)) && building.RoomAreasOk(l) && building.CorridorsOk(l) && building.TypesOk(l)
+                    && (attempt >= WaysUpAttempts || !building.Hospital || WaysUpOk(o.Plan, o.Stairs, building));
                 h.Checker = o.Unreached == 0 && countOk ? new Furnisher(l, new System.Random(0)) : null;
                 bool ok = h.Checker != null && h.Checker.Unreached().Count == 0;
                 Timing.Plan += planMs; Timing.Check += watch.ElapsedMilliseconds - planMs;
@@ -406,6 +423,7 @@ namespace Stealth.Level
                     Wall = op.Wall,
                     Exterior = w.Exterior,
                     High = op.High,
+                    Street = op.Street,
                 });
             }
         }

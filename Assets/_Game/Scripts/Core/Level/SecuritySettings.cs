@@ -11,9 +11,16 @@ namespace Stealth.Level
         [Tooltip("Guards at all: off = no robots, devices, cameras, lasers or terminals in the house (a quiet test level).")]
         public bool Enemies = true;
 
-        [Header("Counts: a base and so many per 1000 m² of floor, more with every house and with the team")]
+        [Header("Robots by zone: so many per 1000 m² of that zone's floor")]
+        [Tooltip("Robots on top of the zones' counts (they go to the yellow rooms).")]
         public int Robots = 0;
-        [SerializeField] internal float RobotsPer1000 = 0.8f, RobotsPer1000PerHouse = 0.15f;
+        [Tooltip("The green rooms' staff (workers, sweepers, wardens, repairmen…) per 1000 m² of green floor: the living part looks busy, " +
+                 "so the team hides from the start. Not by the team; the house's number adds GreenPer1000PerHouse.")]
+        [SerializeField] internal float GreenPer1000 = 5f, GreenPer1000PerHouse = 0f;
+        [Tooltip("Robots of the yellow rooms per 1000 m² of yellow floor, + so many more with every house; times ByPlayers for the team.")]
+        [SerializeField] internal float YellowPer1000 = 2f, YellowPer1000PerHouse = 0.4f;
+        [Tooltip("Robots of the red rooms per 1000 m² of red floor, + so many more with every house; times ByPlayers for the team.")]
+        [SerializeField] internal float RedPer1000 = 3f, RedPer1000PerHouse = 0.6f;
         [Tooltip("Robots keep to the rooms deep inside: the deepest room is (1 + this) times as likely as one by the lobby (RoomDepth).")]
         [SerializeField] internal float DeepRoomWeight = 2f;
         public int Devices = 0;
@@ -29,7 +36,17 @@ namespace Stealth.Level
         public int CountFor(int count, float per1000, float perHouse, float area, int house, int players) =>
             count + Mathf.RoundToInt(area / 1000f * (per1000 + perHouse * Mathf.Max(0, house)) * TeamShare.Of(ByPlayers, players));
 
-        public int RobotsFor(float area, int house, int players) => CountFor(Robots, RobotsPer1000, RobotsPer1000PerHouse, area, house, players);
+        /// <summary>
+        /// The robots a zone gets (pure): its share of its own floor area, more with every house; the yellow and red ones also by
+        /// the team (the green staff only make the house look lived in). The base <see cref="Robots"/> goes to the yellow zone.
+        /// </summary>
+        public int RobotsIn(DangerZone zone, float zoneArea, int house, int players) => zone switch
+        {
+            DangerZone.Green => CountFor(0, GreenPer1000, GreenPer1000PerHouse, zoneArea, house, 1),
+            DangerZone.Yellow => CountFor(Robots, YellowPer1000, YellowPer1000PerHouse, zoneArea, house, players),
+            DangerZone.Red => CountFor(0, RedPer1000, RedPer1000PerHouse, zoneArea, house, players),
+            _ => 0,
+        };
         public int DevicesFor(float area, int house, int players) => CountFor(Devices, DevicesPer1000, DevicesPer1000PerHouse, area, house, players);
         public int CamerasFor(float area, int house, int players) => CountFor(Cameras, CamerasPer1000, CamerasPer1000PerHouse, area, house, players);
         public int LasersFor(float area, int house, int players) => CountFor(Lasers, LasersPer1000, LasersPer1000PerHouse, area, house, players);

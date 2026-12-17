@@ -32,10 +32,49 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void AHospitalHasASecondWayUpFarFromTheFirst()
+        {
+            int pairs = 0, two = 0, open = 0;
+            var apart = new BuildingSettings().HospitalStairsApart;
+            int slopes = 0;
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 12, seed => 1 + seed % 4))
+            {
+                if (l.PlanAttempt < LevelGenerator.WaysUpAttempts) Assert.IsTrue(LevelGenerator.WaysUpOk(l.Plan, l.Stairs, new BuildingSettings()), $"{l.Seed}/{l.LevelIndex}: a plan without all its ways up was kept");
+                for (int f = 0; f + 1 < l.Floors; f++)
+                {
+                    pairs++;
+                    if (Enumerable.Range(0, l.Plan.Risers.Count).Any(i => l.Plan.Risers[i].Floor == f && VentPlan.Open(l, i))) slopes++;
+                    var up = l.Stairs.Where(s => s.Floor == f).ToList();
+                    Assert.GreaterOrEqual(up.Count, 1, $"{l.Seed}/{l.LevelIndex}: no stairs up from floor {f}");
+                    if (up.Count < 2) continue;
+                    two++;
+                    var halls = up.Select(s => l.Plan.Rooms[s.Room].Bounds.center).ToList();
+                    Assert.GreaterOrEqual((halls[0] - halls[1]).magnitude + 0.1f, apart * new Vector2(l.Plan.SizeX, l.Plan.SizeZ).magnitude, $"{l.Seed}/{l.LevelIndex}: both stairs of floor {f} in one place");
+                    // a robot posted in one hall does not shut the floor: the other is reached from the lobby without it
+                    for (int k = 0; k < 2; k++)
+                    {
+                        var reach = new RoomGraph(l.Plan, l.Stairs, Passage.Players).Reach(l.LobbyRoom, -1, new HashSet<int> { up[k].Room });
+                        if (reach.Contains(up[1 - k].RoomAbove)) open++;
+                    }
+                }
+            }
+            TestContext.WriteLine($"{pairs} floor pairs, {slopes} with an open slope, {two} with two stairs, {open} of {2 * two} ways round a shut hall");
+            Assert.GreaterOrEqual(slopes, pairs * 0.85f, $"the stair halls leave room for the sloped ducts: {slopes} of {pairs}");
+            Assert.GreaterOrEqual(two, pairs * 0.9f, $"floors with two ways up: {two} of {pairs}");
+            Assert.GreaterOrEqual(open, 2 * two * 0.85f, $"one hall shut, the other still leads up: {open} of {2 * two}");
+        }
+
+        [Test]
         public void AClusterOpensOnlyThroughItsHall()
         {
+            Clusters("hospitals", TestHouses.First(HouseKind.Hospital, 30, seed => 1 + seed % 4));
+            Clusters("stations", TestHouses.First(HouseKind.Abandoned, 4, seed => 3 + seed % 3));
+        }
+
+        static void Clusters(string kind, List<LevelLayout> houses)
+        {
             int clusters = 0, whole = 0, groups = 0;
-            foreach (var l in Houses())
+            foreach (var l in houses)
             {
                 var plan = l.Plan;
                 clusters += plan.Rooms.Where(r => r.ClusterDoor).Select(r => (r.Floor, r.Cluster)).Distinct().Count();
@@ -68,9 +107,9 @@ namespace Stealth.Tests
                     groups++;
                 }
             }
-            Assert.Greater(clusters, 10, "clusters in the houses");
+            Assert.Greater(clusters, 0, $"clusters in the {kind}");
             // (tidying the rooms may leave one cut off from its hall now and then: it gets a door of its own)
-            Assert.GreaterOrEqual(whole, groups * 0.8f, $"clusters whose rooms all open off their hall: {whole} of {groups}");
+            Assert.GreaterOrEqual(whole, groups * 0.8f, $"{kind}: clusters whose rooms all open off their hall: {whole} of {groups}");
         }
 
         [Test]

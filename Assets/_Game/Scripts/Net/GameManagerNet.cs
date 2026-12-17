@@ -37,6 +37,28 @@ namespace Stealth.Net
         public Stealth.Level.LiftState State => new() { From = From, To = To, Start = Start };
     }
 
+    /// <summary>The states of all the house's lifts (<see cref="Stealth.Level.LiftRules.Most"/> of them).</summary>
+    public struct NetLifts : INetworkSerializeByMemcpy, IEquatable<NetLifts>
+    {
+        NetLift m_A, m_B, m_C;
+        public bool Equals(NetLifts o) => m_A.Equals(o.m_A) && m_B.Equals(o.m_B) && m_C.Equals(o.m_C);
+        public static NetLifts Parked
+        {
+            get
+            {
+                var at = NetLift.Of(Stealth.Level.LiftState.ParkedAt(0));
+                return new NetLifts { m_A = at, m_B = at, m_C = at };
+            }
+        }
+        public static NetLifts Of(GameManager g) => new() { m_A = NetLift.Of(g.LiftAt(0)), m_B = NetLift.Of(g.LiftAt(1)), m_C = NetLift.Of(g.LiftAt(2)) };
+        public readonly void Apply(GameManager g)
+        {
+            g.SetLift(0, m_A.State);
+            g.SetLift(1, m_B.State);
+            g.SetLift(2, m_C.State);
+        }
+    }
+
     /// <summary>
     /// Network twin of <see cref="GameManager"/>: replicates the current house (seed → every peer builds the level)
     /// and the run state (quota, deposits, phase, alarm), carries "next house" / "new run" requests to the server
@@ -87,7 +109,7 @@ namespace Stealth.Net
         readonly NetworkVariable<byte> m_TeleportCharge = new();
         readonly NetworkVariable<sbyte> m_Cassette = new(-1);
         readonly NetworkVariable<sbyte> m_DriveBranch = new(-1);
-        readonly NetworkVariable<NetLift> m_Lift = new(NetLift.Of(Stealth.Level.LiftState.ParkedAt(0)));
+        readonly NetworkVariable<NetLifts> m_Lifts = new(NetLifts.Parked);
         int m_PushedCargo = -1;
         /// <summary>What the team has seen of the house: [0] = the house seed, then the bits of <see cref="Stealth.Level.ExplorationMap"/>.</summary>
         NetworkList<ulong> m_Explored;
@@ -165,8 +187,8 @@ namespace Stealth.Net
             m_Game.DriveUntil = m_DriveUntil.Value;
             m_ArriveAt.OnValueChanged += (_, v) => m_Game.ArriveAt = v;
             m_Game.ArriveAt = m_ArriveAt.Value;
-            m_Lift.OnValueChanged += (_, v) => m_Game.Lift = v.State;
-            m_Game.Lift = m_Lift.Value.State;
+            m_Lifts.OnValueChanged += (_, v) => v.Apply(m_Game);
+            m_Lifts.Value.Apply(m_Game);
             m_StunnedUntil.OnValueChanged += (_, v) => m_Game.Features.ApplyStun(v);
             m_HouseClock.OnValueChanged += (_, v) => m_Game.ApplyHouseClock(v);
             m_Game.ApplyHouseClock(m_HouseClock.Value);
@@ -227,7 +249,7 @@ namespace Stealth.Net
             NetSync.Set(m_DriveUntil, m_Game.DriveUntil);
             NetSync.Set(m_ArriveAt, m_Game.ArriveAt);
             NetSync.Set(m_StunnedUntil, m_Game.StunnedUntil);
-            NetSync.Set(m_Lift, NetLift.Of(m_Game.Lift));
+            NetSync.Set(m_Lifts, NetLifts.Of(m_Game));
             NetSync.Set(m_HouseClock, m_Game.HouseClockAt);
             NetSync.Set(m_AlarmAt, m_Game.AlarmAt);
             NetSync.Set(m_AlarmBy, m_Game.AlarmBy);

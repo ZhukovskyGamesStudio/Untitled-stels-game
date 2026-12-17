@@ -118,9 +118,14 @@ namespace Stealth.Level
             {
                 LobbyPlanner.ReserveLobby(c);
                 LobbyPlanner.ReserveHalls(c);
+                LiftPlanner.Reserve(c);
                 if (c.Blocks != null) BlockPlanner.PlanBlocks(c);
             }
-            for (int f = 0; f < c.Floors; f++) FloorZoner.ZoneFloor(c, f);
+            for (int f = 0; f < c.Floors; f++)
+            {
+                FloorZoner.ZoneFloor(c, f);
+                LiftPlanner.Seal(c, f);
+            }
             RiserPlanner.Reserve(c); // (the sloped ducts between storeys: their sealed strips before the walls)
             o.Scheme = c.Linked != null ? "linked" : c.Garage != null ? "garage" : c.Apartments != null ? "apartments"
                 : c.Blocks != null ? c.Blocks.Scheme.ToString().ToLowerInvariant() : "wings";

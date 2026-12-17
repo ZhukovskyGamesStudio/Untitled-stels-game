@@ -39,7 +39,7 @@ namespace Stealth.Dev
                 Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
                 yield return new WaitForSeconds(1f);
                 l = ActiveLevel.Layout;
-                Log($"basement: {kind}: objective {l.Objective}, ground {l.Ground}, floors {l.Floors}, lift {l.HasLift}, sealed room {l.SealedRoom}, entry {l.EntryRoom} f{l.Plan.Rooms[l.EntryRoom].Floor}, exit {l.ExitRoom} f{l.Plan.Rooms[l.ExitRoom].Floor}");
+                Log($"basement: {kind}: objective {l.Objective}, ground {l.Ground}, floors {l.Floors}, lifts {l.Lifts.Count}, sealed room {l.SealedRoom}, entry {l.EntryRoom} f{l.Plan.Rooms[l.EntryRoom].Floor}, exit {l.ExitRoom} f{l.Plan.Rooms[l.ExitRoom].Floor}");
                 if (kind == HouseKind.Apartments) { yield return Apartments(l); yield return Theorist(l); }
                 if (l.Objective == ObjectiveKind.Conspiracy) { yield return Sealed(l); break; }
             }
@@ -122,9 +122,9 @@ namespace Stealth.Dev
             LookFrom(new Vector3(corridor.Bounds.xMin + 0.8f, 0f, c.z), new Vector3(corridor.Bounds.xMax, 1.2f, c.z));
             yield return Settle();
             yield return Shot("basement_corridor");
-            if (l.HasLift)
+            if (l.Lifts.Count > 0)
             {
-                var w = l.LiftWell;
+                var w = l.Lifts[0].Area;
                 var at = new Vector3(w.center.x, 0f, w.yMin - 1.4f);
                 LookFrom(at, new Vector3(w.center.x, 1.2f, w.yMin));
                 yield return Settle();

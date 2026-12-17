@@ -21,8 +21,7 @@ namespace Stealth.Level
             var mats = Art.CityMaterials;
             if (Art.CityPiece == null || mats == null || mats.Length == 0) yield break;
             var house = new Rect(0f, 0f, w, h);
-            var lobby = Layout.Lobby.Center;
-            int front = CityPlan.SideNearest(house, new Vector2(lobby.x, lobby.z));
+            int front = CityPlan.FrontOf(Layout);
             var city = CityPlan.Make(house, front, Layout.Floors, Layout.Seed);
             // the street's height: a floor up over the apartment block's basement (the city's pieces are made at 0 and lifted)
             var lift = Vector3.up * Layout.GroundY;

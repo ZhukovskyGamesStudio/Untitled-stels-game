@@ -155,7 +155,7 @@ namespace Stealth.Level
             var hole = new Rect(centre.x - Basement.ShaftHalf - 0.5f, centre.y - Basement.ShaftHalf - 0.5f, 2 * Basement.ShaftHalf + 1f, 2 * Basement.ShaftHalf + 1f);
             foreach (var s in l.Stairs)
                 if ((s.Floor == floor || s.Floor + 1 == floor) && StairHoles.StairArea(s, 0.3f).Overlaps(hole)) return true;
-            return l.HasLift && l.LiftWell.Overlaps(hole);
+            return l.OverLiftWell(hole);
         }
 
         /// <summary>

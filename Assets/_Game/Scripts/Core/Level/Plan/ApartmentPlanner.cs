@@ -94,7 +94,7 @@ namespace Stealth.Level
             // the flights from the back wall towards the landing (Stacked: one above the other), against the end wall
             var corner = new Vector2Int(a.SideLeft ? 1 : -1, 1);
             for (int f = 0; f < c.Floors - 1; f++) c.Halls.Add((f, a.Stairwell, corner));
-            if (a.Lift.width > 0) c.Plan.LiftWell = new RectInt(a.Lift.xMin, a.Lift.yMin, a.Lift.width, LiftWellCells);
+            if (a.Lift.width > 0) c.Plan.Lifts.Add(new PlanLift { Well = new RectInt(a.Lift.xMin, a.Lift.yMin, a.Lift.width, LiftWellCells), Out = Vector2Int.down });
         }
 
         /// <summary>

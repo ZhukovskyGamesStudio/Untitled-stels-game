@@ -26,7 +26,7 @@ namespace Stealth.Level
             foreach (var r in l.Rooms)
             {
                 if (r.Floor != 0 || r.Id == l.LobbyRoom || r.Id == l.HiddenRoom || (RoomTraits.FloorTaken(r.Type) && !Below(l, r)) || r.Area < 10f) continue; // (the booth: its car; the theatres, imaging and the station: their equipment)
-                if (l.NearStair(0, r.Center, 1.4f)) continue;
+                if (l.NearStair(0, r.Center, 1.4f) || l.IsLiftLobby(r.Id)) continue;
                 if (!TryHatchCorner(l, r, null, out _, spot)) continue; // no place by its walls (all doorways and open sides)
                 float d = (r.Center - l.HatchPosition).magnitude;
                 if (!VentPlan.CanReach(l, r, reach)) continue;

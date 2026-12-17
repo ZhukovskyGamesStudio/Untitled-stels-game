@@ -216,6 +216,7 @@ namespace Stealth.Level
                     if (k == CellKind.Room && plan.Rooms[plan.IdAt(f, x, z)].Levels != 1) return false;
                     if (f + 1 < c.Floors && plan.KindAt(f + 1, x, z) is not (CellKind.Room or CellKind.Pocket)) return false;
                     var p = new Vector2Int(x, z);
+                    foreach (var core in c.LiftCores) if (Grown(core.Shafts, M).Contains(p)) return false;
                     foreach (var (floor, hall, _) in c.Halls)
                         if ((floor == f || floor + 1 == f || floor == f + 1) && Grown(hall, 2 * M).Contains(p)) return false;
                 }

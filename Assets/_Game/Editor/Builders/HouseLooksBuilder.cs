@@ -52,6 +52,25 @@ namespace Stealth.EditorTools
 
         static RoomFloor Under(RoomType room, string material, float tile) => new() { Room = room, Material = StyleKitBuilder.K(material), Tile = tile };
 
+        /// <summary>
+        /// A hospital's finishes after the first (mint paint over the blue guard band), one a house (<see cref="HospitalProfile.FinishOf"/>):
+        /// warm cream over a brown band and beige vinyl; white over sage and warm terrazzo; white over slate blue and blue vinyl;
+        /// an old building's white over green tiles and grey floor tiles. The wards and the staff rooms the same, softer.
+        /// </summary>
+        static void ClinicFinishes(RoomType t, List<RoomLook> looks, List<RoomFloor> floors)
+        {
+            void Add(string wall, string lower, float height, float lowerTile, string floor, float tile)
+            {
+                looks.Add(Room(t, wall, 2.5f, lower, height, "Clinic_Ceiling", 1.2f, lowerTile));
+                floors.Add(Under(t, floor, tile));
+            }
+            bool way = t is RoomType.Corridor or RoomType.Lobby or RoomType.NurseStation;
+            Add("Clinic_WardWall", "Paint_Band", 1f, 1f, "Fin_VinylBeige", 1.5f);
+            if (way) Add("Paint_White", "Paint_Sage", 1.2f, 2.5f, "Fin_TerrazzoWarm", 2f); else Add("Paint_Sage", "Clinic_Guard", 1f, 2f, "Fin_Vinyl", 1.5f);
+            if (way) Add("Paint_White", "Paint_Slate", 1.2f, 2.5f, "Fin_VinylBlue", 1.5f); else Add("Paint_White", "Clinic_Guard", 1f, 2f, "Fin_VinylBlue", 1.5f);
+            if (way) Add("Paint_White", "Fin_TileGreen", 1.4f, 0.6f, "Fin_FloorTileGrey", 1.2f); else Add("Clinic_Wall", "Fin_TileWhite", 1.2f, 0.6f, "Fin_FloorTileBeige", 1.2f);
+        }
+
         /// <summary>Plain trim: door casings and skirting, no cornices, panels, rails or light slits.</summary>
         static void PlainTrim(HouseLook h, bool pipes, CeilingKind ceiling)
         {
@@ -147,7 +166,7 @@ namespace Stealth.EditorTools
                     {
                         if (t is RoomType.Utility or RoomType.Hall) continue;
                         // wet rooms tiled to head height (white over porcelain, blue over mosaic), the staff kitchen's splash
-                        // band, wards in their warm paint or a sage one over vinyl (each room one of them, by the seed)
+                        // band; the corridors, wards and staff rooms in the house's finish (HospitalProfile.FinishOf)
                         if (t is RoomType.Restroom or RoomType.LockerRoom or RoomType.Bathroom or RoomType.DirtyUtility)
                         {
                             looks.Add(Room(t, "Clinic_Wall", 2f, "Fin_TileWhite", 1.8f, "Clinic_Ceiling", 1.2f, 0.6f));
@@ -216,11 +235,7 @@ namespace Stealth.EditorTools
                         looks.Add(theatre ? Room(t, "Theatre_Wall", 2f, null, 0f, "Clinic_Ceiling")
                             : Room(t, t == RoomType.Ward ? "Clinic_WardWall" : "Clinic_Wall", 2f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));
                         floors.Add(Under(t, theatre ? "Theatre_Floor" : "Clinic_Floor", 2f));
-                        if (t == RoomType.Ward)
-                        {
-                            looks.Add(Room(t, "Paint_Sage", 2.5f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));
-                            floors.Add(Under(t, "Fin_VinylBeige", 1.5f));
-                        }
+                        if (HospitalProfile.WearsFinish(t)) ClinicFinishes(t, looks, floors);
                         // a dental clinic's (ClinicRooms.SpecialtyOf, second: DecorLooks.LookPick): the surgeries in white
                         // paint over mint subway tile to 1.2 m and grey vinyl; the practice's reception oak-panelled under white
                         // paint over a wood-look floor
@@ -246,6 +261,7 @@ namespace Stealth.EditorTools
                             looks.Add(Room(t, "Paint_White", 2.5f, null, 0f, "Clinic_Ceiling", 1.2f));
                             floors.Add(Under(t, "Real_Herringbone", 2f));
                         }
+                        if (t is RoomType.Infirmary or RoomType.Lobby) ClinicFinishes(t, looks, floors); // (a general hospital's, after the clinics' own)
                         // the clinics' imaging (second the dental clinic's, third the eye clinic's: DecorLooks.LookPick): the X-ray
                         // room in white paint over the guard band and grey vinyl; the eye diagnostics dim, in slate over blue vinyl
                         if (t == RoomType.Imaging)

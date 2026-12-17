@@ -292,6 +292,14 @@ waits for a corridor (its open wall) and prefers rooms 5 m deep (the counter and
 up to 60 m² (four beds). Hospital, 40 houses: same type one floor below 58 % → 27 %, rooms 128 → 116, robot loops 0.28 → 0.22
 per 10 rooms, dead ends 50 % → 57 %; station 50 % → 31 %.
 
+**A hospital's second stairs (2026-12-15):** with one staircase between two floors a single robot beside it shut the floor. Every
+two floors of a hospital are joined by `BuildingSettings.HospitalStairs` (2) of them (`LobbyPlanner.ExtraHalls`), the further one
+as far from the main core as the mass allows and at least `HospitalStairsApart` (a third of the building's diagonal, as fire
+codes ask of sprinklered buildings) off; its hall is small, 6–7 m a side. The
+corridors still grow from the main hall and reach both. Checked by `BlockPlanTests.AHospitalHasASecondWayUpFarFromTheFirst`.
+The second hall takes facade rooms the sloped ducts need, so a hospital's first 8 plans are redrawn until every two floors have
+both stairs and a slope (`LevelGenerator.WaysUpOk`). What real hospitals have and ours lack: [HospitalResearch.md](HospitalResearch.md).
+
 **Step 5, the offices (2026-11-27).** *(The first version, replaced the same day: all five kinds shared one layout, see
 section 11. The masses and the weights named here are gone; the room typing by the program and the atriums stayed.)* The five office kinds are laid out blocks first (`BuildingSettings.BlocksChance` = 1; a
 linked house stays what it was, the test house of every room type keeps the wings). Masses: deep, figure of eight, stagger,

@@ -137,7 +137,8 @@ namespace Stealth.Tests
                 {
                     int seed = l.Seed, level = l.LevelIndex;
                     Assert.GreaterOrEqual(l.Floors, 2);
-                    Assert.AreEqual(l.Floors - 1, l.Stairs.Count, $"seed {seed} level {level}");
+                    for (int f = 0; f + 1 < l.Floors; f++)
+                        Assert.That(l.Stairs.Count(s => s.Floor == f), l.Kind == HouseKind.Hospital ? Is.InRange(1, new BuildingSettings().HospitalStairs) : Is.EqualTo(1), $"seed {seed} level {level}: stairs up from floor {f}");
                     foreach (var s in l.Stairs)
                     {
                         Assert.AreNotEqual(l.LobbyRoom, s.Room, "not in the lobby");

@@ -26,6 +26,14 @@ namespace Stealth.Level
                 // front desk and its wall of frames; every hospital's waiting area its rows of seats
                 if (Dental) { Anchor(room, AnchorOption.DentalDesk, 1, false, 0.8f); Anchor(room, AnchorOption.FishTank, 1, false, 0.8f); }
                 if (Eye) { Anchor(room, AnchorOption.OpticalDesk, 1, false, 0.8f); Anchor(room, AnchorOption.FrameWall, 2, false, 0.8f); }
+                // a general hospital's: the reception counter across from the street doors, the board that says where what is and
+                // a wheelchair by the way in
+                if (!Dental && !Eye)
+                {
+                    Anchor(room, AnchorOption.AdmissionsDesk, 2, false, 0.8f);
+                    Anchor(room, AnchorOption.AdmissionsBoard, 1, false, 0.8f);
+                    Anchor(room, AnchorOption.AdmissionsChair, 1, false, 0.8f);
+                }
                 Anchor(room, AnchorOption.Seats, 2, false);
                 return;
             }
@@ -130,6 +138,9 @@ namespace Stealth.Level
             // an intensive care's beds go a bay at a time: the walls furthest from its doors first, so they line up there (the
             // first bed pushed mid-wall by a door's clear space left its walkway across the next wall's bays)
             if (room.Type == RoomType.IntensiveCare) faces.Sort((a, c) => FromDoors(room, c.w).CompareTo(FromDoors(room, a.w)));
+            // a hospital's reception counter looks at its street doors, what helps on the way in stands beside them
+            if (room.Type == RoomType.Lobby && first >= AnchorOption.AdmissionsDesk && FromStreet(room, faces[0].w) < float.MaxValue)
+                faces.Sort((a, c) => first < AnchorOption.AdmissionsBoard ? FromStreet(room, c.w).CompareTo(FromStreet(room, a.w)) : FromStreet(room, a.w).CompareTo(FromStreet(room, c.w)));
             float y = LevelLayout.FloorY(room.Floor);
             // the best option first (the biggest), smaller ones where doors leave too little wall
             for (int option = first; option < first + count; option++)
@@ -144,9 +155,10 @@ namespace Stealth.Level
                         // the intensive care's one bed: from the wall's middle out (pushed into a corner from the wall's
                         // start it read as a bed parked aside; the bay's beds line up from the corner, a bay at a time)
                         bool middle = room.Type == RoomType.IntensiveCare && option == AnchorOption.IcuBay;
+                        middle |= room.Type == RoomType.Lobby && first == AnchorOption.AdmissionsDesk;
                         if (middle)
                         {
-                            float mid = (end0 + end1) / 2f - ClinicRooms.IcuBayWidth / 2f;
+                            float mid = (end0 + end1) / 2f - (room.Type == RoomType.Lobby ? PropFootprints.FootprintOf(PropKind.ReceptionDesk).width * (option == first ? 1f : 0.5f) : ClinicRooms.IcuBayWidth / 2f);
                             ts.Sort((a, c) => Mathf.Abs(a - mid).CompareTo(Mathf.Abs(c - mid)));
                         }
                         foreach (float t in ts)
@@ -464,6 +476,16 @@ namespace Stealth.Level
                 if (Plan.RoomAt(d.Position + across) != room && Plan.RoomAt(d.Position - across) != room) continue;
                 best = Mathf.Min(best, Vector2.Distance(new Vector2(mid.x, mid.z), new Vector2(d.Position.x, d.Position.z)));
             }
+            return best;
+        }
+
+        /// <summary>How far a wall's middle is from the house's main street doors (a hospital's: <see cref="StreetDoor.Main"/>), metres.</summary>
+        float FromStreet(PlanRoom room, PlanWall w)
+        {
+            var mid = new Vector2((w.A.x + w.B.x) / 2f, (w.A.y + w.B.y) / 2f);
+            float best = float.MaxValue;
+            foreach (var d in Layout.Doorways)
+                if (d.Street == StreetDoor.Main) best = Mathf.Min(best, Vector2.Distance(mid, new Vector2(d.Position.x, d.Position.z)));
             return best;
         }
 

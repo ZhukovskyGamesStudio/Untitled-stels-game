@@ -105,9 +105,9 @@ namespace Stealth.Tests
             foreach (var l in Blocks(1f))
             {
                 string name = $"{l.Seed}/{l.LevelIndex}";
-                Assert.IsTrue(l.HasLift, $"{name}: a lift when the chance is certain");
+                Assert.AreEqual(1, l.Lifts.Count, $"{name}: a lift when the chance is certain");
                 var plan = l.Plan;
-                var well = plan.LiftWell;
+                var well = plan.Lifts[0].Well;
                 for (int f = 0; f < l.Floors; f++)
                 {
                     for (int x = well.xMin; x < well.xMax; x++)
@@ -125,7 +125,7 @@ namespace Stealth.Tests
                             $"{name}: floor {f}: right above the one below");
                     }
                 }
-                var w = l.LiftWell;
+                var w = l.Lifts[0].Area;
                 foreach (var p in l.Props)
                     Assert.IsFalse(w.Contains(new Vector2(p.Position.x, p.Position.z)), $"{name}: nothing stands in the well ({p.Kind})");
                 Assert.IsFalse(l.Props.Any(p => p.Kind == PropKind.ElevatorDoors), $"{name}: no painted-on lift doors any more");
@@ -138,11 +138,11 @@ namespace Stealth.Tests
             int tall = 0, without = 0;
             foreach (var l in Blocks(0f))
             {
-                if (l.Floors - l.Ground >= new BuildingSettings().LiftAlwaysFrom) { tall++; Assert.IsTrue(l.HasLift, $"{l.Seed}/{l.LevelIndex}: {l.Floors - l.Ground} storeys over the basement"); }
+                if (l.Floors - l.Ground >= new BuildingSettings().LiftAlwaysFrom) { tall++; Assert.AreEqual(1, l.Lifts.Count, $"{l.Seed}/{l.LevelIndex}: {l.Floors - l.Ground} storeys over the basement"); }
                 else
                 {
                     without++;
-                    Assert.IsFalse(l.HasLift, $"{l.Seed}/{l.LevelIndex}: no chance, {l.Floors} storeys");
+                    Assert.AreEqual(0, l.Lifts.Count, $"{l.Seed}/{l.LevelIndex}: no chance, {l.Floors} storeys");
                     Assert.IsFalse(l.Doorways.Any(d => d.Kind == EdgeType.Lift), "no lift doorway without a lift");
                 }
             }

@@ -175,7 +175,7 @@ namespace Stealth.Level
             var p = HousePlan.CellCenter(x, z);
             foreach (var s in l.Stairs)
                 if ((s.Floor == f || s.Floor + 1 == f) && StairHoles.StairArea(s, 0.3f).Contains(p)) return false;
-            if (l.HasLift && l.LiftWell.Overlaps(new Rect(x * HousePlan.Res - 0.3f, z * HousePlan.Res - 0.3f, HousePlan.Res + 0.6f, HousePlan.Res + 0.6f)))
+            if (l.OverLiftWell(new Rect(x * HousePlan.Res - 0.3f, z * HousePlan.Res - 0.3f, HousePlan.Res + 0.6f, HousePlan.Res + 0.6f)))
                 return false; // (the cab's well goes through the slab: a hollow beside it opened the duct into the shaft)
             int room = plan.SpaceAt(f, p);
             if (room >= 0 && room == l.SealedRoom) return false; // its only way in is the hatch upstairs

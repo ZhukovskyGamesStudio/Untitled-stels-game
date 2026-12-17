@@ -15,6 +15,7 @@ namespace Stealth.Level
         {
             if (c.Linked != null) { c.Lobby = c.LinkBlocks[0]; return; } // a linked house: the first block is the lobby
             if (c.LobbyWant is RectInt want && Inside(c, want) && TouchesOutside(c, want)) { c.Lobby = want; return; }
+            if (c.B.Hospital && HospitalLobby(c)) return;
             var rng = c.Rng(0x10B);
             for (int attempt = 0; attempt < 200; attempt++)
             {
@@ -39,7 +40,75 @@ namespace Stealth.Level
             c.Lobby = new RectInt(0, 0, 8 * M, 8 * M);
         }
 
-        /// <summary>One stair hall per pair of floors: the same rectangle on both, the stair in one of its corners.</summary>
+        /// <summary>How far back from the building's outermost line a hospital's entrance may lie (a forecourt between its wings), metres.</summary>
+        const int Forecourt = 18;
+
+        /// <summary>
+        /// A hospital's lobby: behind a long straight piece of facade with nothing of the building before it, all the way to
+        /// the plot's edge — the main doors open onto the street or onto a forecourt between the wings, never into a corner of
+        /// the yard. The places are weighed, not ranked (a middle one and a forecourt twice as likely), so the entrance is
+        /// another one in every hospital. False where the mass has no such front.
+        /// </summary>
+        static bool HospitalLobby(PlanContext c)
+        {
+            var want = c.B.HospitalOf;
+            var rng = c.Rng(Salt.HospitalEntrance);
+            int nx = c.Plan.NX / M, nz = c.Plan.NZ / M;
+            for (int less = 0; less <= 4; less += 2) // (a front of the size it wants, else a shorter one)
+            {
+                int w = want.LobbyFront - less, d = Mathf.Max(8, want.LobbyDepth - less / 2);
+                var places = new List<(RectInt r, Vector2Int way, float weight)>();
+                float total = 0f;
+                foreach (var way in FloorZoner.Dirs4)
+                {
+                    bool alongX = way.y != 0;
+                    int length = alongX ? nx : nz;
+                    var edge = new int[length];
+                    for (int u = 0; u < length; u++) edge[u] = SetBack(c, way, u);
+                    for (int u = 0; u + w <= length; u++)
+                    {
+                        int back = edge[u];
+                        bool flat = back <= Forecourt;
+                        for (int k = 1; k < w && flat; k++) flat = edge[u + k] == back;
+                        if (!flat) continue;
+                        var r = way.x > 0 ? new RectInt(nx - back - d, u, d, w) : way.x < 0 ? new RectInt(back, u, d, w)
+                              : way.y > 0 ? new RectInt(u, nz - back - d, w, d) : new RectInt(u, back, w, d);
+                        var cells = new RectInt(r.x * M, r.y * M, r.width * M, r.height * M);
+                        if (!Inside(c, cells) || Kept(c, cells)) continue;
+                        float middle = 1f - Mathf.Abs(u + w / 2f - length / 2f) / (length / 2f);
+                        float weight = (0.5f + middle) * (back >= 5 ? 2f : 1f);
+                        places.Add((cells, way, weight));
+                        total += weight;
+                    }
+                }
+                if (places.Count == 0) continue;
+                float roll = (float)rng.NextDouble() * total;
+                int pick = 0;
+                while (pick < places.Count - 1 && (roll -= places[pick].weight) >= 0f) pick++;
+                c.Entrance = places[pick].way;
+                c.Lobby = Snug(c, places[pick].r);
+                if (Kept(c, c.Lobby)) c.Lobby = places[pick].r;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// How far in from the plot's side (<paramref name="way"/>: out of it) the building begins on the metre line
+        /// <paramref name="u"/> along that side; int.MaxValue where it has nothing there.
+        /// </summary>
+        internal static int SetBack(PlanContext c, Vector2Int way, int u)
+        {
+            int nx = c.Plan.NX / M, nz = c.Plan.NZ / M, depth = way.x != 0 ? nx : nz;
+            for (int k = 0; k < depth; k++)
+            {
+                int x = way.x > 0 ? nx - 1 - k : way.x < 0 ? k : u, z = way.y > 0 ? nz - 1 - k : way.y < 0 ? k : u;
+                if (c.Footprint[x * M, z * M]) return k;
+            }
+            return int.MaxValue;
+        }
+
+        /// <summary>One stair hall per pair of floors (a hospital more: <see cref="ExtraHalls"/>): the same rectangle on both, the stair in one of its corners.</summary>
         internal static void ReserveHalls(PlanContext c)
         {
             var rng = c.Rng(0x57A);
@@ -65,28 +134,7 @@ namespace Stealth.Level
             // the first one near the lobby (a few valid places drawn, the nearest taken)
             for (int f = 0; f < c.Floors - 1; f++)
             {
-                var found = new List<(RectInt hall, Vector2Int corner)>();
-                for (int attempt = 0; attempt < 400 && found.Count < CoreCandidates; attempt++)
-                {
-                    int w = (6 + rng.Next(3)) * M, d = (6 + rng.Next(3)) * M;
-                    var wing = c.Wings[rng.Next(c.Wings.Count)];
-                    if (wing.width < w || wing.height < d) continue;
-                    var r = new RectInt(wing.xMin + rng.Next(wing.width - w + 1) / M * M, wing.yMin + rng.Next(wing.height - d + 1) / M * M, w, d);
-                    if (!Inside(c, r) || Kept(c, r)) continue;
-                    if (f == 0 && Grow(c.Lobby, 2 * M).Overlaps(r)) continue;
-                    if (HallClash(c, f, r)) continue;
-                    if (!Kept(c, Snug(c, r))) r = Snug(c, r);
-                    // the stair goes into the corner whose walls face the outside (or are the fewest doors lost)
-                    var corner = new Vector2Int(rng.Next(2) == 0 ? -1 : 1, rng.Next(2) == 0 ? -1 : 1);
-                    int bestOut = -1;
-                    foreach (var cand in new[] { new Vector2Int(-1, -1), new Vector2Int(1, -1), new Vector2Int(-1, 1), new Vector2Int(1, 1) })
-                    {
-                        int outside = (SideOutside(c, r, cand.x, 0) ? 1 : 0) + (SideOutside(c, r, 0, cand.y) ? 1 : 0);
-                        if (outside > bestOut || (outside == bestOut && rng.Next(2) == 0)) { bestOut = outside; corner = cand; }
-                    }
-                    if ((f == 0 && Grow(c.Lobby, 2 * M).Overlaps(r)) || HallClash(c, f, r)) continue;
-                    found.Add((r, corner));
-                }
+                var found = HallPlaces(c, rng, f, 3, 400, CoreCandidates);
                 if (found.Count == 0) continue;
                 var anchor = f == 0 ? c.Lobby.center : c.Halls.Count > 0 ? c.Halls[c.Halls.Count - 1].hall.center : c.Lobby.center;
                 int pick = 0;
@@ -98,6 +146,63 @@ namespace Stealth.Level
                 }
                 c.Halls.Add((f, found[pick].hall, found[pick].corner));
             }
+            if (c.B.Hospital) ExtraHalls(c);
+        }
+
+        /// <summary>
+        /// A hospital's further stairs: between every two floors up to <see cref="BuildingSettings.HospitalStairs"/> of them,
+        /// each as far as the building allows from the ones already there, as fire codes ask of a hospital's exits — with one way
+        /// up a single robot beside it shuts a floor. Their halls are small (all of them stand on the middle floors), and they
+        /// come after the main core's, which stays where it was.
+        /// </summary>
+        static void ExtraHalls(PlanContext c)
+        {
+            for (int n = 1; n < c.B.HospitalStairs; n++)
+                for (int f = 0; f < c.Floors - 1; f++)
+                {
+                    var rng = c.Rng(Salt.ExtraStairs, 16 * n + f);
+                    int pick = -1;
+                    float best = c.B.HospitalStairsApart * new Vector2(c.Plan.NX, c.Plan.NZ).magnitude;
+                    var found = HallPlaces(c, rng, f, 2, 800, 2 * CoreCandidates);
+                    for (int i = 0; i < found.Count; i++)
+                    {
+                        float apart = float.MaxValue;
+                        foreach (var h in c.Halls) if (h.floor == f) apart = Mathf.Min(apart, (h.hall.center - found[i].hall.center).magnitude);
+                        if (apart >= best) { best = apart; pick = i; }
+                    }
+                    if (pick >= 0) c.Halls.Add((f, found[pick].hall, found[pick].corner));
+                }
+        }
+
+        /// <summary>
+        /// Places drawn for a stair hall from floor <paramref name="f"/> to the next, at most <paramref name="wanted"/>: a side
+        /// is 6 m and up to <paramref name="sides"/> − 1 m more; the stair in the corner whose walls face the outside.
+        /// </summary>
+        static List<(RectInt hall, Vector2Int corner)> HallPlaces(PlanContext c, System.Random rng, int f, int sides, int attempts, int wanted)
+        {
+            var found = new List<(RectInt hall, Vector2Int corner)>();
+            for (int attempt = 0; attempt < attempts && found.Count < wanted; attempt++)
+            {
+                int w = (6 + rng.Next(sides)) * M, d = (6 + rng.Next(sides)) * M;
+                var wing = c.Wings[rng.Next(c.Wings.Count)];
+                if (wing.width < w || wing.height < d) continue;
+                var r = new RectInt(wing.xMin + rng.Next(wing.width - w + 1) / M * M, wing.yMin + rng.Next(wing.height - d + 1) / M * M, w, d);
+                if (!Inside(c, r) || Kept(c, r)) continue;
+                if (f == 0 && Grow(c.Lobby, 2 * M).Overlaps(r)) continue;
+                if (HallClash(c, f, r)) continue;
+                if (!Kept(c, Snug(c, r))) r = Snug(c, r);
+                // the stair goes into the corner whose walls face the outside (or are the fewest doors lost)
+                var corner = new Vector2Int(rng.Next(2) == 0 ? -1 : 1, rng.Next(2) == 0 ? -1 : 1);
+                int bestOut = -1;
+                foreach (var cand in new[] { new Vector2Int(-1, -1), new Vector2Int(1, -1), new Vector2Int(-1, 1), new Vector2Int(1, 1) })
+                {
+                    int outside = (SideOutside(c, r, cand.x, 0) ? 1 : 0) + (SideOutside(c, r, 0, cand.y) ? 1 : 0);
+                    if (outside > bestOut || (outside == bestOut && rng.Next(2) == 0)) { bestOut = outside; corner = cand; }
+                }
+                if ((f == 0 && Grow(c.Lobby, 2 * M).Overlaps(r)) || HallClash(c, f, r)) continue;
+                found.Add((r, corner));
+            }
+            return found;
         }
 
         /// <summary>
@@ -109,13 +214,19 @@ namespace Stealth.Level
             foreach (var h in c.Halls)
             {
                 if (Mathf.Abs(h.floor - f) > 1) continue;
-                if (h.hall.Overlaps(r)) return true;
-                int gapX = Mathf.Max(r.xMin - h.hall.xMax, h.hall.xMin - r.xMax), gapZ = Mathf.Max(r.yMin - h.hall.yMax, h.hall.yMin - r.yMax);
-                bool sideBySide = (gapX >= 0 && gapZ < 0) || (gapZ >= 0 && gapX < 0);
-                int gap = Mathf.Max(gapX, gapZ);
-                if (gap > 0 && gap < (sideBySide ? ProgramPlanner.RoomSide : 2 * M)) return true;
+                if (TooClose(h.hall, r)) return true;
             }
             return false;
+        }
+
+        /// <summary>Two reserved rectangles overlap or leave a strip narrower than a room between them (touching is fine).</summary>
+        internal static bool TooClose(RectInt a, RectInt r)
+        {
+            if (a.Overlaps(r)) return true;
+            int gapX = Mathf.Max(r.xMin - a.xMax, a.xMin - r.xMax), gapZ = Mathf.Max(r.yMin - a.yMax, a.yMin - r.yMax);
+            bool sideBySide = (gapX >= 0 && gapZ < 0) || (gapZ >= 0 && gapX < 0);
+            int gap = Mathf.Max(gapX, gapZ);
+            return gap > 0 && gap < (sideBySide ? ProgramPlanner.RoomSide : 2 * M);
         }
 
         /// <summary>Valid places drawn for a stair hall before the one nearest the core is taken.</summary>
@@ -124,7 +235,7 @@ namespace Stealth.Level
         internal static RectInt Grow(RectInt r, int k) => new(r.x - k, r.y - k, r.width + 2 * k, r.height + 2 * k);
 
         /// <summary>The rectangle (cells) lies on what the plan keeps clear of the lobby and the stair halls.</summary>
-        static bool Kept(PlanContext c, RectInt r)
+        internal static bool Kept(PlanContext c, RectInt r)
         {
             foreach (var k in c.KeepClear) if (k.Overlaps(r)) return true;
             return false;
@@ -205,7 +316,7 @@ namespace Stealth.Level
             return r;
         }
 
-        static bool Inside(PlanContext c, RectInt r)
+        internal static bool Inside(PlanContext c, RectInt r)
         {
             for (int x = r.xMin; x < r.xMax; x++)
                 for (int z = r.yMin; z < r.yMax; z++)

@@ -95,6 +95,34 @@ namespace Stealth.Tests
             Assert.Greater(rooms, 0);
         }
 
+        /// <summary>
+        /// The terminal works from afar: it never stands in a charging room, its own or another one — a desk or a kiosk
+        /// there was the nearest spot of all. Barred from there, nearly every room still has one (30 houses of each kind:
+        /// 6 of 417 rooms have none; a garage's or an apartment block's core often holds no other spot, nor the cheat menu's small test house's: they are not counted).
+        /// </summary>
+        [Test]
+        public void TheTerminalNeverStandsInAChargingRoom()
+        {
+            var houses = TestHouses.Corpus(27).Concat(TestHouses.Kinds(1, 3).Select(k => k.layout))
+                .Concat(TestHouses.First(HouseKind.Hospital, 30, seed => 1 + seed % 4)).ToList();
+            int rooms = 0, without = 0;
+            foreach (var l in houses)
+            {
+                foreach (var (terminal, room) in l.OverloadRooms)
+                {
+                    int at = l.Plan.RoomAt(l.Props[terminal].Position + Vector3.up * 0.3f)?.Id ?? -1;
+                    Assert.GreaterOrEqual(at, 0, $"seed {l.Seed} house {l.LevelIndex}: the terminal of charging room {room} is in no room");
+                    Assert.IsFalse(l.IsChargingRoom(at), $"seed {l.Seed} house {l.LevelIndex}: the terminal of charging room {room} stands in charging room {at}");
+                }
+                if (l.PlanKind is HouseKind.Garage or HouseKind.Apartments or HouseKind.TestRooms) continue;
+                rooms += l.ChargingRooms.Count;
+                without += l.ChargingRooms.Count(r => ChargePower.TerminalOf(l, r) < 0);
+            }
+            TestContext.WriteLine($"{without} of {rooms} charging rooms have no terminal");
+            Assert.Greater(rooms, 60);
+            Assert.LessOrEqual(without, rooms * 0.05f, $"{without} of {rooms} charging rooms have no terminal");
+        }
+
         [Test]
         public void TheBatteryFillsAtTheDocksSpeed()
         {

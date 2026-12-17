@@ -212,6 +212,10 @@ namespace Stealth.Level
         /// of blocks with corridors that turn between them, admissions below, wards above, theatres on top (PlanGenerator.Blocks.cs).
         /// </summary>
         [System.NonSerialized] public bool Hospital;
+        /// <summary>What this hospital is for (set by <see cref="LevelGenerator"/> from the house's seed; null: <see cref="HospitalProfile.Plain"/>).</summary>
+        [System.NonSerialized] internal HospitalProfile Profile;
+        internal HospitalProfile HospitalOf => Profile ?? HospitalProfile.Plain;
+
         /// <summary>
         /// The apartment block's plan (set by <see cref="HouseKinds.Apply"/> for <see cref="HouseKind.Apartments"/>, never
         /// saved): one entrance, the landing and the stairwell, a few flats a floor (<see cref="PlanGenerator"/>.Apartments).
@@ -224,6 +228,12 @@ namespace Stealth.Level
         /// </summary>
         [System.NonSerialized] internal bool Station;
 
+        [Tooltip("The hospital: staircases between every two floors (1 = the main one only; fewer where the building has no room for them).")]
+        [Range(1, 3)] [SerializeField] internal int HospitalStairs = 2;
+        [Tooltip("The hospital: a further staircase stands at least this far from the others between the same floors, as a share of the building's diagonal (fire codes: a third with sprinklers, a half without).")]
+        [Range(0f, 0.7f)] [SerializeField] internal float HospitalStairsApart = 0.33f;
+        [Tooltip("The hospital: the visitors' lifts by the entrance hall and, by its character, a bed lift by the theatres.")]
+        [SerializeField] internal bool HospitalLifts = true;
         [Tooltip("The apartment block: chance of a lift when it has fewer storeys than LiftAlwaysFrom.")]
         [SerializeField] internal float LiftChance = 0.5f;
         [Tooltip("The apartment block: from this many storeys it always has a lift.")]

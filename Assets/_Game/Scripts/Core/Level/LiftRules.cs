@@ -19,13 +19,23 @@ namespace Stealth.Level
     public enum LiftPhase : byte { Closing, Riding, Opening, Open }
 
     /// <summary>
-    /// The apartment block's lift (pure): a trip is the doors closing on the floor the cab stands at, the ride (a smooth
+    /// The lifts of the apartment block and the hospital (pure), each with a state of its own: a trip is the doors closing on the floor the cab stands at, the ride (a smooth
     /// start and stop, <paramref name="floorTime"/> per floor), the doors opening on the new floor — and there they stay
     /// open until the lift is called or sent elsewhere. A call or a floor button counts only while the lift stands open
     /// (one trip at a time); the floor it already stands at changes nothing. Times in seconds of the server's clock.
     /// </summary>
     public static class LiftRules
     {
+        /// <summary>A house has at most this many lifts (what the network carries: GameManagerNet).</summary>
+        public const int Most = 3;
+
+        const int FloorsPerLift = 32;
+
+        /// <summary>A lift's button as one number: the lift (its place in <see cref="HousePlan.Lifts"/>) and the floor.</summary>
+        public static int Key(int lift, int floor) => lift * FloorsPerLift + floor;
+        public static int LiftOf(int key) => key / FloorsPerLift;
+        public static int FloorOf(int key) => key % FloorsPerLift;
+
         static float Ride(LiftState s, float floorTime) => Mathf.Abs(s.To - s.From) * floorTime;
 
         public static LiftPhase Phase(LiftState s, double now, float floorTime, float doorTime)

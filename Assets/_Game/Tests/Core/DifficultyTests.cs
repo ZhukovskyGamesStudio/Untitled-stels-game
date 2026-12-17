@@ -33,11 +33,18 @@ namespace Stealth.Tests
         public void GuardsAndLootGrowWithTheAreaTheHouseAndTheTeam()
         {
             var s = new SecuritySettings();
-            Assert.Greater(s.RobotsFor(8000f, 0, 1), s.RobotsFor(4000f, 0, 1));
-            Assert.Greater(s.RobotsFor(6000f, 5, 1), s.RobotsFor(6000f, 0, 1));
-            Assert.Greater(s.RobotsFor(6000f, 2, 4), s.RobotsFor(6000f, 2, 1));
-            Assert.Less(s.RobotsFor(6000f, 2, 4), 2 * s.RobotsFor(6000f, 2, 1), "much softer than x4");
-            Assert.AreEqual(s.RobotsFor(6000f, 2, 4), s.RobotsFor(6000f, 2, 9), "the last entry repeats");
+            foreach (var z in new[] { DangerZone.Yellow, DangerZone.Red })
+            {
+                Assert.Greater(s.RobotsIn(z, 3000f, 0, 1), s.RobotsIn(z, 1500f, 0, 1), $"{z}: by the zone's floor");
+                Assert.Greater(s.RobotsIn(z, 2000f, 5, 1), s.RobotsIn(z, 2000f, 0, 1), $"{z}: by the house");
+                Assert.Greater(s.RobotsIn(z, 2000f, 2, 4), s.RobotsIn(z, 2000f, 2, 1), $"{z}: by the team");
+                Assert.Less(s.RobotsIn(z, 2000f, 2, 4), 2 * s.RobotsIn(z, 2000f, 2, 1), $"{z}: much softer than x4");
+                Assert.AreEqual(s.RobotsIn(z, 2000f, 2, 4), s.RobotsIn(z, 2000f, 2, 9), $"{z}: the last entry repeats");
+            }
+            // the green rooms' staff: by their floor, not by the team (they only make the house look lived in)
+            Assert.Greater(s.RobotsIn(DangerZone.Green, 2000f, 0, 1), s.RobotsIn(DangerZone.Green, 1000f, 0, 1));
+            Assert.AreEqual(s.RobotsIn(DangerZone.Green, 2000f, 2, 1), s.RobotsIn(DangerZone.Green, 2000f, 2, 4));
+            Assert.AreEqual(0, s.RobotsIn(DangerZone.Dead, 2000f, 2, 4), "the dead part has only its renegades");
             var l = TestHouses.Get(42, 2);
             var team = TestHouses.Get(42, 2, 4);
             Assert.AreEqual(l.FloorArea, team.FloorArea, 1f, "the same building");

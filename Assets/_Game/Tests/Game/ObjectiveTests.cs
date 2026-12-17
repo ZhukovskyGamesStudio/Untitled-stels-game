@@ -102,7 +102,7 @@ namespace Stealth.Tests
         [Test]
         public void InACalmHouseTheCageKeyLiesSomewhere()
         {
-            var calm = new SecuritySettings { Robots = 0, RobotsPer1000 = 0f, RobotsPer1000PerHouse = 0f, Devices = 0, DevicesPer1000PerHouse = 0f, Cameras = 0, CamerasPer1000PerHouse = 0f, Lasers = 0, LasersPer1000PerHouse = 0f };
+            var calm = new SecuritySettings { Robots = 0, GreenPer1000 = 0f, GreenPer1000PerHouse = 0f, YellowPer1000 = 0f, YellowPer1000PerHouse = 0f, RedPer1000 = 0f, RedPer1000PerHouse = 0f, Devices = 0, DevicesPer1000PerHouse = 0f, Cameras = 0, CamerasPer1000PerHouse = 0f, Lasers = 0, LasersPer1000PerHouse = 0f };
             int found = 0;
             // one calm house (its own generation): the first seed whose choice is the hostage
             for (int seed = 1; seed < 40 && found < 1; seed++)

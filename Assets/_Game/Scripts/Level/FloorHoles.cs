@@ -55,7 +55,7 @@ namespace Stealth.Level
             var r = Metres(cells);
             foreach (var s in l.Stairs)
                 if ((s.Floor == floor || s.Floor + 1 == floor || s.Floor == floor - 1) && StairHoles.StairArea(s, 0.6f).Overlaps(r)) return false;
-            if (l.HasLift && Grow(l.LiftWell, 0.6f).Overlaps(r)) return false;
+            if (l.OverLiftWell(Grow(r, 0.6f))) return false;
             foreach (var h in l.ShaftHoles) if (Grow(h, 0.6f).Overlaps(r)) return false;
             if (made != null)
                 foreach (var (f, c) in made)

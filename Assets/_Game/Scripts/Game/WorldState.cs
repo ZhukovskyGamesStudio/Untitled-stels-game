@@ -5,7 +5,7 @@ namespace Stealth
 {
     /// <summary>
     /// The house's state as the scene's components read it (every peer: the server's, replicated): which doors, safes,
-    /// drawers, crates, lights, grates… are open (<see cref="OpenKeys"/>), the lift, the clock. The game sets it
+    /// drawers, crates, lights, grates… are open (<see cref="OpenKeys"/>), the lifts, the clock. The game sets it
     /// (<see cref="World.Set"/>); with no game (tests, a prefab in the editor) nothing is open.
     /// </summary>
     public interface IWorldState
@@ -17,7 +17,8 @@ namespace Stealth
         int VaultSolved { get; }
         /// <summary>Remote hacks a hacking terminal has left.</summary>
         int TerminalCharges(int terminal);
-        LiftState Lift { get; }
+        /// <summary>Where a lift of the house goes (its place in the plan's list).</summary>
+        LiftState LiftAt(int lift);
         /// <summary>What has been typed on a code safe's keypad (the safe's index in the house's props).</summary>
         Items.CodeEntry SafeEntry(int safe);
         /// <summary>The shared clock (server time).</summary>
@@ -47,7 +48,7 @@ namespace Stealth
             public int OpenedVersion => 0;
             public int VaultSolved => 0;
             public int TerminalCharges(int terminal) => 0;
-            public LiftState Lift => LiftState.ParkedAt(0);
+            public LiftState LiftAt(int lift) => LiftState.ParkedAt(0);
             public Items.CodeEntry SafeEntry(int safe) => default;
             public double Now => Time.timeAsDouble;
         }

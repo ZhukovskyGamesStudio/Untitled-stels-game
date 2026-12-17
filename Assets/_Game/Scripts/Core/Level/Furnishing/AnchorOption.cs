@@ -35,6 +35,8 @@ namespace Stealth.Level
         public const int EyeLane = 0, EyeUnit = 1, EyeChart = 2, EyeTable = 3, TrialLens = 4;
         /// <summary>An optician's (<see cref="EyeFurnishing"/>): the front desk with the staff's chair behind it, the wall of frames (two units, one).</summary>
         public const int OpticalDesk = 5, FrameWall = 6;
+        /// <summary>A general hospital's lobby: the reception counter facing the main doors (two desks long, one), the directory board and the wheelchair by the way in.</summary>
+        public const int AdmissionsDesk = 7, AdmissionsBoard = 9, AdmissionsChair = 10;
         /// <summary>
         /// A dental or eye clinic's lab (<see cref="SpecialtyLabFurnishing"/>): two benches side by side, one; the dental lab's
         /// plaster corner or the optician's lens edgers; the milling machine or the rack of job trays.

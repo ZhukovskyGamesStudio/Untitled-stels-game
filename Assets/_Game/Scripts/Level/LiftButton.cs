@@ -5,7 +5,7 @@ namespace Stealth.Level
 {
     /// <summary>
     /// A button of the lift: on a landing beside its doors (calls the cab to this floor) or on the cab's panel (sends it to
-    /// its floor). <see cref="Interactable.Index"/> is the floor; the server sends the lift (<see cref="Game.GameManager.UseServer"/>).
+    /// its floor). <see cref="Interactable.Index"/> is the lift and the floor (<see cref="LiftRules.Key"/>); the server sends the lift (<see cref="Game.GameManager.UseServer"/>).
     /// Its lamp glows while the lift goes to its floor, and while the cab stands there with its doors open.
     /// </summary>
     public class LiftButton : Interactable
@@ -28,19 +28,21 @@ namespace Stealth.Level
 
         int m_Shown = -1;
 
+        int Floor => LiftRules.FloorOf(Index);
+        LiftState State => World.State.LiftAt(LiftRules.LiftOf(Index));
+
         public override string Prompt(PlayerController player, out bool available)
         {
-            var s = World.State.Lift;
-            available = LiftRules.Phase(s, World.State.Now, FloorTime, DoorTime) == LiftPhase.Open && s.To != Index;
+            var s = State;
+            available = LiftRules.Phase(s, World.State.Now, FloorTime, DoorTime) == LiftPhase.Open && s.To != Floor;
             // (the floor as a resident says it: the street's is 1)
-            return InCab ? Loc.F("use.lift_floor", LevelLayout.FloorNumber(Index, ActiveLevel.Layout != null ? ActiveLevel.Layout.Ground : 0)) : Loc.T("use.lift_call");
+            return InCab ? Loc.F("use.lift_floor", LevelLayout.FloorNumber(Floor, ActiveLevel.Layout != null ? ActiveLevel.Layout.Ground : 0)) : Loc.T("use.lift_call");
         }
 
         void Update()
         {
             if (Index < 0 || Lamp == null) return;
-            var s = World.State.Lift;
-            int lit = s.To == Index ? 1 : 0;
+            int lit = State.To == Floor ? 1 : 0;
             if (lit == m_Shown) return;
             if (m_Shown >= 0 && lit == 1) Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.SwitchOn : null, Point, 0.7f, Audio.Sfx.Group.Items);
             m_Shown = lit;

@@ -37,8 +37,7 @@ namespace Stealth.Tests
             foreach (var (kind, level, l) in TestHouses.Kinds(3)) // (the houses other tests make too)
             {
                 var house = new Rect(0f, 0f, l.SizeX, l.SizeZ);
-                var lobby = l.Lobby.Center;
-                int front = CityPlan.SideNearest(house, new Vector2(lobby.x, lobby.z));
+                int front = CityPlan.FrontOf(l);
                 yield return ($"{kind} (seed {l.Seed})", YardSite.Of(l, front, CityPlan.LotOf(house, front, l.Seed)));
             }
             for (int seed = 1; seed <= 4; seed++) yield return ($"L house {seed}", LHouse(seed));
@@ -110,7 +109,7 @@ namespace Stealth.Tests
                 {
                     var c = yard.At(i, j);
                     if (c is YardCell.Out or YardCell.House) return false;
-                    if (pathsOnly && c is not (YardCell.Path or YardCell.Apron)) return false;
+                    if (pathsOnly && c is not (YardCell.Path or YardCell.Apron or YardCell.Drive)) return false;
                     var r = yard.CellRect(i, j);
                     return !pathsOnly || !solids.Any(s => s.Overlaps(r));
                 }
@@ -153,11 +152,15 @@ namespace Stealth.Tests
         {
             {
                 var city = new City();
-                YardPlan.Make(site, city);
+                var yard = YardPlan.Make(site, city);
+                // (doors on the building line: less than 2.5 m of the plot before them)
+                bool OnLine(YardDoor d) { var cell = yard.CellOf(d.At + d.Out * 2.25f); return d.Street != StreetDoor.Plain && (!yard.In(cell.x, cell.y) || yard.At(d.At + d.Out * 2.25f) == YardCell.Out); }
                 var lot = new Rect(site.Lot.xMin - 0.05f, site.Lot.yMin - 0.05f, site.Lot.width + 0.1f, site.Lot.height + 0.1f);
                 foreach (var b in city.Boxes)
                 {
                     var r = Flat(b.Bounds);
+                    // (a hospital's canopy hangs over the pavement where its doors are on the building line)
+                    if (b.Bounds.min.y > 2f && site.Doors.Any(d => OnLine(d) && Vector2.Distance(d.At, r.center) < 8f)) continue;
                     Assert.IsTrue(lot.Contains(r.min) && lot.Contains(r.max), $"{name}: a {b.Top} box {r} leaves the plot {site.Lot}");
                 }
                 foreach (var p in city.Props)

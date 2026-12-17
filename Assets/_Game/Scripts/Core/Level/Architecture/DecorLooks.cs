@@ -54,7 +54,13 @@ namespace Stealth.Level
             if (room.Type == RoomType.Archive) return (int)ClinicRooms.ArchiveLayoutOf(layout.Seed, room.Id);
             // (a hospital's treatment rooms, reception and imaging: the general look, the dental clinic's, the eye clinic's — in that order)
             if (room.Type is RoomType.Infirmary or RoomType.Lobby or RoomType.Imaging && layout.PlanKind == HouseKind.Hospital)
-                return (int)ClinicRooms.SpecialtyOf(layout.Seed);
+            {
+                int specialty = (int)ClinicRooms.SpecialtyOf(layout.Seed), finish = HospitalProfile.FinishOf(layout.Seed);
+                // (a general hospital's treatment rooms and reception wear the house's finish: listed after the two clinics')
+                return specialty == 0 && finish > 0 && room.Type != RoomType.Imaging ? (int)HospitalSpecialty.Eye + finish : specialty;
+            }
+            // (the rest of a hospital in one finish, so two hospitals are not painted alike)
+            if (layout.PlanKind == HouseKind.Hospital && HospitalProfile.WearsFinish(room.Type)) return HospitalProfile.FinishOf(layout.Seed);
             return LevelRandom.Mix(layout.Seed, Salt.RoomLooks, room.Id) & 0x7FFFFFFF;
         }
 

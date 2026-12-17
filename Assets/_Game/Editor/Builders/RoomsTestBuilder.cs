@@ -74,7 +74,7 @@ namespace Stealth.EditorTools
                 };
                 var s = level.Security;
                 s.Enemies = false;             // a quiet house: no guards at all
-                s.Robots = 1; s.RobotsPer1000 = s.RobotsPer1000PerHouse = 0f;
+                s.Robots = 1; s.GreenPer1000 = s.GreenPer1000PerHouse = s.YellowPer1000 = s.YellowPer1000PerHouse = s.RedPer1000 = s.RedPer1000PerHouse = 0f;
                 s.Devices = 1; s.DevicesPer1000 = s.DevicesPer1000PerHouse = 0f;
                 s.Cameras = 1; s.CamerasPer1000 = s.CamerasPer1000PerHouse = 0f;
                 s.Lasers = 1; s.LasersPer1000 = s.LasersPer1000PerHouse = 0f;

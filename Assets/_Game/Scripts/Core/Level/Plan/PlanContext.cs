@@ -25,6 +25,12 @@ namespace Stealth.Level
         internal BlockPlan Blocks;                        // a building of blocks and corridors between them (the hospital, the station, the offices)
         public ApartmentLayout Apartments;              // the apartment block's landing and bands (null: any other house)
         public RoomProgram Program { get; init; } // the rooms the house is to have (decided first)
+        /// <summary>A hospital's main front: the side of the lobby its street doors are in (a unit step of the raster out of the house; zero: none).</summary>
+        internal Vector2Int Entrance;
+        /// <summary>A hospital's emergency treatment room: a cell of it, and the way out of its ambulance door (zero: none).</summary>
+        internal Vector2Int EmergencyCell, EmergencyOut;
+        /// <summary>A hospital's lift lobbies, the same on every floor (<see cref="LiftPlanner"/>).</summary>
+        internal readonly List<LiftCore> LiftCores = new();
         internal RectInt? LobbyWant;                      // cells: where the plan wants its lobby (a court's entrance, an axis)
         public readonly List<RectInt> KeepClear = new();     // cells: no lobby or stair hall here (a court and its gallery, an axis)
         public readonly HashSet<int> CourtRooms = new();     // plan rooms: the courts (their galleries are always open)

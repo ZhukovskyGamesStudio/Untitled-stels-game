@@ -25,6 +25,8 @@ namespace Stealth.Level
         [Tooltip("The clear opening, metres (the panels part to its sides).")]
         [SerializeField] internal float Width = LevelMetrics.ClearWidth(LevelMetrics.LiftDoorWidth);
 
+        /// <summary>Which of the house's lifts, and the landing's floor.</summary>
+        public int Lift { get; private set; }
         public int Floor { get; private set; } = -1;
 
         static float FloorTime => Configs.Tuning.Level.Building.LiftFloorTime;
@@ -33,10 +35,11 @@ namespace Stealth.Level
         float m_ShownOpen = -1f;
         int m_ShownLamps = -1;
 
-        public void Configure(int floor)
+        public void Configure(int lift, int floor)
         {
+            Lift = lift;
             Floor = floor;
-            if (Call != null) Call.Configure(floor);
+            if (Call != null) Call.Configure(LiftRules.Key(lift, floor));
         }
 
         /// <summary>A point in the doorway, between the landing and the cab (the doors must not shut on it).</summary>
@@ -52,7 +55,7 @@ namespace Stealth.Level
         void Update()
         {
             if (Floor < 0) return;
-            var s = World.State.Lift;
+            var s = World.State.LiftAt(Lift);
             double now = World.State.Now;
             float open = LiftRules.DoorOpen(s, Floor, now, FloorTime, DoorTime);
             if (!Mathf.Approximately(open, m_ShownOpen))

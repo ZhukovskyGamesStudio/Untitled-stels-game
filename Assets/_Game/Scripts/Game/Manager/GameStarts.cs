@@ -99,7 +99,7 @@ namespace Stealth.Game
             m_Game.CodeSafes.ClearSafeEntries();
             m_Game.OpenedVersion++;
             // a new house: the lift stands open on the street's floor (it never goes down into the apartment block's basement)
-            m_Game.Lift = LiftState.ParkedAt(ActiveLevel.Layout != null ? ActiveLevel.Layout.Ground : 0);
+            for (int i = 0; i < LiftRules.Most; i++) m_Game.SetLift(i, LiftState.ParkedAt(ActiveLevel.Layout != null ? ActiveLevel.Layout.Ground : 0));
             m_Game.LeaveAt = 0;
             m_Game.GoAt = 0;
             m_Game.ChosenLane = -1;

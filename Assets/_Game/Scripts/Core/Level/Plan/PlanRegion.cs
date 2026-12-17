@@ -17,8 +17,8 @@ namespace Stealth.Level
         public readonly List<RectInt> Rects = new();
         public int Levels = 1;
         public int Flat { get; init; } = -1; // the apartment block: which flat the room belongs to
-        public int Cluster { get; init; } = -1; // a building of blocks: the cluster (a private hall and its rooms) the room belongs to
+        public int Cluster { get; set; } = -1; // a building of blocks: the cluster (a private hall and its rooms) the room belongs to
         public bool Court { get; init; } // a building round a court: the court (it rises through the floors, galleries round it)
-        public RegionPiece Piece { get; init; } // a building of blocks: what part of its block the room is
+        public RegionPiece Piece { get; set; } // a building of blocks: what part of its block the room is
     }
 }
