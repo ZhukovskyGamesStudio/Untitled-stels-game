@@ -77,6 +77,13 @@ namespace Stealth.EditorTools
             data.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        /// <summary>
+        /// How big what shines is, as a disc's radius in metres: the pipeline widens a shadow by it and by the distance from
+        /// what casts it. Every light starts as a lens or a bare bulb (2.5 cm: the flashlight's, a status lamp's); a shade is
+        /// wider. A ceiling fixture has its own (RoomLight.PanelRadius).
+        /// </summary>
+        internal const float DeskShade = 0.07f, TableShade = 0.1f, FloorShade = 0.16f;
+
         /// <summary>The model's renderers do not shadow the lamp inside them.</summary>
         internal static void NoShadows(GameObject model)
         {

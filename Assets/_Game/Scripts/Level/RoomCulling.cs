@@ -388,7 +388,7 @@ namespace Stealth.Level
                 if (room == null) continue;
                 prop.GetComponentsInChildren(found);
                 foreach (var r in found)
-                    if (r.enabled && !r.forceRenderingOff) Of(room.Id).Things.Add(r);
+                    if (Hides(r)) Of(room.Id).Things.Add(r);
             }
             // doors, switches, grates, lamps: in every room they touch (a door stands between two); the city round the house
             var t = root.transform;
@@ -399,7 +399,7 @@ namespace Stealth.Level
                 if (Named(piece.name, CityPieces))
                 {
                     piece.GetComponentsInChildren(found);
-                    foreach (var r in found) if (r.enabled && !r.forceRenderingOff) s_City.Add(r);
+                    foreach (var r in found) if (Hides(r)) s_City.Add(r);
                     continue;
                 }
                 if (!Named(piece.name, RoomPieces)) continue;
@@ -415,8 +415,7 @@ namespace Stealth.Level
                 int[] ids = null;
                 foreach (var r in found)
                 {
-                    if (!r.enabled || r.forceRenderingOff) continue;
-                    if (r.name == "ShadowAnchor") continue; // (a lamp's own caster: hidden, the lamp would lose its shadow — ShadowCache)
+                    if (!Hides(r)) continue;
                     if (rooms.Count == 1) { foreach (int id in rooms) Of(id).Things.Add(r); continue; }
                     if (ids == null)
                     {
@@ -446,6 +445,9 @@ namespace Stealth.Level
             RegisterBelow(root, TheSewer);
         }
 
+        /// <summary>Whether the culling may hide it: drawn now, and no lamp's own caster — hidden, the lamp would lose its shadow map and light through walls (ShadowCache, StillLamps).</summary>
+        static bool Hides(MeshRenderer r) => r.enabled && !r.forceRenderingOff && r.name != StillLamps.AnchorName;
+
         /// <summary>The basement's pieces and the sewer under the house (once it stands whole).</summary>
         static void RegisterBelow(GameObject root, SewerLocation sewer)
         {
@@ -460,12 +462,12 @@ namespace Stealth.Level
                 var piece = t.GetChild(i);
                 if (!Named(piece.name, BelowPieces)) continue;
                 piece.GetComponentsInChildren(found);
-                foreach (var r in found) if (r.enabled && !r.forceRenderingOff) s_Below.Add(r);
+                foreach (var r in found) if (Hides(r)) s_Below.Add(r);
             }
             if (s_SewerBuilt)
             {
                 sewer.GetComponentsInChildren(found);
-                foreach (var r in found) if (r.enabled && !r.forceRenderingOff) s_Below.Add(r);
+                foreach (var r in found) if (Hides(r)) s_Below.Add(r);
             }
         }
 

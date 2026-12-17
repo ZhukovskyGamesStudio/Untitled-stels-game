@@ -53,6 +53,7 @@ namespace Stealth.Game
             Tuning.Apply();
             Tuning.Styles?.ForgetHeld(); // (the same for the styles' looks and families)
             Debug.Log($"[Boot] the game's content in {Time.realtimeSinceStartup - t0:0.0} s");
+            yield return WarmShaders.WarmUp(root.WarmList, root.WarmedShaders);
             foreach (var screen in root.Screens)
                 if (screen != null) Instantiate(screen).name = screen.name;
             if (root.AudioDirector != null) Instantiate(root.AudioDirector).name = root.AudioDirector.name;

@@ -93,6 +93,9 @@ namespace Stealth.Level
                 float d = (lamp.transform.position - eye).sqrMagnitude;
                 if (d > RectReach * RectReach) continue;
                 bool key = !lamp.CarriedNow && lamp.Lamp.enabled;
+                // (dev, -perfoff carried: the carried fixtures have no highlight — their walk was 0.8 of a garage frame's 11.6 ms and
+                // 1.8 of a hospital's 18, changing few pixels in those two views, 2026-12-17: for the user to judge in play)
+                if (!key && Stealth.Game.DevFlags.NoCarriedRects) continue;
                 (key ? s_Keys : s_Carried).Add((d, lamp));
             }
             s_Keys.Sort((a, b) => a.distance.CompareTo(b.distance));
@@ -101,6 +104,7 @@ namespace Stealth.Level
             int keys = Mathf.Min(s_Keys.Count, MaxKeys), n = 0;
             for (int k = 0; k < keys; k++) Write(n++, s_Keys[k].lamp, true);
             for (int k = 0; k < s_Carried.Count && n < MaxRects; k++) Write(n++, s_Carried[k].lamp, false);
+            Group(s_Rects, keys, n); // (the nearest are chosen first: the same fixtures, one room's beside one another)
             Shader.SetGlobalVectorArray(RectsId, s_Rects);
             Shader.SetGlobalFloat(RectCountId, s_Ltc != null ? n : 0);
             Shader.SetGlobalFloat(RectKeysId, s_Ltc != null ? keys : 0);
@@ -156,6 +160,33 @@ namespace Stealth.Level
             into[k * Stride + 3] = new Vector4(light.r, light.g, light.b, 0f);
             into[k * Stride + 4] = new Vector4(room.xMin - over, room.yMin - over, room.xMax + over, room.yMax + over);
         }
+
+        /// <summary>
+        /// Puts the fixtures from <paramref name="first"/> to <paramref name="count"/> with the same room's rectangle side by
+        /// side — the rooms by their first fixture, a room's fixtures in the order they had — and writes into the light's w of
+        /// each room's first one how many they are (the others': 0): the shader steps over a room its surface is not in (pure).
+        /// </summary>
+        public static void Group(Vector4[] data, int first, int count)
+        {
+            for (int at = first; at < count;)
+            {
+                var room = data[at * Stride + 4];
+                int end = at + 1;
+                for (int k = end; k < count; k++)
+                {
+                    if (!data[k * Stride + 4].Equals(room)) continue;
+                    // (the fixture moves up to its room's, the ones between a place down: their order stays)
+                    for (int j = 0; j < Stride; j++) s_Moved[j] = data[k * Stride + j];
+                    System.Array.Copy(data, end * Stride, data, (end + 1) * Stride, (k - end) * Stride);
+                    System.Array.Copy(s_Moved, 0, data, end * Stride, Stride);
+                    end++;
+                }
+                for (int k = at; k < end; k++) data[k * Stride + 3].w = k == at ? end - at : 0f;
+                at = end;
+            }
+        }
+
+        static readonly Vector4[] s_Moved = new Vector4[Stride];
 
         /// <summary>No lamps (the house is gone): a picture made later — another house, an editor tool — finds none of this one's.</summary>
         public static void Clear()

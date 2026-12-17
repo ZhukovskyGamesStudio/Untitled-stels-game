@@ -65,6 +65,45 @@ namespace Stealth.Tests
                         Assert.AreEqual(Vector3.zero, Probe(grid, probes, layer, x, 3, axis), $"room 1, cell {x}, layer {layer}, axis {axis}");
         }
 
+        /// <summary>The light budget takes panels in and out as the player walks: what each gives the probes is worked out once, at unit colour, and added up (RoomFillField).</summary>
+        [Test]
+        public void PanelsWorkedOutOneByOneAddUpToAllOfThem()
+        {
+            var plan = TwoRooms();
+            var room = RoomRadiosity.Build(new RoomFill.Grid(plan), plan.Rooms.Count)[0];
+            var lamps = new[] { LampOver(1f, 1f), LampOver(3f, 2.5f) };
+            int size = room.ProbeCount * RoomRadiosity.Axes;
+            var all = new Vector3[size];
+            Assert.IsTrue(room.Direct(lamps, all));
+            var sum = new Vector3[size];
+            foreach (var lamp in lamps)
+            {
+                var unit = lamp;
+                unit.Color = Vector3.one;
+                var one = new Vector3[size];
+                Assert.IsTrue(room.Direct(new[] { unit }, one));
+                for (int i = 0; i < size; i++) sum[i] += Vector3.Scale(one[i], lamp.Color);
+            }
+            for (int i = 0; i < size; i++) Assert.Less((sum[i] - all[i]).magnitude, 1e-4f, $"value {i}");
+        }
+
+        /// <summary>A changed room sends the card its own stretches of the house's probe list: every probe of it must be in one, and they must not be the whole list.</summary>
+        [Test]
+        public void ARoomsStretchesHoldAllItsProbes()
+        {
+            var plan = TwoRooms();
+            var grid = new RoomFill.Grid(plan);
+            foreach (var room in RoomRadiosity.Build(grid, plan.Rooms.Count))
+            {
+                var spans = RoomFillField.SpansOf(room, grid.NX * grid.NZ);
+                Assert.AreEqual(RoomRadiosity.Layers, spans.Length, "one a height");
+                for (int p = 0; p < room.ProbeCount; p++)
+                    Assert.IsTrue(spans.Any(s => room.ProbeOf(p) >= s.from && room.ProbeOf(p) < s.from + s.count), $"probe {p}");
+                Assert.Less(spans.Sum(s => s.count), grid.Count * RoomRadiosity.Layers);
+                Assert.LessOrEqual(spans.Max(s => s.from + s.count), grid.Count * RoomRadiosity.Layers);
+            }
+        }
+
         [Test]
         public void ARoomWithoutLampsIsBlack()
         {
@@ -316,27 +355,6 @@ namespace Stealth.Tests
                 var sum = Vector3.Scale(own[i], cold) + Vector3.Scale(came[i], warm);
                 Assert.Less((sum - whole[i]).magnitude, 1e-3f + 1e-3f * whole[i].magnitude, $"probe value {i}");
             }
-        }
-
-        [Test]
-        public void AnAmbientCubeAsHarmonicsReadsItsFacesAlongTheAxes()
-        {
-            // what the stock lit shader reads along a normal (SampleSH) is what Evaluate gives: the things it draws get the
-            // room's bounce as harmonics (RoomGIObjects)
-            var six = new[] { new Vector3(0.9f, 0.5f, 0.2f), new Vector3(0.1f, 0.2f, 0.3f), new Vector3(0.6f, 0.6f, 0.7f), new Vector3(0.05f, 0.3f, 0.1f), new Vector3(0.4f, 0.1f, 0.8f), new Vector3(0.2f, 0.25f, 0.05f) };
-            var sh = AmbientCube.ToSH(six);
-            var axes = new[] { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
-            var read = new Color[6];
-            sh.Evaluate(axes, read);
-            for (int i = 0; i < 6; i++)
-            {
-                Assert.AreEqual(six[i].x, read[i].r, 0.01f, $"axis {i}, red");
-                Assert.AreEqual(six[i].y, read[i].g, 0.01f, $"axis {i}, green");
-                Assert.AreEqual(six[i].z, read[i].b, 0.01f, $"axis {i}, blue");
-            }
-            var half = AmbientCube.ToSH(six, 0.5f);
-            half.Evaluate(axes, read);
-            Assert.AreEqual(six[0].x * 0.5f, read[0].r, 0.01f, "the scale");
         }
 
         [Test]

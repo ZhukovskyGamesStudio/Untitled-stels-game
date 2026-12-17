@@ -154,7 +154,7 @@ namespace Stealth.Level
                 var renderers = prop.GetComponentsInChildren<MeshRenderer>();
                 float hue = PieceHue.Of(prop.transform.position);
                 foreach (var r in renderers)
-                    if (r.enabled && !r.forceRenderingOff && !Mergeable(r)) { hue = 0f; break; }
+                    if (r.enabled && !r.forceRenderingOff && !Mergeable(r) && r.name != StillLamps.AnchorName) { hue = 0f; break; }
                 foreach (var r in renderers)
                 {
                     // things that are used (and can be marked: their layer changes) draw themselves

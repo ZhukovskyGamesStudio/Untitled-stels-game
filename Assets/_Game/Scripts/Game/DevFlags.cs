@@ -50,6 +50,10 @@ namespace Stealth.Game
         public static bool NoRoomProbes;
         /// <summary>No room lamp casts a shadow (the spikes scenario measures what the lamps' shadow maps cost).</summary>
         public static bool NoLampShadows;
+        /// <summary>The standing lamps draw their static shadows themselves instead of leaving them to the cache (StillLamps; perf runs).</summary>
+        public static bool LiveStillLamps;
+        /// <summary>The ceiling grids' fixtures without a light of their own have no highlight (PanelLights; -perfoff carried, any run).</summary>
+        public static bool NoCarriedRects;
         /// <summary>The local player's flashlight shines as if switched on (perf scenarios: what the beam's shadow map costs).</summary>
         public static bool ForceFlashlight;
         /// <summary>The lamps' shadow budget instead of LightBudget.Budget, 0 = the game's (perf scenarios compare budgets).</summary>
@@ -132,6 +136,8 @@ namespace Stealth.Game
             BlindRobots = default;
             NoRoomProbes = default;
             NoLampShadows = default;
+            LiveStillLamps = default;
+            NoCarriedRects = default;
             ForceFlashlight = default;
             ShadowBudget = default;
             ShapeSkip = -1;

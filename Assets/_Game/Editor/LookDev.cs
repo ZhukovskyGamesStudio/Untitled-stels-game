@@ -23,7 +23,7 @@ namespace Stealth.EditorTools
     /// <c>-executeMethod Stealth.EditorTools.LookDev.Batch</c> → Logs/lookdev/&lt;piece&gt;__&lt;light&gt;_&lt;turn&gt;.png and
     /// materials.md; <c>python Tools/Art/lookdev_sheet.py</c> lays them out. ONLY=Desk,Fridge: these pieces; SIZE=1536 (the default: an edge or a seam is judged on a close crop — at 512 a
     /// corner is a few dozen pixels, and its anti-aliasing steps read as a rough model);
-    /// TURNS=4; TAG=name: a suffix, to set two runs side by side; HOUSE=Hospital; BRDF=1: our own lighting
+    /// TURNS=4; TAG=name: a suffix, to set two runs side by side; HOUSE=Hospital; BRDF=1: our own lighting (Stealth/Surface always has it since 2026-12-17: BRDF=0 only turns its panel rectangles off)
     /// (SurfaceLighting.hlsl) instead of URP's; SHAPES=0: without the models' baked maps; MIRRORS=game|all: which
     /// surfaces mirror the studio (all by default there; the lamp light always keeps the game's rule).
     /// VIEWS=1: with the studio's pictures, what each piece's surface is — &lt;piece&gt;__albedo|smooth|metal|shade_&lt;turn&gt;.png, the

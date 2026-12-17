@@ -59,9 +59,9 @@ namespace Stealth.EditorTools
             {
                 var path = $"{KitMaterialsDir}/{name}.mat";
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-                // what glows stays URP's Lit (its emission); the rest is drawn like everything else, Stealth/Surface: the same
+                // what glows is a plain lit material (Stealth/Lit: it has emission); the rest is drawn like everything else, Stealth/Surface: the same
                 // shading, wear and lamps' highlights on the floors, walls and ceilings as on the things in the room
-                var shader = Shader.Find(glow.HasValue ? "Universal Render Pipeline/Lit" : "Stealth/Surface");
+                var shader = Shader.Find(glow.HasValue ? Stealth.Level.MaterialGloss.RoomLitShader : "Stealth/Surface");
                 if (m == null)
                 {
                     m = new Material(shader);

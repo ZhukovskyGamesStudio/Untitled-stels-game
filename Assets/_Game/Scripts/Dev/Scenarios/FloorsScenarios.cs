@@ -382,12 +382,6 @@ namespace Stealth.Dev
                     if ((l.type == LightType.Directional) == directional && l.shadows != LightShadows.None && l.shadows != to) { changed.Add((l, l.shadows)); l.shadows = to; }
                 return () => { foreach (var (l, sh) in changed) if (l != null) l.shadows = sh; };
             };
-            yield return ($"the room's light on the {Stealth.Level.RoomGIObjects.Count} things of the stock shader (a property block each)", () =>
-            {
-                Debug.Log("[AUTOTEST perf] stock-shader things: " + Stealth.Level.RoomGIObjects.Describe());
-                Stealth.Level.RoomGIObjects.Enabled = false;
-                return () => Stealth.Level.RoomGIObjects.Enabled = true;
-            });
             // (the surface shader's own parts, by its globals)
             System.Func<System.Action> Global(string name, float to) => () =>
             {
@@ -399,9 +393,10 @@ namespace Stealth.Dev
             yield return ("surface: the fixtures' rectangles (no highlights)", Global("_StealthRectsOff", 4f));
             yield return ("surface: furniture's shade of the fixtures", Global("_StealthShadeOff", 1f));
             yield return ("surface: furniture's shade of the bounce", Global("_StealthSkyOff", 1f));
+            yield return ("surface: the bodies' shade", Global("_StealthBodiesOff", 1f));
+            yield return ("surface: the lamps' soft shadows read as URP reads them", Global("_StealthShadowFull", 1f));
             yield return ("surface: the room's solved light", Global("_RoomGIStrength", 0f));
             yield return ("surface: panels as rectangles", Global("_StealthArea", 0f));
-            yield return ("surface: own lighting (the stock one instead)", Global("_StealthBrdf", 0f));
             yield return ("new pictures of the rooms' probes", () => { DevFlags.NoRoomProbes = true; return () => DevFlags.NoRoomProbes = false; });
             yield return ("soft shadows of lamps (hard)", Lights(false, LightShadows.Hard));
             yield return ("shadows of lamps", Lights(false, LightShadows.None));

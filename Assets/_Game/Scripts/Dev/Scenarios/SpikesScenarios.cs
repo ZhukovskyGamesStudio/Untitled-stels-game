@@ -45,17 +45,23 @@ namespace Stealth.Dev
             // -texsize Quarter: the walk at another texture size (put back at the end: the player's own setting)
             var texWas = GameSettings.TextureSize;
             if (System.Enum.TryParse<TextureSize>(Arg("-texsize") ?? "", true, out var texSize)) GameSettings.TextureSize = texSize;
-            // -perfoff probes,shadows: the walk without the rooms' reflection pictures and / or the lamps' shadow maps (what each costs)
+            // -perfoff probes,shadows,moon: the walk without the rooms' reflection pictures, the lamps' or the moon's shadow maps (what each costs)
             var off = Arg("-perfoff") ?? "";
             DevFlags.NoRoomProbes = off.Contains("probes");
             DevFlags.NoLampShadows = off.Contains("shadows");
+            DevFlags.LiveStillLamps = off.Contains("still"); // (the standing lamps draw their static shadows themselves, as before the cache took them)
             if (off.Length > 0) Log($"spikes: off — {off}");
             Log($"spikes: texture size {GameSettings.TextureSize}, {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsMemorySize} MB");
             Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
             Me.Cheats.RequestCheat(Cheat.Invisible, true);
             var l = ActiveLevel.Layout;
             yield return new WaitForSeconds(8f); // (the entry banner, the first frames of the house)
-            using var profile = new PerfProfile { SpikeMs = 18f }; // (70 → 50 fps is felt: 33 ms missed it)
+            // (-perfoff moon: its shadow map is drawn anew every frame, also deep in the house)
+            if (off.Contains("moon"))
+                foreach (var light in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+                    if (light.type == LightType.Directional) light.shadows = LightShadows.None;
+            // -nomarkers: the threads and the GPU alone, without the cost of reading every marker (the fairer number; no list of spikes' causes)
+            using var profile = new PerfProfile(markers: !System.Environment.GetCommandLineArgs().Contains("-nomarkers")) { SpikeMs = 18f }; // (70 → 50 fps is felt: 33 ms missed it)
             // the walk: from the lobby, each time the nearest room not yet visited (by its middle, the same floor first)
             var left = l.Rooms.Where(r => r.Area >= 6f && r.Levels == 1).ToList();
             var at = l.HatchPosition;

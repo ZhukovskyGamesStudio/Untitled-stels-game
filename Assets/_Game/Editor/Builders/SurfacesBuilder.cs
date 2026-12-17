@@ -134,7 +134,7 @@ namespace Stealth.EditorTools
             // metals
             ["chrome"] = new("steel") { Smooth = 0.93f, F0 = Stealth.Level.PhysicalMaterials.Chromium, Relief = 0.2f },             // plated tube, taps, handles, castor forks
             ["steel_polished"] = new("steel") { Smooth = 0.85f, F0 = Stealth.Level.PhysicalMaterials.Stainless, Relief = 0.3f },    // mirror-finished stainless: instruments, kettles, rails
-            ["steel_matt"] = new("steel") { Smooth = 0.45f, F0 = Stealth.Level.PhysicalMaterials.Stainless },                       // bead-blasted or scoured stainless: worktops, sinks in use
+            ["steel_matt"] = new("anodised") { Smooth = 0.45f, F0 = Stealth.Level.PhysicalMaterials.Stainless },                    // satin-brushed stainless: worktops, sinks, coolers (on bare steel's textures until 2026-12-16: its lumps and gloss clouds mottled a morgue cooler's flat doors)
             ["aluminium"] = new("anodised") { Smooth = 0.55f, F0 = Stealth.Level.PhysicalMaterials.Aluminium },                       // anodised extrusion: frames, rails, laptop shells (on the steel's textures until 2026-12-14: its dents bent the reflection on a thin frame into crumpled foil)
             ["aluminium_cast"] = new("steel") { Smooth = 0.4f, F0 = Stealth.Level.PhysicalMaterials.Aluminium * 0.9f, Relief = 0.5f }, // cast or blasted: chair bases, housings
             // (a duct in bare steel's waves and sheen mirrored its room in pale and dark blotches along its whole run — play of 2026-12-11)
@@ -1207,7 +1207,7 @@ namespace Stealth.EditorTools
                     {
                         var from = r.sharedMaterial;
                         var mesh = r.TryGetComponent<MeshFilter>(out var mf) ? mf.sharedMesh : null;
-                        if (from == null || mesh == null || r.name.StartsWith("Eye") || from.shader.name != "Universal Render Pipeline/Lit" || from.IsKeywordEnabled("_EMISSION")) continue;
+                        if (from == null || mesh == null || r.name.StartsWith("Eye") || !Stealth.Level.MaterialGloss.Plain(from.shader) || from.IsKeywordEnabled("_EMISSION")) continue;
                         bool own = PartRule(prefab.name, r.name, out var rule);
                         if (!own && from.name == "Ceiling") { rule = ("plastic", "CCCCC6"); own = true; }
                         if (!own || Of(rule.surface) == null || !known.Add((mesh, from))) continue;

@@ -89,8 +89,8 @@ namespace Stealth.Level
 
         void LateUpdate()
         {
+            if (Undrawn) return; // (nothing shows its Light: the number it holds is the game's — most of a house's: asked first)
             if (!Application.isPlaying) return;
-            if (Undrawn) return; // (nothing shows its Light: the number it holds is the game's)
             var l = Light;
             if (l == null) return;
             float now = l.intensity, scale = VisualScale * VisualShare * (l.type == LightType.Directional ? MoonShown : 1f);

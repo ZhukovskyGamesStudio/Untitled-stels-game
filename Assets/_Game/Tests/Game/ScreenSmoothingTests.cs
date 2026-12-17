@@ -74,7 +74,7 @@ namespace Stealth.Tests
             var data = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRendererData>("Assets/Settings/PC_Renderer.asset");
             Assert.IsNotNull(data);
             Assert.AreEqual(UnityEngine.Rendering.Universal.DepthPrimingMode.Forced, data.depthPrimingMode);
-            foreach (var name in new[] { "Stealth/Surface", "Stealth/Skin", "Stealth/Hair", "Stealth/Shade", "Hidden/Stealth/BoneTint" })
+            foreach (var name in new[] { "Stealth/Surface", "Stealth/Lit", "Stealth/Skin", "Stealth/Hair", "Stealth/Shade", "Hidden/Stealth/BoneTint" })
             {
                 var shader = Shader.Find(name);
                 if (shader == null) continue;

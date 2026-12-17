@@ -91,8 +91,6 @@ namespace Stealth.Dev
                 ("d_contrast_10", () => Contrast(10f)),
                 ("e_agx", () => NeutralGrade()),
                 ("f_exposure_100", () => Exposure(1f)),
-                ("g_things_unlit", () => { Log($"value: {RoomGIObjects.Count} renderers on the stock lit shader carry the bounce"); RoomGIObjects.Enabled = false; return () => RoomGIObjects.Enabled = true; }),
-                ("h_things_x8", () => { RoomGIObjects.Boost = 8f; return () => RoomGIObjects.Boost = 1f; }),
                 ("i_gi_x4", () => Bounce(0f, 4f)),
             });
         }
@@ -338,7 +336,7 @@ namespace Stealth.Dev
         /// <summary>
         /// The scenario "cost": what each part of the picture built in this trial takes of the frame, the same view, one
         /// part off at a time (median frames, three rounds): as now; the occlusion as it was (SSAO 0.38 m) and none;
-        /// lamp shadows of a fixed width; things on the stock shader without the bounce; no bounce at all.
+        /// lamp shadows of a fixed width; no bounce at all.
         /// </summary>
         internal IEnumerator CostScenario()
         {
@@ -351,16 +349,14 @@ namespace Stealth.Dev
                 pcss.SetValue(asset, false);
                 return () => pcss.SetValue(asset, was);
             }
-            Action Things(bool on) { bool was = RoomGIObjects.Enabled; RoomGIObjects.Enabled = on; return () => RoomGIObjects.Enabled = was; }
             return RoomShots("cost", false, new (string, Func<Action>)[]
             {
                 ("a_now", () => null),
                 ("b_occlusion_as_was", () => Both(SsaoParam("Mode", "SSAO"), SsaoParam("Radius", 0.38f), SsaoParam("Intensity", 0.5f), SsaoParam("DirectLightingStrength", 0.32f))),
                 ("c_occlusion_none", () => SsaoParam("Intensity", 0f)),
                 ("d_shadows_fixed_width", NoPcss),
-                ("e_things_without_bounce", () => Things(false)),
                 ("f_no_bounce", () => Bounce(0f, 0f)),
-                ("g_fill_as_was", () => Both(Bounce(OldFill, 0f), Things(false))),
+                ("g_fill_as_was", () => Bounce(OldFill, 0f)),
             }, null, 3);
         }
 

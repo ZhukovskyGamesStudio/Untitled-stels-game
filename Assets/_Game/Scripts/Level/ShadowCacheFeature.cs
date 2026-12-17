@@ -294,6 +294,11 @@ namespace Stealth.Level
             static Vector3 s_ReachAt;
             static float s_Reach = -1f;
             static int s_Pass, s_ReachVersion = -1;
+            static readonly Dictionary<Material, int> s_PassOf = new();
+            static readonly List<(int material, int shape, int caster, int sub, int pass, Material mat, Mesh mesh)> s_FaceDraws = new();
+            static readonly System.Comparison<(int material, int shape, int caster, int sub, int pass, Material mat, Mesh mesh)> s_ByMaterial =
+                (a, b) => a.material != b.material ? a.material.CompareTo(b.material) : a.shape != b.shape ? a.shape.CompareTo(b.shape)
+                    : a.caster != b.caster ? a.caster.CompareTo(b.caster) : a.sub.CompareTo(b.sub);
 
             /// <summary>Entering Play, which does not reload the code: the log timers and the reach cache as a fresh start has them.</summary>
             [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -303,6 +308,8 @@ namespace Stealth.Level
                 s_Reported = false;
                 s_NextWhy = 0f;
                 s_Materials.Clear();
+                s_PassOf.Clear();
+                s_FaceDraws.Clear();
                 s_Draws = 0;
                 s_InReach.Clear();
                 s_ReachAt = default;
@@ -318,6 +325,9 @@ namespace Stealth.Level
                 var cmd = CommandBufferHelpers.GetNativeCommandBuffer(ctx.cmd);
                 var casters = ShadowCache.Casters;
                 var bounds = ShadowCache.CasterBounds;
+                var filters = ShadowCache.CasterFilters;
+                var places = ShadowCache.CasterPlaces;
+                s_PassOf.Clear(); // (a material's caster pass is found by its name once a frame, not once a draw)
                 // (viewports into render textures are not flipped on any device: a RenderDoc capture showed the slice at
                 // offset y 0 drawn with the device viewport y 0 — the slice's and the tile's pixels are counted alike)
                 const bool flip = false;
@@ -363,21 +373,30 @@ namespace Stealth.Level
                     {
                         var r = casters[c];
                         if (r == null || !r.enabled || !GeometryUtility.TestPlanesAABB(s_Planes, bounds[c])) continue;
-                        if (!r.gameObject.activeInHierarchy || !r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
+                        var mf = filters[c];
+                        var mesh = mf != null ? mf.sharedMesh : null;
+                        if (mesh == null || !r.gameObject.activeInHierarchy) continue;
                         // (each submesh with its own material's caster pass: a door or a drawer at rest has several)
                         r.GetSharedMaterials(s_Materials);
-                        var mesh = mf.sharedMesh;
-                        for (int sub = 0; sub < mesh.subMeshCount; sub++)
+                        int subs = mesh.subMeshCount;
+                        for (int sub = 0; sub < subs; sub++)
                         {
                             var mat = sub < s_Materials.Count && s_Materials[sub] != null ? s_Materials[sub] : d.Caster;
                             // (a material whose caster pass is off — glass, windows, decals: every transparent one — casts
                             // nothing in the pipeline; DrawMesh with the pass named would draw it all the same: closed glass doors
                             // at rest darkened the cupboard behind them)
-                            if (mat != d.Caster && !mat.GetShaderPassEnabled("ShadowCaster")) continue;
-                            int pass = mat == d.Caster ? d.CasterPass : mat.FindPass("ShadowCaster");
-                            if (pass >= 0) { cmd.DrawMesh(mesh, r.localToWorldMatrix, mat, sub, pass); s_Draws++; }
+                            int pass = d.CasterPass;
+                            if (mat != d.Caster && !s_PassOf.TryGetValue(mat, out pass))
+                                s_PassOf[mat] = pass = mat.GetShaderPassEnabled("ShadowCaster") ? mat.FindPass("ShadowCaster") : -1;
+                            if (pass >= 0) s_FaceDraws.Add((mat.GetHashCode(), mesh.GetHashCode(), c, sub, pass, mat, mesh));
                         }
                     }
+                    // (a material's draws one after another, then a mesh's: the nearest depth does not ask for an order, and a
+                    // change of material between every two draws is what they cost)
+                    s_FaceDraws.Sort(s_ByMaterial);
+                    foreach (var f in s_FaceDraws) cmd.DrawMesh(f.mesh, places[f.caster], f.mat, f.sub, f.pass);
+                    s_Draws += s_FaceDraws.Count;
+                    s_FaceDraws.Clear();
                 }
                 if (drew)
                 {

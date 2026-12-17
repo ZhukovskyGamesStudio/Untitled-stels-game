@@ -90,7 +90,8 @@ namespace Stealth.Level
             var parts = new List<MeshRenderer>();
             var found = alone && owner is MeshRenderer self ? new[] { self } : owner.GetComponentsInChildren<MeshRenderer>(true);
             foreach (var r in found)
-                if (r.shadowCastingMode is ShadowCastingMode.On or ShadowCastingMode.ShadowsOnly && r.gameObject.layer != ShadowCache.Layer
+                if (r.name != StillLamps.AnchorName // (a lamp's own speck must stay live: it keeps the lamp its shadow map)
+                    && r.shadowCastingMode is ShadowCastingMode.On or ShadowCastingMode.ShadowsOnly && r.gameObject.layer != ShadowCache.Layer
                     && r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null)
                     parts.Add(r);
             if (parts.Count == 0) return;

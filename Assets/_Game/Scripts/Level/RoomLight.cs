@@ -187,6 +187,10 @@ namespace Stealth.Level
             m_Steady = false;
         }
 
+        /// <summary>The room of the plan the lamp hangs in and the house it was looked up for (<see cref="RoomFillField.Sum"/>).</summary>
+        [System.NonSerialized] internal int FillRoom;
+        [System.NonSerialized] internal LevelLayout FillOf;
+
         bool m_Forced;
         /// <summary>
         /// Development (the scenario "grid"): the lamp burns as its switch would light it, whatever its room's state and
@@ -231,7 +235,7 @@ namespace Stealth.Level
                 m_Light.innerSpotAngle = cone * 0.5f;
                 // the prefab's shadow anchor sits above the lamp, outside a spot's cone: with nothing live in the cone the
                 // pipeline makes no shadow slice and the cache has nothing to paste into — the brightened lamp lit through
-                // the gallery slabs. Such lamps draw the static casters live (a few per atrium house).
+                // the gallery slabs. Such a lamp gets an anchor of its own once it has hung still (StillLamps); until then it draws the static casters live.
                 m_Light.cullingMask |= 1 << ShadowCache.Layer;
             }
             m_FillScale = Mathf.Clamp01(fillShare) / Mathf.Max(1f, boost);

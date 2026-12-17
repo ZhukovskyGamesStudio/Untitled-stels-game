@@ -18,6 +18,8 @@ namespace Stealth.Dev
     ///   -autotest &lt;scenario&gt; -shotdir dir      run a scripted scenario, log [AUTOTEST] lines, save screenshots
     ///   -autotest-linger                        keep running 45 s after the scenario (host waiting for clients)
     ///   -autotest-sound / -autotest-front       autotests are muted and stay behind other windows unless asked
+    ///   -traceshaders file                      write every shader variant and state the run draws with to this file when it
+    ///                                           ends (a .graphicsstate: what the game warms up behind the boot screen)
     ///   -ward                                   a game by hand (with -host-local) that starts in the cheat's nurse's ward:
     ///                                           one room, a bed, a nurse (NurseWard; Tools/dev.sh ward)
     /// </summary>
@@ -143,6 +145,17 @@ namespace Stealth.Dev
         int m_ShotIndex;
         readonly Dictionary<string, Func<IEnumerator>> m_Scenarios = new();
 
+        /// <summary>The shader globals of -global, set again every frame: the style sets its own when it is put on, later than this starts.</summary>
+        static IEnumerator HoldGlobals(System.Collections.Generic.List<(int id, float value)> held)
+        {
+            var endOfFrame = new WaitForEndOfFrame();
+            while (true)
+            {
+                foreach (var (id, value) in held) Shader.SetGlobalFloat(id, value);
+                yield return endOfFrame;
+            }
+        }
+
         internal static string Arg(string key)
         {
             var args = Environment.GetCommandLineArgs();
@@ -181,12 +194,30 @@ namespace Stealth.Dev
                 DevFlags.Mute = true;
                 AudioListener.volume = 0f;
             }
+            if (Arg("-traceshaders") is string trace)
+            {
+                m_Trace = new UnityEngine.Rendering.GraphicsStateCollection();
+                m_TracePath = trace;
+                Debug.Log($"[Dev] tracing shaders: {(m_Trace.BeginTrace() ? "started" : "REFUSED")}, {SystemInfo.graphicsDeviceType}");
+            }
             if (Arg("-ward") != null)
             {
                 DevFlags.AutotestCheats = true; // (the ward is a cheat: in any build)
                 DevFlags.CampFile = "";         // a test game never touches the player's camp
             }
             LivePerfRuns.StartLivePerf(); // (a development build played by hand: its long frames to the log)
+        }
+
+        UnityEngine.Rendering.GraphicsStateCollection m_Trace;
+        string m_TracePath;
+
+        void OnApplicationQuit()
+        {
+            if (m_Trace == null) return;
+            m_Trace.EndTrace();
+            bool saved = m_Trace.SaveToFile(m_TracePath);
+            Debug.Log($"[Dev] shaders traced: {m_Trace.variantCount} variants, {m_Trace.totalGraphicsStateCount} states, {m_Trace.computeVariantCount} compute; {(saved ? "written to " + m_TracePath : "NOT written")}");
+            m_Trace = null;
         }
 
         IEnumerator Start()
@@ -204,10 +235,21 @@ namespace Stealth.Dev
             DevFlags.NoShadowProxies = Arg("-noshadowproxies") != null;
             DevFlags.NoShadowCache = Arg("-noshadowcache") != null;
             DevFlags.MergeZTest = int.TryParse(Arg("-mergeztest"), out int zt) ? zt : 0;
+            if ((Arg("-perfoff") ?? "").Contains("carried")) DevFlags.NoCarriedRects = true; // (any run, also a plain play: the grids' carried fixtures without their highlight)
             if ((Arg("-perfoff") ?? "").Contains("shadows")) DevFlags.NoLampShadows = true; // (any scenario: the lamps light without shadow maps — the light's own cost)
             // (-perfoff normals: without the features that ask for the depth-normals prepass — what drawing the house a
             // second time costs, the most a deferred path could save; -perfoff feature:<Name> switches one off)
             FloorsScenarios.FeaturesOff(Arg("-perfoff") ?? "");
+            // (-global _StealthShadowFull=1,_StealthSkyOff=1: shader globals held through the run — what one part of the picture costs)
+            var held = new System.Collections.Generic.List<(int id, float value)>();
+            foreach (var pair in (Arg("-global") ?? "").Split(',', System.StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = pair.Split('=');
+                if (kv.Length != 2 || !float.TryParse(kv[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float value)) { Debug.LogError($"[AUTOTEST] -global: cannot read {pair}"); continue; }
+                held.Add((Shader.PropertyToID(kv[0]), value));
+                Debug.Log($"[AUTOTEST] global {kv[0]} = {kv[1]}");
+            }
+            if (held.Count > 0) StartCoroutine(HoldGlobals(held));
             DevFlags.SoftShadows = (Arg("-softshadows") ?? "").ToLowerInvariant() switch { "low" => 1, "medium" => 2, "high" => 3, _ => 0 };
             if (float.TryParse(Arg("-shadowbudget"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float budget)) DevFlags.ShadowBudget = budget; // (perf and look scenarios compare the lamps' shadow budgets)
             m_Name = Arg("-autotest");

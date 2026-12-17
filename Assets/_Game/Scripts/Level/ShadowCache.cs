@@ -149,6 +149,17 @@ namespace Stealth.Level
         public static IReadOnlyList<Bounds> CasterBounds => s_Bounds;
 
         static readonly List<Bounds> s_Bounds = new();
+
+        /// <summary>
+        /// Each caster's mesh filter and its place as it was put in (by index, with <see cref="Casters"/>; a cached caster does
+        /// not move): entering a room draws thousands of casters in one frame, and each asked the engine for both again for
+        /// every face that sees it (Lossless optimization review, H-A).
+        /// </summary>
+        public static IReadOnlyList<MeshFilter> CasterFilters => s_Filters;
+        public static IReadOnlyList<Matrix4x4> CasterPlaces => s_Places;
+
+        static readonly List<MeshFilter> s_Filters = new();
+        static readonly List<Matrix4x4> s_Places = new();
         static readonly Dictionary<MeshRenderer, int> s_Index = new();
 
         static void Put(MeshRenderer r)
@@ -157,6 +168,8 @@ namespace Stealth.Level
             s_Index[r] = s_Casters.Count;
             s_Casters.Add(r);
             s_Bounds.Add(r.bounds);
+            s_Filters.Add(r.TryGetComponent<MeshFilter>(out var mf) ? mf : null);
+            s_Places.Add(r.localToWorldMatrix);
         }
 
         /// <summary>Takes a caster out by swapping the last into its place (no shifting of thousands): false if it was not in.</summary>
@@ -168,10 +181,14 @@ namespace Stealth.Level
             {
                 s_Casters[i] = s_Casters[last];
                 s_Bounds[i] = s_Bounds[last];
+                s_Filters[i] = s_Filters[last];
+                s_Places[i] = s_Places[last];
                 s_Index[s_Casters[i]] = i;
             }
             s_Casters.RemoveAt(last);
             s_Bounds.RemoveAt(last);
+            s_Filters.RemoveAt(last);
+            s_Places.RemoveAt(last);
             s_Index.Remove(r);
             return true;
         }
@@ -220,6 +237,8 @@ namespace Stealth.Level
         {
             s_Casters.Clear();
             s_Bounds.Clear();
+            s_Filters.Clear();
+            s_Places.Clear();
             s_Index.Clear();
             TouchAll();
         }
@@ -265,6 +284,8 @@ namespace Stealth.Level
         {
             s_Casters.Clear();
             s_Bounds.Clear();
+            s_Filters.Clear();
+            s_Places.Clear();
             s_Index.Clear();
             TouchAll();
             Enabled = default;

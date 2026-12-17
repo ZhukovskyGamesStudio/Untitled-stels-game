@@ -22,13 +22,14 @@
 float _StealthBrdf;            // 1: this lighting
 float _StealthArea;            // 1: the ceiling panels are rectangles (with _StealthBrdf)
 float _StealthPanelCount;      // how many lamps the array holds
-float _StealthProbeGI;         // > 0: the room's probe lights the diffuse too (its strength; 1 is as the probe saw it)
+float _StealthProbeGI;         // (no longer read: the room's probe in the diffuse was a look-tool switch, and its code alone cost a 1440p frame 0.05 ms, 2026-12-17)
 #define STEALTH_MAX_PANELS 16
 // per lamp, five: the light's position (w 1) · panel A's middle (w the panels' facing x) · panel B's (w facing y) ·
 // half of a panel's width (w facing z) · half of a panel's depth
 float4 _StealthPanels[STEALTH_MAX_PANELS * 5];
 // the burning fixtures of the ceiling grids (PanelLights.PackRect): face (w reach), half x (w the light's height), half z,
-// light, the room's rectangle; the first _StealthRectKeys are lights of their own
+// light (w: of carried ones, how many of the same room's rectangle stand together from the first on), the room's rectangle;
+// the first _StealthRectKeys are lights of their own
 #define STEALTH_MAX_RECTS 32
 float _StealthRectCount, _StealthRectKeys;
 float _StealthRectsOff;         // (global, look tools: 1 = the grids' fixtures have no highlight of their shape, to compare)
@@ -41,6 +42,14 @@ float4 _RoomHeightGrid;                 // the map's corner in the world (x, z),
 float4 _RoomHeightScale;                // the tallest height it holds, floor to floor, a texel in metres, storeys (0: no map)
 float _StealthShadeOff;                 // (global, look tools: 1 = furniture shades nothing of the carried fixtures, to compare)
 float _StealthSkyOff;                   // (global, look tools: 1 = furniture hides nothing of the room's bounced light, to compare)
+// The bodies near the eye (BodyShades.cs: players, robots), as capsules: the light the room carries has no shadow map, so a
+// body took nothing of it and seemed to float over the floor. Per body, three: the axis's lower end (w the radius), its
+// upper end (w how much it shades: it fades in with nearness), its room's rectangle (x, z from – to).
+#define STEALTH_MAX_BODIES 8
+float _StealthBodyCount;
+float _StealthShadowFull;               // (global, look tools: 1 = the lamps' soft shadows read as URP reads them, to compare)
+float _StealthBodiesOff;                // (global, look tools: 1 = bodies shade nothing of the carried light, to compare)
+float4 _StealthBodies[STEALTH_MAX_BODIES * 3];
 TEXTURE2D(_StealthLtc);                 // (read with URP's sampler_LinearClamp: the shader is near its sixteen samplers)
 
 struct StealthBrdf
@@ -72,7 +81,7 @@ StealthBrdf StealthBrdfOf(float3 albedo, float metallic, float smoothness, float
     StealthBrdf b;
     b.sheen = fuzz * sqrt(saturate(albedo)) * (1.0 - metallic);       // (the fibres' own colour, paler than the weave's: Filament's default for cloth)
     b.diffuse = albedo * (1.0 - metallic);
-    b.f0 = lerp(kDielectricSpec.rgb, albedo, metallic);
+    b.f0 = min(lerp(kDielectricSpec.rgb, albedo, metallic), 1.0);     // (a metal's tint times its texture can pass 1: nothing gives back more than it got)
     b.f90 = saturate(50.0 * dot(b.f0, float3(0.33, 0.33, 0.33)));
     b.perceptualRoughness = max(1.0 - smoothness, 0.02);
     float a = max(b.perceptualRoughness * b.perceptualRoughness, HALF_MIN_SQRT);   // (URP's floor: a mirror's highlight is not a sub-pixel spark)
@@ -187,12 +196,9 @@ void StealthLightData(uint lightIndex, out float4 position, out float3 color)
 int StealthPanelOf(float3 lightPos)
 {
     int count = min((int)_StealthPanelCount, STEALTH_MAX_PANELS);
-    [loop] for (int k = 0; k < count; k++)
-    {
-        float3 d = _StealthPanels[k * 5].xyz - lightPos;
-        if (dot(d, d) < 1e-4) return k;
-    }
-    return -1;
+    int at = 0;
+    [loop] while (at < count * 5 && dot(_StealthPanels[at].xyz - lightPos, _StealthPanels[at].xyz - lightPos) >= 1e-4) at += 5;
+    return at < count * 5 ? (int)((uint)at / 5u) : -1;
 }
 
 // The two diffusers of lamp k as seen from the surface: their GGX share, times π / their area (a lamp of intensity I
@@ -298,7 +304,8 @@ static const float3 k_StealthSkyWays[STEALTH_SKY_WAYS] =
 float StealthFurnitureSky(float3 P, float3 N)
 {
     float storey = floor((P.y + 0.3) / _RoomHeightScale.y);
-    float3 from = P + N * (0.05 + 0.04 * (1.0 - abs(N.y)));
+    float lift = 0.05 + 0.04 * (1.0 - abs(N.y)), perTexel = rcp(_RoomHeightScale.z);
+    float3 from = P + N * lift;
     float h0 = from.y - storey * _RoomHeightScale.y;
     if (storey < 0.0 || storey >= _RoomHeightScale.w || h0 >= _RoomHeightScale.x || N.y < -0.7) return 1.0;
     float rise = _RoomHeightScale.x - h0;
@@ -310,18 +317,19 @@ float StealthFurnitureSky(float3 P, float3 N)
         UNITY_BRANCH
         if (weight > 0.03)
         {
-            float open = 1.0, ya = h0;
-            [loop] for (int k = 0; k < STEALTH_SKY_STEPS; k++)
+            // (written out, with everything a step shares with the others outside it: this walk was a fifth of a floor's
+            // pixel, 2026-12-17. dir is of length 1, so the way gone is along; N too, so lift and away are the clearance)
+            float open = 1.0, ya = h0, far = rise / dir.y, away = dot(dir, N);
+            float2 at = (from.xz - _RoomHeightGrid.xy) * _RoomHeightGrid.zw, go = dir.xz * _RoomHeightGrid.zw;
+            [unroll] for (int k = 0; k < STEALTH_SKY_STEPS; k++)
             {
-                float u = (k + 0.5) / STEALTH_SKY_STEPS, v = (k + 1.0) / STEALTH_SKY_STEPS;
-                float3 q = from + dir * (rise * u * u / dir.y);
-                float yb = h0 + rise * v * v;
-                float blur = min(0.02 + 0.35 * length(q - from), dot(q - P, N));
-                float lod = clamp(log2(max(blur / _RoomHeightScale.z, 1.0)), 0.0, 5.0);
-                float3 m = SAMPLE_TEXTURE2D_ARRAY_LOD(_RoomHeights, sampler_LinearClamp, (q.xz - _RoomHeightGrid.xy) * _RoomHeightGrid.zw, storey, lod).rgb;
-                float cover = max(m.b, 1e-3);
-                float top = m.r / cover * _RoomHeightScale.x, bottom = (1.0 - m.g / cover) * _RoomHeightScale.x;
-                float meets = saturate((min(yb, top) - max(ya, bottom) + 0.01) * 100.0);
+                const float u = (k + 0.5) / STEALTH_SKY_STEPS, v = (k + 1.0) / STEALTH_SKY_STEPS;
+                float along = far * (u * u), yb = h0 + rise * (v * v);
+                float blur = min(0.02 + 0.35 * along, lift + away * along);
+                float lod = min(log2(max(blur * perTexel, 1.0)), 5.0);
+                float3 m = SAMPLE_TEXTURE2D_ARRAY_LOD(_RoomHeights, sampler_LinearClamp, at + go * along, storey, lod).rgb;
+                float2 span = m.rg * (_RoomHeightScale.x / max(m.b, 1e-3));
+                float meets = saturate((min(yb, span.x) - max(ya, _RoomHeightScale.x - span.y) + 0.01) * 100.0);
                 open = min(open, 1.0 - saturate(m.b * 1.15 - 0.05) * meets);
                 ya = yb;
             }
@@ -332,16 +340,118 @@ float StealthFurnitureSky(float3 P, float3 N)
     return all > 0.0 ? lerp(1.0, lit / all, STEALTH_SKY_SHARE) : 1.0;
 }
 
+// What the bodies near a surface hide of the light the room carries: x of its bounce, from all round (the part of the
+// half-space over the surface the nearest ball of the capsule fills), y of what comes straight from the fixtures, along
+// toLight — their mean direction weighed by what each gives here; its length says how much they agree (1: one lamp, a
+// shadow under the body; many all round: nothing with a shape). A body does not shade itself.
+float2 StealthBodyShade(float3 P, float3 N, float3 toLight)
+{
+    float2 open = 1.0;
+    float agree = length(toLight);
+    float3 dir = toLight / max(agree, 1e-4);
+    int count = min((int)_StealthBodyCount, STEALTH_MAX_BODIES);
+    [loop] for (int k = 0; k < count; k++)
+    {
+        float4 a = _StealthBodies[k * 3], b = _StealthBodies[k * 3 + 1], room = _StealthBodies[k * 3 + 2];
+        float3 pa = a.xyz - P;
+        // (in its room and on its storey, within the reach of a shadow: no shade through a wall or a slab)
+        UNITY_BRANCH
+        if (P.x >= room.x && P.z >= room.y && P.x <= room.z && P.z <= room.w && pa.y > -3.0 && pa.y < 1.5 && dot(pa.xz, pa.xz) < 9.0)
+        {
+            float r = a.w;
+            float3 ab = b.xyz - a.xyz;
+            float len2 = max(dot(ab, ab), 1e-4);
+            float3 d = pa + ab * saturate(-dot(pa, ab) / len2);        // to the nearest point of its axis
+            float l = max(length(d), 1e-3), facing = dot(N, d) / l, away = l / r;
+            // its own surface: inside the capsule, or just over it and looking out
+            float other = smoothstep(0.7, 0.9, away) * (1.0 - (1.0 - smoothstep(1.3, 1.7, away)) * (1.0 - smoothstep(0.1, 0.4, facing))) * b.w;
+            float hidden = saturate(saturate(facing) * r * r / (l * l));
+            open.x *= 1.0 - other * hidden;
+            // the nearest the way to the light comes to the axis, against how far along it that is: a wide soft cone
+            float along = dot(dir, ab);
+            float t = saturate((dot(-pa, ab) - dot(-pa, dir) * along) / max(len2 - along * along, 1e-4 * len2));
+            float3 q = pa + ab * t;
+            float x = max(dot(q, dir), 1e-3);
+            float lit = smoothstep(0.0, 1.0, (length(q - dir * x) - r) / x + 0.5);
+            open.y *= 1.0 - other * agree * agree * (1.0 - lit) * step(2e-3, x) * (1.0 - smoothstep(1.5, 3.0, length(pa.xz))); // (gone by the gate above: no edge on the floor)
+        }
+    }
+    return open;
+}
+
 // Which light of its own among the grids' fixtures this light is (−1: none): it hangs under its fixture's middle.
 int StealthRectKeyOf(float3 lightPos)
 {
     int count = min((int)_StealthRectKeys, STEALTH_MAX_RECTS);
-    [loop] for (int k = 0; k < count; k++)
+    int at = 0;
+    [loop] while (at < count * 5)
     {
-        float3 d = float3(_StealthRects[k * 5].x, _StealthRects[k * 5 + 1].w, _StealthRects[k * 5].z) - lightPos;
-        if (dot(d, d) < 1e-3) return k;
+        float3 d = float3(_StealthRects[at].x, _StealthRects[at + 1].w, _StealthRects[at].z) - lightPos;
+        if (dot(d, d) < 1e-3) break;
+        at += 5;
     }
-    return -1;
+    return at < count * 5 ? (int)((uint)at / 5u) : -1;
+}
+
+// Whether a lamp can light a surface facing N at all (exact: where it cannot, every term StealthFragmentPBR adds for it is
+// 0). A point lamp behind the surface cannot; a ceiling fixture's face is wide, so it can while any of its corners is in
+// front. Asked before the lamp's shadow is read: soft shadows are the dearest thing a pixel buys of a lamp, and the
+// clusters hand a wall every lamp of the room behind it.
+// k, rk: which lamp of the array and which light of the grids' fixtures it is, where that had to be looked up (else
+// STEALTH_NOT_LOOKED: StealthFixtureOf does it once a pixel needs it — the searches are by place, one after another).
+#define STEALTH_NOT_LOOKED -2
+bool StealthFaces(uint i, float3 P, float3 N, bool panels, bool rects, out int k, out int rk)
+{
+    k = rk = STEALTH_NOT_LOOKED;
+    float4 pos;
+    float3 unused;
+    StealthLightData(i, pos, unused);
+    float ahead = dot(N, pos.xyz - P * pos.w);
+    if (ahead > 0.0) return true;
+    if (!(panels || rects) || ahead < -2.0) return false;             // (no fixture reaches 2 m from its light)
+    // (a lamp's two diffusers lie within a metre of it: PanelLights.PanelOffset, HalfWidth, HalfDepth, FaceDrop)
+    if (panels && ahead > -1.0)
+    {
+        k = StealthPanelOf(pos.xyz);
+        if (k >= 0) { rk = -1; return true; }
+    }
+    int key = rects ? StealthRectKeyOf(pos.xyz) : -1;
+    if (key < 0) return false;
+    if (k != STEALTH_NOT_LOOKED || !panels) { k = -1; rk = key; }     // (else the panels were not asked: both are looked up when needed)
+    return dot(N, _StealthRects[key * 5].xyz - P) + abs(dot(N, _StealthRects[key * 5 + 1].xyz * float3(1, 0, 0))) + abs(N.z * _StealthRects[key * 5 + 2].z) > 0.0;
+}
+
+// Which ceiling fixture this light is, unless StealthFaces found it already: k a lamp of the panels' array, rk a light of
+// the grids' fixtures (a lamp that is a panel is not asked for among them); −1: none.
+void StealthFixtureOf(uint i, bool panels, bool rects, inout int k, inout int rk)
+{
+    UNITY_BRANCH
+    if (rk == STEALTH_NOT_LOOKED)
+    {
+        float4 pos;
+        float3 unused;
+        StealthLightData(i, pos, unused);
+        k = panels ? StealthPanelOf(pos.xyz) : -1;
+        rk = rects && k < 0 ? StealthRectKeyOf(pos.xyz) : -1;
+    }
+}
+
+// Whether a lamp whose cookie is black here can still add light (exact): the faces of a ceiling fixture light and glint of
+// themselves, without the cookie, so the strip of wall between the light and its face stays. Every one of those terms is 0
+// level with the face or above it (StealthRectIrradiance, StealthRectShare), or behind both diffusers (StealthPanelsShare).
+// The ceiling faces every lamp under it, and each lamp's whole soft shadow was read there to be multiplied by 0.
+bool StealthLitByFace(float3 P, int k, int rk)
+{
+    bool lit = false;
+    UNITY_BRANCH
+    if (rk >= 0) lit = _StealthRects[rk * 5].y - P.y > 1e-3;
+    else if (k >= 0)
+    {
+        float4 a = _StealthPanels[k * 5 + 1], b = _StealthPanels[k * 5 + 2];
+        float3 facing = float3(a.w, b.w, _StealthPanels[k * 5 + 3].w);
+        lit = dot(a.xyz - P, facing) < 0.0 || dot(b.xyz - P, facing) < 0.0;
+    }
+    return lit;
 }
 
 // The light that comes back from the room, round the normal: the room's reflection probe (a picture of the lit room)
@@ -358,15 +468,150 @@ float3 StealthProbeDiffuse(float3 N, float3 P, float2 screenUv)
     return DecodeHDREnvironment(e, unity_SpecCube0_HDR);
 }
 
+// A lamp's size-aware shadow, as URP's SampleShadow_PCSS_Punctual (URP 17.7, Core's PCSS.hlsl) draws it, for fewer reads.
+// URP searches with 24 reads and then always filters with 16 more; but a pixel whose whole search sees nothing in the way is
+// lit, and one that sees nothing but blockers over a disc its filter does not outgrow is dark: only the rest is filtered.
+// The search reads four depths at a time: 12 gathers on URP's disc and one in its middle (what is thinner than the gaps
+// between them). 13 reads for 40 on a floor or a far wall, 29 at a shadow's edge — and on a wall close beside its lamp,
+// which lies askew in the shadow map and so shades itself in the search. The soft shadows were 3200 of the 7100 steps of a
+// wall's pixel under three lamps (traced in a hospital corridor, 2026-12-16).
+// (_StealthShadowFull, look tools: 1 = URP's own, to compare)
+#define STEALTH_SHADOW_SEARCH 12
+#define STEALTH_SHADOW_FILTER 16 // (URP's reads of the filter, as our quality asks; any other count takes its own loop)
+
+// URP's disc (GetFibonacciSpiralDirection(i) · sqrt((i + 0.5) / count)) for the two counts, two reads to a row.
+static const float4 k_StealthSearchDisc[STEALTH_SHADOW_SEARCH / 2] =
+{
+    float4(0.204124145, 0, -0.260699267, 0.238821884), float4(0.0399042013, -0.454687792, 0.328594541, 0.428593391),
+    float4(-0.603011395, -0.106664225, 0.571225035, -0.363366609), float4(-0.191063595, 0.71074705, -0.364378997, -0.701589586),
+    float4(0.790556673, 0.288710029, -0.822442486, 0.339492303), float4(0.396471625, -0.847236833, 0.292982446, 0.934074205),
+};
+static const float4 k_StealthFilterDisc[STEALTH_SHADOW_FILTER / 2] =
+{
+    float4(0.176776695, 0, -0.225772188, 0.206825818), float4(0.034558052, -0.393771179, 0.28457122, 0.371172764),
+    float4(-0.522223187, -0.0923739287, 0.494695392, -0.314684715), float4(-0.165465927, 0.615525001, -0.315561468, -0.607594404),
+    float4(0.684642162, 0.250030219, -0.712256086, 0.294008958), float4(0.343354499, -0.73372862, 0.253730241, 0.80893199),
+    float4(-0.764745892, -0.443185876, 0.897133984, -0.19723239), float4(-0.547506905, 0.778772232, -0.126486773, -0.976089697),
+};
+
+half StealthSoftShadow(int lightIndex, int slice, float4 shadowCoord, float2 positionSS, half strength)
+{
+#if !defined(SHADER_API_GLES3) && !defined(URP_SHADER_API_GLCORE)
+    float3 c = shadowCoord.xyz / shadowCoord.w;
+    float4 params = _AdditionalLightsPCSSData[lightIndex];             // (softness, least filter radius, search reads, filter reads)
+    float4 zBuffer = _AdditionalLightsPCSSData[MAX_VISIBLE_LIGHTS + lightIndex];
+    float4 atlas = _AdditionalLightsPCSSData[2 * MAX_VISIBLE_LIGHTS + slice];
+    if (atlas.z <= 0.0 || BEYOND_SHADOW_FAR(c)) return half(1.0); // (a slice never drawn, as URP)
+
+    float angle = InterleavedGradientNoise(positionSS, (uint)_AdditionalShadowFadeParams.z) * 2.0 * PI;
+    float2 jitter = float2(sin(angle), cos(angle));
+    float2 texel = rcp(_AdditionalShadowmapSize.zw);
+    float4 bounds = float4(atlas.x + 0.5 * texel.x, atlas.x + atlas.z - 0.5 * texel.x, atlas.y + 0.5 * texel.y, atlas.y + atlas.w - 0.5 * texel.y);
+    float softest = 0.04 * (atlas.z * _AdditionalShadowmapSize.z / 512.0);
+
+    // 1) what stands in the way, over the disc the lamp's size can throw
+    float radius = min(params.x + 1e-6, softest) * 4096.0;
+    float sum = 0.0, blocked = 0.0, seen = 0.0;
+    // (the disc turned by the jitter, in the atlas; a read past the face counts for nothing. Two reads a turn from a table:
+    // one costs a dozen steps and no branch — it was 31, and the search with the filter a third of a floor's pixel,
+    // 2026-12-17. Not written out whole: that keeps twice the registers)
+    float2 turnX = float2(jitter.y, -jitter.x) * texel, turnY = float2(jitter.x, jitter.y) * texel;
+    float4 mid = 0.5 * (bounds.xzxz + bounds.ywyw), reach = 0.5 * (bounds.ywyw - bounds.xzxz);
+    {
+        float4 depth = _AdditionalLightsShadowmapTexture.GatherRed(sampler_PointClamp, c.xy);
+        float4 closer = all(abs(c.xy - mid.xy) <= reach.xy) ? float4(COMPARE_DEVICE_DEPTH_CLOSER(depth, c.z)) : 0.0;
+        sum = dot(depth, closer);
+        blocked = dot(closer, 1.0);
+        seen = all(abs(c.xy - mid.xy) <= reach.xy) ? 4.0 : 0.0;
+    }
+    float2 spanX = turnX * radius, spanY = turnY * radius;
+    [loop] for (int i = 0; i < STEALTH_SHADOW_SEARCH / 2; i++)
+    {
+        float4 o = k_StealthSearchDisc[i];
+        float4 uv = c.xyxy + spanX.xyxy * o.xxzz + spanY.xyxy * o.yyww;
+        bool4 at = abs(uv - mid) <= reach;
+        float2 inside = float2(at.x && at.y, at.z && at.w);
+        float4 near = _AdditionalLightsShadowmapTexture.GatherRed(sampler_PointClamp, uv.xy);
+        float4 far = _AdditionalLightsShadowmapTexture.GatherRed(sampler_PointClamp, uv.zw);
+        float4 nearer = inside.x * float4(COMPARE_DEVICE_DEPTH_CLOSER(near, c.z)), farther = inside.y * float4(COMPARE_DEVICE_DEPTH_CLOSER(far, c.z));
+        sum += dot(near, nearer) + dot(far, farther);
+        blocked += dot(nearer + farther, 1.0);
+        seen += 4.0 * (inside.x + inside.y);
+    }
+    // 2) how wide its edge is here (URP's fit, word for word)
+    float lit = 1.0;
+    UNITY_BRANCH
+    if (blocked > 0.0)
+    {
+        float blocker = sum / blocked;
+        float dist = min(1.0 / (zBuffer.z * blocker + zBuffer.w), 7.5), dist2 = dist * dist;
+        float scale = 3.298300241 - 2.001364639 * dist + 0.4967311427 * dist2 - 0.05464058455 * dist * dist2 + 0.0021974 * dist2 * dist2;
+        float width = max(min(params.x * scale, softest) * PenumbraSizePunctual(c.z, blocker), params.y) * 4096.0;
+        // 3) the filter, URP's. (Near the lamp it is wider than the search: light reaches in from past the search's disc)
+        lit = 0.0;
+        UNITY_BRANCH
+        if (blocked < seen || width > radius)
+        {
+            UNITY_BRANCH
+            if ((int)params.w == STEALTH_SHADOW_FILTER)
+            {
+                float2 stepX = turnX * width, stepY = turnY * width;
+                float open = 0.0, on = 0.0;
+                [loop] for (int j = 0; j < STEALTH_SHADOW_FILTER / 2; j++)
+                {
+                    float4 o = k_StealthFilterDisc[j];
+                    float4 uv = c.xyxy + stepX.xyxy * o.xxzz + stepY.xyxy * o.yyww;
+                    bool4 at = abs(uv - mid) <= reach;
+                    float2 inside = float2(at.x && at.y, at.z && at.w);
+                    open += inside.x * SAMPLE_TEXTURE2D_SHADOW(_AdditionalLightsShadowmapTexture, sampler_LinearClampCompare, float3(uv.xy, c.z)).r
+                          + inside.y * SAMPLE_TEXTURE2D_SHADOW(_AdditionalLightsShadowmapTexture, sampler_LinearClampCompare, float3(uv.zw, c.z)).r;
+                    on += inside.x + inside.y;
+                }
+                lit = on > 0.0 ? open / on : 1.0;
+            }
+            else lit = PCSS_Punctual(c, width, texel, bounds, jitter, _AdditionalLightsShadowmapTexture, sampler_LinearClampCompare, (int)params.w);
+        }
+    }
+    return LerpWhiteTo(half(lit), strength);
+#else
+    return half(1.0);
+#endif
+}
+
+// URP's AdditionalLightShadow(…, usePCSS: true), but a size-aware lamp's shadow by StealthSoftShadow. (The project bakes no
+// shadows; a variant that has them, or a light with another filter, takes URP's own.)
+half StealthLampShadow(int lightIndex, float3 positionWS, half3 lightDirection, half4 shadowMask, half4 occlusionProbeChannels, bool receiveShadows, float3 normalWS, float2 positionSS)
+{
+    half result = half(1.0);
+    half4 shadowParams = GetAdditionalLightShadowParams(lightIndex);
+    UNITY_BRANCH
+    if (ShadowsPCSSAvailable() && AdditionalLightShadowsAvailable() && receiveShadows && !BakedShadowsAvailable()
+        && shadowParams.y == SOFT_SHADOW_QUALITY_PCSS && _StealthShadowFull < 0.5)
+    {
+        int slice = shadowParams.w;
+        UNITY_BRANCH
+        if (slice >= 0)
+        {
+            if (shadowParams.z) slice += CubeMapFaceID(-lightDirection);
+            float3 from = positionWS;
+            if (_SHADOW_RECEIVER_NORMAL_BIAS) from += normalWS * GetAdditionalLightShadowReceiverNormalBias(lightIndex);
+            half shadow = StealthSoftShadow(lightIndex, slice, mul(_AdditionalLightsWorldToShadow[slice], float4(from, 1.0)), positionSS, shadowParams.x);
+            result = lerp(shadow, half(1.0), GetAdditionalLightShadowFade(positionWS));
+        }
+    }
+    else result = AdditionalLightShadow(lightIndex, positionWS, lightDirection, shadowMask, occlusionProbeChannels, receiveShadows, normalWS, positionSS, true);
+    return result;
+}
+
 // One lamp of the additional-lights loop as URP's GetAdditionalLight(i, inputData, shadowMask, aoFactor, receiveShadows,
 // isSurfaceTypeTransparent) fetches it (RealtimeLights.hlsl, URP 17.7 of Unity 7000.0.0a22) — but its shadow (16 taps of the
 // soft-shadow tent) and cookie only where the lamp can add light: false, and the lamp is to be skipped, when it is not on the
 // mesh's light layers, its distance attenuation is 0 (past its range, behind a spot's cone) or, with needFacing, the surface
-// faces away from it (N·L as URP's LightingPhysicallyBased computes it is 0). Exact: URP adds brdf · colour · (distance ·
+// faces away from it (N·L as URP's LightingPhysicallyBased computes it is 0), or its cookie is black. Exact: URP adds brdf · colour · (distance ·
 // shadow) · N·L, which is exactly 0 then, whatever the shadow and the cookie say. The clusters know nothing of walls or facing:
 // a pixel is handed every lamp near it, and each paid its shadow fetch before (Lossless optimization review, G1).
 bool StealthAdditionalLight(uint i, InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool receiveShadows,
-    bool isSurfaceTypeTransparent, uint meshRenderingLayers, bool needFacing, out Light light)
+    bool isSurfaceTypeTransparent, uint meshRenderingLayers, bool needFacing, bool panels, bool rects, inout int k, inout int rk, out Light light)
 {
 #if USE_CLUSTER_LIGHT_LOOP
     int lightIndex = i;
@@ -377,14 +622,34 @@ bool StealthAdditionalLight(uint i, InputData inputData, half4 shadowMask, Ambie
     if (!IsMatchingLightLayer(light, meshRenderingLayers)) return false;
     half NdotL = saturate(dot((half3)inputData.normalWS, light.direction)); // (as LightingPhysicallyBased: a half3 normal)
     if (!(light.distanceAttenuation > 0.0) || (needFacing && !(NdotL > 0.0))) return false;
-    half4 occlusionProbeChannels = _AdditionalLightsOcclusionProbes[lightIndex];
-    light.shadowAttenuation = AdditionalLightShadow(lightIndex, inputData.positionWS, light.direction, shadowMask, occlusionProbeChannels,
-        receiveShadows, inputData.geometricNormalWS, inputData.positionCS.xy, true);
+    // (the cookie before the shadow: where it is black only a fixture's own faces can light the surface — StealthLitByFace)
     real3 cookieColor = SampleAdditionalLightCookie(lightIndex, inputData.positionWS);
+    UNITY_BRANCH
+    if (!(cookieColor.r + cookieColor.g + cookieColor.b > 0.0))
+    {
+        if (needFacing) return false;
+        StealthFixtureOf(i, panels, rects, k, rk);
+        if (!StealthLitByFace(inputData.positionWS, k, rk)) return false;
+    }
+    half4 occlusionProbeChannels = _AdditionalLightsOcclusionProbes[lightIndex];
+    light.shadowAttenuation = StealthLampShadow(lightIndex, inputData.positionWS, light.direction, shadowMask, occlusionProbeChannels,
+        receiveShadows, inputData.geometricNormalWS, inputData.positionCS.xy);
     light.color *= cookieColor;
     if (!isSurfaceTypeTransparent && ScreenSpaceOcclusionAvailable() && IsLightingFeatureEnabled(DEBUGLIGHTINGFEATUREFLAGS_AMBIENT_OCCLUSION))
         light.color *= aoFactor.directAmbientOcclusion;
     return true;
+}
+
+// The moon (URP's GetMainLight) with its shadow read only where it can light the surface: facing it, and burning. Exact:
+// elsewhere its term is 0 whatever the shadow says (N·L, or its colour), and its 16 reads were paid by every pixel — the
+// ceilings and the far walls of every room among them. (Nothing else takes the shadow: no lightmaps to subtract it from.)
+Light StealthMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool receiveShadows, bool isSurfaceTypeTransparent)
+{
+    Light light = GetMainLight();
+    UNITY_BRANCH
+    if (dot(inputData.normalWS, light.direction) > 0.0 && light.color.r + light.color.g + light.color.b > 0.0)
+        light = GetMainLight(inputData, shadowMask, aoFactor, receiveShadows, isSurfaceTypeTransparent);
+    return light;
 }
 
 // URP's UniversalFragmentPBR(inputData, surfaceData) — copied line for line from URP 17.7 (Unity 7000.0.0a22, Lighting.hlsl
@@ -417,7 +682,7 @@ URP_LIGHT_ACCUM4 StealthUniversalPBR(InputData inputData, SurfaceData surfaceDat
     AmbientOcclusionFactor aoFactor = CreateAmbientOcclusionFactor(inputData, surfaceData, isSurfaceTypeTransparent);
     uint meshRenderingLayers = GetMeshRenderingLayer();
 
-    Light mainLight = GetMainLight(inputData, shadowMask, aoFactor, receiveShadows, isSurfaceTypeTransparent);
+    Light mainLight = StealthMainLight(inputData, shadowMask, aoFactor, receiveShadows, isSurfaceTypeTransparent);
 
     MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI);
 
@@ -444,8 +709,9 @@ URP_LIGHT_ACCUM4 StealthUniversalPBR(InputData inputData, SurfaceData surfaceDat
         CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
 
         Light light;
+        int none = -1;
         UNITY_BRANCH
-        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, receiveShadows, isSurfaceTypeTransparent, meshRenderingLayers, true, light))
+        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, receiveShadows, isSurfaceTypeTransparent, meshRenderingLayers, true, false, false, none, none, light))
         {
             lightingData.additionalLightsColor += LightingPhysicallyBased(brdfData, brdfDataClearCoat, light,
                                                                           inputData.normalWS, inputData.viewDirectionWS,
@@ -456,8 +722,9 @@ URP_LIGHT_ACCUM4 StealthUniversalPBR(InputData inputData, SurfaceData surfaceDat
 
     LIGHT_LOOP_BEGIN(pixelLightCount)
         Light light;
+        int none = -1;
         UNITY_BRANCH
-        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, receiveShadows, isSurfaceTypeTransparent, meshRenderingLayers, true, light))
+        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, receiveShadows, isSurfaceTypeTransparent, meshRenderingLayers, true, false, false, none, none, light))
         {
             lightingData.additionalLightsColor += LightingPhysicallyBased(brdfData, brdfDataClearCoat, light,
                                                                           inputData.normalWS, inputData.viewDirectionWS,
@@ -485,7 +752,7 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     half4 shadowMask = CalculateShadowMask(inputData);
     AmbientOcclusionFactor aoFactor = CreateAmbientOcclusionFactor(inputData, surfaceData);
     uint meshRenderingLayers = GetMeshRenderingLayer();
-    Light mainLight = GetMainLight(inputData, shadowMask, aoFactor);
+    Light mainLight = StealthMainLight(inputData, shadowMask, aoFactor, ReceiveShadows(), IsSurfaceTypeTransparent());
     MixRealtimeAndBakedGI(mainLight, N, inputData.bakedGI);
 
     // what comes from all round: the room's reflection (and SSR), leaning to the normal where rough, fading where hidden
@@ -494,6 +761,9 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     float3 R = reflect(-V, N);
     float3 dominant = normalize(lerp(N, R, (1.0 - a) * (sqrt(1.0 - a) + a)));
     float specOcclusion = saturate(pow(abs(b.NoV + ao), exp2(-16.0 * a - 1.0)) - 1.0 + ao);
+    // (a reflected ray that a bevel or a normal map turns into the surface itself sees the surface, not the room)
+    float horizon = saturate(1.0 + dot(dominant, normalize(inputData.geometricNormalWS)));
+    specOcclusion *= horizon * horizon;
     float3 reflection = GlossyEnvironmentReflection(dominant, P, b.perceptualRoughness, 1.0, inputData.normalizedScreenSpaceUV);
 
     // (_StealthRectsOff, look and frame tools: 1 none of the fixtures' part; 4 their shade without their highlights —
@@ -516,36 +786,50 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     // surface — a point's cosine over its distance squared; the weight only shares the shade out)
     float3 carried = 0;
     float shadeLit = 0, shadeAll = 0;
+    float3 shadeFrom = 0;                                              // (the fixtures' mean direction, as each lights this surface)
     UNITY_BRANCH
     if (rects)
     {
         bool shade = _RoomHeightScale.w > 0.5 && _StealthShadeOff < 0.5;
         bool glossy = b.perceptualRoughness < 0.8;
         int rectCount = min((int)_StealthRectCount, STEALTH_MAX_RECTS);
-        [loop] for (int r = min((int)_StealthRectKeys, rectCount); r < rectCount; r++)
+        // (the fixtures of one room stand together, as many as the first one's light says in its w: a room the surface is
+        // not in is stepped over whole — a corridor's pixel walked the 32 nearest of every room around)
+        [loop] for (int first = min((int)_StealthRectKeys, rectCount); first < rectCount;)
         {
-            float4 rc = _StealthRects[r * 5], rroom = _StealthRects[r * 5 + 4];
-            float3 rd = rc.xyz - P;
-            float d2 = dot(rd, rd), rf = d2 / (rc.w * rc.w);
+            int next = min(first + max((int)_StealthRects[first * 5 + 3].w, 1), rectCount);
+            float4 rroom = _StealthRects[first * 5 + 4];
             UNITY_BRANCH
-            if (rd.y > 0.02 && rd.y < 3.0 && rf < 1.0 && P.x >= rroom.x && P.z >= rroom.y && P.x <= rroom.z && P.z <= rroom.w)
+            if (P.x >= rroom.x && P.z >= rroom.y && P.x <= rroom.z && P.z <= rroom.w)
             {
-                float3 toRect = rd * rsqrt(max(d2, 1e-6));
-                float NoL = saturate(dot(N, toRect));
-                float window = saturate(1.0 - rf * rf);
-                float weight = NoL * window * window / max(d2, 0.05);
-                float share = 0.0;
-                UNITY_BRANCH
-                if (glossy && _StealthRectsOff < 3.5) share = StealthRectShare(r, P, basis, invM, false);
-                float open = 1.0;
-                UNITY_BRANCH
-                if (shade && (weight > 0.02 || share > 1e-3)) open = StealthFurnitureShade(P, N, rc.xyz, 2.0 * _StealthRects[r * 5 + 1].x);
-                float3 rgb = _StealthRects[r * 5 + 3].rgb;
-                weight *= dot(rgb, 0.3333);
-                shadeAll += weight;
-                shadeLit += weight * open;
-                carried += rgb * (share * open * StealthMicroShadow(NoL));
+                [loop] for (int r = first; r < next; r++)
+                {
+                    float4 rc = _StealthRects[r * 5];
+                    float3 rd = rc.xyz - P;
+                    float d2 = dot(rd, rd), rf = d2 / (rc.w * rc.w);
+                    UNITY_BRANCH
+                    if (rd.y > 0.02 && rd.y < 3.0 && rf < 1.0)
+                    {
+                        float3 toRect = rd * rsqrt(max(d2, 1e-6));
+                        float NoL = saturate(dot(N, toRect));
+                        float window = saturate(1.0 - rf * rf);
+                        float weight = NoL * window * window / max(d2, 0.05);
+                        float share = 0.0;
+                        UNITY_BRANCH
+                        if (glossy && _StealthRectsOff < 3.5) share = StealthRectShare(r, P, basis, invM, false);
+                        float open = 1.0;
+                        UNITY_BRANCH
+                        if (shade && (weight > 0.02 || share > 1e-3)) open = StealthFurnitureShade(P, N, rc.xyz, 2.0 * _StealthRects[r * 5 + 1].x);
+                        float3 rgb = _StealthRects[r * 5 + 3].rgb;
+                        weight *= dot(rgb, 0.3333);
+                        shadeAll += weight;
+                        shadeLit += weight * open;
+                        shadeFrom += toRect * weight;
+                        carried += rgb * (share * open * StealthMicroShadow(NoL));
+                    }
+                }
             }
+            first = next;
         }
     }
 
@@ -555,14 +839,19 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     float sky = 1.0;
     UNITY_BRANCH
     if (_RoomHeightScale.w > 0.5 && _StealthSkyOff < 0.5 && dot(bounce, 1.0) > 1e-4) sky = StealthFurnitureSky(P, N);
+    float2 bodies = 1.0;
     UNITY_BRANCH
-    if (shadeLit < shadeAll * 0.995 || sky < 0.995)
+    if (_StealthBodyCount > 0.5 && _StealthBodiesOff < 0.5 && dot(bounce, 1.0) > 1e-4)
     {
-        float3 direct = min(RoomGIDirectAt(P, N), bounce);
-        bounce = (bounce - direct) * sky + direct * (shadeAll > 0.0 ? shadeLit / shadeAll : 1.0);
+        bodies = StealthBodyShade(P, N, shadeFrom / max(shadeAll, 1e-5));
+        carried *= bodies.y;
     }
     UNITY_BRANCH
-    if (_StealthProbeGI > 0.0) bounce += StealthProbeDiffuse(N, P, inputData.normalizedScreenSpaceUV) * _StealthProbeGI;
+    if (shadeLit < shadeAll * 0.995 || sky < 0.995 || min(bodies.x, bodies.y) < 0.995)
+    {
+        float3 direct = min(RoomGIDirectAt(P, N), bounce);
+        bounce = (bounce - direct) * (sky * bodies.x) + direct * ((shadeAll > 0.0 ? shadeLit / shadeAll : 1.0) * bodies.y);
+    }
     float3 color = bounce * b.diffuse * (1.0 - b.specAlbedo) * lerp(ao, StealthMultiBounce(ao, b.diffuse), 0.5) // (the whole of it lifted a pale floor's corners to nothing)
         + reflection * b.specAlbedo * b.energy * specOcclusion;
     // (cloth's fibres in the light from all round: about what the lobe above reflects of an even sky — little head on, a third at the rim)
@@ -581,32 +870,34 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     {
         CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
         Light light;
-        // (a lamp out of reach here skips its shadow and cookie: every term below is × its distance attenuation, 0)
+        int none = -1;
+        // (a lamp out of reach or behind the surface skips its shadow and cookie: every term below is 0 for it)
         UNITY_BRANCH
-        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, ReceiveShadows(), IsSurfaceTypeTransparent(), meshRenderingLayers, false, light))
+        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, ReceiveShadows(), IsSurfaceTypeTransparent(), meshRenderingLayers, true, false, false, none, none, light))
             color += StealthDirect(b, N, V, light.direction, light.color * (light.distanceAttenuation * light.shadowAttenuation), 1.0);
     }
     #endif
 
     LIGHT_LOOP_BEGIN(pixelLightCount)
+        // (a step of its own, not "&&": HLSL works out both sides of one, and the shadow would be read all the same)
+        int k, rk;
+        if (!StealthFaces(lightIndex, P, N, panels, rects, k, rk)) continue;
         Light light;
         UNITY_BRANCH
-        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, ReceiveShadows(), IsSurfaceTypeTransparent(), meshRenderingLayers, false, light))
+        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, ReceiveShadows(), IsSurfaceTypeTransparent(), meshRenderingLayers, false, panels, rects, k, rk, light))
         {
-            int k = -1;
             float4 lightPos = 0;
             float3 rawColor = 0;
             // (a lamp whose light does not reach this pixel — out of its range, or all in shadow — is not looked up:
             // the clusters do not know of walls, and a pixel is handed every lamp near it)
             float reach = light.distanceAttenuation * light.shadowAttenuation;
-            int rk = -1;
             UNITY_BRANCH
             if ((panels || rects) && reach > 1e-5)
             {
                 StealthLightData(lightIndex, lightPos, rawColor);
-                if (panels) k = StealthPanelOf(lightPos.xyz);
-                if (rects && k < 0) rk = StealthRectKeyOf(lightPos.xyz);
+                StealthFixtureOf(lightIndex, panels, rects, k, rk);
             }
+            else k = rk = -1;
             float3 radiance = light.color * reach;
             UNITY_BRANCH
             if (rk >= 0 && _StealthRectDiffuseOff < 0.5)

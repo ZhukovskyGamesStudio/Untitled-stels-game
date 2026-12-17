@@ -37,29 +37,36 @@ bool GIOpen(int f, int2 c, int2 step)
     return (GICell(f, low) & (step.x != 0 ? GI_BLOCK_X : GI_BLOCK_Z)) == 0u;
 }
 
-float3 GIUnpack(uint c)
+// (the square of what is packed, in its own steps: GIScale makes light of it, once for the whole read)
+float3 GIRaw(uint c)
 {
-    float3 v = float3((c >> 21) & 2047u, (c >> 10) & 2047u, c & 1023u) / float3(2047.0, 2047.0, 1023.0);
-    return v * v * _RoomGILayers.w;
+    float3 v = (c.xxx >> uint3(21u, 10u, 0u)) & uint3(2047u, 2047u, 1023u);
+    return v * v;
+}
+float3 GIScale() { return _RoomGILayers.w * rcp(float3(2047.0 * 2047.0, 2047.0 * 2047.0, 1023.0 * 1023.0)); }
+
+// the light on a surface at one probe (the ambient cube: each axis weighed by the normal's square along it): at — its
+// first number, side — which of them face the normal
+float3 GIProbe(int at, int3 side, float3 sq, bool direct)
+{
+    int3 i = at + side;
+    if (direct) return sq.x * GIRaw(_RoomGIDirect[i.x]) + sq.y * GIRaw(_RoomGIDirect[i.y]) + sq.z * GIRaw(_RoomGIDirect[i.z]);
+    return sq.x * GIRaw(_RoomGIProbes[i.x]) + sq.y * GIRaw(_RoomGIProbes[i.y]) + sq.z * GIRaw(_RoomGIProbes[i.z]);
 }
 
-// the light on a surface facing n at one probe (the ambient cube: each axis weighed by the normal's square along it)
-float3 GIProbe(int f, int layer, int2 c, float3 n, bool direct)
+// (home: the cell's first number at this height; to: how far on the neighbours along x and along z are)
+float3 GILayer(int home, int2 to, bool openX, bool openZ, bool openD, float2 t, int3 side, float3 sq, bool direct)
 {
-    int probe = ((f * 3 + layer) * (int)_RoomFillGrid.y + c.y) * (int)_RoomFillGrid.x + c.x;
-    float3 sq = n * n;
-    uint base = (uint)probe * 6u;
-    uint ix = base + (n.x >= 0 ? 0u : 1u), iy = base + (n.y >= 0 ? 2u : 3u), iz = base + (n.z >= 0 ? 4u : 5u);
-    if (direct) return sq.x * GIUnpack(_RoomGIDirect[ix]) + sq.y * GIUnpack(_RoomGIDirect[iy]) + sq.z * GIUnpack(_RoomGIDirect[iz]);
-    return sq.x * GIUnpack(_RoomGIProbes[ix]) + sq.y * GIUnpack(_RoomGIProbes[iy]) + sq.z * GIUnpack(_RoomGIProbes[iz]);
-}
-
-float3 GILayer(int f, int layer, int2 home, int2 s, bool openX, bool openZ, bool openD, float2 t, float3 n, bool direct)
-{
-    float3 c = GIProbe(f, layer, home, n, direct);
-    float3 cx = openX ? GIProbe(f, layer, home + int2(s.x, 0), n, direct) : c;
-    float3 cz = openZ ? GIProbe(f, layer, home + int2(0, s.y), n, direct) : c;
-    float3 cd = openD ? GIProbe(f, layer, home + s, n, direct) : (cx + cz) * 0.5;
+    float3 c = GIProbe(home, side, sq, direct);
+    // (branches, not "?:", which reads the probe of a shut side too and throws it away)
+    float3 cx = c, cz = c;
+    UNITY_BRANCH
+    if (openX) cx = GIProbe(home + to.x, side, sq, direct);
+    UNITY_BRANCH
+    if (openZ) cz = GIProbe(home + to.y, side, sq, direct);
+    float3 cd = (cx + cz) * 0.5;
+    UNITY_BRANCH
+    if (openD) cd = GIProbe(home + to.x + to.y, side, sq, direct);
     return lerp(lerp(c, cx, t.x), lerp(cz, cd, t.x), t.y);
 }
 
@@ -99,9 +106,16 @@ float3 RoomGIRead(float3 p, float3 n, bool direct)
     int lo = h < _RoomGILayers.y ? 0 : 1;
     float a = lo == 0 ? _RoomGILayers.x : _RoomGILayers.y, b = lo == 0 ? _RoomGILayers.y : _RoomGILayers.z;
     float k = saturate((h - a) / (b - a));
-    float3 e0 = GILayer(f, lo, home, s, openX, openZ, openD, t, n, direct);
-    float3 e1 = GILayer(f, lo + 1, home, s, openX, openZ, openD, t, n, direct);
-    return lerp(e0, e1, k) * _RoomGIStrength;
+    // (under the lowest height and over the highest one of the two counts for nothing: it is not read)
+    float3 e0 = 0, e1 = 0, sq = n * n;
+    int3 side = int3(n.x >= 0 ? 0 : 1, n.y >= 0 ? 2 : 3, n.z >= 0 ? 4 : 5);
+    int row = 6 * (int)_RoomFillGrid.x, storey = row * (int)_RoomFillGrid.y, at = (f * 3 + lo) * storey + home.y * row + home.x * 6;
+    int2 to = int2(s.x * 6, s.y * row);
+    UNITY_BRANCH
+    if (k < 1.0) e0 = GILayer(at, to, openX, openZ, openD, t, side, sq, direct);
+    UNITY_BRANCH
+    if (k > 0.0) e1 = GILayer(at + storey, to, openX, openZ, openD, t, side, sq, direct);
+    return lerp(e0, e1, k) * GIScale() * _RoomGIStrength;
 }
 
 float3 RoomGIAt(float3 p, float3 n) { return RoomGIRead(p, n, false); }

@@ -57,7 +57,10 @@ namespace Stealth.Level
         {
             public Light Light { get; init; }
             public LightShadows Shadows { get; init; }
-            public int Mask { get; init; }
+            public int Mask;
+            /// <summary>Whether it stands still and leaves its static shadows to the cache (<see cref="StillLamps"/>); not a lamp that does anyway.</summary>
+            internal StillLamps.Watch Watch;
+            internal bool OwnCasters;
             public float Cost { get; init; }
             /// <summary>Its shadow faces (<see cref="FacesOf"/>).</summary>
             public int Faces { get; init; }
@@ -177,6 +180,7 @@ namespace Stealth.Level
         void OnDestroy()
         {
             m_Fill?.Dispose();
+            BodyShades.Clear();
             PanelLights.Clear(); // (the next house, or an editor tool, finds none of this one's lamps in the shader)
         }
 
@@ -203,6 +207,9 @@ namespace Stealth.Level
             UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= BeforeCamera;
             UnityEngine.Rendering.RenderPipelineManager.endCameraRendering -= AfterCamera;
             Unmute();
+            // (a light that outlives the house — a friend's flashlight, the raccoon's lamp — goes to the next one as it was: whole)
+            foreach (var e in m_Lights)
+                if (e.OwnCasters && e.Light != null && e.Light.cullingMask != 0) e.Light.cullingMask |= 1 << ShadowCache.Layer;
             m_Probes.Stop();
         }
 
@@ -494,6 +501,7 @@ namespace Stealth.Level
             bool priming = m_Probes.Prime(Time.time, eye); // (the house's rooms, every frame, until each has a picture)
             UnityEngine.Profiling.Profiler.EndSample();
             VisualStyles.TickEye(eye, Time.deltaTime); // (the eye gets used to a dark room: every frame, it is a fade)
+            BodyShades.Tick(eye, Time.deltaTime); // (what a body hides of the light the room carries: every frame, it moves)
             if (Time.time < m_NextSort) return;
             m_NextSort = Time.time + 0.2f;
             ContactShadows.Tick(eye); // (the lamps the picture's contact shadows walk towards)
@@ -510,6 +518,7 @@ namespace Stealth.Level
             int eyeRoom = plan != null && eye.y > LevelLayout.Underground
                 ? plan.RoomAt(new Vector3(eye.x, LevelLayout.FloorY(LevelLayout.FloorOf(eye.y)) + 0.3f, eye.z))?.Id ?? -1 : -1;
             int eyeFloor = LevelLayout.FloorOf(eye.y);
+            m_OwnFlash = LocalPlayer != null ? LocalPlayer.Flashlight : null;
             for (int i = 0; i < m_Lights.Count; i++)
             {
                 var light = m_Lights[i].Light;
@@ -519,7 +528,8 @@ namespace Stealth.Level
                     if (m_Lights[i].SeenFrom >= 0f) { var off = m_Lights[i]; off.SeenFrom = -1f; m_Lights[i] = off; }
                     continue;
                 }
-                var at = light.transform.position;
+                light.transform.GetPositionAndRotation(out var at, out var turn);
+                if (m_Lights[i].OwnCasters) Watch(i, at, turn);
                 float d = Sticky((at - eye).sqrMagnitude, m_Lights[i].WasOn, m_Lights[i].WasSharp);
                 // (the room on the lamp's own floor; under the ground — basement, sewer — there are no rooms of the plan)
                 if (plan != null && at.y > LevelLayout.Underground && eye.y > LevelLayout.Underground)
@@ -670,6 +680,19 @@ namespace Stealth.Level
             return sb.ToString();
         }
 
+        /// <summary>A lamp that draws its static shadows itself: while it stands still they are the cache's (its mask is written below, with the rest).</summary>
+        void Watch(int i, Vector3 at, Quaternion turn)
+        {
+            var e = m_Lights[i];
+            bool was = e.Watch.Still;
+            bool still = StillLamps.Look(ref e.Watch, at, turn, Time.time, ShadowCache.Enabled && !Stealth.Game.DevFlags.LiveStillLamps && e.Light != m_OwnFlash);
+            if (still && !was && !StillLamps.Anchor(e.Light)) e.Watch.Still = still = false;
+            e.Mask = still ? e.Mask & ~(1 << ShadowCache.Layer) : e.Mask | 1 << ShadowCache.Layer;
+            m_Lights[i] = e;
+        }
+
+        Light m_OwnFlash;
+
         /// <summary>Picks up lights that appeared (robots spawn, doors, lamps) — the ones that cast shadows.</summary>
         void Scan()
         {
@@ -688,7 +711,7 @@ namespace Stealth.Level
                 // flashlight and the cameras' spots keep their own tiers)
                 bool sharpable = (l.type == LightType.Point || l.type == LightType.Spot && l.spotAngle >= WideSpot && l.GetComponentInParent<RoomLight>() != null) && l.range >= 4f && data != null && !data.usePipelineSettings
                                  && data.additionalLightsShadowResolutionTier == UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium;
-                m_Lights.Add(new Entry { Light = l, Shadows = l.shadows, Mask = l.cullingMask, Cost = CostOf(l), Faces = FacesOf(l.type), Data = data, Sharpable = sharpable, Room = NotLooked, SeenFrom = -1f, SeenLast = float.NegativeInfinity });
+                m_Lights.Add(new Entry { Light = l, Shadows = l.shadows, Mask = l.cullingMask, OwnCasters = (l.cullingMask & (1 << ShadowCache.Layer)) != 0, Cost = CostOf(l), Faces = FacesOf(l.type), Data = data, Sharpable = sharpable, Room = NotLooked, SeenFrom = -1f, SeenLast = float.NegativeInfinity });
             }
         }
 

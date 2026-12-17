@@ -89,7 +89,7 @@ Shader "Stealth/Hair"
             ZWrite [_ZWrite]
 
             HLSLPROGRAM
-            #pragma target 3.5
+            #pragma target 4.5
             #pragma vertex Vert
             #pragma fragment Frag
 
@@ -105,6 +105,7 @@ Shader "Stealth/Hair"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "RoomGI.hlsl"
 
             struct Attributes
             {
@@ -198,7 +199,7 @@ Shader "Stealth/Hair"
                 half shift = _Shift + (tex.r - 0.8h) * 0.6h;           // (each hair its own: the sheen breaks up)
                 half3 v = GetWorldSpaceNormalizeViewDir(i.positionWS);
 
-                half3 colour = SampleSH(n) * albedo * occ;
+                half3 colour = (SampleSH(n) + RoomGIAt(i.positionWS, n)) * albedo * occ; // (and the room's solved bounce light)
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 colour += Shade(GetMainLight(shadowCoord, i.positionWS, half4(1, 1, 1, 1)), n, along, v, albedo, shift, occ);
 

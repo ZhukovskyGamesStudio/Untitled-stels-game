@@ -410,7 +410,7 @@ namespace Stealth.EditorTools
         /// </summary>
         internal static MaterialVariants[] BuildMaterialVariants()
         {
-            static bool Plain(Material m) => m.shader != null && m.shader.name == "Universal Render Pipeline/Lit" && !m.IsKeywordEnabled("_EMISSION");
+            static bool Plain(Material m) => Stealth.Level.MaterialGloss.Plain(m.shader) && !m.IsKeywordEnabled("_EMISSION");
             var originals = new[] { "Environment", "Props", "Robots", "Player" }.SelectMany(StylesBuilder.MaterialsIn).Where(Plain).ToArray();
             var items = StylesBuilder.MaterialsIn("Items").Where(m => Plain(m) && SurfacesBuilder.ItemSurfaces.ContainsKey(m.name)).ToArray();
             var sets = new List<MaterialVariants>();

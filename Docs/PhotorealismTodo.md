@@ -48,6 +48,12 @@ papers, shipped runtime renderers).
 10. **Performance and graphics presets** — once the look satisfies: cuts from section 15, a setting for every feature
     that costs frame time or changes the look, presets that reach 60 fps (Low) to 120+ (High).
 
+**Done 2026-12-16 (first pass, not played):** items 7 and 9, and of 8 the horizon fade and the f0 clamp.
+- Own lit shader for everything opaque that is not a `Stealth/Surface`: room light per pixel, our lighting, no property blocks.
+  Skin and hair read the room's light too. The old per-object harmonics (a property block each) are gone.
+- Soft shade of players and robots in the light of panels that have no shadow map.
+- **Left of 8:** reflections normalised by the local light. It needs pictures to compare and costs compile time.
+
 **Done 2026-12-13 (first pass, not played):**
 - Per-house lamp light: `HouseLook.Light` (kelvin, Duv tint, rooms of another kind) → `LampColour.White` (Planckian
   locus, Kim et al. fit, von Kries to an eye adapted to `Perception.LampAdapted` 4500 K: a 4000 K tube draws the old lamp
@@ -108,7 +114,7 @@ exit sign and robot status light brightness (2); the night window pane (10); str
 
 ## 1. Global illumination and bounce
 
-- [ ] [open] **Fork of URP Lit that reads the room light** (`RoomGIAt` added to `bakedGI`, as `Stealth/Surface` does), assigned by the asset builder to stock-Lit materials (scans, robots, players, items, glass); then `RoomGIObjects` and its per-renderer property blocks go. Now 793–8357 renderers carry a block (set-pass 1014 → 368 without, render thread 4.6 → 3.2 ms) and follow a switch late. Costs a shader variant build.
+- [x] [partial] **Fork of URP Lit that reads the room light**: `Stealth/Lit`, 2026-12-16, not played; glass and the city stay on URP's. Frame time not measured (the per-object property blocks were set-pass 1014 → 368, render thread 4.6 → 3.2 ms). Left: no specular anti-aliasing there (Surface has it).
 - [ ] [open] Until then: a renderer keeps its block for the first 10–20 s of a house (dropping takes the list's turn, 24 a frame); a stock-Lit part inside a merged prop batch gets ambient only.
 - [ ] [open] The house's merged shell on stock URP Lit ("Wall", "Floor": bare structure behind finishes) gets no room light.
 - [ ] [open] `StealthFurnitureSky` leftovers (each shader build ≈ 35 min, bundle): mip level snaps (faint steps in the shade beside furniture); `RoomGIDirectAt` read in rooms with no carried fixture; `_StealthProbeGI` light not hidden; walls are not in the height map; a pale cabinet shades the floor as a black one; loot deep in a rack gets a quarter of the bounce; uv early-out outdoors if ambient ever is not black.
@@ -153,9 +159,9 @@ exit sign and robot status light brightness (2); the night window pane (10); str
 
 ## 3. Shadows
 
-- [ ] [open] Flashlight, robots, sensors, desk and sewer lamps keep the prefab's source size 0.025 m: under the size-aware filter their shadows are sharper near contact than the old 7×7 blur. Not looked at in play; give each a real size.
+- [x] [partial] Source sizes, 2026-12-16, not played: desk lamp shade 7 cm, table lamps 10 cm, floor lamp 16 cm (`LevelLightBuilder.DeskShade` …). The flashlight, status lamps and bare sewer bulbs stay at 2.5 cm: that is about their real size.
 - [ ] [open] Size-aware shadows not checked on Low presets or other graphics APIs; if `-softshadows` or a preset lowers the soft quality, the scaled bias (`RoomLight.SizeAwareBias` ×3.5) is 3.5× too large (the test pins the asset, not the dev flag). `UI/LookStage.prefab` has its own bias.
-- [ ] [open] **Bodies in solver-carried light cast nothing**: capsule (or ellipsoid) ambient shadows for players and robots toward the dominant direction of the local probe; Unreal quotes 0.29 ms for a ten-capsule character at 1080p. Furniture is already covered by the height map.
+- [x] [partial] **Bodies in carried light**: capsule shade (`BodyShades`), 2026-12-16, not played. Left: the raccoon; what crosses the notch of a room that is not a rectangle; stock skin and hair take no such shade. Was: capsule (or ellipsoid) ambient shadows for players and robots toward the dominant direction of the local probe; Unreal quotes 0.29 ms for a ten-capsule character at 1080p. Furniture is already covered by the height map.
 - [ ] [open?] Contact shadows for the first centimetres: the project has `ContactShadows`; verify it still works under carried panels and PCSS lamps, and whether it is the suspect of B2 (grid pattern in the flashlight pool).
 - [ ] [open] Under a grid only 1–few key panels per room are shadowed lights; the rest shade only through the 0.5 m probes and the furniture height map: no fine shadows from carried panels. Judge in motion whether corridors (one fixture dominates: a body's shadow should shorten, vanish and reappear) need more key lights.
 - [ ] [open] Light leaks: B8 (bright line along a wall base, vertical line in a corner; not reproduced — run `leaks` on that house; `darkbox` scenario is broken) and the wall-corner leak deferred at the shadow-cache play. `leaks` was not run on the ceiling grid.
@@ -186,8 +192,8 @@ Now (`S16_Derelict`): ACES, exposure +1.35, `EyeAdapt` 1.8 stops, `HouseExposure
 - [ ] [open] Bright streak of a lamp's highlight on painted walls at grazing angles, and the roller stipple showing with `_GrazeSheen` (compare `_GrazeSheenOff=1`); judge in motion.
 - [ ] [open] **Floors show lamps only as soft blobs — no visible reflection of windows or furniture.** Routes: SSR quality on large floors (half resolution, min smoothness 0.2, fade 0.45 now); distance-based probe roughness (sharp at contact, blurred far; needs our own cube read); a second specular lobe (below); planar reflection (section 18).
 - [ ] [open] Second specular lobe (`_Haze`, `_HazeSpread`): sharp core inside a wide dim halo on buffed vinyl, sealed terrazzo, lacquer, glazed tile — one lobe reads either "wet" or dull. About +30–40 % lighting cost where used; tune against photographs.
-- [ ] [open] Horizon fade of reflections (R against the geometric normal) — stops light leaking into reflections at bevels and normal maps; ~10 instructions; not in the shader yet.
-- [ ] [open] Clamp `b.f0` to 1: metal tints go over 1 (gold 1.41). Low priority with it: F82 edge tint for aluminium and chrome.
+- [x] Horizon fade of reflections (R against the geometric normal) — stops light leaking into reflections at bevels and normal maps; ~10 instructions; in `StealthFragmentPBR` since 2026-12-16, not played.
+- [ ] [partial] `b.f0` clamped to 1 (2026-12-16); left the F82 edge tint. Was: metal tints go over 1 (gold 1.41). Low priority with it: F82 edge tint for aluminium and chrome.
 - [x] [partial] Metals built without `SetSurface` keep old values: robots, hatches, the scanned family's metal rule, sewer metal, grate and water done (2026-12-13). Left: city (`AssetBuilder.City` `metal`), style kit (`AssetBuilder.StyleKit` `metal`), the camp, the raccoon.
 - [ ] [open] Roughness from normal-map variance baked into gloss mips (build-time, `generate_finishes.py` + builder; custom mips must survive import): stable distant gloss on wood, terrazzo, scans. Specular AA constants: variance 0.159 is in, clamp is 0.3 (paper: 0.42); the per-light projected-space filter is not built.
 - [ ] [open] Room probes re-shot while walking: ReflectionProbes.Update 6.7 ms vs 1.9 in the unchanged build. Replace `RenderProbe` with our own cube draw of the room's merged meshes (est. 0.2–0.5 ms vs ~37 ms a probe); [open?] verify whether SSAO is off on probe cameras and the 60 s refresh is dropped.
@@ -300,7 +306,7 @@ Now (`S16_Derelict`): ACES, exposure +1.35, `EyeAdapt` 1.8 stops, `HouseExposure
 
 ## 14. Characters, robots, held items
 
-- [ ] [open] Players, robots and items are stock Lit: room light by per-renderer SH (late after a switch), URP's BRDF, no furniture-style shade, no capsule shadow — sections 1, 3, 5.
+- [x] Players, robots and items are stock Lit: room light by per-renderer SH (late after a switch), URP's BRDF, no furniture-style shade, no capsule shadow — sections 1, 3, 5. Done 2026-12-16 by `Stealth/Lit` and `BodyShades` (not played).
 - [ ] [open] Robots' and hatches' metal at `_Metallic 0.35` (not by the metals table).
 - [ ] [open] Held item and hands: B5 (hand pose wrong with various items); flashlight shadow size (section 3).
 - [ ] [idea] Skin, hair, eye and cloth shading of the human models under the new light (own shaders Skin / Hair exist) — not looked at in this trial.
@@ -313,6 +319,8 @@ Now (`S16_Derelict`): ACES, exposure +1.35, `EyeAdapt` 1.8 stops, `HouseExposure
 - [ ] [parked] Per-marker GPU recorders gave only FrameTime.GPU on this card; a review suspects WrapAroundWhenCapacityReached — one more try if pass timings are wanted (or RenderDoc, `Tools/renderdoc_frame.sh`).
 - [ ] [parked] Whole-house views of `perf`: 10–19 fps vs 36–69, main thread 54–103 ms with 0.4–1.6 MB of garbage a frame — not looked into. Outside the house: 22–24 ms from the house's own rooms seen from outside (not the town, not lamp shadows); "no town" reading slower is unexplained.
 - [ ] [parked] "Screen effects off" for the Low preset (SSAO, SSR, bounce off together removes the normals prepass: −2.1 ms, P41); presets reaching 60 fps (P36).
+- [ ] [open] **2026-12-16/17 performance nights** (goal: the original build's frame rate, no spikes). Done: exact shader cuts, lamp caching (StillLamps + anchors, ShadowCache per-caster data), soft-shadow search/filter from tables, furniture-sky walk unrolled, URP fallback copy and the dev-only probe-diffuse branch out of `Stealth/Surface`. Hospital p50 13.7 → 13.0 ms, garage 11.2 → 10.8 (original 10.1 / 7.5); the whole remaining gap is the lit pass (RenderDoc: garage 12.3 vs 7.9, hospital 18.8 vs 10.0 replay ms), shadow-map drawing equals the original. Biggest parts (shader lab, replay ms garage / hospital): lamp shadows 1.95 / 3.0, grid fixtures' carried walk 0.8 / 1.8 (switch `-perfoff carried`, few pixels in two views — user to judge), furniture sky 0.66 / 0.61, room light 0.62 / 0.72, panels 0.64 / 0.37. Next ideas: `_StealthRects` as a StructuredBuffer (dynamic cbuffer indexing), fewer shadow taps where the penumbra is narrow (look change).
+- [ ] [open] **Shader lab** (fast way to time a shader idea, ~1 min instead of a build): capture a frame of the dev player in RenderDoc, compile the variant offline with pinned registers, swap it into the capture and time the replay against neighbouring base runs; identity swap reproduces the frame (0 pixels, ±0.03 ms). Step counts from traces do not predict time — only timing does. Its scripts lived in a session scratchpad: worth moving into `Tools/` if kept.
 - [ ] [open] Build cost: a `Stealth/Surface` edit is ~35 min (384 variants), a new URP define 1–2 h+; `.hlsl`-only edits do not reach the player without touching `Surface.shader` or `CLEANCONTENT=1` — bundle shader items.
 
 ## 16. Tools and verification

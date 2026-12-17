@@ -491,6 +491,7 @@ namespace Stealth.EditorTools
                 look.Shadows ? LightShadows.Soft : LightShadows.None, UnityEngine.Rendering.Universal.UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow); // small: low maps (LightBudget.Cost)
             lamp.spotAngle = look.Angle;
             lamp.innerSpotAngle = look.Angle * 0.3f;
+            if (look.Shadows) lamp.shapeRadius = LevelLightBuilder.TableShade;
             if (look.Shadows)
                 foreach (var b in bulbs) b.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // (the shade does not shadow the light that stands for its bulb)
             var glow = go.AddComponent<GlowLamp>();
@@ -507,6 +508,7 @@ namespace Stealth.EditorTools
             picture.range = look.Range;
             picture.spotAngle = PictureAngle;
             picture.innerSpotAngle = PictureAngle * 0.3f;
+            picture.shapeRadius = LevelLightBuilder.TableShade;
             LevelLightBuilder.ShadowedLight(picture, UnityEngine.Rendering.Universal.UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow);
             glow.Picture = picture;
             // what glows here is the shade itself, its bulb in its middle: brightest round it, dimmer to the rims (ShadeGlow)

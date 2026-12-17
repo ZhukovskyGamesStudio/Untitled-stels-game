@@ -112,14 +112,22 @@ void SurfaceFragment(
     float2 uv1 = sv.shape.xy;
     float slice = floor(sv.shape.z + 0.5);
     half shapeOn = (slice >= 0.0 ? 1.0 : 0.0) * _ShapesBound * (1.0 - _ShapesOff);
-    half4 shapeMask = SAMPLE_TEXTURE2D_ARRAY(_ShapeMasks, sampler_ShapeMasks, uv1, max(slice, 0.0));
+    // (read only where the model has them: most of a room's surfaces have none. The mip bias by hand: the plain array read
+    // has it, the one with gradients does not)
+    float2 dux = ddx(uv1), duy = ddy(uv1);
+    half4 shapeMask = half4(1.0, 1.0, 1.0, 128.0 / 255.0);
+    half2 shapeXY = 0.0;
+    UNITY_BRANCH
+    if (shapeOn > 0.0)
+    {
+        shapeMask = SAMPLE_TEXTURE2D_ARRAY_GRAD(_ShapeMasks, sampler_ShapeMasks, uv1, max(slice, 0.0), dux * _GlobalMipBias.y, duy * _GlobalMipBias.y);
+        shapeXY = SAMPLE_TEXTURE2D_ARRAY_GRAD(_ShapeNormals, sampler_ShapeNormals, uv1, max(slice, 0.0), dux * _GlobalMipBias.y, duy * _GlobalMipBias.y).rg * 2.0 - 1.0;
+    }
     half3 shape = lerp(half3(1.0, 1.0, 1.0), shapeMask.rgb, shapeOn);
     // the model's own sheen pattern (Tools/Art/shape_story.py): above 0 handled and shinier, under it grimy and duller
     half shapeStory = (shapeMask.a - 128.0 / 255.0) * 2.0 * shapeOn;
-    half2 shapeXY = SAMPLE_TEXTURE2D_ARRAY(_ShapeNormals, sampler_ShapeNormals, uv1, max(slice, 0.0)).rg * 2.0 - 1.0;
     float3 faceN = normalize(input.normalWS);
     float3 dpx = ddx(input.positionWS), dpy = ddy(input.positionWS);
-    float2 dux = ddx(uv1), duy = ddy(uv1);
     float3 perpY = cross(dpy, faceN), perpX = cross(faceN, dpx);
     float3 shapeT = perpY * dux.x + perpX * duy.x, shapeB = perpY * dux.y + perpX * duy.y;
     float shapeScale = rsqrt(max(max(dot(shapeT, shapeT), dot(shapeB, shapeB)), 1e-20));
@@ -325,10 +333,10 @@ void SurfaceFragment(
     }
     InitializeBakedGIData(input, inputData);
     inputData.bakedGI += RoomGIAt(inputData.positionWS, inputData.normalWS); // (the room's solved bounce light: RoomGI.hlsl)
-    half4 color;
-    UNITY_BRANCH
-    if (_StealthBrdf > 0.5) color = StealthFragmentPBR(inputData, s, _Fuzz * (1.0 - _FuzzOff));  // our own lighting (SurfaceLighting.hlsl)
-    else color = StealthUniversalPBR(inputData, s); // URP's, but a lamp adding nothing here skips its shadow (SurfaceLighting.hlsl)
+    // Our own lighting (SurfaceLighting.hlsl), as Stealth/Lit has. URP's beside it (StealthUniversalPBR, by _StealthBrdf 0) was
+    // a look tool's comparison: a whole second lighting in every pixel's shader, never run in the game, cost a 1440p frame
+    // 0.1 ms by being there and doubled the pass's compile (2026-12-17).
+    half4 color = StealthFragmentPBR(inputData, s, _Fuzz * (1.0 - _FuzzOff));
     // no two pieces alike: a little lighter or darker, the darker a little warmer (aged, sun-bleached; PieceHue). On the
     // lit colour, not the albedo: an albedo that varies by pixel ran through every light loop and made the forward pass
     // compile eight times longer (37 → 300 s in its test); the highlight's ±4 % with it is not seen.

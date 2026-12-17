@@ -54,7 +54,7 @@ namespace Stealth.Level
                 policy.Up = EyeExposure.UpFor(lampsOn, policy.Up, EyeLiftLit);
                 s_Want = EyeExposure.Target(level * RoomFillField.GIStrength, policy);
                 s_Unanswered = 0f;
-                if (room != s_EyeRoom && Time.unscaledTime >= s_EyeLogAt)
+                if (Debug.isDebugBuild && room != s_EyeRoom && Time.unscaledTime >= s_EyeLogAt)
                 {
                     s_EyeRoom = room;
                     s_EyeLogAt = Time.unscaledTime + 1f; // (a doorway between two rooms: not a line every frame)

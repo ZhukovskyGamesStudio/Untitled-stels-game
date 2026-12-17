@@ -84,6 +84,9 @@ namespace Stealth.EditorTools
             gameRoot.NetworkPrefabs = list;
             gameRoot.Screens = ui.Screens.Where(s => s != null).ToArray();
             gameRoot.AudioDirector = AudioBuilder.AudioDirectorPrefab;
+            gameRoot.WarmList = AssetDatabase.LoadAssetAtPath<TextAsset>(DataDir + "/WarmShaders.txt");
+            gameRoot.WarmedShaders = gameRoot.WarmList == null ? System.Array.Empty<Shader>()
+                : gameRoot.WarmList.text.Split('\n').Select(l => l.Split('\t')[0]).Where(n => n.Length > 0).Distinct().OrderBy(n => n, System.StringComparer.Ordinal).Select(Shader.Find).Where(s => s != null).ToArray();
             EditorUtility.SetDirty(gameRoot);
 
             // (a scene from before the boot links the prefabs itself: made anew)

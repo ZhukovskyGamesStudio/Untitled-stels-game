@@ -256,6 +256,7 @@ namespace Stealth.EditorTools
                     LightShadows.Soft, UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow); // small: low maps (LightBudget.Cost)
                 lamp.spotAngle = 96f;
                 lamp.innerSpotAngle = 24f;
+                lamp.shapeRadius = LevelLightBuilder.DeskShade;
                 LitFromInside(go);
                 return go;
             });
@@ -266,6 +267,7 @@ namespace Stealth.EditorTools
                     LightShadows.Soft);
                 lamp.spotAngle = 160f;
                 lamp.innerSpotAngle = 90f;
+                lamp.shapeRadius = LevelLightBuilder.FloorShade;
                 LitFromInside(go).UpShare = FloorLampUp;
                 return go;
             });

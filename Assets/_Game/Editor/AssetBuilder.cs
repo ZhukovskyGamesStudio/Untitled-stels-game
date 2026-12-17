@@ -127,6 +127,7 @@ namespace Stealth.EditorTools
                 PrintsBuilder.SharpPrints(); Step("sharp prints");
                 ShapesBuilder.Shapes(); Step("shapes");
                 MirrorsBuilder.OnlyGlossMirrors(); Step("gloss mirrors");
+                RoomLitBuilder.MoveMaterials(); Step("lit materials onto our shader");
                 AssetDatabase.SaveAssets(); Step("save");
                 Debug.Log($"[Builder] Assets built ({(force ? "overwrite" : "missing only")}) in {total.Elapsed.TotalSeconds:F1} s");
             }

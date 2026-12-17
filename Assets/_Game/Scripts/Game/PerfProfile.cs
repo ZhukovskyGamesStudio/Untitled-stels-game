@@ -32,11 +32,16 @@ namespace Stealth.Game
         };
         long m_GfxPeak, m_TexturePeak;
 
-        public PerfProfile()
+        /// <summary>
+        /// Without <paramref name="markers"/> only the threads and the GPU are timed: reading a few thousand markers every
+        /// frame is work on the very main thread that is measured (2026-12-16: a frame the GPU held looked held by the CPU).
+        /// </summary>
+        public PerfProfile(bool markers = true)
         {
             m_GcAlloc = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
             m_GfxMemory = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "Gfx Used Memory");
             m_TextureMemory = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "Texture Memory");
+            if (!markers) return;
             foreach (var name in CounterNames) m_Counters.Add((name, ProfilerRecorder.StartNew(ProfilerCategory.Render, name)));
             var handles = new List<ProfilerRecorderHandle>();
             ProfilerRecorderHandle.GetAvailable(handles);
@@ -118,7 +123,7 @@ namespace Stealth.Game
         public string Summary() => m_Frames == 0 ? "" :
             $"main {m_Cpu / m_Frames:0.0} ms (waiting for present {m_Wait / m_Frames:0.0}), render {m_Render / m_Frames:0.0} ms, gpu {m_Gpu / m_Frames:0.0} ms, worst frame {m_Worst:0} ms, " +
             $"{m_Hitches} hitches > 33 ms, GC {m_Alloc / m_Frames / 1024:0.0} KB/frame, {GC.CollectionCount(0) - m_Gc0} collections" +
-            (m_Markers.Count == 0 ? " (no markers: not a development player)" : "");
+            (m_Markers.Count == 0 ? " (no markers read)" : "");
 
         /// <summary>The spread of the frames (percentiles), how many were over 18 and 25 ms, and the video memory at its most.</summary>
         public string Spread()
