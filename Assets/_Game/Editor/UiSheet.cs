@@ -371,9 +371,9 @@ namespace Stealth.EditorTools
                 row.Icon.sprite = screens.HackKindPictures[Mathf.Min(kind, screens.HackKindPictures.Length - 1)];
                 row.Icon.color = hacked ? Color.white.A(0.4f) : Color.white;
                 row.Name.text = n;
-                row.Name.color = hacked ? UiPalette.InkFaint : UiPalette.Ink;
+                row.Name.color = hacked ? UiPalette.EtchFaint : UiPalette.Etch;
                 row.State.text = hacked ? "выключен" : share > 0 ? "55%" : "";
-                row.State.color = hacked ? UiPalette.InkFaint : UiPalette.Good;
+                row.State.color = hacked ? UiPalette.EtchFaint : UiPalette.Ready;
                 row.Back.color = i == 2 ? UiPalette.MarkYellow.A(0.75f) : Color.clear;
                 row.Fill.rectTransform.anchorMax = new Vector2(share, 1f);
                 On(row.Fill, share > 0f);
@@ -413,13 +413,13 @@ namespace Stealth.EditorTools
                 On(icon.Label, label != null);
                 if (label != null)
                 {
-                    icon.Label.text = label; icon.Label.color = UiPalette.Ink;
+                    icon.Label.text = label; icon.Label.color = UiPalette.Etch;
                     MapView.PlaceLabel(icon, MapView.LabelPlace(at * scale, new Vector2(layout.SizeX, layout.SizeZ) * scale, icon.Label.preferredWidth / 2f, 1f, walls));
                 }
             }
             Icon(new Vector2(layout.HatchPosition.x, layout.HatchPosition.z), UiPalette.MarkBlue, "вход", 2);
             Icon(new Vector2(layout.ExitHatchPosition.x, layout.ExitHatchPosition.z), UiPalette.MarkGreen, "выход", 2);
-            Icon(new Vector2(layout.SizeX * 0.4f, layout.SizeZ * 0.5f), UiPalette.Ink, null, 0);
+            Icon(new Vector2(layout.SizeX * 0.4f, layout.SizeZ * 0.5f), UiPalette.Etch, null, 0);
             Icon(new Vector2(layout.SizeX * 0.6f, layout.SizeZ * 0.3f), UiPalette.Stamp, null, 3);
             Icon(new Vector2(layout.SizeX * 0.3f, layout.SizeZ * 0.7f), UiPalette.MarkOrange, null, 1);
             Hint(hud, "A", "D", "Этаж");

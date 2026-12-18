@@ -818,7 +818,7 @@ MonoBehaviour:
     m_HighlightedColor: {r: 0.9735294, g: 0.8641176, b: 0.63823533, a: 1}
     m_PressedColor: {r: 0.81250006, g: 0.6575, b: 0.33750004, a: 0.85}
     m_SelectedColor: {r: 1, g: 1, b: 1, a: 1}
-    m_DisabledColor: {r: 0.6, g: 0.6, b: 0.6, a: 0.6}
+    m_DisabledColor: {r: 0.6, g: 0.6, b: 0.6, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.08
   m_SpriteState:
