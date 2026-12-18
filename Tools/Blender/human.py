@@ -66,14 +66,7 @@ def H(p):
     """A point of the body in the head's own frame (face.py's metres)."""
     return (np.asarray(p, float) - HEAD_C) / HEAD_S
 
-BUILDS = {
-    "backend": Build(shoulders=0.97, chest=0.95, waist=0.93, limbs=0.92),
-    "qa": Build(shoulders=0.88, chest=0.88, waist=0.80, hips=1.10, limbs=0.86, neck=0.90, bust=0.008, soft=0.6),
-    "sysadmin": Build(shoulders=1.08, chest=1.10, waist=1.28, belly=0.065, hips=1.10, limbs=1.14, neck=1.12, soft=0.7),
-    "designer": Build(shoulders=0.87, chest=0.86, waist=0.76, hips=1.05, limbs=0.80, neck=0.88, bust=0.006, soft=0.5),
-    "scientist": Build(),
-    "base": Build(),
-}
+BUILDS = body.BUILDS                            # (the four departments' builds and the base: humanlib/body.py)
 # what each outfit's trousers and shoes are like (colours are linear RGB; `sock`: what shows over a low shoe, dark grey by
 # default); `tucked`: a belt comes with the trousers;
 # the tops are cut of cloth: humanlib/cloth.py CUTS
@@ -93,8 +86,7 @@ OUTFITS = {
 }
 
 TORSO = ["hips", "spine", "chest"]
-RADIUS = {"hips": 0.17, "spine": 0.15, "chest": 0.17, "neck": 0.06, "head": 0.10, "shoulder": 0.085, "upper_arm": 0.055, "forearm": 0.045,
-          "hand": 0.040, "thigh": 0.085, "shin": 0.06, "foot": 0.055, "toe": 0.04}
+RADIUS = body.RADIUS
 
 
 def _step(x, lo, hi):
@@ -173,16 +165,24 @@ def cuff_weights(points, own, seg, sd):
     axis = wrist - elbow
     along = ((at - elbow) @ axis) / float(axis @ axis)
     cuff = 1 - _step(along, 0.46, 0.64)                                # 1 in the cuff … 0 towards the wrist
-    on_axis = elbow + along[:, None] * axis
-    off = at - on_axis
-    far = np.maximum(np.linalg.norm(off, axis=1, keepdims=True), 1e-6)
-    sleeve = trunk.weights(on_axis + off / far * (far + CUFF_OFF), seg, RADIUS, FIGURE, bones=TORSO + ["neck"] + both("shoulder", "upper_arm", "forearm"))
+    # (the sleeve's rule read where a sleeve reads it: on the arm's surface — onto_body —, the skin's thinned end inside
+    # it laid out onto it too)
+    if "cuff" in WEIGHT_RULES:
+        under = onto_body(at)
+    else:
+        on_axis = elbow + along[:, None] * axis
+        off = at - on_axis
+        far = np.maximum(np.linalg.norm(off, axis=1, keepdims=True), 1e-6)
+        under = on_axis + off / far * (far + CUFF_OFF)
+    sleeve = trunk.weights(under, seg, RADIUS, FIGURE, bones=TORSO + ["neck"] + both("shoulder", "upper_arm", "forearm"))
     bones = sorted(set(own) | set(sleeve))
     zero = np.zeros(len(at))
     w = np.stack([np.asarray(own.get(b, zero)) * (1 - cuff) + np.asarray(sleeve.get(b, zero)) * cuff for b in bones], axis=1)
     w = np.where(w >= np.sort(w, axis=1)[:, -4][:, None], w, 0.0)      # (the four strongest, as everywhere)
     w /= np.maximum(w.sum(1, keepdims=True), 1e-12)
     return {b: w[:, i] for i, b in enumerate(bones)}
+
+
 
 
 CUFF_OFF = 0.02                         # a rolled cuff's cloth lies about this far out from the forearm's skin, metres
@@ -591,6 +591,42 @@ def trousers_of(c, o, loops=None):
     return (lambda p: clothes.trousers(p, c.b, ease=o.get("trouser_ease", 0.009), hem=o.get("trouser_hem", 0.075 if o["shoe"] != "boot" else 0.10), stack=o.get("trouser_stack", 1.0), crease=o.get("crease", 0.0),
                                        waist=waist, taper=o["taper"], cargo=o.get("cargo", False), style=o.get("trouser_style", "jeans"), loops=loops,
                                        flare=o.get("flare", False))), waist
+
+
+def worn_on_body(p):
+    """Whether a piece lies on the body under the clothes (a garment, what is sewn or hung on it, trousers, a belt):
+    its weights are read on the body's surface under it (onto_body). Not the skin itself, the eyes, what the head
+    carries, the hair, nor the trousers and shoes (their own rules)."""
+    return (p.part in ("BodyClothes", "Outfit", "AccentBand", "EyeDetails") and list(p.bones) != ["head"]
+            and not p.name.startswith(("shoe.", "hair", "beard", "stubble", "Hair", "brows", "trousers", "belt", "cable")))
+
+
+def onto_body(points):
+    """Points laid onto the surface of the body under the clothes (the build being made), where a garment's skin
+    weights are read: a layer weighs as what it lies on (the tops; trousers have no skin under them and keep their own
+    rule — laid on the legs' surface they took the hips' and thighs' say sharper, and a crouch stretched the seat). Read at its own place, a sleeve 2–4 cm off the forearm kept a
+    fifth of the upper arm's say below the elbow where the skin under it had a fiftieth — a bent elbow drew the sleeve
+    into the arm and the skin came out through it; so did the neck through a collar, the waistband through a hem."""
+    field = lambda q: trunk.body(q, FIGURE)                        # noqa: E731  (the trunk, the arms, the legs, the neck)
+    p = np.asarray(points, float)
+    q = morph.project(field, p, iters=10)
+    # the trunk's cloth from the waist down is read where it is, as it was: the hem over the trousers' waistband (laid on
+    # the hips it went its own way from the waistband under it, which keeps its own rule, and the waistband came out
+    # under every step), a coat's skirt between the legs (laid on the nearer thigh, each half of the back panel went
+    # with its own leg and a step tore it); the arms hang out of that zone
+    trunk_zone = 1 - _step(np.abs(p[:, 0]), HEM_ZONE - 0.03, HEM_ZONE)
+    k = 1 - trunk_zone * (1 - _step(p[:, 2], HEM_UP - 0.08, HEM_UP))
+    return p + (q - p) * k[:, None]
+
+
+HEM_UP = 1.14           # onto_body: on the trunk, cloth under this height (metres, rest) is not laid onto the body
+HEM_ZONE = 0.24         # … within this far of the middle (the hips' half-width with the cloth's ease); farther out are the arms
+
+
+# the garment weight rules in force (an A/B of the weights switches them off: HUMAN_WEIGHTS=none, human_diag.py reweight):
+# `body` — a garment weighs as the body under it (onto_body), `cuff` — the skin under a cuff read on the arm's surface
+# too; measured on the four presets in Docs/HumanQuality.md
+WEIGHT_RULES = set(os.environ.get("HUMAN_WEIGHTS", "body,cuff").split(","))
 
 
 def trousers_weights(points, seg, bones):
@@ -1520,6 +1556,32 @@ def add_shapes(pieces, c):
     print(f"SHAPES {len(next(iter(offs.values())))} on {len(pieces)} pieces, {time.time() - t:.1f} s")
 
 
+def part_weights(p, pts, seg):
+    """A piece's skin weights at its points (rest pose), four bones a vertex at most: the rule by what the piece is."""
+    if worn_on_body(p) and "body" in WEIGHT_RULES:      # (a garment weighs as the body under it: onto_body)
+        pts = onto_body(pts)
+    if p.name.startswith("hand."):                      # (every finger its own bones; the forearm as a rolled cuff round it)
+        w = cuff_weights(pts, hand_weights(pts, p.name[-1]), seg, p.name[-1])
+    elif p.name == "head":                              # (the face with the head alone)
+        w = head_weights(pts)
+    elif p.name == "trousers":                          # (each leg under the crotch its own: trousers_weights)
+        w = trousers_weights(pts, seg, p.bones)
+    elif any(n.startswith("shoulder.") for n in p.bones):              # (what lies on the shoulders: by the forms, humanlib/trunk.py)
+        w = trunk.weights(pts, seg, RADIUS, FIGURE, bones=p.bones)
+    else:
+        w = build.weights(pts, seg, p.bones, RADIUS)
+    for sd in "LR":                                     # (skin, a sleeve, a cuff: the forearm's share goes down its twist bones)
+        w = arm.twist_split(w, pts, sd)
+    # (four bones a vertex, counted: "the four strongest" by a threshold keeps a fifth where two weights tie)
+    names = sorted(w)
+    m = np.stack([np.asarray(w[n], float) for n in names], 1)
+    if m.shape[1] > 4:
+        drop = np.argsort(m, axis=1)[:, :-4]
+        np.put_along_axis(m, drop, 0.0, axis=1)
+        m /= np.maximum(m.sum(1, keepdims=True), 1e-12)
+    return {n: m[:, i] for i, n in enumerate(names)}
+
+
 def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048)), shapes=False):
     """Cuts every piece to its budget, unwraps and packs the atlases, bakes, skins and joins the parts. Returns the rig
     and the game's part objects."""
@@ -1549,27 +1611,7 @@ def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048)), shapes=Fa
         p.lo.vertex_groups.clear()                      # (a sculpt's own groups — the cloth's elastic bands — are not bones: a fifth weight)
         for name in bones:
             p.lo.vertex_groups.new(name=name)
-        pts = sdf.points_of(p.lo)
-        if p.name.startswith("hand."):                  # (every finger its own bones; the forearm as a rolled cuff round it)
-            w = cuff_weights(pts, hand_weights(pts, p.name[-1]), seg, p.name[-1])
-        elif p.name == "head":                          # (the face with the head alone)
-            w = head_weights(pts)
-        elif p.name == "trousers":                      # (each leg under the crotch its own: trousers_weights)
-            w = trousers_weights(pts, seg, p.bones)
-        elif any(n.startswith("shoulder.") for n in p.bones):          # (what lies on the shoulders: by the forms, humanlib/trunk.py)
-            w = trunk.weights(pts, seg, RADIUS, FIGURE, bones=p.bones)
-        else:
-            w = build.weights(pts, seg, p.bones, RADIUS)
-        for sd in "LR":                                 # (skin, a sleeve, a cuff: the forearm's share goes down its twist bones)
-            w = arm.twist_split(w, pts, sd)
-        # (four bones a vertex, counted: "the four strongest" by a threshold keeps a fifth where two weights tie)
-        names = sorted(w)
-        m = np.stack([np.asarray(w[n], float) for n in names], 1)
-        if m.shape[1] > 4:
-            drop = np.argsort(m, axis=1)[:, :-4]
-            np.put_along_axis(m, drop, 0.0, axis=1)
-            m /= np.maximum(m.sum(1, keepdims=True), 1e-12)
-            w = {n: m[:, i] for i, n in enumerate(names)}
+        w = part_weights(p, sdf.points_of(p.lo), seg)
         build.assign(p.lo, w)
         parts.setdefault(p.part if p.slot is None else f"{p.part}.{p.slot}", []).append(p.lo)     # (an item's: "<part>.<slot>", the wardrobe's handle)
     if shapes:
@@ -1735,6 +1777,7 @@ def make_item(who, item):
     rig, parts, errors = assemble(pieces, f"{who}__{item}", (("outfit", size),), shapes=who == "base")   # (the base's items follow its sliders)
     hide_sculpts(pieces)
     export_item(rig, parts, who, item)
+    write_report(f"{who}__{item}")
     print(f"ITEM {who} {item}: {time.time() - t0:.1f} s" + (f" WITH {errors} TOPOLOGY ERRORS" if errors else ""))
     return errors
 
@@ -1775,6 +1818,18 @@ def export(rig, parts, who):
                 presets=morph.presets(BUILDS["base"], face.PEOPLE["base"].face, face.PEOPLE, BUILDS, HEIGHTS, HEIGHT_RANGE))))
 
 
+def write_report(stem):
+    """The build's quality report (TZ 12): every part's audit — hard errors, warnings, metrics — and every clean()'s
+    before/after, in Logs/human_build/<stem>.json (the build's log prints the same lines: TOPO, CLEAN)."""
+    import json
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Logs", "human_build")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, f"{stem}.json"), "w", encoding="utf-8") as f:
+        json.dump({"audits": build.AUDITS, "cleans": build.CLEANS}, f, indent=1, default=float)
+    build.AUDITS.clear()
+    build.CLEANS.clear()
+
+
 if __name__ == "__main__" and ITEM_ARG:
     # wardrobe items for this person: item=all — every item that is not their own (theirs are in their model)
     names = [n for n in ITEMS if n not in DEFAULTS.get(WHO, [])] if ITEM_ARG == "all" else ITEM_ARG.split(",")
@@ -1799,4 +1854,5 @@ elif __name__ == "__main__":
     if PREVIEW:
         previews(rig, parts, acts, WHO, PREVIEW)
     export(rig, parts, WHO)
+    write_report(WHO)
     print(f"DONE {WHO} in {time.time() - t0:.1f} s" + (f" WITH {errors} TOPOLOGY ERRORS" if errors else ""))

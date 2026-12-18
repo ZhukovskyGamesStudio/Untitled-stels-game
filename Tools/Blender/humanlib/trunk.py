@@ -59,6 +59,9 @@ _BK = [0.092, 0.116, 0.123, 0.103, 0.073, 0.081, 0.108, 0.126, 0.117, 0.090, 0.0
 _ZE = [0.80, 0.93, 1.07, 1.30, 1.44, 1.57]
 _E = [2.3, 2.5, 2.2, 2.5, 2.0, 2.0]
 ARMPIT = 1.37
+# how much of Build.shoulders goes into the girdle's breadth over the joints (the arm's joint itself stays: body.shoulder_at);
+# all of it narrowed the slope to 0.106 at 0.6 under a joint at 0.165 — a notch between the trapezius and the deltoid
+GIRDLE_BREADTH = 0.5
 
 
 def _step(x, lo, hi):
@@ -74,7 +77,7 @@ def trunk(p, b: Build):
     hips = 1 - _step(z, 0.99, 1.08)
     girdle = _step(z, 1.40, 1.45)
     lean = 1 - 0.6 * b.soft                                               # how much of the bones and muscles shows
-    w = A._curve(z, _ZW, _W, 0.026) * (1 + 1.3 * b.belly * gauss(z - 1.03, 0.06)) * (1 + (b.chest - 1) * chest * 0.9 + (b.waist - 1) * waist + (b.hips - 1) * hips + (b.shoulders - 1) * girdle)
+    w = A._curve(z, _ZW, _W, 0.026) * (1 + 1.3 * b.belly * gauss(z - 1.03, 0.06)) * (1 + (b.chest - 1) * chest * 0.9 + (b.waist - 1) * waist + (b.hips - 1) * hips + GIRDLE_BREADTH * (b.shoulders - 1) * girdle)
     front = A._curve(z, _ZF, _F, 0.030) * (1 + (b.chest - 1) * chest + (b.waist - 1) * 0.8 * waist + (b.hips - 1) * 0.5 * hips)
     front = front - 1.4 * b.belly * (gauss(z - 1.03, 0.10) + 0.35 * gauss(z - 1.20, 0.07))      # (its apex under the navel)
     back = A._curve(z, _ZB, _BK, 0.030) * (1 + (b.chest - 1) * 0.6 * chest + (b.waist - 1) * 0.6 * waist + (b.hips - 1) * hips)
@@ -119,7 +122,7 @@ def trunk(p, b: Build):
         d = smin(d, ell(p, (0.066, at + 0.014, 1.323), (0.044, 0.016 + 0.6 * b.bust, 0.050)), 0.050)
     # (the breastbone's groove is the gap between the two plates: cut besides, it was a slit on the game mesh)
     # the collar bone: from the notch out and a little back to the shoulder's point
-    s = np.array((J["shoulder"][0] * b.shoulders, J["shoulder"][1], J["shoulder"][2]))
+    s = B.shoulder_at(b)
     mid = (0.5 * s[0] + 0.022, -0.050, 1.467)
     bone = np.minimum(cone(p, (0.027, -0.059, 1.459), mid, 0.0068, 0.0064), cone(p, mid, (s[0] + 0.012, -0.006, 1.476), 0.0064, 0.0075))
     d = smin(d, bone, 0.030 + 0.02 * b.soft)
@@ -156,7 +159,7 @@ def body(p, b: Build, arm_girth=1.0):
     """The whole body without the head, the hands and the feet (symmetric): this trunk, the anatomical arms, the legs."""
     q = np.array(p, float)
     q[..., 0] = np.abs(q[..., 0])
-    s = np.array((J["shoulder"][0] * b.shoulders, J["shoulder"][1], J["shoulder"][2]))
+    s = B.shoulder_at(b)
     d = trunk(q, b)
     d = smin(d, A.sleeve(q, girth=b.limbs * arm_girth, shoulder=s, broad=b.shoulders), 0.032)
     d = smin(d, B.leg(q, b), 0.045)
@@ -212,7 +215,7 @@ def weights(points, segments, radius, b: Build = None, arm_girth=1.0, half=True,
     q = p.copy()
     q[:, 0] = np.abs(q[:, 0])
     left = p[:, 0] >= 0
-    s = np.array((J["shoulder"][0] * b.shoulders, J["shoulder"][1], J["shoulder"][2]))
+    s = B.shoulder_at(b)
     d_arm = A.sleeve(q, girth=b.limbs * arm_girth, shoulder=s, broad=b.shoulders)
     d_trunk = np.minimum(np.minimum(trunk(q, b), neck(q, b)), B.leg(q, b))
     e = J["elbow"]

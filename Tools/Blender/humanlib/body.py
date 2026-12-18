@@ -44,6 +44,15 @@ if HAND_T[1] > 0:
     HAND_T = -HAND_T
 
 
+def shoulder_at(b=None):
+    """Where the arm's joint is in the geometry for a build — the skeleton's own (J["shoulder"]), whatever the build:
+    one skeleton plays every look (the game's shapes move the skin, never the bones), so an arm sculpted round a joint
+    that a broad build moved out by 2.5 cm turned about a point inside its deltoid and wrung the shoulder into a shell
+    (TZ 5.1). A broader build's shoulders are its girdle's breadth and its deltoid's bulk round the same joint
+    (trunk.trunk, arm.upper_arm `broad`). Every field, weight rule and cloth collider that needs the joint reads it here."""
+    return np.array(J["shoulder"], float)
+
+
 def side(p, s):
     """A joint of the left side on side s (+1 left, -1 right)."""
     return _v(p[0] * s, p[1], p[2])
@@ -62,6 +71,22 @@ class Build:
     neck: float = 1.0
     bust: float = 0.0           # metres of bust (a woman's chest)
     soft: float = 0.0           # 0 lean and defined … 1 soft: muscles melt into each other
+
+
+# The production builds of the four departments' people (the presets the game's editor starts from: human.py writes
+# them into human_base.json through morph.presets) and of the base. Every stand reads these — no copies (a stand's own
+# copy drifted from what the game has: a slimmer neck, a smaller belly).
+BUILDS = {
+    "backend": Build(shoulders=0.97, chest=0.95, waist=0.93, limbs=0.92),
+    "qa": Build(shoulders=0.88, chest=0.88, waist=0.80, hips=1.10, limbs=0.86, neck=0.90, bust=0.008, soft=0.6),
+    "sysadmin": Build(shoulders=1.08, chest=1.10, waist=1.28, belly=0.065, hips=1.10, limbs=1.14, neck=1.12, soft=0.7),
+    "designer": Build(shoulders=0.87, chest=0.86, waist=0.76, hips=1.05, limbs=0.80, neck=0.88, bust=0.006, soft=0.5),
+    "scientist": Build(),
+    "base": Build(),
+}
+# how far each bone's say reaches in the skin's weights by distance (build.weights): a thigh further than a finger
+RADIUS = {"hips": 0.17, "spine": 0.15, "chest": 0.17, "neck": 0.06, "head": 0.10, "shoulder": 0.085, "upper_arm": 0.055, "forearm": 0.045,
+          "hand": 0.040, "thigh": 0.085, "shin": 0.06, "foot": 0.055, "toe": 0.04}
 
 
 # --------------------------------------------------------------------------- anatomy
@@ -90,8 +115,7 @@ def arm(p, b: Build, hand=True):
     """The left arm from the deltoid to the wrist (p is mirrored: x >= 0): humanlib/arm.py — the shoulder's cap, the
     biceps and the triceps, the elbow's bones, the forearm's drumstick, a flat wrist."""
     from . import arm as A
-    S = _v(J["shoulder"][0] * b.shoulders, J["shoulder"][1], J["shoulder"][2])
-    return A.sleeve(p, girth=b.limbs, shoulder=S, broad=b.shoulders)
+    return A.sleeve(p, girth=b.limbs, shoulder=shoulder_at(b), broad=b.shoulders)
 
 
 def leg(p, b: Build):

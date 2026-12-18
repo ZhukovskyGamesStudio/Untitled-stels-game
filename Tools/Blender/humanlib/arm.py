@@ -376,7 +376,7 @@ def upper_arm(p, cap=True, girth=1.0, grow=0.0, shoulder=None, broad=1.0):
     d = smin(d, ell(q, at(0.56 * length, 0.000, -0.0210 * g), (0.085, 0.0300 * g + grow, 0.0300 * g + grow), frame), 0.028)     # the biceps
     d = smin(d, ell(q, at(0.40 * length, 0.004, 0.0210 * g), (0.100, 0.0320 * g + grow, 0.0290 * g + grow), frame), 0.028)      # the triceps
     if cap:
-        d = smin(d, ell(q, at(0.020, 0.014 * broad, 0.000), (0.074, 0.0500 * broad * g + grow, 0.0560 * g + grow), frame), 0.030)   # the deltoid over the joint …
+        d = smin(d, ell(q, at(0.020, 0.014 + 0.03 * (broad - 1), 0.000), (0.074, 0.0500 * broad * g + grow, 0.0560 * g + grow), frame), 0.030)   # the deltoid over the joint (a broad build's fuller and further out round the same joint) …
         d = smin(d, _flat(q, at(0.05, 0.030 * g, 0.0), at(0.47 * length, 0.030 * g, 0.004), 0.026 * g + grow, 0.010 * g + grow, at(0, 0, 1), 1.5), 0.030)   # … down to its point
     # the elbow's bones, each by itself (full and close together they stood round the elbow as a cuff)
     d = smin(d, ell(q, at(length, -0.0315 * g, 0.004), (0.0135, 0.0090 + grow, 0.0105 + grow), frame), 0.014)       # the inner epicondyle

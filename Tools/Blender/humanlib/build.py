@@ -371,9 +371,13 @@ def assign(obj, wts):
 
 # --------------------------------------------------------------------------- the audit
 
-def audit(obj, label=None, open_ok=False):
-    """Topology of a game mesh, printed as one TOPO line; returns the number of hard errors (non-manifold edges, faces
-    with no area, loose vertices, vertices without weights or with more than four)."""
+def audit_report(obj, open_ok=False):
+    """Topology and weights of a game mesh in three kinds (TZ 12.2): `hard` — what breaks a closed game mesh (edges
+    shared by three faces, holes where none are allowed, faces with no area, loose vertices, vertices without weights
+    or with more than four, faces whose winding disagrees with their neighbour's); `warn` — what looks bad but may be
+    meant (slivers, poles, folded edges, UVs outside the atlas, sharp jumps of the normal, a triangle far bigger or
+    smaller than its neighbours); `metrics` — counts to compare builds by. `open_ok`: open edges are allowed (hair
+    cards, strips)."""
     me = obj.data
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -383,6 +387,7 @@ def audit(obj, label=None, open_ok=False):
     rim = sum(1 for e in bm.edges if e.is_boundary)
     zero = sum(1 for f in bm.faces if f.calc_area() < 1e-10)
     loose = sum(1 for v in bm.verts if not v.link_faces)
+    winding = sum(1 for e in bm.edges if e.is_manifold and not e.is_contiguous)
     slivers = 0
     for f in bm.faces:
         ls = sorted(e.calc_length() for e in f.edges)
@@ -390,24 +395,67 @@ def audit(obj, label=None, open_ok=False):
             slivers += 1
     poles = sum(1 for v in bm.verts if len(v.link_edges) > 9)
     flipped = sum(1 for e in bm.edges if e.is_manifold and e.calc_face_angle(0.0) > math.radians(170))
+    sharp = sum(1 for e in bm.edges if e.is_manifold and math.radians(90) < e.calc_face_angle(0.0) <= math.radians(170))
+    density = 0
+    for e in bm.edges:
+        if e.is_manifold:
+            a, b = (f.calc_area() for f in e.link_faces)
+            if min(a, b) > 0 and max(a, b) / min(a, b) > 12:
+                density += 1
+    components = 0
+    seen = set()
+    for v in bm.verts:
+        if v.index in seen:
+            continue
+        components += 1
+        stack = [v]
+        seen.add(v.index)
+        while stack:
+            x = stack.pop()
+            for e in x.link_edges:
+                o = e.other_vert(x)
+                if o.index not in seen:
+                    seen.add(o.index)
+                    stack.append(o)
+    area = sum(f.calc_area() for f in bm.faces)
     nverts = len(bm.verts)
     bm.free()
     unweighted = heavy = 0
+    infl = [0] * 6
     if obj.vertex_groups:
         for v in me.vertices:
             n = sum(1 for g in v.groups if g.weight > 1e-4)
             unweighted += n == 0
             heavy += n > 4
+            infl[min(n, 5)] += 1
     uv_out = 0
     if me.uv_layers.active:
         co = np.empty(len(me.uv_layers.active.data) * 2)
         me.uv_layers.active.data.foreach_get("uv", co)
         uv_out = int(((co < -1e-4) | (co > 1 + 1e-4)).sum())
-    errors = nonman + (0 if open_ok else rim) + zero + loose + unweighted + heavy      # (hair cards are open strips)
-    print(f"TOPO {label or obj.name}: {tris} tris, {nverts} verts | non-manifold {nonman}, open edges {rim}, zero-area {zero}, "
-          f"loose {loose}, slivers {slivers} ({100.0 * slivers / max(1, tris):.1f}%), poles>9 {poles}, folded {flipped} | "
-          f"unweighted {unweighted}, >4 bones {heavy}, uv outside {uv_out}" + ("  <-- ERRORS" if errors else ""))
-    return errors
+    hard = dict(non_manifold=nonman, open_edges=0 if open_ok else rim, zero_area=zero, loose=loose, unweighted=unweighted,
+                over_four=heavy, winding=winding)
+    warn = dict(slivers=slivers, poles=poles, folded=flipped, uv_outside=uv_out, sharp_normals=sharp, density_jumps=density)
+    metrics = dict(verts=nverts, tris=tris, sliver_share=round(100.0 * slivers / max(1, tris), 2), poles=poles, boundary_edges=rim,
+                   components=components, area=round(area, 5), influences={str(k): infl[k] for k in range(6)})
+    return dict(hard=hard, warn=warn, metrics=metrics, errors=sum(hard.values()))
+
+
+def audit(obj, label=None, open_ok=False):
+    """Topology of a game mesh, printed as one TOPO line (audit_report); returns the number of hard errors. Every line
+    is also kept in AUDITS for the build's report (human.py writes it next to the model)."""
+    r = audit_report(obj, open_ok)
+    h, w, m = r["hard"], r["warn"], r["metrics"]
+    AUDITS[label or obj.name] = r
+    print(f"TOPO {label or obj.name}: {m['tris']} tris, {m['verts']} verts | non-manifold {h['non_manifold']}, open edges {m['boundary_edges']}, "
+          f"zero-area {h['zero_area']}, loose {h['loose']}, winding {h['winding']} | slivers {w['slivers']} ({m['sliver_share']:.1f}%), "
+          f"poles>9 {w['poles']}, folded {w['folded']}, sharp {w['sharp_normals']}, density {w['density_jumps']} | "
+          f"unweighted {h['unweighted']}, >4 bones {h['over_four']}, uv outside {w['uv_outside']}" + ("  <-- ERRORS" if r["errors"] else ""))
+    return r["errors"]
+
+
+AUDITS = {}             # every audited part's report this run: {name: audit_report}
+CLEANS = {}             # every clean()'s before/after: {name: {...}}
 
 
 def clean(obj):
@@ -416,6 +464,7 @@ def clean(obj):
     simple hole left is closed again."""
     bm = bmesh.new()
     bm.from_mesh(obj.data)
+    before = _mesh_stats(bm)
     bmesh.ops.dissolve_degenerate(bm, dist=1e-7, edges=bm.edges)
     for attempt in range(14):
         wire = [e for e in bm.edges if not e.link_faces]
@@ -447,6 +496,89 @@ def clean(obj):
     bm.free()
     obj.data.polygons.foreach_set("use_smooth", [True] * len(obj.data.polygons))
     sdf.keep_biggest(obj, share=0.01)                              # (a repair can cut a crumb loose)
+    # what the repair took (TZ 12.3): a repair that closes the mesh by deleting a stretch of its surface has failed
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    after = _mesh_stats(bm)
+    bm.free()
+    lost = 1.0 - after["area"] / max(before["area"], 1e-12)
+    CLEANS[obj.name] = dict(before=before, after=after, area_lost=round(100 * lost, 3))
+    print(f"CLEAN {obj.name}: faces {before['faces']} -> {after['faces']}, area {before['area']:.4f} -> {after['area']:.4f} m2 "
+          f"({100 * lost:+.2f}% lost), parts {before['components']} -> {after['components']}, open edges {before['open']} -> {after['open']}"
+          + ("  <-- SURFACE LOST" if lost > CLEAN_LOSS else ""))
+
+
+def orient(bm):
+    """Every face wound like its neighbours: the faces are grouped into patches that agree across every edge, and in each
+    piece of the mesh the patches smaller than its biggest are turned over (a doubled shell's rim came out with a few
+    faces facing in: their normals flipped the shading and the bake's rays). Returns how many faces were turned."""
+    bm.faces.ensure_lookup_table()
+    patch = {}
+    sizes = []
+    for f in bm.faces:
+        if f in patch:
+            continue
+        k, todo = len(sizes), [f]
+        patch[f] = k
+        n = 0
+        while todo:
+            g = todo.pop()
+            n += 1
+            for e in g.edges:
+                if not (e.is_manifold and e.is_contiguous):
+                    continue
+                for h in e.link_faces:
+                    if h not in patch:
+                        patch[h] = k
+                        todo.append(h)
+        sizes.append(n)
+    if len(sizes) < 2:
+        return 0
+    # the pieces: patches joined across any manifold edge (a disagreeing edge too)
+    root = list(range(len(sizes)))
+
+    def find(i):
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+    for e in bm.edges:
+        if e.is_manifold and not e.is_contiguous:
+            a, b = (find(patch[f]) for f in e.link_faces)
+            root[a] = b
+    biggest = {}
+    for k, n in enumerate(sizes):
+        r = find(k)
+        if n > sizes[biggest.get(r, k)]:
+            biggest[r] = k
+        biggest.setdefault(r, k)
+    turn = [f for f in bm.faces if biggest[find(patch[f])] != patch[f]]
+    if turn:
+        bmesh.ops.reverse_faces(bm, faces=turn)
+    return len(turn)
+
+
+CLEAN_LOSS = 0.01       # a repair that takes more than this share of the surface away has failed (a hole was cut, not mended)
+
+
+def _mesh_stats(bm):
+    bm.verts.index_update()
+    seen, parts = set(), 0
+    for v in bm.verts:
+        if v.index in seen or not v.link_faces:
+            continue
+        parts += 1
+        stack = [v]
+        seen.add(v.index)
+        while stack:
+            x = stack.pop()
+            for e in x.link_edges:
+                o = e.other_vert(x)
+                if o.index not in seen:
+                    seen.add(o.index)
+                    stack.append(o)
+    return dict(faces=len(bm.faces), area=float(sum(f.calc_area() for f in bm.faces)), components=parts,
+                open=sum(1 for e in bm.edges if e.is_boundary))
 
 
 def orient_like(lo, hi):
@@ -483,6 +615,9 @@ def orient_like(lo, hi):
             break
         bmesh.ops.reverse_faces(bm, faces=odd)
         turned += len(odd)
+    # and a strip of them (each against one neighbour only: a thin doubled shell, where the nearest sculpt face of the
+    # inner layer was the outer one's): every patch wound against its piece's biggest one is turned
+    turned += orient(bm)
     bm.normal_update()
     bm.to_mesh(lo.data)
     bm.free()

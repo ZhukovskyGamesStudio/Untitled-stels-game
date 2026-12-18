@@ -15,7 +15,8 @@ namespace Stealth.EditorTools
     /// A film of a rigged human for a look without the game: the person played by its own Animator and <see cref="HumanRig"/>
     /// (the layers, the IK and everything the rig does after the animation, frame by frame as in the game) in an empty lit
     /// scene — a turntable, the face, the walks, a ladder (the game's own model, the hands and feet on its rungs), a thing
-    /// carried, the first-person view of the own body with a thing in the hand, the busy takes, the wardrobe. Frames go to
+    /// carried, the first-person view of the own body with a thing in the hand, the busy takes, the character editor's sliders
+    /// swept (shape_*), the wardrobe. Frames go to
     /// Logs/showreel/&lt;who&gt;/&lt;clip&gt;/f_0001.png … (Tools/human_showreel.sh makes the films of them with ffmpeg).
     /// Menu Stealth → Human Showreel, or in batch with graphics:
     /// <c>Unity -batchmode -projectPath . -executeMethod Stealth.EditorTools.HumanShowreel.Batch</c>;
@@ -105,7 +106,16 @@ namespace Stealth.EditorTools
                 var go = Object.Instantiate(prefab);
                 var stage = new Stage { Go = go, Rig = go.GetComponent<HumanRig>(), Cam = cam };
                 stage.Animator = stage.Rig.Animator;
+                // the department's person as the game shows them: their outfit and hair, their preset's shapes and height
+                // (the prefab alone is the one model in the base's own clothes — every department looked the same)
+                var preset = stage.Rig.PresetLook;
+                if (go.TryGetComponent<HumanWardrobe>(out var worn) && styles.Wardrobe != null)
+                {
+                    worn.Dress(styles.OutfitFor((int)dept), styles.Wardrobe);
+                    worn.WearHair(HumanLookRules.HairItem(preset), styles.Wardrobe);
+                }
                 PlayerPaint.Paint(go.transform, (int)dept, dept);
+                stage.Rig.ApplyLook(preset);
                 stage.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 stage.Animator.Rebind();
                 cam.fieldOfView = clip.Own ? 75f : 30f;
@@ -130,24 +140,6 @@ namespace Stealth.EditorTools
                     // work its bones' matrices out anew — the wardrobe brings new renderers: every frame)
                     foreach (var smr in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) smr.forceMatrixRecalculationPerRender = true;
                     if (still && f != 0 && f != frames / 3 && f != 2 * frames / 3) continue;
-                    if (System.Environment.GetEnvironmentVariable("OUTSIDE") == "1" && clip.Own)
-                    {
-                        if (stage.Rig.Grip != null)
-                        {
-                            var lo = stage.Animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
-                            Mark("m_hand", stage.Rig.HandR.position, Color.red);
-                            Mark("m_knuckle", stage.Rig.FingersR.position, Color.green);
-                            Mark("m_grip", stage.Rig.Grip.position, Color.blue);
-                            Mark("m_elbow", lo.position, Color.yellow);
-                            Mark("m_hips", stage.Rig.Hips.position, Color.magenta);
-                            Mark("m_head", stage.Rig.HeadBone.position, Color.white);
-                            Mark("m_eyes", stage.Rig.Eyes.position, Color.cyan);
-                            Mark("m_handL", stage.Animator.GetBoneTransform(HumanBodyBones.LeftHand).position, Color.black);
-                        }
-                        // (a look at the own view's body from outside: what the arm really does)
-                        cam.fieldOfView = 30f;
-                        Orbit(stage, stage.Go.transform.position + Vector3.up * 1.1f, 3.0f, 0.3f, -90f);
-                    }
                     if (System.Environment.GetEnvironmentVariable("OUTSIDE") == "1" && clip.Own)
                     {
                         if (stage.Rig.Grip != null)
@@ -331,6 +323,30 @@ namespace Stealth.EditorTools
                     Each = (s, t, f) => Orbit(s, new Vector3(0f, down ? 0.3f : sit ? 0.75f : 1.0f, 0f), down ? 4.6f : 3.6f, down ? 0.9f : 0.3f, 30f + Mathf.Sin(t * 0.9f) * 50f),
                 };
 
+            // ---- the character editor's sliders: one (or a group) runs to its one end, back, to the other end and back, the
+            // camera still — the body's shapes and the clothes on it going with them (the height: the person grows against a
+            // still camera); the last walks while the build changes
+            foreach (var (name, sliders, walk) in Sweeps)
+                yield return new Clip
+                {
+                    Name = name, Seconds = walk ? 6f : 4f,
+                    Begin = s => s.Speed = walk ? HumanMath.WalkTakeSpeed : 0f,
+                    Each = (s, t, f) =>
+                    {
+                        float k = Mathf.Sin(2f * Mathf.PI * t / (walk ? 6f : 4f));
+                        var look = s.Rig.PresetLook;
+                        foreach (var slider in sliders)
+                        {
+                            int i = HumanLookRules.Index(slider);
+                            float from = HumanLookRules.Get(look, i);
+                            // (the form runs 0 … 1: from the person's own to the other and back)
+                            look = HumanLookRules.Set(look, i, i == HumanLookRules.Sex ? Mathf.Lerp(from, 1f - from, Mathf.Abs(k)) : k);
+                        }
+                        s.Rig.ApplyLook(HumanLookRules.Resolve(look, s.Rig.PresetLook));
+                        Orbit(s, new Vector3(0f, 0.95f, 0f), walk ? 4.3f : 3.7f, 0.35f, walk ? 60f : 25f);
+                    },
+                };
+
             // ---- the wardrobe: other things on the same person
             var outfits = new[]
             {
@@ -352,6 +368,15 @@ namespace Stealth.EditorTools
                 },
             };
         }
+
+        /// <summary>The sliders' clips: a clip's name, the sliders it moves together, whether the person walks meanwhile.</summary>
+        static readonly (string name, string[] sliders, bool walk)[] Sweeps =
+        {
+            ("shape_fullness", new[] { "waist", "belly", "cheek" }, false), ("shape_height", new[] { "height" }, false),
+            ("shape_shoulders", new[] { "shoulders", "chest" }, false), ("shape_hips", new[] { "hips" }, false),
+            ("shape_limbs", new[] { "limbs" }, false), ("shape_neck", new[] { "neck" }, false), ("shape_sex", new[] { "sex" }, false),
+            ("shape_walk", new[] { "waist", "belly", "shoulders", "chest" }, true),
+        };
 
         /// <summary>Up the ladder, a moment hanging on it, down again: the feet's height over where they began, metres.</summary>
         static float LadderWay(float t)

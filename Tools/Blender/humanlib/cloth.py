@@ -20,6 +20,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 from . import arm as A
+from . import body as B
 from . import build, clothes, sdf, trunk
 from .body import Build, J
 from .sdf import cone, ell, gauss, smax, smin, win
@@ -211,7 +212,7 @@ class _Pattern:
     def __init__(self, b: Build, c: Cut):
         self.b, self.c = b, c
         self.under = replace(b, soft=1.0)          # (cloth is cut for the body's masses, not for its muscles)
-        self.S = np.array((J["shoulder"][0] * b.shoulders, J["shoulder"][1], J["shoulder"][2]))
+        self.S = B.shoulder_at(b)
         self.E, self.W = J["elbow"], J["wrist"]
         self.axis = (self.W - self.E) / np.linalg.norm(self.W - self.E)
         self.fore = float(np.linalg.norm(self.W - self.E))
