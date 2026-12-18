@@ -42,7 +42,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from humanlib import arm, anim, body, build, cache, cards, clothes, cloth, face, handskin, morph, sdf, trunk, view  # noqa: E402
+from humanlib import arm, anim, body, build, cache, cards, clothes, cloth, face, handskin, morph, sdf, skinning, trunk, view  # noqa: E402
 from humanlib.body import Build, J  # noqa: E402
 from humanlib.build import Piece  # noqa: E402
 from humanlib.sdf import cone, ell, gauss, smax, smin, win  # noqa: E402
@@ -94,11 +94,21 @@ def _step(x, lo, hi):
     return t * t * (3 - 2 * t)
 
 
+# the hand's passes, metres along the finger from the joint: from the hand into a finger (the thumb), across its middle and
+# its last joint (half the pass); how fast a finger's say falls at its neighbour's root, and where along it the sharing ends
+KNUCKLE, THUMB_IN, MIDDLE, LAST = (-0.026, 0.022), (-0.019, 0.036), 0.011, 0.010
+WEB, WEB_ENDS = 0.0036, (0.015, 0.030)
+
+
 def hand_weights(points, sd):
     """Skin weights of a hand's points (side "L" / "R"): every finger follows its own three bones — a point belongs to
     the finger it is nearest to, its weight passes from bone to bone across each joint and from the hand to the finger
     across the knuckle — and the rest follows the hand and the forearm by distance. Fingers lie millimetres apart:
-    weights by the distance to every bone would drag a finger after its neighbour."""
+    weights by the distance to every bone would drag a finger after its neighbour. At their roots, where the skin goes
+    over from one finger to the next (the web, the knuckles' row), two fingers share it by how near each is.
+    (The passes' lengths, KNUCKLE … WEB, are fitted on ten poses of the hand: passes of 8–13 mm, as short as a joint's
+    crease, drew the skin of a fist at the knuckles to twice its length and folded it through itself in the palm.)"""
+    fine = "hand" in skinning.RULES
     p = np.array(points, float)
     if sd == "R":
         p[:, 0] *= -1
@@ -107,6 +117,7 @@ def hand_weights(points, sd):
     n = len(p)
     near = np.full(n, 1e9)
     own = np.zeros(n, int)
+    far = np.zeros((len(names), n))                                # … and how far it is
     along = np.zeros((len(names), n, 3))                           # for every finger: metres past the head of each of its bones
     for k, name in enumerate(names):
         pts = chains[name]
@@ -118,19 +129,26 @@ def hand_weights(points, sd):
             best = np.minimum(best, d)
         own = np.where(best < near, k, own)
         near = np.minimum(near, best)
+        far[k] = best
+    web = np.exp(-(far - near) / WEB)
+    web /= web.sum(0)
     seg = {b: (np.array(a), np.array(c)) for b, (a, c) in anim.bone_segments().items()}
     out = build.weights(np.array(points, float), seg, [f"forearm.{sd}", f"hand.{sd}"], RADIUS)
     for k, name in enumerate(names):
         mine = own == k
         a = along[k]
+        if fine:
+            root = 1 - _step(a[:, 0], *WEB_ENDS)
+            mine = web[k] * root + mine * (1 - root)
         # into the finger across the knuckle (the thumb's first bone lies inside the palm: it takes the ball of the thumb,
         # as far as the thumb's own flesh reaches), then from bone to bone across each joint
         if name == "thumb":
-            w_in = _step(a[:, 0], -0.004, 0.022) * mine * _step(0.030 - near, 0.0, 0.012)
+            w_in = _step(a[:, 0], *(THUMB_IN if fine else (-0.004, 0.022))) * mine * _step(0.030 - near, 0.0, 0.012)
         else:
-            w_in = _step(a[:, 0], -0.007, 0.006) * mine
-        w23 = _step(a[:, 1], -0.005, 0.005)
-        w3 = _step(a[:, 2], -0.004, 0.004)
+            w_in = _step(a[:, 0], *(KNUCKLE if fine else (-0.007, 0.006))) * mine
+        middle, last = (MIDDLE, LAST) if fine else (0.005, 0.004)
+        w23 = _step(a[:, 1], -middle, middle)
+        w3 = _step(a[:, 2], -last, last)
         for b in list(out):
             out[b] = out[b] * (1 - w_in)
         for i, w in enumerate((w_in * (1 - w23), w_in * w23 * (1 - w3), w_in * w23 * w3)):
@@ -149,8 +167,13 @@ def head_weights(points):
     head, neck = np.array(seg["head"][0], float), np.array(seg["neck"][0], float)
     over = (p[:, 2] - head[2]) - 0.30 * (p[:, 1] - head[1])     # over the skull's base: a plane lower at the chin than at the nape
     skull = _step(over, -0.035, 0.0)
-    throat = _step(p[:, 2], neck[2] - 0.03, neck[2] + 0.03)
+    throat = _step(p[:, 2], neck[2] - 0.03, neck[2] + 0.03) if "neck" not in skinning.RULES else _step(p[:, 2], *skinning.THROAT)
     return {"head": skull, "neck": (1 - skull) * throat, "chest": (1 - skull) * (1 - throat)}
+
+
+def _top(points, seg, bones, layered=False):
+    return (skinning.top_weights(points, seg, FIGURE, bones, layered) if "tops" in skinning.RULES
+            else trunk.weights(points, seg, RADIUS, FIGURE, bones=bones))
 
 
 def cuff_weights(points, own, seg, sd):
@@ -167,14 +190,14 @@ def cuff_weights(points, own, seg, sd):
     cuff = 1 - _step(along, 0.46, 0.64)                                # 1 in the cuff … 0 towards the wrist
     # (the sleeve's rule read where a sleeve reads it: on the arm's surface — onto_body —, the skin's thinned end inside
     # it laid out onto it too)
-    if "cuff" in WEIGHT_RULES:
-        under = onto_body(at)
+    if "cuff" in skinning.RULES:
+        under = skinning.onto_body(at, FIGURE)
     else:
         on_axis = elbow + along[:, None] * axis
         off = at - on_axis
         far = np.maximum(np.linalg.norm(off, axis=1, keepdims=True), 1e-6)
         under = on_axis + off / far * (far + CUFF_OFF)
-    sleeve = trunk.weights(under, seg, RADIUS, FIGURE, bones=TORSO + ["neck"] + both("shoulder", "upper_arm", "forearm"))
+    sleeve = _top(under, seg, TORSO + ["neck"] + both("shoulder", "upper_arm", "forearm"))
     bones = sorted(set(own) | set(sleeve))
     zero = np.zeros(len(at))
     w = np.stack([np.asarray(own.get(b, zero)) * (1 - cuff) + np.asarray(sleeve.get(b, zero)) * cuff for b in bones], axis=1)
@@ -588,9 +611,21 @@ def trousers_of(c, o, loops=None):
     stand over it; `loops=0`: without them — what the belt itself lies on."""
     waist = 1.040
     loops = (0.0080 if o.get("tucked") else 0.0030) if loops is None else loops
-    return (lambda p: clothes.trousers(p, c.b, ease=o.get("trouser_ease", 0.009), hem=o.get("trouser_hem", 0.075 if o["shoe"] != "boot" else 0.10), stack=o.get("trouser_stack", 1.0), crease=o.get("crease", 0.0),
+    return legs_apart(lambda p: clothes.trousers(p, c.b, ease=o.get("trouser_ease", 0.009), hem=o.get("trouser_hem", 0.075 if o["shoe"] != "boot" else 0.10), stack=o.get("trouser_stack", 1.0), crease=o.get("crease", 0.0),
                                        waist=waist, taper=o["taper"], cargo=o.get("cargo", False), style=o.get("trouser_style", "jeans"), loops=loops,
                                        flare=o.get("flare", False))), waist
+
+
+LEGS_GAP = 0.005        # trousers: half the gap between the legs under the crotch's seam (skinning.CROTCH), metres
+
+
+def legs_apart(field):
+    """Trousers' field with the legs parted under the crotch's seam. The thighs of a standing figure touch, and the two
+    legs' forms melted into one down to 10–20 cm under the crotch: a web between them, torn by every step."""
+    def f(p):
+        # (the slit closes upwards into the seam over 2.5 cm: over it the cut is inside the body, where it changes nothing)
+        return smax(field(p), LEGS_GAP - 0.025 * _step(p[..., 2], skinning.CROTCH, skinning.CROTCH + 0.025) - np.abs(p[..., 0]), 0.003)
+    return f
 
 
 def worn_on_body(p):
@@ -599,50 +634,6 @@ def worn_on_body(p):
     carries, the hair, nor the trousers and shoes (their own rules)."""
     return (p.part in ("BodyClothes", "Outfit", "AccentBand", "EyeDetails") and list(p.bones) != ["head"]
             and not p.name.startswith(("shoe.", "hair", "beard", "stubble", "Hair", "brows", "trousers", "belt", "cable")))
-
-
-def onto_body(points):
-    """Points laid onto the surface of the body under the clothes (the build being made), where a garment's skin
-    weights are read: a layer weighs as what it lies on (the tops; trousers have no skin under them and keep their own
-    rule — laid on the legs' surface they took the hips' and thighs' say sharper, and a crouch stretched the seat). Read at its own place, a sleeve 2–4 cm off the forearm kept a
-    fifth of the upper arm's say below the elbow where the skin under it had a fiftieth — a bent elbow drew the sleeve
-    into the arm and the skin came out through it; so did the neck through a collar, the waistband through a hem."""
-    field = lambda q: trunk.body(q, FIGURE)                        # noqa: E731  (the trunk, the arms, the legs, the neck)
-    p = np.asarray(points, float)
-    q = morph.project(field, p, iters=10)
-    # the trunk's cloth from the waist down is read where it is, as it was: the hem over the trousers' waistband (laid on
-    # the hips it went its own way from the waistband under it, which keeps its own rule, and the waistband came out
-    # under every step), a coat's skirt between the legs (laid on the nearer thigh, each half of the back panel went
-    # with its own leg and a step tore it); the arms hang out of that zone
-    trunk_zone = 1 - _step(np.abs(p[:, 0]), HEM_ZONE - 0.03, HEM_ZONE)
-    k = 1 - trunk_zone * (1 - _step(p[:, 2], HEM_UP - 0.08, HEM_UP))
-    return p + (q - p) * k[:, None]
-
-
-HEM_UP = 1.14           # onto_body: on the trunk, cloth under this height (metres, rest) is not laid onto the body
-HEM_ZONE = 0.24         # … within this far of the middle (the hips' half-width with the cloth's ease); farther out are the arms
-
-
-# the garment weight rules in force (an A/B of the weights switches them off: HUMAN_WEIGHTS=none, human_diag.py reweight):
-# `body` — a garment weighs as the body under it (onto_body), `cuff` — the skin under a cuff read on the arm's surface
-# too; measured on the four presets in Docs/HumanQuality.md
-WEIGHT_RULES = set(os.environ.get("HUMAN_WEIGHTS", "body,cuff").split(","))
-
-
-def trousers_weights(points, seg, bones):
-    """Trousers' skin weights: by the distance to the bones, but under the crotch a leg follows its own leg alone — the
-    inner side of a wide leg is as near the other thigh as its own, and in a step it was dragged after it: the two legs
-    webbed into a skirt."""
-    w = build.weights(points, seg, bones, RADIUS)
-    x, z = points[:, 0], points[:, 2]
-    below = _step(0.84 - z, 0.0, 0.06)                     # 0 at the crotch and above … 1 six centimetres under it
-    for name in w:
-        if name.endswith(".R"):
-            w[name] = w[name] * (1 - below * (x > 0))
-        elif name.endswith(".L"):
-            w[name] = w[name] * (1 - below * (x < 0))
-    total = np.maximum(sum(w.values()), 1e-12)
-    return {n: v / total for n, v in w.items()}
 
 
 def item_bottom(origin):
@@ -1558,18 +1549,27 @@ def add_shapes(pieces, c):
 
 def part_weights(p, pts, seg):
     """A piece's skin weights at its points (rest pose), four bones a vertex at most: the rule by what the piece is."""
-    if worn_on_body(p) and "body" in WEIGHT_RULES:      # (a garment weighs as the body under it: onto_body)
-        pts = onto_body(pts)
+    at = np.asarray(pts, float)
+    if worn_on_body(p) and "body" in skinning.RULES:    # (a garment weighs as the body under it)
+        pts = skinning.onto_body(pts, FIGURE)
     if p.name.startswith("hand."):                      # (every finger its own bones; the forearm as a rolled cuff round it)
         w = cuff_weights(pts, hand_weights(pts, p.name[-1]), seg, p.name[-1])
     elif p.name == "head":                              # (the face with the head alone)
         w = head_weights(pts)
-    elif p.name == "trousers":                          # (each leg under the crotch its own: trousers_weights)
-        w = trousers_weights(pts, seg, p.bones)
+    elif p.name == "trousers":                          # (each leg under the crotch its own)
+        w = skinning.legs_weights(at, seg) if "legs" in skinning.RULES else skinning.trousers_weights(pts, seg, p.bones)
+    elif p.name == "belt" and "legs" in skinning.RULES:                # (as the trousers under it)
+        w = skinning.legs_weights(at, seg, trousers=False)
     elif any(n.startswith("shoulder.") for n in p.bones):              # (what lies on the shoulders: by the forms, humanlib/trunk.py)
-        w = trunk.weights(pts, seg, RADIUS, FIGURE, bones=p.bones)
+        w = _top(pts, seg, p.bones, layered=p.name in ("shirt", "vest"))
+        if worn_on_body(p) and "hem" in skinning.RULES:                # (its hem goes with the trousers)
+            band = skinning.TUCKED_BAND if p.name == "shirt" else skinning.BAND
+            low, hem = skinning.hem_share(at), skinning.legs_weights(at, seg, trousers=False, band=band)
+            w = {b: np.asarray(w.get(b, 0.0)) * (1 - low) + np.asarray(hem.get(b, 0.0)) * low for b in {*w, *hem}}
     else:
         w = build.weights(pts, seg, p.bones, RADIUS)
+    if worn_on_body(p) and p.name not in ("trousers", "belt") and "neck" in skinning.RULES:
+        w = skinning.neckline(at, w)
     for sd in "LR":                                     # (skin, a sleeve, a cuff: the forearm's share goes down its twist bones)
         w = arm.twist_split(w, pts, sd)
     # (four bones a vertex, counted: "the four strongest" by a threshold keeps a fifth where two weights tie)
