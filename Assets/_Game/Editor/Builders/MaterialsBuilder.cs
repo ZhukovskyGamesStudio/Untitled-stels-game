@@ -94,6 +94,70 @@ namespace Stealth.EditorTools
             EditorUtility.SetDirty(mat);
         }
 
+        /// <summary>
+        /// Real glass on URP Lit (2026-12-13). Clear float glass has no colour of its own: what one sees on it is the room it
+        /// mirrors — about 4 % head-on per face, rising towards a mirror at grazing angles — and what lies behind it,
+        /// ~8 % darker. So: premultiplied blending ("preserve specular": the reflection is kept whole, only the tiny diffuse
+        /// share is faded), a near-black colour, alpha = what it takes from the view behind (reflection loss plus dust),
+        /// perfectly smooth, the room's probe reflection on. No point highlights: on a flat mirror a lamp is a small image of
+        /// the fixture, which the room's probe carries; URP's point highlight drew a hot pin the bloom blew into a sphere
+        /// (playtest). At night a window is a dark mirror of its room, as it is.
+        /// </summary>
+        /// <param name="tint">The glass's own colour in what it scatters (dust, haze, the edge's green).</param>
+        /// <param name="alpha">How much of the view behind it it takes: 0.08 clean float glass, more for dirty or tinted.</param>
+        internal static void Glass(Material m, Color tint, float alpha, float smoothness = 0.97f, bool highlights = false)
+        {
+            m.shader = Shader.Find("Universal Render Pipeline/Lit");
+            foreach (var map in new[] { "_BaseMap", "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap" }) if (m.HasProperty(map)) m.SetTexture(map, null);
+            foreach (var k in new[] { "_NORMALMAP", "_METALLICSPECGLOSSMAP", "_OCCLUSIONMAP", "_EMISSION", "_ALPHATEST_ON" }) m.DisableKeyword(k);
+            m.SetColor("_EmissionColor", Color.black);
+            m.SetColor("_BaseColor", new Color(tint.r, tint.g, tint.b, alpha));
+            m.SetFloat("_Smoothness", smoothness);
+            m.SetFloat("_Metallic", 0f);
+            m.SetFloat("_AlphaClip", 0f);
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 0f);
+            m.SetFloat("_BlendModePreserveSpecular", 1f);
+            m.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
+            m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            m.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetFloat("_Cull", 0f);
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            m.SetFloat("_EnvironmentReflections", 1f);
+            m.DisableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            m.SetFloat("_SpecularHighlights", highlights ? 1f : 0f);
+            if (highlights) m.DisableKeyword("_SPECULARHIGHLIGHTS_OFF"); else m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            NoScreenReflections(m);
+            // (no shadow and no depth of its own, as URP's validation sets for a transparent — said here, since a material
+            // made in code is validated while it is still opaque)
+            m.SetShaderPassEnabled("ShadowCaster", false);
+            m.SetShaderPassEnabled("DepthOnly", false);
+            EditorUtility.SetDirty(m);
+        }
+
+        /// <summary>
+        /// Glass's shine from a map (alpha: smoothness, red: metallic 0) laid once over a pane: UV in metres (the models' box
+        /// projection) times <paramref name="st"/> xy plus zw. Missing map: the glass stays evenly smooth.
+        /// </summary>
+        static void Smudged(Material m, string path, Vector4 st)
+        {
+            var map = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (map == null) { Debug.LogWarning($"[Builder] no {path}: the glass stays clean"); return; }
+            m.SetTexture("_MetallicGlossMap", map);
+            m.EnableKeyword("_METALLICSPECGLOSSMAP");
+            m.SetFloat("_SmoothnessTextureChannel", 0f);
+            m.DisableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
+            m.SetFloat("_Smoothness", 1f);                       // (URP multiplies the map's alpha by it)
+            m.SetTextureScale("_BaseMap", new Vector2(st.x, st.y));
+            m.SetTextureOffset("_BaseMap", new Vector2(st.z, st.w));
+            EditorUtility.SetDirty(m);
+        }
+
         /// <summary>Lit glass you see through (balustrades): transparent, alpha-blended, both sides, no depth write.</summary>
         internal static void Translucent(Material mat)
         {
@@ -131,23 +195,32 @@ namespace Stealth.EditorTools
             Mat(env, "LockLamp", new Color(1f, 0.15f, 0.1f), new Color(2.4f, 0.3f, 0.2f));
 
             Mat(env, "LampHousing", new Color(0.82f, 0.83f, 0.85f), smoothness: 0.5f);
-            Mat(env, "LampPanel", new Color(1f, 0.97f, 0.9f), new Color(2.2f, 2.1f, 1.9f));
+            Mat(env, "LampPanel", new Color(0.78f, 0.77f, 0.74f), new Color(2.2f, 2.1f, 1.9f), smoothness: 0.5f); // (0.62 until 2026-12-12: unlit panels read as dark stickers on the ceiling) // (an opal diffuser with nothing lit behind it is grey: a dead panel is not a white tile)
             Mat(env, "ExitSign", new Color(0.1f, 0.75f, 0.3f), new Color(0.15f, 2.2f, 0.55f));
             Mat(env, "ExitSignMark", new Color(0.95f, 1f, 0.95f), new Color(1.3f, 1.4f, 1.3f));
-            Mat(props, "LampShade", new Color(0.9f, 0.84f, 0.7f), new Color(0.39f, 0.32f, 0.18f), smoothness: 0.1f); // decor glows dimly (LightLeakTests.DimDecor)
+            // A lamp that gives light is as bright as that light needs (2026-12-12): a cloth shade over a bulb shows some
+            // 300-400 cd/m² (1.5-2 here: 1 is about 200). The lamp's own Light already puts about 0.9 on the cloth, so
+            // the glow adds 0.8 in its middle and more by the bulb. It was 0.3, dim decor; at 1.9 the shade burnt out
+            // to a flat white shape with no form (shots of 2026-12-12).
+            var shadeGlow = new Color(1.05f, 0.82f, 0.44f);
+            Mat(props, "LampShade", new Color(0.9f, 0.84f, 0.7f), shadeGlow, smoothness: 0.1f);
             // lit from inside: the glow falls off from the bulb (Art/Shaders/Shade.shader, ShadeGlow on the lamps)
             var shadeShader = Shader.Find("Stealth/Shade");
-            if (shadeShader != null && (Mats["LampShade"].shader != shadeShader || Mats["LampShade"].GetFloat("_InnerPeak") != 3.4f))
+            if (shadeShader != null && (Mats["LampShade"].shader != shadeShader || Mats["LampShade"].GetFloat("_InnerPeak") != 2f || Mats["LampShade"].GetFloat("_InnerFloor") != 0.3f || Mats["LampShade"].GetColor("_EmissionColor") != shadeGlow))
             {
                 var shade = Mats["LampShade"];
                 shade.shader = shadeShader;
                 // the cloth itself is darker than its glow: lit by the room alone it must not look as bright as by its bulb
                 shade.SetColor("_BaseColor", new Color(0.55f, 0.5f, 0.4f));
-                shade.SetFloat("_InnerPeak", 3.4f);
-                shade.SetFloat("_InnerFloor", 0.12f);
+                shade.SetColor("_EmissionColor", shadeGlow);
+                shade.SetFloat("_InnerPeak", 2f); // (3 until 2026-12-12: every shade clipped to flat white)
+                shade.SetFloat("_InnerFloor", 0.3f);
                 EditorUtility.SetDirty(shade);
             }
+            // (a lamp of the decor that gives no light: a door's lamp, a lift's, a jukebox's — dim, LightLeakTests.DimDecor)
             Mat(props, "LampBulb", new Color(1f, 0.9f, 0.7f), new Color(0.9f, 0.75f, 0.48f));
+            // the bulb or the strip of a lamp that does give light: a frosted bulb is thousands of cd/m²
+            Mat(props, "LampLit", new Color(1f, 0.9f, 0.7f), new Color(13f, 11f, 7.5f));
             // a parked car's headlamp and a lift post's switched-off lamp: clear glass over a reflector, not lit (they wore
             // LampBulb and every car in the shop had its lights on — play of P47, 2026-12-05)
             Mat(props, "CarLens", new Color(0.78f, 0.78f, 0.74f), smoothness: 0.92f);
@@ -160,8 +233,12 @@ namespace Stealth.EditorTools
 
             Mat(props, "PropBody", new Color(0.62f, 0.60f, 0.56f));
             Mat(props, "PropAccent", new Color(0.22f, 0.23f, 0.26f));
-            // Monitors are on: a real glow that blooms.
-            Mat(props, "PropScreen", new Color(0.05f, 0.08f, 0.1f), new Color(0.09f, 0.255f, 0.45f), smoothness: 0.8f);
+            // Monitors are on: about 90 cd/m² (0.47 linear, 1 ≈ 200 nits), a desk monitor's average picture — and about what
+            // StyleGrade.ScreenGlow lights its room with (0.40 at the screen); it was a third of that (light-output audit, 2026-12-15)
+            Mat(props, "PropScreen", new Color(0.05f, 0.08f, 0.1f), new Color(0.18f, 0.51f, 0.9f), smoothness: 0.8f);
+            // an X-ray film viewer's opal front, lit from behind: as bright as the light its box gives (π × I / area of the
+            // WorkLight of the viewer, ≈ 1.2: a dimmed viewer of ~250 cd/m²), white, not a monitor's blue
+            Mat(props, "ViewerLit", new Color(0.92f, 0.95f, 1f), new Color(1.12f, 1.22f, 1.32f), smoothness: 0.7f);
             Mat(props, "Plant", new Color(0.25f, 0.55f, 0.25f));
             Mat(props, "PlantPot", new Color(0.55f, 0.35f, 0.25f));
             Mat(props, "Rack", new Color(0.12f, 0.13f, 0.15f), smoothness: 0.5f);
@@ -188,8 +265,9 @@ namespace Stealth.EditorTools
             // (a non-metal 0.98 reflected 4 % and read as polished grey stone)
             // what is dark on a door (a steel door's louvre back plate, a storage door's chevrons): a leaf's BodyDark parts
             Mat(props, "DoorShadow", new Color(0.075f, 0.075f, 0.08f), smoothness: 0.35f);
-            var mirror = Mat(props, "Mirror", new Color(0.86f, 0.88f, 0.89f), smoothness: 0.98f);
-            mirror.SetColor("_BaseColor", new Color(0.86f, 0.88f, 0.89f)); // (Mat keeps an existing asset as it is)
+            // (silver reflects ~0.95 of the light, the glass over it takes a little and greens it: ~0.9, sRGB 0.95)
+            var mirror = Mat(props, "Mirror", new Color(0.94f, 0.95f, 0.94f), smoothness: 0.98f);
+            mirror.SetColor("_BaseColor", new Color(0.94f, 0.95f, 0.94f)); // (Mat keeps an existing asset as it is)
             mirror.SetFloat("_Metallic", 1f);
             EditorUtility.SetDirty(mirror);
             Mat(props, "Vending", new Color(0.75f, 0.12f, 0.12f), smoothness: 0.6f);
@@ -215,10 +293,8 @@ namespace Stealth.EditorTools
             Mat(props, "CarSilver", new Color(0.62f, 0.64f, 0.67f), smoothness: 0.86f);
             Mat(props, "CarGlass", new Color(0.05f, 0.07f, 0.09f), smoothness: 0.95f);
             // a car's windows: tinted, and one sees the seats through them (CarGlass stays solid: the shop doors' panes)
-            var window = Mat(props, "CarWindow", new Color(0.05f, 0.08f, 0.09f, 0.5f), smoothness: 0.95f);
-            window.SetColor("_BaseColor", new Color(0.05f, 0.08f, 0.09f, 0.5f));
-            Translucent(window);
-            EditorUtility.SetDirty(window);
+            // (tinted glass: it takes half the view; its tint is dark, so it adds next to nothing of its own)
+            Glass(Mat(props, "CarWindow", new Color(0.05f, 0.08f, 0.09f, 0.5f), smoothness: 0.95f), new Color(0.03f, 0.045f, 0.05f), 0.5f);
             Mat(props, "DoorGlass", new Color(0.58f, 0.68f, 0.72f), smoothness: 0.9f);      // satin glass of the sliding doors (opaque)
             Mat(props, "DoorFrameAlu", new Color(0.7f, 0.72f, 0.74f), smoothness: 0.6f);    // their anodised frames
             Mat(props, "DoorSeal", new Color(0.08f, 0.08f, 0.09f), smoothness: 0.2f);       // the rubber on the meeting edge
@@ -253,10 +329,14 @@ namespace Stealth.EditorTools
             // machines (Tools/Blender/machines.py, keyboard.py; pictures: Tools/Art/generate_machines.py, set by PrintCovers)
             Mat(props, "KeyCaps", Color.white, smoothness: 0.4f);
             Mat(props, "MachinePrint", Color.white, smoothness: 0.5f);
-            Mat(props, "MachineLit", Color.white, new Color(0.3f, 0.31f, 0.32f), smoothness: 0.45f);   // a lit case and what is in it
+            Mat(props, "MachineLit", Color.white, new Color(0.1f, 0.103f, 0.107f), smoothness: 0.45f).SetColor("_EmissionColor", new Color(0.1f, 0.103f, 0.107f));   // a lit case and what is in it: what the white bay throws back about itself (its LED strip is a light of its own, BayLight)
             Mat(props, "MachineGlow", new Color(0.25f, 0.25f, 0.25f), new Color(0.72f, 0.72f, 0.72f), smoothness: 0.7f); // screens, marquees, light tubes: dim, decor
             Mat(props, "Displays", new Color(0.2f, 0.2f, 0.2f), new Color(0.7f, 0.7f, 0.7f), smoothness: 0.75f);         // the small displays of appliances
-            Translucent(Mat(props, "MachinePane", new Color(0.8f, 0.88f, 0.92f, 0.07f), smoothness: 0.95f));
+            // (diffuse share = tint × alpha: ~1 %; the lamp's glint on it, and the hands' marks only in its shine, as on
+            // real glass: Tools/Art/generate_surfaces.py pane, mapped once over the snack machine's pane, 0.619 × 1.234 m from x −0.4115, z 0.468: machines.WIN is x0, x1, z0, z1)
+            var pane = Mat(props, "MachinePane", new Color(0.8f, 0.88f, 0.92f, 0.07f), smoothness: 0.95f);
+            Glass(pane, new Color(0.1f, 0.11f, 0.11f), 0.09f, highlights: true);
+            Smudged(pane, SurfacesBuilder.SurfaceTextures + "/pane/mask.png", new Vector4(1f / 0.619f, 1f / 1.234f, 0.4115f / 0.619f, -0.468f / 1.234f));
             Mat(props, "VaseGreen", new Color(0.16f, 0.27f, 0.22f), smoothness: 0.8f);
             Mat(props, "VaseCream", new Color(0.78f, 0.72f, 0.6f), smoothness: 0.75f);
             Mat(props, "VaseBlue", new Color(0.14f, 0.2f, 0.36f), smoothness: 0.8f);
@@ -300,8 +380,18 @@ namespace Stealth.EditorTools
             Mat(props, "Web", new Color(0.56f, 0.57f, 0.58f));
             WebMaterial(); // (now: the styles' families copy it before the spider is built)
 
-            Mat(robots, "RobotBody", new Color(0.86f, 0.87f, 0.9f), smoothness: 0.6f);
-            Mat(robots, "RobotAccent", new Color(0.18f, 0.19f, 0.22f), smoothness: 0.5f);
+            // The robots and devices on Stealth/Surface with a surface each (a moulded service shell, powder-coated steel, a
+            // robot vacuum's glossy lid): they were URP Lit flat colours, one even sheen end to end. Their own colour stays (it
+            // tells the kinds apart). These are the materials the robots wear in every style — most kinds are Invariant
+            // (VisualStyles): no family version ever reaches them. Made again from these colours on every build.
+            void Robot(string name, Color color, float smoothness, string surface, float scale)
+            {
+                var m = Mat(robots, name, color, smoothness: smoothness);
+                SurfacesBuilder.SetSurface(m, surface, color, scale, thing: true);
+                EditorUtility.SetDirty(m);
+            }
+            Robot("RobotBody", new Color(0.86f, 0.87f, 0.9f), 0.6f, "plastic_satin", 0.6f);
+            Robot("RobotAccent", new Color(0.18f, 0.19f, 0.22f), 0.5f, "powdercoat", 0.5f);   // limbs, joints, arms, wheels: black-painted steel
             // the ceiling motion sensor, a nest of mechanical vipers (ActorsBuilder.MotionSensorPaint: a part's material by the tag at the end
             // of its name): a dark gunmetal hub darker than any ceiling, ochre-and-black banded snakes, brass fittings, pale belly plates
             Mat(robots, "MotionShell", new Color(0.17f, 0.18f, 0.2f), smoothness: 0.62f);
@@ -309,17 +399,17 @@ namespace Stealth.EditorTools
             Mat(robots, "MotionDark", new Color(0.09f, 0.09f, 0.1f), smoothness: 0.35f);
             Mat(robots, "MotionBrass", new Color(0.7f, 0.54f, 0.3f), smoothness: 0.75f);
             Mat(robots, "MotionPale", new Color(0.74f, 0.7f, 0.6f), smoothness: 0.4f);
-            Mat(robots, "ListenerBody", new Color(0.95f, 0.55f, 0.15f), smoothness: 0.5f);
-            Mat(robots, "DroneBody", new Color(0.25f, 0.27f, 0.32f), smoothness: 0.7f);
-            Mat(robots, "ThumperBody", new Color(0.55f, 0.5f, 0.2f), smoothness: 0.3f);
-            Mat(robots, "SorterBody", new Color(0.9f, 0.9f, 0.85f), smoothness: 0.8f); // (the colour sorter is gone; kept: the style families list it)
-            Mat(robots, "WorkerBody", new Color(0.95f, 0.8f, 0.1f), smoothness: 0.4f);
-            Mat(robots, "TurretBody", new Color(0.3f, 0.35f, 0.3f), smoothness: 0.6f);
-            Mat(robots, "SpiderBody", new Color(0.15f, 0.12f, 0.12f), smoothness: 0.7f);
-            Mat(robots, "VacuumBody", new Color(0.2f, 0.2f, 0.22f), smoothness: 0.8f);
-            Mat(robots, "SweeperBody", new Color(0.3f, 0.62f, 0.78f), smoothness: 0.6f);
+            Robot("ListenerBody", new Color(0.95f, 0.55f, 0.15f), 0.5f, "plastic_satin", 0.6f);
+            Robot("DroneBody", new Color(0.25f, 0.27f, 0.32f), 0.7f, "plastic_satin", 0.5f);
+            Robot("ThumperBody", new Color(0.55f, 0.5f, 0.2f), 0.3f, "powdercoat", 0.7f);
+            Robot("SorterBody", new Color(0.9f, 0.9f, 0.85f), 0.8f, "plastic_gloss", 0.6f); // (the colour sorter is gone; kept: the style families list it)
+            Robot("WorkerBody", new Color(0.95f, 0.8f, 0.1f), 0.4f, "powdercoat", 0.7f);
+            Robot("TurretBody", new Color(0.3f, 0.35f, 0.3f), 0.6f, "powdercoat_matt", 0.6f);
+            Robot("SpiderBody", new Color(0.15f, 0.12f, 0.12f), 0.7f, "powdercoat", 0.5f);
+            Robot("VacuumBody", new Color(0.2f, 0.2f, 0.22f), 0.8f, "plastic_gloss", 0.5f);
+            Robot("SweeperBody", new Color(0.3f, 0.62f, 0.78f), 0.6f, "plastic_satin", 0.6f);
             Mat(robots, "SensorGlow", new Color(0.2f, 0.85f, 1f), new Color(0.4f, 1.7f, 2.4f));
-            Mat(robots, "LaserPost", new Color(0.15f, 0.15f, 0.17f), smoothness: 0.6f);
+            Robot("LaserPost", new Color(0.15f, 0.15f, 0.17f), 0.6f, "powdercoat", 0.5f);
 
             Mat(player, "PlayerBody", Color.white);
             Mat(player, "PlayerAccent", new Color(0.9f, 0.78f, 0.65f));
@@ -327,7 +417,9 @@ namespace Stealth.EditorTools
 
             Mat(fx, "Laser", new Color(1f, 0.1f, 0.05f), unlit: true);
             Additive(Mat(fx, "LaserSheet", new Color(1f, 0.12f, 0.06f, 0.28f), unlit: true));
-            Translucent(Mat(props, "StairGlass", new Color(0.72f, 0.86f, 0.95f, 0.22f), smoothness: 0.92f));
+            // every prop's glass (cabinet doors, the shower, display cases, fume hoods) and the stairs' balustrades: thicker
+            // than a window, so a little greener and a little more taken from the view (the colour was a blue film)
+            Glass(Mat(props, "StairGlass", new Color(0.72f, 0.86f, 0.95f, 0.22f), smoothness: 0.92f), new Color(0.11f, 0.14f, 0.13f), 0.12f);
             Translucent(Mat(props, "AquariumWater", new Color(0.45f, 0.72f, 0.80f, 0.3f), smoothness: 0.95f)); // a fish tank's water: the fish and plants show through
             Mat(fx, "Radio", new Color(1f, 0.6f, 0.2f), unlit: true);
             Mat(fx, "Stomp", new Color(1f, 0.75f, 0.25f), unlit: true);

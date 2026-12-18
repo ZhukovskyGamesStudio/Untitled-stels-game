@@ -67,7 +67,7 @@ namespace Stealth.Level
             float wall = Radius + Gap + LevelMetrics.WallThickness / 2f;
             foreach (var d in new[] { Vector2.zero, new Vector2(wall, 0f), new Vector2(-wall, 0f), new Vector2(0f, wall), new Vector2(0f, -wall) })
                 if (l.Plan.SpaceAt(floor, p + d) != room.Id) return false;
-            float lamp = VentPlan.LampHalf + Radius + Gap; // (a lamp is a square panel: off it along either axis)
+            float lamp = VentPlan.LampHalfOf(l, room) + Radius + Gap; // (a lamp is a square panel: off it along either axis)
             foreach (var q in lamps)
                 if (Mathf.Abs(q.x - p.x) < lamp && Mathf.Abs(q.y - p.y) < lamp) return false;
             var near = new List<Vector2> { p };

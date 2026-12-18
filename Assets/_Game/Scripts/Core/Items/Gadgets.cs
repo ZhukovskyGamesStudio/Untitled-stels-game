@@ -14,7 +14,7 @@ namespace Stealth.Items
 
         [Header("Flashlight")]
         [Tooltip("Seconds a full flashlight shines before it is empty (a battery fills it again).")]
-        public float FlashlightSeconds = 180f;
+        public float FlashlightSeconds = 360f; // (twice the first 180 s: the 2026-12-18 playtest)
 
         [Header("Lure speaker")]
         [Tooltip("Seconds it plays when dropped (unless a robot switches it off first).")]
@@ -44,13 +44,7 @@ namespace Stealth.Items
         [Tooltip("A diamond is worth this many cells of its colour and takes one cell.")]
         public int DiamondValueCells = 10;
 
-        [Header("Med table (hospital)")]
-        [Tooltip("Hit points the med table gives (once per player per house): more than the usual two.")]
-        public int MedTableHp = 3;
-
         [Header("Starting items and the classes' tools")]
-        [Tooltip("A roll of bandages: hit points it gives back (never over the usual full health); the medkit heals in full.")]
-        public int BandageHp = 1;
         [Tooltip("Instant coffee: seconds it lasts once drunk.")]
         public float CoffeeSeconds = 60f;
         [Tooltip("Instant coffee: walking and running speed × this.")]

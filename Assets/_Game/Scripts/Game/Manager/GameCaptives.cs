@@ -45,7 +45,7 @@ namespace Stealth.Game
             if (check) m_NextCaptiveCheck = Time.time + 0.5f;
             foreach (var p in PlayerController.All)
             {
-                if (!p.KnockedOut) continue;
+                if (!p.Downed) continue;
                 out_++;
                 float lying = Time.time - p.HeldSince;
                 if (p.Captive == CaptiveKind.Ward)
@@ -76,6 +76,8 @@ namespace Stealth.Game
             foreach (var r in RobotController.Robots)
             {
                 if (r == null || r.IsHacked || r.Hauling || r.Resting || !r.Traits.CarriesPlayers || r.Faction != Stealth.Level.Faction.Servant) continue;
+                if (r.Carrier.GaveUpOn(body, Time.time)) continue; // (its way to the prison was blocked a moment ago)
+                if (r.Brain != null && r.Brain.Recharging) continue; // (off to charge: it would go on to charge at the prison)
                 float d = Vector3.Distance(r.transform.position, body.transform.position);
                 if (d < bestDistance) { bestDistance = d; best = r; }
             }

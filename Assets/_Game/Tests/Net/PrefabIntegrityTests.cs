@@ -28,6 +28,9 @@ namespace Stealth.Tests
         {
             "SecurityCamera.Status.Light",  // the spot light shows the camera's status instead
             "SafeKey.Safe",                 // only a safe's keys: the conspiracy hatch's locks are not safes (SafeKey.Pad is set by its keypad)
+            "GlowLamp.Picture",             // only a lamp with one shade has the eye's light in it
+            "RoomLight.Halo",               // a ceiling grid's panel has no glow on the ceiling round it
+            "RoomLight.ShadowAnchor",       // only the panel's is put away (the big lamp is always a light)
             "HumanRig.OwnSkin",             // only an older person (head and hands in one part): a newer one's head is a part of its own
             "RobotController.PatchPrefab",  // only the robots that leave goo, smoke or gas
             "RobotController.Tracer",       // only the robot with a gun
@@ -102,6 +105,21 @@ namespace Stealth.Tests
                 Assert.IsNotNull(prefab, name);
                 Assert.AreEqual(RenderMode.ScreenSpaceOverlay, prefab.GetComponent<Canvas>().renderMode, name);
             }
+        }
+
+        [Test]
+        public void EveryNetworkTransformSendsUnreliableDeltas()
+        {
+            // (2026-12-17/18 co-op: reliable deltas of every robot, item and player at tick 30 queued up behind a client's
+            // lossy link until his house was tens of seconds behind and he left to rejoin; a lost delta is outdated by the next)
+            int count = 0;
+            foreach (var path in AllPrefabPaths())
+                foreach (var nt in Load(path).GetComponentsInChildren<Unity.Netcode.Components.NetworkTransform>(true))
+                {
+                    count++;
+                    Assert.IsTrue(nt.UseUnreliableDeltas, $"{path}: {nt.name}");
+                }
+            Assert.Greater(count, 0);
         }
 
         [Test]
@@ -227,6 +245,34 @@ namespace Stealth.Tests
                 for (int x = 0; x < InventoryLayout.Width; x++)
                     if (InventoryLayout.IsCell(x, y)) slots++;
             Assert.AreEqual(slots, ui.Cells.Length);
+        }
+
+        [Test]
+        public void InventoryScreenHasASlotPerOneThingPlace()
+        {
+            // the hand, the quick slots, the head, the belt, the feet: each drawn and reachable exactly once
+            var ui = Load($"{Prefabs}/UI/Inventory.prefab").GetComponent<InventoryUI>();
+            var places = new List<byte> { Stealth.Player.Backpack.HandX, Stealth.Player.Backpack.HeadX, Stealth.Player.Backpack.WornX, Stealth.Player.Backpack.FeetX };
+            for (int q = 0; q < Stealth.Player.Backpack.QuickSlots; q++) places.Add((byte)(Stealth.Player.Backpack.QuickX0 + q));
+            CollectionAssert.AreEquivalent(places, ui.Slots.Select(s => s.X).ToList());
+            foreach (var slot in ui.Slots)
+            {
+                Assert.IsNotNull(slot.Root, $"slot {slot.X}: its rect");
+                Assert.IsNotNull(slot.Items, $"slot {slot.X}: where its thing is drawn");
+                Assert.IsNotNull(slot.Background, $"slot {slot.X}: its frame");
+            }
+            Assert.IsNotNull(ui.BodyPanel, "the body panel");
+            Assert.IsNotNull(ui.LegsMark);
+            Assert.IsNotNull(ui.LungsMark);
+        }
+
+        [Test]
+        public void TheHudHasAnIconForEveryCondition()
+        {
+            var hud = Load($"{Prefabs}/UI/HUD.prefab").GetComponent<GameHUD>();
+            Assert.AreEqual(Stealth.Player.StatusRules.Kinds, hud.StatusSprites.Length);
+            for (int i = 0; i < hud.StatusSprites.Length; i++) Assert.IsNotNull(hud.StatusSprites[i], $"{(Stealth.Player.Condition)i}: its icon");
+            Assert.AreEqual(Stealth.Player.StatusRules.Kinds, hud.StatusIcons.Length, "room in the row for every condition at once");
         }
 
         [Test]

@@ -57,6 +57,8 @@ namespace Stealth.Level
             /// <summary>The slice of the model's own baked maps (<see cref="ShapeMaps"/>), −1: none; and the UV set of the mesh they lie over.</summary>
             public int Slice { get; init; }
             public int ShapeChannel { get; init; }
+            /// <summary>The piece's own shade, −1…1 (<see cref="PieceHue"/>; 0 none: the house's shell and finishes, whose pieces must meet without a seam).</summary>
+            public float Hue { get; init; }
         }
 
         sealed class Source
@@ -141,7 +143,7 @@ namespace Stealth.Level
         /// <param name="tiling">Texture tiling of this part (as a _BaseMap_ST); folded into the UVs against the material's own.</param>
         /// <param name="projection">UVs from the world like the wall finish (instead of the mesh's own).</param>
         public void Add(Vector3Int chunk, BatchLook look, Material material, Mesh mesh, int subMesh, Matrix4x4 world, Vector4? tiling = null,
-            WallProjection? projection = null, int slice = -1, int shapeChannel = 1)
+            WallProjection? projection = null, int slice = -1, int shapeChannel = 1, float hue = 0f)
         {
             if (material == null || mesh == null || Mathf.Abs(world.determinant) < 1e-12f) return;
             var key = (chunk, look);
@@ -155,7 +157,7 @@ namespace Stealth.Level
             {
                 Mesh = mesh, SubMesh = Mathf.Clamp(subMesh, 0, mesh.subMeshCount - 1), Matrix = m_ToRoot * world,
                 Tiled = tiling.HasValue, Tiling = tiling ?? default,
-                Projected = projection.HasValue, Projection = projection ?? default, World = world, Slice = slice, ShapeChannel = shapeChannel,
+                Projected = projection.HasValue, Projection = projection ?? default, World = world, Slice = slice, ShapeChannel = shapeChannel, Hue = hue,
             });
             Parts++;
         }
@@ -164,13 +166,13 @@ namespace Stealth.Level
         public void Add(MeshRenderer r, Mesh mesh) => Add(r, mesh, ChunkOf(r.bounds.center));
 
         /// <summary>The same into a group the caller names (<paramref name="chunk"/> is only its key).</summary>
-        public void Add(MeshRenderer r, Mesh mesh, Vector3Int chunk)
+        public void Add(MeshRenderer r, Mesh mesh, Vector3Int chunk, float hue = 0f)
         {
             var mats = r.sharedMaterials;
             var look = BatchLook.Of(r);
             var m = r.transform.localToWorldMatrix;
             int slice = ShapeMaps.SliceOf(r), channel = ShapeMaps.ChannelOf(r);
-            for (int i = 0; i < mats.Length; i++) Add(chunk, look, mats[i], mesh, i, m, null, null, slice, channel);
+            for (int i = 0; i < mats.Length; i++) Add(chunk, look, mats[i], mesh, i, m, null, null, slice, channel, hue);
         }
 
         /// <summary>The merged meshes (the caller owns them and destroys them with the level).</summary>
@@ -186,7 +188,7 @@ namespace Stealth.Level
             foreach (var key in m_Order)
             {
                 vertices.Clear(); normals.Clear(); tangents.Clear(); uv.Clear(); uv2.Clear(); shape.Clear();
-                bool shaped = false;
+                bool shaped = false, varied = false;
                 var subMeshes = new List<List<int>>();
                 var materials = new List<Material>();
                 foreach (var (material, parts) in m_Groups[key])
@@ -197,6 +199,7 @@ namespace Stealth.Level
                     {
                         Append(p, materialTiling, vertices, normals, tangents, uv, indices);
                         shaped |= AppendShape(p, uv2, shape);
+                        varied |= p.Hue != 0f;
                     }
                     if (indices.Count == 0) continue;
                     subMeshes.Add(indices);
@@ -212,7 +215,7 @@ namespace Stealth.Level
                 mesh.SetNormals(normals);
                 mesh.SetTangents(tangents);
                 mesh.SetUVs(0, uv);
-                if (shaped)
+                if (shaped || varied)
                 {
                     mesh.SetUVs(1, uv2);
                     mesh.SetUVs(3, shape);
@@ -221,7 +224,7 @@ namespace Stealth.Level
                 for (int i = 0; i < subMeshes.Count; i++) mesh.SetTriangles(subMeshes[i], i, false);
                 mesh.RecalculateBounds();
                 mesh.RecalculateUVDistributionMetrics(); // (mipmap streaming picks a texture's level by it: a mesh made here has none)
-                result.Add(new BakedBatch { Mesh = mesh, Materials = materials.ToArray(), Look = key.look, Chunk = key.chunk, Shaped = shaped });
+                result.Add(new BakedBatch { Mesh = mesh, Materials = materials.ToArray(), Look = key.look, Chunk = key.chunk, Shaped = shaped || varied });
             }
             m_Sources.Clear();
             return result;
@@ -318,7 +321,7 @@ namespace Stealth.Level
             }
             foreach (var (chunk, mesh, twoSided) in shadows)
             {
-                mesh.UploadMeshData(true);
+                mesh.UploadMeshData(!KeepReadable);
                 var go = Object.Instantiate(holder, parent);
                 go.name = $"{name}Shadow_{chunk.y}_{chunk.x}_{chunk.z}";
                 go.transform.localPosition = Vector3.zero;
@@ -339,12 +342,18 @@ namespace Stealth.Level
             }
         }
 
+        /// <summary>The merged meshes keep their copy in system memory (development: the scenario "roomexport" reads them back).</summary>
+        public static bool KeepReadable;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => KeepReadable = default;
+
         /// <summary>Puts the merged meshes on screen: one <paramref name="holder"/> (MeshFilter + MeshRenderer) each, under <paramref name="parent"/>.</summary>
         public static void Spawn(List<BakedBatch> batches, GameObject holder, Transform parent, string name, List<GameObject> objects)
         {
             foreach (var b in batches)
             {
-                b.Mesh.UploadMeshData(true); // the CPU copy is not needed any more
+                b.Mesh.UploadMeshData(!KeepReadable); // the CPU copy is not needed any more
                 var go = Object.Instantiate(holder, parent);
                 go.name = $"{name}_{b.Chunk.y}_{b.Chunk.x}_{b.Chunk.z}";
                 go.layer = b.Look.Layer;
@@ -417,6 +426,7 @@ namespace Stealth.Level
             // (the sign is two, not one: a stream a mesh does not have may read as ones — that must not name the first model)
             // (x: the part's slot in the maps' arrays + 1 — ShapeLibrary.SlotFor; slots are never renumbered while it stands)
             var id = has ? new Vector2(ShapeLibrary.SlotFor(p.Slice) + 1, p.Matrix.determinant < 0f ? -ShapeSign : ShapeSign) : Vector2.zero;
+            id.y = PieceHue.Encode(id.y, p.Hue); // (the piece's shade rides in the sign's fraction: Stealth/Surface reads it back)
             for (int i = first; i < first + count; i++)
             {
                 uv2.Add(has ? own[i] : Vector2.zero);

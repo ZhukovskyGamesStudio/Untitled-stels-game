@@ -24,4 +24,6 @@ for s in "${SCRIPTS[@]}"; do
     if [ $((i % ${JOBS:-3})) -eq 0 ]; then wait; fi
 done
 wait
+# the bake writes RGB: the models' own sheen pattern goes back into the masks' alpha
+python "$(dirname "$0")/../Art/shape_story.py" ${ONLY//,/ }
 echo "ALL DONE"

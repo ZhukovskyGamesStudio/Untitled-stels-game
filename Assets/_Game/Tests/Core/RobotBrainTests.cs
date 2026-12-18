@@ -452,5 +452,117 @@ namespace Stealth.Tests
             Spot();
             Assert.AreEqual(3, changes, "suspicious, alerted, chase");
         }
+    
+        // ------------------------------------------------------------------ battery (2026-12-18 playtest)
+
+        void Drain(float seconds)
+        {
+            for (float t = 0; t < seconds; t += Dt) m_Brain.TickBattery(Dt);
+        }
+
+        [Test]
+        public void ABatteryRunsDownOffADockAndAFlatRobotDropsItsChaseToCharge()
+        {
+            m_Brain.SetBattery(120f);
+            float start = m_Brain.Charge(m_Now);
+            Assert.That(start, Is.InRange(BatteryRules.StartLow, 1f), "put into the house with a share of its own");
+            Spot();
+            Assert.AreEqual(RobotState.Chase, m_Brain.State);
+            Drain(60f);
+            Assert.AreEqual(start - 0.5f, m_Brain.Charge(m_Now), 0.02f, "half a bar a minute");
+            Assert.IsFalse(m_Brain.Flat);
+            Drain(70f);
+            Assert.IsTrue(m_Brain.Flat, "two minutes off a dock: flat");
+
+            var dock = new Vector3(20f, 0f, 0f);
+            m_Brain.GoCharge(dock, m_Now, sees: false);
+            Assert.AreEqual(RobotState.Patrol, m_Brain.State, "the chase is dropped");
+            Assert.IsNull(m_Brain.Target);
+            Assert.AreEqual(dock, m_Body.Destination);
+            Assert.IsFalse(m_Brain.Flat, "on its way");
+            Sense(5f, 2f);
+            Assert.AreEqual(RobotState.Patrol, m_Brain.State, "blind and deaf on its way: no chase on an empty battery");
+            Assert.AreEqual(0f, m_Brain.Suspicion);
+
+            m_Body.Position = dock;
+            m_Body.Arrived = true;
+            for (float t = 0; t < m_Traits.RechargeTime + 1f; t += Dt)
+            {
+                m_Now += Dt;
+                m_Brain.TickBattery(Dt);
+                m_Brain.Tick(m_Now, Dt);
+            }
+            Assert.IsFalse(m_Brain.Recharging, "charged: its rounds again");
+            Assert.AreEqual(1f, m_Brain.Charge(m_Now), 0.02f, "RechargeTime fills an empty battery (and it is a second on its way)");
+        }
+
+        [Test]
+        public void ARobotWithoutADrainingBatteryNeverGoesFlat()
+        {
+            m_Brain.SetBattery(0f);
+            Drain(600f);
+            Assert.AreEqual(1f, m_Brain.Charge(m_Now));
+            Assert.IsFalse(m_Brain.Flat);
+        }
+
+        [Test]
+        public void AFlatDockedGuardWalksHomeAndRestsThere()
+        {
+            var dock = new Vector3(0f, 0f, -6f);
+            m_Brain.SetBattery(120f);
+            m_Brain.SetDock(dock, Vector3.forward, m_Now);
+            Assert.AreEqual(1f, m_Brain.Charge(m_Now), "a docked one starts full");
+            Drain(30f);
+            Assert.AreEqual(1f, m_Brain.Charge(m_Now), 1e-4f, "resting on its dock it keeps full");
+            m_Brain.Alarm(new Vector3(10f, 0f, 0f), m_Now);
+            Assert.IsFalse(m_Brain.Resting, "woken");
+            Drain(121f);
+            Assert.IsTrue(m_Brain.Flat);
+            m_Brain.GoCharge(m_Brain.DockSpot, m_Now, sees: false);
+            m_Body.Position = dock;
+            m_Body.Arrived = true;
+            m_Now += 2f;
+            m_Brain.Tick(m_Now, Dt);
+            Assert.IsTrue(m_Brain.Resting, "home: it rests on its own dock");
+            Assert.IsFalse(m_Brain.Recharging);
+            Drain(m_Traits.RechargeTime * 0.5f);
+            Assert.AreEqual(0.5f, m_Brain.Charge(m_Now), 0.02f, "and fills there");
+        }
+
+        [Test]
+        public void AWardenOffToRechargeItsLocksStillReportsWhoItSeesThenGoesOn()
+        {
+            m_Traits.CanAttack = false;
+            var dock = new Vector3(20f, 0f, 0f);
+            m_Brain.GoCharge(dock, m_Now, sees: true);
+            Sense(5f, 0.3f + m_Traits.WarningTime + 0.2f);
+            Assert.AreEqual(1, m_Body.Alarms.Count, "it saw the player and raised the alarm");
+            Assert.IsTrue(m_Brain.Recharging, "still off to charge");
+            m_Body.Destination = null;
+            m_Body.Arrived = false;
+            Wait(5f);
+            Assert.AreEqual(RobotState.Patrol, m_Brain.State);
+            Assert.AreEqual(dock, m_Body.Destination, "back on its way to the dock");
+        }
+    
+        [Test]
+        public void ARobotBlockedAgainAndAgainGivesUpItsGoalButNotItsChase()
+        {
+            // 2026-12-18 playtest: robots jammed in narrow places and the crowd shut a player in
+            m_Brain.Investigate(new Vector3(10f, 0f, 0f), false, m_Now);
+            Assert.AreEqual(RobotState.Investigate, m_Brain.State);
+            int requests = m_Body.PatrolRequests;
+            Assert.IsTrue(m_Brain.GiveUpGoal(m_Now));
+            Assert.AreEqual(RobotState.Patrol, m_Brain.State, "the spot it went to check is given up");
+            Assert.AreEqual(requests + 1, m_Body.PatrolRequests, "it goes on its rounds elsewhere");
+            Assert.IsTrue(m_Brain.GiveUpGoal(m_Now), "a patrol point too");
+            Assert.AreEqual(requests + 2, m_Body.PatrolRequests);
+            Spot();
+            Assert.AreEqual(RobotState.Chase, m_Brain.State);
+            Assert.IsFalse(m_Brain.GiveUpGoal(m_Now), "a chase is not given up for a jam (it pushes through)");
+            Assert.AreEqual(RobotState.Chase, m_Brain.State);
+            m_Brain.GoCharge(Vector3.zero, m_Now, sees: false);
+            Assert.IsFalse(m_Brain.GiveUpGoal(m_Now), "nor its way to a dock");
+        }
     }
 }

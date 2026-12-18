@@ -29,6 +29,16 @@ namespace Stealth.Enemies
 
         float m_HaulUntil;
 
+        readonly HaulProgress m_Progress = new();
+
+        HaulStep m_ProgressOf; // the step its progress is measured for
+
+        PlayerController m_GaveUpOn; // the body it last gave up on (its way was blocked), and when
+        float m_GaveUpAt;
+
+        /// <summary>Server: it gave up on this body a moment ago (<see cref="RobotTraits.HaulRetry"/>): not sent for it again yet.</summary>
+        internal bool GaveUpOn(PlayerController body, float now) => body != null && body == m_GaveUpOn && now - m_GaveUpAt < m_Robot.Traits.HaulRetry;
+
         Vector3 m_HaulTo;
 
         /// <summary>Server: the body's place for this robot — a spot of the prison by the body's number, or where it stands.</summary>
@@ -71,7 +81,14 @@ namespace Stealth.Enemies
             flat.y = 0f;
             bool near = flat.magnitude <= (HaulState == HaulStep.Carry ? HaulRules.PutReach : HaulRules.Reach) && Mathf.Abs(goal.y - m_Robot.Feet.y) < 1.6f;
             if (HaulState == HaulStep.Carry && m_Robot.Arrived && flat.magnitude < 3f) near = true; // (as close as the navmesh lets it)
-            var next = HaulRules.Next(HaulState, liftable, held, near, now >= m_HaulUntil);
+            if (HaulState != m_ProgressOf)
+            {
+                m_ProgressOf = HaulState;
+                m_Progress.Restart(now);
+            }
+            bool walking = HaulState is HaulStep.Fetch or HaulStep.Carry;
+            bool stalled = walking && m_Progress.Stalled(WayLeft(flat.magnitude + Mathf.Abs(goal.y - m_Robot.Feet.y)), now, m_Robot.Traits.HaulGiveUp);
+            var next = HaulRules.Next(HaulState, liftable, held, near, now >= m_HaulUntil, stalled);
             if (next != HaulState)
             {
                 switch (next)
@@ -91,6 +108,8 @@ namespace Stealth.Enemies
                         break;
                     case HaulStep.None:
                         if (HaulState == HaulStep.Put && held) body.Captivity.ImprisonServer(HaulRules.PlaceOf(m_Robot.Kind), m_HaulTo);
+                        else if (HaulState == HaulStep.Carry && held) body.Captivity.DropServer(); // (stalled on the way: it lets go)
+                        if (stalled) { m_GaveUpOn = body; m_GaveUpAt = now; }
                         EndHaul();
                         return false;
                 }
@@ -106,10 +125,23 @@ namespace Stealth.Enemies
             return true;
         }
 
+        /// <summary>
+        /// How far it still has to go: along its path when the navmesh knows it (a way to the stairs or round a wing leads away
+        /// from the goal first, and that is progress too), else <paramref name="straight"/>.
+        /// </summary>
+        float WayLeft(float straight)
+        {
+            var agent = m_Robot.Agent;
+            if (agent == null || agent.pathPending || !agent.hasPath) return straight;
+            float left = agent.remainingDistance;
+            return float.IsInfinity(left) || float.IsNaN(left) ? straight : left;
+        }
+
         void EndHaul()
         {
             if (Hauled != null && Hauled.Fetcher == m_Robot) Hauled.Fetcher = null;
             Hauled = null;
+            m_ProgressOf = HaulStep.None;
             HaulState = HaulStep.None;
             m_Robot.PatrolToNextPoint();
         }
@@ -121,6 +153,7 @@ namespace Stealth.Enemies
             if (HoldsBody) Hauled.Captivity.DropServer();
             if (Hauled != null && Hauled.Fetcher == m_Robot) Hauled.Fetcher = null;
             Hauled = null;
+            m_ProgressOf = HaulStep.None;
             HaulState = HaulStep.None;
         }
     }

@@ -19,7 +19,7 @@ namespace Stealth.Level
             {
                 int k = DecorLooks.CeilingLookOf(room, g, l);
                 if (k < 0) continue;
-                float y = LevelLayout.FloorY(room.Floor + room.Levels - 1) + LevelMetrics.WallHeight - 0.014f; // (a hall's: on its top storey)
+                float y = LevelLayout.FloorY(room.Floor + room.Levels - 1) + LevelMetrics.WallHeight - CeilingGrid.TileDrop; // (a hall's: on its top storey)
                 // (round the duct grates' holes: a grate under a ceiling of tiles was a lid hanging from a ceiling with no way up)
                 var holes = shell.HolesOver(room.Floor);
                 foreach (var s in l.Stairs) if (s.Floor == room.Floor) holes.Add(StairHoles.HoleOf(s));

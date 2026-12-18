@@ -37,8 +37,16 @@ namespace Stealth.Net
         /// <summary>Bytes Steam may hold unsent per connection (its default, 512 KB, filled up in a house's first seconds).</summary>
         internal const int SendBufferBytes = 32 * 1024 * 1024;
 
-        /// <summary>Bytes a second Steam may send at most (its default, 256 KB/s, emptied a big burst slowly).</summary>
-        internal const int SendRateMaxBytes = 2 * 1024 * 1024;
+        /// <summary>
+        /// Bytes a second Steam sends to a peer. Steam does not measure a link's bandwidth: it sends at its first guess
+        /// clamped to [SendRateMin, SendRateMax] and never changes it, so both are set to this (Valve's advice). With only
+        /// the maximum raised, the minimum's default 256 KB/s held every connection there: a burst queued up, and the
+        /// client saw the house later and later until the player left to join again (playtest, 2026-12-17).
+        /// </summary>
+        internal const int SendRateBytes = 1024 * 1024; // 4x the old rate; x3 clients stays within a home upload
+
+        /// <summary>The minimum and maximum send rate given to Steam: equal, so the rate is exactly <see cref="SendRateBytes"/>.</summary>
+        internal static (int Min, int Max) SendRates => (SendRateBytes, SendRateBytes);
 
         /// <summary>Bytes received Steam may hold for us (our main thread can stall for seconds while a house is built).</summary>
         internal const int RecvBufferBytes = 32 * 1024 * 1024;
@@ -95,7 +103,8 @@ namespace Stealth.Net
         static SteamNetworkingConfigValue_t[] Options() => new[]
         {
             Int32(ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_SendBufferSize, SendBufferBytes),
-            Int32(ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_SendRateMax, SendRateMaxBytes),
+            Int32(ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_SendRateMin, SendRates.Min),
+            Int32(ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_SendRateMax, SendRates.Max),
             Int32(ESteamNetworkingConfigValue.k_ESteamNetworkingConfig_RecvBufferSize, RecvBufferBytes),
         };
 
@@ -174,7 +183,9 @@ namespace Stealth.Net
         /// </summary>
         void BreakStream(HSteamNetConnection conn, ulong clientId, EResult result, int bytes, string why = null)
         {
-            Debug.LogError(why ?? $"[SteamTransport] a reliable message of {bytes} bytes to {clientId} was refused ({result}): the connection is closed so that the peer joins again");
+            // (no connection: the peer has just closed it — a player who left — and its status callback has not run yet)
+            if (result == EResult.k_EResultNoConnection && why == null) Debug.Log($"[SteamTransport] {clientId} has already closed the connection: {bytes} bytes not sent");
+            else Debug.LogError(why ?? $"[SteamTransport] a reliable message of {bytes} bytes to {clientId} was refused ({result}): the connection is closed so that the peer joins again");
             SteamNetworkingSockets.CloseConnection(conn, StreamBrokenReason, "stream broken", false);
             if (m_IsServer)
             {

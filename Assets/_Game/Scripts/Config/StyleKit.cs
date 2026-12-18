@@ -20,6 +20,10 @@ namespace Stealth.Configs
         [SerializeField] internal float VaultWallTile = 2f, VaultFloorTile = 1f;
         [Tooltip("The metal strip over a doorway where two different floors meet")]
         [SerializeField] internal Material Threshold;
+        [Tooltip("The wall angle of suspended ceilings: white painted steel")]
+        [SerializeField] internal Material CeilingEdge;
+        [Tooltip("The dark reveal between that wall angle and the wall (its Accent part)")]
+        [SerializeField] internal Material CeilingGap;
         [Tooltip("The dead rooms' ruin, whatever the style: decals on the floor (rubble, scorch…) and on the walls (the first: a leak from the ceiling)")]
         [SerializeField] internal Material[] RuinFloor = new Material[0], RuinWall = new Material[0];
         [Tooltip("Standing water over a flooded dead room's floor")]

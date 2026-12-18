@@ -460,9 +460,24 @@ namespace Stealth.Game
             // wears the look of the house before — let go earlier, those materials were destroyed under it (pink, for everyone)
             if (Application.isPlaying && isActiveAndEnabled) StartCoroutine(ReleaseAfterTeardown(build));
             if (Debug.isDebugBuild) VisualStyles.AuditMissing(); // (dev builds: what would draw pink, named)
-            LocalPlayer?.ReportBuilt(info.Seed); // (the server holds the car's arrival until every peer says so)
+            // (the server holds the car's arrival until every peer says so — and a peer says so once its house's light is solved)
+            if (Application.isPlaying && isActiveAndEnabled) StartCoroutine(ReportWhenLit(info.Seed));
+            else LocalPlayer?.ReportBuilt(info.Seed);
             if (LocalPlayer != null) LocalPlayer.Air.SnapAir(); // under the house in the sewer: its air at once
             Debug.Log($"[Game] Level {info.Index} built: seed {info.Seed}, {HouseKinds.Name(layout.Kind)} ({layout.Mass}) {layout.SizeX:0}x{layout.SizeZ:0} m, {layout.Rooms.Count} rooms, {layout.Floors} floors for {layout.Players} players");
+        }
+
+        /// <summary>Every peer: says the house is built once its bounce light is solved (<see cref="Arrival.LightWait"/> at most).</summary>
+        IEnumerator ReportWhenLit(int seed)
+        {
+            float from = Time.realtimeSinceStartup;
+            // (a few frames first: the field sees the furniture and the style that went up in the last steps)
+            for (int i = 0; i < 3; i++) yield return null;
+            while (!RoomFillField.LightReady(seed) && Time.realtimeSinceStartup - from < Arrival.LightWait) yield return null;
+            if (BuiltSeed != seed) yield break; // (another house started meanwhile)
+            if (!RoomFillField.LightReady(seed)) Debug.LogWarning($"[Game] house {seed}: its light is not solved after {Arrival.LightWait:0} s — it shows unlit until it is");
+            else if (Debug.isDebugBuild) Debug.Log($"[Game] house {seed}: light solved {Time.realtimeSinceStartup - from:0.0} s after it was built");
+            LocalPlayer?.ReportBuilt(seed);
         }
 
         /// <summary>Houses built so far this play: a release belongs to the build that started it.</summary>

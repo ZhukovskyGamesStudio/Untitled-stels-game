@@ -30,19 +30,91 @@ namespace Stealth.Level
                 (color, intensity) = RoomLighting.ByZone(zone, color, intensity);
                 (litColor, litIntensity) = RoomLighting.ByZone(zone, litColor, litIntensity);
             }
+            // one white through the house (in the house's mood, where it has one), each lamp as bright as its own colour was
+            var light = Stealth.Configs.Tuning.Perception.Illumination;
+            var white = mood != null ? mood.Lamp(light.LampWhite) : light.LampWhite;
+            var (kelvin, tint) = VisualStyles.Look?.Light?.Of(type) ?? (0f, 0f); // (the house's kind of tubes, where its look names them)
+            if (kelvin > 0f) white = LampColour.White(kelvin, tint * 0.001f, light.LampAdapted);
+            color = RoomLighting.Unified(color, white, light.LampUnify);
+            litColor = RoomLighting.Unified(litColor, white, light.LampUnify);
             bool dead = zone == DangerZone.Dead;
             if (r.Floor < Layout.Ground) { intensity *= Layout.BasementLight; litIntensity *= Layout.BasementLight; } // the basement: dim bulbs
             float ceiling = LevelLayout.FloorY(r.Floor + r.Levels - 1) + LevelMetrics.WallHeight;
             var (extraRange, boost) = RoomLighting.TallRoom(r.Levels, LampRange); // an atrium: its floor lies storeys below the lamps
+            var spots = LevelGeometry.LightSpots(Layout, r);
+            if (CeilingGrid.Hangs(Layout, r) && Art.Troffer != null)
+            {
+                BuildGrid(r, spots, zone, color, intensity, litColor, litIntensity, dead, ceiling);
+                return;
+            }
+            var (share, fillShare) = RoomLighting.LampShare(r, spots.Count); // (a work room's panels hang closer together, each dimmer)
+            intensity *= share;
+            litIntensity *= share;
             int k = 0;
-            foreach (var p in LevelGeometry.LightSpots(Layout, r))
+            foreach (var p in spots)
             {
                 var go = Place(Art.RoomLight, $"Light_{r.Id}_{k}", new Vector3(p.x, ceiling, p.y), Quaternion.identity);
                 var lamp = go.GetComponent<RoomLight>();
                 lamp.Init(color, intensity * boost, r.Flicker, r.Id * 3.7f + k * 1.9f, r.Id, dead || (r.Dark && !Layout.DarkRoomsDim), litColor, litIntensity * boost); // a dim room's lamps are on: its switch puts them out
                 // (more lamps than one per 70 m²: the fill counts them as that many, it stands for the light the floor gets)
-                if (boost > 1f) lamp.Tall(extraRange, boost, RoomLighting.TallCone(r), RoomLighting.LampArea(r) / 70f);
+                if (boost > 1f) lamp.Tall(extraRange, boost, RoomLighting.TallCone(r), RoomLighting.LampArea(r) / RoomLighting.SparseLampArea);
+                else if (fillShare != 1f) lamp.Share(fillShare);
                 k++;
+            }
+        }
+
+        /// <summary>
+        /// A room's suspended ceiling: a small panel at every spot of its grid, each with the same light. What burns as the
+        /// house starts is the room's state (<see cref="CeilingGrid.StateOf"/>); its switch lights all of a dark room and puts a
+        /// lit one out. A few panels (<see cref="CeilingGrid.Keys"/>) are lights with shadows of their own; the rest reach
+        /// the picture through the room's solved light (RoomFillField) and robots through their <see cref="LightSource"/>.
+        /// </summary>
+        void BuildGrid(PlanRoom r, List<Vector2> spots, DangerZone zone, Color color, float intensity, Color litColor, float litIntensity, bool dead, float ceiling)
+        {
+            var grid = Layout.Ceiling;
+            int seed = Layout.Seed;
+            var kind = Layout.PlanKind;
+            var fixture = CeilingGrid.FixtureOf(r.Type, kind, seed, r.Id);
+            // (the type's light, a dim room's share and the zone's kept: one fitting's part of them, by its lumens)
+            float each = grid.Intensity * CeilingGrid.OutputOf(fixture, grid) / LightMath.RoomIntensity;
+            var state = CeilingGrid.StateOf(r.Type, zone, seed, r.Id, grid);
+            var prefab = Art.FixtureOf(fixture);
+            var turn = CeilingGrid.AlongX(r.Bounds) ? Quaternion.identity : Quaternion.Euler(0f, 90f, 0f); // (the long ones along the room)
+            // an abandoned house: a room or its circuit without power, dead panels, one failing tube that flickers
+            bool powerless = dead || CeilingGrid.Unpowered(Layout, r);
+            int flickerer = r.Flicker && !powerless ? CeilingGrid.Flickerer(seed, r.Id, spots.Count) : -1;
+            var live = new List<int>();
+            var liveSpots = new List<Vector2>();
+            for (int k = 0; k < spots.Count; k++)
+                if (!powerless && (k == flickerer || !CeilingGrid.Broken(kind, seed, r.Id, k, grid))) { live.Add(k); liveSpots.Add(spots[k]); }
+            // (shadows of their own and the one left on: among the panels that work)
+            var liveKeys = CeilingGrid.Keys(liveSpots, grid.KeyReach, out int liveFirst);
+            var keys = new bool[spots.Count];
+            var works = new bool[spots.Count];
+            for (int i = 0; i < live.Count; i++) { keys[live[i]] = liveKeys[i]; works[live[i]] = true; }
+            int first = liveFirst >= 0 ? live[liveFirst] : -1;
+            if (flickerer >= 0) keys[flickerer] = true; // (a flicker is a light's own: the room's solved light holds steady)
+            bool patchy = state == CeilingState.Single && CeilingGrid.Patchy(kind, seed, r.Id, grid);
+            // (the old even fill counts the room as the sparse rule's lamps, however many panels hang)
+            int sparse = Mathf.Max(1, Mathf.RoundToInt(r.Area / RoomLighting.SparseLampArea));
+            float fillShare = Mathf.Clamp01(sparse / (spots.Count * each));
+            bool dark = dead || (r.Dark && !Layout.DarkRoomsDim);
+            for (int k = 0; k < spots.Count; k++)
+            {
+                var go = Place(prefab, $"Light_{r.Id}_{k}", new Vector3(spots[k].x, ceiling, spots[k].y), turn);
+                var lamp = go.GetComponent<RoomLight>();
+                float radius = CeilingGrid.RadiusShareOf(fixture), face = CeilingGrid.AreaOf(fixture);
+                if (!works[k])
+                {
+                    // dead: no light of its own, nothing for robots to count, no switch and no alarm lights it
+                    lamp.Panel(true, grid.Range, 0f, radius, true, face);
+                    lamp.Init(color, 0f, false, 0f, r.Id, false, litColor, 0f);
+                    continue;
+                }
+                bool burns = k == flickerer || CeilingGrid.Burns(state, keys[k], k == first) || (patchy && CeilingGrid.LeftOn(seed, r.Id, k));
+                lamp.Panel(!keys[k], grid.Range, each, radius, false, face);
+                lamp.Init(color, burns ? intensity * each : 0f, k == flickerer, r.Id * 3.7f + k * 1.9f, r.Id, dark, litColor, litIntensity * each);
+                if (fillShare < 1f) lamp.Share(fillShare);
             }
         }
 

@@ -196,11 +196,11 @@ namespace Stealth.Game
         /// </summary>
         bool LeaveHouseServer()
         {
-            int down = PlayerController.All.Count(p => p.KnockedOut);
+            int down = PlayerController.All.Count(p => p.Downed);
             if (!m_Game.Run.EnterSewer(down)) return false;
             foreach (var p in PlayerController.All)
             {
-                if (p.KnockedOut) p.GetComponent<PlayerInventory>()?.ClearServer();
+                if (p.Downed) p.GetComponent<PlayerInventory>()?.ClearServer();
                 p.Callouts.LeaveHatchServer();
             }
             if (down > 0) m_Game.Banner(Loc.Pack("banner.left_behind", down, Mathf.RoundToInt(m_Game.Run.Settings.DeathPenalty * down * 100)));
@@ -357,7 +357,7 @@ namespace Stealth.Game
                 bool any = false;
                 foreach (var p in PlayerController.All)
                 {
-                    if (p.KnockedOut) continue;
+                    if (p.Downed) continue;
                     if (p.SeatIndex < 0) return false;
                     any = true;
                 }

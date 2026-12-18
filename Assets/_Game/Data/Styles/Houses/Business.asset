@@ -62,7 +62,7 @@ MonoBehaviour:
     LowerTile: 1
     LowerHeight: 0
     Plain: 0
-    Ceiling: {fileID: 2100000, guid: 5836cc53bc626ba47bc3eb1b3455687c, type: 2}
+    Ceiling: {fileID: 2100000, guid: 626f22846e023db4ab862981c2b32a59, type: 2}
     CeilingTile: 1.2
   RoomFloors:
   - Room: 3
@@ -88,7 +88,7 @@ MonoBehaviour:
     Exposure: 0
     Contrast: 0
     Saturation: 3
-    Temperature: 4
+    Temperature: 0
     Tint: 0
     ColorFilter: {r: 1, g: 1, b: 1, a: 1}
     SplitShadows: {r: 0.5, g: 0.5, b: 0.5, a: 1}
@@ -104,3 +104,7 @@ MonoBehaviour:
     FogDensity: 1
     LightScale: 1
     LampGlow: 1
+  Light:
+    Kelvin: 3800
+    Tint: 1
+    Rooms: []

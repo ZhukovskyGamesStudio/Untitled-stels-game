@@ -13,7 +13,7 @@ namespace Stealth.Configs
         public Color GasFog = new(0.33f, 0.37f, 0.3f);
         [Tooltip("How bright lamps look (1 = as they are). Visual only: robots still see the real light")]
         public float LightScale = 1f;
-        [Tooltip("How bright the glowing lamp diffusers look (1 = as they are), apart from the light they cast. Visual only")]
+        [Tooltip("Unused since 2026-12-12: a ceiling lamp's face is as bright as the light it gives (LightMath.FaceGlow)")]
         public float LampGlow = 1f;
         [Tooltip("The soft look of a ceiling lamp (0 = none: a flat glowing panel): a hot middle on each diffuser fading to its edges, and a pool of light on the ceiling round the fixture, fading out. 1 = full. Visual only (no light is cast)")]
         public float CeilingGlow;
@@ -21,6 +21,8 @@ namespace Stealth.Configs
         public float LampPool;
         [Range(0, 1), Tooltip("How worn the rooms' finishes are — walls, floors, ceilings, trims of the style kit: marks where hands reach, scuffs, dirt in the corners (0 = clean, as a drawn style keeps them; 1 = as a kept house). Visual only")]
         public float FinishWear;
+        [Range(0f, 0.15f), Tooltip("No two pieces of furniture alike: each piece a little lighter or darker (the darker a little warmer), up to this share of its lightness (0 = all alike). Visual only")]
+        public float PieceVary = 0.04f;
         [Tooltip("A faint light round the player's own eyes, its strength (0 = none): what is right before the player — the inside of a drawer, a corner in his own shadow — is never pitch black. Only its owner sees it; robots do not (visual only)")]
         public float EyeGlow;
         [Tooltip("How far the light round the eyes reaches, metres")]
@@ -41,6 +43,13 @@ namespace Stealth.Configs
         [Tooltip("Height above the ground the gas stays full, metres")] public float GasLayer = 8f;
         [Tooltip("Above that it thins out over this many metres (exponentially): the sky shows overhead and from upper floors")]
         public float GasFalloff = 4f;
+
+        [Header("The sky by the time the house is visited at (HouseWeather; visual only)")]
+        public StyleSky Night = StyleSky.OfNight();
+        public StyleSky Day = StyleSky.OfDay();
+
+        /// <summary>What stands over the house at <paramref name="time"/>.</summary>
+        public StyleSky SkyAt(Stealth.Level.DayTime time) => time == Stealth.Level.DayTime.Day ? Day : Night;
 
         public StyleWorld Clone() => (StyleWorld)MemberwiseClone();
     }

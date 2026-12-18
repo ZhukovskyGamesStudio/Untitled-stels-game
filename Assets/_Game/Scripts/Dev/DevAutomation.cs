@@ -18,6 +18,8 @@ namespace Stealth.Dev
     ///   -autotest &lt;scenario&gt; -shotdir dir      run a scripted scenario, log [AUTOTEST] lines, save screenshots
     ///   -autotest-linger                        keep running 45 s after the scenario (host waiting for clients)
     ///   -autotest-sound / -autotest-front       autotests are muted and stay behind other windows unless asked
+    ///   -traceshaders file                      write every shader variant and state the run draws with to this file when it
+    ///                                           ends (a .graphicsstate: what the game warms up behind the boot screen)
     ///   -ward                                   a game by hand (with -host-local) that starts in the cheat's nurse's ward:
     ///                                           one room, a bed, a nurse (NurseWard; Tools/dev.sh ward)
     /// </summary>
@@ -56,6 +58,21 @@ namespace Stealth.Dev
         RobotsScenarios m_RobotsPart;
         RunThroughScenarios m_RunThroughPart;
         HudScenarios m_HudPart;
+        AlbedoScenarios m_AlbedoPart;
+        BigSurfacesScenarios m_BigSurfacesPart;
+        CeilingScenarios m_CeilingPart;
+        FixtureScenarios m_FixturePart;
+        GiScenarios m_GiPart;
+        GlossScenarios m_GlossPart;
+        GridScenarios m_GridPart;
+        LayoutsScenarios m_LayoutsPart;
+        MirrorsScenarios m_MirrorsPart;
+        RoomExportScenarios m_RoomExportPart;
+        SheensScenarios m_SheensPart;
+        SkyScenarios m_SkyPart;
+        TonemapScenarios m_TonemapPart;
+        WalkRecordScenarios m_WalkRecordPart;
+        WeatherScenarios m_WeatherPart;
         SewerScenarios m_SewerPart;
         SpikesScenarios m_SpikesPart;
         StripesScenarios m_StripesPart;
@@ -98,6 +115,21 @@ namespace Stealth.Dev
         public RobotsScenarios Robots => m_RobotsPart ??= new RobotsScenarios(this);
         public RunThroughScenarios RunThrough => m_RunThroughPart ??= new RunThroughScenarios(this);
         public HudScenarios Hud => m_HudPart ??= new HudScenarios(this);
+        public AlbedoScenarios Albedo => m_AlbedoPart ??= new AlbedoScenarios(this);
+        public BigSurfacesScenarios BigSurfaces => m_BigSurfacesPart ??= new BigSurfacesScenarios(this);
+        public CeilingScenarios Ceiling => m_CeilingPart ??= new CeilingScenarios(this);
+        public FixtureScenarios Fixture => m_FixturePart ??= new FixtureScenarios(this);
+        public GiScenarios Gi => m_GiPart ??= new GiScenarios(this);
+        public GlossScenarios Gloss => m_GlossPart ??= new GlossScenarios(this);
+        public GridScenarios Grid => m_GridPart ??= new GridScenarios(this);
+        public LayoutsScenarios Layouts => m_LayoutsPart ??= new LayoutsScenarios(this);
+        public MirrorsScenarios Mirrors => m_MirrorsPart ??= new MirrorsScenarios(this);
+        public RoomExportScenarios RoomExport => m_RoomExportPart ??= new RoomExportScenarios(this);
+        public SheensScenarios Sheens => m_SheensPart ??= new SheensScenarios(this);
+        public SkyScenarios Sky => m_SkyPart ??= new SkyScenarios(this);
+        public TonemapScenarios Tonemap => m_TonemapPart ??= new TonemapScenarios(this);
+        public WalkRecordScenarios WalkRecord => m_WalkRecordPart ??= new WalkRecordScenarios(this);
+        public WeatherScenarios Weather => m_WeatherPart ??= new WeatherScenarios(this);
         public SewerScenarios Sewer => m_SewerPart ??= new SewerScenarios(this);
         public SpikesScenarios Spikes => m_SpikesPart ??= new SpikesScenarios(this);
         public StripesScenarios Stripes => m_StripesPart ??= new StripesScenarios(this);
@@ -112,6 +144,17 @@ namespace Stealth.Dev
         string m_ShotDir;
         int m_ShotIndex;
         readonly Dictionary<string, Func<IEnumerator>> m_Scenarios = new();
+
+        /// <summary>The shader globals of -global, set again every frame: the style sets its own when it is put on, later than this starts.</summary>
+        static IEnumerator HoldGlobals(System.Collections.Generic.List<(int id, float value)> held)
+        {
+            var endOfFrame = new WaitForEndOfFrame();
+            while (true)
+            {
+                foreach (var (id, value) in held) Shader.SetGlobalFloat(id, value);
+                yield return endOfFrame;
+            }
+        }
 
         internal static string Arg(string key)
         {
@@ -151,6 +194,12 @@ namespace Stealth.Dev
                 DevFlags.Mute = true;
                 AudioListener.volume = 0f;
             }
+            if (Arg("-traceshaders") is string trace)
+            {
+                m_Trace = new UnityEngine.Rendering.GraphicsStateCollection();
+                m_TracePath = trace;
+                Debug.Log($"[Dev] tracing shaders: {(m_Trace.BeginTrace() ? "started" : "REFUSED")}, {SystemInfo.graphicsDeviceType}");
+            }
             if (Arg("-ward") != null)
             {
                 DevFlags.AutotestCheats = true; // (the ward is a cheat: in any build)
@@ -159,21 +208,48 @@ namespace Stealth.Dev
             LivePerfRuns.StartLivePerf(); // (a development build played by hand: its long frames to the log)
         }
 
+        UnityEngine.Rendering.GraphicsStateCollection m_Trace;
+        string m_TracePath;
+
+        void OnApplicationQuit()
+        {
+            if (m_Trace == null) return;
+            m_Trace.EndTrace();
+            bool saved = m_Trace.SaveToFile(m_TracePath);
+            Debug.Log($"[Dev] shaders traced: {m_Trace.variantCount} variants, {m_Trace.totalGraphicsStateCount} states, {m_Trace.computeVariantCount} compute; {(saved ? "written to " + m_TracePath : "NOT written")}");
+            m_Trace = null;
+        }
+
         IEnumerator Start()
         {
             if (int.TryParse(Arg("-seed"), out var seed)) DevFlags.ForcedSeed = seed;
             DevFlags.Peaceful = Arg("-peaceful") != null;
             if (int.TryParse(Arg("-level"), out var level)) DevFlags.ForcedLevel = level;
+            // -time day | night: every house at that time (else by its seed: HouseWeather)
+            if (Arg("-time") is string time) DevFlags.ForcedTime = time == "day" ? 1 : time == "night" ? 0 : -1;
             if (int.TryParse(Arg("-shapeskip"), out int shapeSkip)) DevFlags.ShapeSkip = shapeSkip;
             DevFlags.NoStreaming = Arg("-nostream") != null;
             DevFlags.PointLamps = Arg("-pointlamps") != null;
+            if (Arg("-nogrid") != null) // (no ceiling grid: every house hangs the old lamps — the picture and the frame against the grid's)
+                foreach (HouseKind kind in System.Enum.GetValues(typeof(HouseKind))) Stealth.Configs.Tuning.LevelOf(kind).Building.Ceiling = null;
             DevFlags.NoShadowProxies = Arg("-noshadowproxies") != null;
             DevFlags.NoShadowCache = Arg("-noshadowcache") != null;
             DevFlags.MergeZTest = int.TryParse(Arg("-mergeztest"), out int zt) ? zt : 0;
+            if ((Arg("-perfoff") ?? "").Contains("carried")) DevFlags.NoCarriedRects = true; // (any run, also a plain play: the grids' carried fixtures without their highlight)
             if ((Arg("-perfoff") ?? "").Contains("shadows")) DevFlags.NoLampShadows = true; // (any scenario: the lamps light without shadow maps — the light's own cost)
             // (-perfoff normals: without the features that ask for the depth-normals prepass — what drawing the house a
             // second time costs, the most a deferred path could save; -perfoff feature:<Name> switches one off)
             FloorsScenarios.FeaturesOff(Arg("-perfoff") ?? "");
+            // (-global _StealthShadowFull=1,_StealthSkyOff=1: shader globals held through the run — what one part of the picture costs)
+            var held = new System.Collections.Generic.List<(int id, float value)>();
+            foreach (var pair in (Arg("-global") ?? "").Split(',', System.StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = pair.Split('=');
+                if (kv.Length != 2 || !float.TryParse(kv[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float value)) { Debug.LogError($"[AUTOTEST] -global: cannot read {pair}"); continue; }
+                held.Add((Shader.PropertyToID(kv[0]), value));
+                Debug.Log($"[AUTOTEST] global {kv[0]} = {kv[1]}");
+            }
+            if (held.Count > 0) StartCoroutine(HoldGlobals(held));
             DevFlags.SoftShadows = (Arg("-softshadows") ?? "").ToLowerInvariant() switch { "low" => 1, "medium" => 2, "high" => 3, _ => 0 };
             if (float.TryParse(Arg("-shadowbudget"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float budget)) DevFlags.ShadowBudget = budget; // (perf and look scenarios compare the lamps' shadow budgets)
             m_Name = Arg("-autotest");
@@ -215,6 +291,14 @@ namespace Stealth.Dev
                 yield return null;
             if (PlayerController.Local == null) { Log("FAIL: no local player"); Quit(); yield break; }
             yield return new WaitForSeconds(2f);
+            // the screen stays black until the house's bounce light is solved (GameHUD.ShowLoadingFade): no shots of it
+            var built = ActiveLevel.Layout;
+            if (built != null)
+            {
+                float lit = Time.realtimeSinceStartup;
+                while (!RoomFillField.LightReady(built.Seed) && Time.realtimeSinceStartup - lit < Stealth.UI.LoadingRules.LightGiveUp + 5f) yield return null;
+                yield return new WaitForSeconds(0.5f); // (the fade's own ease out)
+            }
             // a house starts with the team in its entry hatch: the checks start standing next to it (the car scenario climbs out itself)
             if (PlayerController.Local.InHatch && m_Name != "sewer" && m_Name != "features")
             {
@@ -247,6 +331,9 @@ namespace Stealth.Dev
             PlayerController.Local.Cheats.RequestCheat(Cheat.Ward, true);
             Debug.Log("[Dev] -ward: the nurse's ward is asked for");
         }
+
+        /// <summary>Where the run's pictures go.</summary>
+        internal string ShotDir => m_ShotDir;
 
         internal void Log(string msg) => Debug.Log($"[AUTOTEST {m_Name}] {msg}");
 
@@ -444,7 +531,6 @@ namespace Stealth.Dev
             var guard = RobotController.Robots.FirstOrDefault(r => r.Senses.HasEyes) ?? RobotController.Robots.FirstOrDefault();
             if (guard != null)
             {
-                int hpBefore = Me.Hp;
                 var gp = guard.transform.position;
                 var spot = gp + guard.transform.forward * 5f;
                 spot.y = gp.y + 0.05f;
@@ -457,7 +543,7 @@ namespace Stealth.Dev
                 DevFlags.HoldRobots = false;
                 Log($"robot '{guard.name}': state={guard.State}");
                 yield return new WaitForSeconds(3f);
-                Log($"robot attack: hp {hpBefore} -> {Me.Hp}, downed={Me.Downed}");
+                Log($"robot attack: downed={Me.Downed}");
             }
 
             var cam = FindObjectsByType<SecurityCamera>().FirstOrDefault();
@@ -479,7 +565,6 @@ namespace Stealth.Dev
             var laser = FindObjectsByType<LaserGate>().FirstOrDefault();
             if (laser != null)
             {
-                int hpBefore = Me.Hp;
                 var lp = laser.transform.position;
                 Me.Placement.TeleportOwner(lp - laser.transform.forward * 2.5f + Vector3.up * 0.05f, Quaternion.LookRotation(laser.transform.forward));
                 yield return new WaitForSeconds(0.8f);
@@ -488,7 +573,7 @@ namespace Stealth.Dev
                 while (Time.time < until && !laser.BeamsOn) yield return null;
                 Me.Placement.TeleportOwner(lp + Vector3.up * 0.05f, Quaternion.LookRotation(laser.transform.forward));
                 yield return new WaitForSeconds(0.6f);
-                Log($"laser pattern={laser.Pattern}: hp {hpBefore} -> {Me.Hp}, downed={Me.Downed}");
+                Log($"laser pattern={laser.Pattern}: downed={Me.Downed}");
             }
 
             var outside = new Vector3(-6f, 0.05f, layout.HatchPosition.z);
@@ -595,6 +680,36 @@ namespace Stealth.Dev
             m_Scenarios["held"] = HeldShots.HeldScenario;
             m_Scenarios["camp"] = Camp.CampScenario;
             m_Scenarios["stall"] = Camp.StallScenario;
+            m_Scenarios["walkrec"] = WalkRecord.WalkRecordScenario;
+            m_Scenarios["mirrors"] = Mirrors.MirrorsScenario;
+            m_Scenarios["gi"] = Gi.GiScenario;
+            m_Scenarios["grade"] = Gi.GradeScenario;
+            m_Scenarios["panels"] = Gi.PanelsScenario;
+            m_Scenarios["albedo"] = Albedo.AlbedoScenario;
+            m_Scenarios["ceiling"] = Ceiling.CeilingScenario;
+            m_Scenarios["gi2"] = Gi.Gi2Scenario;
+            m_Scenarios["gistr"] = Gi.GiStrengthScenario;
+            m_Scenarios["roomexport"] = RoomExport.RoomExportScenario;
+            m_Scenarios["tasklight"] = RoomExport.TaskLightScenario;
+            m_Scenarios["gloss"] = Gloss.GlossScenario;
+            m_Scenarios["fixture"] = Fixture.FixtureScenario;
+            m_Scenarios["layouts"] = Layouts.LayoutsScenario;
+            m_Scenarios["troffers"] = Layouts.TroffersScenario;
+            m_Scenarios["grid"] = Grid.GridScenario;
+            m_Scenarios["bigsurf"] = BigSurfaces.BigSurfacesScenario;
+            m_Scenarios["aodirect"] = Layouts.AoDirectScenario;
+            m_Scenarios["sheens"] = Sheens.SheensScenario;
+            m_Scenarios["value"] = RoomExport.ValueScenario;
+            m_Scenarios["occl"] = RoomExport.OcclusionScenario;
+            m_Scenarios["giswitch"] = RoomExport.GiSwitchScenario;
+            m_Scenarios["area"] = RoomExport.AreaScenario;
+            m_Scenarios["cost"] = RoomExport.CostScenario;
+            m_Scenarios["now"] = RoomExport.NowScenario;
+            m_Scenarios["finish"] = RoomExport.FinishScenario;
+            m_Scenarios["audit"] = RoomExport.AuditScenario;
+            m_Scenarios["weather"] = Weather.WeatherScenario;
+            m_Scenarios["sky"] = Sky.SkyScenario;
+            m_Scenarios["tonemap"] = Tonemap.TonemapScenario;
         }
     }
 }

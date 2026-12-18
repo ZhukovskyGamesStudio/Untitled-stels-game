@@ -25,7 +25,6 @@ Material:
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
-  - _ENVIRONMENTREFLECTIONS_OFF
   - _METALLICSPECGLOSSMAP
   - _NORMALMAP
   - _OCCLUSIONMAP
@@ -127,13 +126,15 @@ Material:
     - _Dust: 0
     - _EdgePolish: 0
     - _EdgeWear: 0.55
-    - _EnvironmentReflections: 0
+    - _EnvironmentReflections: 1
     - _Finish: 0
     - _FloorDirt: 0.45
     - _FloorHeight: 4.45
+    - _Fuzz: 0
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
+    - _GrazeSheen: 0
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _Parallax: 0.005

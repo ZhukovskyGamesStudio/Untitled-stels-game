@@ -2,7 +2,7 @@
 
 Run:  blender.exe -b --factory-startup --python Tools/Blender/derelict_sky.py -- Assets/_Game/Art/Textures/Sky
 
-Writes <out>/derelict_night.png, a 4096 x 2048 latitude-longitude panorama (top row = zenith). Unity imports it as a
+Writes <out>/derelict_night.png and derelict_day.png (name one after the folder to write only it), each a 4096 x 2048 latitude-longitude panorama (top row = zenith). Unity imports it as a
 cubemap (AssetBuilder: TextureImporterShape.TextureCube, Cylindrical) and the gas pass (Art/Shaders/GasFog.shader)
 draws it where nothing was rendered: overcast toxic clouds lit from below by a dead city, a dim moon behind them, a
 skyline of ruined towers and stacks on the horizon with a few lamps still burning. Made from noise, deterministic.
@@ -57,7 +57,7 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def main():
+def main(day):
     # directions of the pixels: rows bottom (−90°) to top (+90°), columns a full turn of azimuth
     el = (np.arange(H, dtype=np.float32) + 0.5) / H * math.pi - math.pi / 2
     az = (np.arange(W, dtype=np.float32) + 0.5) / W * 2 * math.pi
@@ -68,13 +68,13 @@ def main():
     deg = np.degrees(EL)
 
     # --- the sky: near-black zenith, a sick green-grey glow of the dead city low on the horizon
-    zen = np.array([0.006, 0.008, 0.013], np.float32)
-    hor = np.array([0.075, 0.085, 0.07], np.float32)
+    zen = np.array([0.20, 0.23, 0.22] if day else [0.006, 0.008, 0.013], np.float32)
+    hor = np.array([0.36, 0.42, 0.33] if day else [0.075, 0.085, 0.07], np.float32)
     t = np.clip(up, 0, 1) ** 0.45
     col = hor[None, None, :] * (1 - t[..., None]) + zen[None, None, :] * t[..., None]
     # the city glow is stronger in two directions (the old districts)
     glow = (0.6 + 0.4 * np.cos(AZ - 0.9) ** 2 + 0.3 * np.exp(-((AZ - 4.2) ** 2) / 0.3)) * np.exp(-np.clip(deg, 0, 90) / 9.0)
-    col += np.array([0.06, 0.045, 0.025], np.float32) * glow[..., None]
+    col += np.array([0.05, 0.06, 0.03] if day else [0.06, 0.045, 0.025], np.float32) * glow[..., None]
 
     # --- the moon: high, pale, almost lost behind the clouds
     moon_az, moon_el = math.radians(215.0), math.radians(38.0)
@@ -83,6 +83,8 @@ def main():
     ang = np.degrees(np.arccos(np.clip(cosang, -1, 1)))
     disc = smooth(1.1, 0.9, ang)
     halo = np.exp(-ang / 7.0) * 0.12 + np.exp(-ang / 30.0) * 0.04
+    if day:  # the sun: a white disc burning through, a wide glare round it
+        halo = np.exp(-ang / 6.0) * 0.5 + np.exp(-ang / 28.0) * 0.22
 
     # --- the clouds: a layer over the city, its texture laid out on a plane above (perspective to the horizon)
     n = 1024
@@ -96,6 +98,10 @@ def main():
     lit_city = np.array([0.05, 0.055, 0.04], np.float32) * (0.35 + glow[..., None] * 0.9)
     lit_moon = np.array([0.11, 0.12, 0.13], np.float32) * (np.exp(-ang / 18.0)[..., None]) * (1 - smooth(0.6, 0.9, dens))[..., None]
     cloud = lit_city + lit_moon + np.array([0.012, 0.014, 0.016], np.float32)
+    if day:  # daylight in the overcast: pale grey-green, darker where the layer is thick, bright round the sun
+        thick = smooth(0.45, 0.95, dens)[..., None]
+        cloud = (np.array([0.30, 0.33, 0.29], np.float32) * (1 - thick * 0.55)
+                 + np.array([0.45, 0.42, 0.34], np.float32) * np.exp(-ang / 22.0)[..., None] * (1 - thick * 0.7))
     sky = col + (np.array([0.75, 0.78, 0.8], np.float32) * disc[..., None] + np.array([0.6, 0.65, 0.7], np.float32) * halo[..., None]) * (1 - cover[..., None] * 0.92)
     col = sky * (1 - cover[..., None]) + cloud * cover[..., None]
 
@@ -103,6 +109,8 @@ def main():
     rng = np.random.default_rng(7)
     stars = rng.random((H, W)) > 0.9993
     gaps = (cover < 0.15) & (deg > 18)
+    if day:
+        gaps[:] = False
     col[stars & gaps] += rng.uniform(0.05, 0.22, (int((stars & gaps).sum()), 1)).astype(np.float32)
 
     # --- the skyline: three bands of ruined towers, the far ones washed out by the haze
@@ -132,7 +140,7 @@ def main():
             owner[cols[upd]] = i
         # antennas and the last red warning lights
         mask = (deg[:, :] >= -0.5) & (deg <= prof[None, :])
-        dark = np.array([shade, shade * 1.05, shade * 1.1], np.float32)
+        dark = np.array([shade, shade * 1.05, shade * 1.1], np.float32) * (4.0 if day else 1.0)
         hz = (haze * (col * 0.0 + hor[None, None, :] * 0.8))
         bandcol = dark[None, None, :] * (1 - haze) + hz
         col = np.where(mask[..., None], bandcol, col)
@@ -140,7 +148,7 @@ def main():
         wy = (deg * (60 + band * 30)).astype(np.int64)
         wx = (np.arange(W)[None, :] // (3 + band)).astype(np.int64)
         hsh = (wy * 73856093 ^ wx * 19349663 ^ (owner[None, :] + 7) * 83492791) & 0xFFFFFF
-        lit = mask & (deg < prof[None, :] - 0.15) & ((hsh / 0xFFFFFF) < lamps * 6) & ((wy + wx) % 2 == 0)
+        lit = mask & (deg < prof[None, :] - 0.15) & ((hsh / 0xFFFFFF) < lamps * 6) & ((wy + wx) % 2 == 0) & (not day)
         warm = (hsh % 3) != 0
         wc = np.where(warm[..., None], np.array([0.55, 0.38, 0.16], np.float32), np.array([0.2, 0.45, 0.45], np.float32))
         col = np.where(lit[..., None], wc * (0.25 + 0.5 * (1 - haze)), col)
@@ -148,7 +156,8 @@ def main():
             if prof[i] < 3.0:
                 continue
             top = int((prof[i] + 90) / 180 * H)
-            col[top: top + 2, i: i + 2] = np.array([0.9, 0.08, 0.05], np.float32) * (1 - haze * 0.7)
+            if not day:
+                col[top: top + 2, i: i + 2] = np.array([0.9, 0.08, 0.05], np.float32) * (1 - haze * 0.7)
 
     # --- below the horizon: the gas lying over the ground (dark, the gas pass covers it anyway)
     below = deg < -0.5
@@ -160,15 +169,17 @@ def main():
     srgb = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.power(col, 1 / 2.4) - 0.055)
 
     os.makedirs(OUT, exist_ok=True)
-    img = bpy.data.images.new("derelict_night", W, H, alpha=False)
+    name = "derelict_day" if day else "derelict_night"
+    img = bpy.data.images.new(name, W, H, alpha=False)
     rgba = np.concatenate([srgb, np.ones((H, W, 1), np.float32)], axis=2)  # Blender rows are bottom-up, as computed
     img.colorspace_settings.name = "Non-Color"  # the values are already sRGB-encoded (set before the pixels: it resets them)
     img.pixels.foreach_set(rgba.astype(np.float32).ravel())
-    path = os.path.join(OUT, "derelict_night.png")
+    path = os.path.join(OUT, name + ".png")
     img.filepath_raw = path
     img.file_format = "PNG"
     img.save()
     print("wrote", path)
 
 
-main()
+for which in (argv[1:] or ["night", "day"]):
+    main(which == "day")

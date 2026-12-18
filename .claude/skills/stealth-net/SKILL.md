@@ -26,7 +26,10 @@ Session (facade)                       ⇐  NgoSessionBackend, GameNetwork (ISes
 
 - A game component is a plain `MonoBehaviour` with simple fields. Its **network twin** (`…Net : NetworkBehaviour` on the same object)
   calls `Bind(...)`/`Spawned(...)` on spawn; on the authoritative side it copies the fields into `NetworkVariable`s every frame (`PushState`, writes only the changes),
-  on the others it applies them (`ApplyReplicated`/`ApplyServerState`/`ApplyOwnerState`).
+  on the others it applies them (`ApplyReplicated`/`ApplyServerState`/`ApplyOwnerState`). The first values go out in the spawn: the server's
+  `OnNetworkSpawn` pushes them (NGO runs it before it sends the spawn); nothing is written before `Spawn` — that logs a warning per object.
+- Every `NetworkTransform` sends **unreliable deltas** (`UseUnreliableDeltas`, set by the builders; `PrefabIntegrityTests.EveryNetworkTransformSendsUnreliableDeltas`):
+  a lost delta is outdated by the next, while reliable ones queued up behind a lossy client's link until his house was tens of seconds behind (2026-12-18).
 - Messages go through the interfaces from `Scripts/Game/Session.cs`: `IPlayerLink`, `IInventoryLink`, `IGameLink`, `IDetectorLink`. The twin implements them with RPCs
   and calls the game component's server handlers (`OnReviveRequest`, `PickupServer`…). Without a twin (tests, offline) requests go through `Offline*Link` (`Scripts/Game/OfflineLinks.cs`) straight into the server handlers:
   the code that sends does not tell these cases apart (`Link` instead of `m_Link`). Range on the server is one rule, `ServerReach` (a margin for position lag).
@@ -36,6 +39,7 @@ Session (facade)                       ⇐  NgoSessionBackend, GameNetwork (ISes
   Without a running session this peer is its own server, time is local, spawning is a plain `Instantiate`.
 - Player movement is owner-authoritative (`NetworkTransform` Owner); health, loot and robots are server-authoritative.
 - The run rules (fuel and trip cost, penalties, alarms, the hunter, the end of a level) are the pure class `RunState`.
+- The Steam transport (`SteamNetworkingTransport`) gives every connection one fixed send rate, `SendRateBytes` (1 MB/s per client: with three clients that is about 24 Mbit/s of the host's upload at peak): Steam does not measure bandwidth, it sends at its guess clamped to [SendRateMin, SendRateMax], so both are set equal (`SendRates`, `SteamFramingTests`). With only the maximum raised, the minimum's default 256 KB/s held the rate there and a client fell further and further behind in a burst. Unsent data piling up is logged as `[SteamTransport] … KB unsent`.
 
 ## Reconnection
 

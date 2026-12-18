@@ -197,7 +197,6 @@ def model_hammock():
 
 
 MODELS = {
-    "punching_bag": model_punching_bag,
     "privacy_screen": model_privacy_screen,
     "hammock": model_hammock,
 }

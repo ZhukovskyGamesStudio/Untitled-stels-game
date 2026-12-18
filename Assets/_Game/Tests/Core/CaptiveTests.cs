@@ -88,6 +88,30 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ACarrierStalledOnItsWayLetsTheBodyGo()
+        {
+            // 2026-12-18 co-op: a guard stood for good half way with a player on its back, deaf to everything else
+            Assert.AreEqual(HaulStep.None, HaulRules.Next(HaulStep.Carry, false, held: true, near: false, false, stalled: true), "it lets go");
+            Assert.AreEqual(HaulStep.None, HaulRules.Next(HaulStep.Fetch, liftable: true, false, near: false, false, stalled: true), "it cannot reach the body");
+            Assert.AreEqual(HaulStep.Lift, HaulRules.Next(HaulStep.Lift, true, false, true, timeUp: false, stalled: true), "lifting is no walk");
+        }
+
+        [Test]
+        public void AHaulIsStalledOnlyAfterGettingNoNearerForTheGiveUpTime()
+        {
+            var progress = new HaulProgress();
+            progress.Restart(0f);
+            Assert.IsFalse(progress.Stalled(20f, 0f, 10f));
+            Assert.IsFalse(progress.Stalled(15f, 6f, 10f), "it came nearer");
+            Assert.IsFalse(progress.Stalled(15.2f, 15f, 10f), "nine seconds of standing");
+            Assert.IsFalse(progress.Stalled(14.8f, 15.5f, 10f), "a step of less than the gain is no progress, but the time is not up");
+            Assert.IsTrue(progress.Stalled(15.1f, 16f, 10f), "ten seconds no nearer than at 6 s");
+            Assert.IsFalse(progress.Stalled(15.1f, 1000f, 0f), "0: it never gives up");
+            progress.Restart(20f);
+            Assert.IsFalse(progress.Stalled(15.1f, 21f, 10f), "a new leg counts anew");
+        }
+
+        [Test]
         public void EveryHouseHasAPrisonOffTheWayOut()
         {
             foreach (var l in TestHouses.Corpus(12))

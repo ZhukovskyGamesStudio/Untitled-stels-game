@@ -45,6 +45,7 @@ namespace Stealth.Tests
 
         /// <summary>Every pass, with each keyword set (those of it the pass declares), for Direct3D on Windows (what the build makes).</summary>
         [TestCaseSource(nameof(Shaders))]
+        [Timeout(900000)] // (Stealth/Surface after a change of its own: ~450 s with a cold compiler cache, over the default 180)
         public void EveryPassCompiles(string path)
         {
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);

@@ -11,6 +11,8 @@ namespace Stealth.Configs
         [SerializeField] internal MovementSettings Movement = new();
         public StaminaSettings Stamina = new();
         [SerializeField] internal HealthSettings Health = new();
+        [Tooltip("Hurt legs and lungs: what they do to the body.")]
+        [SerializeField] internal TraumaSettings Traumas = new();
         [Tooltip("Knocked out and held: freeing a teammate, a lone player's way back, the carriers.")]
         [SerializeField] internal CaptiveSettings Captive = new();
         [Tooltip("Nets, stuns, the muddled head, goo, smoke.")]

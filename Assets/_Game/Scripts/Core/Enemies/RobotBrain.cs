@@ -98,7 +98,8 @@ namespace Stealth.Enemies
         public float RoleRadius = 4f;
         [Tooltip("Seconds the role's or the attack's effect lasts (a cloud, a puddle, a stun).")]
         public float RoleDuration = 10f;
-        [Tooltip("Uses of the role per house, 0 = no limit (the locks a warden sets again).")]
+        [Tooltip("Uses of the role, 0 = no limit: per house (the driller's breaches); a warden's locks per charge — set or hung, " +
+                 "then it goes to a charging dock to recharge them (RechargeTime).")]
         public int RoleLimit;
         [Tooltip("A warden: seconds between the padlocks it hangs on doors that have no lock (0 = never).")]
         public float HangLockPeriod;
@@ -132,6 +133,11 @@ namespace Stealth.Enemies
         public float CarrySpeed = 2.2f;
         [Tooltip("Seconds it takes to take hold of a body.")]
         public float LiftTime = 1.5f;
+        [Tooltip("Walking to a body or dragging it to its place, it gives up after this many seconds of getting no nearer (a locked door, " +
+                 "a crowd): a body it drags it lets fall where it stands. 0: never.")]
+        public float HaulGiveUp = 10f;
+        [Tooltip("Seconds after giving up on a body before it is sent for that body again (another carrier may go meanwhile).")]
+        public float HaulRetry = 30f;
         [Tooltip("Where its hand holds the ankle of the body it drags, in its own frame (x right, y up from its feet, z forward), metres.")]
         public Vector3 DragGrip = new(0.42f, 0.55f, -0.2f);
 
@@ -199,8 +205,10 @@ namespace Stealth.Enemies
     public enum GuardShift : byte { Resting, Hunting, Returning }
 
     /// <summary>
-    /// A robot whose attacks ran out (<see cref="RobotTraits.AttacksPerCharge"/>: a drone's net thrown): flying to a charging
-    /// dock, deaf and blind to everything on the way; charging there for <see cref="RobotTraits.RechargeTime"/>; or neither.
+    /// A robot off to recharge (<see cref="RobotBrain.GoCharge"/>): its battery ran flat, its attacks ran out
+    /// (<see cref="RobotTraits.AttacksPerCharge"/>: a drone's net thrown) or a warden's locks — going to a charging dock
+    /// (deaf and blind on the way, but a warden), charging there for <see cref="RobotTraits.RechargeTime"/> and until its
+    /// battery is full; or neither.
     /// </summary>
     public enum RechargeStep : byte { None, Going, Charging }
 
@@ -248,12 +256,18 @@ namespace Stealth.Enemies
 
         public event Action<RobotState> StateChanged;
 
-        /// <summary>Its attacks ran out and it is off to recharge (<see cref="RechargeStep"/>).</summary>
+        /// <summary>It is off to recharge (<see cref="RechargeStep"/>).</summary>
         public RechargeStep Recharge { get; private set; }
         public bool Recharging => Recharge != RechargeStep.None;
+        /// <summary>Off to recharge with its senses off: it notices nothing on the way and at the dock (all but a warden's trip).</summary>
+        bool Blind => Recharging && !m_ChargeSees;
         Vector3 m_ChargeSpot;
         float m_ChargeAt;
+        bool m_ChargeSees, m_ChargeBound;
         int m_Spent;
+
+        /// <summary>The dock it is off to recharge at (where no other robot should be sent), while <see cref="Recharging"/>.</summary>
+        public Vector3 ChargeSpot => m_ChargeSpot;
 
         /// <summary>The longest it flies to its dock, seconds: a way it cannot finish — it charges where it got to.</summary>
         public const float RechargeTrip = 40f;
@@ -267,6 +281,16 @@ namespace Stealth.Enemies
             if (m_Traits.AttacksPerCharge <= 0 || Recharging || ++m_Spent < m_Traits.AttacksPerCharge) return;
             m_Spent = 0;
             m_Body.RaiseAlarm(Target != null ? Target.Position : LastKnown, m_Traits.AlarmRadius);
+            GoCharge(dock, now, sees: false);
+        }
+
+        /// <summary>
+        /// Off to recharge at <paramref name="dock"/> now: it forgets whom it was after (a chase ends here) and walks to the
+        /// dock. <paramref name="sees"/>: it keeps its senses on the way (a warden out of locks can still report someone, and
+        /// walks on to the dock after); otherwise deaf and blind until charged. A docked robot going to its own dock rests there.
+        /// </summary>
+        public void GoCharge(Vector3 dock, float now, bool sees)
+        {
             Target = null;
             Suspect = null;
             Suspicion = 0f;
@@ -274,20 +298,43 @@ namespace Stealth.Enemies
             Recharge = RechargeStep.Going;
             m_ChargeSpot = dock;
             m_ChargeAt = now;
+            m_ChargeSees = sees;
+            m_ChargeBound = true;
+            m_HomeBound = false;
             m_Body.MoveTo(dock, m_Traits.InvestigateSpeed);
         }
 
         /// <summary>The recharge's part of a tick; true while it drives the body (flying to the dock, charging there).</summary>
         bool TickRecharge(float now, float dt)
         {
+            if (Recharging && m_ChargeSees && State != RobotState.Patrol)
+            {
+                // a warden noticed someone on its way: that first, then on to the dock
+                if (Recharge == RechargeStep.Charging) Recharge = RechargeStep.Going;
+                m_ChargeBound = false;
+                return false;
+            }
             switch (Recharge)
             {
                 case RechargeStep.Going:
+                    if (!m_ChargeBound)
+                    {
+                        m_Body.MoveTo(m_ChargeSpot, m_Traits.InvestigateSpeed);
+                        m_ChargeBound = true;
+                        m_ChargeAt = now;
+                    }
                     var flat = m_ChargeSpot - m_Body.Position;
                     flat.y = 0f;
                     bool there = m_Body.Arrived && (flat.magnitude < 1.5f || now - m_ChargeAt > 1f); // (as near as its way goes)
                     if (there || now - m_ChargeAt > RechargeTrip)
                     {
+                        if (Docked && (m_ChargeSpot - m_Dock).sqrMagnitude < 0.01f)
+                        {
+                            // home to its own dock: it rests there, filling up, until an alarm wakes it
+                            Recharge = RechargeStep.None;
+                            Rest(now);
+                            return true;
+                        }
                         Recharge = RechargeStep.Charging;
                         m_ChargeAt = now;
                         m_Body.Stop();
@@ -296,7 +343,7 @@ namespace Stealth.Enemies
                     return true;
                 case RechargeStep.Charging:
                     m_Body.Stop();
-                    if (now - m_ChargeAt < m_Traits.RechargeTime) return true;
+                    if (now - m_ChargeAt < m_Traits.RechargeTime || m_BatteryLife > 0f && m_Battery < 1f) return true;
                     Recharge = RechargeStep.None; // charged: its rounds again
                     NextPatrolPoint();
                     return true;
@@ -319,6 +366,7 @@ namespace Stealth.Enemies
             m_DockFacing = facing.sqrMagnitude > 1e-4f ? facing.normalized : Vector3.forward;
             Rest(now);
             m_RestFrom = 1f; // put into the house charged
+            m_Battery = 1f;
         }
 
         /// <summary>Where it rests at its dock (its back to the station).</summary>
@@ -338,6 +386,12 @@ namespace Stealth.Enemies
             m_HomeBound = false;
             if (!resting && State != RobotState.Patrol) return; // (busy checking or chasing: that first)
             SetState(RobotState.Patrol, now);
+            if (Recharging)
+            {
+                // flat on its way home: it goes on to that dock and charges there like any robot (no rest: it has no dock now)
+                m_ChargeBound = false;
+                return;
+            }
             NextPatrolPoint(); // (one walking home: no more home)
         }
 
@@ -389,11 +443,41 @@ namespace Stealth.Enemies
         float m_RestSince, m_RestFrom;
 
         /// <summary>
-        /// The battery's charge left, 0..1 (<see cref="BatteryRules.Charge"/>): a docked robot's runs down while it hunts
-        /// and fills on its dock; one without a dock never goes to charge — full.
+        /// The battery's charge left, 0..1: one with a battery that runs down (<see cref="SetBattery"/>) — what it has; else a
+        /// docked robot's runs down while it hunts and fills on its dock (<see cref="BatteryRules.Charge"/>); one without a
+        /// dock never goes to charge — full.
         /// </summary>
-        public float Charge(float now) => !Docked ? 1f
+        public float Charge(float now) => m_BatteryLife > 0f ? m_Battery : !Docked ? 1f
             : BatteryRules.Charge(Shift, m_HuntUntil - now, m_Traits.AlarmHuntTime, now - m_RestSince, m_Traits.RechargeTime, m_RestFrom, m_ChargeRate);
+
+        float m_BatteryLife, m_Battery = 1f;
+
+        /// <summary>
+        /// Its battery runs down whenever it is off a charging dock: full, it lasts <paramref name="life"/> seconds (0: it
+        /// never runs down). Put into the house, a robot on its rounds starts with a share of its own (they do not all go to
+        /// charge at once); a docked one starts full.
+        /// </summary>
+        public void SetBattery(float life)
+        {
+            m_BatteryLife = Mathf.Max(0f, life);
+            m_Battery = m_BatteryLife > 0f && !Docked ? Range(BatteryRules.StartLow, 1f) : 1f;
+        }
+
+        /// <summary>On a charging dock: resting at its own or charging at one it went to.</summary>
+        bool OnDock => Resting || Recharge == RechargeStep.Charging;
+
+        /// <summary>
+        /// Its battery's part of a frame (while it is not switched off): down off a dock, up on one — its own at its
+        /// room's power dial (<see cref="SetChargeRate"/>), another at full speed.
+        /// </summary>
+        public void TickBattery(float dt)
+        {
+            if (m_BatteryLife <= 0f) return;
+            m_Battery = BatteryRules.Step(m_Battery, OnDock, dt, m_BatteryLife, m_Traits.RechargeTime, Resting ? m_ChargeRate : 1f);
+        }
+
+        /// <summary>Its battery is flat and it is not on its way to charge yet: it must go now (<see cref="GoCharge"/>, by the body).</summary>
+        public bool Flat => m_BatteryLife > 0f && m_Battery <= 0f && (!Recharging || m_ChargeSees) && !Resting;
 
         float m_ChargeRate = 1f;
 
@@ -481,7 +565,7 @@ namespace Stealth.Enemies
         public void OnSensed(in Sighting s, float now, float dt)
         {
             if (Resting) return; // asleep on its dock
-            if (s.Target == null || Recharging) // (off to recharge: nothing else matters)
+            if (s.Target == null || Blind) // (off to recharge: nothing else matters)
             {
                 if (State != RobotState.Alerted) Suspicion = Mathf.Max(0f, Suspicion - m_Traits.SuspicionDecay * dt);
                 return;
@@ -514,7 +598,7 @@ namespace Stealth.Enemies
         public void OnNoise(Vector3 position, float suspicion, IIntruder source, float now)
         {
             if (m_Senses.HearingMultiplier <= 0f) return;
-            if (suspicion > 0f && !Resting && !Recharging)
+            if (suspicion > 0f && !Resting && !Blind)
             {
                 m_LastHeard = now;
                 if (source != null)
@@ -552,7 +636,7 @@ namespace Stealth.Enemies
         void TickLinger(float now, float dt)
         {
             float linger = m_Senses.HearingLinger;
-            if (linger <= 0f || m_HeardSource == null || now - m_LastHeard > linger || Resting || Recharging) return;
+            if (linger <= 0f || m_HeardSource == null || now - m_LastHeard > linger || Resting || Blind) return;
             if (m_HeardSource.IsDown) { m_HeardSource = null; return; }
             OnStimulus(m_HeardSource.Position, m_HeardSuspicion * Mathf.Max(0f, m_Senses.HearingSpeed) * dt / linger, m_HeardSource, now);
         }
@@ -571,7 +655,7 @@ namespace Stealth.Enemies
 
         void OnStimulus(Vector3 position, float suspicion, IIntruder source, float now)
         {
-            if (suspicion <= 0f || Resting || Recharging) return;
+            if (suspicion <= 0f || Resting || Blind) return;
             if (State == RobotState.Chase)
             {
                 if (source != null && source == Target)
@@ -649,7 +733,7 @@ namespace Stealth.Enemies
         /// </summary>
         public void TurnOn(IIntruder to, float now)
         {
-            if (to == null || Resting || Recharging) return;
+            if (to == null || Resting || Blind) return;
             if (State != RobotState.Chase && State != RobotState.Alerted) return;
             if (State == RobotState.Chase ? Target == to : Suspect == to) return;
             Target = null;
@@ -669,7 +753,7 @@ namespace Stealth.Enemies
         /// </summary>
         public void FightBack(IIntruder attacker, float now)
         {
-            if (attacker == null || attacker.IsDown || Resting || Recharging || EarsOnly) return;
+            if (attacker == null || attacker.IsDown || Resting || Blind || EarsOnly) return;
             m_Foe = attacker;
             switch (State)
             {
@@ -791,6 +875,9 @@ namespace Stealth.Enemies
                         m_Body.Turn(Mathf.Sin((now - m_StateTime) * 1.8f) * 120f * dt);
                         if (now > m_WaitUntil) BackToPatrol(now);
                     }
+                    // on its way: walking on after it stood for a doorway or a door (which stops the body) — else it stood
+                    // there for good, a jam for everyone behind it
+                    else m_Body.Move(m_InvestigateSpeed);
                     break;
 
                 case RobotState.Alerted:
@@ -840,6 +927,27 @@ namespace Stealth.Enemies
                         }
                     }
                     break;
+            }
+        }
+
+        /// <summary>
+        /// Its way is blocked again and again (a crowd in a narrow place): it gives up where it was going — a spot it went to
+        /// check, a patrol point — and goes on its rounds elsewhere. Not while it chases or warns, rests, is off to charge or
+        /// walks home to its dock, nor one of ears only. True if it gave up.
+        /// </summary>
+        public bool GiveUpGoal(float now)
+        {
+            if (Resting || Recharging || EarsOnly || Docked && Shift == GuardShift.Returning) return false;
+            switch (State)
+            {
+                case RobotState.Investigate:
+                    BackToPatrol(now);
+                    return true;
+                case RobotState.Patrol:
+                    NextPatrolPoint();
+                    return true;
+                default:
+                    return false;
             }
         }
 

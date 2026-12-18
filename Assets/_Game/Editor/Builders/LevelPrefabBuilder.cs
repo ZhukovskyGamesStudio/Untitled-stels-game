@@ -87,6 +87,10 @@ namespace Stealth.EditorTools
             var flatDoor = Prefab($"{LevelPrefabs}/FlatDoor.prefab", () => BuildHingedDoor("FlatDoor", DoorKind.Entry, LevelMetrics.DoorWidth, "flat_leaf", "flat_side_leaf", "FlatDoor", "FlatDoorTrim", "Metal"));
             var narrowDoor = Prefab($"{LevelPrefabs}/NarrowDoor.prefab", () => BuildHingedDoor("NarrowDoor", DoorKind.Wood, LevelMetrics.NarrowDoorWidth, "wood_leaf", "wood_leaf", "WoodDoor", "Metal", "DoorFrame"));
             var light = Prefab($"{LevelPrefabs}/RoomLight.prefab", BuildRoomLight);
+            var troffer = Prefab($"{LevelPrefabs}/Troffer.prefab", BuildTroffer);
+            var trofferLouvre = Prefab($"{LevelPrefabs}/TrofferLouvre.prefab", BuildTrofferLouvre);
+            var trofferDisc = Prefab($"{LevelPrefabs}/TrofferDisc.prefab", BuildTrofferDisc);
+            var trofferBatten = Prefab($"{LevelPrefabs}/TrofferBatten.prefab", BuildTrofferBatten);
             var hatch = Prefab($"{LevelPrefabs}/Hatch.prefab", BuildHatch);
             var window = Prefab($"{LevelPrefabs}/Window.prefab", BuildWindow);
             var exitSign = Prefab($"{LevelPrefabs}/ExitSign.prefab", BuildExitSign);
@@ -144,7 +148,9 @@ namespace Stealth.EditorTools
             var pVendingMachine = Prefab(p + "VendingMachine.prefab", () =>
             {
                 var go = PropObject("VendingMachine", "vending_machine", "Vending", "PropAccent", "VendingGlass");
-                VariantsBuilder.VendingGoods(go, RealisticModel(go, "vending_window", "Vending", "PropAccent"));
+                var realistic = RealisticModel(go, "vending_window", "Vending", "PropAccent");
+                VariantsBuilder.VendingGoods(go, realistic);
+                BayLight(go, realistic);
                 // Shines forward and a bit down, away from the wall it stands at: nothing reaches the next room or floor.
                 var glow = Lamp(go.transform, "Glow", new Vector3(0f, 1.2f, 0.5f), Quaternion.Euler(25f, 0f, 0f), LightType.Spot, new Color(0.7f, 0.85f, 1f), 0.8f, 2.6f);
                 glow.spotAngle = 120f;
@@ -240,7 +246,7 @@ namespace Stealth.EditorTools
             });
             var pDeskLamp = Prefab(p + "DeskLamp.prefab", () =>
             {
-                var go = PropObject("DeskLamp", "desk_lamp", "Metal", "LampShade", "LampBulb", collider: false);
+                var go = PropObject("DeskLamp", "desk_lamp", "Metal", "LampShade", "LampLit", collider: false);
                 // The light hangs well over the lamp, shining down on the desk: a pool that fades across the top. Under
                 // the shade itself, a hand's breadth from the desk, the same light burnt a white disc into it (the
                 // inverse square at 0.27 m) with a halo over half the screen. The lamp's own model casts no shadow
@@ -250,17 +256,19 @@ namespace Stealth.EditorTools
                     LightShadows.Soft, UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow); // small: low maps (LightBudget.Cost)
                 lamp.spotAngle = 96f;
                 lamp.innerSpotAngle = 24f;
+                lamp.shapeRadius = LevelLightBuilder.DeskShade;
                 LitFromInside(go);
                 return go;
             });
             var pFloorLamp = Prefab(p + "FloorLamp.prefab", () =>
             {
-                var go = PropObject("FloorLamp", "floor_lamp", "Metal", "LampShade", "LampBulb");
+                var go = PropObject("FloorLamp", "floor_lamp", "Metal", "LampShade", "LampLit");
                 var lamp = Lamp(go.transform, "Light", new Vector3(0f, 1.4f, 0f), Quaternion.Euler(90f, 0f, 0f), LightType.Spot, new Color(1f, 0.8f, 0.55f), 1.4f, 4f,
                     LightShadows.Soft);
                 lamp.spotAngle = 160f;
                 lamp.innerSpotAngle = 90f;
-                LitFromInside(go);
+                lamp.shapeRadius = LevelLightBuilder.FloorShade;
+                LitFromInside(go).UpShare = FloorLampUp;
                 return go;
             });
 
@@ -286,6 +294,10 @@ namespace Stealth.EditorTools
                 art.ShopDoor = shopDoor;
                 art.VehicleDoor = vehicleDoor;
                 art.RoomLight = light;
+                art.Troffer = troffer;
+                art.TrofferLouvre = trofferLouvre;
+                art.TrofferDisc = trofferDisc;
+                art.TrofferBatten = trofferBatten;
                 art.Window = window;
                 art.ExitSign = exitSign;
                 art.DeskLamp = pDeskLamp;
@@ -328,6 +340,7 @@ namespace Stealth.EditorTools
             });
             // fields newer than the asset: filled without overwriting the rest
             Link(levelArt, ref levelArt.RoomProbe, Prefab($"{LevelPrefabs}/RoomProbe.prefab", BuildRoomProbe));
+            Link(levelArt, ref levelArt.LiveMirror, Prefab($"{LevelPrefabs}/LiveMirror.prefab", MirrorsBuilder.BuildLiveMirror));
             Link(levelArt, ref levelArt.BreachFrame, breach);
             Link(levelArt, ref levelArt.HoleFrame, hole);
             Link(levelArt, ref levelArt.InnerWindowFrame, innerWindow);
@@ -943,6 +956,32 @@ namespace Stealth.EditorTools
         internal static string MachineMaterial(string part) =>
             part.StartsWith("Keys") ? "KeyCaps" : part.StartsWith("Print") ? "MachinePrint" : part.StartsWith("Glow") ? "MachineGlow"
             : part.StartsWith("Lit") ? "MachineLit" : part.StartsWith("Pane") ? "MachinePane" : null;
+
+        /// <summary>The rendering layer of a lit bay's own light (the project's "Light Layer 1"): only what is inside the bay takes it.</summary>
+        const uint BayLayer = 1u << 1;
+
+        /// <summary>
+        /// The snack machine's bay lit as a real one: an LED strip behind the window's top shining down the shelves, so the
+        /// goods are bright at the top and dimmer low, their tops lit and their undersides not (it was one even glow, a
+        /// lightbox — the critic, 2026-12-14). A working light of equipment (<see cref="Stealth.Level.EquipmentLight"/>: no
+        /// shadows, robots do not count it); its rendering layer keeps it on the bay's lining, shelves, spirals and goods,
+        /// so it reaches neither the wall behind the machine nor its own case. What the white bay throws back about itself
+        /// stays the MachineLit material's small glow.
+        /// </summary>
+        static void BayLight(GameObject go, GameObject model)
+        {
+            if (model == null) return;
+            RoomsBuilder.WorkLightOn(go, RoomsBuilder.WorkLight.BehindGlass("Pane", new Color(0.92f, 0.96f, 1f), 0.3f, 1.6f, 140f, 12f, -0.03f, 0.04f));
+            var equipment = go.GetComponent<Stealth.Level.EquipmentLight>();
+            if (equipment == null) return;
+            foreach (var light in equipment.Lights)
+            {
+                light.transform.SetParent(model.transform, true); // (hidden with the model where a house's own furniture stands)
+                light.GetUniversalAdditionalLightData().renderingLayers = BayLayer;
+            }
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+                if (r.sharedMaterial == M("MachineLit") || r.name.StartsWith("AccentCoils")) r.renderingLayerMask |= BayLayer; // (the lining, shelves and tags, and every goods model — named after its file)
+        }
 
         internal static void MachinePaint(GameObject model)
         {

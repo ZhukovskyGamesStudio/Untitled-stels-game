@@ -193,7 +193,7 @@ namespace Stealth.EditorTools
             On(hud.TabletScreen, false);
             On(hud.LoadingFade, false);
             On(hud.RunOver, false);
-            foreach (var g in new Component[] { hud.LowHpVignette, hud.HitFlash, hud.GasVignette, hud.GasTint, hud.LaughText, hud.GasText, hud.DownedTint,
+            foreach (var g in new Component[] { hud.HitFlash, hud.GasVignette, hud.GasTint, hud.LaughText, hud.GasText, hud.DownedTint,
                          hud.DownedText, hud.HatchTint, hud.HatchText, hud.RouteCountdown, hud.HatchMarker, hud.HitArc, hud.ReticleRing })
                 On(g, false);
             On(hud.AlarmFrame, false);
@@ -224,11 +224,11 @@ namespace Stealth.EditorTools
             On(hud.GainLabel);
             hud.GainLabel.text = "+20";
             On(hud.ClockPanel);
-            hud.ClockPanel.color = UiPalette.HeatPaper(0.33f);
-            hud.ClockTime.text = "4:17";
-            hud.ClockNext.text = "6:00";
-            hud.ClockCount.text = "+2";
-            hud.ClockBar.Set(0.6f, UiPalette.Stamp.A(0.75f));
+            hud.ClockPanel.color = UiPalette.HeatSteel(0.33f);
+            hud.HouseTime.text = "1:24";
+            hud.ClockTime.text = "41%";
+            hud.ClockNext.text = "3:00";
+            for (int i = 0; i < hud.AwarenessCells.Length; i++) hud.AwarenessCells[i].color = i < 4 ? UiPalette.Amber : UiPalette.Seam;
             On(hud.ObjectiveNote);
             foreach (var (line, done) in new[] { ("Найдите выход", true), ("<b>Найдите заложника</b>", false), ("Наберите топливо на поездку", false) })
             {
@@ -244,30 +244,32 @@ namespace Stealth.EditorTools
                 hud.ErrandRow.Label.text = "Исследовать район 0/1";
             }
             On(hud.TeamList);
-            foreach (var (nick, slot, hp, state) in new[] { ("Саша", 1, 2, ""), ("Лёша", 2, 1, ""), ("Петя", 3, 0, "лежит") })
+            foreach (var (nick, slot, legs, state) in new[] { ("Саша", 1, true, ""), ("Лёша", 2, false, ""), ("Петя", 3, false, "лежит") })
             {
                 var row = Add(hud.TeamRowPrefab, hud.TeamList);
                 row.Name.text = nick;
-                row.Name.color = UiPalette.InkOf(Stealth.Player.PlayerLooks.TeamColor(slot));
+                row.Name.color = UiPalette.EtchOf(Stealth.Player.PlayerLooks.TeamColor(slot));
                 On(row.State, state.Length > 0);
                 row.State.text = state;
-                row.State.color = UiPalette.Stamp;
-                for (int i = 0; i < row.Hearts.Length; i++)
-                {
-                    On(row.Hearts[i], state.Length == 0 && i < 2);
-                    row.Hearts[i].sprite = i < hp ? hud.HeartFull : hud.HeartEmpty;
-                    row.Hearts[i].color = i < hp ? UiPalette.Danger : UiPalette.PaperShade;
-                }
+                row.State.color = UiPalette.Alert;
+                On(row.Legs, legs);
+                On(row.Lungs, false);
             }
             hud.Eye.sprite = hud.EyeSprites[3];
-            hud.Eye.color = Color.Lerp(UiPalette.PaperShade, UiPalette.MarkYellow, 0.45f);
+            hud.Eye.color = Color.Lerp(UiPalette.EtchFaint, UiPalette.Amber, 0.45f);
             hud.Speaker.sprite = hud.SpeakerSprites[2];
-            hud.Speaker.color = UiPalette.MarkOrange;
-            for (int i = 0; i < hud.Hearts.Length; i++)
+            hud.Speaker.color = UiPalette.Glow;
+            for (int i = 0; i < hud.EyeCells.Length; i++) hud.EyeCells[i].color = i < 3 ? UiPalette.Amber : UiPalette.Seam;
+            for (int i = 0; i < hud.NoiseCells.Length; i++) hud.NoiseCells[i].color = i < 5 ? UiPalette.Glow : UiPalette.Seam;
+            On(hud.HackGauge);
+            for (int i = 0; i < hud.HackCells.Length; i++) { On(hud.HackCells[i], i < 3); hud.HackCells[i].color = i < 2 ? UiPalette.Glow : UiPalette.Seam; }
+            var conditions = new[] { Stealth.Player.Condition.Legs, Stealth.Player.Condition.Coffee, Stealth.Player.Condition.Dizzy };
+            for (int i = 0; i < hud.StatusIcons.Length; i++)
             {
-                On(hud.Hearts[i], i < 2);
-                hud.Hearts[i].sprite = i < 1 ? hud.HeartFull : hud.HeartEmpty;
-                hud.Hearts[i].color = i < 1 ? UiPalette.Danger : UiPalette.PaperShade;
+                On(hud.StatusIcons[i], i < conditions.Length);
+                if (i >= conditions.Length) continue;
+                hud.StatusIcons[i].sprite = hud.StatusSprites[(int)conditions[i]];
+                hud.StatusIcons[i].color = Stealth.Player.StatusRules.Lasting(conditions[i]) ? UiPalette.Alert : UiPalette.Amber;
             }
             for (int i = 0; i < hud.HackSlots.Length; i++)
             {
@@ -344,7 +346,10 @@ namespace Stealth.EditorTools
             Item(ui.ItemLayer, new Vector2Int(0, 0), new Vector2Int(2, 1), ItemCatalog.UiColor(ItemCatalog.Flashlight, 2), ItemCatalog.Flashlight);
             Item(ui.ItemLayer, new Vector2Int(3, 0), new Vector2Int(1, 2), ItemCatalog.UiColor(ItemCatalog.Battery, 0), ItemCatalog.Battery);
             Item(ui.ItemLayer, new Vector2Int(5, 1), new Vector2Int(2, 2), ItemCatalog.UiColor(ItemCatalog.Medkit, 0), ItemCatalog.Medkit);
-            if (hand) Item(ui.HandItems, new Vector2Int(0, 0), new Vector2Int(1, 2), ItemCatalog.UiColor(ItemCatalog.Coffee, 0), ItemCatalog.Coffee);
+            if (!hand) return;
+            foreach (var slot in ui.Slots)
+                if (slot.X == Stealth.Player.Backpack.HandX) Item(slot.Items, new Vector2Int(0, 0), new Vector2Int(1, 2), ItemCatalog.UiColor(ItemCatalog.Coffee, 0), ItemCatalog.Coffee);
+                else if (slot.X == Stealth.Player.Backpack.QuickX0) Item(slot.Items, new Vector2Int(0, 0), new Vector2Int(1, 1), ItemCatalog.UiColor(ItemCatalog.Bandage, 0), ItemCatalog.Bandage);
         }
 
         static List<GameObject> HudTerminal()
@@ -575,7 +580,8 @@ namespace Stealth.EditorTools
             ui.ValueLabel.text = "34 очк.";
             On(ui.BenchPanel);
             On(ui.BeltPanel);
-            ui.HandLabel.text = "в руке";
+            if (ui.BodyPanel != null) ui.BodyPanel.alpha = 1f;
+            On(ui.LegsMark);
             Items(ui, true);
             On(ui.Tooltip);
             ui.Tooltip.text = "Отвёртка · 5 очк.";

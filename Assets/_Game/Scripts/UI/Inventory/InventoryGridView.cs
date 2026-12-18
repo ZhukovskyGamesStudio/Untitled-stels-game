@@ -39,22 +39,11 @@ namespace Stealth.UI
 
             m_Ui.m_Items.Begin();
             m_Ui.m_Icons.Begin();
-            m_Ui.m_HandBlocks?.Begin();
-            m_Ui.m_HandIcons?.Begin();
             for (int i = 0; i < inv.Items.Count; i++)
             {
                 if (m_Ui.Source == InventoryUI.DragSource.Inventory && i == m_Ui.DragIndex) continue;
                 var e = inv.Items[i];
-                if (Backpack.Worn(e)) continue; // the bag itself: its belt's grid shows it
-                if (Backpack.InHand(e))
-                {
-                    // the hand: the item upright in the slot, centred
-                    if (m_Ui.m_HandBlocks == null) continue;
-                    var size = ItemCatalog.Size(ItemCatalog.Shapes[e.Shape].Cells);
-                    m_Ui.HandItems.anchoredPosition = new Vector2(-size.x * InventoryUI.Cell / 2f, size.y * InventoryUI.Cell / 2f);
-                    AddShape(m_Ui.m_HandBlocks, m_Ui.m_HandIcons, Vector2Int.zero, e.Shape, e.Color, 0, 1f);
-                    continue;
-                }
+                if (InventorySlotsView.InSlot(e)) continue; // the hand, the quick slots, the body's slots: drawn in their slots
                 AddShape(m_Ui.m_Items, m_Ui.m_Icons, new Vector2Int(InventoryUI.UiColumn(e.X), e.Y), e.Shape, e.Color, e.Rot, 1f);
             }
             m_Ui.m_Items.End();
@@ -65,19 +54,9 @@ namespace Stealth.UI
                 if (belt) foreach (var c in m_Ui.BeltCells) Ui.Alpha(c, m_Ui.Source != InventoryUI.DragSource.None ? 0.16f : 0.06f);
             }
             m_Ui.m_Icons.End();
-            m_Ui.m_HandBlocks?.End();
-            m_Ui.m_HandIcons?.End();
-            if (m_Ui.HandSlot != null)
-            {
-                Ui.Alpha(m_Ui.HandBackground, Mathf.Lerp(0.55f, 0.85f, m_Ui.m_Expand));
-                // something dragged over it: green if it can be held, red if not
-                var back = m_Ui.HandBackground.color;
-                bool overHand = m_Ui.Source != InventoryUI.DragSource.None && m_Ui.MouseTarget(me, out _) == InventoryUI.Target.Hand;
-                if (m_Ui.m_HandColor.a <= 0f) m_Ui.m_HandColor = new Color(back.r, back.g, back.b, 1f);
-                var tint = !overHand ? m_Ui.m_HandColor : m_Ui.Drops.HandTakes(inv) ? UiPalette.Good : UiPalette.Stamp;
-                m_Ui.HandBackground.color = new Color(tint.r, tint.g, tint.b, back.a);
-                SetIfChanged(m_Ui.HandLabel, Loc.T("inventory.hand")); // (its key is a hint of the stack, while there is something to use)
-            }
+            m_Ui.SlotsView.Draw(me, inv);
+            m_Ui.SlotsView.UpdateKeys();
+            DrawBody(me);
 
             bool board = InventoryUI.Board != null && InventoryUI.Board.Visible && m_Ui.m_StashItems != null;
             if (board) DrawStashItems();
@@ -169,6 +148,15 @@ namespace Stealth.UI
             rt.anchoredPosition = pos;
         }
 
+        /// <summary>The body panel: shown while the inventory is open, its marks where the body is hurt.</summary>
+        void DrawBody(PlayerController me)
+        {
+            if (m_Ui.BodyPanel == null) return;
+            m_Ui.BodyPanel.alpha = Mathf.InverseLerp(0.5f, 1f, m_Ui.m_Expand);
+            if (m_Ui.LegsMark != null) Ui.Show(m_Ui.LegsMark, TraumaRules.Has(me.Traumas, Trauma.Legs));
+            if (m_Ui.LungsMark != null) Ui.Show(m_Ui.LungsMark, TraumaRules.Has(me.Traumas, Trauma.Lungs));
+        }
+
         internal void DrawStashItems()
         {
             var stash = InventoryUI.Stash;
@@ -249,8 +237,8 @@ namespace Stealth.UI
             m_Ui.m_Icons.Begin(); m_Ui.m_Icons.End();
             m_Ui.m_GhostBlocks.Begin(); m_Ui.m_GhostBlocks.End();
             m_Ui.m_GhostIcons.Begin(); m_Ui.m_GhostIcons.End();
-            m_Ui.m_HandBlocks?.Begin(); m_Ui.m_HandBlocks?.End();
-            m_Ui.m_HandIcons?.Begin(); m_Ui.m_HandIcons?.End();
+            m_Ui.SlotsView.Hide();
+            if (m_Ui.BodyPanel != null) m_Ui.BodyPanel.alpha = 0f;
             m_Ui.m_Highlights.Begin(); m_Ui.m_Highlights.End();
             m_Ui.BenchView.HideBench();
             m_Ui.ShelfView.HideShelf();

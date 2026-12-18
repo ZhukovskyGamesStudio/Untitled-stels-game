@@ -167,8 +167,10 @@ namespace Stealth.Dev
             {
                 foreach (var (what, was) in m_BenchOff) if (what != null) what.enabled = was;
                 m_BenchOff.Clear();
+                DevFlags.NoEquipmentLights = false;
                 return;
             }
+            DevFlags.NoEquipmentLights = true; // (they switch themselves back on)
             foreach (var x in Object.FindObjectsByType<RoomLight>()) { m_BenchOff.Add((x, x.enabled)); x.enabled = false; }
             foreach (var x in Object.FindObjectsByType<Light>()) { m_BenchOff.Add((x, x.enabled)); x.enabled = false; }
         }

@@ -182,8 +182,10 @@ namespace Stealth.Tests
                 else Assert.AreEqual(0f, style.Grade.Bounce, $"{style.name}: a drawn style has its own shading");
                 Assert.Greater(style.Grade.BounceReach, 1f);
                 // the steady half of it: a room's own lamps fill its shadows (RoomFill)
-                if (style.name == "S16_Derelict") Assert.That(style.Grade.RoomFill, Is.InRange(0.3f, 3f), "the default style fills a lit room's shadows");
-                else Assert.AreEqual(0f, style.Grade.RoomFill, $"{style.name}: a drawn style has its own shading");
+                // (the even fill, or — since 2026-12-08 — the bounce solved per room in its place: RoomRadiosity)
+                if (style.name == "S16_Derelict") Assert.That(style.Grade.RoomFill + style.Grade.RoomGI, Is.InRange(0.3f, 3f), "the default style fills a lit room's shadows");
+                else Assert.AreEqual(0f, style.Grade.RoomFill + style.Grade.RoomGI, $"{style.name}: a drawn style has its own shading");
+                if (style.Grade.RoomGI > 0f) Assert.AreEqual(0f, style.Grade.RoomFill, $"{style.name}: the solved bounce takes the even fill's place; both would light a room twice");
             }
             // (a dark room stays black with it: Stealth → Surface Room Pictures with DARK=1 prints the brightest pixel — 0)
         }

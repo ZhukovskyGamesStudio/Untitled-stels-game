@@ -56,6 +56,20 @@ MonoBehaviour:
     FlickerChance: 0.25
     DarkRoomsDim: 1
     DimShare: 0.3
+    Ceiling:
+      Enabled: 1
+      WorkPitch: 2.4
+      Pitch: 3
+      Intensity: 1
+      Range: 7.5
+      KeyReach: 6.5
+      LeftOnChance: 0.15
+      WorkshopOnChance: 0.35
+      CoreOnChance: 0.6
+      BrokenShare: 0.14
+      PowerOutChance: 0.1
+      CircuitOutChance: 0.12
+      PatchyChance: 0.35
     OpenPassageChance: 0.3
     ExtraDoorChance: 0.2
     VentChance: 0.45

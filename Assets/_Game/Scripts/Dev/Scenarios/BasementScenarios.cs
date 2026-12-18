@@ -201,7 +201,7 @@ namespace Stealth.Dev
         IEnumerator Settle()
         {
             yield return new WaitForSeconds(1.2f);
-            Log($"basement:   me at {Me.transform.position}: downed {Me.Downed} by {Me.DownedBy}, hp {Me.Hp}, invulnerable {Me.Invulnerable}, inside {ActiveLevel.Layout.IsInside(Me.transform.position + Vector3.up)}");
+            Log($"basement:   me at {Me.transform.position}: downed {Me.Downed} by {Me.DownedBy}, traumas {Me.Traumas}, invulnerable {Me.Invulnerable}, inside {ActiveLevel.Layout.IsInside(Me.transform.position + Vector3.up)}");
         }
 
         /// <summary>A room's middle on its floor.</summary>

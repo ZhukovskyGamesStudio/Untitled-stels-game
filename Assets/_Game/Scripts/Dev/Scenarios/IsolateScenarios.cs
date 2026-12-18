@@ -230,7 +230,7 @@ namespace Stealth.Dev
                 foreach (var m in r.sharedMaterials)
                 {
                     if (m == null || m.shader == null) continue;
-                    if (m.shader.name.StartsWith("Stealth/Surface") || m.shader.name.StartsWith("Universal Render Pipeline/Lit")) continue;
+                    if (m.shader.name.StartsWith("Stealth/Surface") || Stealth.Level.MaterialGloss.Plain(m.shader)) continue;
                     odd++;
                     byShader[m.shader.name] = byShader.TryGetValue(m.shader.name, out int c) ? c + 1 : 1;
                 }

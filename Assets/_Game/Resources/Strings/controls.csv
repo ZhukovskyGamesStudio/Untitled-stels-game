@@ -12,7 +12,7 @@ action.back,Назад,Back
 action.left,Влево,Left
 action.right,Вправо,Right
 action.sprint,Бег,Sprint
-action.jump,"Прыжок, встать","Jump, get up"
+action.jump,Прыжок,Jump
 action.crouchhold,Присесть (держать),Crouch (hold)
 action.crouchtoggle,Присесть (переключить),Crouch (toggle)
 action.interact,Использовать,Use
@@ -30,6 +30,9 @@ action.horn,Гудок,Horn
 action.botcall,Позвать {=name.raccoon.gen},Call {=name.raccoon}
 action.callhelp,Позвать на помощь (выбыв),Call for help (knocked out)
 action.botexit,Отправить {=name.raccoon.gen} к машине,Send {=name.raccoon} back to the car
+action.quick1,Быстрый слот 1,Quick slot 1
+action.quick2,Быстрый слот 2,Quick slot 2
+action.quick3,Быстрый слот 3,Quick slot 3
 # Fixed controls
 controls.look,Осмотреться,Look around
 controls.drag,Тащить предмет в руках,Drag an item

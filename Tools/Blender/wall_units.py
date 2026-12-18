@@ -51,7 +51,7 @@ def export(filename, parts):
 def model_wall_cabinet():
     """Kitchen wall unit 1.2 x 0.35, hung at 1.445..2.15 with its back on the wall — the upper half of the pilot
     kitchen counter, so the two read as one kitchen. An 18 mm laminate carcass open to the front (no shelf: what is
-    stored stands on its floor, Items.StorageMath.LootPose), two full-overlay slab doors with a 6 mm dark gap between
+    stored stands on its floor, Items.StorageMath.LootPose), two full-overlay slab doors with an 8 mm dark gap between
     them that open from the middle (BodyDoor0/1), the counter's flat steel bar pull on each — at the meeting edge and
     low, where a hand reaches up to it. Seen from below (the player's eye is level with its bottom): the carcass's bottom
     board 1 cm under the doors and an aluminium light rail along its front edge. Inside: the concealed hinges — cups in
@@ -68,9 +68,11 @@ def model_wall_cabinet():
     parts = {"Body": body}
     fittings = [s.rbox((1.12, 0.026, 0.01), (0, front + 0.035, zb - 0.003), r=0.003, seg=1)]   # the light rail (2 mm into the bottom)
     for i, x in enumerate((-0.3, 0.3)):
-        parts[f"BodyDoor{i}"] = [k.door_panel(0.594, door_face, door_back, d0, d1, r=0.004, crown=0.0, cuts=1, x=x)]
+        # (an 8 mm gap and 7 mm round edges, 2026-12-14: at 6 mm and 4 mm the pair read as one blank slab from across the
+        # room — the critic; the rounded edges catching the light are what tell a door from the carcass)
+        parts[f"BodyDoor{i}"] = [k.door_panel(0.592, door_face, door_back, d0, d1, r=0.007, crown=0.0, cuts=1, x=x)]
         hx = x + (0.25 if i == 0 else -0.25)                    # at the meeting edge
-        ride = k.bar_handle(hx, door_face, 1.48, 1.66, width=0.02, thick=0.012, stand=0.016)
+        ride = k.bar_handle(hx, door_face, 1.48, 1.72, width=0.024, thick=0.013, stand=0.018)   # (a 24 cm bar: 18 cm vanished at 3 m)
         out = -1 if i == 0 else 1                                # the hinge side: the door's outer edge
         cx = x + out * 0.25
         ride += [s.rcyl(0.018, 0.006, (cx, door_back + 0.002, z), axis="Y", seg=12, r=0.0015, bevel_seg=1) for z in (1.53, 2.07)]

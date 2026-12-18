@@ -79,7 +79,7 @@ MonoBehaviour:
   m_SoftShadowQuality: 3
   m_SoftShadowKernelRadiusPercent: 0
   m_MainLightShadowsPCSS: 0
-  m_AdditionalLightShadowsPCSS: 0
+  m_AdditionalLightShadowsPCSS: 1
   m_AdditionalLightsCookieResolution: 2048
   m_AdditionalLightsCookieFormat: 3
   m_UseSRPBatcher: 1
@@ -134,7 +134,7 @@ MonoBehaviour:
   m_PrefilterSoftShadowsQualityMedium: 1
   m_PrefilterSoftShadowsQualityHigh: 1
   m_PrefilterSoftShadows: 0
-  m_PrefilterShadowsPCSS: 1
+  m_PrefilterShadowsPCSS: 0
   m_PrefilterScreenCoord: 1
   m_PrefilterScreenSpaceIrradiance: 1
   m_PrefilterNativeRenderPass: 1

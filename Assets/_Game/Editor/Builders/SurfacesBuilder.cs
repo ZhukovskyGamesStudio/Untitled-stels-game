@@ -22,7 +22,7 @@ namespace Stealth.EditorTools
         static readonly Dictionary<string, SurfaceLook> Surfaces = new()
         {
             // (factory paint is even: its clouds at 0.035 mottled a server rack and a steel cabinet like plaster)
-            ["powdercoat"] = new(0.6f) { Relief = 0.45f, Clouds = 0.018f, Under = 0.66f, UnderMetal = 0.4f, UnderSmooth = 0.5f, Smudges = 0.5f, Scratches = 0.45f, Edges = 0.45f },
+            ["powdercoat"] = new(0.6f) { Relief = 0.45f, Clouds = 0.018f, Under = 0.66f, UnderMetal = 1f, UnderSmooth = 0.5f, Smudges = 0.5f, Scratches = 0.45f, Edges = 0.45f },
             // enamel and lacquer (appliances, vending machines, car paint, arcade cabinets): one even gloss — fingerprints dull
             // it in a few places, a chip at an edge shows a dark primer (not steel: under car paint, a cabinet's lacquer or a
             // plastic there is none); heavy prints and a pale rubbed edge read as chalk, not enamel
@@ -30,13 +30,14 @@ namespace Stealth.EditorTools
             ["plastic"] = new(0.9f) { Relief = 0.6f, Clouds = 0.03f, Lighter = 1.25f, UnderSmooth = 0.6f, Smudges = 0.5f, Scratches = 0.4f, Edges = 0.35f },
             ["plastic_rough"] = new(0.9f) { Relief = 0.6f, Clouds = 0.05f, Lighter = 1.2f, UnderSmooth = 0.55f, Smudges = 0.6f, Scratches = 0.6f, Edges = 0.5f },
             ["laminate"] = new(0.8f) { Relief = 0.35f, Clouds = 0.025f, Lighter = 0.62f, UnderSmooth = 0.2f, Smudges = 0.55f, Scratches = 0.5f, Edges = 0.4f },
-            ["fabric"] = new(0.35f) { Relief = 1.6f, Clouds = 0.06f, Lighter = 1.25f, UnderSmooth = 0.08f, Edges = 0.3f, Stains = 0.25f },
-            ["wool"] = new(0.4f) { Relief = 1.6f, Clouds = 0.05f, Lighter = 1.2f, UnderSmooth = 0.06f, Edges = 0.25f, Stains = 0.2f },
-            ["cloth"] = new(0.22f) { Relief = 0.7f, Clouds = 0.05f, Lighter = 1.15f, UnderSmooth = 0.1f, Edges = 0.15f, Stains = 0.15f },
-            ["felt"] = new(0.5f) { Relief = 0.5f, Clouds = 0.06f, Lighter = 1.2f, UnderSmooth = 0.08f, Edges = 0.3f, Stains = 0.2f },
+            ["fabric"] = new(0.35f) { Fuzz = 0.6f, Relief = 1.6f, Clouds = 0.06f, Lighter = 1.25f, UnderSmooth = 0.08f, Edges = 0.3f, Stains = 0.25f },
+            ["wool"] = new(0.4f) { Fuzz = 0.6f, Relief = 1.6f, Clouds = 0.05f, Lighter = 1.2f, UnderSmooth = 0.06f, Edges = 0.25f, Stains = 0.2f },
+            ["cloth"] = new(0.22f) { Fuzz = 0.35f, Relief = 0.7f, Clouds = 0.05f, Lighter = 1.15f, UnderSmooth = 0.1f, Edges = 0.15f, Stains = 0.15f },
+            ["felt"] = new(0.5f) { Fuzz = 0.5f, Relief = 0.5f, Clouds = 0.06f, Lighter = 1.2f, UnderSmooth = 0.08f, Edges = 0.3f, Stains = 0.2f },
             ["leather"] = new(0.45f) { Relief = 1.8f, Clouds = 0.06f, Lighter = 1.28f, UnderSmooth = 0.55f, Smudges = 0.45f, Scratches = 0.25f, Edges = 0.5f },
             ["rubber"] = new(0.25f) { Relief = 0.8f, Clouds = 0.05f, Lighter = 1.2f, UnderSmooth = 0.3f, Smudges = 0.2f, Scratches = 0.25f, Edges = 0.2f, Stains = 0.25f },
-            ["steel"] = new(0.6f) { Relief = 0.8f, Clouds = 0.03f, Lighter = 1.2f, UnderMetal = 0.8f, UnderSmooth = 0.7f, Smudges = 0.6f, Scratches = 0.5f, Edges = 0.3f },
+            ["anodised"] = new(0.6f) { Relief = 0f, Clouds = 0.02f, Lighter = 1.2f, UnderMetal = 1f, UnderSmooth = 0.7f, Smudges = 0.4f, Scratches = 0.3f, Edges = 0.2f },   // (an extrusion: dead straight — no slow waves, the critic — and less handled than sheet steel)
+            ["steel"] = new(0.6f) { Relief = 0.8f, Clouds = 0.03f, Lighter = 1.2f, UnderMetal = 1f, UnderSmooth = 0.7f, Smudges = 0.6f, Scratches = 0.5f, Edges = 0.3f },
             ["ceramic"] = new(0.9f) { Relief = 0.5f, Clouds = 0.01f, Lighter = 1f, UnderSmooth = 0.8f, Smudges = 0.35f, Scratches = 0.1f, Edges = 0.05f, Runs = 0.25f },
             ["cardboard"] = new(0.6f) { Relief = 1.4f, Clouds = 0.05f, Lighter = 1.2f, UnderSmooth = 0.15f, Edges = 0.5f, Stains = 0.3f, Scratches = 0.2f },
             ["paper"] = new(0.8f) { Relief = 0.8f, Clouds = 0.03f, Lighter = 1f, UnderSmooth = 0.2f, Edges = 0.15f, Stains = 0.1f },
@@ -46,7 +47,7 @@ namespace Stealth.EditorTools
             ["leaf"] = new(0.25f) { Relief = 0.0f, Clouds = 0.05f, Lighter = 1.1f, UnderSmooth = 0.4f, Edges = 0f },
             // (the slow waves and clouds are what is left of a wall from across a room — the stipple melts away there: at 0.8 and
             // 0.03 an office wall read blotchy at a distance; its grain close up is the texture's, not these)
-            ["wallpaint"] = new(2.5f) { Lighter = 1.1f, UnderSmooth = 0.2f, Smudges = 0.22f, Scratches = 0.25f, Stains = 0.02f, Edges = 0f, Relief = 0.3f, Clouds = 0.012f },
+            ["wallpaint"] = new(2.5f) { Lighter = 0.8f, UnderSmooth = 0.2f, Smudges = 0.35f, Scratches = 0.4f, Stains = 0.02f, Edges = 0f, Relief = 0.3f, Clouds = 0.012f },
             ["stone"] = new(0.3f) { Relief = 0.6f, Clouds = 0.06f, Lighter = 1.2f, UnderSmooth = 0.3f, Edges = 0.4f, Stains = 0.3f, Runs = 0.3f, Smudges = 0.1f },
             // the rooms' finishes (Tools/Art/generate_finishes.py: the tile is the texture's real size — a room look gives it
             // again as its WallTile / Tile, which is what the decor uses)
@@ -56,17 +57,29 @@ namespace Stealth.EditorTools
             ["tile_floor"] = new(1.2f) { Relief = 0.1f, Clouds = 0.006f, Lighter = 1f, UnderSmooth = 0.4f, Smudges = 0.1f, Scratches = 0.25f, Edges = 0f, Stains = 0.1f },
             ["terrazzo"] = new(2f) { Relief = 0.1f, Clouds = 0.006f, Lighter = 1f, UnderSmooth = 0.6f, Smudges = 0.1f, Scratches = 0.3f, Edges = 0f, Stains = 0.08f },
             ["vinyl"] = new(1.5f) { Relief = 0.12f, Clouds = 0.008f, Lighter = 1f, UnderSmooth = 0.4f, Smudges = 0.1f, Scratches = 0.35f, Edges = 0f, Stains = 0.1f },
-            ["carpet_tile"] = new(2f) { Relief = 0.15f, Clouds = 0.015f, Lighter = 1f, UnderSmooth = 0.04f, Smudges = 0f, Scratches = 0f, Edges = 0f, Stains = 0.2f },
+            ["carpet_tile"] = new(2f) { Fuzz = 0.4f, Relief = 0.15f, Clouds = 0.015f, Lighter = 1f, UnderSmooth = 0.04f, Smudges = 0f, Scratches = 0f, Edges = 0f, Stains = 0.2f },
             ["acoustic"] = new(1.2f) { Relief = 0.1f, Clouds = 0.01f, Lighter = 1f, UnderSmooth = 0.08f, Edges = 0f },
+            ["metal_ceiling"] = new(1.2f) { Relief = 0.05f, Clouds = 0.004f, Lighter = 1f, UnderSmooth = 0.47f, Edges = 0f },
             ["wallpaper_stripe"] = new(0.53f) { Relief = 0.4f, Clouds = 0.015f, Lighter = 1.1f, UnderSmooth = 0.2f, Smudges = 0.2f, Scratches = 0.2f, Edges = 0f },
             ["wallpaper_diamond"] = new(0.53f) { Relief = 0.4f, Clouds = 0.015f, Lighter = 1.1f, UnderSmooth = 0.2f, Smudges = 0.2f, Scratches = 0.2f, Edges = 0f },
             ["wallpaper_floral"] = new(0.53f) { Relief = 0.4f, Clouds = 0.015f, Lighter = 1.1f, UnderSmooth = 0.2f, Smudges = 0.2f, Scratches = 0.2f, Edges = 0f },
             ["block_painted"] = new(1.2f) { Relief = 0.4f, Clouds = 0.02f, Lighter = 1.1f, UnderSmooth = 0.25f, Smudges = 0.25f, Scratches = 0.3f, Edges = 0f },
             ["plaster_ceiling"] = new(2.5f) { Relief = 0.3f, Clouds = 0.012f, Lighter = 1f, UnderSmooth = 0.12f, Edges = 0f },
+            // the old kit's finishes made of what they are (2026-12-13; generate_finishes.py, each at the size its room looks give it)
+            ["tile_small"] = new(1.2f) { Relief = 0.15f, Clouds = 0.006f, Lighter = 1f, UnderSmooth = 0.8f, Smudges = 0.2f, Scratches = 0.05f, Edges = 0f, Runs = 0.1f },
+            ["tile_checker"] = new(1.2f) { Relief = 0.1f, Clouds = 0.008f, Lighter = 1f, UnderSmooth = 0.4f, Smudges = 0.1f, Scratches = 0.3f, Edges = 0f, Stains = 0.1f },
+            ["wallpaper_damask"] = new(1.2f) { Relief = 0.4f, Clouds = 0.015f, Lighter = 1.1f, UnderSmooth = 0.2f, Smudges = 0.2f, Scratches = 0.2f, Edges = 0f },
+            ["wall_panel"] = new(2f) { Relief = 0.2f, Clouds = 0.008f, Lighter = 1f, UnderSmooth = 0.5f, Smudges = 0.3f, Scratches = 0.25f, Edges = 0f },
+            ["padding"] = new(1.2f) { Relief = 0.3f, Clouds = 0.02f, Lighter = 1.15f, UnderSmooth = 0.4f, Smudges = 0.3f, Scratches = 0.2f, Edges = 0f, Stains = 0.15f },
+            ["epoxy"] = new(2f) { Relief = 0.1f, Clouds = 0.008f, Lighter = 1f, UnderSmooth = 0.4f, Smudges = 0.1f, Scratches = 0.35f, Edges = 0f, Stains = 0.15f },
+            ["corrugated"] = new(1f) { Relief = 0.1f, Clouds = 0.01f, Lighter = 1f, UnderMetal = 1f, UnderSmooth = 0.45f, Edges = 0f },
+            ["diamond_plate"] = new(1f) { Relief = 0.1f, Clouds = 0.01f, Lighter = 1.1f, UnderMetal = 1f, UnderSmooth = 0.6f, Smudges = 0.1f, Scratches = 0.35f, Edges = 0f, Stains = 0.1f },
+            ["grating"] = new(1f) { Relief = 0f, Clouds = 0.005f, Lighter = 1f, UnderMetal = 1f, UnderSmooth = 0.45f, Scratches = 0f, /* (scratches would float as pale hairlines over its dark gaps) */ Edges = 0f, Stains = 0.1f },
+            ["rubber_floor"] = new(1f) { Relief = 0.1f, Clouds = 0.02f, Lighter = 1.2f, UnderSmooth = 0.25f, Smudges = 0.1f, Scratches = 0.3f, Edges = 0f, Stains = 0.2f },
             // the scanned finishes (Art/External/Textures): their wear as of the surface they are
             ["scan_floor"] = new(2f) { Under = 0.38f, Relief = 0.12f, Clouds = 0.01f, Lighter = 1f, UnderSmooth = 0.3f, Smudges = 0.1f, Scratches = 0.3f, Edges = 0f, Stains = 0.08f },
             // (carpet does not scratch or take fingerprints: it stains)
-            ["scan_carpet"] = new(2f) { Under = 0.3f, Relief = 0.15f, Clouds = 0.015f, Lighter = 1f, UnderSmooth = 0.04f, Smudges = 0f, Scratches = 0f, Edges = 0f, Stains = 0.2f },
+            ["scan_carpet"] = new(2f) { Fuzz = 0.4f, Under = 0.3f, Relief = 0.15f, Clouds = 0.015f, Lighter = 1f, UnderSmooth = 0.04f, Smudges = 0f, Scratches = 0f, Edges = 0f, Stains = 0.2f },
             ["scan_wall"] = new(2.5f) { Under = 0.42f, Relief = 0.25f, Clouds = 0.012f, Lighter = 1f, UnderSmooth = 0.2f, Smudges = 0.2f, Scratches = 0.2f, Edges = 0f },
         };
 
@@ -80,11 +93,79 @@ namespace Stealth.EditorTools
             public float Under, Lighter = 1.2f, UnderMetal, UnderSmooth = 0.5f, Smudges, Scratches, Stains = 0.06f, Runs, Edges = 0.3f;
             /// <summary>Slow waves and dents (1: about two degrees), how uneven its colour and sheen are from across the room.</summary>
             public float Relief, Clouds;
+            /// <summary>Cloth: how much its fibres catch the light at the thing's rim (a wool seat 0.6, a flat-woven curtain 0.35; nothing else has it).</summary>
+            public float Fuzz;
             public SurfaceLook(float tile) => Tile = tile;
         }
 
         /// <summary>How light the plain surfaces' textures are (generate_surfaces.BASE): the tint makes up for it.</summary>
-        const float SurfaceLight = 0.86f;
+        const float SurfaceLight = Stealth.Level.PhysicalMaterials.NeutralTexture;
+
+        /// <summary>
+        /// What one particular material is, on the textures of a surface of its family: how smooth (a value, or a place
+        /// between the family's matt and glossy ends), which metal, how even. A rule names a finish where it would name a
+        /// surface ("chrome" for "steel"): a chromed tube, a brushed sink, a galvanized duct and a cast-iron foot were all
+        /// one "steel" at one smoothness — every model's metal, paint and plastic read as the same stuff (play of
+        /// 2026-12-11). Smoothness: Unity's, 1 − perceptual roughness; the metals by their usual mill finishes
+        /// (physicallybased.info, makers' gloss data), good to about ±0.05.
+        /// </summary>
+        sealed class PartFinish
+        {
+            public readonly string Surface;
+            /// <summary>The smoothness it has on the whole (0: the family's own, by <see cref="Gloss"/>).</summary>
+            public float Smooth;
+            /// <summary>Where it stands between the family's matt (0) and glossy (1) ends (under 0: the middle, as a plain surface).</summary>
+            public float Gloss = -1f;
+            /// <summary>The metal's reflectance head on (linear), whatever the part was painted as.</summary>
+            public Color? F0;
+            /// <summary>Times the family's slow waves and dents (a plated or extruded part is straighter than sheet).</summary>
+            public float Relief = 1f;
+            /// <summary>The colour the part was given darkens the metal (down to a third): black iron is the same iron.</summary>
+            public bool Darkens;
+            /// <summary>Times the house's grime (stains, runs, dust): a car's clearcoat is washed and waxed, a cabinet's paint is not.</summary>
+            public float Grime = 1f;
+            /// <summary>Times the handling marks (prints, scratches, chipped edges): a hard clearcoat takes few, and none bare the primer.</summary>
+            public float Handling = 1f;
+            public PartFinish(string surface) => Surface = surface;
+        }
+
+        static readonly Dictionary<string, PartFinish> Finishes = new()
+        {
+            // metals
+            ["chrome"] = new("steel") { Smooth = 0.93f, F0 = Stealth.Level.PhysicalMaterials.Chromium, Relief = 0.2f },             // plated tube, taps, handles, castor forks
+            ["steel_polished"] = new("steel") { Smooth = 0.85f, F0 = Stealth.Level.PhysicalMaterials.Stainless, Relief = 0.3f },    // mirror-finished stainless: instruments, kettles, rails
+            ["steel_matt"] = new("anodised") { Smooth = 0.45f, F0 = Stealth.Level.PhysicalMaterials.Stainless },                    // satin-brushed stainless: worktops, sinks, coolers (on bare steel's textures until 2026-12-16: its lumps and gloss clouds mottled a morgue cooler's flat doors)
+            ["aluminium"] = new("anodised") { Smooth = 0.55f, F0 = Stealth.Level.PhysicalMaterials.Aluminium },                       // anodised extrusion: frames, rails, laptop shells (on the steel's textures until 2026-12-14: its dents bent the reflection on a thin frame into crumpled foil)
+            ["aluminium_cast"] = new("steel") { Smooth = 0.4f, F0 = Stealth.Level.PhysicalMaterials.Aluminium * 0.9f, Relief = 0.5f }, // cast or blasted: chair bases, housings
+            // (a duct in bare steel's waves and sheen mirrored its room in pale and dark blotches along its whole run — play of 2026-12-11)
+            ["galvanized"] = new("steel") { Smooth = 0.42f, F0 = new Color(0.66f, 0.68f, 0.70f), Relief = 0.25f },                  // zinc-coated sheet: ducts, trays, buckets
+            ["iron"] = new("steel") { Darkens = true, Smooth = 0.38f, F0 = Stealth.Level.PhysicalMaterials.Iron * 0.8f },                           // raw, blackened or cast: weights, vices, hooks
+            ["brass"] = new("steel") { Smooth = 0.8f, F0 = Stealth.Level.PhysicalMaterials.Brass, Relief = 0.3f },
+            ["copper"] = new("steel") { Smooth = 0.72f, F0 = Stealth.Level.PhysicalMaterials.Copper, Relief = 0.3f },
+            ["gold"] = new("steel") { Smooth = 0.9f, F0 = Stealth.Level.PhysicalMaterials.Gold, Relief = 0.2f },
+            // paints on metal
+            ["powdercoat_matt"] = new("powdercoat") { Gloss = 0f },        // textured matt: racks, machine frames, lockers
+            ["powdercoat_gloss"] = new("powdercoat") { Gloss = 1f },       // semi-gloss: appliances, medical carts
+            // (a car's body: basecoat under a hard clearcoat, washed and waxed; on the enamel's wear it had blotches, runs, a
+            // matt dusty roof and dark chipped edges all over — "the wear on the metal cars looks strange", play of 2026-12-15)
+            ["carpaint"] = new("gloss") { Smooth = 0.9f, Relief = 0.5f, Grime = 0.15f, Handling = 0.35f },
+            // plastics
+            ["plastic_gloss"] = new("plastic") { Smooth = 0.85f, Relief = 0.25f },  // polished ABS, polycarbonate, acrylic: bezels, covers, lenses
+            ["plastic_satin"] = new("plastic") { Smooth = 0.62f, Relief = 0.5f },   // moulded housings with a light texture: devices, bed panels
+            ["leatherette"] = new("leather") { Smooth = 0.55f, Relief = 0.6f },    // wipeable PVC upholstery: exam tables, mattresses, waiting seats
+            // boards and wood
+            ["laminate_matt"] = new("laminate") { Gloss = 0f }, ["laminate_gloss"] = new("laminate") { Gloss = 1f },
+            ["wood_matt"] = new("wood") { Smooth = 0.4f }, ["wood_gloss"] = new("wood") { Gloss = 1f },   // oiled or bare; piano-lacquered
+            ["oak_matt"] = new("oak") { Smooth = 0.4f }, ["oak_gloss"] = new("oak") { Gloss = 1f },
+            // glazes
+            ["ceramic_matt"] = new("ceramic") { Smooth = 0.5f },           // unglazed or satin stoneware
+        };
+
+        /// <summary>The surface whose textures and wear a rule's name stands on (a finish's family, or the surface itself).</summary>
+        static string FamilyOf(string surface) => surface != null && Finishes.TryGetValue(surface, out var f) ? f.Surface : surface;
+
+        /// <summary>The surfaces that are bare metal (the rest are paint, plastic, wood… over whatever is under them).</summary>
+        static readonly HashSet<string> Metals = new() { "steel", "anodised" };
 
         /// <summary>
         /// The surface of every material of the furniture and the fittings, and another colour where the plain one was
@@ -95,18 +176,18 @@ namespace Stealth.EditorTools
         {
             ["PropBody"] = ("powdercoat", null), ["PropAccent"] = ("plastic", null), ["Metal"] = ("steel", null), ["Rack"] = ("powdercoat", null),
             ["Wood"] = ("oak", "9A744C"), ["Rubber"] = ("rubber", null), ["Fabric"] = ("wool", "4A5566"), ["Folders"] = ("plastic", "3E5672"),
-            ["Vending"] = ("gloss", "9C1F1C"), ["Cardboard"] = ("cardboard", "A5825A"), ["BeanBag"] = ("leather", "8A4A2A"), ["Felt"] = ("felt", null),
+            ["Vending"] = ("gloss", "9C1F1C"), ["Cardboard"] = ("cardboard", "A5825A"), ["BeanBag"] = ("fabric", "8A4A2A"), ["Felt"] = ("felt", null),
             ["Lockers"] = ("powdercoat", "5A7183"), ["Stall"] = ("laminate", null), ["ToolRed"] = ("powdercoat", null), ["ShopYellow"] = ("powdercoat", null),
             ["MedicalBlue"] = ("leather", null), ["SurgicalGreen"] = ("cloth", null), ["Curtain"] = ("cloth", null), ["PlantPot"] = ("stone", "8C6A55"),
             ["Plant"] = ("leaf", "35592F"), ["SafeMetal"] = ("powdercoat", null), ["ShopSteel"] = ("powdercoat", null), ["LiftSteel"] = ("steel", null),
             ["DoorFrameAlu"] = ("steel", null), ["ClinicDoor"] = ("laminate", null), ["ClinicFrame"] = ("powdercoat", null), ["FlatDoor"] = ("leather", null),
             ["FlatDoorTrim"] = ("steel", null), ["WoodDoor"] = ("oak", "94693F"), ["EntranceSteel"] = ("powdercoat", null), ["DoorFrame"] = ("wood", "5E4632"),
             ["DoorSeal"] = ("rubber", null), ["LampHousing"] = ("powdercoat", null), ["Blinds"] = ("fabric", null), ["Arcade"] = ("gloss", null),
-            ["PingPong"] = ("laminate", null), ["CarRed"] = ("gloss", null), ["CarBlue"] = ("gloss", null), ["CarSilver"] = ("gloss", null), ["Gold"] = ("steel", null),
+            ["PingPong"] = ("laminate", null), ["CarRed"] = ("carpaint", null), ["CarBlue"] = ("carpaint", null), ["CarSilver"] = ("carpaint", null), ["Gold"] = ("steel", null),
             ["Rope"] = ("cloth", null), ["CageWood"] = ("wood", null), ["CageBrass"] = ("steel", null), ["LiftFloor"] = ("rubber", null),
             ["ClothNavy"] = ("cloth", null), ["ClothGrey"] = ("cloth", null), ["ClothBeige"] = ("cloth", null), ["ClothBlack"] = ("cloth", null),
             // the house's services (UtilityPlan)
-            ["UtilDuct"] = ("steel", "8A8D90"), ["UtilGrille"] = ("powdercoat", null), ["UtilPipe"] = ("gloss", "A9A8A2"), ["UtilCopper"] = ("steel", null),
+            ["UtilDuct"] = ("galvanized", "8A8D90"), ["UtilGrille"] = ("powdercoat", null), ["UtilPipe"] = ("gloss", "A9A8A2"), ["UtilCopper"] = ("steel", null),
             ["UtilConduit"] = ("powdercoat", "7C7E80"), ["UtilPlate"] = ("plastic", "C9C8C2"), ["UtilDark"] = ("rubber", null), ["UtilPanel"] = ("powdercoat", "8E9290"),
             ["UtilWarning"] = ("gloss", "C9961C"),
             ["VaseGreen"] = ("ceramic", null), ["VaseCream"] = ("ceramic", null), ["VaseBlue"] = ("ceramic", null), ["Wicker"] = ("timber", null),
@@ -127,181 +208,202 @@ namespace Stealth.EditorTools
             ["Terminal/AccentBolt"] = ("gloss", "E6B91E"), ["Terminal/AccentMark"] = ("plastic", "151517"),
             ["Terminal/AccentCable"] = ("rubber", "1E1E20"), ["Terminal/TrimSteel"] = ("steel", "B6BABC"),
             // desks and tables: laminate tops and carcasses, the accents are their steel and plastic
-            ["Desk/Body"] = ("laminate", "8F8A80"), ["Desk/Accent"] = ("powdercoat", null), ["MeetingTable/Body"] = ("wood", "7A5638"), ["MeetingTable/Accent"] = ("powdercoat", null),
+            ["Desk/Body"] = ("laminate", "8F8A80"), ["Desk/Accent"] = ("powdercoat", null), ["MeetingTable/Body"] = ("wood_gloss", "7A5638"), ["MeetingTable/Accent"] = ("powdercoat", null),
             
             ["AvCredenza/Body"] = ("laminate", null), ["Credenza/Body"] = ("laminate", "DAD6CE"),
-            ["LabBench/Body"] = ("laminate", "A9ABA8"), ["StandingDesk/Accent"] = ("powdercoat", null), ["ExecutiveDesk/Body"] = ("wood", "7A5034"),
-            ["ExecutiveDesk/Trim"] = ("leather", "26302A"), ["ConferenceTable/Body"] = ("wood", "8A6444"),
-            ["RobotTable/Body"] = ("laminate", null), ["StudyCarrel/Trim"] = ("oak", "B08A5E"), ["DoctorDesk/Body"] = ("laminate", "A08A6C"), ["Terminal/Body"] = ("powdercoat", null),
+            ["LabBench/Body"] = ("laminate", "A9ABA8"), ["StandingDesk/Accent"] = ("powdercoat", null), ["ExecutiveDesk/Body"] = ("wood_gloss", "7A5034"),
+            ["ExecutiveDesk/Trim"] = ("leather", "26302A"), ["ConferenceTable/Body"] = ("wood_gloss", "8A6444"),
+            ["RobotTable/Body"] = ("laminate_matt", null), ["StudyCarrel/Trim"] = ("oak", "B08A5E"), ["DoctorDesk/Body"] = ("laminate", "A08A6C"), ["Terminal/Body"] = ("powdercoat", null),
             // seats
             ["StudioCouch/Body"] = ("leather", null),
-            ["EggChair/Body"] = ("plastic", null), ["Wheelchair/Accent"] = ("leather", null), ["ExamTable/Body"] = ("powdercoat", null), ["ExamTable/Accent"] = ("leather", null),
-            ["WeightBench/Accent"] = ("leather", "3C3D41"), ["PunchingBag/Body"] = ("leather", "2A2422"),
-            ["RowingMachine/Trim"] = ("rubber", null),
+            ["EggChair/Body"] = ("plastic_gloss", null), ["Wheelchair/Accent"] = ("leatherette", null), ["ExamTable/Body"] = ("powdercoat", null), ["ExamTable/Accent"] = ("leatherette", null),
+            ["WeightBench/Accent"] = ("leather", "3C3D41"), ["PunchingBag/Body"] = ("plastic_rough", "2B2C30"),
+            ["RowingMachine/Trim"] = ("rubber", "2E2F32"),
+            // the garage (garage.py): a floor-plate two-post lift — blue powder-coated columns and carriages, dark arms with rubber pads,
+            // the power unit with its white oil tank, a diamond-plate cover; the car's underside on the lift; jack stands and bare hubs
+            ["LiftCar/AccentLiftColumn"] = ("powdercoat", "3A5A85"), ["LiftCar/AccentLiftCap"] = ("powdercoat", "3A5A85"), ["LiftCar/AccentLiftCarriage"] = ("powdercoat", "3A5A85"), ["LiftCar/AccentLiftArm"] = ("powdercoat", "3A3D42"), ["LiftCar/AccentLiftRack"] = ("steel", "8E9398"), ["LiftCar/AccentLiftPlate"] = ("steel", "5A5D62"), ["LiftCar/AccentLiftBolt"] = ("steel", "8E9398"), ["LiftCar/AccentLiftGuard"] = ("rubber", "1E1F22"), ["LiftCar/AccentLiftPost"] = ("steel", "A9AEB3"), ["LiftCar/AccentLiftPad"] = ("rubber", "222326"), ["LiftCar/AccentLiftMotor"] = ("powdercoat", "3A3D42"), ["LiftCar/AccentLiftTank"] = ("plastic", "D8D6CC"), ["LiftCar/AccentLiftButton"] = ("plastic", "2E8B3A"), ["LiftCar/AccentLiftHose"] = ("rubber", "1E1F22"), ["LiftCar/AccentLiftCover"] = ("diamond_plate", "7A7E82"),
+            ["LiftEmpty/AccentLiftColumn"] = ("powdercoat", "3A5A85"), ["LiftEmpty/AccentLiftCap"] = ("powdercoat", "3A5A85"), ["LiftEmpty/AccentLiftCarriage"] = ("powdercoat", "3A5A85"), ["LiftEmpty/AccentLiftArm"] = ("powdercoat", "3A3D42"), ["LiftEmpty/AccentLiftRack"] = ("steel", "8E9398"), ["LiftEmpty/AccentLiftPlate"] = ("steel", "5A5D62"), ["LiftEmpty/AccentLiftBolt"] = ("steel", "8E9398"), ["LiftEmpty/AccentLiftGuard"] = ("rubber", "1E1F22"), ["LiftEmpty/AccentLiftPost"] = ("steel", "A9AEB3"), ["LiftEmpty/AccentLiftPad"] = ("rubber", "222326"), ["LiftEmpty/AccentLiftMotor"] = ("powdercoat", "3A3D42"), ["LiftEmpty/AccentLiftTank"] = ("plastic", "D8D6CC"), ["LiftEmpty/AccentLiftButton"] = ("plastic", "2E8B3A"), ["LiftEmpty/AccentLiftHose"] = ("rubber", "1E1F22"), ["LiftEmpty/AccentLiftCover"] = ("diamond_plate", "7A7E82"),
+            ["LiftCar/AccentUnderPan"] = ("plastic_rough", "3A3029"), ["LiftCar/AccentUnderAxle"] = ("powdercoat", "2B2C30"), ["LiftCar/AccentUnderDisc"] = ("steel", "A9AEB3"), ["LiftCar/AccentUnderOil"] = ("powdercoat", "2B2C30"), ["LiftCar/AccentUnderTank"] = ("plastic_rough", "1E1F22"), ["LiftCar/AccentUnderExhaust"] = ("steel", "7A5A44"),
+            ["CarOnStands/AccentStand"] = ("powdercoat", "B8322A"), ["CarOnStands/AccentStandBar"] = ("steel", "8E9398"), ["CarOnStands/AccentUnderDisc"] = ("steel", "A9AEB3"),
+            ["CarOnStands/AccentCaliper"] = ("powdercoat", "B8322A"), ["CarOnStands/AccentRim"] = ("steel", "B6BABC"),
+            // the air rower (gym.py): a dark powder-coated frame, a moulded housing and covers over a black fan, an anodised rail
+            // with a steel track, a moulded seat on pale rollers, footplates with nylon straps, an alloy handle with rubber grips
+            ["RowingMachine/Body"] = ("powdercoat", "3A3D42"), ["RowingMachine/AccentHousing"] = ("plastic_satin", "2E3034"),
+            ["RowingMachine/AccentCover"] = ("plastic_rough", "45484D"), ["RowingMachine/AccentHub"] = ("plastic", "8C9096"),
+            ["RowingMachine/AccentFan"] = ("plastic_rough", "1C1D20"), ["RowingMachine/AccentLever"] = ("plastic", "B8322A"),
+            ["RowingMachine/AccentHandle"] = ("anodised", "B6BABC"), ["RowingMachine/AccentGrip"] = ("rubber", "2E2F32"),
+            ["RowingMachine/AccentChain"] = ("steel", "8E9398"), ["RowingMachine/AccentConsole"] = ("plastic_rough", "2E3034"),
+            ["RowingMachine/AccentPlate"] = ("plastic_rough", "5A5D62"), ["RowingMachine/AccentStrap"] = ("cloth", "2F4E7A"),
+            ["RowingMachine/AccentRail"] = ("anodised", "B8BCC0"), ["RowingMachine/AccentTrack"] = ("steel", "A9AEB3"),
+            ["RowingMachine/AccentRoller"] = ("plastic", "C8CBCE"), ["RowingMachine/AccentSeat"] = ("plastic_satin", "2A2B2E"),
+            ["RowingMachine/AccentWheel"] = ("plastic", "3A3B3E"),
+            // the free-standing bag (gym.py): a black polyethylene base, rubber boot and foot ring, black vinyl ends and piping
+            ["PunchingBag/Trim"] = ("rubber", "2A2B2E"), ["PunchingBag/AccentCapEnd"] = ("leatherette", "1E1E21"),
+            ["PunchingBag/AccentCap"] = ("plastic", "C8A030"),
             // storage
             ["Bookshelf/Body"] = ("laminate", "B08A60"), ["TallBookcase/Body"] = ("wood", "4E3320"), ["CardCatalog/Body"] = ("oak", "A97C50"), ["Wardrobe/Body"] = ("wood", "8C6646"),
             ["Crate/Body"] = ("timber", "97764E"), ["CrateStack/Body"] = ("timber", "97764E"), ["Pallet/Accent"] = ("timber", "97764E"), ["GoldPallet/Accent"] = ("timber", "97764E"),
-            ["OilDrums/Accent"] = ("timber", "8A6E4A"), ["Bench/Body"] = ("timber", "9A7448"), ["BenchIsland/Accent"] = ("timber", "9A7448"), ["HallBench/Body"] = ("oak", "9A7448"),
+            ["OilDrums/Accent"] = ("timber", "8A6E4A"), ["Bench/Body"] = ("oak", "9A7448"), ["BenchIsland/Accent"] = ("oak", "9A7448"), ["HallBench/Body"] = ("oak", "9A7448"),
             ["Workbench/Body"] = ("timber", "B08A5C"), ["DrumPair/Body"] = ("powdercoat", "2F4E74"), ["Boxes/"] = ("cardboard", "A5825A"), ["TapeLibrary/Accent"] = ("plastic", null),
             ["BookCart/Trim"] = ("cardboard", "6C4A3A"), ["MailCart/Trim"] = ("paper", null), ["MailShelf/Accent"] = ("paper", null), ["SupplyShelf/Trim"] = ("paper", null),
-            ["PaperStack/Accent"] = ("paper", null), ["PaperBin/Trim"] = ("paper", "D8D4C8"), ["Lectern/Trim"] = ("paper", null), ["FilePedestal/Accent"] = ("plastic", null),
+            ["PaperStack/Accent"] = ("paper", null), ["PaperBin/Trim"] = ("aluminium", "D8D4C8"), ["Lectern/Trim"] = ("paper", null), ["FilePedestal/Accent"] = ("plastic_rough", "2A2B2E"),
             // paper, boards and signs
             ["Flipchart/Trim"] = ("paper", null), ["NoticeBoard/Body"] = ("cardboard", "8C6A42"), ["MapBoard/Body"] = ("cardboard", "8C6A42"),
             ["MapBoard/Trim"] = ("paper", null), ["Whiteboard/Body"] = ("gloss", "D8DAD8"), ["MobileWhiteboard/Trim"] = ("gloss", "D8DAD8"), ["ProjectorScreen/Trim"] = ("cloth", "DCDCD8"),
-            ["DirectoryBoard/Trim"] = ("gloss", null), ["WallClock/Body"] = ("plastic", null), ["DartBoard/Accent"] = ("felt", null),
+            ["DirectoryBoard/Trim"] = ("plastic_gloss", null), ["WallClock/Body"] = ("plastic", null), ["DartBoard/Accent"] = ("felt", null),
             // glazed ware and enamel
-            ["WashBasin/Body"] = ("ceramic", "DCDAD4"), ["Urinal/Body"] = ("gloss", "DCDAD4"), ["HomeToilet/"] = ("ceramic", "DDDDD8"), ["Bathtub/"] = ("ceramic", "DDDDD8"),
-            ["MirrorSink/Body"] = ("ceramic", "DDDDD8"), ["MirrorSink/BodyDoor"] = ("laminate", "D2D2CC"), ["ToiletStall/Accent"] = ("ceramic", "DCDAD4"), ["BathVanity/Body"] = ("laminate", "D2D2CC"),
+            ["WashBasin/Body"] = ("ceramic", "DCDAD4"), ["Urinal/Body"] = ("ceramic", "DCDAD4"), ["HomeToilet/"] = ("ceramic", "DDDDD8"), ["Bathtub/"] = ("ceramic", "DDDDD8"),
+            ["MirrorSink/Body"] = ("ceramic", "DDDDD8"), ["MirrorSink/BodyDoor"] = ("laminate", "D2D2CC"), ["ToiletStall/Accent"] = ("ceramic", "DCDAD4"), ["BathVanity/Body"] = ("laminate_gloss", "D2D2CC"),
             ["ShowerStall/Body"] = ("ceramic", "D8D8D4"), ["DoubleSink/Body"] = ("laminate", "CFC9BA"), ["KitchenSink/Body"] = ("laminate", "BFBDB6"), ["KitchenCounter/Body"] = ("laminate", "BFBDB6"),
             ["KitchenCounter/Accent"] = ("laminate", "34353A"), ["KitchenIsland/Body"] = ("laminate", "8296A8"), ["KitchenIsland/Trim"] = ("stone", "DCD8D0"), ["PantryCabinet/Body"] = ("laminate", "CFC9BA"),
-            ["WallCabinet/Body"] = ("laminate", "BFBDB6"), ["Fridge/Body"] = ("gloss", "CFD0CE"), ["Fridge/AccentGasket"] = ("rubber", "2A2A2D"), ["Fridge/AccentKick"] = ("plastic_rough", "303236"), ["Lockers/AccentHandle"] = ("steel", "B6BABC"), ["Lockers/AccentKick"] = ("plastic_rough", "303236"), ["KitchenCounter/AccentHandle"] = ("steel", "B6BABC"), ["KitchenCounter/AccentKick"] = ("plastic_rough", "303236"), ["KitchenSink/AccentKick"] = ("plastic_rough", "303236"), ["Stove/AccentKick"] = ("plastic_rough", "303236"), ["Stove/AccentGrate"] = ("powdercoat", "232325"), ["Stove/AccentGlass"] = ("ceramic", "1B1D20"), ["FilingCabinet/AccentKick"] = ("plastic_rough", "303236"), ["Stove/Body"] = ("gloss", "CFD0CE"), ["Microwave/Body"] = ("gloss", "CFD0CE"),
-            ["Dishwasher/Body"] = ("gloss", "CFD0CE"), ["WashingMachine/Body"] = ("gloss", "D6D6D4"), ["HandDryer/Body"] = ("gloss", "D6D6D4"), ["MedTable/Body"] = ("gloss", "CFD2D2"),
-            ["DefibCabinet/Body"] = ("gloss", null), ["FireCabinet/Body"] = ("gloss", "8E1B18"), ["GuitarStand/Body"] = ("gloss", "2E5E8C"), ["SynthStand/Body"] = ("powdercoat", "A9322C"),
-            ["HandTruck/Body"] = ("powdercoat", "9C2A1E"), ["PaintRack/Body"] = ("powdercoat", null), ["PokerTable/Trim"] = ("leather", null),
+            ["WallCabinet/Body"] = ("laminate", "BFBDB6"), ["Fridge/Body"] = ("gloss", "CFD0CE"), ["Fridge/AccentGasket"] = ("rubber", "2A2A2D"), ["Fridge/AccentKick"] = ("plastic_rough", "303236"), ["Lockers/AccentHandle"] = ("chrome", "B6BABC"), ["Lockers/AccentKick"] = ("plastic_rough", "303236"), ["KitchenCounter/AccentHandle"] = ("steel_matt", "B6BABC"), ["KitchenCounter/AccentKick"] = ("plastic_rough", "303236"), ["KitchenSink/AccentKick"] = ("plastic_rough", "303236"), ["Stove/AccentKick"] = ("plastic_rough", "303236"), ["Stove/AccentGrate"] = ("iron", "232325"), ["Stove/AccentGlass"] = ("ceramic", "1B1D20"), ["FilingCabinet/AccentKick"] = ("plastic_rough", "303236"), ["Stove/Body"] = ("gloss", "CFD0CE"), ["Microwave/Body"] = ("powdercoat_gloss", "CFD0CE"),
+            ["Dishwasher/Body"] = ("gloss", "CFD0CE"), ["WashingMachine/Body"] = ("gloss", "D6D6D4"), ["HandDryer/Body"] = ("gloss", "D6D6D4"), ["MedTable/Body"] = ("powdercoat_gloss", "CFD2D2"),
+            ["DefibCabinet/Body"] = ("powdercoat_gloss", null), ["FireCabinet/Body"] = ("gloss", "8E1B18"), ["GuitarStand/Body"] = ("gloss", "2E5E8C"), ["SynthStand/Body"] = ("powdercoat", "A9322C"),
+            ["HandTruck/Body"] = ("powdercoat", "9C2A1E"), ["PaintRack/Body"] = ("aluminium", null), ["PokerTable/Trim"] = ("plastic", null),
             
             // moulded plastic
-            ["Copier/Body"] = ("plastic", "E4E2DC"), ["Printer/Body"] = ("plastic", "E4E2DC"), ["Plotter/Body"] = ("plastic", "B8B8B2"), ["Printer3d/Body"] = ("plastic", null),
-            ["InfoKiosk/Body"] = ("powdercoat", "D2D3D0"), ["LogoTotem/Body"] = ("gloss", "B4B6B6"), ["BinPair/Body"] = ("plastic", null),
-            ["RecyclingBins/"] = ("plastic", null), ["JanitorCart/Body"] = ("plastic", "A08A34"), ["CrashCart/Body"] = ("plastic", "A3A6A8"), ["RobotArm/Body"] = ("gloss", null),
-            ["SleepPod/Body"] = ("plastic_rough", "CFCDC4"), ["VitalsMonitor/Body"] = ("plastic", "CFCFC8"), ["AirHockey/Body"] = ("gloss", null), ["PingPongTable/Accent"] = ("plastic", null),
-            ["VocalBooth/Body"] = ("fabric", "BEBAB0"), ["FumeHood/Body"] = ("powdercoat", "B4B6B2"), ["AmpCabinet/Body"] = ("leather", "3C3A38"),
+            ["Copier/Body"] = ("plastic_satin", "E4E2DC"), ["Printer/Body"] = ("plastic_satin", "E4E2DC"), ["Plotter/Body"] = ("plastic_satin", "B8B8B2"), ["Printer3d/Body"] = ("powdercoat", null),
+            ["InfoKiosk/Body"] = ("powdercoat", "D2D3D0"), ["LogoTotem/Body"] = ("gloss", "B4B6B6"), ["BinPair/Body"] = ("plastic_rough", null),
+            ["RecyclingBins/"] = ("plastic", null), ["JanitorCart/Body"] = ("plastic", "A08A34"), ["CrashCart/Body"] = ("powdercoat_gloss", "A3A6A8"), ["RobotArm/Body"] = ("powdercoat_gloss", null),
+            ["SleepPod/Body"] = ("plastic_rough", "CFCDC4"), ["VitalsMonitor/Body"] = ("plastic_satin", "CFCFC8"), ["AirHockey/Body"] = ("laminate", null), ["PingPongTable/Accent"] = ("plastic", null),
+            ["VocalBooth/Body"] = ("wool", "BEBAB0"), ["FumeHood/Body"] = ("powdercoat", "B4B6B2"), ["AmpCabinet/Body"] = ("leatherette", "3C3A38"),
             // cloth among the plastics
-            ["TowelShelf/Accent"] = ("cloth", "D8D6D0"), ["ShowerStall/Accent"] = ("steel", null), ["HospitalBed/Body"] = ("powdercoat", "CFD0CE"), ["Gurney/Body"] = ("powdercoat", "CFD0CE"),
-            ["SurgicalTable/Body"] = ("powdercoat", "E0E1DE"), ["CashShelf/Accent"] = ("paper", "5F7A5A"), ["MoneyCart/Trim"] = ("paper", "5F7A5A"),
-            ["DrumKit/Body"] = ("gloss", "8E3A32"), ["Sculpture/Body"] = ("stone", "C6C4BC"), ["CarOnStands/Body"] = ("gloss", "C4C6C8"), ["GarageDoor/Body"] = ("powdercoat", "B6B8B8"),
+            ["TowelShelf/Accent"] = ("cloth", "D8D6D0"), ["ShowerStall/Accent"] = ("chrome", null), ["HospitalBed/Body"] = ("powdercoat", "CFD0CE"), ["Gurney/Body"] = ("powdercoat", "CFD0CE"),
+            ["SurgicalTable/Body"] = ("powdercoat_gloss", "E0E1DE"), ["CashShelf/Accent"] = ("paper", "5F7A5A"), ["MoneyCart/Trim"] = ("paper", "5F7A5A"),
+            ["DrumKit/Body"] = ("gloss", "8E3A32"), ["Sculpture/Body"] = ("stone", "C6C4BC"), ["CarOnStands/Body"] = ("carpaint", "C4C6C8"), ["GarageDoor/Body"] = ("powdercoat", "B6B8B8"),
             ["Programmer/Body"] = ("powdercoat", null), ["Cage/"] = (null, null),
             // the designed pieces (skill designed-model, 2026-11-29): every part of another real material its own rule
             // task chair (office_seating.py): fabric over a moulded shell, an aluminium star and chrome column, castors
-            ["Chair/Body"] = ("fabric", "3E4148"), ["Chair/AccentShell"] = ("plastic_rough", "36373B"), ["Chair/AccentBase"] = ("steel", "B4B8BB"),
-            ["Chair/AccentCastor"] = ("plastic", "333438"), ["Chair/AccentMech"] = ("powdercoat", "333436"), ["Chair/AccentPad"] = ("rubber", "38383B"),
-            ["GuestChair/Body"] = ("fabric", "3F5560"), ["GuestChair/AccentShell"] = ("plastic_rough", "36373B"), ["GuestChair/AccentFrame"] = ("steel", "B8BCBF"),
+            ["Chair/Body"] = ("wool", "3E4148"), ["Chair/AccentShell"] = ("plastic_rough", "36373B"), ["Chair/AccentBase"] = ("aluminium", "B4B8BB"),
+            ["Chair/AccentCastor"] = ("plastic_rough", "333438"), ["Chair/AccentMech"] = ("powdercoat", "333436"), ["Chair/AccentPad"] = ("rubber", "38383B"),
+            ["GuestChair/Body"] = ("wool", "3F5560"), ["GuestChair/AccentShell"] = ("plastic_rough", "36373B"), ["GuestChair/AccentFrame"] = ("chrome", "B8BCBF"),
             ["GuestChair/AccentArmPad"] = ("oak", "A07A52"),
             // upholstered (upholstery.py): wool cover, leather welt, oak legs
             ["Armchair/Body"] = ("wool", "5B6670"), ["Armchair/AccentPiping"] = ("leather", "2E2A28"), ["Armchair/AccentLeg"] = ("oak", "8A6440"),
             ["Sofa/Body"] = ("wool", "5B6670"), ["Sofa/AccentPiping"] = ("leather", "2E2A28"), ["Sofa/AccentLeg"] = ("oak", "8A6440"),
             // storage (office_storage.py): powder-coated steel with steel pulls and a dark plinth; a painted bedside table on oak
-            ["Cabinet/Body"] = ("powdercoat", "B8BAB5"), ["Cabinet/AccentDrawer"] = ("steel", "B6BABC"), ["Cabinet/AccentKick"] = ("plastic_rough", "303236"),
-            ["NightTable/Body"] = ("laminate", "D9D4CA"), ["NightTable/TrimTop"] = ("oak", "A47A4E"), ["NightTable/AccentLeg"] = ("oak", "A47A4E"),
-            ["NightTable/AccentKnob"] = ("steel", "B5925A"), ["NightTable/Accent"] = ("ceramic", "2F4A45"),
+            ["Cabinet/Body"] = ("powdercoat", "B8BAB5"), ["Cabinet/AccentDrawer"] = ("aluminium", "B6BABC"), ["Cabinet/AccentKick"] = ("plastic_rough", "303236"),
+            ["NightTable/Body"] = ("laminate", "D9D4CA"), ["NightTable/TrimTop"] = ("oak", "A47A4E"), ["NightTable/AccentLeg"] = ("oak_matt", "A47A4E"),
+            ["NightTable/AccentKnob"] = ("brass", "B5925A"), ["NightTable/Accent"] = ("ceramic", "2F4A45"),
             // desks (office_desks.py): laminate tops with a dark edge band, powder-coated frames, a pedestal, steel pulls
             ["Desk/AccentEdge"] = ("plastic", "3A3B3E"), ["Desk/AccentFrame"] = ("powdercoat", "3C3F44"), ["Desk/AccentPanel"] = ("powdercoat", "3C3F44"),
             ["Desk/AccentGlide"] = ("rubber", "2A2A2D"), ["Desk/AccentKick"] = ("plastic_rough", "303236"), ["Desk/BodyPedestal"] = ("laminate", "B8B4AA"),
-            ["Desk/AccentPull"] = ("steel", "B6BABC"), ["Desk/AccentGrommet"] = ("plastic", "2B2B2E"), ["Desk/AccentMonitor"] = ("plastic", "2A2B2E"),
+            ["Desk/AccentPull"] = ("aluminium", "B6BABC"), ["Desk/AccentGrommet"] = ("plastic", "2B2B2E"), ["Desk/AccentMonitor"] = ("plastic_satin", "2A2B2E"),
             ["Desk/AccentCable"] = ("rubber", "1E1E20"),
-            ["DoctorDesk/BodyCase"] = ("laminate", "D8D6D0"), ["DoctorDesk/AccentKick"] = ("plastic_rough", "303236"), ["DoctorDesk/AccentMonitor"] = ("plastic", "2A2B2E"),
+            ["DoctorDesk/BodyCase"] = ("laminate", "D8D6D0"), ["DoctorDesk/AccentKick"] = ("plastic_rough", "303236"), ["DoctorDesk/AccentMonitor"] = ("plastic_satin", "2A2B2E"),
             ["DoctorDesk/BodyDrawer"] = ("laminate", "D8D6D0"), ["DoctorDesk/Trim"] = ("steel", "B6BABC"),
             // storage, second batch (office_storage2.py): a melamine credenza on an oak top and steel legs; an oak cube shelf
-            ["Credenza/TrimTop"] = ("laminate", "A47A52"), ["Credenza/AccentHandle"] = ("steel", "B6BABC"), ["Credenza/AccentLeg"] = ("powdercoat", "2A2B2E"),
+            ["Credenza/TrimTop"] = ("laminate", "A47A52"), ["Credenza/AccentHandle"] = ("aluminium", "B6BABC"), ["Credenza/AccentLeg"] = ("powdercoat", "2A2B2E"),
             ["LowShelf/Body"] = ("oak", "B48A5E"), ["LowShelf/AccentBack"] = ("laminate", "D9D5CC"), ["LowShelf/AccentKick"] = ("plastic_rough", "2E2F33"),
             // wall units (wall_units.py): steel pulls and hinge fittings; a powder-coated medicine cabinet with plastic
             // bottles and sign; the vanity's laminate carcass under a ceramic basin, a steel tap and mirror frame
-            ["WallCabinet/AccentHandle"] = ("steel", "B6BABC"), ["WallCabinet/AccentFitting"] = ("steel", "B6BABC"),
-            ["MedicineCabinet/Body"] = ("powdercoat", "E4E5E1"), ["MedicineCabinet/AccentFrame"] = ("powdercoat", "E4E5E1"),
-            ["MedicineCabinet/AccentHandle"] = ("steel", "B6BABC"), ["MedicineCabinet/AccentKick"] = ("plastic_rough", "303236"), ["MedicineCabinet/Trim"] = ("plastic", "B23A34"),
-            ["MirrorSink/BodyCarcass"] = ("laminate", "D2D2CC"), ["MirrorSink/AccentHandle"] = ("steel", "B6BABC"), ["MirrorSink/Accent"] = ("steel", "C8CCCE"),
+            ["WallCabinet/AccentHandle"] = ("aluminium", "B6BABC"), ["WallCabinet/AccentFitting"] = ("steel", "B6BABC"),
+            ["MedicineCabinet/Body"] = ("powdercoat_gloss", "E4E5E1"), ["MedicineCabinet/AccentFrame"] = ("powdercoat", "E4E5E1"),
+            ["MedicineCabinet/AccentHandle"] = ("aluminium", "B6BABC"), ["MedicineCabinet/AccentKick"] = ("plastic_rough", "303236"), ["MedicineCabinet/Trim"] = ("plastic", "B23A34"),
+            ["MirrorSink/BodyCarcass"] = ("laminate", "D2D2CC"), ["MirrorSink/AccentHandle"] = ("aluminium", "B6BABC"), ["MirrorSink/Accent"] = ("chrome", "C8CCCE"),
             ["MirrorSink/AccentKick"] = ("plastic_rough", "303236"),
             // seating, second batch (office_seating2.py): an oxblood bar stool on chrome, a leather sling meeting chair on
             // polished aluminium ribs, a fabric 24/7 operator chair on a nylon star
-            ["BarStool/Body"] = ("leather", "6B2A26"), ["BarStool/AccentBase"] = ("steel", "D2D5D8"), ["BarStool/AccentFoot"] = ("rubber", "3A3A3D"),
+            ["BarStool/Body"] = ("leatherette", "6B2A26"), ["BarStool/AccentBase"] = ("chrome", "D2D5D8"), ["BarStool/AccentFoot"] = ("rubber", "3A3A3D"),
             ["BarStool/AccentMech"] = ("powdercoat", "3A3C40"), ["BarStool/AccentShell"] = ("plastic_rough", "333539"),
-            ["MeetingChair/Body"] = ("leather", "3A302B"), ["MeetingChair/AccentFrame"] = ("steel", "C8CBCE"), ["MeetingChair/AccentBase"] = ("steel", "C8CBCE"),
-            ["MeetingChair/AccentCastor"] = ("plastic", "333539"), ["MeetingChair/AccentShell"] = ("plastic_rough", "333539"), ["MeetingChair/AccentPad"] = ("rubber", "3A3A3D"),
-            ["OperatorChair/Body"] = ("fabric", "3F434A"), ["OperatorChair/AccentBase"] = ("plastic_rough", "333539"), ["OperatorChair/AccentCastor"] = ("plastic", "333539"),
-            ["OperatorChair/AccentFrame"] = ("steel", "D2D5D8"), ["OperatorChair/AccentMech"] = ("powdercoat", "3A3C40"), ["OperatorChair/AccentShell"] = ("plastic", "3B3E44"),
+            ["MeetingChair/Body"] = ("leather", "3A302B"), ["MeetingChair/AccentFrame"] = ("chrome", "C8CBCE"), ["MeetingChair/AccentBase"] = ("aluminium", "C8CBCE"),
+            ["MeetingChair/AccentCastor"] = ("plastic_rough", "333539"), ["MeetingChair/AccentShell"] = ("plastic_rough", "333539"), ["MeetingChair/AccentPad"] = ("rubber", "3A3A3D"),
+            ["OperatorChair/Body"] = ("wool", "3F434A"), ["OperatorChair/AccentBase"] = ("plastic_rough", "333539"), ["OperatorChair/AccentCastor"] = ("plastic_rough", "333539"),
+            ["OperatorChair/AccentFrame"] = ("chrome", "D2D5D8"), ["OperatorChair/AccentMech"] = ("powdercoat", "3A3C40"), ["OperatorChair/AccentShell"] = ("plastic", "3B3E44"),
             ["OperatorChair/AccentPad"] = ("rubber", "3A3A3D"),
             // tech (tech_units.py): a powder-coated 42U rack of dark servers on zinc rails; a gloss hand dryer with a chrome nozzle
-            ["ServerRack/Body"] = ("powdercoat", "383A3E"), ["ServerRack/AccentRail"] = ("steel", "A9ADB0"), ["ServerRack/AccentHandle"] = ("steel", "B6BABC"),
-            ["ServerRack/AccentServer"] = ("plastic_rough", "35373B"), ["ServerRack/AccentSilver"] = ("plastic", "8E9297"), ["ServerRack/AccentBlank"] = ("powdercoat", "2E3033"),
-            ["ServerRack/AccentCable"] = ("plastic", "2F6DB5"), ["ServerRack/AccentBundle"] = ("plastic_rough", "44464A"), ["ServerRack/AccentKick"] = ("plastic_rough", "2A2B2E"),
-            ["HandDryer/AccentBack"] = ("plastic_rough", "5A5C60"), ["HandDryer/AccentNozzle"] = ("steel", "C8CCCF"), ["HandDryer/AccentGlass"] = ("ceramic", "1B1D20"),
+            ["ServerRack/Body"] = ("powdercoat_matt", "383A3E"), ["ServerRack/AccentRail"] = ("galvanized", "A9ADB0"), ["ServerRack/AccentHandle"] = ("aluminium", "B6BABC"),
+            ["ServerRack/AccentServer"] = ("plastic_rough", "35373B"), ["ServerRack/AccentSilver"] = ("aluminium", "8E9297"), ["ServerRack/AccentBlank"] = ("powdercoat_matt", "2E3033"),
+            ["ServerRack/AccentCable"] = ("rubber", "2F6DB5"), ["ServerRack/AccentBundle"] = ("rubber", "44464A"), ["ServerRack/AccentKick"] = ("plastic_rough", "2A2B2E"),
+            ["HandDryer/AccentBack"] = ("plastic_rough", "5A5C60"), ["HandDryer/AccentNozzle"] = ("chrome", "C8CCCF"), ["HandDryer/AccentGlass"] = ("plastic_gloss", "1B1D20"),
             // misc (misc_designed.py): a lab bench with an epoxy top and its instruments; a sit-stand desk; a vinyl bean bag
-            ["ClinicBench/BodyFront"] = ("laminate", "C4CDD1"), ["ClinicBench/BodyDrawer"] = ("laminate", "C4CDD1"), ["ClinicBench/BodyDoor"] = ("laminate", "C4CDD1"), ["ClinicBench/AccentTop"] = ("plastic", "A3A8AB"), ["ClinicBench/AccentKick"] = ("plastic_rough", "303236"),
+            ["ClinicBench/BodyFront"] = ("laminate", "C4CDD1"), ["ClinicBench/BodyDrawer"] = ("laminate", "C4CDD1"), ["ClinicBench/BodyDoor"] = ("laminate", "C4CDD1"), ["ClinicBench/AccentTop"] = ("laminate_matt", "A3A8AB"), ["ClinicBench/AccentKick"] = ("plastic_rough", "303236"),
             ["ClinicBench/AccentFrame"] = ("powdercoat", "C6CACC"), ["ClinicBench/AccentDuct"] = ("powdercoat", "B8BCBE"), ["ClinicBench/Trim"] = ("steel", "B6BABC"),
-            ["ClinicBench/AccentBottle"] = ("ceramic", "7A4A20"), ["ClinicBench/AccentCap"] = ("plastic", "2A5FA8"), ["ClinicBench/AccentDevice"] = ("plastic", "E4E2DA"),
-            ["ClinicBench/AccentOptic"] = ("plastic", "25272A"),
+            ["ClinicBench/AccentBottle"] = ("ceramic", "7A4A20"), ["ClinicBench/AccentCap"] = ("plastic", "2A5FA8"), ["ClinicBench/AccentDevice"] = ("plastic_satin", "E4E2DA"),
+            ["ClinicBench/AccentOptic"] = ("plastic_gloss", "25272A"),
             ["StandingDesk/Body"] = ("oak", "B88C5C"), ["StandingDesk/AccentGlide"] = ("rubber", "2A2A2D"), ["StandingDesk/AccentPaddle"] = ("plastic", "1F2022"),
-            ["StandingDesk/AccentArm"] = ("steel", "B4B7B9"), ["StandingDesk/AccentMonitor"] = ("plastic", "1C1D20"), ["StandingDesk/AccentCable"] = ("rubber", "1A1A1C"),
-            ["BeanBag/Body"] = ("leather", "8C5230"), ["BeanBag/AccentHandle"] = ("cloth", "2E2B28"),
+            ["StandingDesk/AccentArm"] = ("aluminium", "B4B7B9"), ["StandingDesk/AccentMonitor"] = ("plastic_satin", "1C1D20"), ["StandingDesk/AccentCable"] = ("rubber", "1A1A1C"),
+            ["BeanBag/Body"] = ("fabric", "8C5230"), ["BeanBag/AccentHandle"] = ("cloth", "2E2B28"),   // (woven polyester, as office bean bags are: as leather it shone like a wet ball — the critic, M6)
             // bins and the cooler (bins.py)
             ["TrashBin/Body"] = ("powdercoat", "5B6066"), ["TrashBin/AccentLiner"] = ("plastic", "2A2B2D"), ["TrashBin/AccentFoot"] = ("rubber", "26272A"),
             ["WaterCooler/Body"] = ("plastic", "D8D8D2"), ["WaterCooler/AccentTapHot"] = ("plastic", "B83A32"), ["WaterCooler/AccentTapCold"] = ("plastic", "2F6DB5"),
             ["WaterCooler/AccentTray"] = ("plastic_rough", "3A3D42"), ["WaterCooler/AccentCollar"] = ("plastic_rough", "3A3D42"), ["WaterCooler/AccentKick"] = ("plastic_rough", "303236"),
             // the hospital's scrub trough is stainless steel (it was the dark grey of plastic)
-            ["ScrubSink/Body"] = ("steel", "B6BABC"), ["ClinicBench/Body"] = ("laminate", "D2D4D0"), ["MedFridge/Body"] = ("powdercoat", "D6D8D6"), ["MedWorkstation/Body"] = ("powdercoat", "D6D8D6"),
+            ["ScrubSink/Body"] = ("steel_matt", "B6BABC"), ["ClinicBench/Body"] = ("laminate", "D2D4D0"), ["MedFridge/Body"] = ("powdercoat_gloss", "D6D8D6"), ["MedWorkstation/Body"] = ("plastic_satin", "D6D8D6"),
             // batch 3 (2026-11-29; the dark woods lifted ~+30 % after the critic: faces away from the lamp fell to black). Shelves (office_shelves.py): a laminate bookshelf, a boltless rack of powder-coated angle
             // with particleboard decks
-            ["MetalShelving/Body"] = ("powdercoat", "8C9196"), ["MetalShelving/AccentDeck"] = ("wood", "B89B72"), ["MetalShelving/AccentFoot"] = ("plastic_rough", "2A2B2E"),
+            ["MetalShelving/Body"] = ("galvanized", "8C9196"), ["MetalShelving/AccentDeck"] = ("laminate_matt", "B89B72"), ["MetalShelving/AccentFoot"] = ("plastic_rough", "2A2B2E"),
             // beds and storage (home_beds.py): a ward bed on a powder-coated chassis with a cloth-made bed; a walnut double bed,
             // wardrobe and dresser with steel pulls, a dark plinth and a hardboard back
             ["HospitalBed/AccentBase"] = ("powdercoat", "4A4D52"), ["HospitalBed/AccentCastor"] = ("rubber", "2A2A2D"), ["HospitalBed/AccentBoard"] = ("laminate", "A0805F"),
-            ["HospitalBed/AccentRail"] = ("plastic", "C8CBCB"), ["HospitalBed/AccentMattress"] = ("fabric", "4F7186"), ["HospitalBed/AccentBlanket"] = ("cloth", "B9C4CC"),
+            ["HospitalBed/AccentRail"] = ("plastic_satin", "C8CBCB"), ["HospitalBed/AccentMattress"] = ("leatherette", "4F7186"), ["HospitalBed/AccentBlanket"] = ("cloth", "B9C4CC"),
             ["HospitalBed/AccentSheet"] = ("cloth", "C8C6C0"),
             ["DoubleBed/Body"] = ("wood", "8C6646"), ["DoubleBed/AccentSheet"] = ("cloth", "C6C2BA"), ["DoubleBed/AccentDuvet"] = ("cloth", "7F8FA0"),
-            ["Wardrobe/AccentHandle"] = ("steel", "B6BABC"), ["Wardrobe/AccentKick"] = ("laminate", "3B2E25"), ["Wardrobe/AccentBack"] = ("laminate", "A08C72"),
-            ["Wardrobe/Trim"] = ("steel", "C8CCCE"),
-            ["Dresser/Body"] = ("wood", "8C6646"), ["Dresser/TrimTop"] = ("wood", "96704E"), ["Dresser/AccentHandle"] = ("steel", "B6BABC"),
+            ["Wardrobe/AccentHandle"] = ("aluminium", "B6BABC"), ["Wardrobe/AccentKick"] = ("laminate", "3B2E25"), ["Wardrobe/AccentBack"] = ("laminate", "A08C72"),
+            ["Wardrobe/Trim"] = ("chrome", "C8CCCE"),
+            ["Dresser/Body"] = ("wood", "8C6646"), ["Dresser/TrimTop"] = ("wood", "96704E"), ["Dresser/AccentHandle"] = ("steel_matt", "B6BABC"),
             ["Dresser/AccentKick"] = ("laminate", "3B2E25"), ["Dresser/AccentBack"] = ("laminate", "A08C72"),
             // boards and machines (office_boards.py): an aluminium-framed whiteboard with its markers; a fabric desk screen; a
             // cast-iron coat stand; a printer on its stand cabinet and a copier, pale plastic with dark trays
-            ["Whiteboard/AccentFrame"] = ("steel", "C4C8CC"), ["Whiteboard/AccentBack"] = ("steel", "A8ACAE"), ["Whiteboard/AccentCap"] = ("plastic", "5A5D62"),
+            ["Whiteboard/AccentFrame"] = ("aluminium", "C4C8CC"), ["Whiteboard/AccentBack"] = ("galvanized", "A8ACAE"), ["Whiteboard/AccentCap"] = ("plastic", "5A5D62"),
             ["Whiteboard/AccentPost"] = ("powdercoat", "3A3C40"), ["Whiteboard/AccentMarker"] = ("plastic", "E8E8E4"), ["Whiteboard/AccentInkRed"] = ("plastic", "B02A22"),
             ["Whiteboard/AccentInkBlue"] = ("plastic", "2A4A9A"), ["Whiteboard/AccentInkBlack"] = ("plastic", "2A2B2E"), ["Whiteboard/AccentEraser"] = ("plastic_rough", "3C3E42"),
-            ["Partition/Body"] = ("fabric", "5E6670"), ["Partition/AccentFrame"] = ("steel", "B8BCC0"), ["Partition/AccentLower"] = ("laminate", "C8C8C2"),
+            ["Partition/Body"] = ("wool", "5E6670"), ["Partition/AccentFrame"] = ("aluminium", "B8BCC0"), ["Partition/AccentLower"] = ("laminate", "C8C8C2"),
             ["Partition/AccentGlide"] = ("plastic_rough", "2E2F32"),
             ["CoatRack/Body"] = ("powdercoat", "2C2D30"), ["CoatRack/AccentBase"] = ("powdercoat", "26272A"), ["CoatRack/AccentFoot"] = ("rubber", "2A2A2D"),
             ["CoatRack/AccentWood"] = ("wood", "C8A272"),
-            ["Printer/AccentDark"] = ("plastic_rough", "3E4044"), ["Printer/AccentPaper"] = ("plastic_rough", "F0F0EA"), ["Printer/AccentKick"] = ("rubber", "2A2A2D"),
-            ["Printer/AccentStand"] = ("powdercoat", "8E9196"), ["Printer/AccentBox"] = ("plastic_rough", "B89A6E"), ["Printer/AccentButton"] = ("plastic", "3A7FC0"),
-            ["Copier/AccentDark"] = ("plastic_rough", "3E4044"), ["Copier/AccentPaper"] = ("plastic_rough", "F0F0EA"), ["Copier/AccentKick"] = ("plastic_rough", "2E3034"),
-            ["Copier/AccentButton"] = ("plastic", "3A7FC0"),
+            ["Printer/AccentDark"] = ("plastic_rough", "3E4044"), ["Printer/AccentPaper"] = ("paper", "F0F0EA"), ["Printer/AccentKick"] = ("rubber", "2A2A2D"),
+            ["Printer/AccentStand"] = ("powdercoat", "8E9196"), ["Printer/AccentBox"] = ("cardboard", "B89A6E"), ["Printer/AccentButton"] = ("plastic", "3A7FC0"),
+            ["Copier/AccentDark"] = ("plastic_rough", "3E4044"), ["Copier/AccentPaper"] = ("paper", "F0F0EA"), ["Copier/AccentKick"] = ("plastic_rough", "2E3034"),
+            ["Copier/AccentButton"] = ("plastic_gloss", "3A7FC0"),
             // tables (office_tables.py): oak and walnut tops on powder-coated frames, aluminium cable lids; a slatted wooden
             // reception desk with a solid-surface ledge; an executive desk with brass pulls and a banker's lamp
-            ["MeetingTable/AccentFrame"] = ("powdercoat", "2E3033"), ["MeetingTable/AccentGlide"] = ("plastic_rough", "2A2A2D"), ["MeetingTable/TrimLid"] = ("steel", "B6BABC"),
-            ["ConferenceTable/AccentApron"] = ("powdercoat", "26272A"), ["ConferenceTable/AccentKick"] = ("plastic_rough", "303236"), ["ConferenceTable/Trim"] = ("steel", "B6BABC"),
+            ["MeetingTable/AccentFrame"] = ("powdercoat", "2E3033"), ["MeetingTable/AccentGlide"] = ("plastic_rough", "2A2A2D"), ["MeetingTable/TrimLid"] = ("aluminium", "B6BABC"),
+            ["ConferenceTable/AccentApron"] = ("powdercoat", "26272A"), ["ConferenceTable/AccentKick"] = ("plastic_rough", "303236"), ["ConferenceTable/Trim"] = ("aluminium", "B6BABC"),
             ["ReceptionDesk/Body"] = ("wood", "9C7650"), ["ReceptionDesk/Accent"] = ("laminate", "E6E2DA"), ["ReceptionDesk/AccentTop"] = ("laminate", "D8D5CE"),
-            ["ReceptionDesk/AccentBacker"] = ("powdercoat", "1F2022"), ["ReceptionDesk/AccentKick"] = ("plastic_rough", "303236"), ["ReceptionDesk/TrimPin"] = ("steel", "B6BABC"),
-            ["ReceptionDesk/AccentPull"] = ("steel", "B6BABC"), ["ReceptionDesk/AccentMonitor"] = ("plastic", "2A2B2E"), ["ReceptionDesk/AccentPhone"] = ("plastic", "3A3B3E"),
-            ["ExecutiveDesk/AccentPull"] = ("steel", "B08D57"), ["ExecutiveDesk/AccentLamp"] = ("steel", "B08D57"), ["ExecutiveDesk/AccentShade"] = ("gloss", "1E5C3A"),
+            ["ReceptionDesk/AccentBacker"] = ("powdercoat", "1F2022"), ["ReceptionDesk/AccentKick"] = ("plastic_rough", "303236"), ["ReceptionDesk/TrimPin"] = ("chrome", "B6BABC"),
+            ["ReceptionDesk/AccentPull"] = ("aluminium", "B6BABC"), ["ReceptionDesk/AccentMonitor"] = ("plastic_satin", "2A2B2E"), ["ReceptionDesk/AccentPhone"] = ("plastic", "3A3B3E"),
+            ["ExecutiveDesk/AccentPull"] = ("brass", "B08D57"), ["ExecutiveDesk/AccentLamp"] = ("brass", "B08D57"), ["ExecutiveDesk/AccentShade"] = ("gloss", "1E5C3A"),
             // batch 4. Theatre (hospital_theatre.py): a powder-coated operating table on a steel shroud with vinyl pads; LED theatre
             // lamps on spring arms; an X-ray room set with a carbon table top; a server-room KVM cart on steel posts
-            ["SurgicalTable/Trim"] = ("steel", "B8BCBE"), ["SurgicalTable/AccentPad"] = ("leather", "2C3038"), ["SurgicalTable/AccentKick"] = ("rubber", "2A2A2D"),
-            ["SurgicalTable/AccentHandset"] = ("plastic", "3A3D42"),
-            ["SurgicalLights/Body"] = ("powdercoat", "E0E1DE"), ["SurgicalLights/AccentJoint"] = ("plastic", "8C9096"), ["SurgicalLights/AccentHandle"] = ("plastic", "C8CACB"),
-            ["SurgicalLights/AccentGlass"] = ("ceramic", "1B1D20"),
-            ["XrayMachine/Body"] = ("plastic", "DCDAD2"), ["XrayMachine/AccentTop"] = ("plastic", "2C2E32"), ["XrayMachine/Trim"] = ("steel", "B8BCBE"),
-            ["XrayMachine/AccentRail"] = ("steel", "A8ACAF"), ["XrayMachine/AccentPanel"] = ("plastic", "4A4E54"), ["XrayMachine/AccentKick"] = ("rubber", "2A2A2D"),
+            ["SurgicalTable/Trim"] = ("steel", "B8BCBE"), ["SurgicalTable/AccentPad"] = ("leatherette", "2C3038"), ["SurgicalTable/AccentKick"] = ("rubber", "2A2A2D"),
+            ["SurgicalTable/AccentHandset"] = ("plastic_satin", "3A3D42"),
+            ["SurgicalLights/Body"] = ("powdercoat_gloss", "E0E1DE"), ["SurgicalLights/AccentJoint"] = ("aluminium_cast", "8C9096"), ["SurgicalLights/AccentHandle"] = ("plastic_satin", "C8CACB"),
+            ["SurgicalLights/AccentGlass"] = ("plastic_gloss", "1B1D20"),
+            ["XrayMachine/Body"] = ("plastic_satin", "DCDAD2"), ["XrayMachine/AccentTop"] = ("plastic_satin", "2C2E32"), ["XrayMachine/Trim"] = ("steel", "B8BCBE"),
+            ["XrayMachine/AccentRail"] = ("aluminium", "A8ACAF"), ["XrayMachine/AccentPanel"] = ("plastic", "4A4E54"), ["XrayMachine/AccentKick"] = ("rubber", "2A2A2D"),
             ["XrayMachine/AccentCable"] = ("rubber", "222326"), ["XrayMachine/AccentDetector"] = ("plastic", "C8CACA"),
-            ["CrashCart/AccentPost"] = ("steel", "B6BABC"), ["CrashCart/AccentCaster"] = ("rubber", "2A2A2D"), ["CrashCart/AccentDevice"] = ("plastic", "26272A"),
+            ["CrashCart/AccentPost"] = ("chrome", "B6BABC"), ["CrashCart/AccentCaster"] = ("rubber", "2A2A2D"), ["CrashCart/AccentDevice"] = ("plastic_satin", "26272A"),
             ["CrashCart/AccentCable"] = ("rubber", "222326"),
             // bathrooms (bathrooms.py): enamel and vitreous china capped at ~DCDAD4, tiles with dark grout round the bath, a
             // laminate cubicle on steel, a stone vanity slab on brackets
             ["Bathtub/Body"] = ("gloss", "DCDAD4"), ["Bathtub/AccentTile"] = ("ceramic", "9FB9B5"), ["Bathtub/AccentGrout"] = ("stone", "4A4A46"),
-            ["Bathtub/AccentHatch"] = ("plastic", "D6D3CA"), ["Bathtub/Trim"] = ("steel", "C8CCCE"),
-            ["HomeToilet/Body"] = ("gloss", "DCDAD4"), ["HomeToilet/AccentSeat"] = ("plastic", "D2CCBE"), ["HomeToilet/AccentGasket"] = ("rubber", "2A2A2D"),
-            ["HomeToilet/AccentOutlet"] = ("plastic_rough", "8A8C88"), ["HomeToilet/Trim"] = ("steel", "C8CCCE"),
-            ["Urinal/Accent"] = ("steel", "C8CCCE"), ["Urinal/AccentMat"] = ("plastic", "3F7FB8"),
-            ["ToiletStall/Body"] = ("laminate", "8C9AA0"), ["ToiletStall/AccentSeat"] = ("plastic", "D6D3CB"), ["ToiletStall/AccentRoll"] = ("plastic_rough", "E4E0D6"),
-            ["ToiletStall/Trim"] = ("steel", "B6BABC"), ["ToiletStall/AccentEdge"] = ("plastic", "5E646B"), ["ToiletStall/AccentIndicator"] = ("plastic", "3F8F4A"),
-            ["WashBasin/TrimTop"] = ("stone", "8A8780"), ["WashBasin/Accent"] = ("steel", "C8CCCE"), ["WashBasin/AccentBracket"] = ("powdercoat", "9A9C9C"),
-            ["WashBasin/AccentFrame"] = ("steel", "B0B4B6"), ["WashBasin/AccentSensor"] = ("plastic", "1E1F21"),
+            ["Bathtub/AccentHatch"] = ("plastic", "D6D3CA"), ["Bathtub/Trim"] = ("chrome", "C8CCCE"),
+            ["HomeToilet/Body"] = ("ceramic", "DCDAD4"), ["HomeToilet/AccentSeat"] = ("plastic_gloss", "D2CCBE"), ["HomeToilet/AccentGasket"] = ("rubber", "2A2A2D"),
+            ["HomeToilet/AccentOutlet"] = ("plastic_rough", "8A8C88"), ["HomeToilet/Trim"] = ("chrome", "C8CCCE"),
+            ["Urinal/Accent"] = ("chrome", "C8CCCE"), ["Urinal/AccentMat"] = ("plastic", "3F7FB8"),
+            ["ToiletStall/Body"] = ("laminate", "8C9AA0"), ["ToiletStall/AccentSeat"] = ("plastic_gloss", "D6D3CB"), ["ToiletStall/AccentRoll"] = ("plastic_rough", "E4E0D6"),
+            ["ToiletStall/Trim"] = ("aluminium", "B6BABC"), ["ToiletStall/AccentEdge"] = ("plastic", "5E646B"), ["ToiletStall/AccentIndicator"] = ("plastic", "3F8F4A"),
+            ["WashBasin/TrimTop"] = ("stone", "8A8780"), ["WashBasin/Accent"] = ("chrome", "C8CCCE"), ["WashBasin/AccentBracket"] = ("powdercoat", "9A9C9C"),
+            ["WashBasin/AccentFrame"] = ("aluminium", "B0B4B6"), ["WashBasin/AccentSensor"] = ("plastic_gloss", "1E1F21"),
             // the ward (hospital_ward.py): a gurney on a plastic shroud with a vinyl mattress, a laminate station counter with a
             // teal band, linked vinyl seats on a beam, a steel drip stand with its pump
-            ["Gurney/AccentBase"] = ("plastic_rough", "5A5F66"), ["Gurney/AccentBumper"] = ("rubber", "3A3C40"), ["Gurney/AccentCastor"] = ("rubber", "2E2F33"),
+            ["Gurney/AccentBase"] = ("plastic_satin", "5A5F66"), ["Gurney/AccentBumper"] = ("rubber", "3A3C40"), ["Gurney/AccentCastor"] = ("rubber", "2E2F33"),
             // the morgue (hospital_morgue.py): stainless steel, rubber seals, chrome latches; the trolley's black vinyl bag
-            ["MorgueCooler/Body"] = ("steel", "B6BABC"), ["MorgueCooler/AccentGasket"] = ("rubber", "2A2A2D"), ["MorgueCooler/AccentLatch"] = ("steel", "D4D7D9"),
-            ["MorgueCooler/TrimPlate"] = ("steel", "C8CBCD"), ["MorgueCooler/TrimHinge"] = ("steel", "D4D7D9"), ["MorgueCooler/TrimTray"] = ("steel", "A9ADB0"),
-            ["MorgueCooler/AccentKick"] = ("plastic_rough", "303236"), ["MorgueCooler/AccentGrille"] = ("powdercoat", "232325"), ["MorgueCooler/AccentDisplay"] = ("plastic", "1E1F22"),
-            ["MorgueCoolerSmall/Body"] = ("steel", "B6BABC"), ["MorgueCoolerSmall/AccentGasket"] = ("rubber", "2A2A2D"), ["MorgueCoolerSmall/AccentLatch"] = ("steel", "D4D7D9"),
-            ["MorgueCoolerSmall/TrimPlate"] = ("steel", "C8CBCD"), ["MorgueCoolerSmall/TrimHinge"] = ("steel", "D4D7D9"), ["MorgueCoolerSmall/TrimTray"] = ("steel", "A9ADB0"),
-            ["MorgueCoolerSmall/AccentKick"] = ("plastic_rough", "303236"), ["MorgueCoolerSmall/AccentGrille"] = ("powdercoat", "232325"), ["MorgueCoolerSmall/AccentDisplay"] = ("plastic", "1E1F22"),
-            ["AutopsyTable/Body"] = ("steel", "B6BABC"), ["AutopsyTable/TrimPanel"] = ("steel", "A9ADB0"), ["AutopsyTable/AccentHeadrest"] = ("rubber", "2A2A2D"),
-            ["AutopsyTable/AccentDrain"] = ("rubber", "1E1F22"), ["AutopsyTable/TrimFaucet"] = ("steel", "D4D7D9"), ["AutopsyTable/AccentHose"] = ("rubber", "2A2A2D"),
-            ["AutopsyTable/AccentGrip"] = ("plastic", "2E2F33"), ["AutopsyTable/TrimPipe"] = ("plastic", "9EA3A8"),
-            ["BodyTrolley/Body"] = ("steel", "B6BABC"), ["BodyTrolley/TrimFrame"] = ("steel", "C8CBCD"), ["BodyTrolley/AccentCastor"] = ("rubber", "3A3C40"),
-            ["BodyTrolley/AccentBag"] = ("leather", "232528"), ["BodyTrolley/AccentZip"] = ("steel", "6E7276"), ["BodyTrolley/AccentHandle"] = ("cloth", "2A2B2E"),
+            ["MorgueCooler/Body"] = ("steel_matt", "B6BABC"), ["MorgueCooler/AccentGasket"] = ("rubber", "2A2A2D"), ["MorgueCooler/AccentLatch"] = ("chrome", "D4D7D9"),
+            ["MorgueCooler/TrimPlate"] = ("aluminium", "C8CBCD"), ["MorgueCooler/TrimHinge"] = ("chrome", "D4D7D9"), ["MorgueCooler/TrimTray"] = ("steel_matt", "A9ADB0"),
+            ["MorgueCooler/AccentKick"] = ("plastic_rough", "303236"), ["MorgueCooler/AccentGrille"] = ("powdercoat", "232325"), ["MorgueCooler/AccentDisplay"] = ("plastic_gloss", "1E1F22"),
+            ["MorgueCoolerSmall/Body"] = ("steel_matt", "B6BABC"), ["MorgueCoolerSmall/AccentGasket"] = ("rubber", "2A2A2D"), ["MorgueCoolerSmall/AccentLatch"] = ("chrome", "D4D7D9"),
+            ["MorgueCoolerSmall/TrimPlate"] = ("aluminium", "C8CBCD"), ["MorgueCoolerSmall/TrimHinge"] = ("chrome", "D4D7D9"), ["MorgueCoolerSmall/TrimTray"] = ("steel_matt", "A9ADB0"),
+            ["MorgueCoolerSmall/AccentKick"] = ("plastic_rough", "303236"), ["MorgueCoolerSmall/AccentGrille"] = ("powdercoat", "232325"), ["MorgueCoolerSmall/AccentDisplay"] = ("plastic_gloss", "1E1F22"),
+            ["AutopsyTable/Body"] = ("steel_matt", "B6BABC"), ["AutopsyTable/TrimPanel"] = ("steel_matt", "A9ADB0"), ["AutopsyTable/AccentHeadrest"] = ("rubber", "2A2A2D"),
+            ["AutopsyTable/AccentDrain"] = ("rubber", "1E1F22"), ["AutopsyTable/TrimFaucet"] = ("chrome", "D4D7D9"), ["AutopsyTable/AccentHose"] = ("rubber", "2A2A2D"),
+            ["AutopsyTable/AccentGrip"] = ("rubber", "2E2F33"), ["AutopsyTable/TrimPipe"] = ("plastic", "9EA3A8"),
+            ["BodyTrolley/Body"] = ("steel_matt", "B6BABC"), ["BodyTrolley/TrimFrame"] = ("steel_polished", "C8CBCD"), ["BodyTrolley/AccentCastor"] = ("rubber", "3A3C40"),
+            ["BodyTrolley/AccentBag"] = ("leatherette", "232528"), ["BodyTrolley/AccentZip"] = ("steel", "6E7276"), ["BodyTrolley/AccentHandle"] = ("cloth", "2A2B2E"),
             // the morgue's variants (hospital_morgue.py): the steel counter, the sheeted table and trolley, the empty trolley, the light box
-            ["MorgueCounter/Body"] = ("steel", "B6BABC"), ["MorgueCounter/TrimShelf"] = ("steel", "A9ADB0"), ["MorgueCounter/TrimLeg"] = ("steel", "C8CBCD"),
-            ["MorgueCounter/AccentFoot"] = ("steel", "D4D7D9"), ["MorgueCounter/TrimFaucet"] = ("steel", "D4D7D9"), ["MorgueCounter/AccentDrain"] = ("rubber", "1E1F22"),
+            ["MorgueCounter/Body"] = ("steel_matt", "B6BABC"), ["MorgueCounter/TrimShelf"] = ("steel_matt", "A9ADB0"), ["MorgueCounter/TrimLeg"] = ("steel", "C8CBCD"),
+            ["MorgueCounter/AccentFoot"] = ("plastic_rough", "2A2A2D"), ["MorgueCounter/TrimFaucet"] = ("chrome", "D4D7D9"), ["MorgueCounter/AccentDrain"] = ("steel_polished", "1E1F22"),
             ["MorgueCounter/TrimPipe"] = ("plastic", "9EA3A8"),
             // the pharmacy's dispensing machine (drug_dispenser.py; its window's pane is the clear glass: RoomsBuilder.LockLikeASafe)
             ["DrugDispenser/BodyShell"] = ("steel", "B6BABC"), ["DrugDispenser/BodyDoor"] = ("steel", "B6BABC"), ["DrugDispenser/BodyDialDoor"] = ("steel", "8E9396"),
@@ -551,13 +653,13 @@ namespace Stealth.EditorTools
             ["PharmacyTable/AccentCardboard"] = ("cardboard", "B08A5A"), ["PharmacyTable/AccentPackWhite"] = ("paper", "EEEEEA"), ["PharmacyTable/AccentPackBlue"] = ("paper", "2F5FA8"),
             ["PharmacyTable/AccentPackRed"] = ("paper", "C0282D"), ["PharmacyTable/AccentPackGreen"] = ("paper", "3E9A4A"), ["PharmacyTable/AccentPackYellow"] = ("paper", "E8B82E"),
             ["PharmacyTable/AccentBottle"] = ("gloss", "8A4A14"), ["PharmacyTable/AccentTub"] = ("plastic", "F0F0EC"),
-            ["AutopsyTableCovered/Body"] = ("steel", "B6BABC"), ["AutopsyTableCovered/TrimPanel"] = ("steel", "A9ADB0"), ["AutopsyTableCovered/AccentHeadrest"] = ("rubber", "2A2A2D"),
-            ["AutopsyTableCovered/AccentDrain"] = ("rubber", "1E1F22"), ["AutopsyTableCovered/TrimFaucet"] = ("steel", "D4D7D9"), ["AutopsyTableCovered/AccentHose"] = ("rubber", "2A2A2D"),
-            ["AutopsyTableCovered/AccentGrip"] = ("plastic", "2E2F33"), ["AutopsyTableCovered/TrimPipe"] = ("plastic", "9EA3A8"), ["AutopsyTableCovered/AccentSheet"] = ("cloth", "D8D6D0"),
-            ["BodyTrolleySheet/Body"] = ("steel", "B6BABC"), ["BodyTrolleySheet/TrimFrame"] = ("steel", "C8CBCD"), ["BodyTrolleySheet/AccentCastor"] = ("rubber", "3A3C40"),
+            ["AutopsyTableCovered/Body"] = ("steel_matt", "B6BABC"), ["AutopsyTableCovered/TrimPanel"] = ("steel_matt", "A9ADB0"), ["AutopsyTableCovered/AccentHeadrest"] = ("rubber", "2A2A2D"),
+            ["AutopsyTableCovered/AccentDrain"] = ("rubber", "1E1F22"), ["AutopsyTableCovered/TrimFaucet"] = ("chrome", "D4D7D9"), ["AutopsyTableCovered/AccentHose"] = ("rubber", "2A2A2D"),
+            ["AutopsyTableCovered/AccentGrip"] = ("rubber", "2E2F33"), ["AutopsyTableCovered/TrimPipe"] = ("plastic", "9EA3A8"), ["AutopsyTableCovered/AccentSheet"] = ("cloth", "D8D6D0"),
+            ["BodyTrolleySheet/Body"] = ("steel_matt", "B6BABC"), ["BodyTrolleySheet/TrimFrame"] = ("steel_polished", "C8CBCD"), ["BodyTrolleySheet/AccentCastor"] = ("rubber", "3A3C40"),
             ["BodyTrolleySheet/AccentSheet"] = ("cloth", "D8D6D0"),
-            ["BodyTrolleyEmpty/Body"] = ("steel", "B6BABC"), ["BodyTrolleyEmpty/TrimFrame"] = ("steel", "C8CBCD"), ["BodyTrolleyEmpty/AccentCastor"] = ("rubber", "3A3C40"),
-            ["XrayViewer/Body"] = ("powdercoat", "E6E6E2"), ["XrayViewer/AccentFilm"] = ("gloss", "2A3540"), ["XrayViewer/TrimRibs"] = ("plastic", "D6DCE0"),
+            ["BodyTrolleyEmpty/Body"] = ("steel_matt", "B6BABC"), ["BodyTrolleyEmpty/TrimFrame"] = ("steel_polished", "C8CBCD"), ["BodyTrolleyEmpty/AccentCastor"] = ("rubber", "3A3C40"),
+            ["XrayViewer/Body"] = ("powdercoat", "E6E6E2"), ["XrayViewer/AccentFilm"] = ("plastic_gloss", "2A3540"), ["XrayViewer/TrimRibs"] = ("plastic", "D6DCE0"),
             ["XrayViewer/AccentClip"] = ("plastic", "2E2F33"),
             // the clinical lab (hospital_lab.py): white powder coat, steel, an epoxy worktop; glass as gloss (vials, bottles) or tinted
             // ceramic (a sash, a lid); racks of tubes with coloured caps — what reads from across the room
@@ -593,203 +695,277 @@ namespace Stealth.EditorTools
             ["LabFreezer/TrimPort"] = ("steel", "B6BABC"), ["LabFreezer/TrimShelf"] = ("steel", "C4C8CA"), ["LabFreezer/AccentBox"] = ("plastic_rough", "E8E4DA"),
             ["LabFreezer/AccentHandle"] = ("plastic", "3A3D42"), ["LabFreezer/AccentGasket"] = ("rubber", "1E1E20"),
             ["LabFreezer/AccentCapPurple"] = ("plastic", "7B4FA8"), ["LabFreezer/AccentCapRed"] = ("plastic", "C0282D"), ["LabFreezer/AccentCapBlue"] = ("plastic", "4D9BD6"), ["LabFreezer/AccentCapGreen"] = ("plastic", "3E9A4A"), ["LabFreezer/AccentCapYellow"] = ("plastic", "E8B82E"),
-            ["Gurney/AccentPedal"] = ("plastic_rough", "6E747B"), ["Gurney/AccentBellows"] = ("rubber", "34363A"), ["Gurney/AccentMattress"] = ("leather", "3F6690"),
-            ["Gurney/AccentSheet"] = ("cloth", "C8C8C2"), ["Gurney/AccentGrip"] = ("rubber", "2E2F33"), ["Gurney/TrimRail"] = ("steel", "B6BABC"), ["Gurney/TrimBag"] = ("plastic", "D2DADE"),
+            ["Gurney/AccentPedal"] = ("plastic_rough", "6E747B"), ["Gurney/AccentBellows"] = ("rubber", "34363A"), ["Gurney/AccentMattress"] = ("leatherette", "3F6690"),
+            ["Gurney/AccentSheet"] = ("cloth", "C8C8C2"), ["Gurney/AccentGrip"] = ("rubber", "2E2F33"), ["Gurney/TrimRail"] = ("steel_polished", "B6BABC"), ["Gurney/TrimBag"] = ("plastic_gloss", "D2DADE"),
             ["NurseStationDesk/Body"] = ("laminate", "B89A74"), ["NurseStationDesk/AccentBand"] = ("laminate", "4E8C92"), ["NurseStationDesk/AccentKick"] = ("plastic_rough", "3A3C40"),
-            ["NurseStationDesk/TrimLedge"] = ("plastic", "D6D3CB"), ["NurseStationDesk/AccentTop"] = ("laminate", "CFCDC6"), ["NurseStationDesk/BodyDrawer"] = ("laminate", "CFCDC6"), ["NurseStationDesk/AccentPull"] = ("steel", "B6BABC"),
-            ["NurseStationDesk/AccentMonitor"] = ("plastic_rough", "2E3034"), ["NurseStationDesk/AccentPhone"] = ("plastic", "3A3D42"), ["NurseStationDesk/AccentBinder"] = ("plastic", "3F5F8A"),
-            ["WaitingSeats/Body"] = ("leather", "4A7F8C"), ["WaitingSeats/AccentShell"] = ("plastic_rough", "55595F"), ["WaitingSeats/AccentArm"] = ("rubber", "2E2F33"),
-            ["WaitingSeats/AccentGlide"] = ("rubber", "2A2A2D"), ["WaitingSeats/AccentBeam"] = ("powdercoat", "54575C"), ["WaitingSeats/TrimCast"] = ("steel", "A8ACB0"),
-            ["IvStand/Body"] = ("steel", "B6BABC"), ["IvStand/AccentHub"] = ("plastic_rough", "3A3C40"), ["IvStand/AccentCastor"] = ("rubber", "2E2F33"),
-            ["IvStand/AccentCollar"] = ("plastic_rough", "404348"), ["IvStand/AccentPump"] = ("plastic", "D4D6D2"), ["IvStand/AccentPumpFace"] = ("plastic_rough", "34373C"),
-            ["IvStand/AccentLine"] = ("plastic", "D8DEE0"), ["IvStand/TrimBag"] = ("plastic", "D2DADE"),
+            ["NurseStationDesk/TrimLedge"] = ("laminate_gloss", "D6D3CB"), ["NurseStationDesk/AccentTop"] = ("laminate", "CFCDC6"), ["NurseStationDesk/BodyDrawer"] = ("laminate", "CFCDC6"), ["NurseStationDesk/AccentPull"] = ("aluminium", "B6BABC"),
+            ["NurseStationDesk/AccentMonitor"] = ("plastic_satin", "2E3034"), ["NurseStationDesk/AccentPhone"] = ("plastic", "3A3D42"), ["NurseStationDesk/AccentBinder"] = ("plastic", "3F5F8A"),
+            ["WaitingSeats/Body"] = ("leatherette", "4A7F8C"), ["WaitingSeats/AccentShell"] = ("plastic_rough", "55595F"), ["WaitingSeats/AccentArm"] = ("rubber", "2E2F33"),
+            ["WaitingSeats/AccentGlide"] = ("rubber", "2A2A2D"), ["WaitingSeats/AccentBeam"] = ("powdercoat", "54575C"), ["WaitingSeats/TrimCast"] = ("aluminium_cast", "A8ACB0"),
+            ["IvStand/Body"] = ("chrome", "B6BABC"), ["IvStand/AccentHub"] = ("plastic_rough", "3A3C40"), ["IvStand/AccentCastor"] = ("rubber", "2E2F33"),
+            ["IvStand/AccentCollar"] = ("plastic_rough", "404348"), ["IvStand/AccentPump"] = ("plastic_satin", "D4D6D2"), ["IvStand/AccentPumpFace"] = ("plastic_rough", "34373C"),
+            ["IvStand/AccentLine"] = ("plastic", "D8DEE0"), ["IvStand/TrimBag"] = ("plastic_gloss", "D2DADE"),
             // the repair shop (garage_shop.py): a red roll cab with steel pulls, a blue tyre rack with orange beams, an engine on
             // its stand (cast-iron block, alloy head, rusty manifold), the work station on a butcher-block top
-            ["ToolChest/Body"] = ("powdercoat", "B3241C"), ["ToolChest/Accent"] = ("rubber", "2E2E31"), ["ToolChest/AccentBumper"] = ("plastic_rough", "303236"),
-            ["ToolChest/TrimPull"] = ("steel", "B9BDC0"), ["ToolChest/TrimTop"] = ("steel", "C4C7C9"), ["ToolChest/TrimBadge"] = ("steel", "D0D3D6"),
-            ["ToolChest/TrimCaster"] = ("steel", "9EA2A6"), ["ToolChest/TrimHandle"] = ("steel", "C8CBCE"),
+            ["ToolChest/Body"] = ("powdercoat_gloss", "B3241C"), ["ToolChest/Accent"] = ("rubber", "2E2E31"), ["ToolChest/AccentBumper"] = ("plastic_rough", "303236"),
+            ["ToolChest/TrimPull"] = ("aluminium", "B9BDC0"), ["ToolChest/TrimTop"] = ("steel_matt", "C4C7C9"), ["ToolChest/TrimBadge"] = ("chrome", "D0D3D6"),
+            ["ToolChest/TrimCaster"] = ("galvanized", "9EA2A6"), ["ToolChest/TrimHandle"] = ("chrome", "C8CBCE"),
             ["TireRack/Body"] = ("powdercoat", "2D5C8E"), ["TireRack/AccentBeam"] = ("powdercoat", "D4601C"), ["TireRack/Accent"] = ("rubber", "333336"), ["TireRack/Trim"] = ("steel", "A8ACAE"),
-            ["EngineStand/Body"] = ("powdercoat", "B3241C"), ["EngineStand/Accent"] = ("plastic", "333336"), ["EngineStand/Trim"] = ("steel", "A4A8AC"),
-            ["EngineStand/AccentBlock"] = ("steel", "5E6062"), ["EngineStand/TrimAlloy"] = ("steel", "A9ACAE"), ["EngineStand/AccentBlack"] = ("powdercoat", "38393B"),
-            ["EngineStand/AccentManifold"] = ("powdercoat", "6B4A36"), ["EngineStand/AccentFilter"] = ("gloss", "C8551E"),
+            ["EngineStand/Body"] = ("powdercoat", "B3241C"), ["EngineStand/Accent"] = ("rubber", "333336"), ["EngineStand/Trim"] = ("steel", "A4A8AC"),
+            ["EngineStand/AccentBlock"] = ("iron", "5E6062"), ["EngineStand/TrimAlloy"] = ("aluminium_cast", "A9ACAE"), ["EngineStand/AccentBlack"] = ("powdercoat", "38393B"),
+            ["EngineStand/AccentManifold"] = ("iron", "6B4A36"), ["EngineStand/AccentFilter"] = ("gloss", "C8551E"),
             ["Workbench/Accent"] = ("steel", "A4A8AC"), ["Workbench/AccentCabinet"] = ("powdercoat", "4C5156"), ["Workbench/AccentKick"] = ("plastic_rough", "303236"),
             ["Workbench/AccentBoard"] = ("laminate", "8A7458"), ["Workbench/BluePaint"] = ("powdercoat", "2F5C9A"), ["Workbench/Hazard"] = ("powdercoat", "DDAA1E"),
-            ["Workbench/Dark"] = ("rubber", "333336"), ["Workbench/TrimChrome"] = ("steel", "C8CBCE"), ["Workbench/TrimHandle"] = ("gloss", "B8261E"),
-            ["Workbench/AccentBlock"] = ("steel", "5E6062"), ["Workbench/TrimAlloy"] = ("steel", "A9ACAE"), ["Workbench/AccentManifold"] = ("powdercoat", "6B4A36"),
+            ["Workbench/Dark"] = ("rubber", "333336"), ["Workbench/TrimChrome"] = ("chrome", "C8CBCE"), ["Workbench/TrimHandle"] = ("gloss", "B8261E"),
+            ["Workbench/AccentBlock"] = ("iron", "5E6062"), ["Workbench/TrimAlloy"] = ("aluminium", "A9ACAE"), ["Workbench/AccentManifold"] = ("iron", "6B4A36"),
             // batch 5 (after the critic: dark paints lifted, wood-looking parts on wood not laminate — the laminate grain read as leather). The flat's kitchen and hall (home_kitchen.py): an oak farmhouse table on painted legs, a painted island
             // under quartz, a pantry, a vanity with two basins and a mirror, a walnut shoe cabinet with louvred doors
-            ["DiningTable/Body"] = ("oak", "B08A5E"), ["DiningTable/AccentFrame"] = ("plastic_rough", "8E9A88"), ["DiningTable/AccentGlide"] = ("rubber", "2A2A2D"),
-            ["KitchenIsland/AccentHandle"] = ("steel", "B6BABC"), ["KitchenIsland/AccentKick"] = ("plastic_rough", "303236"), ["KitchenIsland/AccentBowl"] = ("ceramic", "D9D4C8"),
+            ["DiningTable/Body"] = ("oak", "B08A5E"), ["DiningTable/AccentFrame"] = ("laminate_matt", "8E9A88"), ["DiningTable/AccentGlide"] = ("rubber", "2A2A2D"),
+            ["KitchenIsland/AccentHandle"] = ("steel_matt", "B6BABC"), ["KitchenIsland/AccentKick"] = ("plastic_rough", "303236"), ["KitchenIsland/AccentBowl"] = ("ceramic", "D9D4C8"),
             ["KitchenIsland/AccentFruit"] = ("plastic", "D07A2E"),
-            ["PantryCabinet/AccentHandle"] = ("steel", "B6BABC"), ["PantryCabinet/AccentBack"] = ("laminate", "9A9284"), ["PantryCabinet/AccentKick"] = ("plastic_rough", "303236"),
-            ["PantryCabinet/AccentGoods"] = ("plastic", "B5763C"),
-            ["DoubleSink/AccentKnob"] = ("steel", "B6BABC"), ["DoubleSink/Trim"] = ("stone", "4A4A4C"), ["DoubleSink/AccentTile"] = ("ceramic", "D6D2C8"),
-            ["DoubleSink/AccentBasin"] = ("ceramic", "DCDCD8"), ["DoubleSink/AccentTap"] = ("steel", "C8CCCE"), ["DoubleSink/AccentFrame"] = ("steel", "A8ACAE"),
+            ["PantryCabinet/AccentHandle"] = ("aluminium", "B6BABC"), ["PantryCabinet/AccentBack"] = ("laminate", "9A9284"), ["PantryCabinet/AccentKick"] = ("plastic_rough", "303236"),
+            ["PantryCabinet/AccentGoods"] = ("cardboard", "B5763C"),
+            ["DoubleSink/AccentKnob"] = ("chrome", "B6BABC"), ["DoubleSink/Trim"] = ("stone", "4A4A4C"), ["DoubleSink/AccentTile"] = ("ceramic", "D6D2C8"),
+            ["DoubleSink/AccentBasin"] = ("ceramic", "DCDCD8"), ["DoubleSink/AccentTap"] = ("chrome", "C8CCCE"), ["DoubleSink/AccentFrame"] = ("aluminium", "A8ACAE"),
             ["DoubleSink/AccentKick"] = ("plastic_rough", "303236"),
-            ["ShoeCabinet/Body"] = ("wood", "A27A50"), ["ShoeCabinet/AccentKnob"] = ("steel", "B6BABC"), ["ShoeCabinet/TrimTop"] = ("wood", "8A6440"),
+            ["ShoeCabinet/Body"] = ("wood", "A27A50"), ["ShoeCabinet/AccentKnob"] = ("chrome", "B6BABC"), ["ShoeCabinet/TrimTop"] = ("wood", "8A6440"),
             ["ShoeCabinet/AccentBack"] = ("laminate", "9A9284"), ["ShoeCabinet/AccentKick"] = ("plastic_rough", "303236"), ["ShoeCabinet/AccentShoe"] = ("leather", "4A3A30"),
             // the game room and the scanner (game_room.py): an oak pool table in green baize with leather pockets, a laminate
             // foosball table on steel rods, a blue arcade cabinet with gold mouldings, a CT gantry and its table
-            ["PoolTable/Body"] = ("oak", "9C6A44"), ["PoolTable/Accent"] = ("wool", "2F6B45"), ["PoolTable/AccentPocket"] = ("leather", "5A3E2C"),
-            ["PoolTable/AccentCue"] = ("wood", "C29A68"), ["PoolTable/AccentBall"] = ("plastic", "A8322A"), ["PoolTable/TrimBall"] = ("plastic", "DCDAD2"),
-            ["PoolTable/TrimIron"] = ("steel", "B8BCC0"), ["PoolTable/TrimSight"] = ("plastic", "DCD8CC"),
+            ["PoolTable/Body"] = ("oak_gloss", "9C6A44"), ["PoolTable/Accent"] = ("wool", "2F6B45"), ["PoolTable/AccentPocket"] = ("leather", "5A3E2C"),
+            ["PoolTable/AccentCue"] = ("wood_gloss", "C29A68"), ["PoolTable/AccentBall"] = ("plastic_gloss", "A8322A"), ["PoolTable/TrimBall"] = ("plastic_gloss", "DCDAD2"),
+            ["PoolTable/TrimIron"] = ("chrome", "B8BCC0"), ["PoolTable/TrimSight"] = ("plastic", "DCD8CC"),
             ["Foosball/Body"] = ("wood", "C49A6C"), ["Foosball/AccentField"] = ("laminate", "3E7A45"), ["Foosball/AccentLeg"] = ("powdercoat", "5A5D62"),
-            ["Foosball/AccentHandle"] = ("rubber", "2E2E30"), ["Foosball/TrimRod"] = ("steel", "B8BCC0"), ["Foosball/TrimLine"] = ("plastic", "DCDCD6"),
+            ["Foosball/AccentHandle"] = ("rubber", "2E2E30"), ["Foosball/TrimRod"] = ("chrome", "B8BCC0"), ["Foosball/TrimLine"] = ("plastic", "DCDCD6"),
             ["Foosball/TrimTeamA"] = ("plastic", "B83A32"), ["Foosball/TrimTeamB"] = ("plastic", "2F5AA8"), ["Foosball/TrimBall"] = ("plastic", "DCDCD6"),
             ["ArcadeMachine/Body"] = ("laminate", "4A6AAE"), ["ArcadeMachine/AccentMolding"] = ("plastic", "D6A72E"), ["ArcadeMachine/AccentPanel"] = ("powdercoat", "3A3A3E"),
-            ["ArcadeMachine/AccentCoinDoor"] = ("steel", "B0B4B8"), ["ArcadeMachine/TrimStick"] = ("plastic", "D03C30"), ["ArcadeMachine/TrimMarquee"] = ("plastic", "E0D2A8"),
-            ["ArcadeMachine/TrimSideArt"] = ("plastic", "C0442E"),
-            ["CtScanner/Body"] = ("plastic", "DCDCD8"), ["CtScanner/AccentBand"] = ("plastic", "A4A8AC"), ["CtScanner/AccentKick"] = ("rubber", "3C3E42"),
-            ["CtScanner/AccentTop"] = ("plastic_rough", "34363A"), ["CtScanner/AccentPad"] = ("leather", "3C4654"), ["CtScanner/AccentPanel"] = ("plastic", "4A4D52"),
-            ["CtScanner/TrimBore"] = ("plastic", "C8CACC"), ["CtScanner/Trim"] = ("steel", "B8BCC0"),
+            ["ArcadeMachine/AccentCoinDoor"] = ("steel", "B0B4B8"), ["ArcadeMachine/TrimStick"] = ("plastic_gloss", "D03C30"), ["ArcadeMachine/TrimMarquee"] = ("plastic_gloss", "E0D2A8"),
+            ["ArcadeMachine/TrimSideArt"] = ("laminate", "C0442E"),
+            ["CtScanner/Body"] = ("plastic_gloss", "DCDCD8"), ["CtScanner/AccentBand"] = ("plastic", "A4A8AC"), ["CtScanner/AccentKick"] = ("rubber", "3C3E42"),
+            ["CtScanner/AccentTop"] = ("plastic_rough", "34363A"), ["CtScanner/AccentPad"] = ("leatherette", "3C4654"), ["CtScanner/AccentPanel"] = ("plastic_satin", "4A4D52"),
+            ["CtScanner/TrimBore"] = ("plastic", "C8CACC"), ["CtScanner/Trim"] = ("aluminium", "B8BCC0"),
             // appliances (home_appliances.py): white enamel washer, dishwasher and microwave with dark glass and rubber, a
             // bean-to-cup coffee machine in graphite and brushed steel
             ["WashingMachine/AccentTop"] = ("plastic", "DADAD6"), ["WashingMachine/AccentDark"] = ("plastic", "3C3F44"), ["WashingMachine/AccentSoap"] = ("plastic", "D0D2D2"),
-            ["WashingMachine/AccentButton"] = ("plastic", "C8CACC"), ["WashingMachine/AccentRing"] = ("steel", "B6BABC"), ["WashingMachine/AccentKnob"] = ("plastic", "D0D2D3"),
+            ["WashingMachine/AccentButton"] = ("plastic", "C8CACC"), ["WashingMachine/AccentRing"] = ("chrome", "B6BABC"), ["WashingMachine/AccentKnob"] = ("plastic", "D0D2D3"),
             ["WashingMachine/AccentGasket"] = ("rubber", "2A2A2D"), ["WashingMachine/AccentGlass"] = ("ceramic", "1E2226"), ["WashingMachine/AccentKick"] = ("rubber", "2A2A2D"),
             ["WashingMachine/AccentPlug"] = ("plastic_rough", "5A5C5E"), ["ArcadeMachine/AccentBezel"] = ("gloss", "1C1D20"), ["DoubleSink/AccentBack"] = ("laminate", "9A8C78"),
-            ["Dishwasher/AccentHandle"] = ("steel", "B6BABC"), ["Dishwasher/AccentRack"] = ("plastic_rough", "8C9094"), ["Dishwasher/AccentDish"] = ("ceramic", "D8D8D4"),
+            ["Dishwasher/AccentHandle"] = ("steel_matt", "B6BABC"), ["Dishwasher/AccentRack"] = ("plastic", "8C9094"), ["Dishwasher/AccentDish"] = ("ceramic", "D8D8D4"),
             ["Dishwasher/Trim"] = ("laminate", "BFBDB6"), ["Dishwasher/AccentDark"] = ("plastic", "3C3F44"), ["Dishwasher/AccentButton"] = ("plastic", "C8CACC"),
             ["Dishwasher/AccentGasket"] = ("rubber", "2A2A2D"), ["Dishwasher/AccentKick"] = ("plastic_rough", "303236"),
-            ["Microwave/AccentFrame"] = ("plastic", "33363A"), ["Microwave/AccentGlass"] = ("ceramic", "1B1D20"), ["Microwave/AccentHandle"] = ("steel", "B6BABC"),
-            ["Microwave/AccentPanel"] = ("plastic", "A6AAAE"), ["Microwave/AccentButton"] = ("plastic", "3A3C40"), ["Microwave/AccentKnob"] = ("steel", "B6BABC"),
+            ["Microwave/AccentFrame"] = ("plastic", "33363A"), ["Microwave/AccentGlass"] = ("ceramic", "1B1D20"), ["Microwave/AccentHandle"] = ("chrome", "B6BABC"),
+            ["Microwave/AccentPanel"] = ("plastic_satin", "A6AAAE"), ["Microwave/AccentButton"] = ("plastic", "3A3C40"), ["Microwave/AccentKnob"] = ("chrome", "B6BABC"),
             ["Microwave/AccentDark"] = ("plastic", "2A2C30"), ["Microwave/AccentKick"] = ("rubber", "2A2A2D"),
-            ["CoffeeMachine/Body"] = ("plastic", "4A4D52"), ["CoffeeMachine/AccentFront"] = ("steel", "B0B4B8"), ["CoffeeMachine/AccentDark"] = ("plastic", "3A3C40"),
-            ["CoffeeMachine/AccentButton"] = ("plastic", "3A3C40"), ["CoffeeMachine/AccentSpout"] = ("steel", "B6BABC"), ["CoffeeMachine/AccentGrate"] = ("steel", "B0B4B6"),
+            ["CoffeeMachine/Body"] = ("plastic_satin", "4A4D52"), ["CoffeeMachine/AccentFront"] = ("steel_matt", "B0B4B8"), ["CoffeeMachine/AccentDark"] = ("plastic_gloss", "3A3C40"),
+            ["CoffeeMachine/AccentButton"] = ("plastic", "3A3C40"), ["CoffeeMachine/AccentSpout"] = ("chrome", "B6BABC"), ["CoffeeMachine/AccentGrate"] = ("steel_matt", "B0B4B6"),
             ["CoffeeMachine/AccentCup"] = ("ceramic", "D8D8D4"), ["CoffeeMachine/AccentLid"] = ("plastic_rough", "5A6066"),
             // the gym (gym.py): powder-coated frames, rubber treads, mats and feet, leather pads, steel bars and handles
             ["Treadmill/Body"] = ("powdercoat", "B4B8BC"), ["Treadmill/AccentRail"] = ("steel", "A9AEB3"), ["Treadmill/AccentTread"] = ("rubber", "34363A"),
-            ["Treadmill/AccentBelt"] = ("rubber", "3A3C3F"), ["Treadmill/AccentHood"] = ("plastic", "4E5156"), ["Treadmill/AccentKeys"] = ("plastic", "8C9096"),
+            ["Treadmill/AccentBelt"] = ("rubber", "3A3C3F"), ["Treadmill/AccentHood"] = ("plastic_satin", "4E5156"), ["Treadmill/AccentKeys"] = ("plastic", "8C9096"),
             ["Treadmill/AccentGrip"] = ("rubber", "3A3B3D"), ["Treadmill/AccentFoot"] = ("rubber", "333438"),
             ["ExerciseBike/Body"] = ("plastic", "C8CBCE"), ["ExerciseBike/AccentFrame"] = ("powdercoat", "3E4147"), ["ExerciseBike/AccentDisc"] = ("plastic", "6E737A"),
-            ["ExerciseBike/AccentCrank"] = ("steel", "B6BABC"), ["ExerciseBike/AccentPedal"] = ("plastic_rough", "3A3B3E"), ["ExerciseBike/AccentPost"] = ("steel", "B6BABC"),
-            ["ExerciseBike/AccentKnob"] = ("plastic", "B8322A"), ["ExerciseBike/AccentSeat"] = ("leather", "3A3B3E"), ["ExerciseBike/AccentGrip"] = ("rubber", "3A3B3D"),
+            ["ExerciseBike/AccentCrank"] = ("aluminium", "B6BABC"), ["ExerciseBike/AccentPedal"] = ("plastic_rough", "3A3B3E"), ["ExerciseBike/AccentPost"] = ("chrome", "B6BABC"),
+            ["ExerciseBike/AccentKnob"] = ("plastic", "B8322A"), ["ExerciseBike/AccentSeat"] = ("leatherette", "3A3B3E"), ["ExerciseBike/AccentGrip"] = ("rubber", "3A3B3D"),
             ["ExerciseBike/AccentConsole"] = ("plastic_rough", "45484D"), ["ExerciseBike/AccentFoot"] = ("rubber", "333438"),
             ["WeightBench/Body"] = ("powdercoat", "474A50"), ["WeightBench/AccentBoard"] = ("wood", "9C7650"), ["WeightBench/AccentHook"] = ("steel", "A9AEB3"),
-            ["WeightBench/AccentLiner"] = ("plastic_rough", "3A3B3E"), ["WeightBench/AccentPlate"] = ("powdercoat", "55585C"), ["WeightBench/TrimBar"] = ("steel", "B6BABC"),
+            ["WeightBench/AccentLiner"] = ("plastic_rough", "3A3B3E"), ["WeightBench/AccentPlate"] = ("iron", "55585C"), ["WeightBench/TrimBar"] = ("chrome", "B6BABC"),
             ["WeightBench/AccentFoot"] = ("rubber", "333438"),
-            ["DumbbellRack/Body"] = ("powdercoat", "474A50"), ["DumbbellRack/AccentMat"] = ("rubber", "34363A"), ["DumbbellRack/AccentFrame"] = ("powdercoat", "3E4147"),
-            ["DumbbellRack/AccentHead"] = ("rubber", "3A3B3E"), ["DumbbellRack/TrimHandle"] = ("steel", "B6BABC"), ["DumbbellRack/AccentFoot"] = ("rubber", "333438"),
+            ["DumbbellRack/Body"] = ("powdercoat_matt", "474A50"), ["DumbbellRack/AccentMat"] = ("rubber", "34363A"), ["DumbbellRack/AccentFrame"] = ("powdercoat_matt", "3E4147"),
+            ["DumbbellRack/AccentHead"] = ("rubber", "3A3B3E"), ["DumbbellRack/TrimHandle"] = ("chrome", "B6BABC"), ["DumbbellRack/AccentFoot"] = ("rubber", "333438"),
             // batch 6. Lobby and hall (lobby_hall.py): steel speed gates with black glass tops, an oak slatted bench, painted
             // steel mailboxes, a beech hook rail with brass hooks, a side table with a lamp and a book
-            ["SecurityTurnstile/Body"] = ("steel", "B4B8BA"), ["SecurityTurnstile/AccentTop"] = ("ceramic", "1E2024"), ["SecurityTurnstile/AccentKick"] = ("plastic_rough", "303236"),
-            ["SecurityTurnstile/AccentSeal"] = ("rubber", "2A2A2D"), ["SecurityTurnstile/AccentClamp"] = ("steel", "C0C3C5"), ["SecurityTurnstile/AccentReader"] = ("plastic", "2E3034"),
-            ["HallBench/AccentFrame"] = ("powdercoat", "3A3C40"), ["HallBench/AccentGlide"] = ("rubber", "2A2A2D"),
+            ["SecurityTurnstile/Body"] = ("steel", "B4B8BA"), ["SecurityTurnstile/AccentTop"] = ("plastic_gloss", "1E2024"), ["SecurityTurnstile/AccentKick"] = ("plastic_rough", "303236"),
+            ["SecurityTurnstile/AccentSeal"] = ("rubber", "2A2A2D"), ["SecurityTurnstile/AccentClamp"] = ("steel_polished", "C0C3C5"), ["SecurityTurnstile/AccentReader"] = ("plastic", "2E3034"),
+            ["HallBench/AccentFrame"] = ("powdercoat_matt", "3A3C40"), ["HallBench/AccentGlide"] = ("rubber", "2A2A2D"),
             ["Mailboxes/Body"] = ("powdercoat", "A9B4AE"), ["Mailboxes/AccentBack"] = ("powdercoat", "2A2B2E"), ["Mailboxes/AccentSlot"] = ("plastic_rough", "1F2023"),
             ["Mailboxes/AccentPlate"] = ("plastic", "E2E0D8"), ["Mailboxes/AccentGland"] = ("plastic_rough", "2B2B2B"),
-            ["HallHooks/Body"] = ("wood", "B8935E"), ["HallHooks/Accent"] = ("steel", "B08D57"),
-            ["SideTable/Body"] = ("wood", "9C7650"), ["SideTable/AccentLeg"] = ("oak", "A9845A"), ["SideTable/AccentFerrule"] = ("steel", "B89A5E"),
-            ["SideTable/AccentLampBase"] = ("ceramic", "D8CCB4"), ["SideTable/AccentStem"] = ("steel", "B89A5E"),
+            ["HallHooks/Body"] = ("wood", "B8935E"), ["HallHooks/Accent"] = ("brass", "B08D57"),
+            ["SideTable/Body"] = ("wood", "9C7650"), ["SideTable/AccentLeg"] = ("oak", "A9845A"), ["SideTable/AccentFerrule"] = ("brass", "B89A5E"),
+            ["SideTable/AccentLampBase"] = ("ceramic", "D8CCB4"), ["SideTable/AccentStem"] = ("brass", "B89A5E"),
             // the library (library.py): oak with brass, green glass shades, a carrel in fabric panels (its printed books, the
             // globe's map and the lectern's pages keep their own materials: no rules for those Trim parts)
-            ["ReadingTable/Body"] = ("oak", "A47B4E"), ["ReadingTable/AccentLamp"] = ("steel", "B08D57"), ["ReadingTable/AccentShade"] = ("gloss", "357A50"),
-            ["Globe/Body"] = ("oak", "A47B4E"), ["Globe/Accent"] = ("steel", "B08D57"), ["Globe/AccentHorizon"] = ("paper", "D9CFB4"),
-            ["CardCatalog/Accent"] = ("steel", "B08D57"), ["CardCatalog/AccentLabel"] = ("paper", "E6E0D0"),
-            ["StudyCarrel/Body"] = ("fabric", "5A6470"), ["StudyCarrel/AccentLight"] = ("powdercoat", "C8CACC"), ["StudyCarrel/AccentPower"] = ("plastic_rough", "303236"),
+            ["ReadingTable/Body"] = ("oak_gloss", "A47B4E"), ["ReadingTable/AccentLamp"] = ("brass", "B08D57"), ["ReadingTable/AccentShade"] = ("gloss", "357A50"),
+            ["Globe/Body"] = ("oak", "A47B4E"), ["Globe/Accent"] = ("brass", "B08D57"), ["Globe/AccentHorizon"] = ("paper", "D9CFB4"),
+            ["CardCatalog/Accent"] = ("brass", "B08D57"), ["CardCatalog/AccentLabel"] = ("paper", "E6E0D0"),
+            ["StudyCarrel/Body"] = ("felt", "5A6470"), ["StudyCarrel/AccentLight"] = ("powdercoat", "C8CACC"), ["StudyCarrel/AccentPower"] = ("plastic_rough", "303236"),
             ["StudyCarrel/AccentGlide"] = ("plastic_rough", "2A2A2D"), ["StudyCarrel/AccentNote"] = ("paper", "E2DCC8"),
             ["Lectern/Body"] = ("oak", "A47B4E"), ["Lectern/Accent"] = ("leather", "6E3A2A"),
             // the server room (server_room.py): powder-coated cabinets behind glass with their 19" gear, a UPS, a tape library
             // of cartridges, a video wall on its stand
-            ["NetworkCabinet/Body"] = ("powdercoat", "3A3C40"), ["NetworkCabinet/AccentRail"] = ("steel", "B8BCBE"), ["NetworkCabinet/AccentServer"] = ("powdercoat", "2E3034"),
-            ["NetworkCabinet/AccentSilver"] = ("steel", "A8ACAF"), ["NetworkCabinet/AccentBlank"] = ("powdercoat", "34363A"), ["NetworkCabinet/AccentHandle"] = ("plastic", "2A2B2E"),
-            ["NetworkCabinet/AccentCable"] = ("plastic", "2F5FA8"), ["NetworkCabinet/AccentFoot"] = ("steel", "9EA2A4"), ["NetworkCabinet/AccentKick"] = ("rubber", "2A2A2D"),
-            ["UpsUnit/Body"] = ("powdercoat", "45484C"), ["UpsUnit/AccentFascia"] = ("plastic", "2B2D30"), ["UpsUnit/AccentGrille"] = ("powdercoat", "33363A"),
-            ["UpsUnit/AccentKey"] = ("plastic_rough", "5A5D61"), ["UpsUnit/AccentHandle"] = ("plastic", "2A2B2E"), ["UpsUnit/AccentSilver"] = ("steel", "A8ACAF"),
+            ["NetworkCabinet/Body"] = ("powdercoat_matt", "3A3C40"), ["NetworkCabinet/AccentRail"] = ("galvanized", "B8BCBE"), ["NetworkCabinet/AccentServer"] = ("powdercoat", "2E3034"),
+            ["NetworkCabinet/AccentSilver"] = ("aluminium", "A8ACAF"), ["NetworkCabinet/AccentBlank"] = ("powdercoat", "34363A"), ["NetworkCabinet/AccentHandle"] = ("plastic", "2A2B2E"),
+            ["NetworkCabinet/AccentCable"] = ("rubber", "2F5FA8"), ["NetworkCabinet/AccentFoot"] = ("steel", "9EA2A4"), ["NetworkCabinet/AccentKick"] = ("plastic_rough", "2A2A2D"),
+            ["UpsUnit/Body"] = ("powdercoat", "45484C"), ["UpsUnit/AccentFascia"] = ("plastic", "2B2D30"), ["UpsUnit/AccentGrille"] = ("powdercoat_matt", "33363A"),
+            ["UpsUnit/AccentKey"] = ("plastic_rough", "5A5D61"), ["UpsUnit/AccentHandle"] = ("plastic", "2A2B2E"), ["UpsUnit/AccentSilver"] = ("aluminium", "A8ACAF"),
             ["UpsUnit/AccentFan"] = ("plastic_rough", "2C2E31"), ["UpsUnit/AccentKick"] = ("plastic_rough", "303236"), ["UpsUnit/AccentWheel"] = ("rubber", "2A2A2D"),
-            ["TapeLibrary/Body"] = ("powdercoat", "3A3C40"), ["TapeLibrary/AccentTape"] = ("plastic", "32343A"), ["TapeLibrary/AccentLabel"] = ("plastic_rough", "D8D6CE"),
-            ["TapeLibrary/AccentMag"] = ("plastic_rough", "45474B"), ["TapeLibrary/AccentRobot"] = ("steel", "B8BCBE"), ["TapeLibrary/AccentSilver"] = ("steel", "A8ACAF"),
+            ["TapeLibrary/Body"] = ("powdercoat", "3A3C40"), ["TapeLibrary/AccentTape"] = ("plastic", "32343A"), ["TapeLibrary/AccentLabel"] = ("paper", "D8D6CE"),
+            ["TapeLibrary/AccentMag"] = ("plastic_rough", "45474B"), ["TapeLibrary/AccentRobot"] = ("aluminium", "B8BCBE"), ["TapeLibrary/AccentSilver"] = ("aluminium", "A8ACAF"),
             ["TapeLibrary/AccentBezel"] = ("plastic", "2A2B2E"), ["TapeLibrary/AccentHandle"] = ("plastic", "2A2B2E"), ["TapeLibrary/AccentVent"] = ("powdercoat", "2E3034"),
             ["TapeLibrary/AccentKick"] = ("plastic_rough", "303236"),
-            ["MonitorWall/Body"] = ("plastic", "2E3033"), ["MonitorWall/AccentFrame"] = ("powdercoat", "3A3C40"), ["MonitorWall/AccentMount"] = ("steel", "9EA2A4"),
+            ["MonitorWall/Body"] = ("plastic_satin", "2E3033"), ["MonitorWall/AccentFrame"] = ("powdercoat", "3A3C40"), ["MonitorWall/AccentMount"] = ("galvanized", "9EA2A4"),
             ["MonitorWall/AccentFoot"] = ("rubber", "2A2A2D"), ["MonitorWall/AccentCable"] = ("rubber", "26272A"), ["MonitorWall/AccentBox"] = ("powdercoat", "34363A"),
             // batch 7. Rest rooms (rest_rooms.py): a gloss nap pod on a dark plinth, a powder-coated bunk bed with timber slats,
             // an oak daybed, a quilted sofa booth
-            ["SleepPod/AccentPlinth"] = ("plastic_rough", "4A4C50"), ["SleepPod/AccentRim"] = ("rubber", "3C3D40"), ["SleepPod/AccentPanel"] = ("plastic", "5A5E63"),
-            ["SleepPod/AccentBlind"] = ("fabric", "9A968C"), ["SleepPod/AccentMattress"] = ("fabric", "6E7E8E"), ["SleepPod/AccentSheet"] = ("cloth", "C4C4BE"),
+            ["SleepPod/AccentPlinth"] = ("plastic_rough", "4A4C50"), ["SleepPod/AccentRim"] = ("rubber", "3C3D40"), ["SleepPod/AccentPanel"] = ("plastic_satin", "5A5E63"),
+            ["SleepPod/AccentBlind"] = ("fabric", "9A968C"), ["SleepPod/AccentMattress"] = ("cloth", "6E7E8E"), ["SleepPod/AccentSheet"] = ("cloth", "C4C4BE"),
             ["SleepPod/AccentBlanket"] = ("wool", "8A5A48"),
-            ["BunkBed/Body"] = ("powdercoat", "4C5056"), ["BunkBed/AccentCap"] = ("plastic_rough", "3E3F43"), ["BunkBed/AccentHead"] = ("laminate", "B8B2A6"),
-            ["BunkBed/AccentSlat"] = ("timber", "C9A877"), ["BunkBed/AccentMattress"] = ("fabric", "C2C6C8"), ["BunkBed/AccentSheet"] = ("cloth", "C6C6C0"),
+            ["BunkBed/Body"] = ("powdercoat_matt", "4C5056"), ["BunkBed/AccentCap"] = ("plastic_rough", "3E3F43"), ["BunkBed/AccentHead"] = ("laminate", "B8B2A6"),
+            ["BunkBed/AccentSlat"] = ("timber", "C9A877"), ["BunkBed/AccentMattress"] = ("cloth", "C2C6C8"), ["BunkBed/AccentSheet"] = ("cloth", "C6C6C0"),
             ["BunkBed/AccentBlanket"] = ("wool", "5E6B5A"), ["BunkBed/AccentBlanketLow"] = ("wool", "B87A4E"), ["DrumKit/AccentPort"] = ("rubber", "2A2A2C"), ["VocalBooth/AccentPlate"] = ("steel", "B4B8BC"),
-            ["Daybed/Body"] = ("oak", "B08A5E"), ["Daybed/AccentMattress"] = ("fabric", "6F7E86"), ["Daybed/AccentCushion"] = ("fabric", "8B8577"),
+            ["Daybed/Body"] = ("oak", "B08A5E"), ["Daybed/AccentMattress"] = ("cloth", "6F7E86"), ["Daybed/AccentCushion"] = ("wool", "8B8577"),
             ["Daybed/AccentBolster"] = ("wool", "B48A48"), ["Daybed/AccentThrow"] = ("wool", "8C4A3E"),
-            ["SofaPod/Body"] = ("wool", "4E5D6B"), ["SofaPod/AccentInner"] = ("fabric", "8E8A80"), ["SofaPod/AccentPiping"] = ("wool", "3F4B57"),
+            ["SofaPod/Body"] = ("wool", "4E5D6B"), ["SofaPod/AccentInner"] = ("felt", "8E8A80"), ["SofaPod/AccentPiping"] = ("wool", "3F4B57"),
             ["SofaPod/AccentLeg"] = ("powdercoat", "45474B"),
             // the music studio, part 2 (studio2.py): a guitar on its stand, a synth on its stand, a vocal booth of laminate panels
-            ["GuitarStand/AccentGuard"] = ("plastic", "DCD8CC"), ["GuitarStand/AccentPickup"] = ("plastic_rough", "3C3C3E"), ["GuitarStand/AccentChrome"] = ("steel", "C4C8CC"),
+            ["GuitarStand/AccentGuard"] = ("plastic_gloss", "DCD8CC"), ["GuitarStand/AccentPickup"] = ("plastic_rough", "3C3C3E"), ["GuitarStand/AccentChrome"] = ("chrome", "C4C8CC"),
             ["GuitarStand/TrimNeck"] = ("wood", "C9A36B"), ["GuitarStand/TrimBoard"] = ("wood", "7A5034"), ["GuitarStand/AccentStand"] = ("powdercoat", "3F4044"),
             ["GuitarStand/AccentPad"] = ("rubber", "404144"), ["GuitarStand/AccentHub"] = ("plastic_rough", "4A4B4E"),
-            ["SynthStand/AccentCheek"] = ("wood", "8A5E3C"), ["SynthStand/AccentPanel"] = ("powdercoat", "46484C"), ["SynthStand/AccentKnob"] = ("plastic", "B8BABC"),
-            ["SynthStand/AccentButton"] = ("plastic", "D8D6CE"), ["SynthStand/AccentWheel"] = ("rubber", "404144"), ["SynthStand/AccentBlackKey"] = ("plastic", "3A3A3D"),
-            ["SynthStand/AccentFelt"] = ("fabric", "7A2A2A"), ["SynthStand/AccentJack"] = ("steel", "C0C4C8"), ["SynthStand/TrimKey"] = ("plastic", "DFDCD3"),
-            ["SynthStand/AccentStand"] = ("powdercoat", "3F4044"), ["SynthStand/AccentPad"] = ("rubber", "404144"), ["SynthStand/AccentHub"] = ("plastic_rough", "4A4B4E"),
-            ["VocalBooth/AccentFrame"] = ("steel", "A2A6AA"), ["VocalBooth/AccentKick"] = ("plastic_rough", "45474B"), ["VocalBooth/AccentLeaf"] = ("laminate", "8E918C"),
-            ["VocalBooth/AccentSeal"] = ("rubber", "3E3F42"), ["VocalBooth/AccentHandle"] = ("steel", "C0C4C8"), ["VocalBooth/AccentSign"] = ("plastic_rough", "3E4044"),
-            ["VocalBooth/AccentVent"] = ("powdercoat", "8E9296"), ["VocalBooth/AccentPort"] = ("steel", "A2A6AA"), ["VocalBooth/AccentMic"] = ("powdercoat", "4A4C50"),
-            ["VocalBooth/AccentCarpet"] = ("fabric", "55575C"), ["VocalBooth/TrimFoam"] = ("fabric", "4E5054"),
+            ["SynthStand/AccentCheek"] = ("wood_gloss", "8A5E3C"), ["SynthStand/AccentPanel"] = ("powdercoat", "46484C"), ["SynthStand/AccentKnob"] = ("plastic", "B8BABC"),
+            ["SynthStand/AccentButton"] = ("plastic", "D8D6CE"), ["SynthStand/AccentWheel"] = ("rubber", "404144"), ["SynthStand/AccentBlackKey"] = ("plastic_gloss", "3A3A3D"),
+            ["SynthStand/AccentFelt"] = ("felt", "7A2A2A"), ["SynthStand/AccentJack"] = ("chrome", "C0C4C8"), ["SynthStand/TrimKey"] = ("plastic_gloss", "DFDCD3"),
+            ["SynthStand/AccentStand"] = ("powdercoat_matt", "3F4044"), ["SynthStand/AccentPad"] = ("rubber", "404144"), ["SynthStand/AccentHub"] = ("plastic_rough", "4A4B4E"),
+            ["VocalBooth/AccentFrame"] = ("aluminium", "A2A6AA"), ["VocalBooth/AccentKick"] = ("plastic_rough", "45474B"), ["VocalBooth/AccentLeaf"] = ("laminate", "8E918C"),
+            ["VocalBooth/AccentSeal"] = ("rubber", "3E3F42"), ["VocalBooth/AccentHandle"] = ("chrome", "C0C4C8"), ["VocalBooth/AccentSign"] = ("plastic_rough", "3E4044"),
+            ["VocalBooth/AccentVent"] = ("powdercoat", "8E9296"), ["VocalBooth/AccentPort"] = ("steel", "A2A6AA"), ["VocalBooth/AccentMic"] = ("powdercoat_matt", "4A4C50"),
+            ["VocalBooth/AccentCarpet"] = ("felt", "55575C"), ["VocalBooth/TrimFoam"] = ("felt", "4E5054"),
             // the music studio, part 1 (studio.py): a walnut mixing desk with its console and rack, a wine-lacquered drum kit
             // with bronze cymbals, a mic on its stand, a tolex amp
             ["MixingDesk/Body"] = ("laminate", "8A6446"), ["MixingDesk/AccentArm"] = ("leather", "3E3A37"), ["MixingDesk/AccentKick"] = ("plastic_rough", "3A3B3D"),
-            ["MixingDesk/AccentMixer"] = ("powdercoat", "6A6E72"), ["MixingDesk/AccentCheek"] = ("oak", "A8825A"), ["MixingDesk/AccentKnob"] = ("plastic", "45474B"),
-            ["MixingDesk/TrimFader"] = ("plastic", "C9C9C3"), ["MixingDesk/AccentRack"] = ("powdercoat", "3C3D40"), ["MixingDesk/TrimGear"] = ("steel", "B8BBBE"),
-            ["MixingDesk/AccentHandle"] = ("steel", "B6BABC"), ["MixingDesk/AccentPc"] = ("powdercoat", "3E3F42"), ["MixingDesk/AccentMonitor"] = ("plastic", "404246"),
-            ["MixingDesk/AccentSpeaker"] = ("plastic_rough", "3E3E40"), ["MixingDesk/AccentCone"] = ("plastic", "D8D6CE"), ["MixingDesk/AccentPad"] = ("rubber", "46464A"),
-            ["DrumKit/AccentHead"] = ("plastic_rough", "DCDAD2"), ["DrumKit/AccentFront"] = ("plastic_rough", "CFC9BC"), ["DrumKit/TrimHoop"] = ("steel", "C4C8CC"),
-            ["DrumKit/AccentStand"] = ("steel", "B8BCC0"), ["DrumKit/AccentFoot"] = ("rubber", "3A3A3C"), ["DrumKit/TrimCymbal"] = ("steel", "D2B06A"),
-            ["DrumKit/AccentSeat"] = ("leather", "3F3B38"), ["DrumKit/AccentPedal"] = ("steel", "A8AAAC"), ["DrumKit/AccentBeater"] = ("wool", "D8D2C0"),
-            ["MicStand/Body"] = ("powdercoat", "3E3F42"), ["MicStand/AccentHub"] = ("plastic", "4A4B4F"), ["MicStand/AccentFoot"] = ("rubber", "3A3A3C"),
-            ["MicStand/AccentMic"] = ("steel", "C4C2BA"), ["MicStand/AccentGrille"] = ("steel", "B8B8B4"), ["MicStand/AccentMount"] = ("plastic", "46474B"),
+            ["MixingDesk/AccentMixer"] = ("powdercoat_matt", "6A6E72"), ["MixingDesk/AccentCheek"] = ("oak_gloss", "A8825A"), ["MixingDesk/AccentKnob"] = ("plastic", "45474B"),
+            ["MixingDesk/TrimFader"] = ("plastic", "C9C9C3"), ["MixingDesk/AccentRack"] = ("powdercoat", "3C3D40"), ["MixingDesk/TrimGear"] = ("aluminium", "B8BBBE"),
+            ["MixingDesk/AccentHandle"] = ("chrome", "B6BABC"), ["MixingDesk/AccentPc"] = ("powdercoat", "3E3F42"), ["MixingDesk/AccentMonitor"] = ("plastic", "404246"),
+            ["MixingDesk/AccentSpeaker"] = ("plastic_rough", "3E3E40"), ["MixingDesk/AccentCone"] = ("paper", "D8D6CE"), ["MixingDesk/AccentPad"] = ("rubber", "46464A"),
+            ["DrumKit/AccentHead"] = ("plastic_rough", "DCDAD2"), ["DrumKit/AccentFront"] = ("plastic_rough", "CFC9BC"), ["DrumKit/TrimHoop"] = ("chrome", "C4C8CC"),
+            ["DrumKit/AccentStand"] = ("chrome", "B8BCC0"), ["DrumKit/AccentFoot"] = ("rubber", "3A3A3C"), ["DrumKit/TrimCymbal"] = ("brass", "D2B06A"),
+            ["DrumKit/AccentSeat"] = ("leatherette", "3F3B38"), ["DrumKit/AccentPedal"] = ("aluminium_cast", "A8AAAC"), ["DrumKit/AccentBeater"] = ("felt", "D8D2C0"),
+            ["MicStand/Body"] = ("powdercoat_matt", "3E3F42"), ["MicStand/AccentHub"] = ("aluminium_cast", "4A4B4F"), ["MicStand/AccentFoot"] = ("rubber", "3A3A3C"),
+            ["MicStand/AccentMic"] = ("aluminium", "C4C2BA"), ["MicStand/AccentGrille"] = ("steel", "B8B8B4"), ["MicStand/AccentMount"] = ("plastic", "46474B"),
             ["MicStand/AccentElastic"] = ("cloth", "5A5A5E"), ["MicStand/TrimPop"] = ("cloth", "4A4A4E"), ["MicStand/AccentCable"] = ("rubber", "3C3C3E"),
             ["AmpCabinet/AccentInside"] = ("plastic_rough", "3A3836"), ["AmpCabinet/AccentGrille"] = ("cloth", "8C8A84"), ["AmpCabinet/TrimPiping"] = ("plastic", "D0CCC0"),
-            ["AmpCabinet/TrimPanel"] = ("steel", "B4B6B8"), ["AmpCabinet/TrimLogo"] = ("steel", "C0C2C4"), ["AmpCabinet/AccentKnob"] = ("plastic", "3E3E40"),
-            ["AmpCabinet/AccentJack"] = ("steel", "B6BABC"), ["AmpCabinet/AccentCorner"] = ("steel", "B6BABC"), ["AmpCabinet/AccentHandle"] = ("steel", "B6BABC"),
-            ["AmpCabinet/AccentFoot"] = ("rubber", "3A3A3C"), ["AmpCabinet/AccentMagnet"] = ("steel", "6A6C70"), ["AmpCabinet/AccentCone"] = ("plastic_rough", "4A4642"),
-            ["AmpCabinet/AccentChassis"] = ("steel", "9A9C9E"), ["AmpCabinet/AccentTube"] = ("ceramic", "6A6660"),
+            ["AmpCabinet/TrimPanel"] = ("aluminium", "B4B6B8"), ["AmpCabinet/TrimLogo"] = ("chrome", "C0C2C4"), ["AmpCabinet/AccentKnob"] = ("plastic", "3E3E40"),
+            ["AmpCabinet/AccentJack"] = ("chrome", "B6BABC"), ["AmpCabinet/AccentCorner"] = ("chrome", "B6BABC"), ["AmpCabinet/AccentHandle"] = ("steel", "B6BABC"),
+            ["AmpCabinet/AccentFoot"] = ("rubber", "3A3A3C"), ["AmpCabinet/AccentMagnet"] = ("iron", "4A4C50"), ["AmpCabinet/AccentCone"] = ("paper", "4A4642"),
+            ["AmpCabinet/AccentChassis"] = ("galvanized", "9A9C9E"), ["AmpCabinet/AccentTube"] = ("ceramic", "6A6660"),
             // control room desks (control_desks.py): pale laminate on dark powder-coated frames, rubber edges; a maple
             // butcher-block work table; a lobby kiosk in white powder coat with a brushed front
-            ["SupervisorDesk/Body"] = ("laminate", "D6D4CE"), ["SupervisorDesk/AccentEdge"] = ("rubber", "2C2D30"), ["SupervisorDesk/TrimRail"] = ("steel", "A8ACB0"),
+            ["SupervisorDesk/Body"] = ("laminate", "D6D4CE"), ["SupervisorDesk/AccentEdge"] = ("rubber", "2C2D30"), ["SupervisorDesk/TrimRail"] = ("aluminium", "A8ACB0"),
             ["SupervisorDesk/AccentKick"] = ("plastic_rough", "2A2B2E"), ["SupervisorDesk/AccentFrame"] = ("powdercoat", "3C3F44"), ["SupervisorDesk/AccentGlide"] = ("rubber", "2A2A2D"),
-            ["SupervisorDesk/AccentPanel"] = ("powdercoat", "6E7378"), ["SupervisorDesk/AccentTray"] = ("steel", "8E9296"), ["SupervisorDesk/AccentCable"] = ("plastic_rough", "303236"),
-            ["SupervisorDesk/AccentMonitor"] = ("plastic", "2E3034"), ["SupervisorDesk/AccentPhone"] = ("plastic", "3A3C40"), ["SupervisorDesk/AccentMic"] = ("powdercoat", "35373B"),
+            ["SupervisorDesk/AccentPanel"] = ("powdercoat", "6E7378"), ["SupervisorDesk/AccentTray"] = ("steel", "8E9296"), ["SupervisorDesk/AccentCable"] = ("rubber", "303236"),
+            ["SupervisorDesk/AccentMonitor"] = ("plastic_satin", "2E3034"), ["SupervisorDesk/AccentPhone"] = ("plastic", "3A3C40"), ["SupervisorDesk/AccentMic"] = ("powdercoat_matt", "35373B"),
             ["ConsoleDesk/Body"] = ("laminate", "D2D1CC"), ["ConsoleDesk/AccentEnd"] = ("powdercoat", "3C3F44"), ["ConsoleDesk/AccentEdge"] = ("rubber", "2C2D30"),
             ["ConsoleDesk/AccentBay"] = ("powdercoat", "4A4D52"), ["ConsoleDesk/AccentKick"] = ("plastic_rough", "2A2B2E"), ["ConsoleDesk/AccentPanel"] = ("plastic_rough", "34373C"),
-            ["ConsoleDesk/AccentMonitor"] = ("plastic", "2E3034"), ["ConsoleDesk/AccentPhone"] = ("plastic", "3A3C40"), ["ConsoleDesk/TrimLock"] = ("steel", "B6BABC"),
+            ["ConsoleDesk/AccentMonitor"] = ("plastic_satin", "2E3034"), ["ConsoleDesk/AccentPhone"] = ("plastic", "3A3C40"), ["ConsoleDesk/TrimLock"] = ("chrome", "B6BABC"),
             ["WorkTable/Body"] = ("oak", "C9A878"), ["WorkTable/AccentFrame"] = ("powdercoat", "5A6470"), ["WorkTable/AccentGlide"] = ("plastic_rough", "2A2A2D"),
-            ["WorkTable/AccentBox"] = ("cardboard", "A88B62"), ["WorkTable/TrimPaper"] = ("paper", "DCDAD2"), ["WorkTable/AccentTrimmer"] = ("plastic", "5C6B5E"),
-            ["WorkTable/TrimRail"] = ("steel", "B6BABC"), ["WorkTable/AccentKick"] = ("plastic_rough", "2A2B2E"),
-            ["InfoKiosk/AccentBase"] = ("powdercoat", "3A3C40"), ["InfoKiosk/AccentFront"] = ("steel", "B6BABC"), ["InfoKiosk/AccentCap"] = ("powdercoat", "3C3F44"),
-            ["InfoKiosk/AccentGlass"] = ("ceramic", "1B1D20"), ["InfoKiosk/AccentSlot"] = ("plastic_rough", "2A2A2D"), ["InfoKiosk/AccentKick"] = ("plastic_rough", "2A2B2E"),
-            ["InfoKiosk/TrimLock"] = ("steel", "B6BABC"), ["InfoKiosk/AccentLed"] = ("plastic", "3F8F4A"),
+            ["WorkTable/AccentBox"] = ("cardboard", "A88B62"), ["WorkTable/TrimPaper"] = ("paper", "DCDAD2"), ["WorkTable/AccentTrimmer"] = ("powdercoat", "5C6B5E"),
+            ["WorkTable/TrimRail"] = ("aluminium", "B6BABC"), ["WorkTable/AccentKick"] = ("plastic_rough", "2A2B2E"),
+            ["InfoKiosk/AccentBase"] = ("powdercoat", "3A3C40"), ["InfoKiosk/AccentFront"] = ("steel_matt", "B6BABC"), ["InfoKiosk/AccentCap"] = ("powdercoat", "3C3F44"),
+            ["InfoKiosk/AccentGlass"] = ("plastic_gloss", "1B1D20"), ["InfoKiosk/AccentSlot"] = ("plastic_rough", "2A2A2D"), ["InfoKiosk/AccentKick"] = ("plastic_rough", "2A2B2E"),
+            ["InfoKiosk/TrimLock"] = ("chrome", "B6BABC"), ["InfoKiosk/AccentLed"] = ("plastic", "3F8F4A"),
+            // the audit of every model's parts (2026-12-11): what each is made of and how it is finished
+            ["AcousticPanel/Body"] = ("felt", "3E4046"), ["AcousticPanel/Accent"] = ("powdercoat_matt", null), ["AirCompressor/Body"] = ("powdercoat_gloss", null), ["AirCompressor/Accent"] = ("powdercoat_matt", null),
+            ["AirCompressor/Trim"] = ("aluminium_cast", null), ["AirHockey/Trim"] = ("laminate_gloss", "E2E2DC"), ["AirHockey/Accent"] = ("plastic", null), ["AlarmPanel/Trim"] = ("aluminium", null),
+            ["AlarmPanel/Accent"] = ("plastic_gloss", "9C1F1C"), ["AnesthesiaMachine/Body"] = ("powdercoat_gloss", "D4D4CE"), ["AnesthesiaMachine/Accent"] = ("plastic_satin", null), ["AnesthesiaMachine/AccentPull"] = ("aluminium", null),
+            ["AnesthesiaMachine/Trim"] = ("chrome", null), ["AreaRug/Body"] = ("wool", null), ["AvCredenza/Accent"] = ("plastic_satin", null), ["BarCounter/Body"] = ("oak_gloss", "9A744C"),
+            ["BarCounter/Trim"] = ("wood_gloss", "3E2C22"), ["BarCounter/Accent"] = ("brass", null), ["BathVanity/Trim"] = ("chrome", null), ["BathVanity/TrimDoor"] = ("chrome", null),
+            ["BayLines/Model"] = ("powdercoat_matt", null), ["BedCurtain/Trim"] = ("aluminium", null), ["BedHeadwall/Body"] = ("aluminium", null), ["BedHeadwall/Trim"] = ("chrome", null),
+            ["BedHeadwall/Accent"] = ("plastic_satin", null), ["Bench/Accent"] = ("powdercoat_matt", "3A3C40"), ["BenchIsland/Body"] = ("powdercoat_matt", "3A3C40"), ["BenchIsland/Trim"] = ("chrome", null),
+            ["BinPair/Accent"] = ("plastic_satin", null), ["BinPair/Trim"] = ("plastic_rough", "3E5672"), ["CableMachine/Trim"] = ("chrome", null), ["CableMachine/Accent"] = ("iron", "2E3034"),
+            ["CableMachine/Body"] = ("powdercoat_matt", null), ["Cage/Accent"] = ("iron", "2E2F33"), ["Cage/Body"] = ("iron", "6A6C70"), ["CashShelf/Body"] = ("galvanized", null),
+            ["ChangingTable/Body"] = ("plastic_satin", null), ["ChangingTable/Trim"] = ("leatherette", "4A5566"), ["ChangingTable/Accent"] = ("steel_polished", null), ["ClinicBench/TrimPull"] = ("aluminium", null),
+            ["CoffeeTable/Accent"] = ("powdercoat_matt", "2C2D30"), ["ComponentShelf/Body"] = ("galvanized", null), ["CorridorBench/Body"] = ("leatherette", "4A5566"), ["CorridorBench/Accent"] = ("powdercoat_matt", "2E3034"),
+            ["CracUnit/Accent"] = ("powdercoat_matt", null), ["Crate/Accent"] = ("galvanized", null), ["Crate/AccentLid"] = ("timber", "97764E"), ["CrateStack/Accent"] = ("timber", "7E6040"),
+            ["CurtainDivider/Body"] = ("chrome", null), ["CurtainDivider/Accent"] = ("cloth", null), ["DefibCabinet/Accent"] = ("plastic_satin", "9C1F1C"), ["DepositWall/Body"] = ("aluminium", null),
+            ["DepositWall/Accent"] = ("brass", null), ["DeskLamp/Body"] = ("powdercoat_matt", "33353A"), ["DeskLamp/Accent"] = ("gloss", null), ["DirectoryBoard/Accent"] = ("powdercoat_matt", null),
+            ["DisplayCase/Accent"] = ("aluminium", null), ["DisplayCase/Trim"] = ("brass", null), ["DisplayCase/Body"] = ("oak_gloss", "9A744C"), ["DoctorDesk/TrimPull"] = ("aluminium", null),
+            ["DrumPair/Trim"] = ("galvanized", null), ["DrumPair/Accent"] = ("plastic_rough", null), ["EggChair/Accent"] = ("chrome", null), ["ElevatorDoors/Body"] = ("steel_matt", null),
+            ["EngineHoist/Trim"] = ("galvanized", null), ["EngineHoist/Accent"] = ("iron", "2E2F31"), ["ExamTable/Trim"] = ("paper", "D6D4CC"), ["FilingCabinet/AccentHandle"] = ("aluminium", null),
+            ["Flipchart/Body"] = ("laminate_gloss", "DADAD6"), ["Flipchart/Accent"] = ("aluminium", null), ["FloorLamp/Body"] = ("steel_matt", null), ["FloorLamp/Accent"] = ("fabric", null),
+            ["Fridge/AccentHandle"] = ("steel_matt", null), ["FumeHood/Trim"] = ("galvanized", null), ["FumeHood/TrimHandle"] = ("steel_matt", null), ["FumeHood/TrimSash"] = ("steel_matt", null),
+            ["FumeHood/Accent"] = ("ceramic_matt", "303236"), ["GamingCorner/Accent"] = ("plastic_satin", "26272A"), ["GamingCorner/AccentHandle"] = ("aluminium", null), ["GamingCorner/Trim"] = ("plastic_gloss", "3E5672"),
+            ["GarageDoor/Accent"] = ("galvanized", null), ["GoldPallet/Body"] = ("gold", null), ["Hammock/Body"] = ("powdercoat_matt", "34363A"), ["Hammock/Accent"] = ("cloth", "B9AE98"),
+            ["HandSanitizer/Trim"] = ("plastic_gloss", "8FA6B0"), ["HandSanitizer/Accent"] = ("plastic_satin", null), ["HoseReel/Trim"] = ("brass", null), ["InstrumentTable/Body"] = ("steel_matt", null),
+            ["InstrumentTable/Trim"] = ("steel_polished", null), ["JanitorCart/Trim"] = ("plastic", "4A6E9A"), ["Jukebox/Body"] = ("oak_gloss", "9A744C"), ["Jukebox/Accent"] = ("chrome", null),
+            ["KettlebellRack/Body"] = ("powdercoat_matt", null), ["KettlebellRack/Accent"] = ("iron", "2C2D30"), ["KitchenSink/Accent"] = ("steel_matt", null), ["KitchenSink/Trim"] = ("oak_matt", "9A744C"),
+            ["LabBench/Trim"] = ("powdercoat_matt", "B4B6B4"), ["LaundryCart/Body"] = ("chrome", null), ["LaundryCart/Accent"] = ("cloth", "C9C2B0"), ["LinenCart/Body"] = ("cloth", null),
+            ["LinenCart/Trim"] = ("chrome", null), ["Lockers/Body"] = ("powdercoat_matt", "5A7183"), ["LogoTotem/Accent"] = ("plastic_gloss", null), ["MailCart/Accent"] = ("powdercoat_matt", "2E3033"),
+            ["MailCart/Body"] = ("laminate", null), ["MailShelf/Body"] = ("laminate", null), ["MailShelf/BodyKnob"] = ("aluminium", null), ["MatRack/Accent"] = ("rubber", "4A5566"),
+            ["MatRack/Trim"] = ("cloth", null), ["MatRack/Body"] = ("oak_matt", null), ["MedFridge/Accent"] = ("plastic_satin", null), ["MedFridge/AccentHandle"] = ("aluminium", null),
+            ["MedTable/Accent"] = ("leatherette", "34404C"), ["MedWorkstation/Accent"] = ("plastic_rough", null), ["MedWorkstation/Trim"] = ("aluminium", null), ["MedWorkstation/TrimLock"] = ("chrome", null),
+            ["MedicationCart/Body"] = ("powdercoat_gloss", null), ["MedicationCart/Accent"] = ("plastic_satin", null), ["MedicationCart/AccentPull"] = ("aluminium", null), ["MedicationCart/Trim"] = ("chrome", null),
+            ["MedicationCart/TrimLabel"] = ("aluminium", null), ["Microwave/AccentGlassDoor"] = ("plastic_gloss", "1B1D20"), ["MobileWhiteboard/Accent"] = ("aluminium", null), ["MobileWhiteboard/Body"] = ("powdercoat", null),
+            ["NoticeBoard/Accent"] = ("paper", null), ["OilDrain/Trim"] = ("galvanized", null), ["OilDrain/Body"] = ("powdercoat_gloss", null), ["OilDrums/Trim"] = ("iron", null),
+            ["PaintRack/Accent"] = ("powdercoat_matt", null), ["PaperBin/Body"] = ("laminate", null), ["PaperBin/Accent"] = ("plastic_rough", null), ["PaperStack/Trim"] = ("timber", null),
+            ["PartsCabinet/Body"] = ("powdercoat_matt", null), ["PartsCabinet/Accent"] = ("plastic_gloss", null), ["PartsCabinet/Trim"] = ("plastic", null), ["Pinball/Accent"] = ("steel_polished", null),
+            ["Pinball/Trim"] = ("laminate_gloss", null), ["PingPongTable/Body"] = ("laminate_matt", null), ["Plant/Accent"] = ("ceramic_matt", "8C6A55"), ["PlanterLarge/Trim"] = ("timber", null),
+            ["Plotter/Accent"] = ("plastic_rough", null), ["Plotter/Trim"] = ("paper", "CCCCC6"), ["PokerTable/Accent"] = ("leatherette", null), ["PowerCage/Body"] = ("powdercoat_matt", null),
+            ["PowerCage/Trim"] = ("chrome", null), ["Printer3d/Trim"] = ("plastic", null), ["Printer3d/Accent"] = ("powdercoat_matt", null), ["PrivacyScreen/Body"] = ("chrome", null),
+            ["PrivacyScreen/Accent"] = ("cloth", "4A5566"), ["PunchingBag/Accent"] = ("leatherette", "9C1F1C"), ["QueueBarrier/Body"] = ("chrome", null), ["QueueBarrier/Trim"] = ("cloth", "9C1F1C"),
+            ["QueueBarrier/Accent"] = ("iron", null), ["RadioRack/Body"] = ("powdercoat_matt", null), ["RadioRack/Accent"] = ("powdercoat", null), ["RadioRack/Trim"] = ("aluminium", null),
+            ["RobotArm/Accent"] = ("aluminium_cast", null), ["RobotTable/Trim"] = ("powdercoat", null), ["RollingCage/Body"] = ("galvanized", null), ["RoundTable/Accent"] = ("aluminium_cast", null),
+            ["Safe/Body"] = ("powdercoat_matt", null), ["Safe/AccentHandle"] = ("chrome", null), ["Safe/AccentHinge"] = ("steel_polished", null), ["SanitaryBin/Body"] = ("steel_matt", null),
+            ["ScopeCart/Body"] = ("powdercoat", null), ["ScopeCart/Accent"] = ("plastic_satin", null), ["ScrapShrine/Body"] = ("plastic_satin", null), ["ScrubSink/Trim"] = ("chrome", null),
+            ["Sculpture/Accent"] = ("brass", null), ["Sculpture/Trim"] = ("steel_polished", null), ["SectionalSofa/Trim"] = ("wool", "5E6A7C"), ["SectionalSofa/Accent"] = ("plastic_rough", null),
+            ["Shelf/Body"] = ("powdercoat_matt", null), ["Shredder/Body"] = ("plastic_satin", null), ["Shredder/Accent"] = ("aluminium", null), ["StorageRack/Body"] = ("powdercoat_matt", null),
+            ["StorageRack/Trim"] = ("galvanized", null), ["StudioCouch/Accent"] = ("steel_polished", null), ["SupplyShelf/Body"] = ("laminate", null), ["Terminal/BodyMonitors"] = ("plastic_satin", null),
+            ["TowelDispenser/Trim"] = ("paper", "D8D4C8"), ["TowelShelf/Trim"] = ("cloth", "4A5566"), ["TvStand/Accent"] = ("plastic_satin", null), ["UmbrellaStand/Accent"] = ("steel_polished", null),
+            ["UmbrellaStand/Trim"] = ("fabric", "4A5566"), ["VaultConsole/Trim"] = ("plastic_satin", null), ["VaultConsole/Stripe"] = ("powdercoat", null), ["VaultConsole/LampBase"] = ("chrome", null),
+            ["VendingMachine/AccentCoils"] = ("chrome", null), ["VitalsMonitor/Trim"] = ("chrome", null), ["WashingMachine/AccentRingDrum"] = ("steel_matt", null), ["WeighingScale/Accent"] = ("steel_polished", null),
+            ["WeightBench/AccentPad"] = ("leatherette", "3C3D41"), ["Wheelchair/Body"] = ("chrome", null), ["Wheelchair/Trim"] = ("aluminium", null),
         };
 
         /// <summary>The surface in a house long left (nothing: the house's own paint, with its own wear, stays).</summary>
-        static string Worn(string surface) => surface switch
+        static string Worn(string surface) => FamilyOf(surface) switch
         {
             "powdercoat" or "wood" or "oak" or "timber" => null, // the facility's painted steel, every piece worn its own way (WearVariants)
-            "plastic" => "plastic_rough",
+            "plastic" => "plastic_rough",                        // (whatever its finish was: years of dust and sun)
             _ => surface,
         };
 
         /// <summary>The surface on a material: its textures, its own colour, the wear of a kept thing — or, worn, of one left for years.</summary>
-        internal static void SetSurface(Material m, string surface, Color color, float scale = 1f, float wear = 0f, bool thing = false, string folder = null, bool furniture = false)
+        /// <param name="gloss">Where the finish is known (<see cref="Stealth.Level.PhysicalMaterials.Sheen(string, float)"/>): how glossy a one, from its matt end (0) to its glossy end (1) — a thing left for years is at the matt end.</param>
+        internal static void SetSurface(Material m, string surface, Color color, float scale = 1f, float wear = 0f, bool thing = false, string folder = null, bool furniture = false, float gloss = 0.5f)
         {
+            // (a finish: its family's textures and wear, its own smoothness and metal)
+            Finishes.TryGetValue(surface, out var finish);
+            if (finish != null) { surface = finish.Surface; if (finish.Gloss >= 0f) gloss = finish.Gloss; }
             // wear: 0 kept, 0.5 in daily hard use, 1 years without care
             bool worn = wear >= 0.99f;
             float W(float kept, float left) => Mathf.Lerp(kept, left, wear);
             var s = Surfaces[surface];
             m.shader = Shader.Find("Stealth/Surface");
+            // measured values (PhysicalMaterials): a metal part reflects what its metal does — the colour it was given says
+            // which — and nothing else is darker than coal or lighter than snow; a scan has its own colour
+            bool metal = folder == null && Metals.Contains(surface);
+            var picked = color; // (how much grime and scuffing shows goes by the colour the part was given)
+            if (folder == null) color = metal ? Stealth.Level.PhysicalMaterials.Metal(color) : Stealth.Level.PhysicalMaterials.Albedo(color);
+            // (the metal's own colour; iron as dark as the part was given: blackened, oiled, cast)
+            if (metal && finish?.F0 != null) { var f0 = (finish.F0.Value * (finish.Darkens ? Mathf.Clamp(picked.grayscale / 0.5f, 0.35f, 1f) : 1f)).gamma; f0.a = color.a; color = f0; }
             float lit = Mathf.GammaToLinearSpace(SurfaceLight);
             var linear = color.linear;
             // (a scan has its own colour: the tint is only a shift of it; our surfaces are neutral round SurfaceLight)
             Color Tint(float k) => folder != null ? color : new(Mathf.LinearToGammaSpace(linear.r / lit * k), Mathf.LinearToGammaSpace(linear.g / lit * k), Mathf.LinearToGammaSpace(linear.b / lit * k), color.a);
             FamiliesBuilder.SetPbr(m, folder ?? $"{SurfaceTextures}/{surface}", Tint(1f), 1f, 1f / (s.Tile * scale));
+            if (metal) m.SetFloat("_Metallic", 1f); // (all of it metal: the shader takes the larger of this and the mask's, which says 0.8)
+            if (folder == null && Stealth.Level.PhysicalMaterials.Sheen(surface, out _, out _)) m.SetFloat("_Smoothness", SheenOf(surface, Mathf.Lerp(gloss, 0f, wear)));
+            // (a finish of a known smoothness: the texture's own level trimmed to it — a fifth duller after years without care)
+            // Duller than the texture: the texture times a share. Smoother: every texel brought towards a mirror by the same
+            // share (_SmoothLift) — times 1.6, chrome on the steel's texture clipped its brighter half to a perfect mirror.
+            m.SetFloat("_SmoothLift", 0f);
+            if (finish != null && finish.Smooth > 0f)
+            {
+                float mean = Mathf.Clamp(Stealth.Level.MaterialGloss.Mean(FamiliesBuilder.Tex($"{SurfaceTextures}/{surface}/mask.png")).a, 0.05f, 0.95f);
+                float to = finish.Smooth * Mathf.Lerp(1f, 0.8f, wear);
+                m.SetFloat("_Smoothness", Mathf.Min(1f, to / mean));
+                m.SetFloat("_SmoothLift", to > mean ? 1f - (1f - to) / (1f - mean) : 0f);
+            }
             foreach (var map in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap" }) m.SetTextureScale(map, m.GetTextureScale("_BaseMap"));
             m.SetTexture("_WearMap", FamiliesBuilder.Tex($"{SurfaceTextures}/wear.png"));
             m.SetTexture("_ReliefMap", FamiliesBuilder.Tex($"{SurfaceTextures}/relief.png"));
             m.SetFloat("_ReliefTile", thing ? 0.35f : 1.6f);
-            m.SetFloat("_Relief", s.Relief * (thing ? 0.6f : W(1f, 1.5f)));
+            m.SetFloat("_Relief", s.Relief * (thing ? 0.6f : W(1f, 1.5f)) * (finish?.Relief ?? 1f));
             // (grime shows on a pale thing: a kept white cabinet's dirt is at its edges, handles and plinth, not in blotches
             // over its doors — the critic read our clouds and floor dirt on white laminate as mould and concrete)
-            bool pale = furniture && folder == null && !worn && color.grayscale > 0.6f;
+            bool pale = furniture && folder == null && !worn && picked.grayscale > 0.6f;
             m.SetFloat("_Clouds", s.Clouds * W(1f, 1.6f) * (pale ? 0.45f : 1f));
             m.SetFloat("_WallBand", 0f);
             m.SetFloat("_Contact", 0f);
@@ -797,37 +973,80 @@ namespace Stealth.EditorTools
             m.SetFloat("_WearTile", thing ? 0.38f : 1.15f);
             float k = W(1f, 1.9f);
             m.SetFloat("_Smudges", Mathf.Clamp01(s.Smudges * (worn || thing ? 1.2f : pale ? 0.7f : 1f)));
+            // One piece is never one gloss (the roughness is the one map that tells what a surface has been through): wiped
+            // here and dull there, burnished along the edges hands brush, dust on what faces up, a print the shinier spot on
+            // satin paint. The shader had all four, and every material left them at 0 until 2026-12-12: a locker's door
+            // was one smoothness to within 0.016 (Docs/PhotorealismTodo.md, section 20).
+            m.SetFloat("_SheenVary", W(0.5f, 0.8f));
+            m.SetFloat("_EdgePolish", s.Fuzz > 0f || s.Smudges <= 0f ? 0f : thing ? 0.3f : W(0.5f, 0.3f)); // (cloth, paper and leaves do not burnish)
+            m.SetFloat("_Dust", furniture ? W(0.22f, 0.7f) : 0f);
+            m.SetFloat("_SmudgeSheen", 1f);
             // (on dark paint the scuffs show the pale primer under it: the critic read a dark cabinet's scratches as the veins of
             // marble — fewer the darker the paint, a third at the darkest; 2026-11-30)
-            float scuffs = furniture && folder == null && !worn ? Mathf.Lerp(0.35f, 1f, Mathf.InverseLerp(0.12f, 0.4f, color.grayscale)) : 1f;
+            float scuffs = furniture && folder == null && !worn ? Mathf.Lerp(0.35f, 1f, Mathf.InverseLerp(0.12f, 0.4f, picked.grayscale)) : 1f;
             m.SetFloat("_Scratches", Mathf.Clamp01(s.Scratches * k * scuffs));
             m.SetFloat("_Stains", Mathf.Clamp01(W(0f, 0.55f) + s.Stains));
             m.SetFloat("_Streaks", Mathf.Clamp01(W(0f, 0.6f) + s.Runs));
             m.SetFloat("_EdgeWear", Mathf.Clamp01(s.Edges * (thing ? 1.4f : W(1.1f, 1.9f))));
             var under = s.Under > 0f ? new Color(s.Under, s.Under, s.Under) : s.Lighter < 1f ? color * s.Lighter : Color.Lerp(color, new Color(0.86f, 0.84f, 0.8f), (s.Lighter - 1f) * 1.1f); // scuffed paler
             m.SetColor("_WearColor", under);
-            m.SetFloat("_WearMetal", s.UnderMetal);
+            m.SetFloat("_WearMetal", metal ? 1f : s.UnderMetal);
             m.SetFloat("_WearSmooth", s.UnderSmooth);
+            m.SetFloat("_Fuzz", s.Fuzz);
+            m.SetFloat("_GrazeSheen", 0f); // (a wall's paint: WallPaint, Finish)
             m.SetFloat("_Corners", W(pale ? 0.3f : 0.5f, 0.9f));
             m.SetFloat("_FloorDirt", thing ? 0f : W(pale ? 0.18f : 0.45f, 0.95f));
             m.SetFloat("_FloorHeight", Stealth.Level.LevelMetrics.FloorHeight);
             m.SetColor("_DirtColor", Color.Lerp(new Color(0.4f, 0.36f, 0.31f), new Color(0.27f, 0.24f, 0.2f), wear));
+            if (finish != null && !worn && (finish.Grime < 1f || finish.Handling < 1f)) // (a car left for years is as grimy as anything there)
+            {
+                foreach (var p in new[] { "_Stains", "_Streaks", "_Dust" }) m.SetFloat(p, m.GetFloat(p) * finish.Grime);
+                foreach (var p in new[] { "_Smudges", "_Scratches", "_EdgeWear" }) m.SetFloat(p, m.GetFloat(p) * finish.Handling);
+            }
+        }
+
+        /// <summary>
+        /// How smooth a wall's paint is seen along the wall (Stealth/Surface's _GrazeSheen): the makers give a low-sheen
+        /// wall paint 10–35 gloss units at 85° (MPI G2–G3) — a smoothness of 0.67–0.78 — whatever it reads head on. A
+        /// ceiling's flat paint has no such sheen (at most 10 units).
+        /// </summary>
+        const float PaintGrazeSheen = 0.72f;
+
+        /// <summary>
+        /// What to multiply a surface's texture by so that on the whole it is as smooth as the finish is measured
+        /// (<paramref name="finish"/>: another finish on the same texture — a ceiling's flat paint on the wall paint's).
+        /// </summary>
+        static float SheenOf(string surface, float gloss, string finish = null)
+        {
+            // (the texture is made at about the finish's level — Tools/Art/generate_surfaces.py, generate_finishes.py — so
+            // this only trims it: times 2 its unevenness doubled too, and painted steel and oak sparkled like chrome)
+            var texture = FamiliesBuilder.Tex($"{SurfaceTextures}/{surface}/mask.png");
+            if (texture == null) throw new System.InvalidOperationException($"no mask of the surface {surface}");
+            float mask = Stealth.Level.MaterialGloss.Mean(texture).a;
+            float times = Stealth.Level.PhysicalMaterials.Sheen(finish ?? surface, gloss) / Mathf.Max(mask, 0.05f);
+            if (times > 1.45f) Debug.LogWarning($"[AssetBuilder] the surface {surface} is made {times:0.00} times as smooth as its texture: make the texture at the finish's level");
+            return times;
         }
 
         /// <summary>
         /// A painted wall of the style's kit (a ceiling: clean, nothing reaches it): plaster under roller paint, uneven from
         /// across the room, marked where hands, chairs and feet reach, a little darker where it meets the floor and the ceiling.
         /// </summary>
-        internal static void WallPaint(string name, string hex, float sheen, bool ceiling = false)
+        /// <param name="gloss">The paint, from its matt end to its glossy end (<see cref="Stealth.Level.PhysicalMaterials.Sheen(string, float)"/>: a wall's velvet 0 … eggshell 1, a ceiling's flat).</param>
+        internal static void WallPaint(string name, string hex, float gloss, bool ceiling = false)
         {
             var m = FamiliesBuilder.LitAsset($"{StyleKitBuilder.KitMaterialsDir}/{name}.mat");
             SetSurface(m, "wallpaint", Hex(hex));
             m.SetFloat("_Finish", 0f); // (a kit material made before by Mat/KitWear has it on: world-space wear at another scale)
-            m.SetFloat("_Smoothness", sheen);
+            m.SetFloat("_Smoothness", SheenOf("wallpaint", gloss, ceiling ? "ceiling_paint" : "wallpaint"));
+            m.SetFloat("_GrazeSheen", ceiling ? 0f : PaintGrazeSheen);
             m.SetFloat("_WearTile", 1.7f);
             m.SetFloat("_WallBand", 1f);
-            m.SetFloat("_Contact", ceiling ? 0f : 0.16f);
+            m.SetFloat("_Contact", ceiling ? 0f : 0.22f);
             m.SetFloat("_Corners", ceiling ? 0.15f : 0.3f);
+            m.SetFloat("_Dust", 0f);
+            m.SetFloat("_EdgePolish", 0f);
+            m.SetFloat("_SheenVary", ceiling ? 0.25f : 0.5f);
             if (ceiling)
                 foreach (var p in new[] { "_Smudges", "_Scratches", "_FloorDirt", "_Streaks" }) m.SetFloat(p, 0f);
             EditorUtility.SetDirty(m);
@@ -840,11 +1059,15 @@ namespace Stealth.EditorTools
         /// world-space wear, <see cref="KitWear"/>'s numbers). <paramref name="folder"/>: a scan's folder instead of one of
         /// our neutral surfaces (its own colour, <paramref name="hex"/> null).
         /// </summary>
-        internal static void Finish(string name, string surface, string hex, StyleKitBuilder.KitPart part, float sheen = 1f, string folder = null)
+        /// <param name="sheen">Times the texture's own smoothness — for a finish nothing is measured of (tile, carpet, a scan).</param>
+        /// <param name="gloss">For a measured finish (<see cref="Stealth.Level.PhysicalMaterials.Sheen(string, float)"/>), from its matt end (0) to its glossy end (1); not given — a wall's low sheen, a floor's satin.</param>
+        internal static void Finish(string name, string surface, string hex, StyleKitBuilder.KitPart part, float sheen = 1f, string folder = null, float gloss = -1f)
         {
             var m = FamiliesBuilder.LitAsset($"{StyleKitBuilder.KitMaterialsDir}/{name}.mat");
-            SetSurface(m, surface, hex != null ? Hex(hex) : Color.white, folder: folder);
-            m.SetFloat("_Smoothness", sheen);
+            if (gloss < 0f) gloss = part == StyleKitBuilder.KitPart.Floor ? 0.35f : part == StyleKitBuilder.KitPart.Wall ? 0.1f : 0f;
+            SetSurface(m, surface, hex != null ? Hex(hex) : Color.white, folder: folder, gloss: gloss);
+            if (folder != null || !Stealth.Level.PhysicalMaterials.Sheen(surface, out _, out _)) m.SetFloat("_Smoothness", sheen);
+            if (part == StyleKitBuilder.KitPart.Wall && surface == "block_painted") m.SetFloat("_GrazeSheen", PaintGrazeSheen);
             m.SetFloat("_Finish", 1f);
             m.SetFloat("_WearTile", 1.7f);
             m.SetFloat("_ReliefTile", 1.6f);
@@ -862,6 +1085,9 @@ namespace Stealth.EditorTools
             m.SetFloat("_Stains", stains);
             m.SetFloat("_Streaks", 0f);
             m.SetFloat("_EdgeWear", 0f);
+            m.SetFloat("_Dust", 0f); // (all of a floor faces up: its dust is its sheen)
+            m.SetFloat("_EdgePolish", 0f);
+            m.SetFloat("_SheenVary", part == StyleKitBuilder.KitPart.Ceiling ? 0.25f : 0.5f);
             m.SetFloat("_Corners", corners);
             m.SetFloat("_FloorDirt", floorDirt);
             m.SetFloat("_WallBand", band);
@@ -890,8 +1116,8 @@ namespace Stealth.EditorTools
             Finish("Fin_MosaicGrey", "tile_mosaic", "B4B8B8", W);
             // painted block: off-white, grey, and the oil-painted green dado of a service corridor
             Finish("Fin_BlockPainted", "block_painted", "C8C4B8", W);
-            Finish("Fin_BlockGrey", "block_painted", "9A9E9E", W);
-            Finish("Fin_BlockGreen", "block_painted", "7F967F", W, 1.3f);
+            Finish("Fin_BlockGrey", "block_painted", "AAAEAE", W);
+            Finish("Fin_BlockGreen", "block_painted", "7F967F", W, gloss: 0.2f);
             // wallpapers
             Finish("Fin_PaperStripe", "wallpaper_stripe", "C8BEA6", W);
             Finish("Fin_PaperStripeGreen", "wallpaper_stripe", "A7B29A", W);
@@ -903,16 +1129,16 @@ namespace Stealth.EditorTools
             Finish("Fin_FloorTileBeige", "tile_floor", "B9AC94", F);
             Finish("Fin_FloorTileDark", "tile_floor", "5C5C5A", F);
             Finish("Fin_MosaicFloor", "tile_mosaic", "8C9496", F, 0.8f);
-            Finish("Fin_Terrazzo", "terrazzo", "C6C2B8", F);
+            Finish("Fin_Terrazzo", "terrazzo", "B5B1A8", F);
             Finish("Fin_TerrazzoWarm", "terrazzo", "B6A891", F);
             Finish("Fin_Vinyl", "vinyl", "A6B2AE", F);
             Finish("Fin_VinylBlue", "vinyl", "8E9EB2", F);
-            Finish("Fin_VinylBeige", "vinyl", "C0B6A0", F);
-            Finish("Fin_CarpetTileGrey", "carpet_tile", "6A6D72", F);
-            Finish("Fin_CarpetTileBlue", "carpet_tile", "586676", F);
-            Finish("Fin_CarpetTileBrown", "carpet_tile", "73675A", F);
+            Finish("Fin_VinylBeige", "vinyl", "B7AE99", F);
+            Finish("Fin_CarpetTileGrey", "carpet_tile", "787C81", F); // (carpet tiles reflect 0.17–0.2: they were 0.13–0.15)
+            Finish("Fin_CarpetTileBlue", "carpet_tile", "647486", F);
+            Finish("Fin_CarpetTileBrown", "carpet_tile", "817465", F);
             // ceilings
-            Finish("Fin_Acoustic", "acoustic", "E4E2DA", C);
+            Finish("Fin_Acoustic", "acoustic", "E9E7E1", C);
             Finish("Fin_PlasterCeiling", "plaster_ceiling", "E6E6E0", C);
         }
 
@@ -930,7 +1156,7 @@ namespace Stealth.EditorTools
 
         static Material SurfaceMaterial(string set, Material from, string surface, string hex)
         {
-            if (!AssetDatabase.IsValidFolder($"{SurfaceTextures}/{surface}")) return null;
+            if (!AssetDatabase.IsValidFolder($"{SurfaceTextures}/{FamilyOf(surface)}")) return null;
             var m = FamiliesBuilder.LitAsset($"{SurfacesDir}/{set}/{from.name}_{surface}{(hex != null ? "_" + hex : "")}.mat");
             // (as it was: a material made anew the same as it is on disk stays clean — saving ~2000 of them every run cost 40-80 s;
             // one already changed in this run and not saved yet is not what is on disk: it stays dirty)
@@ -939,7 +1165,7 @@ namespace Stealth.EditorTools
             m.CopyPropertiesFromMaterial(from);
             m.shaderKeywords = from.shaderKeywords;
             var color = hex != null ? Hex(hex) : from.GetColor("_BaseColor");
-            if (set == "Worn") color = FamiliesBuilder.Saturate(color, 0.55f, 0.8f); // faded
+            if (set == "Worn" && !Metals.Contains(FamilyOf(surface))) color = FamiliesBuilder.Saturate(color, 0.55f, 0.8f); // faded (paint and cloth: a metal's colour is its metal's)
             SetSurface(m, surface, color, 1f, set == "Worn" ? 1f : set == "Used" ? 0.5f : 0f, furniture: true);
             // (the gloss rule too, as OnlyGlossMirrors leaves it at the end: the copy above takes the source's keywords)
             if (Stealth.Level.MaterialGloss.Lit(m) && !MirrorsBuilder.OwnMirror.Contains(m.name)) MirrorsBuilder.GlossMirror(m, out _);
@@ -981,7 +1207,7 @@ namespace Stealth.EditorTools
                     {
                         var from = r.sharedMaterial;
                         var mesh = r.TryGetComponent<MeshFilter>(out var mf) ? mf.sharedMesh : null;
-                        if (from == null || mesh == null || r.name.StartsWith("Eye") || from.shader.name != "Universal Render Pipeline/Lit" || from.IsKeywordEnabled("_EMISSION")) continue;
+                        if (from == null || mesh == null || r.name.StartsWith("Eye") || !Stealth.Level.MaterialGloss.Plain(from.shader) || from.IsKeywordEnabled("_EMISSION")) continue;
                         bool own = PartRule(prefab.name, r.name, out var rule);
                         if (!own && from.name == "Ceiling") { rule = ("plastic", "CCCCC6"); own = true; }
                         if (!own || Of(rule.surface) == null || !known.Add((mesh, from))) continue;
@@ -1030,6 +1256,18 @@ namespace Stealth.EditorTools
             };
             return AssetDatabase.LoadAssetAtPath<SurfaceSet>($"{SurfacesDir}/{name}.asset");
         }
+
+        /// <summary>
+        /// What the house's plain window frames are made of in the scanned family (powder-coated aluminium; they were a URP
+        /// Lit flat colour, one even sheen end to end — no surface set or house look overrides them).
+        /// </summary>
+        internal static readonly Dictionary<string, (string surface, float scale)> FamilySurfaces = new()
+        {
+            ["WindowFrame"] = ("powdercoat", 1f),
+            // the car bench (named Accent, so the metal rule would make them painted steel): the wooden worktop and the
+            // kennel's boards, the pegboard and trim, the radio's smoked cassette window
+            ["CarBench_Accent"] = ("timber", 0.6f), ["CarBench_AccentBoard"] = ("laminate", 0.6f), ["CarBench_AccentWindow"] = ("plastic_gloss", 0.6f),
+        };
 
         /// <summary>The surface of every item's material (Art/Materials/Items), and how small it is drawn (share of its tile).</summary>
         internal static readonly Dictionary<string, (string surface, float scale)> ItemSurfaces = new()

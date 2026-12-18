@@ -61,13 +61,10 @@ namespace Stealth.Dev
                 float hitAfter = Time.time - t0;
                 yield return Shot("knocked_down");
                 yield return new WaitForSeconds(2.5f);
-                Log($"knockdown: downed={Me.Downed} hp={Me.Hp} after {hitAfter:0.0} s; robot then {guard.State}, awareness {guard.Awareness:0.00}; " +
-                    $"can get up={Me.CanGetUp}; voice lines {(AudioDirector.Instance != null ? AudioDirector.Instance.VoiceLines : 0) - voices}");
+                Log($"knockdown: downed={Me.Downed} traumas={Me.Traumas} after {hitAfter:0.0} s; robot then {guard.State}, awareness {guard.Awareness:0.00}; " +
+                    $"voice lines {(AudioDirector.Instance != null ? AudioDirector.Instance.VoiceLines : 0) - voices}");
                 yield return new WaitForSeconds(3f);
                 Log($"knockdown: 5 s later the guard is {guard.State}, {Vector3.Distance(guard.transform.position, Me.transform.position):0.0} m away; player still down={Me.Downed}");
-                if (Me.IsServer) Me.Vitals.OnGetUpRequest();
-                yield return new WaitForSeconds(0.3f);
-                Log($"knockdown: after Space downed={Me.Downed} hp={Me.Hp}");
                 DevFlags.FreezeRobots = true;
                 Session.Despawn(guard.gameObject);
                 if (Me.IsServer) Me.Vitals.ResetForLevelServer();

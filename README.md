@@ -50,11 +50,11 @@ item and does not affect the looks. The player's colour is the backpack and the 
 | Space | jump (over a pressure plate, a lidar beam, a moving laser near the floor) |
 | Ctrl (hold) / C (toggle) | crouch — quiet, lets you crawl into a vent and under a laser |
 | LMB on an item | hold and drag it into the backpack (the camera stays still while the button is held); a click puts it into the first free spot |
-| Tab (hold) | "hands": a cursor, drag items between the backpack, the floor and the stash at the hatch; R rotates, T mirrors |
+| Tab (hold) | "hands": a cursor, drag items between the backpack, its quick slots and the hand, the body's head, belt and feet slots (the panel at the right), the floor and the stash at the hatch; R rotates, T mirrors |
 | E (hold) | lift an ally (unconscious) · hack a device or a robot from behind or from the side (1.75 s, lasts 30 s; if you step away the progress is kept) |
-| Space (lying down) | get up, if 1 HP is left after a hit |
+| 1 / 2 / 3 | take the thing in that quick slot (the row above the backpack) into the hand; the held thing goes into the slot; an empty slot takes the held thing back. Rebindable in Settings → Controls |
 | E at a hatch | open or close the shaft cover (like a crate or a shelf) |
-| E at a crate, a med table, a workbench, a keyed door | search a crate · lie down on the med table (hospital: health up to 3, once per house) · auto bench (car workshop: car upgrades) · open a door with a key |
+| E at a crate, a med table, a workbench, a keyed door | search a crate · lie down on the med table (hospital: cures every trauma, once per house) · auto bench (car workshop: car upgrades) · open a door with a key |
 | R | use the item in your hand — any of them: flashlight (on/off), first-aid kit, coffee, tablet, hammer, stunner (all robots and cameras in the house freeze for 10 s)…; the hint at the bottom right appears when there is something to use in your hand |
 | Speaker | drop it from the backpack onto the floor — it starts playing after 1.5 s, and the nearest robot drives over to switch it off |
 | In the car | E — get in/out · W/S — gas and reverse · A/D — steering · Space — brake · H — horn · E at the hood — pour loot into the tank · drop an item over the truck bed and it lands in the bed |
@@ -76,7 +76,13 @@ and the hints in the game already name the new keys. From the main menu — the 
 
 **The screen.** There is almost no text. The crosshair turns into an icon when E will do something (lock, crate, seat, tank…), and fades if
 it cannot be done right now (no key). The keys needed right now are a semi-transparent stack at the bottom right: "[G] put everything away", "[H] horn".
-At the bottom left are an eye (the brighter it is around you, the wider it is open: this is how robots see you), a speaker (how loud you are) and hearts.
+At the bottom left, on a steel plate, are three gauges: an eye (the brighter it is around you, the wider it is open: this is how robots see you),
+an ear (how loud you are) and a lightning bolt (the team's free hack charges); over them a row of icons — your traumas and whatever is on you
+for now (a stun, a net, gas, coffee, the nurse's after-effects…).
+
+**Traumas.** A fall from over 6 m without boots hurts the legs (you walk slower); breathing laughing gas until you pass out without a gas mask
+hurts the lungs (you cough now and then, and robots hear it). Traumas stay from house to house until a first-aid kit or the med table cures
+them all, or a bandage cures one. Boots, a gas mask and the belt bag work only worn — in the body's slots.
 
 **The map.** At first the map is empty. Wherever someone from the team has walked and looked, the fog clears: you see the outlines of rooms,
 doors, stairs and furniture. The map does not open through walls, but it does through a doorway. The map is shared: one scouts,
@@ -85,7 +91,7 @@ the others carry loot and see what was explored.
 How a robot notices you can be seen on the robot itself: a camera eye — sees, microphones — hears, probes into the floor — feels footsteps.
 
 **A hit.** Every hit from a robot knocks you down. Robots do not touch someone who is lying down: the robot says "Intruder eliminated" and leaves —
-lie there until it is out of sight, and get up (Space) if 1 HP is left. With no HP, only an ally can lift you. A new kind of robot
+lie there until it is out of sight; you do not get up alone — only an ally can lift you, or a guard carries you to its prison. A new kind of robot
 is always met in the house where it first appears. A camera that notices you beeps faster and faster.
 
 **How robots notice.** Nothing triggers instantly: above a robot that is noticing you, a suspicion bar fills up.
@@ -118,7 +124,7 @@ and the team is in the **sewer**, but on the far side of the gate: the car stand
 The route is like in Slay the Spire: from each house there are 1–3 ways onward.
 
 **House types.** An office (it can be a business centre, a data centre, a warehouse, a headquarters): more loot and it is worth more, and the
-robot-programming console keeps one stunner for each player. A hospital: the med table — health up to 3 (the third heart is golden),
+robot-programming console keeps one stunner for each player. A hospital: the med table — cures every trauma,
 once per house per player. A car workshop: the auto bench — car upgrades for the whole run (the engine — it is also the shredder on the hood, the trunk, Linus's backpack,
 three levels each, and uniques: teleport — a red button on the glove box), its own recipes in every run. Everywhere: **crates** (some of the shelves and stacks of boxes) — search them, there is loot inside; **keyed doors** (yellow lamp) lock off
 a separate part of the house, the key block lies in another place; sometimes there is a **hidden room**: its entrances are closed by an illusion of a wall, you can walk
@@ -161,14 +167,14 @@ and the moon; where the light does not reach, it is completely dark (there is no
 | Vacuum (ceiling) | laser fan from the ceiling to the floor | stay out from under the fan: go around while it faces away, or hack it | its own room |
 | Turret | eyes, aims with a laser and shoots | get out of its aim within a second | stands still |
 | Thumper | strikes the floor, a wave runs along the floor (a ring is visible, through walls) | freeze while the wave passes | tracks — its own floor |
-| Sweeper | lidar right at the floor (red line) — blind and deaf; leaves no puddles | stand on a chair, a table, a table-tennis table; jump over the line | wheels — its own floor |
+| Sweeper | lidar right at the floor (red line) — blind and deaf; leaves no puddles; never attacks — it raises the alarm | stand on a chair, a table, a table-tennis table; jump over the line | wheels — its own floor |
 | Sorter | sees only loot of its own colour | do not carry that colour | takes stairs |
 | Worker | a little truck with an arm: eyes (deaf) — does not fight, informs; carries loot in its bed | walk up and take it from the bed (E) — it notices the loss only at the stash and raises the alarm | wheels — its own floor |
 | Polluter | a broken floor scrubber: notices no one, leaves sticky puddles | go around the puddles | wheels — its own floor |
 | Lidar | a beam at floor level | jump over | stands still |
 | Motion sensor | any movement (the faster, the sooner it notices): four heads turn to it, then scan | freeze | on the ceiling, in the middle of a room |
 | Pressure plate | weight | jump over or hack (you cannot go around: it lies right in the doorway) | a steel plate in the doorway with a glowing frame |
-| Warden (green zone) | eyes — does not fight, informs after 3 s | closes doors and locks hacked locks again (up to three per house) | wheels — its own floor |
+| Warden (green zone) | eyes — does not fight, informs after 3 s | never shuts a door: locks shut ones — hacked locks again, padlocks — three per charge, then recharges at a dock | wheels — its own floor |
 | Repairman (green) | eyes — does not fight, informs | puts the grilles of crawlspaces and vents back, climbs the wall to ceiling ones | legs — takes stairs |
 | Smoke machine (green) | nothing | every ~20 s puffs a cloud of smoke: you can see a couple of steps in it | wheels — its own floor |
 | Relay (yellow) | nothing: calls with a player's voice from the voice chat and a "help" ping, in the plate's room | do not believe the voice, hack it | stands still |

@@ -9,6 +9,10 @@ hint.flashlight.off,выключить фонарик,flashlight off
 hint.battery.use,зарядить фонарик,recharge flashlight
 inventory.hand,Рука,Hand
 inventory.belt,Поясная сумка,Belt bag
+inventory.head,Голова,Head
+inventory.belt_slot,Пояс,Belt
+inventory.feet,Ноги,Feet
+inventory.body,Снаряжение,Gear
 inventory.full_charge,Фонарик заряжен,Flashlight is full
 hint.drawer.open,открыть ящик,open drawer
 hint.drawer.close,закрыть ящик,close drawer
@@ -24,7 +28,6 @@ hint.stash_all,сложить всё,stash all
 hint.stun,оглушитель,stun
 hint.horn,гудок,horn
 hint.car.exit,выйти,get out
-hint.get_up,встать,get up
 hint.struggle,вырваться из сети,tear out of the net
 hint.watch_next,другой союзник,next teammate
 hint.call_help,позвать,call for help
@@ -40,7 +43,7 @@ use.crate,обыскать,search
 use.crate.empty,пусто,empty
 use.med,лечиться,heal
 use.med.used,уже лечился,already healed
-use.med.full,здоров,full health
+use.med.full,нет травм,no traumas
 use.upgrades,автоверстак,upgrade bench
 use.keydoor,открыть ключом,unlock
 use.exit_button,открыть дверь,open the door
@@ -296,3 +299,4 @@ hud.job.sealed_codes,Наберите коды на люке {0}/{1},Enter the h
 hud.job.sealed_open,Спуститесь в люк,Go down the hatch
 hud.job.sealed_done,Комната конспиролога вскрыта,The conspiracy theorist's room is open
 hud.awareness,{0}%,{0}%
+hud.awareness_caption,Бдительность дома,House awareness

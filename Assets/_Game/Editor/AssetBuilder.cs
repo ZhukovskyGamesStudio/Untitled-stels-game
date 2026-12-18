@@ -127,6 +127,7 @@ namespace Stealth.EditorTools
                 PrintsBuilder.SharpPrints(); Step("sharp prints");
                 ShapesBuilder.Shapes(); Step("shapes");
                 MirrorsBuilder.OnlyGlossMirrors(); Step("gloss mirrors");
+                RoomLitBuilder.MoveMaterials(); Step("lit materials onto our shader");
                 AssetDatabase.SaveAssets(); Step("save");
                 Debug.Log($"[Builder] Assets built ({(force ? "overwrite" : "missing only")}) in {total.Elapsed.TotalSeconds:F1} s");
             }
@@ -624,6 +625,7 @@ namespace Stealth.EditorTools
         {
             // no Unity splash: the game opens with the studio's own (StudioSplash, over the menu)
             if (PlayerSettings.SplashScreen.show) { PlayerSettings.SplashScreen.show = false; PlayerSettings.SplashScreen.showUnityLogo = false; }
+            ContentBuild.Dx11Only();
             // native graphics jobs (DX11): the draw setup leaves the main thread — 2026-12-03 bench, where the CPU is the limit,
             // main 6.2 → 4.9 ms (whole house, lamps off), 4.5 → 4.1 ms (a room). They were off from A36 to A100: the player crashed now
             // and then at a level's start (ShaderRuntime::Variants::ShaderVariantMonitor::FrameFinished, a race with the workers

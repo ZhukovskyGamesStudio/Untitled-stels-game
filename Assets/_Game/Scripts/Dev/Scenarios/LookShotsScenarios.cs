@@ -339,7 +339,7 @@ namespace Stealth.Dev
                 mask.Apply();
                 foreach (var m in InView().ToList())
                 {
-                    if (m.shader == null || m.shader.name != "Universal Render Pipeline/Lit" || surface == null) continue;
+                    if (!Stealth.Level.MaterialGloss.Plain(m.shader) || surface == null) continue;
                     if (m.GetFloat("_Surface") > 0.5f || m.IsKeywordEnabled("_EMISSION")) continue; // glass, glowing things stay
                     was.Add((m, m.shader));
                     m.shader = surface;

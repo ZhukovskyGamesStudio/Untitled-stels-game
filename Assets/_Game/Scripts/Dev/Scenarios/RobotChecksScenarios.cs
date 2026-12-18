@@ -51,7 +51,6 @@ namespace Stealth.Dev
         {
             var gm = GameManager.Instance;
             var aw = obj.GetComponent<Detector>();
-            int hp0 = Me.Hp;
             gm.Run.CalmDown();
             var p = obj.transform.position;
             // Wall / ceiling crawlers look into the room (their "up"), everybody else looks forward.
@@ -70,14 +69,14 @@ namespace Stealth.Dev
                 float a = aw != null ? aw.AwarenessOf(Me.ClientId) : 0f;
                 aware = Mathf.Max(aware, a);
                 if (firstAware < 0 && a > 0.05f) firstAware = Time.time - t0;
-                if (a >= 0.99f && (gm.AlarmActive || Me.Hp < hp0)) break;
+                if (a >= 0.99f && (gm.AlarmActive || Me.Downed)) break;
                 yield return null;
             }
             Release();
             yield return Shot($"kind_{kind}_reacting");
-            Log($"detect {kind}: noticed after {firstAware:0.0}s, max awareness {aware:0.00}, alarm={gm.AlarmActive}, hp {hp0}->{Me.Hp}");
+            Log($"detect {kind}: noticed after {firstAware:0.0}s, max awareness {aware:0.00}, alarm={gm.AlarmActive}, downed {Me.Downed}");
             DevFlags.FreezeRobots = true;
-            if (Me.Hp < hp0 && Me.IsServer) Me.Vitals.ResetForLevelServer();
+            if (Me.Downed && Me.IsServer) Me.Vitals.ResetForLevelServer();
             yield return new WaitForSeconds(0.3f);
         }
 

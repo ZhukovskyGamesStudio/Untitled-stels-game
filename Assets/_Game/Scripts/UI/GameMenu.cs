@@ -642,7 +642,7 @@ namespace Stealth.UI
             MicLevel.SetValueWithoutNotify(Mathf.InverseLerp(-70f, 0f, db));
             var fill = MicLevel.fillRect != null ? MicLevel.fillRect.GetComponent<Graphic>() : null;
             bool open = live && db >= VoiceGate.ThresholdDb(VoicePrefs.Sensitivity, Tuning.Audio.Voice);
-            if (fill != null) fill.color = open ? UiPalette.MarkGreen : UiPalette.Rule;
+            if (fill != null) fill.color = open ? UiPalette.Ready : UiPalette.EtchFaint;
         }
 
         System.Collections.Generic.List<Stealth.Player.Smoothing> m_SmoothingChoices;

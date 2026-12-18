@@ -66,8 +66,8 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 1, y: 1}
+        m_Texture: {fileID: 2800000, guid: 07cea908a602db14d88989e0bc66d5f4, type: 3}
+        m_Scale: {x: 8, y: 8}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
         m_Texture: {fileID: 2800000, guid: 375c2bfeadbdf5344b896e7412a2738c, type: 3}
@@ -125,7 +125,7 @@ Material:
     - _DstBlend: 0
     - _DstBlendAlpha: 0
     - _Dust: 0
-    - _EdgePolish: 0
+    - _EdgePolish: 0.3
     - _EdgeWear: 0.28
     - _EmissionIntensity: 1
     - _EmissionIntensityUnit: 0
@@ -133,9 +133,11 @@ Material:
     - _Finish: 0
     - _FloorDirt: 0
     - _FloorHeight: 4.45
+    - _Fuzz: 0
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
+    - _GrazeSheen: 0
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _Parallax: 0.005
@@ -152,10 +154,11 @@ Material:
     - _ShapeShade: 0.55
     - _ShapeSlice: 0
     - _ShapeUv: 1
-    - _SheenVary: 0
+    - _SheenVary: 0.65
+    - _SmoothLift: 0
     - _Smoothness: 1
     - _SmoothnessTextureChannel: 0
-    - _SmudgeSheen: 0
+    - _SmudgeSheen: 1
     - _Smudges: 0.24000001
     - _SpecularHighlights: 1
     - _SrcBlend: 1
@@ -172,12 +175,12 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.077595584, g: 0.077595584, b: 0.083360605, a: 1}
-    - _Color: {r: 0.059999965, g: 0.059999965, b: 0.064999975, a: 1}
+    - _BaseColor: {r: 0.1825636, g: 0.1825636, b: 0.19289246, a: 1}
+    - _Color: {r: 0.07759557, g: 0.07759557, b: 0.08336059, a: 1}
     - _DirtColor: {r: 0.335, g: 0.3, b: 0.255, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _EmissionColorLDR: {r: 1, g: 1, b: 1, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _WearColor: {r: 0.23600005, g: 0.23160005, b: 0.22670004, a: 1}
+    - _WearColor: {r: 0.30701017, g: 0.30261016, b: 0.30079758, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -25,5 +25,9 @@ namespace Stealth.Game
         [SerializeField] internal GameObject[] Screens = System.Array.Empty<GameObject>();
         [Tooltip("The audio director, made at the start")]
         [SerializeField] internal GameObject AudioDirector;
+        [Tooltip("The shader variants made ready behind the boot screen (traced from real runs: Tools/warm_shaders.py)")]
+        [SerializeField] internal TextAsset WarmList;
+        [Tooltip("The shaders that list names")]
+        [SerializeField] internal Shader[] WarmedShaders = System.Array.Empty<Shader>();
     }
 }

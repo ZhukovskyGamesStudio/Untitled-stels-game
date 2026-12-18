@@ -111,8 +111,8 @@ Material:
     - _DetailNormalMapScale: 1
     - _DstBlend: 0
     - _DstBlendAlpha: 0
-    - _Dust: 0
-    - _EdgePolish: 0
+    - _Dust: 0.22
+    - _EdgePolish: 0.5
     - _EdgeWear: 0.385
     - _EmissionIntensity: 1
     - _EmissionIntensityUnit: 0
@@ -120,9 +120,11 @@ Material:
     - _Finish: 0
     - _FloorDirt: 0.18
     - _FloorHeight: 4.45
+    - _Fuzz: 0
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
+    - _GrazeSheen: 0
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _Parallax: 0.005
@@ -139,10 +141,11 @@ Material:
     - _ShapeShade: 0.55
     - _ShapeSlice: 0
     - _ShapeUv: 1
-    - _SheenVary: 0
+    - _SheenVary: 0.5
+    - _SmoothLift: 0
     - _Smoothness: 1
     - _SmoothnessTextureChannel: 0
-    - _SmudgeSheen: 0
+    - _SmudgeSheen: 1
     - _Smudges: 0.35
     - _SpecularHighlights: 1
     - _SrcBlend: 1
@@ -159,13 +162,13 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 1.1160234, g: 1.1254636, b: 1.1349105, a: 1}
+    - _BaseColor: {r: 1.0770072, g: 1.0861174, b: 1.0952339, a: 1}
     - _Color: {r: 0.21999997, g: 0.22999996, b: 0.25999996, a: 1}
     - _DirtColor: {r: 0.4, g: 0.36, b: 0.31, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _EmissionColorLDR: {r: 1, g: 1, b: 1, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _WearColor: {r: 0.9302255, g: 0.93041176, b: 0.92509806, a: 1}
+    - _WearColor: {r: 0.90668136, g: 0.9066852, b: 0.9011889, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &8207442577892462724

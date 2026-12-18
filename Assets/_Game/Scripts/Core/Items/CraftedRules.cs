@@ -23,11 +23,11 @@ namespace Stealth.Items
         [Tooltip("How close (metres between the body and the robot) a running player rams it.")]
         public float RamReach = 0.9f;
 
-        [Header("Jump boots (while they are in the inventory)")]
+        [Header("Jump boots (while they are worn)")]
         [Tooltip("How high a jump goes, metres: a balcony of the second floor (4.45 m up, its parapet 0.75 m over that) in one jump.")]
         public float JumpHeight = 5.4f;
 
-        [Header("Gas mask (while it is in the inventory)")]
+        [Header("Gas mask (while it is worn)")]
         [Tooltip("Seconds in the gas outside before passing out (without it: Player → Gas → Limit).")]
         public float GasLimit = 60f;
 
@@ -65,7 +65,7 @@ namespace Stealth.Items
         /// <summary>Seconds in the gas outside before passing out: longer with a gas mask.</summary>
         public static float GasLimit(float usual, bool mask, CraftedSettings s) => mask ? Mathf.Max(usual, s.GasLimit) : usual;
 
-        /// <summary>How high a jump goes: much higher with the jump boots in the inventory.</summary>
+        /// <summary>How high a jump goes: much higher with the jump boots on.</summary>
         public static float JumpHeight(float usual, bool jumpBoots, CraftedSettings s) => jumpBoots ? Mathf.Max(usual, s.JumpHeight) : usual;
 
         /// <summary>Whether a running player under a double espresso rams a robot this far from their body.</summary>

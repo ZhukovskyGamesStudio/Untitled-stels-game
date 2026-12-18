@@ -12,8 +12,6 @@ namespace Stealth.UI
         public bool Netted;
         /// <summary>0..1 of tearing out of the net (held E).</summary>
         public float StruggleProgress;
-        public int Hp;
-        public bool CanGetUp;
         /// <summary>Knocked out and looking through a teammate's eyes.</summary>
         public bool Watching;
         public bool CanRevive;
@@ -75,6 +73,13 @@ namespace Stealth.UI
     /// <summary>Small rules of the HUD (pure).</summary>
     public static class HudRules
     {
+        /// <summary>How many of a gauge's <paramref name="cells"/> segments a share lights: rounded, any share above none lights one.</summary>
+        public static int LitCells(float share, int cells)
+        {
+            if (cells <= 0 || !(share > 0f)) return 0;
+            return Mathf.Clamp(Mathf.RoundToInt(share * cells), 1, cells);
+        }
+
         /// <summary>The colour of a danger zone on the HUD and the map: green, yellow, red.</summary>
         public static Color ZoneColor(Level.DangerZone zone) => zone switch
         {
@@ -179,8 +184,15 @@ namespace Stealth.UI
         /// Black until this peer has its player, the player stands where the location put them (no jump from the network's
         /// spawn point to the real one) and, in the sewer, the car is there; <paramref name="waited"/> — seconds it has been black.
         /// </summary>
-        public static bool StillLoading(bool hasPlayer, bool placed, bool inSewer, bool carHere, float waited) =>
-            waited < GiveUp && (!hasPlayer || !placed || (inSewer && !carHere));
+        /// <remarks>
+        /// <paramref name="lit"/>: a house's bounce light is solved — it stays black for that too, up to
+        /// <see cref="LightGiveUp"/> (the ceilings light up seconds after the house stood: not seen any more).
+        /// </remarks>
+        public static bool StillLoading(bool hasPlayer, bool placed, bool inSewer, bool carHere, float waited, bool lit = true) =>
+            (waited < GiveUp && (!hasPlayer || !placed || (inSewer && !carHere))) || (!lit && waited < LightGiveUp);
+
+        /// <summary>Seconds the screen stays black at most for a house's light (a hospital's solve took 12 s, 2026-12-14).</summary>
+        public const float LightGiveUp = 40f;
     }
 
     public static class ObjectiveRules

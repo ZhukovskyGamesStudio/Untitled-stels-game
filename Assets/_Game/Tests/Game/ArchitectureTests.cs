@@ -389,6 +389,50 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void AWallEndsOnASkirtingAndATiledCeilingOnItsEdge()
+        {
+            static Material Kit(string name) => AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Game/Data/Styles/Kit/{name}.mat");
+            Assert.IsTrue(FloorDecor.TilesToTheFloor(Kit("Fin_TileWhite")), "tiles stand on the floor");
+            Assert.IsFalse(FloorDecor.TilesToTheFloor(Kit("Clinic_Guard")), "a painted band ends on a skirting");
+            Assert.IsTrue(FloorDecor.HangsInAGrid(Kit("Fin_Acoustic")));
+            Assert.IsFalse(FloorDecor.HangsInAGrid(Kit("Fin_PlasterCeiling")), "plaster runs into the wall");
+            var shell = Shell(out var layout);
+            var plain = ArchitecturePlanner.Plan(shell, layout, new StyleGeometry { Baseboard = true, CeilingFinish = Kit("Fin_Acoustic") });
+            Assert.IsTrue(plain.Any(p => p.Kind == DecorKind.Baseboard), "the baseboard");
+            Assert.IsFalse(plain.Any(p => p.Kind == DecorKind.CoveBase));
+            Assert.IsTrue(plain.Any(p => p.Kind == DecorKind.CeilingEdge), "the wall angle under a tiled ceiling");
+            foreach (var p in plain.Where(p => p.Kind == DecorKind.CeilingEdge))
+                Assert.AreEqual(LevelMetrics.WallHeight, p.Position.y - LevelLayout.FloorY(Mathf.RoundToInt(p.Position.y / LevelMetrics.FloorHeight - 0.5f)), 0.01f, "it hangs at the ceiling");
+            var coved = ArchitecturePlanner.Plan(shell, layout, new StyleGeometry { Baseboard = true, Crown = true, Cove = Kit("Fin_Vinyl"), CeilingFinish = Kit("Fin_Acoustic") });
+            Assert.IsFalse(coved.Any(p => p.Kind == DecorKind.Baseboard), "a coved skirting takes the baseboard's place");
+            Assert.AreEqual(plain.Count(p => p.Kind == DecorKind.Baseboard), coved.Count(p => p.Kind == DecorKind.CoveBase));
+            Assert.IsFalse(coved.Any(p => p.Kind == DecorKind.CeilingEdge), "a cornice hides the edge");
+            Assert.IsFalse(ArchitecturePlanner.Plan(shell, layout, new StyleGeometry { Baseboard = true, CeilingFinish = Kit("Fin_PlasterCeiling") }).Any(p => p.Kind == DecorKind.CeilingEdge));
+        }
+
+        [Test]
+        public void ACovedSkirtingIsOfItsRoomsOwnFloor()
+        {
+            static Material Kit(string name) => AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Game/Data/Styles/Kit/{name}.mat");
+            var shell = Shell(out var layout);
+            var type = layout.Rooms.Select(r => r.Type).First(t => t != RoomType.Lobby);
+            var tiles = Kit("Fin_FloorTileGrey");
+            var g = new StyleGeometry
+            {
+                Baseboard = true, Cove = Kit("Fin_Vinyl"),
+                RoomFloors = new[] { new RoomFloor { Room = type, Material = tiles, Tile = 0.6f } },
+            };
+            var coves = ArchitecturePlanner.Plan(shell, layout, g).Where(p => p.Kind == DecorKind.CoveBase).ToList();
+            Assert.IsTrue(coves.Any(p => p.Variant == 1), "the rooms with a floor of their own: their floor turned up the wall");
+            Assert.IsTrue(coves.Any(p => p.Variant == 0), "the others: the house's cove");
+            Assert.AreSame(tiles, StyleDecor.MaterialFor(DecorKind.CoveBase, "Body", g, 1));
+            Assert.AreSame(g.Cove, StyleDecor.MaterialFor(DecorKind.CoveBase, "Body", g, 0));
+            Assert.AreSame(g.Cove, StyleDecor.MaterialFor(DecorKind.CoveBase, "Body", g, 5), "a floor that is not there: the house's cove");
+            foreach (var room in layout.Rooms)
+                Assert.AreEqual(room.Type == type ? 1 : 0, WallFaceDecor.CoveOf(room, layout, g), $"room {room.Id} ({room.Type})");
+        }
+
+        [Test]
         public void TrimsNeverCrossADoorwayAndFinishesSkipTheWindows()
         {
             var shell = Shell(out var layout);
@@ -396,7 +440,7 @@ namespace Stealth.Tests
             foreach (var o in shell.Openings.Where(o => !o.Vent))
             {
                 // the doorway's clear volume (walking height) must stay free of baseboards, rails, panels and strips
-                foreach (var p in pieces.Where(p => p.Kind is DecorKind.Baseboard or DecorKind.Rail or DecorKind.Wainscot or DecorKind.Strip))
+                foreach (var p in pieces.Where(p => p.Kind is DecorKind.Baseboard or DecorKind.CoveBase or DecorKind.Rail or DecorKind.Wainscot or DecorKind.Strip))
                 {
                     var d = p.Position - o.Center;
                     float along = Mathf.Abs(Vector3.Dot(d, o.Along));
@@ -428,7 +472,7 @@ namespace Stealth.Tests
             var panels = ArchitecturePlanner.Plan(shell, layout, new StyleGeometry { WainscotHeight = 1f, Doors = trim });
             int checkedRuns = 0;
             foreach (var o in shell.Openings.Where(o => !o.Exterior))
-                foreach (var p in pieces.Concat(panels).Where(p => p.Kind is DecorKind.Baseboard or DecorKind.Rail or DecorKind.Wainscot))
+                foreach (var p in pieces.Concat(panels).Where(p => p.Kind is DecorKind.Baseboard or DecorKind.CoveBase or DecorKind.Rail or DecorKind.Wainscot))
                 {
                     var d = p.Position - o.Center;
                     bool sameWall = Mathf.Abs(Vector3.Dot(d, Vector3.Cross(Vector3.up, o.Along))) < 0.2f && Mathf.Abs(d.y) < 1.5f;

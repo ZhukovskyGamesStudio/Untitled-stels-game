@@ -57,7 +57,10 @@ namespace Stealth.Level
         {
             public Light Light { get; init; }
             public LightShadows Shadows { get; init; }
-            public int Mask { get; init; }
+            public int Mask;
+            /// <summary>Whether it stands still and leaves its static shadows to the cache (<see cref="StillLamps"/>); not a lamp that does anyway.</summary>
+            internal StillLamps.Watch Watch;
+            internal bool OwnCasters;
             public float Cost { get; init; }
             /// <summary>Its shadow faces (<see cref="FacesOf"/>).</summary>
             public int Faces { get; init; }
@@ -77,6 +80,7 @@ namespace Stealth.Level
         readonly HashSet<Light> m_Known = new();
         readonly List<(float distance, int index)> m_Order = new();
         float m_NextScan, m_NextSort;
+        bool m_BelowDark;
 
         /// <summary>
         /// Shadow atlas cost of a light (pure): a point light renders six maps; room-sized lights use medium maps (512²),
@@ -177,6 +181,7 @@ namespace Stealth.Level
         void OnDestroy()
         {
             m_Fill?.Dispose();
+            BodyShades.Clear();
             PanelLights.Clear(); // (the next house, or an editor tool, finds none of this one's lamps in the shader)
         }
 
@@ -203,13 +208,35 @@ namespace Stealth.Level
             UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= BeforeCamera;
             UnityEngine.Rendering.RenderPipelineManager.endCameraRendering -= AfterCamera;
             Unmute();
+            // (a light that outlives the house — a friend's flashlight, the raccoon's lamp — goes to the next one as it was: whole)
+            foreach (var e in m_Lights)
+                if (e.OwnCasters && e.Light != null && e.Light.cullingMask != 0) e.Light.cullingMask |= 1 << ShadowCache.Layer;
             m_Probes.Stop();
         }
 
         void BeforeCamera(UnityEngine.Rendering.ScriptableRenderContext context, Camera camera)
         {
-            if (camera.cameraType != CameraType.Reflection) return;
+            bool mirror = LiveMirror.Films(camera);
+            if (camera.cameraType != CameraType.Reflection && !mirror) return;
             Unmute(); // (a probe face never left unfinished: still, nothing is muted twice)
+            if (mirror)
+            {
+                // the live mirror draws no shadow maps of its own (a second atlas a frame): a lamp with shadows would read an
+                // empty map there and light nothing — its lamps light without shadows instead; the same lamps as the view.
+                // No ambient occlusion: its oblique near plane is not the plane the occlusion's depth sums assume
+                var ao = Ssao();
+                if (ao != null && ao.isActive) { ao.SetActive(false); m_SsaoMuted = true; }
+                // nor screen reflections (their thickness test reads depth the same way) and smoothing (the view smooths the frame)
+                foreach (var f in MirrorSkips())
+                    if (f.isActive) { f.SetActive(false); m_MirrorMuted.Add(f); }
+                foreach (var e in m_Lights)
+                {
+                    if (e.Light == null || e.Light.shadows == LightShadows.None) continue;
+                    m_Muted.Add((e.Light, e.Light.shadows, e.Light.cullingMask));
+                    e.Light.shadows = LightShadows.None;
+                }
+                return;
+            }
             // (no ambient occlusion in a probe's picture: URP's SSAO does not skip reflection cameras — each face drew the
             // whole view twice, a depth-normals prepass for it, in a 128-pixel blurred picture that cannot show it)
             var ssao = Ssao();
@@ -230,10 +257,25 @@ namespace Stealth.Level
 
         void AfterCamera(UnityEngine.Rendering.ScriptableRenderContext context, Camera camera)
         {
-            if (camera.cameraType == CameraType.Reflection) Unmute();
+            if (camera.cameraType == CameraType.Reflection || LiveMirror.Films(camera)) Unmute();
         }
 
         bool m_SsaoMuted;
+        readonly List<ScriptableRendererFeature> m_MirrorMuted = new();
+        static List<ScriptableRendererFeature> s_MirrorSkips;
+
+        /// <summary>The renderer features the live mirror's picture goes without (URP's screen reflections, the FXAA pass), found once.</summary>
+        static List<ScriptableRendererFeature> MirrorSkips()
+        {
+            if (s_MirrorSkips != null) return s_MirrorSkips;
+            s_MirrorSkips = new List<ScriptableRendererFeature>();
+            if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset asset)
+                foreach (var data in asset.rendererDataList)
+                    if (data != null)
+                        foreach (var f in data.rendererFeatures)
+                            if (f != null && (f.GetType().Name.StartsWith("ScreenSpaceReflection") || f.name == "ScreenFxaa")) s_MirrorSkips.Add(f);
+            return s_MirrorSkips;
+        }
         static ScriptableRendererFeature s_Ssao;
         static bool s_SsaoLooked;
 
@@ -253,6 +295,8 @@ namespace Stealth.Level
         void Unmute()
         {
             if (m_SsaoMuted) { m_SsaoMuted = false; Ssao()?.SetActive(true); }
+            foreach (var f in m_MirrorMuted) if (f != null) f.SetActive(true);
+            m_MirrorMuted.Clear();
             foreach (var (light, shadows, mask) in m_Muted)
                 if (light != null)
                 {
@@ -439,6 +483,16 @@ namespace Stealth.Level
 
         void Update()
         {
+            StepHouse();
+            // the house's ceiling lamps, after the budget and all it steps have read them — the order the engine kept when
+            // each lamp had an Update of its own (RoomLight.StepAll)
+            UnityEngine.Profiling.Profiler.BeginSample("LB.Lamps");
+            RoomLight.StepAll(Time.time);
+            UnityEngine.Profiling.Profiler.EndSample();
+        }
+
+        void StepHouse()
+        {
             UnityEngine.Profiling.Profiler.BeginSample("LB.Screens");
             LiveScreens.Tick(Time.time); // (the house's screens of static: this runs wherever a house stands)
             UnityEngine.Profiling.Profiler.EndSample();
@@ -457,9 +511,16 @@ namespace Stealth.Level
             UnityEngine.Profiling.Profiler.BeginSample("LB.ProbesPrime");
             bool priming = m_Probes.Prime(Time.time, eye); // (the house's rooms, every frame, until each has a picture)
             UnityEngine.Profiling.Profiler.EndSample();
+            VisualStyles.TickEye(eye, Time.deltaTime); // (the eye gets used to a dark room: every frame, it is a fade)
+            BodyShades.Tick(eye, Time.deltaTime); // (what a body hides of the light the room carries: every frame, it moves)
+            // (the underground came into view or went out of it: its lamps at once, not up to 0.2 s after it)
+            bool belowDark = RoomCulling.BelowDark;
+            if (belowDark != m_BelowDark) m_NextSort = 0f;
+            m_BelowDark = belowDark;
             if (Time.time < m_NextSort) return;
             m_NextSort = Time.time + 0.2f;
             ContactShadows.Tick(eye); // (the lamps the picture's contact shadows walk towards)
+            EquipmentLight.Tick(eye); // (the equipment's working lights: only those of the rooms in view, near the eye)
             if (!priming) m_Probes.Tick(Time.time, eye); // (the rooms' reflections: one picture at a time, near the camera)
             m_Order.Clear();
             // nearest first — but the lamps of rooms the camera sees before any other: at the budget's four lamps, the
@@ -472,6 +533,7 @@ namespace Stealth.Level
             int eyeRoom = plan != null && eye.y > LevelLayout.Underground
                 ? plan.RoomAt(new Vector3(eye.x, LevelLayout.FloorY(LevelLayout.FloorOf(eye.y)) + 0.3f, eye.z))?.Id ?? -1 : -1;
             int eyeFloor = LevelLayout.FloorOf(eye.y);
+            m_OwnFlash = LocalPlayer != null ? LocalPlayer.Flashlight : null;
             for (int i = 0; i < m_Lights.Count; i++)
             {
                 var light = m_Lights[i].Light;
@@ -481,7 +543,8 @@ namespace Stealth.Level
                     if (m_Lights[i].SeenFrom >= 0f) { var off = m_Lights[i]; off.SeenFrom = -1f; m_Lights[i] = off; }
                     continue;
                 }
-                var at = light.transform.position;
+                light.transform.GetPositionAndRotation(out var at, out var turn);
+                if (m_Lights[i].OwnCasters) Watch(i, at, turn);
                 float d = Sticky((at - eye).sqrMagnitude, m_Lights[i].WasOn, m_Lights[i].WasSharp);
                 // (the room on the lamp's own floor; under the ground — basement, sewer — there are no rooms of the plan)
                 if (plan != null && at.y > LevelLayout.Underground && eye.y > LevelLayout.Underground)
@@ -515,7 +578,10 @@ namespace Stealth.Level
             var budgetLevel = GameSettings.LightBudget;
             bool unlimited = LightSettingsRules.SwitchesApply(budgetLevel);
             float reach = LightSettingsRules.Reach(GameSettings.LightReach);
-            var ownFlash = LocalPlayer != null ? LocalPlayer.Flashlight : null;
+            // the flashlight of whoever's eyes the camera is: watching a teammate while knocked out, theirs (ours is off — theirs
+            // came after every room's lamps and went dark: the 2026-12-18 playtest's unlit house through a teammate's eyes)
+            var viewer = LocalPlayer != null && LocalPlayer.Watching != null ? LocalPlayer.Watching : LocalPlayer;
+            var ownFlash = viewer != null ? viewer.Flashlight : null;
             s_Allowed.Clear();
             for (int k = 0; k < m_Order.Count; k++)
             {
@@ -539,6 +605,9 @@ namespace Stealth.Level
                 bool allowed = place == Place.Own || e.Light == ownFlash
                     || (e.Light.transform.position - eye).sqrMagnitude <= reach * reach;
                 if (allowed && unlimited && GameSettings.SeenRoomsOnly && known && e.Sharpable && place == Place.Unseen) allowed = false;
+                // (a shaft's light or the sewer's, with nothing of the underground in the picture: two of them took shadows from
+                // the rooms' lamps all over the house, 2026-12-17)
+                if (known && belowDark && e.Light != ownFlash && e.Light.transform.position.y < LevelLayout.Underground) allowed = false;
                 s_Allowed.Add(allowed);
                 s_Rooms.Add(e.Room);
                 s_Lead.Add(CanLead(e.SeenFrom < 0f ? -1f : now - e.SeenFrom, e.WasOn));
@@ -629,6 +698,19 @@ namespace Stealth.Level
             return sb.ToString();
         }
 
+        /// <summary>A lamp that draws its static shadows itself: while it stands still they are the cache's (its mask is written below, with the rest).</summary>
+        void Watch(int i, Vector3 at, Quaternion turn)
+        {
+            var e = m_Lights[i];
+            bool was = e.Watch.Still;
+            bool still = StillLamps.Look(ref e.Watch, at, turn, Time.time, ShadowCache.Enabled && !Stealth.Game.DevFlags.LiveStillLamps && e.Light != m_OwnFlash);
+            if (still && !was && !StillLamps.Anchor(e.Light)) e.Watch.Still = still = false;
+            e.Mask = still ? e.Mask & ~(1 << ShadowCache.Layer) : e.Mask | 1 << ShadowCache.Layer;
+            m_Lights[i] = e;
+        }
+
+        Light m_OwnFlash;
+
         /// <summary>Picks up lights that appeared (robots spawn, doors, lamps) — the ones that cast shadows.</summary>
         void Scan()
         {
@@ -647,7 +729,7 @@ namespace Stealth.Level
                 // flashlight and the cameras' spots keep their own tiers)
                 bool sharpable = (l.type == LightType.Point || l.type == LightType.Spot && l.spotAngle >= WideSpot && l.GetComponentInParent<RoomLight>() != null) && l.range >= 4f && data != null && !data.usePipelineSettings
                                  && data.additionalLightsShadowResolutionTier == UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium;
-                m_Lights.Add(new Entry { Light = l, Shadows = l.shadows, Mask = l.cullingMask, Cost = CostOf(l), Faces = FacesOf(l.type), Data = data, Sharpable = sharpable, Room = NotLooked, SeenFrom = -1f, SeenLast = float.NegativeInfinity });
+                m_Lights.Add(new Entry { Light = l, Shadows = l.shadows, Mask = l.cullingMask, OwnCasters = (l.cullingMask & (1 << ShadowCache.Layer)) != 0, Cost = CostOf(l), Faces = FacesOf(l.type), Data = data, Sharpable = sharpable, Room = NotLooked, SeenFrom = -1f, SeenLast = float.NegativeInfinity });
             }
         }
 
@@ -665,6 +747,7 @@ namespace Stealth.Level
             s_Allowed.Clear();
             s_Ssao = default;
             s_SsaoLooked = default;
+            s_MirrorSkips = default;
             s_Taken.Clear();
             s_Led.Clear();
         }

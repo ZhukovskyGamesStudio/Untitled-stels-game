@@ -122,6 +122,20 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void StuckAgainAndAgainCountsStrikesUntilItGetsAnywhere()
+        {
+            var meter = new StuckMeter();
+            for (float t = 0f; t < S.StuckTime * 3.2f; t += 0.05f) meter.Step(Vector3.zero, true, 0.05f, S.StuckTime);
+            Assert.AreEqual(3, meter.Strikes, "pushing did not help: three times stuck in a row");
+            Assert.GreaterOrEqual(meter.Strikes, S.StuckGiveUp, "enough to give up where it was going");
+            meter.Step(new Vector3(1f, 0f, 0f), true, 0.05f, S.StuckTime);
+            Assert.AreEqual(0, meter.Strikes, "it got somewhere: counts anew");
+            for (float t = 0f; t < S.StuckTime * 1.1f; t += 0.05f) meter.Step(new Vector3(1f, 0f, 0f), true, 0.05f, S.StuckTime);
+            meter.Clear();
+            Assert.AreEqual(0, meter.Strikes, "gave up: counts anew");
+        }
+
+        [Test]
         public void NobodyStopsInADoorwayOnPurpose()
         {
             var doorways = new List<Doorway> { new() { Position = new Vector3(4f, 0f, 4f) } };

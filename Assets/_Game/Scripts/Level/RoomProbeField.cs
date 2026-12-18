@@ -145,6 +145,7 @@ namespace Stealth.Level
                     Dark = lamps <= 0.001f,
                 });
             }
+            if (m_Taking != null && m_Taking.Busy) RoomCulling.Watch(m_Taking.Room, now); // (drawn until its last face is taken)
             if (m_Taking != null && m_Taking.Busy) { if (Debug.isDebugBuild) FrameEvents.Add("probe face"); return; }
             m_Taking = null;
             // (outside the house no new pictures: its rooms' reflections are not seen from the street, and a picture
@@ -153,6 +154,10 @@ namespace Stealth.Level
             if (layout != null && !layout.IsInside(camera)) return;
             int next = RoomProbes.Next(m_States);
             if (next < 0) return;
+            // (a room the camera does not see is not drawn, for the probe neither: its things are put back first, or the
+            // picture is of bare walls until its lamps change again — the rooms over and under the eye, 2026-12-17)
+            RoomCulling.Watch(all[next].Room, now);
+            if (!RoomCulling.Shows(all[next].Room)) return;
             m_Taking = all[next];
             m_Lamps.TryGetValue(m_Taking.Room, out float burning);
             m_Taking.Take(burning, now);

@@ -15,7 +15,7 @@ namespace Stealth.Net
     /// </summary>
     public class PlayerNet : NetworkBehaviour, IPlayerLink, INetSync
     {
-        readonly NetworkVariable<int> m_Hp = new(HealthState.MaxHp);
+        readonly NetworkVariable<byte> m_Traumas = new();
         readonly NetworkVariable<bool> m_Downed = new();
         readonly NetworkVariable<bool> m_InHatch = new();
         readonly NetworkVariable<byte> m_Hatch = new();
@@ -73,7 +73,7 @@ namespace Stealth.Net
         public override void OnNetworkSpawn()
         {
             m_Player.Bind(this, OwnerClientId, IsOwner, IsServer);
-            m_Hp.OnValueChanged += (_, _) => Pull();
+            m_Traumas.OnValueChanged += (_, _) => Pull();
             m_Downed.OnValueChanged += (_, _) => Pull();
             m_InHatch.OnValueChanged += (_, _) => Pull();
             m_Hatch.OnValueChanged += (_, _) => Pull();
@@ -128,7 +128,7 @@ namespace Stealth.Net
         {
             if (IsServer)
             {
-                NetSync.Set(m_Hp, m_Player.Hp);
+                NetSync.Set(m_Traumas, (byte)m_Player.Traumas);
                 NetSync.Set(m_Downed, m_Player.Downed);
                 NetSync.Set(m_InHatch, m_Player.InHatch);
                 NetSync.Set(m_Hatch, (byte)m_Player.HatchIndex);
@@ -196,7 +196,7 @@ namespace Stealth.Net
         {
             if (!IsServer)
             {
-                m_Player.ApplyServerState(m_Hp.Value, m_Downed.Value, m_InHatch.Value, m_Hatch.Value, m_Flashlight.Value);
+                m_Player.ApplyServerState((Trauma)m_Traumas.Value, m_Downed.Value, m_InHatch.Value, m_Hatch.Value, m_Flashlight.Value);
                 m_Player.ApplyGear(m_Coffee.Value, m_Loadout.Value, m_Ram.Value, m_GearFlags.Value);
                 m_Player.Captivity.ApplyCaptivity((CaptiveKind)m_Captive.Value, m_Captor.Value, m_CaptiveSpot.Value);
                 m_Player.Ailments.ApplyAilments(m_Netted.Value, m_StunUntil.Value, (Muddle)m_Muddle.Value, m_MuddleUntil.Value, m_DizzyUntil.Value, m_BackwardsUntil.Value, m_HauntedUntil.Value, m_ColoursUntil.Value);
@@ -219,14 +219,10 @@ namespace Stealth.Net
         public void SendNoise(Vector3 position, float radius) => NoiseRpc(position, radius);
         public void SendGasKnockout() => GasKnockoutRpc();
         public void SendRevive(PlayerController target) => ReviveRpc(target.GetComponent<NetworkObject>());
-        public void SendGetUp() => GetUpRpc();
         public void SendBuilt(int seed) => BuiltRpc(seed);
 
         [Rpc(SendTo.Server)]
         void BuiltRpc(int seed) => m_Player.OnBuiltReport(seed);
-
-        [Rpc(SendTo.Server)]
-        void GetUpRpc() => m_Player.Vitals.OnGetUpRequest();
 
         public void SendStruggle() => StruggleRpc();
 

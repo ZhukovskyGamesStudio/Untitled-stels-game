@@ -122,20 +122,20 @@ namespace Stealth.Player
             }
         }
 
-        /// <summary>Server, the hand key on a medkit (heals to full, used up), a bandage (heals a little) or the instant coffee (drunk: faster for a while).</summary>
+        /// <summary>Server, the hand key on a medkit (cures every trauma, used up), a bandage (cures one) or the instant coffee (drunk: faster for a while).</summary>
         internal bool UseConsumableServer(PlayerInventory inv, InventoryEntry e)
         {
             if (e.Shape == ItemCatalog.Medkit)
             {
-                if (m_Player.Hp >= HealthState.MaxHp || !inv.TakeHeldServer(ItemCatalog.Medkit)) return true;
-                m_Player.UseActions.HealServer(HealthState.MaxHp - m_Player.Hp);
+                if (m_Player.Traumas == Trauma.None || !inv.TakeHeldServer(ItemCatalog.Medkit)) return true;
+                m_Player.UseActions.HealServer(Cure.All);
                 Features?.SoundServer(Audio.GameSound.Heal, m_Player.Hands);
                 return true;
             }
             if (e.Shape == ItemCatalog.Bandage)
             {
-                if (m_Player.Hp >= HealthState.MaxHp || !inv.TakeHeldServer(ItemCatalog.Bandage)) return true;
-                m_Player.UseActions.HealServer(Mathf.Min(Gear.BandageHp, HealthState.MaxHp - m_Player.Hp));
+                if (m_Player.Traumas == Trauma.None || !inv.TakeHeldServer(ItemCatalog.Bandage)) return true;
+                m_Player.UseActions.HealServer(Cure.One);
                 Features?.SoundServer(Audio.GameSound.Bandage, m_Player.Hands);
                 return true;
             }
@@ -152,13 +152,13 @@ namespace Stealth.Player
 
         float m_LandSlow = 1f, m_LandedAt = -100f;
 
-        /// <summary>Owner: a landing from high up slows (and from higher, hurts) — not with the boots in the backpack.</summary>
+        /// <summary>Owner: a landing from high up slows (and from higher, hurts) — not with the boots on.</summary>
         internal void HardLanding(float impactSpeed)
         {
             if (!m_Player.IsOwner || m_Player.Downed || m_Player.SeatIndex >= 0 || m_Player.Climbing || m_Player.InHatch) return;
             float height = GearRules.FallHeight(impactSpeed, -Physics.gravity.y);
             var inv = m_Player.Inventory;
-            bool boots = inv != null && inv.Backpack.Carries(ItemCatalog.Boots);
+            bool boots = inv != null && inv.Backpack.Wears(ItemCatalog.Boots);
             var (slow, hurt) = GearRules.Landing(height, boots, Gear);
             if (slow >= 1f) return;
             m_LandSlow = slow;
@@ -167,13 +167,14 @@ namespace Stealth.Player
             if (hurt) m_Player.Link.SendFallHurt();
         }
 
-        /// <summary>Server: the owner fell from too high (movement is the owner's: its word is taken).</summary>
+        /// <summary>Server: the owner fell from too high (movement is the owner's: its word is taken) — the legs are hurt, unless boots are on.</summary>
         public void OnFallHurtRequest()
         {
             var inv = m_Player.Inventory;
-            if (inv != null && inv.Backpack.Carries(ItemCatalog.Boots)) return;
+            bool boots = inv != null && inv.Backpack.Wears(ItemCatalog.Boots);
+            if (boots || m_Player.Invulnerable) return;
             Stats?.NoteFallServer(m_Player);
-            m_Player.HitServer(m_Player.transform.position + Vector3.down, DownCause.Self);
+            m_Player.Vitals.HurtServer(TraumaRules.AfterFall(m_Player.Traumas, boots));
         }
 
         internal bool ChoosingView;
@@ -193,6 +194,7 @@ namespace Stealth.Player
             float scale = GearRules.SlowNow(m_LandSlow, Time.time - m_LandedAt, Gear.FallSlowSeconds);
             if (m_Player.Caffeinated) scale *= Gear.CoffeeMoveScale;
             if (m_Player.Inventory != null && m_Player.Inventory.Backpack.Carries(ItemCatalog.Reactor)) scale *= GameManager.CampRules.PartCarrySpeed; // a reactor part is heavy
+            scale *= TraumaRules.SpeedScale(m_Player.Traumas, m_Player.TraumaTuning); // hurt legs
             m_Player.Motor.SpeedScale = scale * m_Player.Ailments.AilmentSpeed;
             m_Player.Rush = UI.RushRules.Strength(m_Player.Caffeinated, m_Player.Motor.HorizontalSpeed, m_Player.Motor.WalkSpeed);
             m_Player.Motor.FovBoost = m_Player.Rush * UI.RushRules.FovKick;

@@ -27,7 +27,6 @@ namespace Stealth.Game
         public void SendNoise(Vector3 position, float radius) => m_P.Noise.OnNoiseRequest(position, radius);
         public void SendGasKnockout() => m_P.Vitals.OnGasKnockoutRequest();
         public void SendRevive(PlayerController target) => m_P.Holds.OnReviveRequest(target);
-        public void SendGetUp() => m_P.Vitals.OnGetUpRequest();
         public void SendBuilt(int seed) => m_P.OnBuiltReport(seed);
         public void SendStruggle() => m_P.Ailments.OnStruggleRequest();
         public void SendHack(Detector target) => m_P.Holds.OnHackRequest(target);
@@ -51,6 +50,7 @@ namespace Stealth.Game
 
         public void RequestPickup(WorldItem item, byte x, byte y, byte rot) => m_I.PickupServer(item, x, y, rot);
         public void RequestMove(int index, byte x, byte y, byte rot) => m_I.MoveServer(index, x, y, rot);
+        public void RequestQuick(int slot) => m_I.QuickServer(slot);
         public void RequestSwapHand(int index) => m_I.SwapHandServer(index);
         public void RequestDrop(int index, Vector3 position, float yaw) => m_I.DropServer(index, position, yaw);
         public void RequestDeposit(int index) => m_I.DepositServer(index);

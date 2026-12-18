@@ -55,7 +55,21 @@ namespace Stealth.Level
             s_Gone.Clear();
         }
 
-        static void Apply(ScriptableRenderContext context, List<Camera> cameras)
+        static void Apply(ScriptableRenderContext context, List<Camera> cameras) => Refresh();
+
+        /// <summary>
+        /// For one camera (between its begin and end of rendering): every see-through pass off (true) — the live mirror
+        /// films the marked as they are, not their outlines through walls — then as before (false).
+        /// </summary>
+        public static void Hold(bool off)
+        {
+            if (!Application.isPlaying || Application.isEditor || DevFlags.PinnedPasses) return;
+            if (!off) { Refresh(); return; }
+            if (!s_Looked) Find();
+            foreach (var (feature, _) in s_Passes) if (feature.isActive) feature.SetActive(false);
+        }
+
+        static void Refresh()
         {
             if (!Application.isPlaying || Application.isEditor || DevFlags.PinnedPasses) return;
             if (!s_Looked) Find();

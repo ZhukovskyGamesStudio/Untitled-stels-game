@@ -12,18 +12,26 @@ namespace Stealth.Tests
     public class RoleTests
     {
         [Test]
-        public void AWardenShutsOpenDoorsAndSetsHackedLocksAgain()
+        public void AWardenLocksOnlyShutDoorsAndSpendsACharge()
         {
-            Assert.AreEqual(DoorJob.Shut, RoleRules.Warden(open: true, byRobot: false, hasLock: false, lockHacked: false, special: false, locksLeft: 0));
-            Assert.AreEqual(DoorJob.None, RoleRules.Warden(true, byRobot: true, false, false, false, 3), "a robot holds it open");
-            Assert.AreEqual(DoorJob.Relock, RoleRules.Warden(false, false, hasLock: true, lockHacked: true, false, 1));
-            Assert.AreEqual(DoorJob.None, RoleRules.Warden(false, false, true, true, false, locksLeft: 0), "out of locks");
-            Assert.AreEqual(DoorJob.None, RoleRules.Warden(false, false, true, lockHacked: false, false, 3), "still locked");
-            Assert.AreEqual(DoorJob.None, RoleRules.Warden(true, false, true, true, special: true, 3), "the vault is not its business");
-            Assert.AreEqual(DoorJob.HangLock, RoleRules.Warden(false, false, hasLock: false, false, false, 0, hangDue: true), "now and then a padlock on a door with none");
-            Assert.AreEqual(DoorJob.None, RoleRules.Warden(false, false, hasLock: false, false, false, 3, hangDue: false), "not yet");
-            Assert.AreEqual(DoorJob.Shut, RoleRules.Warden(true, false, false, false, false, 3, hangDue: true), "an open one is shut first");
-            Assert.AreEqual(DoorJob.None, RoleRules.Warden(false, false, false, false, special: true, 3, hangDue: true), "never on the vault");
+            // 2026-12-18 playtest: the warden must not shut an open door, only lock shut ones, three per charge
+            Assert.AreEqual(DoorJob.None, RoleRules.Warden(open: true, hasLock: false, lockHacked: false, special: false, locksLeft: 3, hangDue: true), "an open door is left open");
+            Assert.AreEqual(DoorJob.None, RoleRules.Warden(open: true, hasLock: true, lockHacked: true, special: false, locksLeft: 3), "open, even with a hacked lock");
+            Assert.AreEqual(DoorJob.Relock, RoleRules.Warden(false, hasLock: true, lockHacked: true, false, 1));
+            Assert.AreEqual(DoorJob.None, RoleRules.Warden(false, true, true, false, locksLeft: 0), "out of charges");
+            Assert.AreEqual(DoorJob.None, RoleRules.Warden(false, true, lockHacked: false, false, 3), "still locked");
+            Assert.AreEqual(DoorJob.HangLock, RoleRules.Warden(false, hasLock: false, false, false, 1, hangDue: true), "now and then a padlock on a shut door with none");
+            Assert.AreEqual(DoorJob.None, RoleRules.Warden(false, hasLock: false, false, false, 0, hangDue: true), "a padlock costs a charge too");
+            Assert.AreEqual(DoorJob.None, RoleRules.Warden(false, hasLock: false, false, false, 3, hangDue: false), "not yet");
+            Assert.AreEqual(DoorJob.None, RoleRules.Warden(false, false, false, special: true, 3, hangDue: true), "never on the vault");
+        }
+
+        [Test]
+        public void AWardenOutOfLocksGoesToRecharge()
+        {
+            Assert.IsFalse(RoleRules.WardenRecharges(2, 3));
+            Assert.IsTrue(RoleRules.WardenRecharges(3, 3), "three charges spent");
+            Assert.IsFalse(RoleRules.WardenRecharges(50, 0), "0: no limit");
         }
 
         [Test]

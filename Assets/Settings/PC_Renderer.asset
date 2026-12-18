@@ -325,6 +325,19 @@ MonoBehaviour:
       offset: {x: 0, y: 0, z: 0, w: 0}
       cameraFieldOfView: 60
     depthInputAttachment: 0
+--- !u!114 &-4377902948633490029
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f768559a210b87458c9c820888a10c1, type: 3}
+  m_Name: TaaDisocclusion
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Game.TaaDisocclusionFeature
+  m_Active: 1
 --- !u!114 &-1811608203366865928
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -471,8 +484,9 @@ MonoBehaviour:
   - {fileID: -8376093121128090379}
   - {fileID: -7377992337230225345}
   - {fileID: 4809800760693058490}
-  m_RendererFeatureMap: ad6b866f10d7b46c20f47c6ae54871200b8885769de5eca577c6671bd1acbbbf82def970b8ab72b9e3081d71f619f78e8bcf8507d81b6b1cbc79cbf7c6a87378822f37ef959e6810f81adcab9c76c4410ce4c6b4d00ee29aa1f826190351a26d2ea38ae0ab2f1a2f8da4a1509e824662fa7aa87233220205a376080477c856310cb166710eb66a8d1f7b3996f6ffe9f0934051cbf66abc75488a7af940ae4f3cf86322f6efdfdbe61e8d6853a9948a60f534914daf23c28b3fa0d63f0f1b9c99ba6b83f54ed8bf42l
-  postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
+  - {fileID: -4377902948633490029}
+  m_RendererFeatureMap: ad6b866f10d7b46c20f47c6ae54871200b8885769de5eca577c6671bd1acbbbf82def970b8ab72b9e3081d71f619f78e8bcf8507d81b6b1cbc79cbf7c6a87378822f37ef959e6810f81adcab9c76c4410ce4c6b4d00ee29aa1f826190351a26d2ea38ae0ab2f1a2f8da4a1509e824662fa7aa87233220205a376080477c856310cb166710eb66a8d1f7b3996f6ffe9f0934051cbf66abc75488a7af940ae4f3cf86322f6efdfdbe61e8d6853a9948a60f534914daf23c28b3fa0d63f0f1b9c99ba6b83f54ed8bf4293cd909d76903ec3l
+  postProcessData: {fileID: 11400000, guid: 2f29caa43e74dd84f947a00d03e54990, type: 2}
   m_AssetVersion: 3
   m_PrepassLayerMask:
     serializedVersion: 2
@@ -987,9 +1001,9 @@ MonoBehaviour:
     AfterOpaque: 0
     Source: 1
     NormalSamples: 1
-    Intensity: 0.5
-    DirectLightingStrength: 0.32
-    Radius: 0.38
+    Intensity: 0.85
+    DirectLightingStrength: 0.5
+    Radius: 0.55
     Samples: 1
     BlurQuality: 0
     Falloff: 100

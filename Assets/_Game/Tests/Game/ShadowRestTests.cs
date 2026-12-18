@@ -85,6 +85,74 @@ namespace Stealth.Tests
             Assert.IsTrue(ShadowCache.CheckStale(ref tile, Vector3.zero, 5f), "a change it reaches spoils it");
         }
 
+        /// <summary>
+        /// A furniture part its batch draws is not looked at every frame: it rests until the merge is undone, and then is
+        /// followed again like any lone part — in the cache once still, out of it at its first move. (2026-12-18: every
+        /// merged part of a hospital's furniture was walked every frame, 1.1 ms.)
+        /// </summary>
+        [Test]
+        public void APartItsBatchDrawsRestsUntilTheMergeIsUndone()
+        {
+            ShadowRests.TrackPart(m_Part, 0f);
+            ShadowRests.Step(0.1f, true);
+            Assert.AreEqual(1, ShadowRests.Followed, "a lone part nobody tells about is looked at every frame");
+            ShadowRests.Step(ShadowRests.SettleSeconds + 0.1f, true);
+            Assert.AreEqual(1, ShadowRests.Holding, "still: it casts from the cache");
+            try
+            {
+                PropBatches.TakePlaceOf(m_Part);
+                ShadowRests.StirAll();
+                ShadowRests.Step(2f, true);
+                Assert.AreEqual(0, ShadowRests.Holding, "merged: its batch casts, the cache lets it go");
+                Assert.AreEqual(0, ShadowRests.Followed, "and nothing of it is looked at any more");
+                ShadowRests.Step(9f, true);
+                Assert.AreEqual(0, ShadowRests.Holding);
+                Assert.AreEqual(0, ShadowRests.Followed);
+            }
+            finally
+            {
+                PropBatches.Clear(); // (the merge undone: it stirs all)
+            }
+            ShadowRests.Step(9.1f, true);
+            Assert.AreEqual(1, ShadowRests.Followed, "the merge undone: it is followed again");
+            ShadowRests.Step(9.2f + ShadowRests.SettleSeconds, true);
+            Assert.AreEqual(1, ShadowRests.Holding, "and casts from the cache once it has stood still");
+            m_Part.transform.position += Vector3.right;
+            ShadowRests.Step(9.3f + ShadowRests.SettleSeconds, true);
+            Assert.AreEqual(0, ShadowRests.Holding, "its first move takes it out");
+        }
+
+        /// <summary>A resting part that is told about (<see cref="ShadowRests.Stir"/>) is looked at again, and one thing resting leaves the others followed.</summary>
+        [Test]
+        public void ARestingPartIsLookedAtAgainWhenStirred()
+        {
+            var other = new GameObject("Other");
+            try
+            {
+                other.AddComponent<MeshFilter>().sharedMesh = m_Mesh;
+                var second = other.AddComponent<MeshRenderer>();
+                ShadowRests.TrackPart(m_Part, 0f);
+                ShadowRests.TrackPart(second, 0f);
+                PropBatches.TakePlaceOf(m_Part);
+                ShadowRests.StirAll();
+                ShadowRests.Step(0.1f, true);
+                Assert.AreEqual(1, ShadowRests.Followed, "the merged one rests, the other is followed");
+                ShadowRests.Step(ShadowRests.SettleSeconds + 0.2f, true);
+                Assert.AreEqual(1, ShadowRests.Holding, "the other casts from the cache");
+                ShadowRests.Stir(m_Part);
+                Assert.AreEqual(2, ShadowRests.Followed, "told about: looked at again");
+                ShadowRests.Step(ShadowRests.SettleSeconds + 0.3f, true);
+                Assert.AreEqual(1, ShadowRests.Followed, "still merged: it rests again");
+                Assert.AreEqual(1, ShadowRests.Holding, "and the other is as it was");
+            }
+            finally
+            {
+                PropBatches.Clear();
+                ShadowRests.Forget();
+                Object.DestroyImmediate(other);
+            }
+        }
+
         [Test]
         public void AThingStillLongEnoughCastsFromTheCacheAndItsFirstMoveTakesItBack()
         {

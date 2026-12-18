@@ -12,7 +12,7 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// The teammates: the roster card top right, names over heads close by, a red marker through walls on a downed one.
+    /// The teammates: the roster plate top right, names over heads close by, a red marker through walls on a downed one.
     /// </summary>
     public sealed class HudTeam
     {
@@ -29,7 +29,7 @@ namespace Stealth.UI
         }
 
         /// <summary>
-        /// Teammates: the roster card top right (the name in their ink, then hearts, or a word: down / in the hatch); names
+        /// Teammates: the roster plate top right (the name in their colour, then hurt legs and lungs, or a word: down / in the hatch); names
         /// over heads only when close and visible; a downed teammate gets a red marker through walls so the team can come and
         /// help.
         /// </summary>
@@ -44,19 +44,12 @@ namespace Stealth.UI
                 if (p == me) continue;
                 bool down = p.Downed;
                 var row = m_TeamRows.Next();
-                Ui.Set(row.Name, p.Nick, UiPalette.InkOf(PlayerLooks.TeamColor(PlayerLooks.SlotOf(p.ClientId))));
+                Ui.Set(row.Name, p.Nick, UiPalette.EtchOf(PlayerLooks.TeamColor(PlayerLooks.SlotOf(p.ClientId))));
                 string state = down ? Loc.T("hud.team.down") : p.InHatch ? Loc.T("hud.team.hatch") : "";
                 Ui.Show(row.State, state.Length > 0);
-                if (state.Length > 0) Ui.Set(row.State, state, down ? UiPalette.Stamp : UiPalette.Good);
-                for (int i = 0; i < row.Hearts.Length; i++)
-                {
-                    bool shown = state.Length == 0 && i < Mathf.Max(HealthState.MaxHp, p.Hp);
-                    Ui.Show(row.Hearts[i], shown);
-                    if (!shown) continue;
-                    bool full = i < p.Hp;
-                    if (row.Hearts[i].sprite != (full ? m_Hud.HeartFull : m_Hud.HeartEmpty)) row.Hearts[i].sprite = full ? m_Hud.HeartFull : m_Hud.HeartEmpty;
-                    row.Hearts[i].color = !full ? UiPalette.PaperShade : i >= HealthState.MaxHp ? UiPalette.MarkOrange : UiPalette.Danger;
-                }
+                if (state.Length > 0) Ui.Set(row.State, state, down ? UiPalette.AlertText : UiPalette.Ready);
+                if (row.Legs != null) Ui.Show(row.Legs, !down && TraumaRules.Has(p.Traumas, Trauma.Legs));
+                if (row.Lungs != null) Ui.Show(row.Lungs, !down && TraumaRules.Has(p.Traumas, Trauma.Lungs));
                 if (cam == null) continue;
 
                 var head = p.transform.position + Vector3.up * (down ? 0.6f : p.Height + 0.25f);

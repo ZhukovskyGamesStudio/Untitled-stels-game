@@ -3,14 +3,41 @@ using UnityEngine;
 namespace Stealth.UI
 {
     /// <summary>
-    /// The interface's one palette: an office's paperwork — off-white forms typed in ink, sticky notes, highlighter
-    /// marks, a red rubber stamp, a blue ballpoint. Shared by the prefab builder and the presenters, so every screen uses
-    /// the same few colours (UiPaletteTests keeps the text readable on its paper). The paper is never pure white: in a
-    /// dark game a white sheet glares.
+    /// The interface's one palette. The screens (the HUD, the backpack, the menus) are worn riveted steel: etched off-white
+    /// text, amber for fuel and what to mind, a blueprint's cyan for the body, red for danger. Paper stays for paper things —
+    /// the handwritten task note on the HUD, the stash board, the route sheet, notices in the world: off-white forms typed in
+    /// ink, sticky notes, highlighter marks, a red rubber stamp, a blue ballpoint. Shared by the prefab builder and the
+    /// presenters, so every screen uses the same few colours (UiLookTests keeps the text readable on steel and on paper).
     /// </summary>
     public static class UiPalette
     {
         static Color Hex(int rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
+
+        // ------------------------------------------------------------------ steel (the screens)
+        /// <summary>The plates' own tone (their sprites carry it): what text on a plate is read against.</summary>
+        public static readonly Color Steel = Hex(0x3A3C3E);
+        /// <summary>A recessed well in a plate (a bar's track, a field, an empty slot): darker steel.</summary>
+        public static readonly Color SteelDeep = Hex(0x1B1C1D);
+        /// <summary>A seam, a divider between rows on a plate.</summary>
+        public static readonly Color Seam = Hex(0x15161A, 0.8f);
+        /// <summary>Text etched on steel: warm off-white.</summary>
+        public static readonly Color Etch = Hex(0xE8E2D2);
+        /// <summary>Secondary text on steel: captions, numbers in a row.</summary>
+        public static readonly Color EtchSoft = Hex(0xB9B3A4);
+        /// <summary>Hints on steel, what cannot be used now.</summary>
+        public static readonly Color EtchFaint = Hex(0x8C877C);
+        /// <summary>Amber: the fuel, the timers' icons, what to mind (a tick, a selected tab, a healing cross).</summary>
+        public static readonly Color Amber = Hex(0xF0B232);
+        /// <summary>The blueprint's lines: the body on the diagram, the gauges' segments.</summary>
+        public static readonly Color Glow = Hex(0x66CFEF);
+        /// <summary>The blueprint's dark blue under its lines.</summary>
+        public static readonly Color Blueprint = Hex(0x0E2233);
+        /// <summary>Danger on steel: the awareness bar's lit segments, a trauma, an alarm.</summary>
+        public static readonly Color Alert = Hex(0xD8402F);
+        /// <summary>Alert as text on steel: <see cref="Alert"/> itself is for marks, bars and tints (too dark for letters).</summary>
+        public static readonly Color AlertText = Hex(0xFF8A75);
+        /// <summary>Green on steel: done, ready, a free slot taking a thing.</summary>
+        public static readonly Color Ready = Hex(0x7BD86A);
 
         // ------------------------------------------------------------------ paper
         /// <summary>A sheet of the form: warm off-white.</summary>
@@ -83,14 +110,26 @@ namespace Stealth.UI
         }
 
         /// <summary>
-        /// The house clock's card as robots keep coming: plain paper, the pink copy, then a reddish sheet — light enough
-        /// that the typed time stays readable at any heat (0..1).
+        /// A player's colour on steel: the team colour, lifted towards the etched white until it reads on the plate.
         /// </summary>
-        public static Color HeatPaper(float heat)
+        public static Color EtchOf(Color team)
+        {
+            for (float t = 0f; t < 1f; t += 0.05f)
+            {
+                var c = Color.Lerp(team, Etch, t).A(1f);
+                if (Contrast(c, Steel) >= 4.5f) return c;
+            }
+            return Etch;
+        }
+
+        /// <summary>
+        /// The house clock's plate as the house grows aware (0..1): the tint over its steel sprite, from none through rust
+        /// to a hot red — the plate stays dark enough that its etched text reads at any heat.
+        /// </summary>
+        public static Color HeatSteel(float heat)
         {
             heat = Mathf.Clamp01(heat);
-            var hot = Hex(0xEDA79C);
-            return heat < 0.5f ? Color.Lerp(Paper, CarbonPink, heat * 2f) : Color.Lerp(CarbonPink, hot, (heat - 0.5f) * 2f);
+            return Color.Lerp(Color.white, Hex(0xE07A6C), heat);
         }
 
         /// <summary>WCAG contrast ratio of two opaque colours (1..21): text wants 4.5 and more.</summary>

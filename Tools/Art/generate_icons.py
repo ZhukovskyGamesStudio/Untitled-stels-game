@@ -1,4 +1,4 @@
-"""HUD icons: the reticle's interaction glyphs, hint/button glyphs (info, question, tired_arms, combine), the camp chief's exclaim, robot and device markers (robot_<kind>), the noise speaker, the visibility eye, hearts, key caps and mouse buttons.
+"""HUD icons: the reticle's interaction glyphs, hint/button glyphs (info, question, tired_arms, combine), the camp chief's exclaim, robot and device markers (robot_<kind>), the noise speaker, the visibility eye, the status row (status_<condition>), key caps and mouse buttons.
 
     python Tools/Art/generate_icons.py                  # everything
     python Tools/Art/generate_icons.py --only robot_    # only the icons whose name starts with the prefix
@@ -289,6 +289,123 @@ def tired_arms(g):
         g.poly(pts)
 
 
+# ------------------------------------------------------------------ status glyphs (the HUD's row of conditions, 64 px)
+
+def status_legs(g):
+    """Hurt legs: a leg from the side, bent at the knee, a jagged crack across the shin."""
+    g.line([(0.42, 0.06), (0.46, 0.46)], 0.17)                     # thigh
+    g.line([(0.46, 0.46), (0.40, 0.84)], 0.14)                     # shin
+    g.poly([(0.30, 0.80), (0.62, 0.80), (0.70, 0.92), (0.30, 0.94)])  # foot
+    g.line([(0.30, 0.58), (0.44, 0.64), (0.40, 0.70), (0.58, 0.74)], 0.05, on="d")
+
+
+def status_lungs(g):
+    """Hurt lungs: two lobes either side of the windpipe, a cough's puffs beside the mouth."""
+    g.line([(0.50, 0.06), (0.50, 0.40)], 0.08)
+    g.line([(0.50, 0.38), (0.38, 0.48)], 0.06)
+    g.line([(0.50, 0.38), (0.62, 0.48)], 0.06)
+    g.poly([(0.42, 0.40), (0.24, 0.46), (0.12, 0.70), (0.16, 0.90), (0.40, 0.88), (0.44, 0.56)])
+    g.poly([(0.58, 0.40), (0.76, 0.46), (0.88, 0.70), (0.84, 0.90), (0.60, 0.88), (0.56, 0.56)])
+    for x, y, r in ((0.74, 0.12, 0.05), (0.86, 0.22, 0.04)):
+        g.ellipse((x - r, y - r, x + r, y + r))
+
+
+def status_stun(g):
+    """Stunned: three stars over a circling orbit."""
+    g.arc((0.10, 0.36, 0.90, 0.80), 0, 360, 0.05)
+    for cx, cy, s in ((0.22, 0.46, 0.15), (0.58, 0.30, 0.19), (0.80, 0.66, 0.14)):
+        pts = []
+        for i in range(10):
+            r = s if i % 2 == 0 else s * 0.42
+            t = math.pi / 5 * i - math.pi / 2
+            pts.append((cx + r * math.cos(t), cy + r * math.sin(t)))
+        g.poly(pts)
+
+
+def status_net(g):
+    """Netted: a diamond mesh with knots, its edge weighted."""
+    for i in range(5):
+        t = 0.08 + i * 0.21
+        g.line([(t, 0.08), (0.08, t)], 0.05)
+        g.line([(t, 0.92), (0.92, t)], 0.05)
+        g.line([(t, 0.08), (0.92, 0.92 - (t - 0.08))], 0.05)
+    for x, y in ((0.08, 0.92), (0.92, 0.08), (0.50, 0.50)):
+        g.ellipse((x - 0.06, y - 0.06, x + 0.06, y + 0.06))
+
+
+def status_coffee(g):
+    """Coffee: a cup with its handle, two wisps of steam."""
+    g.rrect((0.16, 0.42, 0.68, 0.90), 0.08)
+    g.arc((0.56, 0.50, 0.88, 0.78), 270, 90, 0.07)
+    g.line([(0.32, 0.34), (0.28, 0.24), (0.34, 0.12)], 0.06)
+    g.line([(0.50, 0.34), (0.46, 0.24), (0.52, 0.12)], 0.06)
+
+
+def status_espresso(g):
+    """Espresso's dash: two bold chevrons forward."""
+    for x in (0.12, 0.46):
+        g.poly([(x, 0.18), (x + 0.22, 0.18), (x + 0.44, 0.50), (x + 0.22, 0.82), (x, 0.82), (x + 0.22, 0.50)])
+
+
+def status_gas(g):
+    """Laughing gas: a cloud with a grin in it."""
+    for b in ((0.08, 0.36, 0.44, 0.72), (0.28, 0.18, 0.72, 0.62), (0.56, 0.34, 0.92, 0.70), (0.20, 0.46, 0.82, 0.86)):
+        g.ellipse(b)
+    g.arc((0.34, 0.44, 0.66, 0.72), 20, 160, 0.06, on="d")
+    g.ellipse((0.36, 0.40, 0.44, 0.48), on="d")
+    g.ellipse((0.56, 0.40, 0.64, 0.48), on="d")
+
+
+def status_muddle(g):
+    """A muddled head: two arrows crossing the wrong way."""
+    g.line([(0.14, 0.80), (0.80, 0.20)], 0.09)
+    g.poly([(0.88, 0.10), (0.86, 0.38), (0.62, 0.14)])
+    g.line([(0.14, 0.20), (0.80, 0.80)], 0.09)
+    g.poly([(0.88, 0.90), (0.62, 0.86), (0.86, 0.62)])
+
+
+def status_dizzy(g):
+    """Dizzy: a spiral."""
+    pts = []
+    for i in range(120):
+        t = i / 120 * 4.2 * math.pi
+        r = 0.04 + 0.38 * i / 120
+        pts.append((0.5 + r * math.cos(t), 0.5 + r * math.sin(t)))
+    g.line(pts, 0.07)
+
+
+def status_backwards(g):
+    """Voices backwards: a speech bubble with an arrow turning back in it."""
+    g.rrect((0.06, 0.10, 0.94, 0.70), 0.16)
+    g.poly([(0.24, 0.66), (0.44, 0.66), (0.20, 0.90)])
+    g.arc((0.30, 0.20, 0.70, 0.60), 200, 500, 0.06, on="d")
+    g.poly([(0.26, 0.30), (0.40, 0.42), (0.24, 0.48)], on="d")
+
+
+def status_haunted(g):
+    """Haunted ears: a ghost with hollow eyes."""
+    g.ellipse((0.20, 0.08, 0.80, 0.66))
+    g.poly([(0.20, 0.38), (0.80, 0.38), (0.80, 0.90), (0.70, 0.80), (0.60, 0.92), (0.50, 0.80), (0.40, 0.92), (0.30, 0.80), (0.20, 0.90)])
+    g.ellipse((0.34, 0.30, 0.46, 0.46), on="d")
+    g.ellipse((0.54, 0.30, 0.66, 0.46), on="d")
+
+
+def status_colours(g):
+    """Colour-mad eyes: an eye whose iris is split into wedges."""
+    g.poly([(0.04, 0.50), (0.30, 0.22), (0.70, 0.22), (0.96, 0.50), (0.70, 0.78), (0.30, 0.78)])
+    g.ellipse((0.30, 0.30, 0.70, 0.70), on="d")
+    for k in range(3):
+        a = k * 120
+        cx, cy = 0.5, 0.5
+        pts = [(cx, cy)] + [(cx + 0.16 * math.cos(math.radians(a + j * 6)), cy + 0.16 * math.sin(math.radians(a + j * 6))) for j in range(11)]
+        g.poly(pts)
+
+
+STATUS = {"status_legs": status_legs, "status_lungs": status_lungs, "status_stunned": status_stun, "status_netted": status_net,
+          "status_coffee": status_coffee, "status_espresso": status_espresso, "status_gas": status_gas, "status_muddle": status_muddle,
+          "status_dizzy": status_dizzy, "status_backwards": status_backwards, "status_haunted": status_haunted, "status_colours": status_colours}
+
+
 def combine(g):
     """Two pieces going into one: two small squares on the left, their paths meeting in an arrow, a big square."""
     g.rrect((0.06, 0.10, 0.30, 0.34), 0.05)
@@ -353,21 +470,6 @@ def eye(openness):
         pupil.ellipse((0.5 - rp, cy - rp, 0.5 + rp, cy + rp))
         g.dark = ImageChops.lighter(g.dark, ImageChops.multiply(pupil.white, inside.white))
         g.d = ImageDraw.Draw(g.dark)
-    return draw
-
-
-def heart(filled):
-    def draw(g):
-        pts = []
-        for i in range(96):
-            t = i / 96 * 2 * math.pi
-            x = 16 * math.sin(t) ** 3
-            y = 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)
-            pts.append((0.5 + x / 36, 0.47 - y / 36))
-        if filled:
-            g.poly(pts)
-        else:
-            g.line(pts + [pts[0]], STROKE * 0.9)
     return draw
 
 
@@ -1079,10 +1181,10 @@ def main(only=None):
     frames = 8
     for i in range(frames):
         jobs.append((f"eye_{i}", lambda k=i: make(f"eye_{k}", eye(k / (frames - 1)))))
-    jobs.append(("heart_full", lambda: make("heart_full", heart(True))))
-    jobs.append(("heart_empty", lambda: make("heart_empty", heart(False))))
     jobs.append(("keycap", keycap))
     for name, draw in {"info": info, "question": question, "tired_arms": tired_arms, "combine": combine}.items():
+        jobs.append((name, lambda n=name, d=draw: make(n, d)))
+    for name, draw in STATUS.items():
         jobs.append((name, lambda n=name, d=draw: make(n, d)))
     jobs.append(("exclaim", lambda: make("exclaim", exclaim, size=128)))
     jobs.append(("stairs_up", lambda: make("stairs_up", stairs_up)))

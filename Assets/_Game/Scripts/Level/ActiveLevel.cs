@@ -30,6 +30,15 @@ namespace Stealth.Level
             return Root;
         }
 
+        /// <summary>Turns the directional lights (the moon or the sun) to where the sky's light stands over this house.</summary>
+        static void AimSky(LevelLayout layout, DayTime time, WeatherSettings settings)
+        {
+            if (layout == null) return;
+            var rotation = HouseWeather.SkyRotation(layout.Seed, time, settings);
+            foreach (var source in LightSource.All)
+                if (source != null && source.Light != null && source.Light.type == LightType.Directional) source.transform.rotation = rotation;
+        }
+
         /// <summary>
         /// The same a piece at a time (<see cref="LevelBuilder.Steps"/>): the layout and the root are there from the first
         /// step, <see cref="Ready"/> only after the last.
@@ -42,6 +51,8 @@ namespace Stealth.Level
             ShadowCache.Begin(); // (whether this house's lamps use the shadow cache: the player's setting as it is now)
             Layout = layout;
             Art = art;
+            // the moon or the sun where it stands over this house (before the build: the window patches of the bounce follow it)
+            if (Application.isPlaying) AimSky(layout, VisualStyles.Daytime, Stealth.Configs.Tuning.LevelOf(layout.Kind).Weather);
             var builder = new LevelBuilder(art, layout);
             Shell = builder.Shell;
             foreach (var _ in builder.Steps())

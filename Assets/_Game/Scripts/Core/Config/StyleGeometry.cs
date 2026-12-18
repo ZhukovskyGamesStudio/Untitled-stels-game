@@ -62,6 +62,7 @@ namespace Stealth.Configs
         [Tooltip("Walls and ceilings of their own in some kinds of rooms (tiles in restrooms and kitchens, padding in the gym…)")]
         public RoomLook[] RoomLooks = new RoomLook[0];
         [Tooltip("Baseboards, cornices, rails, casings")] public Material Trim;
+        [Tooltip("A coved sheet skirting of this material instead of the baseboard (a hospital's vinyl turned up the wall); none: the baseboard")] public Material Cove;
         [Tooltip("The boards of the wall panels")] public Material Panel;
         public Material Column;
         public Material Beam;

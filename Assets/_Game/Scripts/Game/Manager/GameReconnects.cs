@@ -38,6 +38,8 @@ namespace Stealth.Game
             public Vector3 Position { get; init; }
             public float Yaw { get; init; }
             public int House { get; init; }
+            /// <summary>Hurt legs and lungs carry over a reconnect: leaving and joining again heals nothing.</summary>
+            public Trauma Traumas { get; init; }
             public RunPhase Phase { get; init; }
         }
 
@@ -54,6 +56,7 @@ namespace Stealth.Game
                 Yaw = player.transform.eulerAngles.y,
                 House = ActiveLevel.Layout != null ? ActiveLevel.Layout.Seed : 0,
                 Phase = m_Game.Phase,
+                Traumas = player.Traumas,
             };
         }
 
@@ -63,6 +66,7 @@ namespace Stealth.Game
             if (player == null || !m_Leavers.TryGetValue(player.Identity, out var left)) return;
             m_Leavers.Remove(player.Identity);
             if (player.TryGetComponent<PlayerInventory>(out var inventory)) inventory.RestoreServer(left.Items);
+            player.Vitals.HurtServer(left.Traumas);
             bool sameHouse = m_Game.Phase == RunPhase.Playing && left.Phase == RunPhase.Playing && ActiveLevel.Layout != null && ActiveLevel.Layout.Seed == left.House;
             if (sameHouse)
             {

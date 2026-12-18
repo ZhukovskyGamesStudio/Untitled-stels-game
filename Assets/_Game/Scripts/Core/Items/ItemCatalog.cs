@@ -160,7 +160,7 @@ namespace Stealth.Items
         /// <summary>The junk (tomatoes … bandages): plain loot of a fixed rarity each.</summary>
         public const byte FirstJunk = 28, LastJunk = 47;
         public const byte Ssd = 43, Gamepad = 44, GameKeyboard = 45, Canister = 46;
-        /// <summary>A roll of bandages: loot like the rest of the junk, and in the hand it heals (<see cref="GadgetSettings.BandageHp"/>).</summary>
+        /// <summary>A roll of bandages: loot like the rest of the junk, and in the hand it heals (one trauma, <see cref="Stealth.Player.Cure.One"/>).</summary>
         public const byte Bandage = 47;
 
         /// <summary>The things made at the workbench (<see cref="Crafting"/>): upgraded screwdriver … upgraded fuel finder.</summary>
@@ -386,6 +386,15 @@ namespace Stealth.Items
         public static bool Holdable(int shape) => shape == Flashlight || shape == Battery || shape == Key || shape == CageKey || shape == Stun || shape == Screwdriver || shape == ShelterMap
             || shape is Radio or Keyboard or Tablet or Medkit or Coffee or Finder or Bandage
             || shape is ProScrewdriver or ProKeyboard or ProTablet or Espresso or Hammer or RoboSensor or ProFinder;
+
+        /// <summary>The body's slot a thing is worn in (an upgraded one in its base's), <see cref="WearSlot.None"/> for the rest.</summary>
+        public static WearSlot WornOn(int shape) => shape switch
+        {
+            GasMask => WearSlot.Head,
+            BeltBag => WearSlot.Belt,
+            Boots or JumpBoots => WearSlot.Feet,
+            _ => WearSlot.None,
+        };
 
         /// <summary>Used up from the hand (the gadget key): the medkit heals in full, a bandage a little, the coffee speeds you up.</summary>
         public static bool Consumable(int shape) => shape is Medkit or Coffee or Bandage or Espresso;

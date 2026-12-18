@@ -62,13 +62,17 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheClockCardWarmsUpButTheTimeStaysReadable()
+        public void TheClockPlateWarmsUpButTheTimeStaysReadable()
         {
-            Assert.AreEqual(UiPalette.Paper, UiPalette.HeatPaper(0f));
-            var hot = UiPalette.HeatPaper(1f);
-            Assert.Greater(hot.r - hot.g, UiPalette.Paper.r - UiPalette.Paper.g + 0.15f, "hot is reddish");
+            Assert.AreEqual(Color.white, UiPalette.HeatSteel(0f), "cold: the steel's own colour");
+            var hot = UiPalette.HeatSteel(1f);
+            Assert.Greater(hot.r - hot.g, 0.15f, "hot is reddish");
             for (float h = 0f; h <= 1.001f; h += 0.1f)
-                Assert.GreaterOrEqual(UiPalette.Contrast(UiPalette.Ink, UiPalette.HeatPaper(h)), 7f, $"heat {h:0.0}");
+            {
+                var plate = UiPalette.Steel * UiPalette.HeatSteel(h);
+                plate.a = 1f;
+                Assert.GreaterOrEqual(UiPalette.Contrast(UiPalette.Etch, plate), 7f, $"heat {h:0.0}");
+            }
         }
 
         [Test]
@@ -77,6 +81,23 @@ namespace Stealth.Tests
             // a white sheet glares in a dark game
             Assert.Less(UiPalette.Paper.r + UiPalette.Paper.g + UiPalette.Paper.b, 2.9f);
             Assert.Less(UiPalette.PaperDim.grayscale, UiPalette.Paper.grayscale);
+        }
+
+        [Test]
+        public void TextOnSteelReads()
+        {
+            foreach (var (name, plate) in new[] { ("steel", UiPalette.Steel), ("a well", UiPalette.SteelDeep) })
+            {
+                Assert.GreaterOrEqual(UiPalette.Contrast(UiPalette.Etch, plate), 7f, $"etched text on {name}");
+                Assert.GreaterOrEqual(UiPalette.Contrast(UiPalette.EtchSoft, plate), 4.5f, $"soft text on {name}");
+                Assert.GreaterOrEqual(UiPalette.Contrast(UiPalette.Amber, plate), 4.5f, $"amber on {name}");
+                Assert.GreaterOrEqual(UiPalette.Contrast(UiPalette.AlertText, plate), 4.5f, $"alert text on {name}");
+                Assert.GreaterOrEqual(UiPalette.Contrast(UiPalette.Ready, plate), 4.5f, $"ready text on {name}");
+            }
+            Assert.GreaterOrEqual(UiPalette.Contrast(UiPalette.EtchFaint, UiPalette.Steel), 2.5f, "faint text (hints) still reads");
+            Assert.GreaterOrEqual(UiPalette.Contrast(UiPalette.Glow, UiPalette.Blueprint), 7f, "the blueprint's lines");
+            for (int slot = 0; slot < 4; slot++)
+                Assert.GreaterOrEqual(UiPalette.Contrast(UiPalette.EtchOf(Stealth.Player.PlayerLooks.TeamColor(slot)), UiPalette.Steel), 4.5f, $"player {slot} on steel");
         }
 
         [Test]

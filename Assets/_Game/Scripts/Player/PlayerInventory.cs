@@ -64,6 +64,9 @@ namespace Stealth.Player
 
         public void RequestSwapHand(int index) => Link.RequestSwapHand(index);
 
+        /// <summary>Owner: a quick slot's key (<see cref="Backpack.QuickToHand"/>).</summary>
+        public void RequestQuick(int slot) => Link.RequestQuick(slot);
+
         public void RequestPickup(WorldItem item, byte x, byte y, byte rot)
         {
             Link.RequestPickup(item, x, y, rot);
@@ -118,14 +121,13 @@ namespace Stealth.Player
 
         // ------------------------------------------------------------------ server
 
-        internal bool CanAct => m_Player == null || !m_Player.Downed;
+        /// <summary>Whether the player can handle things (not knocked out).</summary>
+        public bool CanAct => m_Player == null || !m_Player.Downed;
 
         public void PickupServer(WorldItem item, byte x, byte y, byte rot)
         {
             if (!CanAct || item == null) return;
             if (!ServerReach.Within(transform.position, item.transform.position, ReachDistance)) return;
-            // a belt bag is put on (its belt's grid appears), wherever it was dropped in the backpack
-            if (item.Shape == ItemCatalog.BeltBag && !Backpack.HasBelt) { x = Backpack.WornX; y = 0; rot = 0; }
             if (!Backpack.PlaceTaken(item.Shape, item.Color, x, y, rot, out var evicted)) return;
             var at = item.transform.position;
             float yaw = item.transform.eulerAngles.y;
@@ -142,6 +144,13 @@ namespace Stealth.Player
             e.X = x; e.Y = y; e.Rot = rot;
             Backpack.Entries[index] = e;
             Backpack.Changed();
+        }
+
+        /// <summary>Server: a quick slot's thing into the hand, the held one into that slot.</summary>
+        public void QuickServer(int slot)
+        {
+            if (Frozen || !CanAct) return;
+            Backpack.QuickToHand(slot);
         }
 
         /// <summary>Server: the thing at <paramref name="index"/> into the occupied hand, the held one into the backpack (<see cref="CanSwapHand"/>).</summary>

@@ -185,7 +185,7 @@ namespace Stealth.Dev
         /// the renderer feature; the project's values live in the default profile, so an override here wins over them).
         /// <paramref name="value"/> is the enum's name or the bool.
         /// </summary>
-        static Action SsaoParam(string field, object value)
+        internal static Action SsaoParam(string field, object value)
         {
             var profile = Object.FindObjectsByType<Volume>().Where(v => v.isGlobal && v.sharedProfile != null).OrderByDescending(v => v.priority).Select(v => v.sharedProfile).FirstOrDefault();
             if (profile == null) return null;
@@ -197,7 +197,7 @@ namespace Stealth.Dev
             var prop = p.GetType().GetProperty("value");
             object old = prop.GetValue(p);
             bool was = p.overrideState;
-            prop.SetValue(p, value is string name ? Enum.Parse(prop.PropertyType, name) : value);
+            prop.SetValue(p, value is string name ? (prop.PropertyType.IsEnum ? Enum.Parse(prop.PropertyType, name) : Convert.ChangeType(name, prop.PropertyType, System.Globalization.CultureInfo.InvariantCulture)) : value);
             p.overrideState = true;
             return () =>
             {

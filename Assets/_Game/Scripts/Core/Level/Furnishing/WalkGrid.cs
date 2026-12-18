@@ -295,7 +295,7 @@ namespace Stealth.Level
                     for (int x = 0; x < m_NX; x++)
                     {
                         int i = f * plane + z * m_NX + x;
-                        if (m_Free[i] || m_Owner[i] < 0 || found.Contains(m_Owner[i])) continue;
+                        if (m_Free[i] || m_Owner[i] < 0) continue;
                         int x0 = Mathf.Max(0, x - Reach), x1 = Mathf.Min(m_NX, x + Reach + 1);
                         int a = tb + z0 * w + x0, b = tb + z0 * w + x1, c = tb + z1 * w + x0, d = tb + z1 * w + x1;
                         if (nearSeen[d] - nearSeen[b] - nearSeen[c] + nearSeen[a] > 0 &&
@@ -303,6 +303,9 @@ namespace Stealth.Level
                     }
                 }
             }
+            // (every such cell of a group, not only its first: a corridor cart's first cell lay over the next room's line,
+            // the group never counted as in its own room, and the fallback took out a whole wing's furniture through its
+            // walls — the nurse station's counter with it, 2026-12-17)
             // ...and of those, the groups that stand between the two sides in their own room: the reached and the lost
             // floor near them on their side of the walls. Counted through walls, a wing out of reach took with it every
             // piece standing against the far side of a wall (toilet stalls, a hospital bed, lab benches), not just the

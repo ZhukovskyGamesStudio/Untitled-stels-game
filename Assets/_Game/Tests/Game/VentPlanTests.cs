@@ -213,7 +213,7 @@ namespace Stealth.Tests
                     foreach (var g in net.Grates)
                     {
                         var room = l.Plan.Rooms[g.Room];
-                        Assert.IsFalse(VentPlan.ClashesLamp(g.Cell, LevelGeometry.LightSpots(l, room)), $"seed {l.Seed}: the grate in {room.Type} on floor {net.Floor} touches a lamp");
+                        Assert.IsFalse(VentPlan.ClashesLamp(g.Cell, LevelGeometry.LightSpots(l, room), VentPlan.LampHalfOf(l, room)), $"seed {l.Seed}: the grate in {room.Type} on floor {net.Floor} touches a lamp");
                     }
         }
 

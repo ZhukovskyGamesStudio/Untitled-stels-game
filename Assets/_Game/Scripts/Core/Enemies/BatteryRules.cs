@@ -3,8 +3,8 @@ using UnityEngine;
 namespace Stealth.Enemies
 {
     /// <summary>
-    /// What a robot's battery shows (pure): how much charge is left until it goes off to its charging dock, and the bar's
-    /// colour for that share. A robot that never goes to charge shows a full battery.
+    /// A robot's battery (pure): how it runs down off a charging dock and fills on one, how much charge is left until it goes
+    /// off to charge, and the bar's colour for that share. A robot that never goes to charge shows a full battery.
     /// </summary>
     public static class BatteryRules
     {
@@ -28,6 +28,21 @@ namespace Stealth.Enemies
             GuardShift.Hunting => huntTime > 0f ? Mathf.Clamp01(left / huntTime) : 0f,
             _ => 0f,
         };
+
+        /// <summary>
+        /// One frame of a battery that runs down (<see cref="RobotBrain.SetBattery"/>): off a dock it loses a full bar in
+        /// <paramref name="life"/> seconds; on one it gains a full bar in <paramref name="fillTime"/> seconds at
+        /// <paramref name="rate"/> of the dock's speed (a charging room's power dial: 0 — nothing).
+        /// </summary>
+        public static float Step(float share, bool onDock, float dt, float life, float fillTime, float rate = 1f) => onDock
+            ? Mathf.Clamp01(share + (rate <= 0f ? 0f : fillTime > 0f ? dt * rate / fillTime : 1f))
+            : Mathf.Clamp01(share - (life > 0f ? dt / life : 0f));
+
+        /// <summary>
+        /// The least share a robot on its rounds is put into the house with (it has between this and full, by the seed): not
+        /// every robot of the house runs flat at the same moment. (Not a balance number: only spreads the trips out.)
+        /// </summary>
+        public const float StartLow = 0.5f;
 
         /// <summary>A share as it travels (a byte, in <see cref="Steps"/> steps: a slow bar does not flood the wire).</summary>
         public static byte Pack(float share) => (byte)Mathf.RoundToInt(Mathf.Round(Mathf.Clamp01(share) * Steps) / Steps * 255f);

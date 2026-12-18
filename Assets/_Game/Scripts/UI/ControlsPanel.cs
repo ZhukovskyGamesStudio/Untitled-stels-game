@@ -22,9 +22,9 @@ namespace Stealth.UI
         [SerializeField] internal Text Hint;
 
         // the key's paper: plain, highlighter yellow while it waits for a press, the pink copy when two actions share it
-        static readonly Color KeyNormal = UiPalette.Paper;
-        static readonly Color KeyWaiting = UiPalette.MarkYellow;
-        static readonly Color KeyConflict = UiPalette.NotePink;
+        static readonly Color KeyNormal = Color.white;
+        static readonly Color KeyWaiting = UiPalette.Amber;
+        static readonly Color KeyConflict = UiPalette.Alert;
         static ControlsPanel s_Waiting;
 
         readonly List<(GameAction action, ControlRowView row)> m_Rows = new();
@@ -72,8 +72,8 @@ namespace Stealth.UI
                 m_Labels.Add((row.Title, title));
                 m_Labels.Add((row.KeyLabel, key));
                 row.Key.interactable = false;
-                row.KeyBackground.color = UiPalette.PaperShade;
-                row.KeyLabel.color = UiPalette.InkSoft;
+                row.KeyBackground.color = UiPalette.EtchFaint;
+                row.KeyLabel.color = UiPalette.EtchFaint;
             }
         }
 
@@ -112,13 +112,13 @@ namespace Stealth.UI
                 string label = waiting ? Loc.T("controls.waiting") : Controls.Label(action);
                 if (row.KeyLabel.text != label) row.KeyLabel.text = label;
                 row.KeyBackground.color = waiting ? KeyWaiting : clash ? KeyConflict : KeyNormal;
-                row.KeyLabel.color = clash && !waiting ? UiPalette.Stamp : UiPalette.Ink;
+                row.KeyLabel.color = UiPalette.Etch; // (a clash is told by the key's red: red letters on it would not read)
             }
             string hint = s_Waiting == this
                 ? Loc.F("controls.rebinding", Controls.All[(int)m_Target].Title)
                 : conflict ?? Loc.T("controls.hint");
             if (Hint.text != hint) Hint.text = hint;
-            Hint.color = s_Waiting != this && conflict != null ? UiPalette.Stamp : UiPalette.InkSoft;
+            Hint.color = s_Waiting != this && conflict != null ? UiPalette.AlertText : UiPalette.EtchSoft;
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

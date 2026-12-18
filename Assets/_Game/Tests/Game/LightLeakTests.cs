@@ -111,6 +111,48 @@ namespace Stealth.Tests
                 }
         }
 
+        /// <summary>
+        /// The equipment's working lights (the fume hood's, the film viewer's, the show case's) have no shadows, so they are
+        /// short spots aimed down that stay in their piece; and they are a picture only — robots do not see by them.
+        /// </summary>
+        [Test]
+        public void EquipmentLightsAreShortSpotsRobotsDoNotCount()
+        {
+            // (no lamp where none can be seen: play of 2026-12-11)
+            foreach (string name in new[] { "ClinicBench", "MedFridge", "MedicineCabinet" })
+                Assert.IsEmpty(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{name}.prefab").GetComponentsInChildren<Light>(true), $"{name}: lit from no source one can see");
+            foreach (string name in new[] { "FumeHood", "XrayViewer", "DisplayCase" })
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{name}.prefab");
+                Assert.IsNotNull(prefab, name);
+                var equipment = prefab.GetComponent<EquipmentLight>();
+                Assert.IsNotNull(equipment, $"{name}: its working light");
+                var lights = prefab.GetComponentsInChildren<Light>(true);
+                CollectionAssert.AreEquivalent(lights, equipment.Lights, $"{name}: every light it has is switched with the room's view");
+                Assert.IsNotEmpty(lights, name);
+                var box = new Bounds(prefab.transform.position, Vector3.zero);
+                foreach (var r in prefab.GetComponentsInChildren<Renderer>(true)) box.Encapsulate(r.bounds);
+                foreach (var light in lights)
+                {
+                    Assert.IsNull(light.GetComponent<LightSource>(), $"{name}: robots would see by it");
+                    Assert.AreEqual(LightShadows.None, light.shadows, name);
+                    Assert.AreEqual(LightType.Spot, light.type, $"{name}: a point light without shadows shines through walls");
+                    Assert.LessOrEqual(Vector3.Angle(Vector3.down, light.transform.forward) + light.spotAngle / 2f, 88f, $"{name}: its cone stays under the horizon");
+                    Assert.LessOrEqual(light.range, 2f, $"{name}: too long to stay by its piece without shadows");
+                    Assert.IsTrue(box.Contains(light.transform.position), $"{name}: the light hangs in the piece itself, at {light.transform.position} of {box}");
+                }
+            }
+        }
+
+        [Test]
+        public void EquipmentLightsBurnOnlyForRoomsInViewNearTheEye()
+        {
+            Assert.IsTrue(EquipmentLight.Lit(true, 9f, false));
+            Assert.IsFalse(EquipmentLight.Lit(false, 9f, false), "a room the camera does not see into");
+            Assert.IsFalse(EquipmentLight.Lit(true, EquipmentLight.Far * EquipmentLight.Far + 1f, false), "too far to matter");
+            Assert.IsFalse(EquipmentLight.Lit(true, 9f, true), "switched off for a comparison");
+        }
+
         [Test]
         public void RobotAndDeviceLightsCastShadows()
         {
@@ -126,8 +168,8 @@ namespace Stealth.Tests
         /// Every material reacts to light. One that glows must glow for real (HDR emission above the bloom threshold) —
         /// a dim emission just looks like a material that ignores the lamps. Unlit only for effects and the gas behind windows.
         /// </summary>
-        /// <summary>Things that only decorate (desk monitors, lamp shades and bulbs, server lights, a vending machine's glass): a faint glow, below the bloom — they must not draw the eye away from what the player can use.</summary>
-        public static readonly HashSet<string> DimDecor = new() { "PropScreen", "ScreenStatic", "ScreenNoSignal", "ScreenBoot", "LampShade", "LampBulb", "RackLights", "VendingGlass", "MachineLit", "MachineGlow", "Displays", "MedGlow", "CarGauges" };
+        /// <summary>Things that only decorate (desk monitors, the lamps that give no light, server lights, a vending machine's glass): a faint glow, below the bloom — they must not draw the eye away from what the player can use.</summary>
+        public static readonly HashSet<string> DimDecor = new() { "PropScreen", "ScreenStatic", "ScreenNoSignal", "ScreenBoot", "LampBulb", "RackLights", "VendingGlass", "MachineLit", "MachineGlow", "Displays", "MedGlow", "CarGauges" };
 
         /// <summary>
         /// A see-through material stays out of the screen-space effects (AssetBuilder.NoScreenReflections): drawn into the

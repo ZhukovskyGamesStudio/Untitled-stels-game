@@ -27,22 +27,20 @@ namespace Stealth.EditorTools
             var root = CanvasRoot("Menu", 100, true);
             var menu = root.AddComponent<GameMenu>();
 
-            // Main menu: papers on a desk — the form with the ways to play on a clip, the friends on a sticky note.
+            // Main menu: riveted plates on dark steel — the ways to play on one, the friends on another.
             var main = Stretch(root.transform, "Main");
             menu.MainPage = main.gameObject;
-            var bg = Img(main, UiPalette.Desk);
+            var bg = Img(main, UiPalette.SteelDeep);
             bg.raycastTarget = true;
-            Img(Stretch(main, "Vignette", -80f), UiPalette.DeskDeep.A(0.9f), S("Vignette"));
-            var (sheet, _) = Sheet(main, "Sheet", TopCenter, TopCenter, new Vector2(-190, -54), new Vector2(480, 640));
-            sheet.localEulerAngles = new Vector3(0, 0, 0.6f);
-            Clip(sheet, new Vector2(0, 0));
+            Img(Stretch(main, "Vignette", -80f), Color.black.A(0.8f), S("Vignette"));
+            MetalBuilder.Sheet(main, "Sheet", TopCenter, TopCenter, new Vector2(-190, -54), new Vector2(480, 640));
             var col = Column(main, "Column", new Vector2(-190, -84), 420);
             ColumnTitle(col, L("menu.game_title"), 32);
             Spacer(col, 12);
-            menu.SteamStatus = ColumnText(col, "SteamStatus", "Steam", 14, 22, Face.Caps, color: UiPalette.InkSoft);
+            menu.SteamStatus = ColumnText(col, "SteamStatus", "Steam", 14, 22, Face.Caps, color: UiPalette.EtchSoft);
             menu.HostSteam = ButtonIn(e, col, "HostSteam", L("menu.host_steam"), 44);
             Spacer(col, 10);
-            menu.LocalCaption = ColumnText(col, "LocalCaption", "LAN", 14, 22, Face.Caps, color: UiPalette.InkSoft);
+            menu.LocalCaption = ColumnText(col, "LocalCaption", "LAN", 14, 22, Face.Caps, color: UiPalette.EtchSoft);
             menu.HostLocal = ButtonIn(e, col, "HostLocal", L("menu.host_local"), 36);
             var row = R(col, "JoinRow", Center, Center, Vector2.zero, Vector2.zero);
             Fixed(row, 34);
@@ -57,24 +55,23 @@ namespace Stealth.EditorTools
             menu.Join = ButtonIn(e, row, "Join", L("menu.join_ip"), 34);
             menu.Join.GetComponent<LayoutElement>().preferredWidth = 190;
             Spacer(col, 8);
-            menu.NetStatus = ColumnText(col, "NetStatus", "", 14, 22, Face.Bold, color: UiPalette.Stamp);
+            menu.NetStatus = ColumnText(col, "NetStatus", "", 14, 22, Face.Bold, color: UiPalette.AlertText);
             menu.MainLook = ButtonIn(e, col, "Look", L("menu.look"), 30);
             menu.MainSettings = ButtonIn(e, col, "Settings", L("menu.settings"), 30);
             menu.Quit = ButtonIn(e, col, "Quit", L("menu.quit"), 30);
 
-            // Friends playing right now (Steam): one click to join — a sticky note that grows with the list.
+            // Friends playing right now (Steam): one click to join — a plate that grows with the list.
             var friends = R(main, "Friends", TopCenter, TopLeft, new Vector2(80, -150), new Vector2(360, 0));
-            friends.localEulerAngles = new Vector3(0, 0, -1f);
-            NoteBack(friends, UiPalette.NoteYellow);
+            MetalBuilder.Plate(friends);
             var fl = friends.gameObject.AddComponent<VerticalLayoutGroup>();
-            fl.padding = new RectOffset(14, 14, 16, 18);
+            fl.padding = new RectOffset(22, 22, 20, 22);
             fl.spacing = 6;
             fl.childControlWidth = fl.childControlHeight = true;
             fl.childForceExpandWidth = true;
             fl.childForceExpandHeight = false;
             friends.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            ColumnText(friends, "Caption", L("friends.caption"), 26, 30, Face.Hand, color: UiPalette.Pen);
-            menu.FriendsStatus = ColumnText(friends, "Status", "", 14, 40, Face.Sans, color: UiPalette.InkSoft);
+            ColumnText(friends, "Caption", L("friends.caption"), 18, 28, Face.Caps, color: UiPalette.Amber);
+            menu.FriendsStatus = ColumnText(friends, "Status", "", 14, 40, Face.Sans, color: UiPalette.EtchSoft);
             menu.FriendList = R(friends, "List", Center, Center, Vector2.zero, Vector2.zero);
             var ll = menu.FriendList.gameObject.AddComponent<VerticalLayoutGroup>();
             ll.spacing = 4;
@@ -84,15 +81,14 @@ namespace Stealth.EditorTools
             menu.FriendRowPrefab = e.FriendRow;
             menu.RefreshFriends = ButtonIn(e, friends, "Refresh", L("friends.refresh"), 28);
 
-            // Pause menu: the game dimmed, a short form on the left.
+            // Pause menu: the game dimmed, a short plate on the left.
             var pause = Stretch(root.transform, "Pause");
             menu.PausePage = pause.gameObject;
             Img(pause, UiPalette.Veil).raycastTarget = true;
-            var (pauseSheet, _) = Sheet(pause, "Sheet", TopCenter, TopCenter, new Vector2(-430, -110), new Vector2(340, 330));
-            Clip(pauseSheet, new Vector2(0, 0));
+            MetalBuilder.Sheet(pause, "Sheet", TopCenter, TopCenter, new Vector2(-430, -110), new Vector2(340, 330));
             var pc = Column(pause, "Column", new Vector2(-430, -134), 290);
             ColumnTitle(pc, L("menu.pause"), 26);
-            menu.Role = ColumnText(pc, "Role", "", 15, 26, Face.Sans, TextAnchor.MiddleCenter, UiPalette.InkSoft);
+            menu.Role = ColumnText(pc, "Role", "", 15, 26, Face.Sans, TextAnchor.MiddleCenter, UiPalette.EtchSoft);
             menu.Invite = ButtonIn(e, pc, "Invite", L("menu.invite"), 34);
             menu.Resume = ButtonIn(e, pc, "Resume", L("menu.resume"), 34);
             menu.Unstuck = ButtonIn(e, pc, "Unstuck", L("menu.unstuck"), 34);
@@ -119,8 +115,7 @@ namespace Stealth.EditorTools
 
             var list = Stretch(settings, "Menu");
             menu.SettingsMenu = list.gameObject;
-            var (listSheet, _) = Sheet(list, "Sheet", TopCenter, TopCenter, new Vector2(0, -150), new Vector2(380, 392));
-            Clip(listSheet, new Vector2(0, 0));
+            MetalBuilder.Sheet(list, "Sheet", TopCenter, TopCenter, new Vector2(0, -150), new Vector2(380, 392));
             var lc = Column(list, "Column", new Vector2(0, -174), 320, 10f);
             ColumnTitle(lc, L("menu.settings"), 26);
             Spacer(lc, 6);
@@ -161,11 +156,10 @@ namespace Stealth.EditorTools
             settings.gameObject.SetActive(false);
         }
 
-        /// <summary>A settings page's sheet and the column on it (the sheet is sized for the column it holds).</summary>
-        internal static RectTransform SettingsSheet(RectTransform page, Stealth.Player.SettingsTab tab, Vector2 pos, Vector2 size, Color? paper = null)
+        /// <summary>A settings page's plate and the column on it (the plate is sized for the column it holds).</summary>
+        internal static RectTransform SettingsSheet(RectTransform page, Stealth.Player.SettingsTab tab, Vector2 pos, Vector2 size)
         {
-            var (sheet, _) = Sheet(page, "Sheet", TopCenter, TopCenter, pos, size, paper);
-            Clip(sheet, new Vector2(0, 0));
+            MetalBuilder.Sheet(page, "Sheet", TopCenter, TopCenter, pos, size);
             var col = Column(page, "Column", pos + new Vector2(0, -24), size.x - 60f);
             ColumnTitle(col, L(Stealth.Player.SettingsRules.TitleKey(tab)), 26);
             Spacer(col, 8);
@@ -175,7 +169,7 @@ namespace Stealth.EditorTools
         /// <summary>The audio page: the game's volumes and the voice chat (mode, microphone, sensitivity with a live meter, noise suppression, voices' volume).</summary>
         internal static RectTransform AudioPage(UiElements e, GameMenu menu, RectTransform page)
         {
-            var col = SettingsSheet(page, Stealth.Player.SettingsTab.Audio, new Vector2(0, -16), new Vector2(520, 688), UiPalette.CarbonYellow);
+            var col = SettingsSheet(page, Stealth.Player.SettingsTab.Audio, new Vector2(0, -16), new Vector2(520, 688));
             menu.VolumeLabel = ColumnText(col, "VolumeLabel", "", 15, 22);
             menu.Volume = SliderIn(e, col, "Volume", 0f, 1f, false);
             Spacer(col, 4);
@@ -309,16 +303,15 @@ namespace Stealth.EditorTools
         {
             const float colW = 330f, gap = 24f, pad = 20f, height = 640f;
             var rt = R(root, "Controls", TopCenter, TopCenter, new Vector2(170, -40), new Vector2(pad * 2 + colW * 2 + gap, height));
-            // (the shadow and the paper are children in that order: the panel's own Image would be drawn under its shadow)
+            // (the shadow and the plate are children in that order: the panel's own Image would be drawn under its shadow)
             var shade = Stretch(rt, "Shadow", -16f);
-            shade.anchoredPosition = new Vector2(3f, -5f);
-            Sliced(Img(shade, new Color(0f, 0f, 0f, 0.55f), PaperSprite("shadow", B(24))));
-            Sliced(Img(Stretch(rt, "Paper"), UiPalette.Paper, SheetSprite)).raycastTarget = true;
+            shade.anchoredPosition = new Vector2(3f, -6f);
+            Sliced(Img(shade, new Color(0f, 0f, 0f, 0.6f), PaperSprite("shadow", B(24))));
+            MetalBuilder.Plate(Stretch(rt, "Plate")).raycastTarget = true;
             var panel = rt.gameObject.AddComponent<ControlsPanel>();
             menu.KeysPanel = panel;
-            Clip(rt, new Vector2(0, 0));
-            Ink(R(rt, "Title", TopLeft, TopLeft, new Vector2(pad, -10), new Vector2(400, 34)), L("controls.title"), 24, TextAnchor.LowerLeft, Face.Caps);
-            RuleLine(rt, TopLeft, TopLeft, new Vector2(pad, -46), colW * 2 + gap, UiPalette.Ink, 2f);
+            MetalBuilder.Etched(R(rt, "Title", TopLeft, TopLeft, new Vector2(pad, -10), new Vector2(400, 34)), L("controls.title"), 24, TextAnchor.LowerLeft, Face.Caps);
+            RuleLine(rt, TopLeft, TopLeft, new Vector2(pad, -46), colW * 2 + gap, UiPalette.Amber.A(0.8f), 2f);
             // The two columns scroll (mouse wheel or the bar on the right) inside the sheet: there are more controls than fit.
             const float viewH = height - 54f - 50f;
             var view = R(rt, "Scroll", TopLeft, TopLeft, new Vector2(pad, -54), new Vector2(colW * 2 + gap + 6, viewH));
@@ -351,19 +344,19 @@ namespace Stealth.EditorTools
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = 30f;
             var barRt = R(rt, "Scrollbar", TopRight, TopRight, new Vector2(-6, -54), new Vector2(8, viewH));
-            Img(barRt, UiPalette.Rule.A(0.4f)).raycastTarget = true;
+            MetalBuilder.Well(barRt).raycastTarget = true;
             var bar = barRt.gameObject.AddComponent<Scrollbar>();
             bar.direction = Scrollbar.Direction.BottomToTop;
             var handle = Stretch(Stretch(barRt, "Area"), "Handle");
             bar.handleRect = handle;
-            bar.targetGraphic = Img(handle, UiPalette.InkSoft.A(0.7f));
+            bar.targetGraphic = Img(handle, UiPalette.EtchSoft.A(0.8f));
             bar.targetGraphic.raycastTarget = true;
             scroll.verticalScrollbar = bar;
             scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
             panel.RowPrefab = e.ControlRow;
             panel.GroupPrefab = e.ControlGroup;
-            panel.Hint = Ink(R(rt, "Hint", BottomLeft, BottomLeft, new Vector2(pad, 14), new Vector2(colW * 2 + gap, 24)),
-                "", 14, TextAnchor.MiddleLeft, Face.Sans, UiPalette.InkSoft);
+            panel.Hint = MetalBuilder.Etched(R(rt, "Hint", BottomLeft, BottomLeft, new Vector2(pad, 14), new Vector2(colW * 2 + gap, 24)),
+                "", 14, TextAnchor.MiddleLeft, Face.Sans, UiPalette.EtchSoft);
         }
 
         internal static Slider SliderIn(UiElements e, Transform parent, string name, float min, float max, bool whole)

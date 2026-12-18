@@ -10,8 +10,8 @@ namespace Stealth.Level
     /// passages. A doorway whose door is shut stops it too (<see cref="Shut"/>); a shut door with a vision slot or a
     /// porthole only from farther than <see cref="SlotDistance"/> — up close one looks through it. An outer wall counts
     /// as a window: the ray crosses the yard and marks the room it enters across it. Stairs and atria show the storey
-    /// above and below, from the middle of the room they arrive in; so do the floors right under and over the eye (a hole
-    /// broken through a slab). Erring towards seeing: the furniture of a room not seen is not drawn (<see cref="RoomCulling"/>).
+    /// above and below, from the middle of the room they arrive in; so do the floors right under and over the eye where the
+    /// slab between has an opening (<see cref="Cut"/>; a whole slab shows nothing). Erring towards seeing: the furniture of a room not seen is not drawn (<see cref="RoomCulling"/>).
     /// </summary>
     public sealed class RoomSight
     {
@@ -26,8 +26,8 @@ namespace Stealth.Level
         public const float SlotDistance = 8f;
         /// <summary>The rooms behind the doorways this near the eye are seen whatever the rays make of them (a door beside the eye, at a glancing angle), metres.</summary>
         public const float NearDoor = 6f;
-        /// <summary>The floors under and over the eye are seen this far around it, metres (a hole broken through the slab).</summary>
-        const float ThroughSlab = 6f;
+        /// <summary>The floors under and over the eye are seen this far around it, metres, when the slab between has an opening that near.</summary>
+        public const float ThroughSlab = 6f;
         /// <summary>How deep into a wing across the yard a ray marks rooms (through its window).</summary>
         const float AcrossYard = 4f;
         /// <summary>Rays of a fan: 0.4° apart — half a metre at 70 m, less than a doorway seen square on.</summary>
@@ -61,6 +61,11 @@ namespace Stealth.Level
         readonly int m_YardX, m_YardZ;
         bool[] m_Yard;
         bool m_SawYard;
+        /// <summary>The openings of the slabs: the floor whose slab it is, its place (x, z), and the rooms right over and under it.</summary>
+        readonly List<(int slab, Rect area)> m_Cuts = new();
+        readonly HashSet<(int slab, int room)> m_CutRooms = new();
+        /// <summary>The grates of the ducts, by the storey of their room: from under one the eye looks up into the slab, not through it.</summary>
+        readonly List<(int floor, Vector2 at, int room)> m_Grates = new();
 
         /// <summary>Rooms of the plan (the length of the array <see cref="See"/> fills).</summary>
         public int Rooms => m_P.Rooms.Count;
@@ -104,6 +109,9 @@ namespace Stealth.Level
             }
             m_YardX = Mathf.CeilToInt((m_P.SizeX + 2f * YardMargin) / YardCell);
             m_YardZ = Mathf.CeilToInt((m_P.SizeZ + 2f * YardMargin) / YardCell);
+            BuiltCuts();
+            for (int f = 0; f < l.Vents.Count; f++)
+                foreach (var g in l.Vents[f].Grates) m_Grates.Add((f, new Vector2(g.Position.x, g.Position.z), g.Room));
             m_DoorwayOpening = new int[l.Doorways.Count];
             for (int i = 0; i < m_DoorwayOpening.Length; i++) m_DoorwayOpening[i] = OpeningAt(l.Doorways[i].Position);
             for (int k = 0; k < Rays; k++)
@@ -111,6 +119,71 @@ namespace Stealth.Level
                 float a = k * (2f * Mathf.PI / Rays);
                 m_Dirs[k] = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
             }
+        }
+
+        /// <summary>
+        /// The openings the house is built with in the slabs between its storeys (SlabBuilder): over the stairs, the lifts'
+        /// wells, the hatch into the sealed room, the slopes of the ducts. (The shafts down from the ground floor lead to no
+        /// storey of the plan: <see cref="ViewZones"/>; the grates open into the ducts, under a whole deck: <see cref="Under"/>.)
+        /// </summary>
+        void BuiltCuts()
+        {
+            foreach (var s in m_L.Stairs) Cut(s.Floor + 1, StairHoles.HoleOf(s));
+            foreach (var lift in m_P.Lifts)
+                for (int f = 1; f < m_P.Floors; f++) Cut(f, lift.Area);
+            if (m_L.SealedRoom >= 0 && m_L.SealedRoom < m_P.Rooms.Count) Cut(m_P.Rooms[m_L.SealedRoom].Floor + 1, m_L.SealedHole);
+            for (int i = 0; i < m_P.Risers.Count; i++)
+            {
+                if (!VentPlan.Open(m_L, i)) continue;
+                var s = m_P.Risers[i];
+                for (int k = 0; k < PlanRiser.Run; k++)
+                {
+                    var c = s.Slope(k);
+                    var area = new Rect(c.x * VentPlan.Res, c.y * VentPlan.Res, VentPlan.Res, VentPlan.Res);
+                    Cut(s.Floor + 1, area);
+                    Cut(s.Floor + 2, area);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The slab of floor <paramref name="slab"/> has an opening at <paramref name="area"/> (x, z): the storeys it parts see
+        /// each other there. Beside those the house is built with — a hole knocked in it since. Not while a look is under way.
+        /// </summary>
+        public void Cut(int slab, Rect area)
+        {
+            if (slab < 1 || slab >= m_P.Floors) return; // (the ground's slab and the roof part no storeys of the plan)
+            m_Cuts.Add((slab, area));
+            var c0 = HousePlan.CellOf(area.min - Vector2.one * HousePlan.Res);
+            var c1 = HousePlan.CellOf(area.max + Vector2.one * HousePlan.Res);
+            for (int f = slab - 1; f <= slab; f++)
+                for (int z = c0.y; z <= c1.y; z++)
+                    for (int x = c0.x; x <= c1.x; x++)
+                        if (m_P.KindAt(f, x, z) == CellKind.Room) m_CutRooms.Add((slab, m_P.IdAt(f, x, z)));
+        }
+
+        /// <summary>Whether the straight way from <paramref name="a"/> to <paramref name="b"/> leaves the house on this storey.</summary>
+        bool AcrossOutside(int floor, Vector2 a, Vector2 b)
+        {
+            int steps = Mathf.CeilToInt((b - a).magnitude / (HousePlan.Res / 2f));
+            for (int i = 1; i < steps; i++)
+            {
+                var c = HousePlan.CellOf(Vector2.Lerp(a, b, i / (float)steps));
+                if (m_P.KindAt(floor, c.x, c.y) == CellKind.Outside) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Whether the slab of floor <paramref name="slab"/> has an opening within <see cref="ThroughSlab"/> of <paramref name="from"/>.</summary>
+        bool CutNear(int slab, Vector2 from)
+        {
+            foreach (var (s, r) in m_Cuts)
+            {
+                if (s != slab) continue;
+                var near = new Vector2(Mathf.Clamp(from.x, r.xMin, r.xMax), Mathf.Clamp(from.y, r.yMin, r.yMax));
+                if ((near - from).sqrMagnitude <= ThroughSlab * ThroughSlab) return true;
+            }
+            return false;
         }
 
         /// <summary>The plan's opening a door stands in (by its place on its floor), −1: none there.</summary>
@@ -177,16 +250,28 @@ namespace Stealth.Level
                 for (int f = r.Floor; f < r.Floor + r.Levels && f < m_P.Floors; f++)
                     if (f != floor) Fan(f, middle, StairReach, seen, doors);
             }
-            // right under and over the eye: a hole broken through the slab shows the room there — that room only (last: a
+            // right under and over the eye: an opening in the slab shows the room there — that room only (last: a
             // room seen through a hole shows no stair or atrium of its own, or an atrium over a server room saw out of
-            // the windows of two storeys)
+            // the windows of two storeys). Only where there is one (2026-12-17: every slab counted as open, and the storeys
+            // over and under the eye, behind solid floors, were a third to a half of a frame's draws): near an opening every
+            // room round the eye, farther off those that have one themselves
+            // An eye within a slab (crawling in a duct: the room under its grate is a storey down) has both storeys round it
+            // shown, its own by height too — the duct runs on past their walls —, and out of a window, across the corner of a
+            // yard, it looks into the other wing's storeys
+            bool under = eye.y < LevelLayout.FloorY(floor), over = eye.y > LevelLayout.FloorY(floor) + LevelMetrics.WallHeight;
+            bool below = under || CutNear(floor, from), above = over || CutNear(floor + 1, from);
             for (float x = -ThroughSlab; x <= ThroughSlab; x += 1f)
                 for (float z = -ThroughSlab; z <= ThroughSlab; z += 1f)
                 {
                     if (x * x + z * z > ThroughSlab * ThroughSlab) continue;
                     var c = HousePlan.CellOf(from + new Vector2(x, z));
-                    for (int f = floor - 1; f <= floor + 1; f += 2)
-                        if (m_P.KindAt(f, c.x, c.y) == CellKind.Room) Mark(seen, m_P.IdAt(f, c.x, c.y));
+                    for (int f = floor - 1; f <= floor + 1; f++)
+                    {
+                        if (m_P.KindAt(f, c.x, c.y) != CellKind.Room) continue;
+                        int id = m_P.IdAt(f, c.x, c.y);
+                        if (f == floor) { if (under || over) Mark(seen, id); }
+                        else if ((f < floor ? below : above) || m_CutRooms.Contains((Mathf.Max(f, floor), id)) || (m_SawYard && AcrossOutside(floor, from, from + new Vector2(x, z)))) Mark(seen, id);
+                    }
                 }
             return true;
         }
@@ -281,7 +366,8 @@ namespace Stealth.Level
         /// What a piece of the house's shell in <paramref name="bounds"/> (world) stands in or against: the rooms whose
         /// cells it covers or touches (half a metre round it, a third of a metre over and under — a wall stands between
         /// two rooms, a slab between two storeys) and the squares of the yard it touches (a facade, the ground round the
-        /// house). False: it reaches farther out than the yard is told apart — it is drawn whatever is seen. Pure.
+        /// house) — and, for what lies in a slab, the rooms under it whose grates show it (a duct's deck over a grate stands
+        /// with the storey above: from the room one saw past it). False: it reaches farther out than the yard is told apart — it is drawn whatever is seen. Pure.
         /// </summary>
         public bool Under(Bounds bounds, List<int> rooms, List<int> yard)
         {
@@ -311,6 +397,13 @@ namespace Stealth.Level
                             if (i >= 0) squares.Add(i);
                         }
                     }
+            foreach (var (f, at, room) in m_Grates)
+            {
+                // (within the slab, not what only touches it: the walls that stand on it or end under it)
+                if (room < 0 || bounds.max.y < LevelLayout.FloorY(f) + LevelMetrics.WallHeight + 0.05f || bounds.min.y > LevelLayout.FloorY(f + 1) - 0.05f) continue;
+                if (at.x < bounds.min.x - ThroughSlab || at.x > bounds.max.x + ThroughSlab || at.y < bounds.min.z - ThroughSlab || at.y > bounds.max.z + ThroughSlab) continue;
+                ids.Add(room);
+            }
             rooms.AddRange(ids);
             yard.AddRange(squares);
             return rooms.Count > 0 || yard.Count > 0;

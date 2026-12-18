@@ -34,9 +34,6 @@ namespace Stealth.UI
         public void ShowOverlays(IRunView gm, PlayerController me, float now)
         {
             bool down = me.Downed;
-            // Last hit point left: a light red edge, slow pulse.
-            Ui.Show(m_Hud.LowHpVignette, me.Hp == 1 && !down);
-            if (me.Hp == 1 && !down) m_Hud.LowHpVignette.color = new Color(0.8f, 0f, 0f, 0.32f + 0.1f * Mathf.Sin(now * 2.5f));
             // A fresh hit: short flash + an arc towards the attacker.
             Ui.Show(m_Hud.HitFlash, m_Hud.Hit.Flash > 0.6f);
             if (m_Hud.Hit.Flash > 0.6f) m_Hud.HitFlash.color = new Color(1f, 0f, 0f, 0.5f * (m_Hud.Hit.Flash - 0.6f));
@@ -84,9 +81,9 @@ namespace Stealth.UI
                 }
             }
 
-            Ui.Show(m_Hud.DownedTint, down);
-            // Lying with health left needs no words (the hint names the key to get up); out cold — whose eyes these are.
-            string downed = !down || gm.Phase != RunPhase.Playing || me.Hp > 0 ? null
+            Ui.Show(m_Hud.DownedTint, down && me.Watching == null); // (through a teammate's eyes: their clear view)
+            // Out cold: whose eyes these are.
+            string downed = !down || gm.Phase != RunPhase.Playing ? null
                 : me.Watching != null ? me.Watching.Nick : Loc.T(DownedRules.Key(me.Captive, PlayerController.All.Count <= 1));
             Ui.Show(m_Hud.DownedText, downed != null);
             if (downed != null && m_Hud.DownedText.text != downed) m_Hud.DownedText.text = downed;
@@ -116,7 +113,7 @@ namespace Stealth.UI
             if (left >= 0f) text = Mathf.CeilToInt(left).ToString();
             else
             {
-                string missing = string.Join(", ", PlayerController.All.Where(p => !p.InHatch && !p.KnockedOut).Select(p => p.Nick));
+                string missing = string.Join(", ", PlayerController.All.Where(p => !p.InHatch && !p.Downed).Select(p => p.Nick));
                 text = missing.Length > 0 ? Loc.F("hud.hatch.waiting", missing)
                     : !PlayerController.All.Any(p => p.InHatch && p.HatchIndex == 1) ? Loc.T("hud.hatch.need_exit") : "";
             }

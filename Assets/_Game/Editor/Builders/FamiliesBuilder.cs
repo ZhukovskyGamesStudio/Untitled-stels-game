@@ -65,6 +65,9 @@ namespace Stealth.EditorTools
                 var file = Path.GetFileNameWithoutExtension(path);
                 bool pixel = path.StartsWith(PixelTextures);
                 var type = file == "normal" ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                // (wear.png holds four masks and is still read as sRGB: every wear number of every material was set by eye against
+                // what that gives - read as drawn, edge wear bares four times the edges and scratches come out sixfold
+                // (tried and reviewed 2026-12-12). The shader's uneven sheen is centred on the means as they are read.)
                 bool srgb = file != "mask" && file != "normal" && file != "relief" && file != "height";
                 if (file == "relief" && imp.textureCompression != TextureImporterCompression.Uncompressed) // slopes of a degree or two: no blocks
                 {
@@ -163,34 +166,11 @@ namespace Stealth.EditorTools
             return m;
         }
 
-        /// <summary>Clear glass on URP Lit: almost no colour, a mirror's sheen, see-through (a scan's cover glass).</summary>
+        /// <summary>Clear glass (a scan's cover glass: the clock's face), the game's own glass recipe.</summary>
         static void ScanGlass(Material m)
         {
-            m.shader = Shader.Find("Universal Render Pipeline/Lit");
-            m.SetTexture("_BaseMap", null);
-            m.SetTexture("_BumpMap", null);
-            m.SetTexture("_MetallicGlossMap", null);
-            m.SetTexture("_OcclusionMap", null);
-            m.DisableKeyword("_NORMALMAP"); m.DisableKeyword("_METALLICSPECGLOSSMAP"); m.DisableKeyword("_OCCLUSIONMAP");
-            m.SetColor("_BaseColor", new Color(0.9f, 0.93f, 0.95f, 0.12f));
-            m.SetFloat("_Smoothness", 0.95f);
-            m.SetFloat("_Metallic", 0f);
-            m.SetFloat("_Surface", 1f);
-            m.SetFloat("_Blend", 0f);
-            // (set, not left to URP's default 1: its inspector would switch to premultiplied blending the first time someone
-            // opened the material — a faint cover glass here either way, as glass is)
-            m.SetFloat("_BlendModePreserveSpecular", 0f);
-            m.DisableKeyword("_ALPHAPREMULTIPLY_ON");
-            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.SetOverrideTag("RenderType", "Transparent");
-            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
-            m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
-            m.SetFloat("_ZWrite", 0f);
-            m.renderQueue = (int)RenderQueue.Transparent;
+            Glass(m, new Color(0.1f, 0.11f, 0.11f), 0.08f);
             m.SetShaderPassEnabled("ShadowCaster", false);
-            NoScreenReflections(m); // (glass: the screen reflection of what stands behind it is not its own)
         }
 
         static void SetPixel(Material m, string id, Color tint, float smoothness = 0.08f)
@@ -235,32 +215,52 @@ namespace Stealth.EditorTools
             Scan("Real_Marble", "marble_01", Color.white, StyleKitBuilder.KitPart.Floor);
             // (painted walls and ceilings, skirting and door casings, pipes and trays: surfaces of the game's own — the scans were
             // a flat colour (beige_wall_001), lumpy brown plaster (ceiling_interior) and orange stripes (dark_wood))
-            SurfacesBuilder.WallPaint("Real_BeigeWall", "9E8C78", 0.95f);
-            SurfacesBuilder.WallPaint("Real_Plaster", "A9A39A", 0.8f);
-            SurfacesBuilder.WallPaint("Real_Plaster2", "B0A898", 0.8f);
-            SurfacesBuilder.WallPaint("Paint_White", "C9CBC8", 1f);
-            SurfacesBuilder.WallPaint("Paint_Band", "837E6C", 1.5f);
+            // (how glossy: PhysicalMaterials.Sheen — a wall is a low-sheen paint, 0.51–0.57, not the flat ceiling paint it
+            // was at 0.23–0.32; a dado band is a satin. Over 0.6 a wall mirrors its room, and its smudges and clouds show
+            // as greasy blotches under the lamp: the scenario "sheens", 2026-12-10)
+            // (as bright as real rooms: the lighting standard counts on walls that reflect 0.5–0.8, ceilings 0.7–0.9, floors
+            // 0.2–0.4, and the lamps are sized for that. The office set was half of it — walls 0.27, ceiling 0.47, carpet 0.04 —
+            // so its rooms had next to no bounce light and read as night under the same lamps that light a ward; lifted
+            // 2026-12-12, RoomFinishTests holds the range)
+            SurfacesBuilder.WallPaint("Real_BeigeWall", "D3C3B2", 0.1f);
+            SurfacesBuilder.WallPaint("Real_Plaster", "D1CBC2", 0.05f);
+            SurfacesBuilder.WallPaint("Real_Plaster2", "D6CEBF", 0.05f);
+            SurfacesBuilder.WallPaint("Paint_White", "DEE0DD", 0.1f);
+            SurfacesBuilder.WallPaint("Paint_Band", "9A9582", 0.8f);
             // (rooms of one kind are not all one beige: a sage and a slate-blue wall among them, RealisticRoomLooks)
-            SurfacesBuilder.WallPaint("Paint_Sage", "8C9882", 1f);
-            SurfacesBuilder.WallPaint("Paint_Slate", "7F8D9A", 1f);
-            SurfacesBuilder.WallPaint("Real_CeilingTiles", "B9B6AE", 0.6f, true);
+            SurfacesBuilder.WallPaint("Paint_Sage", "ABB7A1", 0.1f);
+            SurfacesBuilder.WallPaint("Paint_Slate", "9DABB9", 0.1f);
+            SurfacesBuilder.WallPaint("Real_CeilingTiles", "EAE7E0", 0.2f, true);
             // the house looks' own walls, floors and ceilings on the scanned surfaces too (2K, normal and mask maps): they were
             // plain 512 px pictures without relief (BuildKitMaterials) — at any texture size the hospital's walls were blurred
             // blotches and its floors and ceilings flat (play of P46, 2026-12-05)
-            SurfacesBuilder.WallPaint("Clinic_Wall", "D6EBE6", 1.1f);
-            SurfacesBuilder.WallPaint("Clinic_WardWall", "F2E6D1", 1.1f);
-            SurfacesBuilder.WallPaint("Theatre_Wall", "E6F5ED", 1.3f);
-            SurfacesBuilder.Finish("Clinic_Guard", "vinyl", "99B5C7", StyleKitBuilder.KitPart.Wall, 1.2f);
-            SurfacesBuilder.Finish("Clinic_Floor", "vinyl", "CCD6DB", StyleKitBuilder.KitPart.Floor, 1.2f);
-            SurfacesBuilder.Finish("Theatre_Floor", "vinyl", "8CB3A6", StyleKitBuilder.KitPart.Floor, 1.2f);
+            // (as bright as real ones — painted walls reflect about 0.55, a vinyl floor a third: they were 0.8 and 0.66, and
+            // every lit room of the hospital an even white box; KitFinishTests holds the floors to it)
+            SurfacesBuilder.WallPaint("Clinic_Wall", "B7C9C4", 0.12f);
+            SurfacesBuilder.WallPaint("Clinic_WardWall", "CFC4B2", 0.12f);
+            SurfacesBuilder.WallPaint("Theatre_Wall", "C4D1CA", 0.25f);
+            SurfacesBuilder.Finish("Clinic_Guard", "vinyl", "99B5C7", StyleKitBuilder.KitPart.Wall, gloss: 0.1f);
+            // a hospital's sheet vinyl is polished: the ceiling panels lie in it as long soft streaks (smoothness 0.78: a
+            // satin to semi-gloss floor finish, as it was at the texture's 0.52 × 1.5) — at 1.2 the floor read as matt and nothing of the lamps showed in it (rendering report,
+            // step 7). The streak is all but even: with the relief's slow waves at 0.25 and the texture's sheen swinging
+            // 0.46–0.58 the floor read as wet with dark patches (play of 2026-12-10)
+            SurfacesBuilder.Finish("Clinic_Floor", "vinyl", "959DA1", StyleKitBuilder.KitPart.Floor, gloss: 0.6f);
+            SurfacesBuilder.Finish("Theatre_Floor", "vinyl", "8CB3A6", StyleKitBuilder.KitPart.Floor, gloss: 0.6f);
+            foreach (var n in new[] { "Clinic_Floor", "Theatre_Floor" })
+                {
+                var polished = AssetDatabase.LoadAssetAtPath<Material>($"{StyleKitBuilder.KitMaterialsDir}/{n}.mat");
+                polished.SetFloat("_Relief", 0.08f);
+                polished.SetFloat("_SheenVary", 0.15f); // (as its relief: a polished floor uneven in its sheen reads as wet patches)
+            }
             SurfacesBuilder.Finish("Clinic_Ceiling", "acoustic", "F2F2ED", StyleKitBuilder.KitPart.Ceiling);
+            SurfacesBuilder.Finish("Clinic_CeilingMetal", "metal_ceiling", "ECEEEE", StyleKitBuilder.KitPart.Ceiling); // (clip-in perforated pans: corridors, wet rooms, theatres)
             SurfacesBuilder.Finish("Shop_Wall", "block_painted", "DBDDD9", StyleKitBuilder.KitPart.Wall);
-            SurfacesBuilder.Finish("Shop_WallLower", "block_painted", "525E70", StyleKitBuilder.KitPart.Wall, 1.2f);
-            SurfacesBuilder.WallPaint("Home_KitchenWall", "E6E0C2", 1f);
-            SurfacesBuilder.WallPaint("Home_StairWall", "E6E6DB", 0.9f);
-            SurfacesBuilder.WallPaint("Home_StairLower", "52807A", 1.4f);
-            SurfacesBuilder.WallPaint("Home_Ceiling", "F0EDE6", 0.6f, true);
-            foreach (var n in new[] { "Clinic_Wall", "Clinic_WardWall", "Theatre_Wall", "Clinic_Guard", "Clinic_Floor", "Theatre_Floor", "Clinic_Ceiling",
+            SurfacesBuilder.Finish("Shop_WallLower", "block_painted", "525E70", StyleKitBuilder.KitPart.Wall, gloss: 0.2f);
+            SurfacesBuilder.WallPaint("Home_KitchenWall", "E6E0C2", 0.2f);
+            SurfacesBuilder.WallPaint("Home_StairWall", "E6E6DB", 0.1f);
+            SurfacesBuilder.WallPaint("Home_StairLower", "66948E", 0.3f);
+            SurfacesBuilder.WallPaint("Home_Ceiling", "F0EDE6", 0.2f, true);
+            foreach (var n in new[] { "Clinic_Wall", "Clinic_WardWall", "Theatre_Wall", "Clinic_Guard", "Clinic_Floor", "Theatre_Floor", "Clinic_Ceiling", "Clinic_CeilingMetal",
                                       "Shop_Wall", "Shop_WallLower", "Home_KitchenWall", "Home_StairWall", "Home_StairLower", "Home_Ceiling" })
                 StyleKitBuilder.Kit[n] = AssetDatabase.LoadAssetAtPath<Material>($"{StyleKitBuilder.KitMaterialsDir}/{n}.mat");
             void Made(string name, string surface, string hex)
@@ -270,8 +270,12 @@ namespace Stealth.EditorTools
                 EditorUtility.SetDirty(m);
                 StyleKitBuilder.Kit[name] = m;
             }
-            Made("Real_DarkWood", "wood", "51341F");
+            Made("Real_DarkWood", "wood", "6D472C");
             Made("Trim_Metal", "powdercoat", "62666B");
+            // (the trims the style kit puts everywhere — ceiling edges and gaps, lamp housings, door sills — were flat colours)
+            Made("Trim_White", "powdercoat", "EDEDE5");
+            Made("Trim_Black", "powdercoat", "121214");
+            Made("Threshold", "rubber", "4C4A45");
             // the scanned floors and walls of rooms on Stealth/Surface (they were URP's Lit: no wear, no corner and contact
             // shading, no lamps' highlights of our own — a floor of a different material than the things standing on it)
             void Scan(string name, string id, Color tint, StyleKitBuilder.KitPart part, float sheen = 0.9f, string wear = null)
@@ -279,7 +283,10 @@ namespace Stealth.EditorTools
                 SurfacesBuilder.Finish(name, wear ?? (part == StyleKitBuilder.KitPart.Floor ? "scan_floor" : "scan_wall"), null, part, sheen, $"{ExternalTextures}/{id}");
                 StyleKitBuilder.Kit[name].SetColor("_BaseColor", tint);
             }
-            Scan("Real_Carpet", "dirty_carpet", new Color(1.1f, 1.15f, 1.25f), StyleKitBuilder.KitPart.Floor, wear: "scan_carpet"); // (the scan is dark, ~0.2: tinted down it read black in a dim office)
+            // (the scans below are far darker than the things they are of — the carpet 0.04, the hangar floor 0.03, the panelling
+            // 0.011, the concrete wall 0.09: their tints bring them to a worn carpet's 0.12–0.14, a concrete floor's 0.18–0.24, dark
+            // panelling's 0.06, a concrete wall's 0.28)
+            Scan("Real_Carpet", "dirty_carpet", new Color(1.84f, 1.93f, 2.09f), StyleKitBuilder.KitPart.Floor, wear: "scan_carpet");
             Scan("Real_Laminate", "laminate_floor_02", Color.white, StyleKitBuilder.KitPart.Floor);
             Pbr("Real_MetalPlate", "metal_plate", Color.white);
             // realistic old English house (Sir, You Are Being Hunted)
@@ -289,15 +296,46 @@ namespace Stealth.EditorTools
             Pbr("Real_DarkPlanks", "dark_planks", Color.white);
             // the mansion of R.E.P.O.
             Pbr("Real_Wallpaper", "decrepit_wallpaper", Color.white);
-            Scan("Real_PaneledWood", "dark_paneled_wood", Color.white, StyleKitBuilder.KitPart.Wall);
-            Scan("Real_CheckerTiles", "checkered_pavement_tiles", Color.white, StyleKitBuilder.KitPart.Floor);
+            Scan("Real_PaneledWood", "dark_paneled_wood", new Color(2.2f, 2.2f, 2.2f), StyleKitBuilder.KitPart.Wall);
+            Scan("Real_CheckerTiles", "checkered_pavement_tiles", new Color(1.48f, 1.48f, 1.48f), StyleKitBuilder.KitPart.Floor);
             // ship planks (Obra Dinn), parquet (Blue Prince), concrete (Content Warning)
-            Scan("Real_PlankFloor", "plank_flooring", Color.white, StyleKitBuilder.KitPart.Floor);
+            Scan("Real_PlankFloor", "plank_flooring", new Color(1.28f, 1.28f, 1.28f), StyleKitBuilder.KitPart.Floor);
             Scan("Real_RawPlanks", "raw_plank_wall", Color.white, StyleKitBuilder.KitPart.Wall);
-            Scan("Real_Herringbone", "herringbone_parquet", new Color(0.95f, 0.9f, 0.85f), StyleKitBuilder.KitPart.Floor);
-            Scan("Real_HangarConcrete", "hangar_concrete_floor", Color.white, StyleKitBuilder.KitPart.Floor);
-            Scan("Real_ConcreteWall", "concrete_wall_006", Color.white, StyleKitBuilder.KitPart.Wall);
-            Scan("Real_ConcreteClean", "concrete_floor_01", new Color(0.98f, 0.99f, 1f), StyleKitBuilder.KitPart.Floor);
+            Scan("Real_Herringbone", "herringbone_parquet", new Color(1.16f, 1.1f, 1.04f), StyleKitBuilder.KitPart.Floor);
+            Scan("Real_HangarConcrete", "hangar_concrete_floor", new Color(2.25f, 2.25f, 2.25f), StyleKitBuilder.KitPart.Floor);
+            Scan("Real_ConcreteWall", "concrete_wall_006", new Color(1.71f, 1.71f, 1.71f), StyleKitBuilder.KitPart.Wall);
+            Scan("Real_ConcreteClean", "concrete_floor_01", new Color(1.21f, 1.22f, 1.23f), StyleKitBuilder.KitPart.Floor);
+            // the old kit's finishes the house looks still use, made of what they are (2026-12-13): they were 512 px pictures
+            // on the flat mask — one gloss all over, no relief, and with the shader's gloss patterns gone (_ShaderSheenOn)
+            // nothing varied them at all. Each keeps the reflectance it had (RoomFinishTests); its texture is drawn at the
+            // size its room looks already give it (the looks are hand-editable assets the builder does not rewrite).
+            var W = StyleKitBuilder.KitPart.Wall; var F = StyleKitBuilder.KitPart.Floor; var C = StyleKitBuilder.KitPart.Ceiling;
+            SurfacesBuilder.Finish("Ceiling_Plain", "plaster_ceiling", "E8E8E3", C);
+            Scan("Ceiling_Concrete", "concrete_wall_006", new Color(1.56f, 1.74f, 1.98f), C, 0.8f); // (the scan's warm grey made the cool grey it was)
+            SurfacesBuilder.Finish("Floor_CarpetBlue", "carpet_tile", "53658C", F);
+            SurfacesBuilder.Finish("Floor_CarpetCharcoal", "carpet_tile", "53545B", F);
+            SurfacesBuilder.Finish("Floor_Lino", "vinyl", "9FBAB1", F, gloss: 0.6f);              // (sheet lino, polished: the lamps lie in it)
+            SurfacesBuilder.Finish("Floor_Rubber", "rubber_floor", "3C3C3F", F);
+            SurfacesBuilder.Finish("Home_BathTile", "tile_small", "B8CAD1", W);
+            SurfacesBuilder.Finish("Home_KitchenTile", "tile_small", "C1CAC6", W);
+            SurfacesBuilder.Finish("Wall_TilesWhite", "tile_small", "D1D6D8", W);
+            SurfacesBuilder.Finish("Home_BathFloor", "tile_small", "7B868B", F, 0.8f);              // (floor tiles: a satin glaze, not a wall's mirror)
+            SurfacesBuilder.Finish("Home_KitchenFloor", "tile_checker", "CDB08E", F);
+            Scan("Home_Parquet", "herringbone_parquet", new Color(1.12f, 1.09f, 1.07f), F);
+            SurfacesBuilder.Finish("Home_StairFloor", "tile_floor", "5E544B", F);
+            SurfacesBuilder.Finish("Home_Wallpaper", "wallpaper_damask", "C9B38C", W);
+            SurfacesBuilder.Finish("Home_WallpaperBed", "wallpaper_damask", "ACB6C9", W);
+            SurfacesBuilder.Finish("Home_WallpaperHall", "wallpaper_damask", "BC9779", W);
+            SurfacesBuilder.Finish("Shop_Floor", "epoxy", "7E8286", F);
+            SurfacesBuilder.Finish("Wall_Panels", "wall_panel", "E1E3E8", W);
+            SurfacesBuilder.Finish("Wall_Padding", "padding", "2D4978", W);
+            SurfacesBuilder.Finish("Booth_Wall", "wall_panel", "E3E3E1", W);
+            SurfacesBuilder.Finish("Booth_Ceiling", "wall_panel", "E5E5E3", C);
+            SurfacesBuilder.Finish("Vault_Wall", "wall_panel", "979BA3", W);
+            // bare metals (the texture's mask says metal): galvanized zinc and steel at their own reflectances
+            SurfacesBuilder.Finish("Shop_Ceiling", "corrugated", "D5D8DA", C);
+            SurfacesBuilder.Finish("Booth_Floor", "grating", "D5D8DA", F);
+            SurfacesBuilder.Finish("Vault_Floor", "diamond_plate", "C4C5C7", F);
             // bare grimy plate of the derelict props (Steel parts)
             Pbr("Real_GrimePlate", "metal_plate", new Color(0.45f, 0.5f, 0.5f), 0.85f);
             // the derelict family's own surfaces (self-made, Tools/Blender/derelict_textures.py)
@@ -372,7 +410,7 @@ namespace Stealth.EditorTools
         /// </summary>
         internal static MaterialVariants[] BuildMaterialVariants()
         {
-            static bool Plain(Material m) => m.shader != null && m.shader.name == "Universal Render Pipeline/Lit" && !m.IsKeywordEnabled("_EMISSION");
+            static bool Plain(Material m) => Stealth.Level.MaterialGloss.Plain(m.shader) && !m.IsKeywordEnabled("_EMISSION");
             var originals = new[] { "Environment", "Props", "Robots", "Player" }.SelectMany(StylesBuilder.MaterialsIn).Where(Plain).ToArray();
             var items = StylesBuilder.MaterialsIn("Items").Where(m => Plain(m) && SurfacesBuilder.ItemSurfaces.ContainsKey(m.name)).ToArray();
             var sets = new List<MaterialVariants>();
@@ -391,6 +429,10 @@ namespace Stealth.EditorTools
                     {
                         if (AssetDatabase.IsValidFolder($"{SurfacesBuilder.SurfaceTextures}/{item.surface}")) SurfacesBuilder.SetSurface(m, item.surface, o.GetColor("_BaseColor"), item.scale, thing: true);
                     }
+                    else if (f == ModelFamily.Realistic && SurfacesBuilder.FamilySurfaces.TryGetValue(o.name, out var made))
+                    {
+                        SurfacesBuilder.SetSurface(m, made.surface, o.GetColor("_BaseColor"), made.scale, thing: made.scale < 1f); // (its _Metallic reset: no half-metal)
+                    }
                     else FamilyLook(m, o, f);
                     EditorUtility.SetDirty(m);
                     to.Add(m);
@@ -399,6 +441,9 @@ namespace Stealth.EditorTools
                 // the derelict complex has no power: every screen is dead dark glass, not a glowing panel
                 var screen = AssetDatabase.LoadAssetAtPath<Material>($"{Root}/Art/Materials/Props/PropScreen.mat");
                 if (f == ModelFamily.Derelict && screen != null && StyleKitBuilder.K("Dr_Glass") != null) { from.Add(screen); to.Add(StyleKitBuilder.K("Dr_Glass")); }
+                // (and the film viewer's lit front, its own material since 2026-12-15: dark there too)
+                var viewer = AssetDatabase.LoadAssetAtPath<Material>($"{Root}/Art/Materials/Props/ViewerLit.mat");
+                if (f == ModelFamily.Derelict && viewer != null && StyleKitBuilder.K("Dr_Glass") != null) { from.Add(viewer); to.Add(StyleKitBuilder.K("Dr_Glass")); }
                 sets.Add(new MaterialVariants { Family = f, From = from.ToArray(), To = to.ToArray() });
             }
             AssetDatabase.SaveAssets();
@@ -467,6 +512,9 @@ namespace Stealth.EditorTools
         static void FamilyLook(Material m, Material o, ModelFamily f)
         {
             if (o.GetTexture("_BaseMap") != null) return; // printed (covers, spines): the picture is the thing
+            // see-through (glass, water, webs): a family's opaque scan would make the glass a textured film that mirrors
+            // nothing (the derelict family's composite did — reflections off, nothing to see); it stays as the game made it
+            if (o.renderQueue >= (int)RenderQueue.Transparent) return;
             string n = o.name;
             bool structure = n is "Wall" or "Floor" or "Ceiling" or "OutsideGround" or "Blinds" or "WindowFrame";
             bool wood = n.Contains("Wood") || n == "DoorFrame" || n == "PingPong";
@@ -488,7 +536,10 @@ namespace Stealth.EditorTools
                     // Bare metal and painted furniture keep their own colour, smooth: no scan fits them. The ones tried
                     // read as something else on every piece — tread plate on each handle, post, vault door and terminal
                     // (rusty flooring), a roller shutter's slats across each cabinet, desk and locker.
-                    else if (metal) { m.SetColor("_BaseColor", c); m.SetFloat("_Metallic", 0.35f); m.SetFloat("_Smoothness", 0.5f); }
+                    // Metal parts are bare steel or painted steel, each on its own surface, never half of each (_Metallic
+                    // 0.35, flat: neither). Houses put their own on most of them (MaterialSurfaces); this is what the rest
+                    // wear: the hatch and props outside houses (the car bench has its own, FamilySurfaces).
+                    else if (metal) SurfacesBuilder.SetSurface(m, n == "Metal" ? "steel" : "powdercoat", c, 0.6f, thing: true);
                     else if (painted) { m.SetColor("_BaseColor", c); m.SetFloat("_Metallic", 0f); m.SetFloat("_Smoothness", 0.38f); }
                     break;
                 case ModelFamily.Derelict:

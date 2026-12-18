@@ -20,6 +20,8 @@ namespace Stealth.Level
         /// <see cref="Brightness"/> keeps reading the intensity the game set, so robots see exactly the same in every style.
         /// </summary>
         public static float VisualScale = 1f;
+        /// <summary>How much brighter the picture draws the moon than robots count it (the style's; 1 — as the game set it).</summary>
+        public static float MoonShown = 1f;
 
         /// <summary>How bright the glowing lamp diffusers look in the current style (<see cref="Configs.StyleWorld.LampGlow"/>). Visual only.</summary>
         public static float GlowScale = 1f;
@@ -34,6 +36,30 @@ namespace Stealth.Level
         /// the camera (the fuel finder's) would burn the picture out. Visual only: robots read the whole light.
         /// </summary>
         [System.NonSerialized] internal float VisualShare = 1f;
+
+        /// <summary>
+        /// The light is never drawn by its Light (a ceiling grid's panel the room's solved light carries: its Light stays
+        /// switched off), but it is there: robots count it by the intensity the game set, as any other.
+        /// </summary>
+        [System.NonSerialized] internal bool Undrawn;
+
+        /// <summary>
+        /// The light hangs where it was built and keeps its reach (a ceiling grid's panel: hundreds a house): where and how
+        /// far, remembered, so those out of reach of a point cost robots' eyes no call into the engine.
+        /// </summary>
+        [System.NonSerialized] public bool Still;
+        [System.NonSerialized] internal Vector3 StillAt;
+        [System.NonSerialized] internal float StillRange;
+
+        /// <summary>The light stays where it is with the reach it has now (<see cref="Still"/>).</summary>
+        public void Stay()
+        {
+            var l = Light;
+            if (l == null) return;
+            Still = true;
+            StillAt = l.transform.position;
+            StillRange = l.range;
+        }
 
         Light m_Light;
         float m_Raw = -1f;      // the intensity the game set (lamp logic, flicker, alarm)
@@ -63,10 +89,11 @@ namespace Stealth.Level
 
         void LateUpdate()
         {
+            if (Undrawn) return; // (nothing shows its Light: the number it holds is the game's — most of a house's: asked first)
             if (!Application.isPlaying) return;
             var l = Light;
             if (l == null) return;
-            float now = l.intensity, scale = VisualScale * VisualShare;
+            float now = l.intensity, scale = VisualScale * VisualShare * (l.type == LightType.Directional ? MoonShown : 1f);
             // (nothing wrote to the light and the scale is the same: nothing to do — most lamps, most frames)
             if (m_Raw >= 0f && scale == m_Scale && Mathf.Abs(now - m_Shown) < 1e-4f) return;
             m_Raw = LightMath.RawIntensity(now, m_Raw, m_Shown);
@@ -82,8 +109,8 @@ namespace Stealth.Level
             {
                 var l = Light;
                 float raw = RawIntensity;
-                if (l == null || !l.isActiveAndEnabled || raw <= 0f) return 0f;
-                var c = l.color;
+                if (l == null || raw <= 0f || !(Undrawn ? isActiveAndEnabled : l.isActiveAndEnabled)) return 0f;
+                var c = m_Tinted ? m_OwnColor : l.color;
                 return raw * (0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b);
             }
         }
@@ -95,8 +122,24 @@ namespace Stealth.Level
             s_All.Clear();
             VisualScale = 1f;
             GlowScale = 1f;
+            MoonShown = 1f;
             CeilingGlow = default;
             LampPool = default;
+        }
+
+        bool m_Tinted;
+        Color m_OwnColor;
+
+        /// <summary>
+        /// The colour the picture draws this light in (the sky's light by the time of day: VisualStyles). Robots keep
+        /// counting the colour the game gave it (<see cref="Brightness"/>).
+        /// </summary>
+        public void Tint(Color shown)
+        {
+            var l = Light;
+            if (l == null) return;
+            if (!m_Tinted) { m_OwnColor = l.color; m_Tinted = true; }
+            l.color = shown;
         }
     }
 }

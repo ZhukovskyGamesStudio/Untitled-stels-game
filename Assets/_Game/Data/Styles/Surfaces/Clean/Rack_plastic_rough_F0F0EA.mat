@@ -120,9 +120,11 @@ Material:
     - _Finish: 0
     - _FloorDirt: 0.18
     - _FloorHeight: 4.45
+    - _Fuzz: 0
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
+    - _GrazeSheen: 0
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _Parallax: 0.005
@@ -159,13 +161,13 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 1.0971628, g: 1.0971628, b: 1.0689229, a: 1}
+    - _BaseColor: {r: 1.0868417, g: 1.0868417, b: 1.0588673, a: 1}
     - _Color: {r: 0.11999995, g: 0.12999997, b: 0.14999998, a: 1}
     - _DirtColor: {r: 0.4, g: 0.36, b: 0.31, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _EmissionColorLDR: {r: 1, g: 1, b: 1, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _WearColor: {r: 0.9233177, g: 0.91891766, b: 0.8917647, a: 1}
+    - _WearColor: {r: 0.91661465, g: 0.91221464, b: 0.88522, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &6973313280315368948

@@ -19,13 +19,16 @@ namespace Stealth.Enemies
         /// <summary>
         /// The next step. <paramref name="liftable"/>: the body lies free; <paramref name="held"/>: this robot drags it;
         /// <paramref name="near"/>: at the body (fetching) or at the place (carrying); <paramref name="timeUp"/>: the lift or
-        /// the put-down has taken its time. None: it gives up (the body is gone, freed or taken).
+        /// the put-down has taken its time; <paramref name="stalled"/>: walking to the body or to the place it has got no
+        /// nearer for a while (<see cref="HaulProgress"/>). None: it gives up (the body is gone, freed or taken — or its way
+        /// is blocked: a body it drags it lets fall where it stands, see the 2026-12-18 co-op playtest, where a guard stood
+        /// for good half way with a player on its back, deaf to everything else).
         /// </summary>
-        public static HaulStep Next(HaulStep step, bool liftable, bool held, bool near, bool timeUp) => step switch
+        public static HaulStep Next(HaulStep step, bool liftable, bool held, bool near, bool timeUp, bool stalled = false) => step switch
         {
-            HaulStep.Fetch => !liftable ? HaulStep.None : near ? HaulStep.Lift : HaulStep.Fetch,
+            HaulStep.Fetch => !liftable || stalled ? HaulStep.None : near ? HaulStep.Lift : HaulStep.Fetch,
             HaulStep.Lift => !liftable ? HaulStep.None : timeUp ? HaulStep.Carry : HaulStep.Lift,
-            HaulStep.Carry => !held ? HaulStep.None : near ? HaulStep.Put : HaulStep.Carry,
+            HaulStep.Carry => !held || stalled ? HaulStep.None : near ? HaulStep.Put : HaulStep.Carry,
             HaulStep.Put => !held ? HaulStep.None : timeUp ? HaulStep.None : HaulStep.Put,
             _ => HaulStep.None,
         };
@@ -69,6 +72,38 @@ namespace Stealth.Enemies
                         if ((s - lies).sqrMagnitude < BedTaken * BedTaken) { d += TakenPenalty; break; }
                 if (d < bestDistance) { bestDistance = d; best = lies; }
             }
+        }
+    }
+
+    /// <summary>
+    /// Whether a carrier walking to a body or to its place is getting anywhere (pure): it has to come
+    /// <see cref="Gain"/> metres nearer than ever before within the give-up time, or it is stalled (a locked door, a crowd,
+    /// a way the navmesh cannot finish).
+    /// </summary>
+    public sealed class HaulProgress
+    {
+        /// <summary>How much nearer counts as progress, metres.</summary>
+        public const float Gain = 0.5f;
+
+        float m_Best = float.MaxValue, m_Since;
+
+        /// <summary>A new leg of the haul starts now.</summary>
+        public void Restart(float now)
+        {
+            m_Best = float.MaxValue;
+            m_Since = now;
+        }
+
+        /// <summary>One frame <paramref name="distance"/> from the goal; true once it has got no nearer for <paramref name="after"/> seconds (0: never).</summary>
+        public bool Stalled(float distance, float now, float after)
+        {
+            if (distance < m_Best - Gain)
+            {
+                m_Best = distance;
+                m_Since = now;
+                return false;
+            }
+            return after > 0f && now - m_Since >= after;
         }
     }
 }

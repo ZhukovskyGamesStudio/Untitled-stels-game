@@ -234,12 +234,12 @@ namespace Stealth.Game
 
         void HealServer(PlayerController player)
         {
-            if (m_Game.Phase != RunPhase.Playing || m_Game.IsOpened(OpenKeys.Med(player.ClientId)) || player.Hp >= Gadgets.MedTableHp) return;
+            if (m_Game.Phase != RunPhase.Playing || m_Game.IsOpened(OpenKeys.Med(player.ClientId)) || player.Traumas == Trauma.None) return;
             m_Game.OpenedKeys.Add(OpenKeys.Med(player.ClientId));
             m_Game.OpenedVersion++;
-            player.UseActions.HealServer(Gadgets.MedTableHp);
+            player.UseActions.HealServer(Cure.All);
             SoundServer(Audio.GameSound.Heal, player.transform.position + Vector3.up);
-            m_Game.Banner(Loc.Pack("banner.healed", player.Nick, Gadgets.MedTableHp));
+            m_Game.Banner(Loc.Pack("banner.healed", player.Nick));
         }
 
         void UnlockWithKeyServer(PlayerController player, int door)

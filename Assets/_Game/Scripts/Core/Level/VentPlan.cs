@@ -188,6 +188,12 @@ namespace Stealth.Level
 
         /// <summary>Half a ceiling lamp's fixture (two panels, 1.24 × 1.28 m) and the gap a grate keeps from it.</summary>
         public const float LampHalf = 0.65f, LampGap = 0.15f;
+        /// <summary>The same for a ceiling grid's small panel (0.58 × 0.56 m).</summary>
+        public const float PanelHalf = 0.33f;
+
+        /// <summary>Half the side of the lamps a room hangs: the big lamp's, or a grid panel's (<see cref="CeilingGrid.Hangs"/>).</summary>
+        public static float LampHalfOf(LevelLayout l, PlanRoom r) =>
+            !CeilingGrid.Hangs(l, r) ? LampHalf : Mathf.Max(PanelHalf, CeilingGrid.SizeOf(CeilingGrid.FixtureOf(r.Type, l.PlanKind, l.Seed, r.Id)).x * 0.5f + 0.03f);
 
         /// <summary>How far the nearest lamp hangs from the middle of cell <paramref name="c"/> (the larger of the two distances along the axes).</summary>
         public static float LampDistance(Vector2Int c, List<Vector2> lamps)
@@ -222,10 +228,10 @@ namespace Stealth.Level
             return yaw;
         }
 
-        public static bool ClashesLamp(Vector2Int c, List<Vector2> lamps)
+        public static bool ClashesLamp(Vector2Int c, List<Vector2> lamps, float half = LampHalf)
         {
             var m = new Vector2((c.x + 0.5f) * Res, (c.y + 0.5f) * Res);
-            float reach = Res / 2f + LampHalf + LampGap;
+            float reach = Res / 2f + half + LampGap;
             foreach (var p in lamps)
                 if (Mathf.Abs(p.x - m.x) < reach && Mathf.Abs(p.y - m.y) < reach) return true;
             return false;
@@ -340,9 +346,10 @@ namespace Stealth.Level
 
             // the ceiling lamps of this storey: a grate never cuts into one (lamps hang where LevelGeometry.LightSpots says)
             var lamps = new List<Vector2>();
+            var panels = new List<Vector2>(); // (a ceiling grid's small panels: a grate fits between two of them)
             foreach (var r in plan.Rooms)
-                if (r.Floor + r.Levels - 1 == f) lamps.AddRange(LevelGeometry.LightSpots(l, r));
-            bool Lit(Vector2Int c) => ClashesLamp(c, lamps);
+                if (r.Floor + r.Levels - 1 == f) (LampHalfOf(l, r) <= PanelHalf + 1e-3f ? panels : lamps).AddRange(LevelGeometry.LightSpots(l, r)); // (a grid's long fixtures keep the big lamp's clearance)
+            bool Lit(Vector2Int c) => ClashesLamp(c, lamps) || ClashesLamp(c, panels, PanelHalf);
 
             // what a step into each duct cell costs (cheaper over corridors), once for the floor (Distances)
             var cost = new float[nx * nz];
@@ -407,7 +414,7 @@ namespace Stealth.Level
                             if (Lit(c)) // clear of the lamps (a narrow room may have no such cell: then the lamp moves aside, LevelGeometry.LightSpots)
                             {
                                 if (pass == 0) continue;
-                                d += 1000f - 100f * LampDistance(c, lamps); // as far from the lamp as it gets: room for the lamp to move aside
+                                d += 1000f - 100f * Mathf.Min(LampDistance(c, lamps), LampDistance(c, panels)); // as far from the lamp as it gets: room for the lamp to move aside
                             }
                             if (d < bestD) { bestD = d; best = c; }
                         }

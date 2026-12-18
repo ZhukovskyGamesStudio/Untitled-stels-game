@@ -43,6 +43,8 @@ namespace Stealth.Level
         public float BasementLight = 0.45f;
         [Tooltip("The soft warm light of the houses people work and live in (not the hospital, not the abandoned station).")]
         [SerializeField] internal LightMood Mood = new();
+        [Tooltip("The suspended ceiling's grid of small panels and what of it burns at night (offices, the hospital).")]
+        public CeilingGridSettings Ceiling = new();
 
         [Header("Passages")]
         [Tooltip("Share of the main passages that are open arches instead of doors.")]

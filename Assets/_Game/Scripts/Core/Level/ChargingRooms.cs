@@ -15,6 +15,10 @@ namespace Stealth.Level
         [SerializeField] internal float MinArea = 24f;
         [Tooltip("The core's robots resting on a red charging room's docks from the start (the rest of them patrol; an alarm wakes those).")]
         [SerializeField] internal int RedSleepers = 2;
+        [Tooltip("Seconds a full battery lasts a mobile servant robot away from a charging dock (every one but the ears-only " +
+                 "listener): flat, it drops what it was doing — a chase too — and goes to the nearest free dock, blind and deaf on the " +
+                 "way, and charges there (its RechargeTime fills an empty battery). 0: batteries never run down.")]
+        public float BatteryLife = 120f;
         [Tooltip("After the overload terminal's overflow: seconds until the terminal itself goes dark (its screen still shows the burning room till then).")]
         public float OverflowOffDelay = 5f;
         [Tooltip("How long the docks and the terminal burn after an overflow (flames and sparks), seconds; smoke a little longer.")]

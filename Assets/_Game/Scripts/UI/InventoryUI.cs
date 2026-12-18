@@ -47,6 +47,9 @@ namespace Stealth.UI
         internal InventoryDrops Drops => m_Drops ??= new InventoryDrops(this);
         /// <summary>The car's workbench panel.</summary>
         internal InventoryBenchView BenchView => m_BenchView ??= new InventoryBenchView(this);
+        /// <summary>The one-thing slots: the hand, the quick slots, the body's slots.</summary>
+        internal InventorySlotsView SlotsView => m_SlotsView ??= new InventorySlotsView(this);
+        InventorySlotsView m_SlotsView;
         /// <summary>The trunk's shelves as surfaces to drop on.</summary>
         internal InventoryShelfView ShelfView => m_ShelfView ??= new InventoryShelfView(this);
 
@@ -89,16 +92,19 @@ namespace Stealth.UI
         /// <summary>Where an inventory column is drawn in the grid's cells: the belt's columns left of the backpack.</summary>
         internal static int UiColumn(int x) => x >= Backpack.BeltX0 && x < Backpack.BeltX0 + Backpack.BeltSize ? x - Backpack.BeltX0 + BeltUi : x;
 
-        [Header("Hand slot")]
-        [Tooltip("The hand slot next to the backpack: one item held (the flashlight, batteries), used with the hand key.")]
-        [SerializeField] internal RectTransform HandSlot;
-        [SerializeField] internal Image HandBackground;
-        [Tooltip("Where the held item is drawn (top-left pivot, cells like the grid).")]
-        [SerializeField] internal RectTransform HandItems;
-        [SerializeField] internal Text HandLabel;
+        [Header("Slots")]
+        [Tooltip("The one-thing slots: the hand, the quick slots above the backpack, the body's head, belt and feet (ItemSlot).")]
+        [SerializeField] internal ItemSlot[] Slots = new ItemSlot[0];
+        [Tooltip("The body panel (the blueprint with its head, belt and feet slots): shown while the inventory is open.")]
+        [SerializeField] internal CanvasGroup BodyPanel;
+        [Tooltip("The warning marks on the blueprint's legs and chest: hurt legs, hurt lungs (Trauma).")]
+        [SerializeField] internal Image LegsMark, LungsMark;
 
         internal enum DragSource { None, Inventory, World, Stash, Cargo, Bench, Shelf, Robot }
-        internal enum Target { None, Backpack, Stash, Sell, Hand, Belt, Bench, Combine, Info, Shelf, Bed }
+        internal enum Target { None, Backpack, Stash, Sell, Slot, Belt, Bench, Combine, Info, Shelf, Bed, Body }
+
+        /// <summary>The slot <see cref="MouseTarget"/> found under the cursor (its place code: Backpack.HandX, QuickX0 + n…).</summary>
+        internal byte OverSlot;
 
         internal DragSource Source;
         internal int DragIndex = -1;
@@ -118,9 +124,6 @@ namespace Stealth.UI
         internal UiPool<InventoryBlockView> m_Items, m_GhostBlocks, m_StashItems;
         internal UiPool<Image> m_Highlights, m_StashHighlights;
         internal UiPool<Image> m_Icons, m_GhostIcons, m_StashIcons; // pictures of real items over their cells (ItemVisuals.Icons)
-        internal UiPool<InventoryBlockView> m_HandBlocks;
-        internal Color m_HandColor; // the hand slot's own colour
-        internal UiPool<Image> m_HandIcons;
         internal float m_FullChargeUntil = -1f;
 
         /// <summary>World item under the crosshair / cursor (in reach), null if none.</summary>
@@ -140,11 +143,7 @@ namespace Stealth.UI
             m_Highlights = new UiPool<Image>(HighlightPrefab, HighlightLayer);
             m_Icons = new UiPool<Image>(HighlightPrefab, ItemLayer);
             m_GhostIcons = new UiPool<Image>(HighlightPrefab, Ghost);
-            if (HandItems != null)
-            {
-                m_HandBlocks = new UiPool<InventoryBlockView>(BlockPrefab, HandItems);
-                m_HandIcons = new UiPool<Image>(HighlightPrefab, HandItems);
-            }
+            SlotsView.Awake();
             BenchView.AwakeBench();
         }
 
@@ -181,7 +180,9 @@ namespace Stealth.UI
                 cell = new Vector2Int(cell.x + Backpack.BeltX0, cell.y); // the inventory's columns
                 return Target.Belt;
             }
-            if (HandSlot != null && RectTransformUtility.RectangleContainsScreenPoint(HandSlot, MouseScreen, null)) return Target.Hand;
+            if (SlotsView.Under(MouseScreen, out OverSlot)) return Target.Slot;
+            // the body panel's plate round its slots: a thing let go there stays where it was (not thrown on the floor)
+            if (BodyPanel != null && m_Expand > 0.5f && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)BodyPanel.transform, MouseScreen, null)) return Target.Body;
             var bench = BenchView.BenchTarget(me, out var benchCell);
             if (bench != Target.None) { cell = benchCell; return bench; }
             var shelfOver = ShelfView.ShelfTarget(me, out var shelfCell);
@@ -364,13 +365,13 @@ namespace Stealth.UI
                 m_DragStashed = e;
                 StartShape(e, cell);
             }
-            else if (over == Target.Hand)
+            else if (over == Target.Slot)
             {
-                int idx = inv.Backpack.HandIndex();
+                int idx = inv.Backpack.IndexIn(OverSlot);
                 if (idx < 0) return;
                 var e = inv.Items[idx];
                 TooltipText = ItemCatalog.Describe(e.Shape, e.Color);
-                if (!press || PlayerInventory.Frozen) return;
+                if (!press || PlayerInventory.Frozen || inv.Backpack.Locked(idx)) return; // (the belt bag stays on while its belt holds things)
                 Source = DragSource.Inventory;
                 DragIndex = idx;
                 DragShape = e.Shape; DragColor = e.Color; DragRot = 0;

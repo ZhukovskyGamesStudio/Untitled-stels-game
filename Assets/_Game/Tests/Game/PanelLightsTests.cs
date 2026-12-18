@@ -38,6 +38,10 @@ namespace Stealth.Tests
                 zSum += box.center.z;
             }
             Assert.AreEqual(0f, zSum, Near, "one diffuser on each side of the fixture's middle");
+            // (SurfaceLighting.hlsl, StealthFaces: a surface more than a metre past the light has no corner of them in front)
+            var light = (prefab.transform.worldToLocalMatrix * lamp.Lamp.transform.localToWorldMatrix).MultiplyPoint3x4(Vector3.zero);
+            var corner = new Vector3(PanelLights.HalfWidth, -PanelLights.FaceDrop, PanelLights.PanelOffset + PanelLights.HalfDepth);
+            Assert.Less((corner - light).magnitude, 1f, "the diffusers lie within a metre of the lamp's light");
         }
 
         [TestCase(0f, 0f, 0f, 1f)]
@@ -62,6 +66,52 @@ namespace Stealth.Tests
             Assert.AreEqual(PanelLights.HalfDepth, hy.magnitude, 1e-4f);
             Assert.AreEqual(2f * PanelLights.PanelOffset, (a - b).magnitude, 1e-4f, "the two panels' middles");
             Assert.AreEqual(PanelLights.FaceDrop, Vector3.Dot((a + b) * 0.5f - fixture.MultiplyPoint3x4(Vector3.zero), facing), 1e-4f, "under the fixture's origin");
+        }
+            [Test]
+        public void AGridsFixtureIsARectangleFacingDownInItsOwnRoom()
+        {
+            var data = new Vector4[PanelLights.MaxRects * PanelLights.Stride];
+            PanelLights.PackRect(data, 3, new Vector3(4f, 2.9f, 7f), 0.58f, 0.28f, 7.5f, 2.6f, new Color(1f, 0.9f, 0.8f), new Rect(1f, 5f, 6f, 4f));
+            int at = 3 * PanelLights.Stride;
+            Vector3 hx = data[at + 1], hy = data[at + 2];
+            Assert.Less(Vector3.Dot(Vector3.Cross(hx, hy), Vector3.up), 0f, "wound to face down: the shader's integral is over the side the light leaves by");
+            Assert.AreEqual(7.5f, data[at].w, 1e-5f, "its reach");
+            Assert.AreEqual(2.6f, data[at + 1].w, 1e-5f, "the height of its light (the shader finds a light of its own by it)");
+            // the room's rectangle, a hand over the walls' axes
+            Assert.That(data[at + 4].x, Is.InRange(0.85f, 0.95f));
+            Assert.That(data[at + 4].w, Is.InRange(9.05f, 9.15f));
+            // every fixture prefab of the grid has a diffuser to take the rectangle from
+            foreach (var name in new[] { "Troffer", "TrofferLouvre", "TrofferDisc", "TrofferBatten" })
+            {
+                var lamp = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Level/{name}.prefab").GetComponent<RoomLight>();
+                Assert.That(lamp.Panels != null && lamp.Panels.Length > 0 && lamp.Panels[0] != null, $"{name}: a diffuser");
+                Assert.AreEqual(0, lamp.Cores == null ? 0 : lamp.Cores.Length, $"{name}: no round glow on a flat diffuser");
+            }
+        }
+
+        [Test]
+        public void TheCarriedFixturesOfARoomStandTogetherAndKeepTheirOrder()
+        {
+            const int s = PanelLights.Stride;
+            var data = new Vector4[PanelLights.MaxRects * s];
+            var rooms = new[] { 9, 1, 2, 1, 3, 2, 1 }; // (the first is a light of its own: never moved)
+            for (int k = 0; k < rooms.Length; k++)
+                for (int j = 0; j < s; j++) data[k * s + j] = new Vector4(k, j, 0f, j == 3 ? 0f : 5f);
+            for (int k = 0; k < rooms.Length; k++) data[k * s + 4] = new Vector4(rooms[k], 0f, rooms[k] + 1f, 1f);
+            PanelLights.Group(data, 1, rooms.Length);
+            var order = new[] { 0, 1, 3, 6, 2, 5, 4 };
+            var runs = new[] { 0f, 3f, 0f, 0f, 2f, 0f, 1f };
+            for (int k = 0; k < order.Length; k++)
+            {
+                for (int j = 0; j < 4; j++) Assert.AreEqual(order[k], data[k * s + j].x, $"place {k}, row {j}");
+                Assert.AreEqual(rooms[order[k]], data[k * s + 4].x, $"place {k}: its room");
+                Assert.AreEqual(runs[k], data[k * s + 3].w, $"place {k}: how many of its room from here on");
+            }
+            var full = new Vector4[PanelLights.MaxRects * s]; // (the whole array in use: nothing is written past its end)
+            for (int k = 0; k < PanelLights.MaxRects; k++) full[k * s + 4] = new Vector4(k % 2, 0f, 0f, 0f);
+            PanelLights.Group(full, 0, PanelLights.MaxRects);
+            Assert.AreEqual(PanelLights.MaxRects / 2, full[3].w);
+            Assert.AreEqual(1f, full[(PanelLights.MaxRects - 1) * s + 4].x);
         }
     }
 }

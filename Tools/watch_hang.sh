@@ -8,16 +8,12 @@ MIN="${1:?minutes}"; shift
 limit=$((MIN * 60))
 stalled=0
 missing=0
+LIFE="${WATCH_LIFE:-1900}"   # seconds: a watch never outlives its monitor (30 minutes at most), whose stop on Windows leaves it running
 start=$(date +%s)   # (files left from an earlier run do not count: idle time starts no earlier than the watch)
 while true; do
-  newest=0
-  for pat in "$@"; do
-   for f in $pat; do
-    [ -e "$f" ] || continue
-    t=$(stat -c %Y "$f" 2>/dev/null || echo 0)
-    [ "$t" -gt "$newest" ] && newest=$t
-   done
-  done
+  # (one stat for all the files: one a file was thousands of processes a round — the watches of a day, each left running
+  # when its monitor was stopped, took the processor from the runs being measured, 2026-12-16)
+  newest=$(stat -c %Y $* 2>/dev/null | sort -n | tail -1); newest=${newest:-0}
   now=$(date +%s)
   if [ "$newest" -eq 0 ]; then
     missing=$((missing + 1))
@@ -35,6 +31,7 @@ while true; do
       stalled=0
     fi
   fi
+  [ $((now - start)) -ge "$LIFE" ] && exit 0
   [ -n "${STOPFILE:-}" ] && [ -e "$STOPFILE" ] && exit 0
   sleep 30
 done
