@@ -9,7 +9,9 @@ namespace Stealth.Net
 {
     /// <summary>
     /// A network twin that mirrors its game component into network variables. The authority calls
-    /// <see cref="PushState"/> every frame (cheap: only changed values are written) and right before spawning.
+    /// <see cref="PushState"/> every frame (cheap: only changed values are written) and in its OnNetworkSpawn on the server:
+    /// the server runs that before it sends the spawn, so the first values ride in it. Not before the spawn — a
+    /// NetworkVariable written then logs a warning with its stack (hundreds at a house start's loot).
     /// </summary>
     public interface INetSync
     {
@@ -55,8 +57,6 @@ namespace Stealth.Net
         {
             var go = Object.Instantiate(prefab, position, rotation);
             configure?.Invoke(go);
-            // Initial values go out with the spawn message.
-            foreach (var sync in go.GetComponents<INetSync>()) sync.PushState();
             go.GetComponent<NetworkObject>().Spawn(true);
             return go;
         }

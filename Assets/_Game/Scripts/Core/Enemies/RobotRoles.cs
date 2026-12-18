@@ -47,7 +47,7 @@ namespace Stealth.Enemies
     }
 
     /// <summary>What a warden does with a door.</summary>
-    public enum DoorJob : byte { None, Shut, Relock, HangLock }
+    public enum DoorJob : byte { None, Relock, HangLock }
 
     /// <summary>The rules of the roles and the attacks (pure, unit tested).</summary>
     /// <summary>What a role does this moment (<see cref="RoleRules.Act"/>); Patch, the doors and the grilles restart its period.</summary>
@@ -88,18 +88,21 @@ namespace Stealth.Enemies
         public static bool Due(float now, float last, float period) => period > 0f && now - last >= period;
 
         /// <summary>
-        /// What a warden does with a door: one standing open by a player's hand it shuts; a lock the team hacked it sets
-        /// again, while it has locks left; and now and then (<paramref name="hangDue"/>) it hangs a padlock on a shut door
-        /// that has no lock at all. A door a robot holds open, a vault, a key door — not its business.
+        /// What a warden does with a door: only a shut one is its business — an open door it leaves open (the user's rule,
+        /// 2026-12-18). A lock the team hacked it sets again; now and then (<paramref name="hangDue"/>) it hangs a padlock on
+        /// a door that has no lock at all; each costs one of its charges (<paramref name="locksLeft"/>, then it goes to
+        /// recharge: <see cref="WardenRecharges"/>). A vault, a key door — not its business.
         /// </summary>
-        public static DoorJob Warden(bool open, bool byRobot, bool hasLock, bool lockHacked, bool special, int locksLeft, bool hangDue = false)
+        public static DoorJob Warden(bool open, bool hasLock, bool lockHacked, bool special, int locksLeft, bool hangDue = false)
         {
-            if (special) return DoorJob.None;
-            if (open && !byRobot) return DoorJob.Shut;
-            if (!open && hasLock && lockHacked && locksLeft > 0) return DoorJob.Relock;
-            if (!open && !hasLock && hangDue) return DoorJob.HangLock;
+            if (special || open || locksLeft <= 0) return DoorJob.None;
+            if (hasLock && lockHacked) return DoorJob.Relock;
+            if (!hasLock && hangDue) return DoorJob.HangLock;
             return DoorJob.None;
         }
+
+        /// <summary>A warden that has set <paramref name="used"/> of its <paramref name="perCharge"/> locks (0: no limit) is empty: off to a charging dock.</summary>
+        public static bool WardenRecharges(int used, int perCharge) => perCharge > 0 && used >= perCharge;
 
         /// <summary>The nearest of the spots within <paramref name="radius"/> on the robot's floor, −1 if none.</summary>
         public static int Nearest(Vector3 from, IReadOnlyList<Vector3> spots, float radius)

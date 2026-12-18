@@ -105,6 +105,21 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void EveryNetworkTransformSendsUnreliableDeltas()
+        {
+            // (2026-12-17/18 co-op: reliable deltas of every robot, item and player at tick 30 queued up behind a client's
+            // lossy link until his house was tens of seconds behind and he left to rejoin; a lost delta is outdated by the next)
+            int count = 0;
+            foreach (var path in AllPrefabPaths())
+                foreach (var nt in Load(path).GetComponentsInChildren<Unity.Netcode.Components.NetworkTransform>(true))
+                {
+                    count++;
+                    Assert.IsTrue(nt.UseUnreliableDeltas, $"{path}: {nt.name}");
+                }
+            Assert.Greater(count, 0);
+        }
+
+        [Test]
         public void NoMissingScripts([ValueSource(nameof(AllPrefabPaths))] string path)
         {
             var go = Load(path);

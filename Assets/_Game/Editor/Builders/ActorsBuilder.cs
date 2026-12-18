@@ -312,7 +312,8 @@ namespace Stealth.EditorTools
                     s.HasEyes = false; s.HearingMultiplier = 0f; // blind and deaf: only the floor lidar
                     s.LidarRange = 6f; s.LidarHeight = 0.22f; s.LidarTurnSpeed = 140f; s.LidarRate = 15f;
                     t.CanUseStairs = false; // wheels
-                    t.PatrolSpeed = 1.4f; t.InvestigateSpeed = 2.2f; t.ChaseSpeed = 3.1f; t.AttackRange = 1.3f;
+                    t.PatrolSpeed = 1.4f; t.InvestigateSpeed = 2.2f; t.ChaseSpeed = 3.1f;
+                    t.CanAttack = false; // only raises the alarm (the user's rule, 2026-12-18 playtest): it never strikes
                     // (no puddles: those are the polluter's — RobotKind.Polluter)
                 });
                 var rc = go.GetComponent<RobotController>();
@@ -423,6 +424,7 @@ namespace Stealth.EditorTools
             solid.enabled = false;
             var nt = root.AddComponent<NetworkTransform>();
             nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
+            nt.UseUnreliableDeltas = true; // (a lost delta is outdated by the next: reliable ones queued up on a lossy link and the client fell tens of seconds behind)
             nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
             nt.Interpolate = true;
             mf.sharedMesh = visuals.Meshes[0];
@@ -462,6 +464,7 @@ namespace Stealth.EditorTools
             root.AddComponent<NetworkObject>();
             var nt = root.AddComponent<NetworkTransform>();
             nt.AuthorityMode = NetworkTransform.AuthorityModes.Owner;
+            nt.UseUnreliableDeltas = true; // (a lost delta is outdated by the next: reliable ones queued up on a lossy link and the client fell tens of seconds behind)
             nt.SyncRotAngleX = false;
             nt.SyncRotAngleZ = false;
             nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
@@ -597,6 +600,7 @@ namespace Stealth.EditorTools
             if (!moves) return root;
             var nt = root.AddComponent<NetworkTransform>();
             nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
+            nt.UseUnreliableDeltas = true; // (a lost delta is outdated by the next: reliable ones queued up on a lossy link and the client fell tens of seconds behind)
             nt.SyncRotAngleX = fullRotation;
             nt.SyncRotAngleZ = fullRotation;
             nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
@@ -645,7 +649,6 @@ namespace Stealth.EditorTools
             "RobotDriller" => 0.7f,  // the drill screams up first
             "RobotManiac" => 0.65f,
             "RobotListener" => 0.5f, // the boom swings back, then comes down
-            "RobotSweeper" => 0.45f, // small and low
             "RobotMimic" => 0.45f,   // an ambush: it springs
             _ => RobotTraits.WindupOf(attack),
         };

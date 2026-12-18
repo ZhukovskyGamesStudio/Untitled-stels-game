@@ -356,9 +356,12 @@ namespace Stealth.Player
                 // what is right before the eyes is never pitch black (a drawer's inside, a corner in one's own shadow): the
                 // picture's only — robots see by LightSource lights, and no other player draws this one
                 var air = VisualStyles.World;
-                bool glow = m_Player.IsOwner && air.EyeGlow > 0f && !m_Player.Downed && m_Player.Watching == null;
+                // watching a teammate while knocked out it goes with the camera to their eyes (2026-12-18: a black view up close)
+                bool watching = m_Player.Watching != null;
+                bool glow = m_Player.IsOwner && air.EyeGlow > 0f && (!m_Player.Downed || watching);
                 if (m_Player.EyeGlow.enabled != glow) m_Player.EyeGlow.enabled = glow;
                 if (glow) { m_Player.EyeGlow.intensity = air.EyeGlow; m_Player.EyeGlow.range = air.EyeGlowRange; }
+                // (it hangs on the head that carries the camera: it goes along to the teammate's eyes by itself)
             }
             if (m_Player.Flashlight == null) return;
             bool on = (m_Player.FlashlightOn || (m_Player.IsOwner && Stealth.Game.DevFlags.ForceFlashlight)) && !m_Player.Downed && !m_Player.InHatch && !m_Player.Driving;
@@ -411,6 +414,7 @@ namespace Stealth.Player
         const float FlashNear = 1.6f;          // closer than this the flashlight dims (metres)
 
         bool m_FlashSharp;
+
 
         float m_FlashBase = -1f;               // its intensity as built
 

@@ -38,15 +38,10 @@ namespace Stealth.Game
             VoiceHub.ForgetSpeechServer(); // a relay plays back only what was said in its own house
         }
 
-        /// <summary>Server: the warden at a door — shuts it if it stands open, else sets its hacked lock again. True if it set a lock.</summary>
+        /// <summary>Server: the warden at a shut door sets its hacked lock again (an open door it leaves alone). True if it set a lock.</summary>
         public bool WardenDoorServer(AutoDoor door)
         {
-            if (!m_Game.IsServerSide || door == null || door.Index < 0 || door.Vault || door.Storage || m_BrokenDoors.Contains(door.Index)) return false;
-            if (door.State.Open && !door.State.ByRobot)
-            {
-                if (door.Spot >= 0 && door.ToggleServer(door.transform.position)) m_Game.Doors.PublishDoor(door);
-                return false;
-            }
+            if (!m_Game.IsServerSide || door == null || door.Index < 0 || door.Vault || door.Storage || door.State.Open || m_BrokenDoors.Contains(door.Index)) return false;
             if (!door.HasLock || door.NeedsKey || !m_Game.OpenedKeys.Remove(OpenKeys.Door(door.Index))) return false;
             m_Game.OpenedVersion++;
             return true;

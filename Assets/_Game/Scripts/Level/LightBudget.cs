@@ -515,7 +515,10 @@ namespace Stealth.Level
             var budgetLevel = GameSettings.LightBudget;
             bool unlimited = LightSettingsRules.SwitchesApply(budgetLevel);
             float reach = LightSettingsRules.Reach(GameSettings.LightReach);
-            var ownFlash = LocalPlayer != null ? LocalPlayer.Flashlight : null;
+            // the flashlight of whoever's eyes the camera is: watching a teammate while knocked out, theirs (ours is off — theirs
+            // came after every room's lamps and went dark: the 2026-12-18 playtest's unlit house through a teammate's eyes)
+            var viewer = LocalPlayer != null && LocalPlayer.Watching != null ? LocalPlayer.Watching : LocalPlayer;
+            var ownFlash = viewer != null ? viewer.Flashlight : null;
             s_Allowed.Clear();
             for (int k = 0; k < m_Order.Count; k++)
             {

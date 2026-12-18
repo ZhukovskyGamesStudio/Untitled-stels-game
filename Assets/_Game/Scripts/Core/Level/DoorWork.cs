@@ -29,6 +29,10 @@ namespace Stealth.Level
         public float StuckNearGoal = 2.5f;
         [Tooltip("How long a stuck robot pushes through the others, seconds.")]
         public float PushTime = 1.8f;
+        [Tooltip("Stuck this many times in a row without getting anywhere (pushing did not help): a robot that is not chasing gives " +
+                 "up where it was going — a spot to check, a patrol point — and goes elsewhere, so a jam in a narrow place breaks " +
+                 "up instead of growing (2026-12-18 playtest: crowds that shut a player in). 0: never.")]
+        public int StuckGiveUp = 3;
     }
 
     /// <summary>What goes on at one door this frame (server).</summary>
@@ -195,6 +199,16 @@ namespace Stealth.Level
         float m_Time;
         bool m_Started;
 
+        /// <summary>How many times in a row it has been stuck without getting anywhere in between (or stopping to wait).</summary>
+        public int Strikes { get; private set; }
+
+        /// <summary>Counts anew (it gave up where it was going).</summary>
+        public void Clear()
+        {
+            m_Started = false;
+            Strikes = 0;
+        }
+
         /// <summary>One frame; true at the moment it has been stuck for <paramref name="after"/> seconds (then it counts anew).</summary>
         public bool Step(Vector3 at, bool wants, float dt, float after)
         {
@@ -203,11 +217,13 @@ namespace Stealth.Level
                 m_Started = true;
                 m_From = at;
                 m_Time = 0f;
+                Strikes = 0;
                 return false;
             }
             m_Time += dt;
             if (m_Time < after) return false;
             m_Time = 0f;
+            Strikes++;
             return true;
         }
     }

@@ -42,6 +42,9 @@ namespace Stealth.Player
             m_Player.ColoursUntil = coloursUntil;
         }
 
+        /// <summary>A smoke machine's cloud stands at <paramref name="feet"/> now.</summary>
+        internal bool SmokeAt(Vector3 feet) => Hazards.At(HazardKind.Smoke, feet, Session.ServerTime);
+
         /// <summary>
         /// Owner: what the ailments do to this frame's input — a muddled head turns the keys round, a dizzy one turns and
         /// leans the view by itself, a net or a stun holds the legs; holding E tears the net. Also reads the patches under

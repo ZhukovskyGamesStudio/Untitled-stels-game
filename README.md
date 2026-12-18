@@ -167,14 +167,14 @@ and the moon; where the light does not reach, it is completely dark (there is no
 | Vacuum (ceiling) | laser fan from the ceiling to the floor | stay out from under the fan: go around while it faces away, or hack it | its own room |
 | Turret | eyes, aims with a laser and shoots | get out of its aim within a second | stands still |
 | Thumper | strikes the floor, a wave runs along the floor (a ring is visible, through walls) | freeze while the wave passes | tracks — its own floor |
-| Sweeper | lidar right at the floor (red line) — blind and deaf; leaves no puddles | stand on a chair, a table, a table-tennis table; jump over the line | wheels — its own floor |
+| Sweeper | lidar right at the floor (red line) — blind and deaf; leaves no puddles; never attacks — it raises the alarm | stand on a chair, a table, a table-tennis table; jump over the line | wheels — its own floor |
 | Sorter | sees only loot of its own colour | do not carry that colour | takes stairs |
 | Worker | a little truck with an arm: eyes (deaf) — does not fight, informs; carries loot in its bed | walk up and take it from the bed (E) — it notices the loss only at the stash and raises the alarm | wheels — its own floor |
 | Polluter | a broken floor scrubber: notices no one, leaves sticky puddles | go around the puddles | wheels — its own floor |
 | Lidar | a beam at floor level | jump over | stands still |
 | Motion sensor | any movement (the faster, the sooner it notices): four heads turn to it, then scan | freeze | on the ceiling, in the middle of a room |
 | Pressure plate | weight | jump over or hack (you cannot go around: it lies right in the doorway) | a steel plate in the doorway with a glowing frame |
-| Warden (green zone) | eyes — does not fight, informs after 3 s | closes doors and locks hacked locks again (up to three per house) | wheels — its own floor |
+| Warden (green zone) | eyes — does not fight, informs after 3 s | never shuts a door: locks shut ones — hacked locks again, padlocks — three per charge, then recharges at a dock | wheels — its own floor |
 | Repairman (green) | eyes — does not fight, informs | puts the grilles of crawlspaces and vents back, climbs the wall to ceiling ones | legs — takes stairs |
 | Smoke machine (green) | nothing | every ~20 s puffs a cloud of smoke: you can see a couple of steps in it | wheels — its own floor |
 | Relay (yellow) | nothing: calls with a player's voice from the voice chat and a "help" ping, in the plate's room | do not believe the voice, hack it | stands still |
