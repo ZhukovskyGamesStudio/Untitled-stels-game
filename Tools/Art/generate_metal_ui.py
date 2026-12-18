@@ -632,6 +632,89 @@ def bag():
     write(c, rgb, "bag", alpha=a)
 
 
+# The zone lamp on the clock plate's left edge: an old filament bulb in a brass screw base, held by a bolted steel collar.
+# Two sprites of one size drawn over each other: `lamp` (the collar, the base, the smoky glass) and `lamp_glow` (the
+# filament, the light in the glass and a halo round it: white, tinted by the zone's colour; hidden, the bulb is dark).
+LAMP_W, LAMP_H = 44, 84
+LAMP_X = LAMP_W / 2
+GLASS = (12.5, 6, 31.5, 55)          # the capsule's box
+
+
+def lamp():
+    c = Canvas(LAMP_W, LAMP_H)
+    x0, y0, x1, y1 = GLASS
+    # the steel collar the base sits in, bolted at the sides
+    collar = c.cover(c.rrect(8, 64, 36, 76, 2.5))
+    c.height += collar * (0.9 + 0.25 * smooth(0, 1.6, -c.rrect(8, 64, 36, 76, 2.5)))
+    painted_steel(c, 151, collar, (58, 59, 60), wear=1.2, rust=0.4)
+    c.alpha = np.maximum(c.alpha, collar)
+    for bx in (11.5, 32.5):
+        bolt(c, bx, 70, 1.9, seed=int(bx * 7))
+    # the brass screw base: ridges round it, worn bright on their crests
+    bd = c.rrect(13.5, 54, 30.5, 66, 2)
+    base = c.cover(bd)
+    ridge = 0.5 + 0.5 * np.cos((c.y - 54) / 2.2 * 2 * math.pi + (c.x - LAMP_X) * 0.12)
+    rx = np.clip(1 - ((c.x - LAMP_X) / 8.5) ** 2, 0, 1)
+    c.height = c.height * (1 - base) + (1.4 + rx * 1.2 + ridge * 0.45) * base
+    brass = np.array([168, 134, 62], np.float32) / 255 * (0.8 + 0.35 * fbm(c, 152, 2, 3)[..., None])
+    c.color = c.color * (1 - base[..., None]) + brass * base[..., None]
+    c.shine = np.maximum(c.shine, base * 0.9)
+    c.paint(base * (1 - ridge) * 0.35, (60, 40, 14))
+    c.alpha = np.maximum(c.alpha, base)
+    rgb = shade(c, bump=2.4)
+    a = c.alpha.copy()
+    # the glass: smoky amber, clearer in the middle, darker and denser at its rim (looked through more glass there)
+    gd = c.rrect(x0, y0, x1, y1, (x1 - x0) / 2)
+    g = c.cover(gd)
+    rim = np.clip(1 + gd / 2.2, 0, 1) * g
+    ga = g * (0.42 + 0.4 * rim)
+    gcol = np.array([58, 46, 30], np.float32) / 255 * (0.85 + 0.3 * rim[..., None])
+    # the stem and the two lead wires inside
+    stem = c.cover(c.rrect(LAMP_X - 1.6, 38, LAMP_X + 1.6, 56, 0.8)) * g
+    wires = np.zeros_like(g)
+    for wx in (-3.5, 3.5):
+        wires = np.maximum(wires, np.clip(1 - np.abs(c.x - LAMP_X - wx * np.clip((c.y - 36) / 18, 0, 1)) / 0.35, 0, 1) * (c.y > 34) * (c.y < 55))
+    gcol = gcol * (1 - stem[..., None] * 0.5) + np.array([0.55, 0.5, 0.42], np.float32) * wires[..., None] * 0.7
+    ga = np.maximum(ga, np.maximum(stem * 0.6, wires * 0.85 * g))
+    # reflections: a long streak down the left of the capsule, a small one at the top right
+    streak = np.clip(1 - np.abs(c.x - (x0 + 3.6)) / 1.1, 0, 1) * smooth(y0 + 5, y0 + 12, c.y) * smooth(y1 - 4, y1 - 12, c.y) * g
+    dot = np.clip(1 - np.hypot(c.x - (x1 - 5), c.y - (y0 + 7)) / 1.6, 0, 1) * g
+    refl = np.clip(streak * 0.85 + dot * 0.7, 0, 1)
+    gcol = gcol * (1 - refl[..., None]) + refl[..., None]
+    ga = np.maximum(ga, refl * 0.9)
+    # the glass over the metal: "over" compositing (the glass's own alpha over the base and the collar)
+    out_a = ga + a * (1 - ga)
+    rgb = (gcol * ga[..., None] + rgb * (a * (1 - ga))[..., None]) / np.maximum(out_a, 1e-4)[..., None]
+    write(c, rgb, "lamp", alpha=out_a)
+
+
+def lamp_glow():
+    c = Canvas(LAMP_W, LAMP_H)
+    x0, y0, x1, y1 = GLASS
+    # the filament: six fine wires strung from a crown at the top down to the stem, looped at both ends
+    fil = np.zeros((c.H, c.W), np.float32)
+    top, bot = 13.0, 33.0
+    for i in range(6):
+        fx = LAMP_X - 6.2 + i * 2.48
+        sway = 0.5 * np.sin((c.y - top) / (bot - top) * math.pi) * (1 if i % 2 else -1)
+        on = (c.y > top) * (c.y < bot)
+        fil = np.maximum(fil, np.clip(1 - np.abs(c.x - fx - sway) / 0.42, 0, 1) * on)
+    for yy, xs in ((top, (LAMP_X - 6.2, LAMP_X + 6.2)), (bot, (LAMP_X - 6.2, LAMP_X + 6.2))):
+        fil = np.maximum(fil, np.clip(1 - np.abs(c.y - yy) / 0.42, 0, 1) * (c.x > xs[0] - 0.3) * (c.x < xs[1] + 0.3))
+    fil = np.maximum(fil, np.clip(1 - np.abs(c.x - LAMP_X) / 0.32, 0, 1) * (c.y > bot) * (c.y < 38))
+    gd = c.rrect(x0, y0, x1, y1, (x1 - x0) / 2)
+    g = c.cover(gd)
+    inner = blur(fil, 1.6) * 4.0 + blur(fil, 4.0) * 3.0
+    fill = g * (0.35 + 0.65 * smooth(28, 6, np.hypot((c.x - LAMP_X) * 1.6, c.y - 23)))
+    halo = blur(g, 6.0) * 0.55
+    a = np.clip(fil + inner * 0.9 + fill * 0.28 + halo * 0.8, 0, 1)
+    c.alpha = a
+    # the colour: white, the filament itself a touch brighter than its light (the tint does the rest)
+    core = np.clip(fil + inner * 0.3, 0, 1)
+    rgb = np.ones((c.H, c.W, 3), np.float32) * (0.78 + 0.22 * core)[..., None]
+    write(c, rgb, "lamp_glow")
+
+
 def main():
     plate("plate", 11, (46, 47, 48), (62, 60, 56), 0.55)
     plate("plate_light", 13, (64, 65, 66), (84, 82, 76), 0.4)
@@ -650,6 +733,8 @@ def main():
     plus()
     screw()
     bag()
+    lamp()
+    lamp_glow()
 
 
 if __name__ == "__main__":

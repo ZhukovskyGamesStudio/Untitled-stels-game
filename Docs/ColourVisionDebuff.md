@@ -11,7 +11,7 @@ between the dizziness and the hearing ones), palette candy and toy-shop (my pick
 
 The other four after-effects attack one sense each: the keys (muddle), balance (dizziness), speech (backwards) and hearing
 (haunted ears). This one attacks **sight's reading of danger**. A stealth player reads the house by colour: robot status
-lights (blue sees, yellow hears, red alarm), lit and dark rooms, the green or red zone tabs. The debuff scrambles that
+lights (blue sees, yellow hears, red alarm), lit and dark rooms, the green or red zone lamp. The debuff scrambles that
 reading for 30–45 s. It is never fully blind: the player can still sneak, just not trust what they see.
 
 ## How it looks, by kind of thing

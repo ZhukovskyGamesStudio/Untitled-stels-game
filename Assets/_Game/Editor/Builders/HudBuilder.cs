@@ -132,8 +132,11 @@ namespace Stealth.EditorTools
             hud.ClockNext = MetalBuilder.Etched(R(panel, "Next", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-16, -8), new Vector2(66, 30)), "3:00", 20, TextAnchor.MiddleRight, Face.Mono, UiPalette.Amber);
             MetalBuilder.Caption(R(panel, "Caption", TopLeft, TopLeft, new Vector2(16, -40), new Vector2(180, 20)), L("hud.awareness_caption"), 15);
             hud.ClockTime = MetalBuilder.Etched(R(panel, "Percent", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-16, -40), new Vector2(80, 20)), "0%", 15, TextAnchor.MiddleRight, Face.Mono, UiPalette.Etch);
-            // the danger zone the player stands in: a coloured tab on the plate's left edge
-            hud.ZoneTab = Img(R(panel, "Zone", TopLeft, TopLeft, new Vector2(-4, -10), new Vector2(6, 80)), UiPalette.MarkGreen);
+            // the danger zone the player stands in: an old filament bulb bolted on the plate's left edge, lit in the zone's
+            // colour (HudClock tints and shows its light; outside the house the bulb is dark)
+            var lamp = R(panel, "ZoneLamp", Left, Center, new Vector2(2, 12), new Vector2(37, 71)); // (its collar above the meter)
+            Img(lamp, Color.white, MetalBuilder.MetalSprite("lamp", 0));
+            hud.ZoneTab = Img(R(lamp, "Light", UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(37, 71)), UiPalette.MarkGreen, MetalBuilder.MetalSprite("lamp_glow", 0));
             // the meter: red-rimmed segments, so the empty ones read too (the reference's hostility row)
             hud.AwarenessCells = MetalBuilder.Segments(panel, "Meter", BottomLeft, BottomLeft, new Vector2(14, 13), new Vector2(w - 28, 26), 12, UiPalette.Alert.A(0.8f));
             var meter = (RectTransform)hud.AwarenessCells[0].transform.parent;

@@ -120,7 +120,7 @@ namespace Stealth.UI
         [SerializeField] internal Image ClockPanel;
         [Tooltip("How long the team has been in this house.")]
         [SerializeField] internal Text HouseTime;
-        [Tooltip("A small tab on the clock's card in the colour of the danger zone the player stands in (green, yellow, red).")]
+        [Tooltip("The light of the filament bulb on the clock's card, tinted the colour of the danger zone the player stands in (green, yellow, red); hidden outside the house, the bulb dark.")]
         [SerializeField] internal Image ZoneTab;
         [SerializeField] internal Text ClockTime, ClockNext;
         [Tooltip("The frame rate and the frame's time (Settings: show FPS), top middle")]
