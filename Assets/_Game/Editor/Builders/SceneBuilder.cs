@@ -309,6 +309,20 @@ namespace Stealth.EditorTools
             PlayerSettings.resizableWindow = true;
         }
 
+        /// <summary>
+        /// PLAYERDIR=Builds/DevPerf: a measurement build goes to this folder instead of the variant's own, which stays as it
+        /// is with its stamps (2026-12-18: Builds/Dev was the build the team played, and a timing needed the same code
+        /// before and after a change side by side). Null: the variant's own folder.
+        /// </summary>
+        internal static string PlayerDir
+        {
+            get
+            {
+                var dir = System.Environment.GetEnvironmentVariable("PLAYERDIR");
+                return string.IsNullOrWhiteSpace(dir) ? null : dir.Trim().TrimEnd('/', '\\');
+            }
+        }
+
         internal static bool BuildPlayerWithSettings(BuildVariant variant, bool scriptsOnly)
         {
             SetAppIcon();
@@ -324,7 +338,7 @@ namespace Stealth.EditorTools
                 if (scriptsOnly) Debug.Log("[Content] no finished content for a scripts-only build: a full player build instead");
                 scriptsOnly = false;
             }
-            string exe = BuildVariants.Exe(variant);
+            string exe = PlayerDir is { } dir ? dir + "/USG.exe" : BuildVariants.Exe(variant);
             ContentIntoPlayer.Variant = variant;
             var watch = System.Diagnostics.Stopwatch.StartNew();
             UnityEditor.Build.Reporting.BuildReport report;

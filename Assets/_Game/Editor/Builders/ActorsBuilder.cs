@@ -383,6 +383,11 @@ namespace Stealth.EditorTools
                 body.StatusLight.transform.localPosition = new Vector3(0f, b.min.y - 0.05f, 0f);
                 body.StatusLight.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                 body.Point.localPosition = new Vector3(0f, b.min.y, 0f); // (the HUD's marks point at its heads, not into the ceiling)
+                // all but the eyes, which glow on their own: one skinned mesh over the same pivots (forty neck segments and four heads
+                // in up to three materials each were some 136 draws in every pass)
+                var bones = rig.Heads.Concat(rig.Necks.SelectMany(n => n.Segments)).ToList();
+                RigidSkinBuilder.Merge(root, "Skin", root.GetComponentsInChildren<MeshRenderer>(true).Where(r => !body.Lens.Contains(r)).ToList(), bones,
+                    Root + "/Art/Models/Sensors/SensorMotionSkin.asset", 0.15f);
             })).GetComponent<DeviceBody>();
             var motion = DeviceDefinitionAsset<MotionSensorProfile>("SensorMotion", motionBody, RobotKind.MotionSensor,
                 p => p.ForgetRate = 1f, // forgets twice as fast as the base

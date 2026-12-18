@@ -80,6 +80,7 @@ namespace Stealth.Level
         readonly HashSet<Light> m_Known = new();
         readonly List<(float distance, int index)> m_Order = new();
         float m_NextScan, m_NextSort;
+        bool m_BelowDark;
 
         /// <summary>
         /// Shadow atlas cost of a light (pure): a point light renders six maps; room-sized lights use medium maps (512²),
@@ -482,6 +483,16 @@ namespace Stealth.Level
 
         void Update()
         {
+            StepHouse();
+            // the house's ceiling lamps, after the budget and all it steps have read them — the order the engine kept when
+            // each lamp had an Update of its own (RoomLight.StepAll)
+            UnityEngine.Profiling.Profiler.BeginSample("LB.Lamps");
+            RoomLight.StepAll(Time.time);
+            UnityEngine.Profiling.Profiler.EndSample();
+        }
+
+        void StepHouse()
+        {
             UnityEngine.Profiling.Profiler.BeginSample("LB.Screens");
             LiveScreens.Tick(Time.time); // (the house's screens of static: this runs wherever a house stands)
             UnityEngine.Profiling.Profiler.EndSample();
@@ -502,6 +513,10 @@ namespace Stealth.Level
             UnityEngine.Profiling.Profiler.EndSample();
             VisualStyles.TickEye(eye, Time.deltaTime); // (the eye gets used to a dark room: every frame, it is a fade)
             BodyShades.Tick(eye, Time.deltaTime); // (what a body hides of the light the room carries: every frame, it moves)
+            // (the underground came into view or went out of it: its lamps at once, not up to 0.2 s after it)
+            bool belowDark = RoomCulling.BelowDark;
+            if (belowDark != m_BelowDark) m_NextSort = 0f;
+            m_BelowDark = belowDark;
             if (Time.time < m_NextSort) return;
             m_NextSort = Time.time + 0.2f;
             ContactShadows.Tick(eye); // (the lamps the picture's contact shadows walk towards)
@@ -590,6 +605,9 @@ namespace Stealth.Level
                 bool allowed = place == Place.Own || e.Light == ownFlash
                     || (e.Light.transform.position - eye).sqrMagnitude <= reach * reach;
                 if (allowed && unlimited && GameSettings.SeenRoomsOnly && known && e.Sharpable && place == Place.Unseen) allowed = false;
+                // (a shaft's light or the sewer's, with nothing of the underground in the picture: two of them took shadows from
+                // the rooms' lamps all over the house, 2026-12-17)
+                if (known && belowDark && e.Light != ownFlash && e.Light.transform.position.y < LevelLayout.Underground) allowed = false;
                 s_Allowed.Add(allowed);
                 s_Rooms.Add(e.Room);
                 s_Lead.Add(CanLead(e.SeenFrom < 0f ? -1f : now - e.SeenFrom, e.WasOn));

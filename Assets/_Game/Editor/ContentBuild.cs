@@ -59,7 +59,8 @@ namespace Stealth.EditorTools
             if (File.Exists(done)) File.Delete(done);
             Dx11Only();
             // (the development player's own content: its next cycle is a full build — its content changed)
-            if (variant == BuildVariant.Development && File.Exists(DevCycle.StampPath)) File.Delete(DevCycle.StampPath);
+            // (not for a measurement build into its own folder: the development player keeps the content it was built with)
+            if (variant == BuildVariant.Development && SceneBuilder.PlayerDir == null && File.Exists(DevCycle.StampPath)) File.Delete(DevCycle.StampPath);
             EnsureCatalogues();
             var roots = AssetDatabase.FindAssets("t:ScriptableObject", new[] { GameContent.CatalogueFolder })
                 .Select(AssetDatabase.GUIDToAssetPath).Where(p => p.EndsWith(".asset")).OrderBy(p => p).ToArray();

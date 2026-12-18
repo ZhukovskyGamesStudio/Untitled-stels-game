@@ -40,6 +40,17 @@ namespace Stealth.Level
 
         /// <summary>Whether the merge took this renderer's place (it neither draws nor casts itself).</summary>
         public static bool IsMerged(Renderer r) => s_HiddenSet.Contains(r);
+
+        /// <summary>
+        /// A batch draws and casts for this renderer from now on. Whoever changes what is merged stirs
+        /// <see cref="ShadowRests"/> after (<see cref="ShadowRests.StirAll"/>): a merged part rests there until then.
+        /// </summary>
+        internal static void TakePlaceOf(Renderer r)
+        {
+            r.forceRenderingOff = true;
+            s_Hidden.Add(r);
+            s_HiddenSet.Add(r);
+        }
         public static int Renderers => s_Batches.Count;
 
         /// <summary>Names of the house's pieces (children of the level root, <see cref="LevelBuilder"/>) that never change once built.</summary>
@@ -105,10 +116,15 @@ namespace Stealth.Level
                 if (go != null)
                 {
                     if (go.layer == ShadowCache.Layer && go.TryGetComponent<MeshRenderer>(out var shadow)) ShadowCache.Remove(shadow);
-                    Object.Destroy(go);
+                    if (Application.isPlaying) Object.Destroy(go);
+                    else Object.DestroyImmediate(go); // (a test's: as ActiveLevel does)
                 }
             foreach (var m in s_Meshes)
-                if (m != null) Object.Destroy(m);
+                if (m != null)
+                {
+                    if (Application.isPlaying) Object.Destroy(m);
+                    else Object.DestroyImmediate(m);
+                }
             s_Hidden.Clear();
             s_HiddenSet.Clear();
             ShadowRests.StirAll();
@@ -208,9 +224,7 @@ namespace Stealth.Level
             foreach (var r in merged)
             {
                 if (r == null) continue;
-                r.forceRenderingOff = true;
-                s_Hidden.Add(r);
-                s_HiddenSet.Add(r);
+                TakePlaceOf(r);
             }
             Version++;
             Complete = true;

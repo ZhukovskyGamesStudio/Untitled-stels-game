@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Stealth.Enemies;
+using Stealth.Vehicles;
 using UnityEngine;
 
 namespace Stealth.Level
@@ -21,13 +22,51 @@ namespace Stealth.Level
     /// basement and the sewer only from down there or at a shaft's mouth; from underground the house shows only up the
     /// shaft the eye stands at.</item>
     /// </list>
-    /// From the street everything of the house is drawn. Everything that moves (robots, loot, players) is always drawn, and
-    /// a thing marked through walls (<see cref="MarkedThings"/>) is drawn wherever it is.
+    /// From the street everything of the house is drawn. Everything that moves (robots, loot, players) is always drawn — but
+    /// the car while the underground it stands in is not —, and a thing marked through walls (<see cref="MarkedThings"/>) is drawn wherever it is.
     /// </summary>
     public static class RoomCulling
     {
         // the scene's one-of-a-kind objects it uses (null when there is none)
         static SewerLocation TheSewer => SewerLocation.Active;
+        static Car TheCar => Car.Active;
+
+        /// <summary>The car down in the sewer: drawn while the sewer is (what it carries goes by its own rules).</summary>
+        static void ApplyCar()
+        {
+            var car = TheCar;
+            bool hide = car != null && !BelowShown && car.transform.position.y < LevelLayout.Underground;
+            if (!hide || car != s_Car) ShowCar();
+            s_Car = car;
+            if (!hide) return;
+            if (s_CarHidden.Count == 0) GatherCarParts(car);
+            // (a mark on a seat puts the whole car on its layer: then it shows through walls, as everything marked)
+            foreach (var r in s_CarHidden)
+            {
+                if (r == null) continue;
+                bool off = !Marked(r);
+                if (r.forceRenderingOff != off) r.forceRenderingOff = off;
+            }
+        }
+
+        static void GatherCarParts(Car car)
+        {
+            foreach (var r in car.GetComponentsInChildren<Renderer>())
+            {
+                if (!(r is MeshRenderer || r is SkinnedMeshRenderer) || !r.enabled || r.forceRenderingOff) continue;
+                if (r.GetComponentInParent<CargoPiece>() != null || r.GetComponentInParent<Stealth.Items.WorldItem>() != null) continue; // (these put their own on and off)
+                s_CarHidden.Add(r);
+            }
+        }
+
+        /// <summary>A mark was set: what it shows through walls comes at the next tick, not a quarter second on.</summary>
+        public static void Remark() => s_NextApply = 0f;
+
+        static void ShowCar()
+        {
+            foreach (var r in s_CarHidden) if (r != null) r.forceRenderingOff = false;
+            s_CarHidden.Clear();
+        }
 
         /// <summary>Off: everything is drawn (the profiling scenario compares).</summary>
         public static bool Enabled = true;
@@ -99,6 +138,11 @@ namespace Stealth.Level
         static readonly List<Area> s_Areas = new();
         static readonly List<Door> s_Doors = new();
         static readonly List<Renderer> s_City = new(), s_Below = new();
+        /// <summary>The car's renderers the culling has hidden (empty: it is drawn).</summary>
+        static readonly List<Renderer> s_CarHidden = new();
+        static Car s_Car;
+        /// <summary>The holes knocked in the house's floors that the sight knows (<see cref="LevelShell.FloorHoles"/>).</summary>
+        static int s_Holes;
         static List<Rect> s_Shafts;
         static int[] s_ShaftRooms;
         static SewerLocation s_Sewer;
@@ -136,6 +180,21 @@ namespace Stealth.Level
         /// <summary>The city / the underground are drawn now.</summary>
         public static bool CityShown { get; private set; } = true;
         public static bool BelowShown { get; private set; } = true;
+
+        /// <summary>
+        /// Nothing of the underground shows in the picture, neither it nor the light that comes up a shaft: it is not drawn and
+        /// no shaft's room is. Its lamps need no light then (<see cref="LightBudget"/>).
+        /// </summary>
+        public static bool BelowDark
+        {
+            get
+            {
+                if (BelowShown || s_Rooms == null || s_ShaftRooms == null || !s_InHouse || s_All) return false;
+                foreach (int id in s_ShaftRooms)
+                    if (id < 0 ? s_SawOut : Shows(id)) return false;
+                return true;
+            }
+        }
 
         /// <summary>
         /// Once a frame, with the camera's place. A fault here must not take its caller down (the lamps' budget): it is
@@ -184,6 +243,7 @@ namespace Stealth.Level
             if (s_Rooms == null) return;
             var sewer = TheSewer;
             if (sewer != s_Sewer || (sewer != null && sewer.Built != s_SewerBuilt)) RegisterBelow(root, sewer);
+            if (s_Task == null && TellHoles()) s_Asked = false; // (a hole knocked in a floor: looked at anew)
             bool under = eye.y < LevelLayout.Underground;
             if (s_Task != null && s_Task.IsCompleted)
             {
@@ -319,6 +379,7 @@ namespace Stealth.Level
             var view = ViewZones.Of(eye, s_InHouse, s_SawOut, s_Shafts);
             Show(s_City, CityShown = !Enabled || s_Paused || view.City);
             Show(s_Below, BelowShown = !Enabled || s_Paused || view.Below);
+            ApplyCar();
             Hidden = hidden;
             AreasHidden = areasHidden;
         }
@@ -335,6 +396,15 @@ namespace Stealth.Level
                 if (r != null && r.forceRenderingOff == show) r.forceRenderingOff = !show;
         }
 
+        /// <summary>The holes knocked in the floors since the last call, told to the sight; whether there were any.</summary>
+        static bool TellHoles()
+        {
+            var made = ActiveLevel.Shell?.FloorHoles;
+            if (made == null || made.Count <= s_Holes) return false;
+            for (; s_Holes < made.Count; s_Holes++) s_Sight.Cut(made[s_Holes].floor, made[s_Holes].hole);
+            return true;
+        }
+
         /// <summary>The house's rooms and what each holds, as it stands merged now.</summary>
         static void Register(GameObject root, LevelLayout layout)
         {
@@ -342,6 +412,8 @@ namespace Stealth.Level
             s_Version = PropBatches.Version;
             var plan = layout.Plan;
             s_Sight = new RoomSight(layout);
+            s_Holes = 0;
+            TellHoles();
             s_Rooms = new Room[plan.Rooms.Count];
             for (int i = 0; i < s_Rooms.Length; i++) s_Rooms[i] = new Room();
             s_Shared.Clear();
@@ -492,6 +564,7 @@ namespace Stealth.Level
         {
             Show(s_Below, true);
             Show(s_City, true);
+            ShowCar();
             s_Below.Clear();
             s_City.Clear();
             s_Sewer = null;
@@ -534,6 +607,9 @@ namespace Stealth.Level
             s_Areas.Clear();
             s_Doors.Clear();
             s_City.Clear();
+            s_CarHidden.Clear();
+            s_Car = default;
+            s_Holes = default;
             s_Shafts = default;
             s_ShaftRooms = default;
             s_Sewer = default;

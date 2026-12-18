@@ -16,6 +16,21 @@ namespace Stealth.Game
     {
         readonly List<(string name, ProfilerRecorder rec)> m_Markers = new();
         readonly Dictionary<string, double> m_Total = new();
+        // the main thread's own list (mainThread): every timed marker there is, each with its category; those that have
+        // not fired yet are read a slice a frame (thousands of them never fire on the main thread)
+        readonly bool m_MainOnly;
+        readonly ProfilerRecorderOptions m_How;
+        readonly HashSet<string> m_Known = new();
+        readonly Dictionary<string, string> m_Category = new();
+        readonly List<(string name, ProfilerRecorder rec)> m_Quiet = new();
+        readonly List<ProfilerRecorderHandle> m_Handles = new();
+        int m_Available, m_Timed, m_QuietAt;
+        /// <summary>The player loop's phases (Update.ScriptRunBehaviourUpdate, PostLateUpdate.FinishFrameRendering…): the frame split whole.</summary>
+        const string LoopCategory = "PlayerLoop";
+        /// <summary>The usual list takes this many markers, in the engine's order.</summary>
+        const int UsualMarkers = 3000;
+        /// <summary>Quiet markers are read once in this many frames.</summary>
+        const int QuietEvery = 16;
         readonly FrameTiming[] m_Timing = new FrameTiming[1];
         double m_Cpu, m_Wait, m_Render, m_Gpu, m_Alloc;
         float m_Worst;
@@ -35,14 +50,23 @@ namespace Stealth.Game
         /// <summary>
         /// Without <paramref name="markers"/> only the threads and the GPU are timed: reading a few thousand markers every
         /// frame is work on the very main thread that is measured (2026-12-16: a frame the GPU held looked held by the CPU).
+        /// With <paramref name="mainThread"/> a marker counts only what the main thread spent in it (2026-12-17: summed over
+        /// every thread, the list says nothing of a frame the main thread holds — its render jobs alone fill the top), and
+        /// every timed marker of every category is taken, the scripts' and the player loop's phases first (2026-12-18: the
+        /// usual list stops at <see cref="UsualMarkers"/> in the engine's order and leaves the player loop's category out —
+        /// no script marker was in it, and 5–6 ms of a 12.8 ms main thread had no name).
         /// </summary>
-        public PerfProfile(bool markers = true)
+        public PerfProfile(bool markers = true, bool mainThread = false)
         {
+            var how = ProfilerRecorderOptions.Default | (mainThread ? ProfilerRecorderOptions.CollectOnlyOnCurrentThread : 0);
+            m_MainOnly = markers && mainThread;
+            m_How = how;
             m_GcAlloc = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
             m_GfxMemory = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "Gfx Used Memory");
             m_TextureMemory = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "Texture Memory");
             if (!markers) return;
             foreach (var name in CounterNames) m_Counters.Add((name, ProfilerRecorder.StartNew(ProfilerCategory.Render, name)));
+            if (mainThread) { TakeNew(); return; }
             var handles = new List<ProfilerRecorderHandle>();
             ProfilerRecorderHandle.GetAvailable(handles);
             foreach (var h in handles)
@@ -54,10 +78,76 @@ namespace Stealth.Game
                     d.Category != ProfilerCategory.Ai && d.Category != ProfilerCategory.Animation && d.Category != ProfilerCategory.Gui &&
                     d.Category != ProfilerCategory.Lighting && d.Category != ProfilerCategory.Loading && d.Category != ProfilerCategory.Internal) continue;
                 if (d.UnitType != ProfilerMarkerDataUnit.TimeNanoseconds) continue;
-                m_Markers.Add((d.Name, ProfilerRecorder.StartNew(d.Category, d.Name, 1)));
-                if (m_Markers.Count >= 3000) break;
+                m_Markers.Add((d.Name, ProfilerRecorder.StartNew(d.Category, d.Name, 1, how)));
+                if (m_Markers.Count >= UsualMarkers) break;
             }
         }
+
+        /// <summary>
+        /// The main thread's list: recorders for the timed markers not taken yet — a marker exists from its first use on, so
+        /// the caller asks again now and then (<see cref="Sample"/> does, every few seconds). Returns how many were new.
+        /// </summary>
+        int TakeNew()
+        {
+            var handles = m_Handles;
+            handles.Clear();
+            ProfilerRecorderHandle.GetAvailable(handles);
+            if (handles.Count == m_Available) return 0; // (no marker made since: nothing to read through again)
+            m_Available = handles.Count;
+            m_Timed = 0;
+            int taken = 0;
+            // (scripts and the loop's phases first: were a limit ever to cut the list, not them)
+            for (int pass = 0; pass < 2; pass++)
+                foreach (var h in handles)
+                {
+                    var d = ProfilerRecorderHandle.GetDescription(h);
+                    if (d.UnitType != ProfilerMarkerDataUnit.TimeNanoseconds) continue;
+                    string category = d.Category.Name;
+                    bool first = d.Category == ProfilerCategory.Scripts || category == LoopCategory;
+                    if (first != (pass == 0)) continue;
+                    m_Timed++;
+                    if (!m_Known.Add(category + "/" + d.Name)) continue;
+                    m_Category.TryAdd(d.Name, category); // (a name two categories share: the scripts' or the loop's, taken first)
+                    m_Quiet.Add((d.Name, ProfilerRecorder.StartNew(d.Category, d.Name, 1, m_How)));
+                    taken++;
+                }
+            return taken;
+        }
+
+        /// <summary>The main thread's list: its markers that have fired are read every frame, a slice of the others; one that fires joins the first.</summary>
+        void ReadQuiet(bool all)
+        {
+            if (m_AllFrames % 300 == 299) TakeNew();
+            // (the first frames whole: what runs every frame is found at once; and a long frame whole — what made it long
+            // fires once, a shader compiled at its first draw, a texture loaded)
+            int n = all || m_AllFrames < 8 ? m_Quiet.Count : (m_Quiet.Count + QuietEvery - 1) / QuietEvery;
+            for (int k = 0; k < n && m_Quiet.Count > 0; k++)
+            {
+                if (m_QuietAt >= m_Quiet.Count) m_QuietAt = 0;
+                var (name, rec) = m_Quiet[m_QuietAt];
+                if (rec.Valid && rec.LastValue > 0)
+                {
+                    m_Markers.Add((name, rec));
+                    m_Quiet[m_QuietAt] = m_Quiet[m_Quiet.Count - 1];
+                    m_Quiet.RemoveAt(m_Quiet.Count - 1);
+                }
+                else m_QuietAt++;
+            }
+        }
+
+        /// <summary>The main thread's list: how many markers it reads, of how many there are, and by category.</summary>
+        public string Recorded()
+        {
+            if (!m_MainOnly) return $"{m_Markers.Count} markers read";
+            var by = m_Markers.GroupBy(m => m_Category.TryGetValue(m.name, out var c) ? c : "?").OrderByDescending(g => g.Count())
+                .Select(g => $"{g.Key} {g.Count()}");
+            return $"{m_Markers.Count} markers fired on the main thread, {m_Quiet.Count} never did, of {m_Timed} timed ({m_Available} in all); fired by category: {string.Join(", ", by)}";
+        }
+
+        /// <summary>The main thread's list: the player loop's phases, ms per frame, biggest first — together they are the frame.</summary>
+        public IEnumerable<string> Phases() => m_Total.Where(kv => m_Category.TryGetValue(kv.Key, out var c) && c == LoopCategory)
+            .OrderByDescending(kv => kv.Value).Where(kv => kv.Value / Math.Max(1, m_AllFrames) >= 0.005)
+            .Select(kv => $"{kv.Value / Math.Max(1, m_AllFrames):0.00} ms  {kv.Key}");
 
         public void Begin()
         {
@@ -92,6 +182,7 @@ namespace Stealth.Game
             m_AllFrames++;
             bool spike = m_Frames > 1 && dt > SpikeMs;
             if (spike) s_Frame.Clear();
+            if (m_MainOnly) ReadQuiet(spike);
             foreach (var (name, rec) in m_Markers)
             {
                 if (!rec.Valid) continue;
@@ -138,7 +229,7 @@ namespace Stealth.Game
 
         /// <summary>The markers that took the most, ms per frame over every sampled frame.</summary>
         public IEnumerable<string> Top(int n) => m_Total.OrderByDescending(kv => kv.Value).Take(n)
-            .Select(kv => $"{kv.Value / Math.Max(1, m_AllFrames):0.00} ms  {kv.Key}");
+            .Select(kv => $"{kv.Value / Math.Max(1, m_AllFrames):0.00} ms  {kv.Key}" + (m_MainOnly && m_Category.TryGetValue(kv.Key, out var c) ? $"  [{c}]" : ""));
 
         /// <summary>Forget the markers' totals (<see cref="Top"/> then covers only what is sampled from here on).</summary>
         public void ClearTop()
@@ -150,6 +241,8 @@ namespace Stealth.Game
         public void Dispose()
         {
             foreach (var (_, rec) in m_Markers) rec.Dispose();
+            foreach (var (_, rec) in m_Quiet) rec.Dispose();
+            m_Quiet.Clear();
             foreach (var (_, rec) in m_Counters) rec.Dispose();
             m_GcAlloc.Dispose();
             m_GfxMemory.Dispose();

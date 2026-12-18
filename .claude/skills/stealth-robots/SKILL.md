@@ -75,6 +75,8 @@ A player who drops out and comes back is placed by `Scripts/Game/Manager/GameRec
 
 ## The ceiling motion sensor (2026-12-14)
 
+Its hub, necks and heads are one skinned mesh (`RigidSkinBuilder.Merge` in the builder, `SensorMotionSkin.asset`, one bone per neck segment and head; the eyes stay apart): as 136 renderers two sensors were 44 % of a garage frame's draws. After a change of `sensor_motion.fbx` rebuild with `REBUILD=SensorMotionBody`.
+
 Replaces the corner PIR. `MotionSensor` hangs from the ceiling in the middle of a room (`MotionSensorSpot.In`: the room's
 middle, else the nearest spot on rings 0.4 m apart that is in the room with 0.35 m + gap to the walls, off every ceiling lamp
 panel (`LevelGeometry.LightSpots`, `VentPlan.LampHalf`), duct grate and stair hole; the point is the ceiling attach point,

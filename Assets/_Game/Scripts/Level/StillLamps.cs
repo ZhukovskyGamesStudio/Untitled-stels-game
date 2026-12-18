@@ -61,7 +61,7 @@ namespace Stealth.Level
             if (light.transform.Find(AnchorName) != null) return true;
             GameObject from = null;
             foreach (var lamp in RoomLight.All)
-                if (lamp != null && lamp.ShadowAnchor != null) { from = lamp.ShadowAnchor; break; }
+                if ((from = CasterOf(lamp)) != null) break;
             if (from == null) return false;
             var speck = Object.Instantiate(from, light.transform, false);
             speck.name = AnchorName;
@@ -74,6 +74,19 @@ namespace Stealth.Level
             if (!speck.TryGetComponent<MeshRenderer>(out var r)) { Object.Destroy(speck); return false; }
             r.localBounds = new Bounds(Vector3.zero, Vector3.one * (2f * Reach / Size));
             return true;
+        }
+
+        /// <summary>
+        /// The caster a ceiling lamp hangs with, by its name: the big lamp's prefab has it too but does not name it in a field
+        /// as the ceiling grid's fixtures do — a house without a ceiling grid (a workshop, a flat) had none to copy, and all
+        /// its standing lamps drew the house themselves.
+        /// </summary>
+        internal static GameObject CasterOf(RoomLight lamp)
+        {
+            if (lamp == null) return null;
+            if (lamp.ShadowAnchor != null) return lamp.ShadowAnchor;
+            var own = lamp.transform.Find(AnchorName);
+            return own != null ? own.gameObject : null;
         }
 
         const float Size = 0.001f, Reach = 0.5f;

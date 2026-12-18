@@ -73,8 +73,10 @@ namespace Stealth.Level
             public static readonly FieldInfo EmptyFlag = Pass.GetField("m_CreateEmptyShadowmap", F);
             public static readonly FieldInfo Mode = Pass.GetField("m_ShadowPassMode", F);
 
+            static readonly object EmptyMode = Mode?.FieldType.IsEnum == true && System.Enum.IsDefined(Mode.FieldType, "Empty") ? System.Enum.Parse(Mode.FieldType, "Empty") : null;
+
             public static readonly bool Ok = (OnRenderer != null || GroupPass != null) && Slices != null && SliceToLight != null
-                && SliceToFace != null && LightToVisible != null && (EmptyFlag?.FieldType == typeof(bool) || Mode?.FieldType.IsEnum == true);
+                && SliceToFace != null && LightToVisible != null && (EmptyFlag?.FieldType == typeof(bool) || EmptyMode != null);
 
             public static object PassOf(UniversalRenderer renderer, UniversalShadowData shadowData)
             {
@@ -83,7 +85,7 @@ namespace Stealth.Level
                 return group != null ? GroupPass.GetValue(group) : null;
             }
 
-            public static bool Empty(object pass) => EmptyFlag != null ? (bool)EmptyFlag.GetValue(pass) : Mode.GetValue(pass).ToString() == "Empty";
+            public static bool Empty(object pass) => EmptyFlag != null ? (bool)EmptyFlag.GetValue(pass) : EmptyMode.Equals(Mode.GetValue(pass));
         }
 
         sealed class CachePass : ScriptableRenderPass

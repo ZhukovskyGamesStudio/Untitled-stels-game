@@ -120,6 +120,41 @@ namespace Stealth.Tests
             finally { Object.DestroyImmediate(go); }
         }
 
+        /// <summary>
+        /// The ceiling lamps are stepped from one place (<see cref="RoomLight.StepAll"/>, by <see cref="LightBudget"/>), not
+        /// each by the engine: a lamp of the list shows what changed about it at the next step, one out of the list (a
+        /// disabled one) is left as it is, and the lamp has no Update of its own for the engine to call besides.
+        /// </summary>
+        [Test]
+        public void TheLampsAreSteppedFromOnePlace()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Level/Troffer.prefab");
+            Assert.NotNull(prefab, "the panel's prefab (build the assets)");
+            var go = Object.Instantiate(prefab);
+            var lamp = go.GetComponent<RoomLight>();
+            try
+            {
+                Color white = new(1f, 0.94f, 0.85f), red = new(1f, 0.2f, 0.1f);
+                lamp.Panel(false, 7.5f, 0.3f, 0.5f, false, CeilingGrid.AreaOf(CeilingFixture.Panel));
+                lamp.Init(white, 0.9f, false, 0f, -1, false, white, 0.9f);
+                Assert.AreEqual(white, lamp.Lamp.color);
+                lamp.Recolor(red, red);
+                RoomLight.All.Remove(lamp);
+                RoomLight.StepAll(1f);
+                Assert.AreEqual(white, lamp.Lamp.color, "out of the list: nobody steps it");
+                RoomLight.All.Add(lamp);
+                RoomLight.StepAll(1f);
+                Assert.AreEqual(red, lamp.Lamp.color, "in the list: the step shows its new colour");
+                const System.Reflection.BindingFlags Any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+                Assert.IsNull(typeof(RoomLight).GetMethod("Update", Any), "an Update of its own would step every lamp twice, by the engine");
+            }
+            finally
+            {
+                RoomLight.All.Remove(lamp);
+                Object.DestroyImmediate(go);
+            }
+        }
+
         [Test]
         public void ALampThatGivesLightIsBrighterThanWhatItLights()
         {

@@ -306,22 +306,41 @@ namespace Stealth.Level
         (bool, float, float, float) m_SteadyKey;
         float m_SteadyUntil;
 
-        void Update()
+        /// <summary>
+        /// Every lamp's frame, from one place (the end of <see cref="LightBudget"/>'s Update: wherever a house stands, and
+        /// every fixture is a house's — the budget's root is there before its lamps, so the engine called it first and them
+        /// after, as here). The engine called each lamp's own Update — 682 in a hospital, nearly all steady with nothing to
+        /// do (2026-12-18: 0.35 ms a frame in them and about as much in the calling). What all lamps ask alike — the time,
+        /// the alarm, the style's look — is asked once. A lamp that throws costs itself only, as before.
+        /// </summary>
+        internal static void StepAll(float now)
+        {
+            bool alarm = InRun && View.AlarmActive;
+            var look = (LightSource.VisualScale * LightMath.PoolGain(LightSource.LampPool), LightSource.CeilingGlow, LightSource.LampPool); // (what a lamp's face and cookie follow)
+            for (int i = All.Count - 1; i >= 0; i--)
+            {
+                var lamp = All[i];
+                try { lamp.Step(now, alarm, look); }
+                catch (System.Exception e) { Debug.LogException(e, lamp); }
+            }
+        }
+
+        void Step(float now, bool alarmNow, (float scale, float glow, float pool) look)
         {
             if (m_Light == null) return;
-            float k = Flicker ? LightMath.Flicker(Time.time + Seed) : 1f;
-            bool alarm = InRun && View.AlarmActive && View.AlarmOnFloor(Floor); // (red only on the alarm's floor)
+            float k = Flicker ? LightMath.Flicker(now + Seed) : 1f;
+            bool alarm = alarmNow && View.AlarmOnFloor(Floor); // (red only on the alarm's floor)
             bool switched = m_Room >= 0 && World.IsOpened(OpenKeys.Lights(m_Room));
             // A steady lamp (no flicker, no alarm) whose switch and style look are as last frame has nothing to change
             // (2026-12-02: ~300 lamps rewrote their light every frame). Once in a while it applies anyway, in case the style
             // dressed its panels in another material since.
             if (!Flicker && !alarm)
             {
-                var key = (switched, LightSource.VisualScale * LightMath.PoolGain(LightSource.LampPool), LightSource.CeilingGlow, LightSource.LampPool); // (what its face and cookie follow)
-                if (m_Steady && key == m_SteadyKey && Time.time < m_SteadyUntil) return;
+                var key = (switched, look.scale, look.glow, look.pool);
+                if (m_Steady && key == m_SteadyKey && now < m_SteadyUntil) return;
                 m_Steady = true;
                 m_SteadyKey = key;
-                m_SteadyUntil = Time.time + SteadyRecheck * (1f + Mathf.Repeat(Seed, 1f)); // (spread: not all on one frame)
+                m_SteadyUntil = now + SteadyRecheck * (1f + Mathf.Repeat(Seed, 1f)); // (spread: not all on one frame)
             }
             else m_Steady = false;
             var own = switched || m_Forced ? m_LitColor : m_BaseColor;
@@ -329,7 +348,7 @@ namespace Stealth.Level
             var color = alarm ? Color.Lerp(own, AlarmColor, 0.8f) : own;
             float baseIntensity = alarm ? Mathf.Max(ownIntensity, LightMath.AlarmIntensity * m_AlarmShare) : ownIntensity; // alarm lights even dark rooms
             Output = color.linear * (baseIntensity * (alarm ? 0.7f : 1f) * m_FillScale);
-            Apply(color, baseIntensity * k * (alarm ? 0.7f + 0.3f * Mathf.Sin(Time.time * 6f) : 1f));
+            Apply(color, baseIntensity * k * (alarm ? 0.7f + 0.3f * Mathf.Sin(now * 6f) : 1f));
         }
 
         void Apply(Color color, float intensity)
