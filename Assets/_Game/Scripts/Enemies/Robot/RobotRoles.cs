@@ -130,11 +130,12 @@ namespace Stealth.Enemies
         }
 
         /// <summary>
-        /// Server: where it recharges its attacks — the nearest charging dock of the house it may charge at (the core's robots
-        /// only in a core charging room: <see cref="ChargingRooms.MayCharge"/>; one on its own floor before one on another),
-        /// else where it was put into the house; on the navmesh.
+        /// Server: where it recharges (its attacks, its battery, a warden's locks) — the nearest charging dock of the house it
+        /// may charge at (the core's robots only in a core charging room: <see cref="ChargingRooms.MayCharge"/>; one on its own
+        /// floor before one on another; a free one before one another robot rests at or is off to — they would crowd one
+        /// dock), else where it was put into the house; on the navmesh.
         /// </summary>
-        Vector3 ChargeSpotServer()
+        internal Vector3 ChargeSpotServer()
         {
             var layout = ActiveLevel.Layout;
             var at = m_Robot.transform.position;
@@ -145,10 +146,26 @@ namespace Stealth.Enemies
                 {
                     if (!ChargingRooms.MayCharge(RobotRoster.ZoneOf(m_Robot.Kind), layout.ZoneOf(layout.RoomOfDock(dock)))) continue;
                     if (ChargePower.RateAt(layout, dock.position, World.IsOpened) <= 0f) continue; // (a room switched off or burnt out)
-                    float score = Vector3.Distance(dock.position, at) + (Perception.SameFloor(dock.position, at) ? 0f : 25f);
+                    float score = Vector3.Distance(dock.position, at) + (Perception.SameFloor(dock.position, at) ? 0f : 25f) + (DockTaken(dock.position) ? 40f : 0f);
                     if (score < bestScore) { bestScore = score; best = dock.position; }
                 }
             return NavMesh.SamplePosition(best, out var hit, 2f, m_Robot.Agent.areaMask) ? hit.position : best;
+        }
+
+        /// <summary>Server: another robot rests at this dock or is off to charge at it.</summary>
+        bool DockTaken(Vector3 dock)
+        {
+            const float Near = 1f; // (a robot rests 0.7 m in front of its dock: ChargingRooms.DockStandOff)
+            foreach (var r in RobotController.Robots)
+            {
+                if (r == null || r == m_Robot || r.Brain == null) continue;
+                bool there = r.Brain.Docked && Near3(r.Brain.DockSpot, dock, Near)
+                             || r.Brain.Recharging && Near3(r.Brain.ChargeSpot, dock, Near);
+                if (there) return true;
+            }
+            return false;
+
+            static bool Near3(Vector3 a, Vector3 b, float near) => FlatMath.Distance(a, b) < near && Perception.SameFloor(a, b);
         }
 
         /// <summary>Server: the role's part of a frame; true while it drives the body (an errand to a door or a grille).</summary>
@@ -157,6 +174,8 @@ namespace Stealth.Enemies
             var role = m_Robot.Traits.Role;
             if (role == RobotRole.None) return false;
             if (m_RoleErrand.HasValue) return RunRoleErrand(now, dt);
+            if (role == RobotRole.Warden && UpdateWardenChargeServer(now)) return false; // (the brain walks it to the dock)
+            if (m_Robot.Brain.Recharging) return false; // (off to charge: no errands on the way)
             bool rolling = role == RobotRole.Mopper && m_Robot.Agent.velocity.sqrMagnitude > 0.3f;
             switch (RoleRules.Act(role, m_Robot.State, m_Robot.Resting, rolling, now, m_RoleAt, m_Robot.Traits.RolePeriod))
             {
@@ -233,12 +252,12 @@ namespace Stealth.Enemies
             if (!InRun) return false;
             s_Spots.Clear();
             s_Doors.Clear();
-            int left = m_Robot.Traits.RoleLimit <= 0 ? int.MaxValue : m_Robot.Traits.RoleLimit - m_RoleUses;
+            int left = m_Robot.Traits.RoleLimit <= 0 ? int.MaxValue : m_Robot.Traits.RoleLimit - m_LocksUsed;
             bool hang = RoleRules.Due(Time.time, m_HungAt, m_Robot.Traits.HangLockPeriod);
             foreach (var d in AutoDoor.All)
             {
                 if (d == null || d.Index < 0) continue;
-                var job = RoleRules.Warden(d.State.Open, d.State.ByRobot, d.HasLock, d.HasLock && !d.Locked, d.Vault || d.Storage || d.NeedsKey, left, hang && d.Spot >= 0);
+                var job = RoleRules.Warden(d.State.Open, d.HasLock, d.HasLock && !d.Locked, d.Vault || d.Storage || d.NeedsKey, left, hang && d.Spot >= 0);
                 if (job == DoorJob.None) continue;
                 s_Doors.Add(d);
                 s_Spots.Add(d.transform.position);
@@ -251,19 +270,49 @@ namespace Stealth.Enemies
             float sign = Vector3.Dot(side, door.transform.forward) >= 0f ? 1f : -1f;
             StartRoleErrand(door.transform.position + door.transform.forward * sign * 1.1f, () =>
             {
-                if (door == null) return;
-                if (!door.HasLock && !door.State.Open)
+                if (door == null || door.State.Open) return; // (opened meanwhile: an open door is not its business)
+                if (!door.HasLock)
                 {
-                    if (Roles.HangLockServer(door)) m_HungAt = Time.time;
+                    if (!Roles.HangLockServer(door)) return;
+                    m_HungAt = Time.time;
+                    m_LocksUsed++;
                     return;
                 }
-                if (Roles.WardenDoorServer(door)) m_RoleUses++;
+                if (Roles.WardenDoorServer(door)) m_LocksUsed++;
             });
             return true;
         }
 
         /// <summary>When the warden last hung a padlock (<see cref="RobotTraits.HangLockPeriod"/> counts from the start, too).</summary>
         float m_HungAt;
+
+        /// <summary>The warden's locks set or hung on this charge (<see cref="RobotTraits.RoleLimit"/> per charge).</summary>
+        int m_LocksUsed;
+
+        bool m_LocksCharging; // it went to recharge its locks
+
+        bool m_WasRecharging; // (its brain was off to charge last frame)
+
+        /// <summary>
+        /// Server, the warden: its locks spent, it goes to a charging dock (seeing on the way: it can still report someone);
+        /// charged, it has them all again. True while it is off to charge.
+        /// </summary>
+        bool UpdateWardenChargeServer(float now)
+        {
+            bool recharging = m_Robot.Brain.Recharging;
+            if (m_WasRecharging && !recharging)
+            {
+                // back from any charge (its locks' or a flat battery's): it has them all again
+                m_LocksCharging = false;
+                m_LocksUsed = 0;
+            }
+            m_WasRecharging = recharging;
+            if (m_LocksCharging) return true;
+            if (!RoleRules.WardenRecharges(m_LocksUsed, m_Robot.Traits.RoleLimit) || m_Robot.Brain.Recharging || m_Robot.State != RobotState.Patrol) return false;
+            m_LocksCharging = true;
+            m_Robot.Brain.GoCharge(ChargeSpotServer(), now, sees: true);
+            return true;
+        }
 
         /// <summary>Server, the repairman: the nearest grille taken off its crawl way — walk over and screw it back on.</summary>
         bool SeekGrille()

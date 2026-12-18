@@ -183,7 +183,9 @@ namespace Stealth.Net
         /// </summary>
         void BreakStream(HSteamNetConnection conn, ulong clientId, EResult result, int bytes, string why = null)
         {
-            Debug.LogError(why ?? $"[SteamTransport] a reliable message of {bytes} bytes to {clientId} was refused ({result}): the connection is closed so that the peer joins again");
+            // (no connection: the peer has just closed it — a player who left — and its status callback has not run yet)
+            if (result == EResult.k_EResultNoConnection && why == null) Debug.Log($"[SteamTransport] {clientId} has already closed the connection: {bytes} bytes not sent");
+            else Debug.LogError(why ?? $"[SteamTransport] a reliable message of {bytes} bytes to {clientId} was refused ({result}): the connection is closed so that the peer joins again");
             SteamNetworkingSockets.CloseConnection(conn, StreamBrokenReason, "stream broken", false);
             if (m_IsServer)
             {

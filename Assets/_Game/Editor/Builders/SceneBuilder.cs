@@ -104,6 +104,7 @@ namespace Stealth.EditorTools
             root.AddComponent<NetworkObject>();
             var nt = root.AddComponent<NetworkTransform>();
             nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
+            nt.UseUnreliableDeltas = true; // (a lost delta is outdated by the next: reliable ones queued up on a lossy link and the client fell tens of seconds behind)
             nt.SyncRotAngleX = false;
             nt.SyncRotAngleZ = false;
             nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;

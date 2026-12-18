@@ -265,6 +265,18 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ABatteryRunsDownOffADockAndFillsOnOne()
+        {
+            Assert.AreEqual(0.5f, BatteryRules.Step(1f, onDock: false, dt: 60f, life: 120f, fillTime: 10f), 1e-4f, "a minute of a two-minute battery");
+            Assert.AreEqual(0f, BatteryRules.Step(0.1f, false, 60f, 120f, 10f), "never below empty");
+            Assert.AreEqual(1f, BatteryRules.Step(1f, false, 60f, 0f, 10f), "life 0: it never runs down");
+            Assert.AreEqual(0.5f, BatteryRules.Step(0f, onDock: true, dt: 5f, life: 120f, fillTime: 10f), 1e-4f, "fills on a dock");
+            Assert.AreEqual(0.25f, BatteryRules.Step(0f, true, 5f, 120f, 10f, rate: 0.5f), 1e-4f, "at the power dial's rate");
+            Assert.AreEqual(0.2f, BatteryRules.Step(0.2f, true, 5f, 120f, 10f, rate: 0f), "a dead dock fills nothing");
+            Assert.AreEqual(1f, BatteryRules.Step(0.9f, true, 5f, 120f, 10f), "never above full");
+        }
+
+        [Test]
         public void TheBarIsGreenThenAmberThenRedAndTravelsInCoarseSteps()
         {
             Assert.AreEqual(BatteryRules.Full, BatteryRules.Colour(0.9f));

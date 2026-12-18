@@ -84,7 +84,7 @@ namespace Stealth.UI
                 }
             }
 
-            Ui.Show(m_Hud.DownedTint, down);
+            Ui.Show(m_Hud.DownedTint, down && me.Watching == null); // (through a teammate's eyes: their clear view)
             // Lying with health left needs no words (the hint names the key to get up); out cold — whose eyes these are.
             string downed = !down || gm.Phase != RunPhase.Playing || me.Hp > 0 ? null
                 : me.Watching != null ? me.Watching.Nick : Loc.T(DownedRules.Key(me.Captive, PlayerController.All.Count <= 1));

@@ -173,7 +173,12 @@ namespace Stealth.Enemies
             bool wants = !WaitingAtDoorway && !m_Robot.Agent.isStopped && m_Robot.Agent.desiredVelocity.sqrMagnitude > 0.04f && !m_Robot.Arrived;
             if (m_Stuck.Step(m_Robot.Feet, wants, dt, settings.StuckTime))
             {
-                if (m_Robot.State != RobotState.Chase && m_Robot.Agent.remainingDistance < settings.StuckNearGoal)
+                if (settings.StuckGiveUp > 0 && m_Stuck.Strikes >= settings.StuckGiveUp && m_Robot.GiveUpGoalServer(now))
+                {
+                    m_Stuck.Clear(); // (it goes elsewhere: a jam in a narrow place breaks up instead of growing)
+                    m_PushUntil = -1f;
+                }
+                else if (m_Robot.State != RobotState.Chase && m_Robot.Agent.remainingDistance < settings.StuckNearGoal)
                 {
                     m_GaveUp = true;
                     m_GaveUpGoal = m_Robot.Agent.destination;

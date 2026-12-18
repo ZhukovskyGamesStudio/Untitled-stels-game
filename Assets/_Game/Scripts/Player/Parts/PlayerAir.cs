@@ -64,9 +64,11 @@ namespace Stealth.Player
             // Visual only — the gas still hurts where it did (UpdateGas).
             var air = VisualStyles.World;
             VisualStyles.Underground = Toward(VisualStyles.Underground, 0f, 1.2f);
-            // in a smoke machine's cloud the air is thick and grey: a few steps of sight
-            RenderSettings.fogDensity = Toward(RenderSettings.fogDensity, m_Player.InSmoke ? Mathf.Max(air.IndoorFogDensity, m_Player.Ailments.AilmentTuning.SmokeDensity) : air.IndoorFogDensity, m_Player.InSmoke ? 1.2f : 3f);
-            RenderSettings.fogColor = Blend(RenderSettings.fogColor, m_Player.InSmoke ? SmokeColor : air.IndoorFog, 2f);
+            // in a smoke machine's cloud the air is thick and grey: a few steps of sight — the cloud the eyes are in (watching a
+            // teammate, theirs: one's own body lying in smoke fogged their whole view)
+            bool smoke = m_Player.Watching != null ? m_Player.Ailments.SmokeAt(m_Player.Watching.transform.position) : m_Player.InSmoke;
+            RenderSettings.fogDensity = Toward(RenderSettings.fogDensity, smoke ? Mathf.Max(air.IndoorFogDensity, m_Player.Ailments.AilmentTuning.SmokeDensity) : air.IndoorFogDensity, smoke ? 1.2f : 3f);
+            RenderSettings.fogColor = Blend(RenderSettings.fogColor, smoke ? SmokeColor : air.IndoorFog, 2f);
             m_Player.Camera.backgroundColor = Color.black; // the gas pass adds the sky where nothing was drawn
             GasView.Show(layout, air, layout.IsInside(m_Player.Camera.transform.position));
         }

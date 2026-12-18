@@ -152,6 +152,8 @@ namespace Stealth.Enemies
             };
             Errands.LootRng = new System.Random(rng.Next());
             Roles.BeginRoleServer();
+            // every mobile servant's battery runs down off a dock (2026-12-18 playtest); not a renegade's, not the listener's (no rounds)
+            m_Brain.SetBattery(Faction == Faction.Servant && Traits.HeardOnly <= 0f ? Tuning.Level.Security.Charging.BatteryLife : 0f);
             Gait.BeginTripodServer();
             NoiseSystem.OnNoise.Listen(OnNoise);
             NoiseSystem.OnSiren.Listen(OnSiren);
@@ -303,6 +305,32 @@ namespace Stealth.Enemies
 
         /// <summary>Server: rests on a charging dock here until an alarm (<see cref="RobotBrain.SetDock"/>).</summary>
         public void DockServer(Vector3 dock, Vector3 facing) => m_Brain?.SetDock(dock, facing, Time.time);
+
+        /// <summary>
+        /// Server: stuck again and again on its way (<see cref="DoorSettings.StuckGiveUp"/>): it gives up where it was going and
+        /// goes elsewhere (<see cref="RobotBrain.GiveUpGoal"/>) — a role's errand or a loot errand ends. Not while it drags a body
+        /// (that has its own give-up: <see cref="RobotTraits.HaulGiveUp"/>). True if it gave up.
+        /// </summary>
+        internal bool GiveUpGoalServer(float now)
+        {
+            if (m_Brain == null || Hauling) return false;
+            if (!m_Brain.GiveUpGoal(now)) return false;
+            Roles.EndRoleErrand();
+            Errands.EndLootErrand();
+            return true;
+        }
+
+        /// <summary>
+        /// Server: its battery is flat — it drops whatever it was at (a chase, a role's errand, a loot errand) and goes to
+        /// charge: a docked robot to its own dock, any other to the nearest free one (<see cref="RobotRoles.ChargeSpotServer"/>).
+        /// </summary>
+        void GoChargeServer(float now)
+        {
+            Telegraph.CancelAttackServer();
+            Roles.EndRoleErrand();
+            Errands.EndLootErrand();
+            m_Brain.GoCharge(m_Brain.Docked ? m_Brain.DockSpot : Roles.ChargeSpotServer(), now, sees: false);
+        }
         /// <summary>Server: an alarm somewhere in the house (a docked robot wakes and hunts).</summary>
         public void AlarmServer(Vector3 position)
         {
@@ -364,6 +392,8 @@ namespace Stealth.Enemies
                 return;
             }
             float now = Time.time, dt = Time.deltaTime;
+            m_Brain.TickBattery(dt);
+            if (m_Brain.Flat && !Hauling) GoChargeServer(now);
             Doorways.ReadPath();
             if (GameManager.SensorsAllowed)
             {
@@ -372,7 +402,7 @@ namespace Stealth.Enemies
             }
             if (Carrier.UpdateHaulServer(now, dt)) { }
             else if (Roles.UpdateRoleServer(now, dt)) { }
-            else if (!Traits.MovesLoot || !Errands.UpdateLootErrandServer(now, dt)) m_Brain.Tick(now, dt);
+            else if (!Traits.MovesLoot || m_Brain.Recharging || !Errands.UpdateLootErrandServer(now, dt)) m_Brain.Tick(now, dt);
             Doorways.UpdateDoorways(now, dt);
             Telegraph.UpdateAttackServer(now, dt);
             if (Gait.Walk != null) Gait.UpdateTripodServer(dt);

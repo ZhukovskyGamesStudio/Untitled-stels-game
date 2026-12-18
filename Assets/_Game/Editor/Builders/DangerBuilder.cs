@@ -316,7 +316,7 @@ namespace Stealth.EditorTools
                 t.CanAttack = false; t.WarningTime = 3f; t.AlarmRadius = 35f; // staff: takes fright, then reports
                 t.CanUseStairs = false;
                 t.PatrolSpeed = 1.5f; t.InvestigateSpeed = 1.8f; t.ChaseSpeed = 1.8f;
-                t.Role = RobotRole.Warden; t.RolePeriod = 12f; t.RoleRadius = 14f; t.RoleLimit = 3; // three locks set again per house
+                t.Role = RobotRole.Warden; t.RolePeriod = 12f; t.RoleRadius = 14f; t.RoleLimit = 3; // three locks (set again or hung) per charge, then off to a charging dock
             }));
             robot(RobotKind.Repairman, ActorsBuilder.RobotPrefabs + "/RobotRepairman.prefab", () => ActorsBuilder.MobileRobot("RobotRepairman", ModelOr("robot_repairman", "robot_thumper"), "WorkerBody", 0.4f, new Vector3(0.15f, 0.58f, 0.22f), ripple, (s, t, anim) =>
             {

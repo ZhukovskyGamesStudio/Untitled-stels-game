@@ -14,7 +14,7 @@ namespace Stealth.Items
 
         [Header("Flashlight")]
         [Tooltip("Seconds a full flashlight shines before it is empty (a battery fills it again).")]
-        public float FlashlightSeconds = 180f;
+        public float FlashlightSeconds = 360f; // (twice the first 180 s: the 2026-12-18 playtest)
 
         [Header("Lure speaker")]
         [Tooltip("Seconds it plays when dropped (unless a robot switches it off first).")]
