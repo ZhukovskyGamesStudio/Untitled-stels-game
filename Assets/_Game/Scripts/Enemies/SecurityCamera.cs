@@ -127,6 +127,16 @@ namespace Stealth.Enemies
             Spot.intensity = Alert == 2 && !IsHacked ? 6f : IsHacked ? 0f : 3f;
         }
 
+        /// <summary>Its view: the cone from the lens, blue like the camera (the user 2026-12-17).</summary>
+        public override bool Field(out FieldView field)
+        {
+            field = default;
+            if (IsHacked || Pivot == null || Profile == null) return false;
+            var eye = Point != null ? Point.position : Pivot.position + Pivot.forward * 0.5f;
+            field = FieldView.Cone(eye, Pivot.forward, Profile.ViewAngle, Profile.ViewDistance, SecurityPalette.Calm);
+            return true;
+        }
+
         protected override void TickServer()
         {
             if (m_SteeredBy != null && Time.time - m_SteerAt > 1.5f) m_SteeredBy = null; // the player left the terminal

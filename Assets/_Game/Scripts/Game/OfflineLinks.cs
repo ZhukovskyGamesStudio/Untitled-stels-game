@@ -63,8 +63,6 @@ namespace Stealth.Game
         public void RequestSellWorld(WorldItem item) => m_I.Stash.SellWorldServer(item);
         public void RequestStashAll() => m_I.Stash.StashAllServer();
         public void RequestTakeCargo(ulong cargo, byte x, byte y, byte rot) => m_I.CarBed.TakeCargoServer(Vehicles.CargoItem.Unpack(cargo), x, y, rot);
-        public void RequestCargo(int index, byte x, byte y, byte rot) => m_I.CarBed.CargoServer(index, x, y, rot);
-        public void RequestCargoMove(ulong cargo, byte x, byte y, byte rot) => m_I.CarBed.CargoMoveServer(Vehicles.CargoItem.Unpack(cargo), x, y, rot);
         public void RequestTakeRobotCargo(ulong robot, byte x, byte y, byte rot) => m_I.CarBed.TakeRobotCargoServer(robot, x, y, rot);
         public void RequestRecharge(int battery, int flashlight) => m_I.RechargeServer(battery, flashlight);
         public void RequestRechargeWorld(WorldItem battery, int flashlight) => m_I.RechargeWorldServer(battery, flashlight);
@@ -72,9 +70,9 @@ namespace Stealth.Game
         public void RequestBench(int index, byte x, byte y, byte rot) => m_I.Bench.BenchServer(index, x, y, rot);
         public void RequestUnbench(InventoryEntry from, byte x, byte y, byte rot) => m_I.Bench.UnbenchServer(from, x, y, rot);
         public void RequestBenchMove(InventoryEntry from, byte x, byte y, byte rot) => m_I.Bench.BenchMoveServer(from, x, y, rot);
-        public void RequestShelf(byte shelf, int index, byte x, byte y, byte rot) => m_I.Bench.ShelfServer(shelf, index, x, y, rot);
-        public void RequestUnshelf(byte shelf, InventoryEntry from, byte x, byte y, byte rot) => m_I.Bench.UnshelfServer(shelf, from, x, y, rot);
-        public void RequestShelfMove(byte shelf, InventoryEntry from, byte x, byte y, byte rot) => m_I.Bench.ShelfMoveServer(shelf, from, x, y, rot);
+        public void RequestCrate(byte crate, int index, byte x, byte y, byte rot) => m_I.Bench.CrateServer(crate, index, x, y, rot);
+        public void RequestUncrate(byte crate, InventoryEntry from, byte x, byte y, byte rot) => m_I.Bench.UncrateServer(crate, from, x, y, rot);
+        public void RequestCrateMove(byte crate, InventoryEntry from, byte x, byte y, byte rot) => m_I.Bench.CrateMoveServer(crate, from, x, y, rot);
         public void RequestCombine() => m_I.Bench.CombineServer();
         public void RequestCarUpgrade(byte upgrade) => m_I.Upgrades.CarUpgradeServer(upgrade);
     }

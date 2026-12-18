@@ -14,7 +14,8 @@ namespace Stealth.Audio
         static readonly (string part, StepSurface surface)[] Words =
         {
             // (the first match counts: the telling words before the general ones)
-            ("Water", StepSurface.Wet), ("SewerConcrete", StepSurface.Wet), ("SewerStone", StepSurface.Wet), ("SewerBrick", StepSurface.Wet), ("SewerWood", StepSurface.Wood),
+            // the sewer's walkways are dry concrete, stone and brick: only its water squelches (the play of 2026-12-17)
+            ("Water", StepSurface.Wet), ("SewerConcrete", StepSurface.Concrete), ("SewerStone", StepSurface.Concrete), ("SewerBrick", StepSurface.Concrete), ("SewerWood", StepSurface.Wood),
             ("Carpet", StepSurface.Carpet), ("Felt", StepSurface.Carpet), ("Fabric", StepSurface.Carpet), ("Cloth", StepSurface.Carpet), ("BeanBag", StepSurface.Carpet),
             ("Grat", StepSurface.Metal), ("FloorPlate", StepSurface.Metal), ("Vault_Floor", StepSurface.Metal), ("Booth_Floor", StepSurface.Metal),
             ("Rubber", StepSurface.Soft), ("Lino", StepSurface.Soft), ("Vinyl", StepSurface.Soft), ("Clinic_Floor", StepSurface.Soft), ("Theatre_Floor", StepSurface.Soft), ("Shop_Floor", StepSurface.Soft),

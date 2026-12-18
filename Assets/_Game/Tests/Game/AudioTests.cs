@@ -123,12 +123,16 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheSewersSquelchIsHalfAStep()
+        public void TheSewersWalkwaysAreDryAndItsGratingsQuieter()
         {
             var mix = new AudioMix();
             Assert.AreEqual(0.5f, AudioRules.SurfaceVolume(StepSurface.Wet, mix), 1e-4f);
             Assert.AreEqual(1f, AudioRules.SurfaceVolume(StepSurface.Concrete, mix));
-            Assert.AreEqual(StepSurface.Wet, StepSurfaces.OfMaterial("SewerConcrete"), "the sewer floor is the wet one");
+            Assert.Less(AudioRules.SurfaceVolume(StepSurface.Metal, mix), 0.75f, "a boot on a grating rings out: quieter");
+            // the play of 2026-12-17: the concrete walkways squelched like water there is none of
+            foreach (var dry in new[] { "SewerConcrete", "SewerStone", "SewerBrick", "SewerWalk" })
+                Assert.AreEqual(StepSurface.Concrete, StepSurfaces.OfMaterial(dry), dry);
+            Assert.AreEqual(StepSurface.Wet, StepSurfaces.OfMaterial("SewerWater"), "only the water squelches");
         }
 
         [Test]
@@ -163,6 +167,24 @@ namespace Stealth.Tests
             foreach (GameSound sound in System.Enum.GetValues(typeof(GameSound))) Assert.IsNotNull(bank.Of(sound), sound.ToString());
             Assert.AreEqual(3, bank.GasCough.Length);
             foreach (var takes in new[] { bank.WorkHack, bank.WorkPick, bank.WorkScrew, bank.WorkUnit }) Assert.GreaterOrEqual(takes.Length, 3);
+        }
+
+        [Test]
+        public void EveryDeviceNoticesWithASoundOfItsOwn()
+        {
+            // the play of 2026-12-17: every device noticed with the same robot blip, louder than it needed to be
+            var bank = AssetDatabase.LoadAssetAtPath<SoundBank>("Assets/_Game/Data/SoundBank.asset");
+            var devices = new[] { RobotKind.Camera, RobotKind.MotionSensor, RobotKind.Lidar, RobotKind.PressurePlate,
+                                  RobotKind.Turret, RobotKind.Vacuum, RobotKind.Spider, RobotKind.Relay };
+            var cues = devices.Select(bank.Notice).ToArray();
+            for (int i = 0; i < devices.Length; i++) Assert.IsNotNull(cues[i], devices[i].ToString());
+            Assert.AreEqual(devices.Length, cues.Distinct().Count(), "one cue per device");
+            Assert.IsFalse(cues.Contains(bank.Suspicious), "not the robots' «?»");
+            Assert.AreNotEqual(bank.CameraBeep, bank.MotionBeep, "the motion sensor does not beep like a camera");
+            // levels of the clips (dBFS, loudest fifth of 50 ms windows): the notice cues -14 (to_level), the «!» -4.4
+            Assert.Less(AudioRules.NoticeVolume * Mathf.Pow(10f, -14f / 20f), AudioRules.StingerVolume * Mathf.Pow(10f, -4.4f / 20f),
+                "a «noticing» is quieter than an alarm's «!»");
+            Assert.Less(AudioRules.LostVolume, AudioRules.StingerVolume, "«lost» is news, under the rest");
         }
 
         [Test]
@@ -226,7 +248,7 @@ namespace Stealth.Tests
             Assert.AreEqual(StepSurface.Soft, StepSurfaces.OfMaterial("Clinic_Floor"));
             Assert.AreEqual(StepSurface.Metal, StepSurfaces.OfMaterial("Dr_FloorPlate"));
             Assert.AreEqual(StepSurface.Metal, StepSurfaces.OfMaterial("SewerGrate"));
-            Assert.AreEqual(StepSurface.Wet, StepSurfaces.OfMaterial("SewerConcrete"));
+            Assert.AreEqual(StepSurface.Concrete, StepSurfaces.OfMaterial("SewerConcrete"));
             Assert.AreEqual(StepSurface.Concrete, StepSurfaces.OfMaterial("Real_ConcreteClean"));
             Assert.AreEqual(StepSurface.Concrete, StepSurfaces.OfMaterial(null));
             Assert.AreEqual(StepSurface.Metal, StepSurfaces.OfStairs(StairStyle.Steel));

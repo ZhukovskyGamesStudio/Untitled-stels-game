@@ -341,6 +341,8 @@ namespace Stealth.Tests
             Assert.Greater(toilet.Reverb, office.Reverb);
             Assert.Greater(lobby.Decay, toilet.Decay, "a big hall has the longest tail");
             Assert.Greater(sewer.EchoDelay, 0f, "the tunnels echo");
+            Assert.LessOrEqual(sewer.EchoWet, 0.07f, "a little: a quarter of what it was (the play of 2026-12-17)");
+            Assert.LessOrEqual(sewer.Reverb, -1200f, "its tail −12 dB from what it was");
             Assert.AreEqual(0f, office.EchoDelay);
             Assert.IsTrue(VoiceAcoustics.ReverbOf(VoiceSpace.Outdoors, 100f, 3f, 1f).IsDry);
             Assert.IsTrue(VoiceAcoustics.ReverbOf(VoiceSpace.Tiled, 10f, 3f, 0f).IsDry, "reverb off in the config");

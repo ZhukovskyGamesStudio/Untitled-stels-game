@@ -87,6 +87,37 @@ namespace Stealth.Enemies
             return t;
         }
 
+        /// <summary>
+        /// The share of a sound that passes what stands on its way, by where along the line each blocker was met
+        /// (<paramref name="at"/>, metres) and what that one lets through (<paramref name="through"/>); the first
+        /// <paramref name="n"/> of each are used, and sorted in place. Blockers met within <see cref="LayerDepth"/> of the first
+        /// of a layer are one layer — a wall of a block, its plaster faces and its skirting is one wall, not four (the play of
+        /// 2026-12-17: a teammate one wall away was a murmur, every wall counted for two or three) — and the layer lets
+        /// through what its densest blocker does.
+        /// </summary>
+        public static float Layers(float[] at, float[] through, int n, float depth = LayerDepth)
+        {
+            for (int i = 1; i < n; i++) // (a handful: insertion sort by the distance)
+            {
+                float a = at[i], b = through[i];
+                int j = i - 1;
+                for (; j >= 0 && at[j] > a; j--) { at[j + 1] = at[j]; through[j + 1] = through[j]; }
+                at[j + 1] = a;
+                through[j + 1] = b;
+            }
+            float t = 1f;
+            for (int i = 0; i < n;)
+            {
+                float start = at[i], least = through[i++];
+                for (; i < n && at[i] - start <= depth; i++) least = Mathf.Min(least, through[i]);
+                t *= least;
+            }
+            return t;
+        }
+
+        /// <summary>Blockers this close one behind another are one layer for sound (a wall is 0.3 m thick), metres.</summary>
+        public const float LayerDepth = 0.45f;
+
         /// <summary>Suspicion a single noise adds (quieter than <see cref="HearingSettings.MinLoudness"/> — none).</summary>
         public static float NoiseSuspicion(float loudness, HearingSettings h = null)
         {

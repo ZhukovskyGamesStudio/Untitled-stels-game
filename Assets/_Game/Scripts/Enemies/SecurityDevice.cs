@@ -118,7 +118,7 @@ namespace Stealth.Enemies
             float distance = Vector3.Distance(from, ear);
             if (distance >= hearing) return;
             var settings = Tuning.Perception.Hearing;
-            float loudness = SensorMath.Loudness(distance, hearing, Perception.SoundTransmission(from, ear, settings));
+            float loudness = SensorMath.Loudness(distance, hearing, Perception.SoundTransmission(from, ear, settings) * SoundMufflers.Through(from, ear));
             if (loudness < settings.MinLoudness) return;
             Suspect = player;
             if (Meter.Notice(loudness * Device.NoiseSuspicion, 1f, Time.time)) OnDetected(player);

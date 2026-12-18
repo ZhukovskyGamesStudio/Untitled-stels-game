@@ -24,6 +24,8 @@ namespace Stealth.Enemies
         readonly Vector3[] m_Feet = new Vector3[3];   // where each leg stands (world)
         readonly Vector3[] m_Want = new Vector3[3];
         readonly int[] m_Order = { 0, 1, 2 };
+        readonly float[] m_Travel = new float[3];     // how far each foot has gone since it last stood still (it lands when it stops)
+        readonly float[] m_Still = new float[3];      // how long each foot has stood
         readonly float[] m_HingeYaw = new float[3];   // each hinge's place round the head, degrees (from the prefab)
         bool m_Placed;
         Vector3 m_Heading = Vector3.forward;
@@ -31,6 +33,10 @@ namespace Stealth.Enemies
 
         /// <summary>How fast a leg's foot goes to where it should stand, metres a second (a client's planted foot arrives a moment before its body does).</summary>
         const float FootSpeed = 6f;
+        /// <summary>A foot that went this far and stopped has been set down (heard), metres; one that moves less than <see cref="StillStep"/> in a frame stands.</summary>
+        const float StepFrom = 0.08f, StillStep = 0.0015f;
+        /// <summary>A foot still this long has stopped (a replicated body's frames without news do not end its step), seconds.</summary>
+        const float StillFor = 0.05f;
         /// <summary>Switched off, the feet slide out to this share of a leg's length.</summary>
         const float SlumpSpread = 0.86f;
         /// <summary>Listening, the holder sweeps this far to each side, degrees; the boom hangs this far when switched off.</summary>
@@ -103,8 +109,18 @@ namespace Stealth.Enemies
             float reach = 0f;
             for (int i = 0; i < 3; i++)
             {
+                var was = m_Feet[i];
                 m_Feet[i] = Vector3.MoveTowards(m_Feet[i], m_Want[m_Order[i]], FootSpeed * dt);
                 reach = Mathf.Max(reach, new Vector2(m_Feet[i].x - centre.x, m_Feet[i].z - centre.z).magnitude);
+                // a leg that went somewhere and stopped there was set down: heard (not one sliding out from under a
+                // switched-off body)
+                float moved = (m_Feet[i] - was).magnitude;
+                if (moved > StillStep) { m_Travel[i] += moved; m_Still[i] = 0f; }
+                else if ((m_Still[i] += dt) >= StillFor)
+                {
+                    if (m_Travel[i] >= StepFrom && !off) Detector.FootDown.Raise(Robot, m_Feet[i]);
+                    m_Travel[i] = 0f;
+                }
             }
 
             // the head over the centre, as high as the widest leg lets it

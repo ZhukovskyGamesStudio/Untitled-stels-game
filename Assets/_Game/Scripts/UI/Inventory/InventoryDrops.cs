@@ -11,7 +11,7 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// Where a dragged thing lands when the button is let go — the backpack, the hand, the belt, the stash, the car's bed, a shelf, the hopper, the radio, the world — and what the client asks the server for it; the hand's take of a thing, the stash-all key.
+    /// Where a dragged thing lands when the button is let go — the backpack, the hand, the belt, the stash, the car's floor, a crate, the hopper, the radio, the world — and what the client asks the server for it; the hand's take of a thing, the stash-all key.
     /// </summary>
     public sealed class InventoryDrops
     {
@@ -34,17 +34,12 @@ namespace Stealth.UI
         internal void Drop(PlayerController me, PlayerInventory inv, InventoryUI.Target over, Vector2Int target, Ray mouseRay, Vector2Int cell)
         {
             int dropRot = m_Ui.DragRot;
-            if (over is InventoryUI.Target.Bed or InventoryUI.Target.Shelf) // a grid in the world: turned as it is seen from here (GridView)
-            {
-                dropRot = m_Ui.BedView.InWorldGrid(me, over, cell, out var gridGrab);
-                target = cell - gridGrab;
-            }
             byte x = (byte)Mathf.Clamp(target.x, 0, 254), y = (byte)Mathf.Clamp(target.y, 0, 254), rot = (byte)dropRot;
             var bank = Sfx.Bank;
             bool inside = target.x >= 0 && target.y >= 0;
-            // a click (a press and release without a drag) on a thing of Linus's pack, the car's bed or a shelf takes it
+            // a click (a press and release without a drag) on a thing of Linus's pack, the car's floor or a crate takes it
             // into the backpack's first free spot, as a click on a thing in the world (play of P48c, 2026-12-06)
-            if (m_Ui.m_DragTravel < InventoryUI.ClickTravel && m_Ui.Source is InventoryUI.DragSource.Stash or InventoryUI.DragSource.Cargo or InventoryUI.DragSource.Shelf)
+            if (m_Ui.m_DragTravel < InventoryUI.ClickTravel && m_Ui.Source is InventoryUI.DragSource.Stash or InventoryUI.DragSource.Cargo or InventoryUI.DragSource.Crate)
             {
                 m_Ui.ClickToBackpack(inv);
                 return;
@@ -68,13 +63,13 @@ namespace Stealth.UI
                 {
                     byte place = m_Ui.OverSlot;
                     if (!SlotTakes(inv, place)) return;
-                    // from outside (the floor, the car's bed, the stash): into the hand the held thing makes way on the server
+                    // from outside (the floor, the car's floor, the stash, a crate): into the hand the held thing makes way on the server
                     if (m_Ui.Source == InventoryUI.DragSource.World) Take(inv, place, 0, 0);
                     else if (m_Ui.Source == InventoryUI.DragSource.Cargo) { inv.CarBed.RequestTakeCargo(m_Ui.DragCargo, place, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                     else if (m_Ui.Source == InventoryUI.DragSource.Robot) { inv.CarBed.RequestTakeRobotCargo(m_Ui.m_DragRobot, place, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                     else if (m_Ui.Source == InventoryUI.DragSource.Stash) { inv.Stash.RequestUnstash(m_Ui.m_DragStashed, place, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                     else if (m_Ui.Source == InventoryUI.DragSource.Bench) { inv.Bench.RequestUnbench(m_Ui.DragBenched, place, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
-                    else if (m_Ui.Source == InventoryUI.DragSource.Shelf) m_Ui.ShelfView.UnshelfTo(inv, place, 0, 0);
+                    else if (m_Ui.Source == InventoryUI.DragSource.Crate) m_Ui.CratesView.UncrateTo(inv, place, 0, 0);
                     else if (m_Ui.Source == InventoryUI.DragSource.Inventory && inv.Backpack.CanPlace(m_Ui.DragShape, 0, place, 0, m_Ui.DragIndex)) { inv.RequestMove(m_Ui.DragIndex, place, 0, 0); Sfx.Ui(bank?.Click, 0.5f); }
                     // a quick slot and the busy hand: the two swap, as the slot's key does
                     else if (QuickHandSwap(inv, place, out int quick)) { inv.RequestQuick(quick); Sfx.Ui(bank?.Click, 0.5f); }
@@ -93,13 +88,10 @@ namespace Stealth.UI
                     else if (m_Ui.Source == InventoryUI.DragSource.Cargo && inv.Backpack.CanPlace(m_Ui.DragShape, rot, x, y)) { inv.CarBed.RequestTakeCargo(m_Ui.DragCargo, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                     else if (m_Ui.Source == InventoryUI.DragSource.Robot && inv.Backpack.CanPlace(m_Ui.DragShape, rot, x, y)) { inv.CarBed.RequestTakeRobotCargo(m_Ui.m_DragRobot, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
                     else if (m_Ui.Source == InventoryUI.DragSource.Bench && inv.Backpack.CanPlace(m_Ui.DragShape, rot, x, y)) { inv.Bench.RequestUnbench(m_Ui.DragBenched, x, y, rot); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
-                    else if (m_Ui.Source == InventoryUI.DragSource.Shelf && inv.Backpack.CanPlace(m_Ui.DragShape, rot, x, y)) m_Ui.ShelfView.UnshelfTo(inv, x, y, rot);
+                    else if (m_Ui.Source == InventoryUI.DragSource.Crate && inv.Backpack.CanPlace(m_Ui.DragShape, rot, x, y)) m_Ui.CratesView.UncrateTo(inv, x, y, rot);
                     return;
-                case InventoryUI.Target.Shelf:
-                    if (inside) m_Ui.ShelfView.DropOnShelf(inv, x, y, rot);
-                    return;
-                case InventoryUI.Target.Bed:
-                    if (inside) m_Ui.BedView.DropOnBed(inv, x, y, rot);
+                case InventoryUI.Target.Crate:
+                    if (inside) m_Ui.CratesView.DropOnCrate(inv, x, y, rot);
                     return;
                 case InventoryUI.Target.Bench:
                     if (inside) m_Ui.BenchView.DropOnBench(inv, x, y, rot);
@@ -107,6 +99,7 @@ namespace Stealth.UI
                 case InventoryUI.Target.Combine:
                 case InventoryUI.Target.Info:
                     if (m_Ui.Source == InventoryUI.DragSource.Bench) m_Ui.BenchView.BenchToBackpack(inv);
+                    else if (m_Ui.Source == InventoryUI.DragSource.Crate) m_Ui.CratesView.CrateToBackpack(inv);
                     return;
                 case InventoryUI.Target.Stash:
                     if (!inside || InventoryUI.Stash == null) return;
@@ -136,7 +129,7 @@ namespace Stealth.UI
                 Sfx.At(bank?.Stash, TheCar.Hopper.Point, 0.9f, Sfx.Group.Items);
             }
             else if (m_Ui.Source == InventoryUI.DragSource.Inventory) DropIntoWorld(me, inv, mouseRay);
-            // a thing from the bed let go anywhere but a cell: into the first free spot
+            // a thing from the car's floor let go anywhere but a cell: into the first free spot
             else if (m_Ui.Source == InventoryUI.DragSource.Cargo)
             {
                 if (inv.Backpack.FindSpot(m_Ui.DragShape, out var cx, out var cy, out var cr)) { inv.CarBed.RequestTakeCargo(m_Ui.DragCargo, cx, cy, cr); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
@@ -152,8 +145,8 @@ namespace Stealth.UI
             else if (m_Ui.Source == InventoryUI.DragSource.Stash) DropIntoWorld(me, inv, mouseRay, stashed: true);
             // off the bench anywhere but a grid: into the backpack's first free spot
             else if (m_Ui.Source == InventoryUI.DragSource.Bench) m_Ui.BenchView.BenchToBackpack(inv);
-            // off the shelf anywhere but a grid: the same
-            else if (m_Ui.Source == InventoryUI.DragSource.Shelf) m_Ui.ShelfView.ShelfToBackpack(inv);
+            // out of a crate anywhere but a grid: the same
+            else if (m_Ui.Source == InventoryUI.DragSource.Crate) m_Ui.CratesView.CrateToBackpack(inv);
             // A world item released anywhere but a grid (a click, or a drag that missed): into the first free spot.
             else if (m_Ui.Source == InventoryUI.DragSource.World)
             {
@@ -190,7 +183,7 @@ namespace Stealth.UI
             return quick >= 0;
         }
 
-        /// <summary>The whole backpack onto Linus's backpack, or at the car onto its bed (the server puts in what fits).</summary>
+        /// <summary>The whole backpack onto Linus's backpack (the server puts in what fits), or at the car onto its floor.</summary>
         internal void StashAll(PlayerController me, PlayerInventory inv)
         {
             if (inv.Items.Count == 0 || !InRun) return;

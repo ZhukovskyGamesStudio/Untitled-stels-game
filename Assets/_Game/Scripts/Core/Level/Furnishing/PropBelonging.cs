@@ -23,6 +23,16 @@ namespace Stealth.Level
             PropKind.ComponentShelf or PropKind.PartsCabinet or PropKind.ScopeCart);
 
         /// <summary>
+        /// What a technical basement may have (<see cref="LevelLayout.InBasement"/>): not the finished interior's dressing —
+        /// plants, the fire hose cabinet, boards, seats, coolers, clocks, sculptures (the user, 2026-12-18: «the basement must
+        /// feel like a basement»).
+        /// </summary>
+        public static bool InBasement(PropKind k) => k is not (PropKind.Plant or PropKind.PlanterLarge or PropKind.FireCabinet
+            or PropKind.NoticeBoard or PropKind.WaterCooler or PropKind.CoatRack or PropKind.Armchair or PropKind.DisplayCase
+            or PropKind.WallClock or PropKind.HallBench or PropKind.DirectoryBoard or PropKind.Sculpture or PropKind.RoundBenchPlanter
+            or PropKind.CoffeeTable or PropKind.FloorLamp or PropKind.UmbrellaStand or PropKind.CorridorBench or PropKind.Mailboxes);
+
+        /// <summary>
         /// Whether a piece belongs in a room of this type in a house of this kind (pure): no office desk with its PC in a
         /// hospital's medical rooms, whatever table the room's furniture came from — their computer is the workstation on
         /// wheels, their desk the doctor's.

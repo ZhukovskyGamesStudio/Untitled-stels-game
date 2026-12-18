@@ -11,8 +11,9 @@ namespace Stealth.Vehicles
 {
     /// <summary>
     /// The team's pickup in the sewer (prefab Vehicles/Car, networked): four seats — the driver's, the passenger's and two
-    /// in the open bed — an engine that eats anything (<see cref="CarHopper"/>: loot becomes fuel), a bed where things
-    /// are heaped without cells (<see cref="Cargo"/>, kept by the game for the whole run). The driver drives it
+    /// in the open bed — an engine that eats anything (<see cref="CarHopper"/>: loot becomes fuel), a floor where things
+    /// lie loose (<see cref="Cargo"/>, kept by the game for the whole run), a stack of crates (<see cref="CarCrateStack"/>).
+    /// What is inside rides the body's bounce (<see cref="Frame"/>). The driver drives it
     /// (<see cref="CarPhysics"/>): the network twin hands the car to the driver's peer, which moves it; everyone else
     /// sees it move and spin its wheels. The server decides who sits where (<see cref="SitServer"/>); a car driven into a
     /// tunnel of the sewer chooses the way on.
@@ -50,17 +51,17 @@ namespace Stealth.Vehicles
         [Header("Use")]
         [Tooltip("The driver's, the passenger's, then the rest (the pickup's bed, the van's cab middle seat and saloon): where a sitting player's feet go (facing forward); each carries its CarSeat.")]
         [SerializeField] internal Transform[] Seats = System.Array.Empty<Transform>();
-        [Tooltip("The bed's floor at the tailgate, in the middle: +Z towards the cab, +X across.")]
+        [Tooltip("The floor's frame things lie in (Cargo: x across, z along, cm), on the floor's top, under the body.")]
         public Transform Bed;
+        [Tooltip("Where on the floor things may lie, the floor's frame, cm (x across, y along Bed's z): clear of the seats, the bench, the crates, the cushion.")]
+        [SerializeField] internal Rect[] FloorAreas = System.Array.Empty<Rect>();
         [SerializeField] internal CargoPiece CargoPrefab;
         public ItemVisuals Visuals;
         [SerializeField] internal Transform CargoRoot;
-        [Tooltip("The bed's grid on its floor, shown while a thing is dragged near the car (BedBoard).")]
-        public BedBoard Board;
         [Tooltip("Where Linus curls up, +Z into the car (he hops out the other way): the van's cushion in the floor's back corner; none — the bed by the tailgate.")]
         [SerializeField] internal Transform Den;
-        [Tooltip("Shelves the car always has, numbered from 0 (the van's behind the cab); the rest come with the trunk upgrade (CarShelves.Fitted).")]
-        [SerializeField] internal int OwnShelves;
+        [Tooltip("The stack of the team's crates (E opens their grids; GameManager.Crates).")]
+        [SerializeField] internal CarCrateStack Crates;
         [Tooltip("The doors that open (the van's, CarOpening: both rear leaves are one door); none on the pickup, whose seats are free to take.")]
         [SerializeField] internal CarOpening[] Doors;
         [Tooltip("The solid hull: what stops at walls.")]
@@ -109,18 +110,17 @@ namespace Stealth.Vehicles
         public CarWorkbench Bench => m_Bench != null ? m_Bench : m_Bench = GetComponentInChildren<CarWorkbench>();
         CarWorkbench m_Bench;
 
+        /// <summary>Where the floor's things may lie (<see cref="Cargo.Settle"/>).</summary>
+        public IReadOnlyList<Rect> Floor => FloorAreas;
+
         /// <summary>
-        /// The trunk's shelf of this number (<see cref="CarShelf.Number"/>), whether it is fitted or not (an unbought one is a
-        /// hidden part of the bed); null if the car has none.
+        /// The frame what is inside rides in: the body on its springs (no body — the car itself). Its seats, floor, crates,
+        /// Linus's den and the hollow one walks in hang under it, so they bounce with it; the players standing in it are
+        /// carried by it (<see cref="CarryAt"/>, <see cref="MovedLate"/>) and shown in it (<see cref="Player.PlayerController.CarSpot"/>).
         /// </summary>
-        public CarShelf Shelf(int number)
-        {
-            m_Shelves ??= GetComponentsInChildren<CarShelf>(true);
-            foreach (var s in m_Shelves)
-                if (s != null && s.Number == number) return s;
-            return null;
-        }
-        CarShelf[] m_Shelves;
+        public Transform Frame => Body != null ? Body : transform;
+
+        Pose FramePose => new(Frame.position, Frame.rotation);
         static readonly RaycastHit[] s_Hits = new RaycastHit[16];
         static readonly Collider[] s_Overlaps = new Collider[16];
 
@@ -173,7 +173,7 @@ namespace Stealth.Vehicles
             if (Body != null) m_BodyRest = Body.localPosition;
             m_LastPos = transform.position;
             m_LastYaw = transform.eulerAngles.y;
-            m_Was = m_Now = new Pose(transform.position, transform.rotation);
+            m_Was = m_Now = FramePose;
             if (Engine != null) { Engine.loop = true; Engine.volume = 0f; if (Engine.clip != null) Engine.Play(); }
         }
 
@@ -217,7 +217,7 @@ namespace Stealth.Vehicles
 
         /// <summary>
         /// The steering wheel to the other side: the model mirrored, every seat with it (the driver's and the passenger's
-        /// swapped), Linus's den; a bed laid off the middle (the van's, along the driver's wall) is reflected too.
+        /// swapped), Linus's den; the floor's frame is reflected too (its areas, laid out for the model's side, follow it).
         /// </summary>
         void MirrorSides()
         {
@@ -237,9 +237,9 @@ namespace Stealth.Vehicles
                 Den.localPosition = new Vector3(-p.x, p.y, p.z);
                 Den.localRotation = Quaternion.LookRotation(new Vector3(-f.x, f.y, f.z), Vector3.up);
             }
-            if (Bed != null && Mathf.Abs(Bed.localPosition.x) > 0.01f)
+            if (Bed != null)
             {
-                // a reflection is no turn: the bed's frame turned to its mirror image and its across flipped (scale −1)
+                // a reflection is no turn: the floor's frame turned to its mirror image and its across flipped (scale −1)
                 var p = Bed.localPosition;
                 var f = Bed.localRotation * Vector3.forward;
                 Bed.localPosition = new Vector3(-p.x, p.y, p.z);
@@ -309,7 +309,7 @@ namespace Stealth.Vehicles
         public float SeatHeight(int seat) => Seats[seat] != null && Seats[seat].TryGetComponent<CarSeat>(out var use) ? use.Height : 0.43f;
 
         /// <summary>Whether feet at this point stand in the car's saloon (<see cref="CarShell"/>; a car without one — never).</summary>
-        public bool Inside(Vector3 world) => Shell != null && Shell.Holds(transform.InverseTransformPoint(world));
+        public bool Inside(Vector3 world) => Shell != null && Shell.Holds(Frame.InverseTransformPoint(world));
 
         /// <summary>
         /// How a player standing at <paramref name="p"/> goes along with the car this frame (the owner's motor, as in the
@@ -472,12 +472,12 @@ namespace Stealth.Vehicles
             return new Vector3(at.x, transform.position.y + 0.1f, at.z);
         }
 
-        // ------------------------------------------------------------------ the bed
+        // ------------------------------------------------------------------ the floor
 
         /// <summary>How far ahead of the driver's seat the cab's floor ends (the toe board under the dash), metres.</summary>
         const float DashAhead = 0.8f;
 
-        /// <summary>Is this point (where a thing was dropped) over the bed? Its spot on the bed in cm if so.</summary>
+        /// <summary>Is this point (where a thing was dropped) over the car's floor? Its spot in the floor's frame in cm if so.</summary>
         public bool OverBed(Vector3 world, out Vector2 spot)
         {
             spot = default;
@@ -485,9 +485,19 @@ namespace Stealth.Vehicles
             var local = Bed.InverseTransformPoint(world);
             spot = new Vector2(local.x * 100f, local.z * 100f);
             // the van's floor is all inside its walls (not through them from the street, nor under the floor or the bonnet): a
-            // thing let go anywhere on it goes to the bed's nearest free cells — lying loose it would stay behind as the car drives off
+            // thing let go anywhere on it lies on it (Cargo) — lying loose in the world it would stay behind as the car drives off
             if (HasDoors) return InsideHull(world) && local.y > -0.3f && transform.InverseTransformPoint(world).z < Seats[0].localPosition.z + DashAhead;
             return Mathf.Abs(local.x) <= 1.2f && local.z >= -0.5f && local.z <= 2.4f && local.y > -0.9f && local.y < 2.2f;
+        }
+
+        /// <summary>The floor's frame is reflected (a car mirrored to the other side: <see cref="MirrorSides"/>).</summary>
+        bool FloorMirrored => Bed != null && Bed.lossyScale.x < 0f;
+
+        /// <summary>A world heading (degrees about up) as the floor keeps a thing's turn (<see cref="CargoItem.Yaw"/>).</summary>
+        public byte FloorYaw(float worldYaw)
+        {
+            float bed = Bed != null ? Bed.eulerAngles.y : transform.eulerAngles.y;
+            return Cargo.YawOf(FloorMirrored ? bed - worldYaw : worldYaw - bed);
         }
 
         /// <summary>Whether a point is inside the car's body box (<see cref="Hull"/>; no hull — anywhere).</summary>
@@ -512,16 +522,12 @@ namespace Stealth.Vehicles
                 if (!on) continue;
                 var e = items[i];
                 var piece = m_Pieces[i];
-                var (position, rotation, scale) = Cargo.Place(e); // (mirrored as on the grid: a thing can be mirrored there)
-                if (Bed.lossyScale.x < 0f)
-                {
-                    // a reflected bed (the van's, mirrored to the other wall): the thing reflected with it
-                    rotation = CarLook.Mirror(rotation);
-                    scale.x = -scale.x;
-                }
+                var (position, rotation) = Cargo.Place(e);
+                if (FloorMirrored) rotation = Quaternion.Inverse(rotation); // (its place reflects with the floor, the thing itself is no mirror image)
                 piece.transform.SetPositionAndRotation(Bed.TransformPoint(position), Bed.rotation * rotation);
-                piece.transform.localScale = scale;
+                piece.transform.localScale = Vector3.one;
                 piece.Show(i, e, Visuals);
+                piece.transform.position += Bed.up * piece.Lift;
             }
         }
 
@@ -579,13 +585,13 @@ namespace Stealth.Vehicles
                 m_RemoteSteer = Mathf.Lerp(m_RemoteSteer, Mathf.Clamp(wanted, -40f, 40f), 1f - Mathf.Exp(-8f * dt));
             }
             YawDelta = Mathf.DeltaAngle(m_LastYaw, transform.eulerAngles.y);
-            m_Was = m_Now;
-            m_Now = new Pose(transform.position, transform.rotation);
             m_Motor.Step(Speed, m_Physics.Settings.MaxSpeed, EngineOn || scripted, !scripted && LocalDriver ? m_Input : null, dt);
             m_LastPos = transform.position;
             m_LastYaw = transform.eulerAngles.y;
 
             Animate(dt);
+            m_Was = m_Now;
+            m_Now = FramePose; // (after the body's bounce: who stands in it bounces with it)
             Sound();
             ShowCargo();
         }
@@ -595,7 +601,7 @@ namespace Stealth.Vehicles
         {
             if (m_Scripted) transform.SetPositionAndRotation(m_DrivePose.position, m_DrivePose.rotation);
             m_LateWas = m_Now;
-            m_Now = new Pose(transform.position, transform.rotation); // (what moved late is carried late: the next Update starts from here)
+            m_Now = FramePose; // (what moved late is carried late: the next Update starts from here)
             m_MovedLate = (m_Now.position - m_LateWas.position).sqrMagnitude > 1e-10f || Quaternion.Angle(m_Now.rotation, m_LateWas.rotation) > 1e-3f;
         }
 

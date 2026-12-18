@@ -66,6 +66,15 @@ namespace Stealth.Enemies
         public static bool Triggers(float speed, float threshold) => speed > threshold;
 
         Vector3 Eye => transform.position + Vector3.down * EyeDrop;
+
+        /// <summary>Its view: the cone straight down from the heads, violet like the sensor at rest (the user 2026-12-17).</summary>
+        public override bool Field(out FieldView field)
+        {
+            field = default;
+            if (IsHacked || Profile == null) return false;
+            field = FieldView.Cone(Eye, Vector3.down, Profile.ViewDown, Profile.Range, SecurityPalette.Motion);
+            return true;
+        }
         public override bool IsScanning => !IsHacked && Phase == MotionPhase.Scanning;
         MotionPhase Phase => Variant < 0 ? MotionPhase.Idle : (MotionPhase)Variant;
 

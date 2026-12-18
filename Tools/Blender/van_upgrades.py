@@ -5,22 +5,21 @@
                     with corner gussets (Engine1); a second electric motor beside the hopper with a belt guard to the
                     back shaft (Engine2); black armour round the box's foot and on the rim's corners, a heavy flywheel
                     on the front shaft's other end under a yellow-and-black hood (Engine3).
-  van_shelves.fbx   the trunk's shelves after the van's own behind the cab (Car.OwnShelves): a second board over it
-                    on posts (Shelf2), two over the workbench along the door side's wall on posts from its worktop
-                    (Shelf3, Shelf4 over it); each board 25 mm plywood
-                    (<…>Shelf<n>_Board: SewerBuilder.BuildCarShelf reads it) with its lip on the aisle's edge.
+  van_crates.fbx    the stack of the team's crates on the floor behind the second row, across from the workbench: four
+                    plywood crates with steel corners, one on another (Crate1 on the floor — always there — then
+                    Crate2…4, one more per trunk level: CarCrates.Fitted).
   van_radio.fbx     the pickup's radio (car_upgrades.build_radio) in the van's DIN pocket (van.RADIO_SHIFT).
   van_panic.fbx     the pickup's panic button (car_upgrades.build_panic) on the van's dash top over the glovebox
                     (van.PANIC), level, on a black wedge filling down to the dash's slope.
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/van_upgrades.py -- Assets/_Game/Art/Models
-      (writes <root>/Car/van_shredder.fbx, van_shelves.fbx, van_radio.fbx, van_panic.fbx)
+      (writes <root>/Car/van_shredder.fbx, van_crates.fbx, van_radio.fbx, van_panic.fbx)
 Look: Tools/Blender/car_check.py <out> <root>/Car/van.fbx --extra <root>/Car/van_shredder.fbx,… [--open --hits]
 
 The van's frame (van.py): laid out with the driver at -x and mirrored at the end like the van (van.to_left_hand), so it
 drops in under the van's model at its origin. Parts the van's colours (SewerBuilder.PaintCar: Cab<X>… wears Car<X>,
 CabHazard the yellow bands); the radio and the button keep the pickup's (the bench looks). Each level's objects carry
-Engine<n> / Shelf<n> in their names (the game shows a level as a whole: CarUpgradeLook).
+Engine<n> / Crate<n> in their names (the game shows a level as a whole: CarUpgradeLook).
 """
 import math
 import os
@@ -153,55 +152,45 @@ def engine3():
     return [s.part("DarkEngine3", dark), s.part("CabHazardEngine3", hazard), s.part("CabSteelEngine3", steel)]
 
 
-# --------------------------------------------------------------------------- the shelves
+# --------------------------------------------------------------------------- the crates
 
-BOARD_T = 0.025                       # a shelf board's thickness (SewerBuilder.BuildCarShelf takes its top as bottom + 25 mm)
-SHELF2_Z = 1.66                       # the second board over the van's own (van.SHELF_Z)
-WALL_X = (0.655, 0.920)               # the shelves over the workbench: along the door side's wall (it leans in up there: van.form)
-WALL_Y = (1.275, 2.612)               # along it (6 cells of 22 cm and the ends)
-SHELF3_Z, SHELF4_Z = 1.56, 1.88       # over the worktop (van.BENCH_Z 1.20) and the vice, and over that
-
-
-def board(n, x0, x1, y0, y1, top, lip_edge):
-    """A plywood board (the grid's: <…>Shelf<n>_Board, exactly BOARD_T thick) and its lip on one edge."""
-    wood = s.part(f"CabWoodShelf{n}_Board", [s.rbox((x1 - x0, y1 - y0, BOARD_T), ((x0 + x1) / 2, (y0 + y1) / 2, top - BOARD_T / 2), r=0.003, seg=1)])
-    axis, at = lip_edge
-    if axis == "x":
-        lip = s.rbox((0.018, y1 - y0, 0.05), (at, (y0 + y1) / 2, top + 0.01), r=0.004, seg=1)
-    else:
-        lip = s.rbox((x1 - x0, 0.018, 0.05), ((x0 + x1) / 2, at, top + 0.01), r=0.004, seg=1)
-    return wood, lip
+CRATE_X = (-0.70, -0.14)              # the stack on the floor behind the second row, across from the workbench (VanBuilder.CrateX)
+CRATE_Y = (1.28, 1.86)                # before Linus's cushion (van.CUSHION_Y), clear of the wheel housing (van.HOUSING_X)
+CRATE_H = 0.30                        # each crate, its lid shut (VanBuilder.CrateHeight); four make the stack
+PLY = 0.012                           # the plywood's thickness
 
 
-def shelf2():
-    """A second board over the van's own, the two a rack: posts stood on the first at the driver's end, rails under its
-    edges, its door-side end clamped to the grab pole as the first's."""
-    (y0, y1), (x0, x1) = van.SHELF_Y, van.SHELF_X
-    x0 += 0.03                                           # (the wall leans in)
-    wood, lip = board(2, x0, x1, y0, y1, SHELF2_Z, ("y", y1 - 0.009))
-    z = SHELF2_Z - BOARD_T
-    steel = [s.rbox((x1 - x0, 0.025, 0.03), ((x0 + x1) / 2, y, z - 0.015), r=0.004, seg=1) for y in (y0 + 0.0125, y1 - 0.0125)]
-    for y in (y0 + 0.015, y1 - 0.034):                   # posts from the first board (behind its lip) up
-        steel.append(s.rbox((0.025, 0.025, z - van.SHELF_Z + 0.004), (x0 + 0.0125, y, (z + van.SHELF_Z - 0.004) / 2), r=0.004, seg=1))
-        steel.append(s.rbox((0.05, 0.04, 0.006), (x0 + 0.02, y, van.SHELF_Z + 0.002), r=0.002, seg=1))
-    steel.append(s.rbox((0.03, y1 - y0, 0.04), (x1 - 0.012, (y0 + y1) / 2, z - 0.012), r=0.006, seg=1))
-    steel.append(s.rcyl(0.026, 0.07, (van.POLE.x, van.POLE.y, z - 0.01), seg=14, r=0.005, bevel_seg=1))
-    mat = s.rbox((x1 - x0 - 0.02, y1 - y0 - 0.04, 0.006), ((x0 + x1) / 2, (y0 + y1) / 2 - 0.006, SHELF2_Z - 0.001), r=0.002, seg=1)  # (under the grid: board top + 4 mm)
-    return [wood, s.part("CabWoodShelf2_Lip", [lip]), s.part("CabSteelShelf2", steel), s.part("CabFloorShelf2", [mat])]
-
-
-def bench_shelf(n, top, below):
-    """A board over the workbench along the door side's wall, its lip on the aisle's edge: on four posts from what is
-    under it (the worktop, the shelf below), rails under its edges."""
-    (x0, x1), (y0, y1) = WALL_X, WALL_Y
-    wood, lip = board(n, x0, x1, y0, y1, top, ("x", x0 + 0.009))
-    z = top - BOARD_T
-    steel = [s.rbox((0.025, y1 - y0, 0.025), (x, (y0 + y1) / 2, z - 0.0125), r=0.004, seg=1) for x in (x0 + 0.0125, x1 - 0.0125)]
-    for y in (y0 + 0.0125, y1 - 0.0125):
-        for x in (x0 + 0.032, x1 - 0.0125):
-            steel.append(s.rbox((0.025, 0.025, z - below + 0.004), (x, y, (z + below - 0.004) / 2), r=0.004, seg=1))
-    mat = s.rbox((x1 - x0 - 0.04, y1 - y0 - 0.06, 0.006), ((x0 + x1) / 2 + 0.006, (y0 + y1) / 2, top - 0.001), r=0.002, seg=1)
-    return [wood, s.part(f"CabWoodShelf{n}_Lip", [lip]), s.part(f"CabSteelShelf{n}", steel), s.part(f"CabFloorShelf{n}", [mat])]
+def crate(n):
+    """A plywood crate (<…>Crate<n>), the n-th of the stack from the floor: a box with its lid shut, a batten round its
+    middle, steel angles on its upright edges and corner caps on the lid, a hand hole in each end and a hasp on the
+    aisle's face; it stands on the one below (the first on the floor)."""
+    (x0, x1), (y0, y1) = CRATE_X, CRATE_Y
+    z0 = van.FLOOR_Z + (n - 1) * CRATE_H
+    lid_t = 0.018
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    w, d, h = x1 - x0 - 0.01, y1 - y0 - 0.01, CRATE_H - lid_t - 0.004
+    wood = [s.rbox((w, d, h), (cx, cy, z0 + h / 2), r=0.004, seg=1),
+            s.rbox((w + 0.008, d + 0.008, lid_t), (cx, cy, z0 + h + lid_t / 2 + 0.002), r=0.004, seg=1)]
+    # battens round the middle and along the lid's edges (pale wood: the crate's own)
+    batten = [s.rbox((w + 0.016, 0.03, 0.04), (cx, y, z0 + h / 2), r=0.004, seg=1) for y in (y0 + 0.006, y1 - 0.006)]
+    batten += [s.rbox((0.03, d + 0.016, 0.04), (x, cy, z0 + h / 2), r=0.004, seg=1) for x in (x0 + 0.006, x1 - 0.006)]
+    steel = []
+    for x, sx in ((x0, 1), (x1, -1)):
+        for y, sy in ((y0, 1), (y1, -1)):
+            # an angle on the upright edge: two leaves, and a cap over the lid's corner
+            steel.append(s.rbox((0.045, 0.003, h - 0.01), (x + sx * 0.0215, y - sy * 0.0005, z0 + h / 2), r=0.001, seg=1))
+            steel.append(s.rbox((0.003, 0.045, h - 0.01), (x - sx * 0.0005, y + sy * 0.0215, z0 + h / 2), r=0.001, seg=1))
+            steel.append(s.rbox((0.05, 0.05, 0.003), (x + sx * 0.024, y + sy * 0.024, z0 + h + lid_t + 0.004), r=0.001, seg=1))
+    # the hasp on the aisle's face (+x): a plate on the box, a staple, the hinged strap down from the lid over it
+    steel.append(s.rbox((0.003, 0.06, 0.04), (x1 + 0.0005, cy, z0 + h - 0.05), r=0.001, seg=1))
+    steel.append(s.rbox((0.004, 0.035, 0.075), (x1 + 0.004, cy, z0 + h - 0.012), r=0.0015, seg=1))
+    steel.append(s.rcyl(0.004, 0.02, (x1 + 0.009, cy, z0 + h - 0.05), axis="X", seg=10, r=0.001, bevel_seg=1))
+    # a hand hole in each end (±y): dark in a steel rim
+    dark = []
+    for y, sy in ((y0, -1), (y1, 1)):
+        dark.append(s.rbox((0.11, 0.004, 0.03), (cx, y + sy * 0.0055 - sy * 0.001, z0 + h * 0.72), r=0.012, seg=2))
+        steel.append(s.rbox((0.13, 0.003, 0.05), (cx, y + sy * 0.0055 - sy * 0.003, z0 + h * 0.72), r=0.015, seg=2))
+    return [s.part(f"CabWoodCrate{n}", wood + batten), s.part(f"CabSteelCrate{n}", steel), s.part(f"DarkCrate{n}", dark)]
 
 
 # --------------------------------------------------------------------------- the radio and the button
@@ -245,10 +234,10 @@ def export(root):
         finish(objs, f"van_shredder level {k}", hung=True)
     s.export_fbx(os.path.join(out, "van_shredder.fbx"), [o for lv in levels for o in lv])
     s.clear_scene()
-    levels = [shelf2(), bench_shelf(3, SHELF3_Z, van.BENCH_Z), bench_shelf(4, SHELF4_Z, SHELF3_Z)]
-    for k, objs in enumerate(levels, 2):
-        finish(objs, f"van_shelves shelf {k}")
-    s.export_fbx(os.path.join(out, "van_shelves.fbx"), [o for lv in levels for o in lv])
+    levels = [crate(n) for n in range(1, 5)]
+    for k, objs in enumerate(levels, 1):
+        finish(objs, f"van_crates crate {k}")
+    s.export_fbx(os.path.join(out, "van_crates.fbx"), [o for lv in levels for o in lv])
     objs = finish(radio(), "van_radio")
     s.export_fbx(os.path.join(out, "van_radio.fbx"), objs)
     s.clear_scene()

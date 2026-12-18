@@ -105,6 +105,7 @@ namespace Stealth.EditorTools
             ui.Slots = slots.ToArray();
 
             BuildBenchPanel(e, root.transform, ui);
+            BuildCratesPanel(root.transform, ui);
 
             ui.Ghost = R(root.transform, "DragGhost", BottomLeft, TopLeft, Vector2.zero, Vector2.zero);
             ui.BlockPrefab = e.InventoryBlock;
@@ -210,6 +211,59 @@ namespace Stealth.EditorTools
             ui.QuestionIcon = HudBuilder.Icon("question");
 
             ui.BenchPanel = panel.gameObject;
+            panel.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// The car's crates above the open backpack (shown while the crates or the bench are open — over the bench's panel
+        /// then, InventoryCratesView): a card with a 4 x 4 grid per crate in a row on graph paper, each with its number;
+        /// a crate not fitted yet is hidden.
+        /// </summary>
+        internal static void BuildCratesPanel(Transform root, InventoryUI ui)
+        {
+            const float c = InventoryUI.Cell, pad = 14f, title = 30f, gap = 18f, label = 18f;
+            int n = Stealth.Vehicles.CarCrates.Count, cols = Stealth.Vehicles.CarCrates.Columns, rows = Stealth.Vehicles.CarCrates.Rows;
+            float gw = cols * c, gh = rows * c;
+            float w = pad + n * gw + (n - 1) * gap + pad, h = title + label + gh + pad;
+            // where the bench's panel is (InventoryCratesView lifts it over the bench's while that is open)
+            var panel = R(root, "Crates", BottomCenter, BottomCenter, new Vector2(0, 222), new Vector2(w, h));
+            Card(Stretch(panel, "Background"));
+            Ink(R(panel, "Title", TopLeft, TopLeft, new Vector2(pad, -4), new Vector2(w - 2 * pad, 24)), L("crates.title"), 16, TextAnchor.LowerLeft, Face.Caps);
+            RuleLine(panel, TopLeft, TopLeft, new Vector2(pad, -title), w - 2 * pad, UiPalette.Ink, 1.5f);
+            var boxes = new GameObject[n];
+            var grids = new RectTransform[n];
+            var items = new RectTransform[n];
+            var highlights = new RectTransform[n];
+            var cells = new List<Image>();
+            for (int k = 0; k < n; k++)
+            {
+                float x0 = pad + k * (gw + gap);
+                var box = R(panel, $"Crate{k + 1}", TopLeft, TopLeft, new Vector2(x0, -title), new Vector2(gw, label + gh));
+                box.pivot = TopLeft;
+                box.anchoredPosition = new Vector2(x0, -title);
+                Ink(R(box, "Number", TopLeft, TopLeft, new Vector2(0, -1), new Vector2(gw, label - 2)), $"{k + 1}", 14, TextAnchor.MiddleLeft, Face.Mono);
+                var grid = R(box, "Grid", TopLeft, TopLeft, new Vector2(0, -label), new Vector2(gw, gh));
+                grid.pivot = TopLeft;
+                grid.anchoredPosition = new Vector2(0, -label);
+                FormBox(R(grid, "Lining", Center, Center, Vector2.zero, new Vector2(gw + 6, gh + 6)), UiPalette.PaperShade);
+                var paper = Img(R(grid, "Graph", Center, Center, Vector2.zero, new Vector2(gw, gh)), UiPalette.Rule.A(0.7f), PaperSprite("graph"));
+                paper.type = Image.Type.Tiled;
+                for (int y = 0; y < rows; y++)
+                    for (int x = 0; x < cols; x++)
+                        cells.Add(Img(R(grid, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.Ink.A(0.04f)));
+                items[k] = Stretch(grid, "Items");
+                items[k].pivot = TopLeft;
+                highlights[k] = Stretch(grid, "Highlights");
+                highlights[k].pivot = TopLeft;
+                boxes[k] = box.gameObject;
+                grids[k] = grid;
+            }
+            ui.CratesPanel = panel.gameObject;
+            ui.CrateBoxes = boxes;
+            ui.CrateGrids = grids;
+            ui.CrateItems = items;
+            ui.CrateHighlights = highlights;
+            ui.CrateCells = cells.ToArray();
             panel.gameObject.SetActive(false);
         }
 

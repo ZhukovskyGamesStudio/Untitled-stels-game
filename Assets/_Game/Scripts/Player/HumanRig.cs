@@ -956,24 +956,48 @@ namespace Stealth.Player
         {
             if (Hips == null || FootL == null || FootR == null) return;
             float want = 0f;
-            if (m_Planted && Floor(out float floor))
+            float floor = 0f;
+            bool onFloor = m_Planted && Floor(transform.position, out floor);
+            float size = transform.lossyScale.y;
+            if (onFloor)
             {
-                float size = transform.lossyScale.y;
                 float sole = Mathf.Min(SoleOf(FootL, ToeL, size), SoleOf(FootR, ToeR, size));
                 want = HumanMath.PlantShift(sole, floor, 0f);
             }
             m_Ground = HumanMath.PlantFollow(m_Ground, want, Time.deltaTime);
             if (Mathf.Abs(m_Ground) > 1e-4f) Hips.position += Vector3.up * m_Ground;
+            if (onFloor)
+            {
+                Step(FootL, ToeL, size, ref m_DownL);
+                Step(FootR, ToeR, size, ref m_DownR);
+            }
+            else m_DownL = m_DownR = true; // (lying, seated, on the rungs, in the air: the next step starts from standing)
+        }
+
+        bool m_DownL = true, m_DownR = true;
+
+        /// <summary>
+        /// A foot of the walking take came down on the floor under it (every peer, by the bones as the take has them):
+        /// the sound director plays the step there — the step's sound is this foot's (<see cref="HumanMath.FootLands"/>).
+        /// </summary>
+        public static readonly Signal<HumanRig, Vector3> FootDown = new();
+
+        /// <summary>One foot's sole over the floor under that foot (the hips already moved): a landing is raised.</summary>
+        void Step(Transform foot, Transform toe, float size, ref bool down)
+        {
+            if (!Floor(foot.position, out float under)) return;
+            float height = SoleOf(foot, toe, size) - under;
+            if (HumanMath.FootLands(ref down, height, size)) FootDown.Raise(this, new Vector3(foot.position.x, under, foot.position.z));
         }
 
         float SoleOf(Transform foot, Transform toe, float size) =>
             HumanMath.Sole(foot.position.y, toe != null ? toe.position.y : float.PositiveInfinity, AnkleHeight * size, BallHeight * size);
 
-        /// <summary>The floor under the body (not the player's own colliders), within a step below its feet.</summary>
-        bool Floor(out float y)
+        /// <summary>The floor under a point of the body (not the player's own colliders), within a step below its feet.</summary>
+        bool Floor(Vector3 at, out float y)
         {
             y = 0f;
-            var from = transform.position + Vector3.up * 0.6f;
+            var from = at + Vector3.up * 0.6f;
             int n = Physics.RaycastNonAlloc(from, Vector3.down, s_Floor, 1.0f, ~(1 << Level.LevelMetrics.CeilingLayer), QueryTriggerInteraction.Ignore);
             float best = float.NegativeInfinity;
             var owner = transform.parent != null ? transform.parent.root : transform;

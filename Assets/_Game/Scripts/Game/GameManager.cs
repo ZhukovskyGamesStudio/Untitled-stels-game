@@ -1028,13 +1028,13 @@ namespace Stealth.Game
         public CarUpgrades Upgrades { get; } = new();
 
         /// <summary>
-        /// The trunk's shelves in the car's bed, 1, 2, 4 by level (<see cref="CarShelves"/>): what lies on each — the team's, for
-        /// the whole run, like the bench's. A shelf takes things once its level is bought.
+        /// The car's crates in their stack by the workbench, one and one more per trunk level (<see cref="CarCrates"/>): what
+        /// each holds — the team's, for the whole run, like the bench's. A crate takes things once it stands in the stack.
         /// </summary>
-        public TeamStash[] Shelves { get; } =
+        public TeamStash[] Crates { get; } =
         {
-            new(CarShelves.Columns, CarShelves.Rows), new(CarShelves.Columns, CarShelves.Rows), new(CarShelves.Columns, CarShelves.Rows),
-            new(CarShelves.Columns, CarShelves.Rows),
+            new(CarCrates.Columns, CarCrates.Rows), new(CarCrates.Columns, CarCrates.Rows), new(CarCrates.Columns, CarCrates.Rows),
+            new(CarCrates.Columns, CarCrates.Rows),
         };
 
         /// <summary>The table key of an upgrade's name (<c>upgrade.&lt;name&gt;</c>; its effect: the same key + <c>.what</c>).</summary>

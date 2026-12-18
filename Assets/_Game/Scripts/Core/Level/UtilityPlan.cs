@@ -53,6 +53,8 @@ namespace Stealth.Level
         public const float DuctTop = LevelMetrics.WallHeight - 0.08f, DuctBottom = DuctTop - 0.24f; // close under the ceiling: a short hanger, nothing hangs low over heads
         const float DuctWidth = 0.4f, DuctOff = 0.25f; // its inner side this far from the wall's face
         const float SocketY = 0.3f, SwitchY = 1.05f, PipeRunY = 2.6f;
+        /// <summary>The basement's heating supply main over the floor, metres: under the ceiling, over the doors (<see cref="BasementRuns"/>).</summary>
+        const float BasementMainY = 2.56f;
 
         public static List<UtilityPart> Make(LevelLayout l, LevelShell shell)
         {
@@ -64,6 +66,7 @@ namespace Stealth.Level
             Panels(parts, l, shell, faces);
             Sockets(parts, l, shell, faces, rng);
             Pipes(parts, l, shell, faces);
+            BasementRuns(parts, l, faces);
             Drains(parts, l);
             CableRoutes.Lay(parts, l, shell); // the vault's locks and the storage door's terminal wired to their doors
             return parts;
@@ -269,7 +272,7 @@ namespace Stealth.Level
             // rooms with no desk: a socket or two low on a wall
             foreach (var room in l.Rooms)
             {
-                if (served.Contains(room.Id) || room.Id == l.VaultRoom || room.Type is RoomType.Corridor) continue;
+                if (served.Contains(room.Id) || room.Id == l.VaultRoom || room.Type is RoomType.Corridor || l.InBasement(room)) continue;
                 int want = room.Area > 25f ? 2 : 1;
                 foreach (var (f, r) in faces)
                 {
@@ -379,6 +382,38 @@ namespace Stealth.Level
                     for (float u = 0.8f; u < end; u += 1.0f)
                         parts.Add(OnFace(f, u, PipeRunY - 0.06f, 0.04f, 0.12f, 0.1f, UtilitySlot.Conduit)); // clamps
                     break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// The basement's services (<see cref="LevelLayout.InBasement"/>): along every plain wall under the ceiling the heating's
+        /// two mains, a cold-water line and a bundle of cables on clamps, end to end over the doorways, and in a corner of each
+        /// room a riser up through the slab — what a real block's technical underground shows (the user, 2026-12-18).
+        /// </summary>
+        static void BasementRuns(List<UtilityPart> parts, LevelLayout l, List<(WallFace f, PlanRoom room)> faces)
+        {
+            var risen = new HashSet<int>();
+            foreach (var (f, room) in faces)
+            {
+                if (!l.InBasement(room) || !Straight(f) || f.Length < 1.2f) continue;
+                float y = f.A.y;
+                Vector3 At(float u, float off, float h) { var p = f.At(u) + f.Normal * off; return new Vector3(p.x, y + h, p.z); }
+                float a = 0.08f, b = f.Length - 0.08f;
+                parts.Add(UtilityPart.Pipe(At(a, 0.10f, BasementMainY), At(b, 0.10f, BasementMainY), 0.05f, UtilitySlot.Pipe));            // the heating's supply
+                parts.Add(UtilityPart.Pipe(At(a, 0.10f, BasementMainY - 0.14f), At(b, 0.10f, BasementMainY - 0.14f), 0.045f, UtilitySlot.Pipe)); // its return
+                parts.Add(UtilityPart.Pipe(At(a, 0.19f, BasementMainY - 0.06f), At(b, 0.19f, BasementMainY - 0.06f), 0.022f, UtilitySlot.Copper)); // cold water
+                parts.Add(UtilityPart.Pipe(At(a, 0.035f, BasementMainY + 0.09f), At(b, 0.035f, BasementMainY + 0.09f), 0.025f, UtilitySlot.Conduit)); // the cables
+                for (float u = 0.5f; u < b; u += 1.2f)
+                {
+                    // the brackets the runs lie on: a strap up the wall and an arm out under the lowest main
+                    parts.Add(OnFace(f, u, BasementMainY - 0.21f, 0.04f, 0.34f, 0.02f, UtilitySlot.Conduit));
+                    parts.Add(OnFace(f, u, BasementMainY - 0.21f, 0.04f, 0.02f, 0.24f, UtilitySlot.Conduit));
+                }
+                if (risen.Add(room.Id))
+                {
+                    parts.Add(UtilityPart.Pipe(At(0.22f, 0.1f, 0f), At(0.22f, 0.1f, LevelMetrics.WallHeight), 0.06f, UtilitySlot.Pipe));
+                    parts.Add(UtilityPart.Pipe(At(0.22f, 0.1f, 1.1f), At(0.22f, 0.1f, 1.18f), 0.075f, UtilitySlot.Dark)); // a valve's collar
                 }
             }
         }

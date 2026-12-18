@@ -76,6 +76,16 @@ MonoBehaviour:
   DroneRotor: {fileID: 8300000, guid: 044308db430614c4bba9b56853f9df59, type: 3}
   SeismicThump: {fileID: 8300000, guid: 8b43b6a408b4e2b47a86f9b3503a771c, type: 3}
   CameraBeep: {fileID: 8300000, guid: 46d6e7308e3b86344a646fb0c3a30829, type: 3}
+  MotionBeep: {fileID: 8300000, guid: 85221212790f718488de57395f1121b1, type: 3}
+  SmotherStatic: {fileID: 8300000, guid: 6f4542fabd2b3e446a7bd6e3f0545d62, type: 3}
+  NoticeCamera: {fileID: 8300000, guid: 5c26cab459ceb9a4d9c48f6bf1d9ee32, type: 3}
+  NoticeMotion: {fileID: 8300000, guid: 90a37e8173d9cb64c94191f4b95bec8b, type: 3}
+  NoticeLidar: {fileID: 8300000, guid: bec01740abe98ad4fa72c300c21568c0, type: 3}
+  NoticePlate: {fileID: 8300000, guid: bd90bd1b59ec04645bef6e4683f766cd, type: 3}
+  NoticeTurret: {fileID: 8300000, guid: 92e32e9fb47ec074b9d3754ed38350d7, type: 3}
+  NoticeVacuum: {fileID: 8300000, guid: 1641f70e91f152a4a8e9ea6e2515f931, type: 3}
+  NoticeSpider: {fileID: 8300000, guid: 7915bcd567670334c84080470a8192d3, type: 3}
+  NoticeRelay: {fileID: 8300000, guid: 362f222e01544104380d4413f5f00c3b, type: 3}
   StepLight: {fileID: 8300000, guid: 523b2da1f23c09c439c05e2a093a3e40, type: 3}
   SpiderStep: {fileID: 8300000, guid: fb1bed33b5a2410489f36237abc38a7d, type: 3}
   GuardSteps:
@@ -104,11 +114,8 @@ MonoBehaviour:
   - {fileID: 8300000, guid: c56396902652bf34e9874f6636b444e6, type: 3}
   - {fileID: 8300000, guid: db864e10355c6914baf930120c944e67, type: 3}
   MotorServo: {fileID: 8300000, guid: 31468dcf6caf0db4d898ff5c658ee01e, type: 3}
-  MotorTracks: {fileID: 8300000, guid: df316aeab6db0d847823e935e771ab70, type: 3}
-  MotorBrush: {fileID: 8300000, guid: 207c3e8ab77c64040a6ffec2e8454f91, type: 3}
   MotorTurbine: {fileID: 8300000, guid: 0b8a2d970630f4e47aecda792bbe1ed5, type: 3}
-  GuardCharge: {fileID: 8300000, guid: a1259822541dd59428ffd7e971303bbe, type: 3}
-  GuardPatrol: {fileID: 8300000, guid: 8c56e57e2bf41fd42978e52882fb2906, type: 3}
+  RobotWheels: {fileID: 8300000, guid: d130da0f807acdf4896295edeb7bef07, type: 3}
   GuardChase: {fileID: 8300000, guid: 9e9350fd1f061ba4ea7feebdec15ad24, type: 3}
   GooSplat: {fileID: 8300000, guid: 0311c7fe23cb7254c857f482313d69dc, type: 3}
   GasHiss: {fileID: 8300000, guid: b2100f3f1be5f1948b84bc6ebae8be02, type: 3}
@@ -184,7 +191,6 @@ MonoBehaviour:
   - {fileID: 8300000, guid: b080045327b71d94eae65e82c0c73be6, type: 3}
   - {fileID: 8300000, guid: f6fd9d1bc616d7f44b0455134d831976, type: 3}
   - {fileID: 8300000, guid: 693bfd5c9458ac141833043772ae14b8, type: 3}
-  LaserHum: {fileID: 8300000, guid: 89ddd27c7f992754995d390ca1a046d6, type: 3}
   DoorSlide: {fileID: 8300000, guid: 1dbcc96609a097841a1e66cd37289d15, type: 3}
   Alarm: {fileID: 8300000, guid: 267f9d79fe8010e47b0ffa4ab4a22afc, type: 3}
   OfficeHum: {fileID: 8300000, guid: 5e9035f614bad4a4b9e45e7d530bcccc, type: 3}

@@ -160,6 +160,7 @@ namespace Stealth.Player
             if (m_Player.UseTarget is NameSign sign) { sign.Copy(); return; } // a showroom sign: its name into this player's clipboard, here
             if (m_Player.UseTarget is VaultConsole console) { m_Player.VaultPanels.StartConsole(console); return; } // its minigame, here; the server hears when solved
             if (m_Player.UseTarget.Kind == UseKind.CarBench) { m_Player.AtBench = true; return; }      // the bench opens here; its moves are asked of the server
+            if (m_Player.UseTarget.Kind == UseKind.CarCrates) { m_Player.AtCrates = true; return; }    // the crates open here, the same way
             if (m_Player.UseTarget.Kind == UseKind.Workbench) { m_Player.UpgradeBench.OpenUpgrades(); return; }   // the car upgrade bench: its screen here, the upgrades asked of the server
             if (m_Player.UseTarget is CampStand stand) { m_Player.CampStands.OpenCamp(stand); return; }        // a camp's stand: its sheet here, the pick asked of the server
             m_Player.Link.SendUse(m_Player.UseTarget.Kind, m_Player.UseTarget.Index);

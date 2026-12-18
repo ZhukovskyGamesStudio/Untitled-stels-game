@@ -60,7 +60,7 @@ namespace Stealth.EditorTools
         static bool ShortLoop(string path)
         {
             string name = System.IO.Path.GetFileNameWithoutExtension(path);
-            return name == "car_engine" || name.StartsWith("motor_") || name == "robot_motor" || name == "drone_rotor" || name.EndsWith("_hum") || name == "grind"
+            return name == "car_engine" || name.StartsWith("motor_") || name == "robot_motor" || name == "robot_wheels" || name == "drone_rotor" || name.EndsWith("_hum") || name == "grind"
                 || name.StartsWith("guard_") || name == "alarm";
         }
 
@@ -102,7 +102,6 @@ namespace Stealth.EditorTools
                 b.VoiceChase = Clip("Robots/voice_chase");
                 b.VoiceLost = Clip("Robots/voice_lost");
                 b.VoiceEliminated = Clip("Robots/voice_eliminated");
-                b.LaserHum = Clip("Environment/laser_hum");
                 b.DoorSlide = Clip("Environment/door_slide");
                 b.Alarm = Clip("Environment/alarm");
                 b.OfficeHum = Clip("Environment/office_hum");
@@ -132,11 +131,19 @@ namespace Stealth.EditorTools
                 FillLateClips(Bank);
                 EditorUtility.SetDirty(Bank);
             }
-            if (Bank.GuardCharge == null || Bank.GuardPatrol == null || Bank.GuardChase == null)
+            if (Bank.GuardChase == null)
             {
-                Bank.GuardCharge = Clip("Robots/guard_charge");
-                Bank.GuardPatrol = Clip("Robots/guard_patrol");
                 Bank.GuardChase = Clip("Robots/guard_chase");
+                EditorUtility.SetDirty(Bank);
+            }
+            if (Bank.RobotWheels == null)
+            {
+                Bank.RobotWheels = Clip("Robots/robot_wheels");
+                EditorUtility.SetDirty(Bank);
+            }
+            if (Bank.MotionBeep == null || Bank.NoticeCamera == null || Bank.SmotherStatic == null)
+            {
+                FillNoticeClips(Bank);
                 EditorUtility.SetDirty(Bank);
             }
             if (Bank.CampLevel == null)
@@ -280,11 +287,8 @@ namespace Stealth.EditorTools
             b.StepLight = Clip("Robots/step_light");
             b.SpiderStep = Clip("Robots/spider_step");
             b.MotorServo = Clip("Robots/motor_servo");
-            b.GuardCharge = Clip("Robots/guard_charge");
-            b.GuardPatrol = Clip("Robots/guard_patrol");
             b.GuardChase = Clip("Robots/guard_chase");
-            b.MotorTracks = Clip("Robots/motor_tracks");
-            b.MotorBrush = Clip("Robots/motor_brush");
+            b.RobotWheels = Clip("Robots/robot_wheels");
             b.MotorTurbine = Clip("Robots/motor_turbine");
             b.SpeakerMusic = Clip("Items/speaker_music");
             b.FuelGulp = Clip("Items/fuel_gulp");
@@ -301,6 +305,21 @@ namespace Stealth.EditorTools
             b.CarBump = Clip("Car/car_bump");
             b.DoorOpen = Clip("Environment/door_open");
             b.DoorShut = Clip("Environment/door_shut");
+            FillNoticeClips(b);
+        }
+
+        static void FillNoticeClips(SoundBank b)
+        {
+            b.MotionBeep = Clip("Robots/motion_beep");
+            b.SmotherStatic = Clip("Robots/smother_static");
+            b.NoticeCamera = Clip("Robots/notice_camera");
+            b.NoticeMotion = Clip("Robots/notice_motion");
+            b.NoticeLidar = Clip("Robots/notice_lidar");
+            b.NoticePlate = Clip("Robots/notice_plate");
+            b.NoticeTurret = Clip("Robots/notice_turret");
+            b.NoticeVacuum = Clip("Robots/notice_vacuum");
+            b.NoticeSpider = Clip("Robots/notice_spider");
+            b.NoticeRelay = Clip("Robots/notice_relay");
         }
 
         /// <summary>Music, ambience, alarm, a 2D voice and a pool of 3D voices; placed in the scene.</summary>
@@ -321,7 +340,8 @@ namespace Stealth.EditorTools
             d.HauntVoice = Source("HauntVoice");
             d.HauntRing = Source("HauntRing");
             d.HauntCrowd = Source("HauntCrowd");
-            foreach (var s in new[] { d.HauntVoice, d.HauntRing, d.HauntCrowd }) { s.playOnAwake = false; s.bypassListenerEffects = true; }
+            d.SmotherStatic = Source("SmotherStatic");
+            foreach (var s in new[] { d.HauntVoice, d.HauntRing, d.HauntCrowd, d.SmotherStatic }) { s.playOnAwake = false; s.bypassListenerEffects = true; }
             root.AddComponent<VoiceCapture>(); // this peer's microphone (voice chat)
             return root;
         });
@@ -431,8 +451,11 @@ namespace Stealth.EditorTools
             return mouth;
         }
 
-        /// <summary>A looping 3D sound on a prefab (configured at runtime by <see cref="LoopSound"/>).</summary>
-        internal static void AddLoop(GameObject root, AudioClip clip, float pitch = 1f)
+        /// <summary>
+        /// A looping 3D sound on a prefab (configured at runtime by <see cref="LoopSound"/>); <paramref name="fullSpeed"/> > 0:
+        /// heard only while it moves, full at that speed.
+        /// </summary>
+        internal static void AddLoop(GameObject root, AudioClip clip, float pitch = 1f, float fullSpeed = 0f)
         {
             var source = root.AddComponent<AudioSource>();
             source.clip = clip;
@@ -440,7 +463,9 @@ namespace Stealth.EditorTools
             source.playOnAwake = false;
             source.loop = true;
             source.spatialBlend = 1f;
-            root.AddComponent<LoopSound>().Source = source;
+            var loop = root.AddComponent<LoopSound>();
+            loop.Source = source;
+            loop.FullSpeed = fullSpeed;
         }
     }
 }

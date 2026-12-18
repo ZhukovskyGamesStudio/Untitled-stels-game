@@ -411,7 +411,7 @@ namespace Stealth.Player
             UnityEngine.Profiling.Profiler.EndSample();
             if (AtUpgrades || AtCamp != null) cracking = true; // at the car upgrade bench: the mouse picks, nobody walks
             CursorMode = !menu && !Downed && !cracking && // in the hatch too: the stash and the sell area are in reach
-                          (Controls.Held(GameAction.Hands) || HoldCursor || DevFlags.ForceHandsMode || AtBench);
+                          (Controls.Held(GameAction.Hands) || HoldCursor || DevFlags.ForceHandsMode || AtBench || AtCrates);
             // the start screen (just joined the camp): the figure stands on its spot, the mouse picks the look, it does not walk
             if (Choosing) cracking = true;
             bool freeCursor = FreeCursor(menu);
@@ -610,8 +610,11 @@ namespace Stealth.Player
         /// <summary>Server-owned: caught in a net — no walking until torn out of it.</summary>
         public bool Netted { get; internal set; }
 
-        /// <summary>Server-owned: stunned until this server time.</summary>
-        public double StunnedUntil { get; internal set; }
+        /// <summary>Server-owned: hears nothing of the game until this server time, then hearing comes back (a banshee's shriek, <see cref="AilmentRules.Hearing"/>).</summary>
+        public double DeafUntil { get; internal set; }
+
+        /// <summary>How deaf they are now, 0..1: all through the shriek's spell, less as hearing comes back.</summary>
+        public float Deafness => 1f - AilmentRules.Hearing(Session.ServerTime, DeafUntil, Tuning.Player.Ailments);
 
         /// <summary>Server-owned: the muddle and when it wears off (server time).</summary>
         public Muddle Muddled { get; internal set; }
@@ -633,7 +636,6 @@ namespace Stealth.Player
         /// <summary>This player hears voices backwards now: the others' and the robots' lines.</summary>
         public bool HearsBackwards => Session.ServerTime < BackwardsUntil;
 
-        public bool Stunned => Session.ServerTime < StunnedUntil;
 
         /// <summary>The muddle in effect now.</summary>
         public Muddle ActiveMuddle => Session.ServerTime < MuddledUntil ? Muddled : Muddle.None;
@@ -756,6 +758,9 @@ namespace Stealth.Player
         /// or Tab again, the menu, a fall, or walking away from the car.
         /// </summary>
         public bool AtBench { get; internal set; }
+
+        /// <summary>Owner: the car's crates are open (E at their stack): the backpack open as with Tab, the crates' grids beside it; closes as the bench does.</summary>
+        public bool AtCrates { get; internal set; }
 
         /// <summary>Every peer but the server: the server's word on the gear.</summary>
         public void ApplyGear(double coffeeUntil, ushort loadout, double ramUntil, byte flags)
@@ -960,7 +965,7 @@ namespace Stealth.Player
         {
             var car = TheCar;
             if (car == null || SeatIndex >= 0 || CaptiveRules.Held(Captive) || !car.Inside(transform.position)) { CarSpot = Vector3.zero; return; }
-            var spot = car.transform.InverseTransformPoint(transform.position);
+            var spot = car.Frame.InverseTransformPoint(transform.position);
             m_SpotNow = spot;
             // (still where it was to a centimetre: nothing to send)
             if ((spot - CarSpot).sqrMagnitude > 1e-4f) CarSpot = spot;

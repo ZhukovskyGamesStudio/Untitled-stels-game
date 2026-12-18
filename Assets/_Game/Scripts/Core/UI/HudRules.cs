@@ -305,6 +305,7 @@ namespace Stealth.UI
             Level.UseKind.Courier => ReticleIcon.Hand,   // (the reactor's courier: hand it the part)
             Level.UseKind.Chief => ReticleIcon.Hand,     // (the camp's chief: talk, take his errand)
             Level.UseKind.CarBench => ReticleIcon.Craft,
+            Level.UseKind.CarCrates => ReticleIcon.Crate,
             Level.UseKind.KeyDoor => ReticleIcon.Key,
             Level.UseKind.GateLever => ReticleIcon.Lever,
             Level.UseKind.CarSeat => ReticleIcon.Seat,

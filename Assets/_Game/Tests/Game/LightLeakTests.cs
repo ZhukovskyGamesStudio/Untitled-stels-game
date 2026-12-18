@@ -97,7 +97,7 @@ namespace Stealth.Tests
         public void LampsThatCouldShineThroughAWallCastShadows()
         {
             var art = Art;
-            var prefabs = new List<GameObject> { art.RoomLight, art.DeskLamp, art.FloorLamp, art.VendingMachine, art.ExitSign };
+            var prefabs = new List<GameObject> { art.RoomLight, art.BasementLight, art.DeskLamp, art.FloorLamp, art.VendingMachine, art.ExitSign };
             foreach (var prefab in prefabs)
                 foreach (var light in prefab.GetComponentsInChildren<Light>(true))
                 {
@@ -196,7 +196,7 @@ namespace Stealth.Tests
         [Test, Category("Assets")] // (scans the built assets: runs when an asset changed)
         public void MaterialsEitherTakeLightOrReallyGlow()
         {
-            var unlitAllowed = new HashSet<string> { "Laser", "LaserSheet", "LaserCore", "LaserGlow", "LampGlow", "Radio", "Stomp", "Window", "Tracer", "FireFlame", "FireSpark" }; // (fire: additive, HDR — it blooms)
+            var unlitAllowed = new HashSet<string> { "Laser", "LaserSheet", "LaserCore", "LaserGlow", "GunLaser", "GunDot", "GunFlash", "LampGlow", "Radio", "Stomp", "Window", "Tracer", "FireFlame", "FireSpark" }; // (fire: additive, HDR — it blooms)
             foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets/_Game/Art/Materials" }))
             {
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));

@@ -26,6 +26,7 @@ namespace Stealth.Tests
         /// <summary>References that are allowed to stay empty (optional by design).</summary>
         static readonly HashSet<string> Optional = new()
         {
+            "Car.Crates",                   // only the van has a stack of crates: the pickup's open at its workbench
             "SecurityCamera.Status.Light",  // the spot light shows the camera's status instead
             "SafeKey.Safe",                 // only a safe's keys: the conspiracy hatch's locks are not safes (SafeKey.Pad is set by its keypad)
             "GlowLamp.Picture",             // only a lamp with one shade has the eye's light in it
@@ -35,6 +36,7 @@ namespace Stealth.Tests
             "RobotController.PatchPrefab",  // only the robots that leave goo, smoke or gas
             "RobotController.Tracer",       // only the robot with a gun
             "RobotController.Muzzle",
+            "RobotController.Gun",          // only the gunner's arm aims itself
             "RobotController.Mouth",        // only a robot made of parts (it has lines of its own to say from it)
             "HazardView.Body",              // a puddle has a body, a cloud has particles
             "HazardView.Cloud",
@@ -353,37 +355,52 @@ namespace Stealth.Tests
         }
 
         /// <summary>
-        /// The car's four shelves (the trunk upgrade): each a shelf of its own number with its grid's corner on its board's
-        /// top — the grid runs along the board and lies within it, clear of its ends — and a piece for every cell.
+        /// No robot hums standing still (the play of 2026-12-17: the motors and «sensor» hums of every robot in earshot piled
+        /// into one noise): a wheel, rotor or track loop sounds only while the robot moves (<see cref="Stealth.Audio.LoopSound.OnlyMoving"/>),
+        /// the guard's voice loop only while it chases, and the laser gate does not hum.
         /// </summary>
         [Test]
-        public void TheCarsShelvesLieOnTheirBoards()
+        public void NoRobotHumsStandingStill()
         {
-            var car = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Vehicles/Car.prefab");
-            Assert.IsNotNull(car);
-            var shelves = car.GetComponentsInChildren<Stealth.Vehicles.CarShelf>(true).OrderBy(s => s.Number).ToArray();
-            Assert.AreEqual(Stealth.Vehicles.CarShelves.Count, shelves.Length, "the trunk's four shelves");
-            var grid = Stealth.Vehicles.CarShelves.GridSize;
-            for (int i = 0; i < shelves.Length; i++)
+            int robots = 0;
+            foreach (var path in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/_Game/Prefabs/Robots", "Assets/_Game/Prefabs/Sensors" }).Select(AssetDatabase.GUIDToAssetPath))
             {
-                var shelf = shelves[i];
-                Assert.AreEqual(i, shelf.Number);
-                Assert.IsNotNull(shelf.Board, $"shelf {i}: its board");
-                Assert.IsTrue(shelf.Surface != null && shelf.Surface.Grid != null && shelf.Surface.Highlights != null, $"shelf {i}: its grid on the board");
-                Assert.AreEqual(Stealth.Vehicles.CarShelves.Columns * Stealth.Vehicles.CarShelves.Rows, shelf.Pieces.Length, $"shelf {i}: a piece per cell");
-                var board = shelf.GetComponentsInChildren<MeshFilter>(true).First(f => f.name.Contains($"Shelf{i + 1}_Board"));
-                var b = board.sharedMesh.bounds;
-                // the grid's far corners in the board mesh's own space: on its top, within its length and depth
-                foreach (var corner in new[] { Vector3.zero, new Vector3(grid.x, 0f, 0f), new Vector3(0f, 0f, -grid.y), new Vector3(grid.x, 0f, -grid.y) })
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefab == null || prefab.GetComponent<Detector>() == null && !path.EndsWith("LaserGate.prefab")) continue;
+                using (var robot = new AssembledRobot(prefab))
                 {
-                    var p = board.transform.InverseTransformPoint(shelf.Board.TransformPoint(corner));
-                    var lo = b.min - Vector3.one * 0.01f;
-                    var hi = b.max + Vector3.one * 0.01f;
-                    Assert.IsTrue(p.x >= lo.x && p.x <= hi.x && p.y >= lo.y && p.y <= hi.y && p.z >= lo.z && p.z <= hi.z,
-                        $"shelf {i}: the grid's corner {corner} lies off its board ({p} not in {b})");
+                    var go = robot.Go;
+                    bool mobile = go.GetComponent<RobotController>() != null;
+                    foreach (var loop in go.GetComponentsInChildren<Stealth.Audio.LoopSound>(true))
+                    {
+                        if (loop.Source == null || loop.Source.clip == null) continue;
+                        Assert.IsTrue(mobile && loop.OnlyMoving, $"{path}: {loop.name} hums standing still ({loop.Source.clip.name})");
+                    }
+                    foreach (var g in go.GetComponentsInChildren<Stealth.Audio.GuardSounds>(true))
+                        Assert.IsTrue(g.Charging == null && g.Patrolling == null, $"{path}: the guard hums resting or on its rounds");
+                    robots++;
                 }
-                Assert.AreEqual(0f, Vector3.Dot(shelf.Board.up, Vector3.up) - 1f, 1e-3f, $"shelf {i}: the grid lies flat");
             }
+            Assert.Greater(robots, 20, "every robot and device was looked at");
+        }
+
+        /// <summary>
+        /// Both cars: the floor things lie on (an area at least), and everything inside under the body, so it rides its
+        /// bounce; the van has its stack of crates (the pickup's are opened at its workbench).
+        /// </summary>
+        [Test]
+        public void TheCarsFloorAndCratesRideTheBody()
+        {
+            foreach (var path in new[] { "Assets/_Game/Prefabs/Vehicles/Car.prefab", "Assets/_Game/Prefabs/Vehicles/Van.prefab" })
+            {
+                var car = AssetDatabase.LoadAssetAtPath<Stealth.Vehicles.Car>(path);
+                Assert.IsNotNull(car, path);
+                Assert.Greater(car.Floor.Count, 0, $"{car.name}: its floor");
+                Assert.IsNotNull(car.Body, $"{car.name}: its body");
+                foreach (var part in car.Seats.Concat(new[] { car.Bed, car.CargoRoot }))
+                    Assert.IsTrue(part.IsChildOf(car.Body), $"{car.name}: {part.name} under the body");
+            }
+            Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<Stealth.Vehicles.Car>("Assets/_Game/Prefabs/Vehicles/Van.prefab").Crates, "the van's crates");
         }
     }
 }

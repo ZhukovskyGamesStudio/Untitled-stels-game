@@ -13,6 +13,7 @@ namespace Stealth.Level
 
         internal override float Wall(PlanRoom room, GroupSpot s, int roll)
         {
+            if (Layout.InBasement(room)) return BasementWall(s, roll);
             switch (room.Type)
             {
                 case RoomType.Corridor when Layout.PlanKind == HouseKind.Apartments: return LandingWall(s, roll);
@@ -39,6 +40,7 @@ namespace Stealth.Level
 
         internal override void Island(PlanRoom room, GroupSpot s, double roll)
         {
+            if (Layout.InBasement(room)) return; // (the basement's ways: nothing in the middle)
             switch (room.Type)
             {
                 case RoomType.Lobby when Layout.PlanKind == HouseKind.Hospital: AdmissionsIsland(s, roll); return;
@@ -47,6 +49,15 @@ namespace Stealth.Level
                 case RoomType.Hall when LiftAt(room) != null: return; // (the way to the lifts)
                 case RoomType.Hall: HallIsland(s, roll); return;
             }
+        }
+
+        /// <summary>The apartment block's basement corridor and stair hall: what was left down there, far apart; mostly bare wall.</summary>
+        float BasementWall(GroupSpot s, int roll)
+        {
+            if (roll < 18) return s.Single(PropKind.Boxes, 0.75f);
+            if (roll < 30) return s.Single(PropKind.DrumPair, 0.75f);
+            if (roll < 38) return s.Single(PropKind.HandTruck, 0.6f);
+            return 0f;
         }
 
         float LandingWall(GroupSpot s, int roll)

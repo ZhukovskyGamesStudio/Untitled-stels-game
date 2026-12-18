@@ -312,6 +312,9 @@ namespace Stealth.Game
         /// <summary>Asleep: a snore every this many seconds; sat waiting: a sniff between these.</summary>
         public const float SnoreEvery = 3.8f, SniffMin = 5f, SniffMax = 11f;
 
+        /// <summary>How loud his snore is: a quarter of what it was (the user 2026-12-18: «too loud, heard from far away»).</summary>
+        public const float SnoreVolume = 0.125f;
+
         /// <summary>
         /// The sound of his body changing what it does (pure): the leap up into a grate, the drop out of one, the hop into
         /// or out of the car's bed.

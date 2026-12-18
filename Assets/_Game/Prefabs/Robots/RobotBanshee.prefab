@@ -472,6 +472,7 @@ MonoBehaviour:
   PatchPrefab: {fileID: 0}
   Tracer: {fileID: 0}
   Muzzle: {fileID: 0}
+  Gun: {fileID: 0}
   Tripod: {fileID: 0}
 --- !u!114 &6840509945026764395
 MonoBehaviour:
@@ -500,7 +501,7 @@ AudioSource:
   m_Resource: {fileID: 8300000, guid: 044308db430614c4bba9b56853f9df59, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 1
-  m_Pitch: 1
+  m_Pitch: 0.8
   Loop: 1
   Mute: 0
   Spatialize: 0
@@ -596,6 +597,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Audio.LoopSound
   Source: {fileID: 893144540035394139}
+  FullSpeed: 2.5
 --- !u!1 &4881789430917829844
 GameObject:
   m_ObjectHideFlags: 0

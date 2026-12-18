@@ -12,9 +12,9 @@ namespace Stealth.Player
 {
     /// <summary>
     /// What robots do to a player short of knocking them out (<see cref="AilmentRules"/>): a drone's net (hold E to tear
-    /// out), a banshee's stun, what the nurse's sedative leaves after her bed (a muddled head, the room swimming round,
+    /// out), a banshee's shriek that deafens, what the nurse's sedative leaves after her bed (a muddled head, the room swimming round,
     /// teammates heard backwards), the goo, smoke and gas left on the floor (<see cref="Hazards"/>). The server owns the
-    /// net, the stun and the sedative's after-effects; the owner reads the patches it stands in.
+    /// net, the deafness and the sedative's after-effects; the owner reads the patches it stands in.
     /// </summary>
     public sealed class PlayerAilments
     {
@@ -30,10 +30,10 @@ namespace Stealth.Player
         internal float Struggle, m_NettedAt;
 
         /// <summary>Client: the server's ailments of this player.</summary>
-        public void ApplyAilments(bool netted, double stunnedUntil, Muddle muddle, double muddledUntil, double dizzyUntil, double backwardsUntil, double hauntedUntil, double coloursUntil)
+        public void ApplyAilments(bool netted, double deafUntil, Muddle muddle, double muddledUntil, double dizzyUntil, double backwardsUntil, double hauntedUntil, double coloursUntil)
         {
             m_Player.Netted = netted;
-            m_Player.StunnedUntil = stunnedUntil;
+            m_Player.DeafUntil = deafUntil;
             m_Player.Muddled = muddle;
             m_Player.MuddledUntil = muddledUntil;
             m_Player.DizzyUntil = dizzyUntil;
@@ -47,7 +47,7 @@ namespace Stealth.Player
 
         /// <summary>
         /// Owner: what the ailments do to this frame's input — a muddled head turns the keys round, a dizzy one turns and
-        /// leans the view by itself, a net or a stun holds the legs; holding E tears the net. Also reads the patches under
+        /// leans the view by itself, a net holds the legs; holding E tears the net. Also reads the patches under
         /// the feet (goo slows, smoke blinds, gas is gas).
         /// </summary>
         internal PlayerInputState AilInput(PlayerInputState input)
@@ -63,7 +63,7 @@ namespace Stealth.Player
             float dizzy = m_Player.Downed || m_Player.CrackingSafe != null ? 0f : AilmentRules.Dizziness(now, m_Player.DizzyUntil, AilmentTuning);
             m_Player.Motor.Spin = dizzy * AilmentRules.Spin(now, m_Player.DizzyUntil, AilmentTuning);
             m_Player.Motor.Tilt = dizzy * AilmentRules.Tilt(now, AilmentTuning);
-            if (m_Player.Netted || m_Player.Stunned)
+            if (m_Player.Netted)
             {
                 input.Move = Vector2.zero;
                 input.Jump = false;
@@ -84,7 +84,7 @@ namespace Stealth.Player
         }
 
         /// <summary>Owner: share of the walking speed the ailments leave.</summary>
-        internal float AilmentSpeed => AilmentRules.Speed(m_Player.InGoo, m_Player.Netted, m_Player.Stunned, AilmentTuning);
+        internal float AilmentSpeed => AilmentRules.Speed(m_Player.InGoo, m_Player.Netted, AilmentTuning);
 
         /// <summary>Server: a net lands on the player.</summary>
         public void NetServer()
@@ -97,11 +97,11 @@ namespace Stealth.Player
         /// <summary>Server: the owner tore out of the net.</summary>
         public void OnStruggleRequest() => m_Player.Netted = false;
 
-        /// <summary>Server: stunned for so many seconds (a banshee's shriek).</summary>
-        public void StunServer(float seconds)
+        /// <summary>Server: deaf to the whole game for <see cref="AilmentSettings.DeafTime"/>, then hearing comes back (a banshee's shriek; what is heard — <see cref="Stealth.Audio.AudioDirector"/>, on their own peer).</summary>
+        public void DeafenServer()
         {
             if (!m_Player.IsServer || m_Player.Downed || m_Player.Invulnerable) return;
-            m_Player.StunnedUntil = System.Math.Max(m_Player.StunnedUntil, Session.ServerTime + seconds);
+            m_Player.DeafUntil = System.Math.Max(m_Player.DeafUntil, Session.ServerTime + AilmentTuning.DeafTime);
         }
 
         /// <summary>Server: a muddled head for a while (which one — by the seeded number).</summary>
@@ -149,7 +149,7 @@ namespace Stealth.Player
         internal void ClearAilmentsServer()
         {
             m_Player.Netted = false;
-            m_Player.StunnedUntil = 0;
+            m_Player.DeafUntil = 0;
             m_Player.MuddledUntil = 0;
             m_Player.Muddled = Muddle.None;
             m_Player.DizzyUntil = 0;

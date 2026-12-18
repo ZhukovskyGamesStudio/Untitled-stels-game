@@ -31,14 +31,22 @@ namespace Stealth.Audio
         [SerializeField] internal AudioClip SeismicThump;
         [Tooltip("A camera that is noticing someone beeps, faster and faster.")]
         [SerializeField] internal AudioClip CameraBeep;
+        [Tooltip("A motion sensor watching a motion: a rattle of its scales, faster and faster (not the camera's beep).")]
+        [SerializeField] internal AudioClip MotionBeep;
+        [Tooltip("A soft interference loop heard while a thumper smothers the player (AudioDirector.SmotherStatic).")]
+        [SerializeField] internal AudioClip SmotherStatic;
+        [Tooltip("Each device's own sound as it starts to notice someone, made of what it is (generate_sounds.py notice_*): the camera's servo and lens, the motion sensor's hiss, the lidar's sweep, the plate's relay, the turret's cocking, the vacuum's fan, the spider's chitter, the relay's radio. The play of 2026-12-17: every device noticed with one robot blip.")]
+        [SerializeField] internal AudioClip NoticeCamera, NoticeMotion, NoticeLidar, NoticePlate, NoticeTurret, NoticeVacuum, NoticeSpider, NoticeRelay;
         [Tooltip("Older single steps of a paw and a spider's foot (no longer played: the walking robots step with the takes below).")]
         [SerializeField] internal AudioClip StepLight, SpiderStep;
         [Tooltip("The walking robots' steps by their size, weight and threat (AudioRules.StepOf, Tools/Audio/recorded.py *_step): four takes of each; the rest step with RobotStep.")]
         [SerializeField] internal AudioClip[] GuardSteps = new AudioClip[0], HeavySteps = new AudioClip[0], StompSteps = new AudioClip[0], LightSteps = new AudioClip[0], SpiderSteps = new AudioClip[0];
-        [Tooltip("Motor loops of the other robots: joints of legged ones, tracks, the sweeper's brush, a turbine.")]
-        [SerializeField] internal AudioClip MotorServo, MotorTracks, MotorBrush, MotorTurbine;
-        [Tooltip("A guard's loops (GuardSounds): resting on its dock, walking its rounds, chasing.")]
-        [SerializeField] internal AudioClip GuardCharge, GuardPatrol, GuardChase;
+        [Tooltip("A servo's whir and a turbine's whine: the windups of a blow and of a shriek (RobotTelegraph).")]
+        [SerializeField] internal AudioClip MotorServo, MotorTurbine;
+        [Tooltip("The quiet roll of a wheeled or tracked robot's wheels, heard only while it moves (LoopSound.FullSpeed; pitched by its size).")]
+        [SerializeField] internal AudioClip RobotWheels;
+        [Tooltip("A guard's voice loop while it hunts (GuardSounds).")]
+        [SerializeField] internal AudioClip GuardChase;
         [Tooltip("The new robots' one-shots: goo squirted on the floor, smoke/gas let out, the banshee's shriek, a net launched, the salesman's pitch, a door drilled open, a lock set / a grille screwed back, an armed guard's shot, the relay speaker's lure call.")]
         [SerializeField] internal AudioClip GooSplat, GasHiss, Shriek, NetThrow, SalesPitch, DoorBreak, LockClack, GunShot, LureCall;
 
@@ -73,7 +81,7 @@ namespace Stealth.Audio
         [SerializeField] internal AudioClip[] ChiefVoice = new AudioClip[0];
 
         [Header("Environment")]
-        [SerializeField] internal AudioClip LaserHum, DoorSlide, Alarm, OfficeHum, GasWind;
+        [SerializeField] internal AudioClip DoorSlide, Alarm, OfficeHum, GasWind;
         [Tooltip("A hinged door: the handle's click and a short creak as it opens; the latch's thud as it shuts.")]
         [SerializeField] internal AudioClip DoorOpen, DoorShut;
         [Tooltip("A steel door: the bolt and the sheet; the heavy thud.")]
@@ -148,6 +156,20 @@ namespace Stealth.Audio
         /// <summary>One of several takes of a sound (null: none).</summary>
         public static AudioClip Any(AudioClip[] clips) =>
             clips == null || clips.Length == 0 ? null : clips[Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Next(clips.Length)];
+
+        /// <summary>A device's own «noticing» cue; null for a kind with none (it keeps the common stinger).</summary>
+        public AudioClip Notice(Stealth.Level.RobotKind kind) => kind switch
+        {
+            Stealth.Level.RobotKind.Camera => NoticeCamera,
+            Stealth.Level.RobotKind.MotionSensor => NoticeMotion,
+            Stealth.Level.RobotKind.Lidar => NoticeLidar,
+            Stealth.Level.RobotKind.PressurePlate => NoticePlate,
+            Stealth.Level.RobotKind.Turret => NoticeTurret,
+            Stealth.Level.RobotKind.Vacuum => NoticeVacuum,
+            Stealth.Level.RobotKind.Spider => NoticeSpider,
+            Stealth.Level.RobotKind.Relay => NoticeRelay,
+            _ => null,
+        };
 
         /// <summary>The clip of something the server tells everyone about.</summary>
         public AudioClip Of(GameSound sound) => sound switch

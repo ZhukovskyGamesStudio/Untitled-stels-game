@@ -162,10 +162,11 @@ namespace Stealth.EditorTools
                 t.AlarmOnDetect = true; // a chase sounds the house's alarm (the user, 2026-12-17)
             }, sounds =>
             {
-                // no motor hum: its own voice says what it does — charging on its dock, walking its rounds, chasing
+                // no motor hum and no hum at rest or on its rounds (the play of 2026-12-17: static noise): its steps are
+                // heard, and its voice only when it hunts
                 sounds.Motor = null;
-                sounds.Charging = AudioBuilder.Bank.GuardCharge;
-                sounds.Patrolling = AudioBuilder.Bank.GuardPatrol;
+                sounds.Charging = null;
+                sounds.Patrolling = null;
                 sounds.Chasing = AudioBuilder.Bank.GuardChase;
                 sounds.Steps = Stealth.Audio.RobotStepSound.Guard;
                 sounds.VoicePitch = Stealth.Audio.AudioRules.VoicePitch(RobotKind.Guard);
@@ -313,7 +314,7 @@ namespace Stealth.EditorTools
                     s.LidarRange = 6f; s.LidarHeight = 0.22f; s.LidarTurnSpeed = 140f; s.LidarRate = 15f;
                     t.CanUseStairs = false; // wheels
                     t.PatrolSpeed = 1.4f; t.InvestigateSpeed = 2.2f; t.ChaseSpeed = 3.1f;
-                    t.CanAttack = false; // only raises the alarm (the user's rule, 2026-12-18 playtest): it never strikes
+                    t.CanAttack = false; t.AttackRange = 0f; // it only notices and raises the alarm, like the ceiling vacuum (the user 2026-12-18)
                     // (no puddles: those are the polluter's — RobotKind.Polluter)
                 });
                 var rc = go.GetComponent<RobotController>();
@@ -911,7 +912,8 @@ namespace Stealth.EditorTools
                 config(p.Senses, p.Traits, p.Animation);
                 p.Traits.Windup = WindupFor(name, p.Traits.Attack);
             });
-            AudioBuilder.AddLoop(root, MotorFor(name, rc.Profile.Traits.HoverHeight > 0f), name == "RobotWorker" ? 1.3f : 1f);
+            var motor = MotorFor(name, rc.Profile.Traits.HoverHeight > 0f);
+            if (motor.Clip != null) AudioBuilder.AddLoop(root, motor.Clip, motor.Pitch, motor.FullSpeed);
             // what glows says what it senses (StatusLights, SecurityPalette.Glow): the model's own lens, the part named
             // exactly "Eye", is blue on a robot that sees; its other lamps ("EyeMicRing"…), and every lamp of a blind
             // robot, go with its hearing (yellow). Nothing is stuck on the body: a robot that sees has a lens modelled in.
@@ -923,14 +925,27 @@ namespace Stealth.EditorTools
             return root;
         }
 
-        /// <summary>Every kind of robot hums in its own way: joints of the legged ones, tracks, brush, turbine, rotor, wheels.</summary>
-        internal static AudioClip MotorFor(string name, bool hover) => hover ? AudioBuilder.Bank.DroneRotor : name switch
-        {
-            "RobotGuard" => AudioBuilder.Bank.MotorServo,
-            "RobotThumper" or "RobotWorker" => AudioBuilder.Bank.MotorTracks,
-            "RobotSweeper" => AudioBuilder.Bank.MotorBrush,
-            _ => AudioBuilder.Bank.RobotMotor,
-        };
+        /// <summary>
+        /// What a robot's body sounds like as it goes — never a hum standing still (the play of 2026-12-17: a dozen idle
+        /// motors overlapped into one noise): the wheeled and tracked ones a quiet roll of their wheels, a flyer its rotor,
+        /// both only while they move (full at <c>FullSpeed</c> m/s, <see cref="Stealth.Audio.AudioRules.MovingLoop"/>),
+        /// pitched by their size; the legged ones and the tripod none — every foot they put down is heard instead
+        /// (<see cref="Stealth.Enemies.Detector.FootDown"/>).
+        /// </summary>
+        internal static (AudioClip Clip, float Pitch, float FullSpeed) MotorFor(string name, bool hover) => hover
+            ? (AudioBuilder.Bank.DroneRotor, name == "RobotBanshee" ? 0.8f : 1f, 2.5f)
+            : name switch
+            {
+                "RobotWorker" => (AudioBuilder.Bank.RobotWheels, 1.05f, 2.4f),
+                "RobotWarden" => (AudioBuilder.Bank.RobotWheels, 0.95f, 2.4f),
+                "RobotSweeper" => (AudioBuilder.Bank.RobotWheels, 1.2f, 2.2f),
+                "RobotPolluter" => (AudioBuilder.Bank.RobotWheels, 1.12f, 2.2f),
+                "RobotSmoker" => (AudioBuilder.Bank.RobotWheels, 1f, 2.4f),
+                "RobotSalesman" => (AudioBuilder.Bank.RobotWheels, 1.15f, 2.6f),
+                "RobotExterminator" => (AudioBuilder.Bank.RobotWheels, 0.85f, 2.8f),
+                "RobotDriller" => (AudioBuilder.Bank.RobotWheels, 0.72f, 2.4f), // (tracks: lower, slower)
+                _ => (null, 1f, 0f), // legs, a tripod, a crate: its steps are its sound
+            };
 
         /// <summary>Robot / device with its own movement script (<see cref="SecurityDevice"/>).</summary>
         internal static GameObject Device<T>(string name, string file, string bodyMat, bool moves, bool fullRotation, Action<GameObject, T> config) where T : SecurityDevice
@@ -1228,7 +1243,6 @@ namespace Stealth.EditorTools
             var gate = root.AddComponent<LaserGate>();
             gate.Profile = ConfigBuilder.Profile<LaserGateProfile>("LaserGate");
             root.AddComponent<LaserGateNet>();
-            AudioBuilder.AddLoop(root, AudioBuilder.Bank.LaserHum);
             gate.EmitterA = Emitter("EmitterA", 90f);
             gate.EmitterB = Emitter("EmitterB", -90f);
             gate.Beams = Enumerable.Range(0, 3)

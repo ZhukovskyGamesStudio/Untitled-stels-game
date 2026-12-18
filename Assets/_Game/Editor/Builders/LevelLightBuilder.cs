@@ -130,12 +130,42 @@ namespace Stealth.EditorTools
             return root;
         }
 
-        internal static GameObject BuildRoomLight()
+        internal static GameObject BuildRoomLight() => BuildCeilingLight(false);
+
+        /// <summary>
+        /// The basement's lamp (<see cref="LevelArt.BasementLight"/>): a bare bulb in a batten holder on a short cord — what a
+        /// block's technical underground has instead of the offices' panels (the user, 2026-12-18). The same light and
+        /// <see cref="RoomLight"/> as the panel lamp.
+        /// </summary>
+        internal static GameObject BuildBasementLight() => BuildCeilingLight(true);
+
+        static GameObject BuildCeilingLight(bool bulb)
         {
-            var root = new GameObject("RoomLight");
+            var root = new GameObject(bulb ? "BasementLight" : "RoomLight");
             var panels = new List<Renderer>();
+            if (bulb)
+            {
+                // (editor-made pieces: a rose on the slab, the cord, the holder, the bulb — the glowing part is the bulb)
+                MeshRenderer Piece(PrimitiveType shape, string name, Vector3 at, Vector3 scale, string material)
+                {
+                    var go = GameObject.CreatePrimitive(shape);
+                    Object.DestroyImmediate(go.GetComponent<Collider>());
+                    go.name = name;
+                    go.transform.SetParent(root.transform, false);
+                    go.transform.localPosition = at;
+                    go.transform.localScale = scale;
+                    var r = go.GetComponent<MeshRenderer>();
+                    r.sharedMaterial = M(material);
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    return r;
+                }
+                Piece(PrimitiveType.Cylinder, "Rose", new Vector3(0f, -0.01f, 0f), new Vector3(0.09f, 0.01f, 0.09f), "LampHousing");
+                Piece(PrimitiveType.Cylinder, "Cord", new Vector3(0f, -0.13f, 0f), new Vector3(0.008f, 0.12f, 0.008f), "LampHousing");
+                Piece(PrimitiveType.Cylinder, "Holder", new Vector3(0f, -0.27f, 0f), new Vector3(0.04f, 0.03f, 0.04f), "LampHousing");
+                panels.Add(Piece(PrimitiveType.Sphere, "EyeBulb", new Vector3(0f, -0.335f, 0f), new Vector3(0.065f, 0.08f, 0.065f), "LampPanel"));
+            }
             // A square fixture of two panels in the middle of the ceiling; the light comes out of it.
-            foreach (float z in new[] { -0.32f, 0.32f })
+            else foreach (float z in new[] { -0.32f, 0.32f })
             {
                 var model = Model("ceiling_lamp");
                 model.name = z < 0 ? "PanelA" : "PanelB";
@@ -148,7 +178,7 @@ namespace Stealth.EditorTools
             // A point light just under the fixture: precise shadows in every direction keep it inside the room.
             // Its cookie lets no light upwards — a recessed panel shines down, so the ceiling around it does not light up
             // as if by nothing. (No invisible geometry: a shadow-only shade still writes depth and hides the panels.)
-            var light = Lamp(root.transform, "Lamp", new Vector3(0f, -0.3f, 0f), Quaternion.identity, LightType.Point,
+            var light = Lamp(root.transform, "Lamp", new Vector3(0f, bulb ? -0.4f : -0.3f, 0f), Quaternion.identity, LightType.Point,
                 Color.white, LightMath.RoomIntensity, 9.5f, LightShadows.Soft);
             light.cookie = LampCookie(LampCookiePath, 0f);
             // a speck that only casts, inside the slab over the fixture (2026-12-01, ShadowCache): the pipeline gives a lamp
@@ -190,8 +220,8 @@ namespace Stealth.EditorTools
                 r.enabled = false;
                 return r;
             }
-            rl.Cores = new[] { Glow("CoreA", new Vector3(0f, -0.082f, -0.32f), new Vector2(1.5f, 0.74f)), Glow("CoreB", new Vector3(0f, -0.082f, 0.32f), new Vector2(1.5f, 0.74f)) };
-            rl.Halo = Glow("Halo", new Vector3(0f, -0.012f, 0f), new Vector2(4.4f, 4.4f));
+            rl.Cores = bulb ? new Renderer[0] : new[] { Glow("CoreA", new Vector3(0f, -0.082f, -0.32f), new Vector2(1.5f, 0.74f)), Glow("CoreB", new Vector3(0f, -0.082f, 0.32f), new Vector2(1.5f, 0.74f)) };
+            rl.Halo = Glow("Halo", new Vector3(0f, -0.012f, 0f), bulb ? new Vector2(1.6f, 1.6f) : new Vector2(4.4f, 4.4f));
             return root;
         }
 

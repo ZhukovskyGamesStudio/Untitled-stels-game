@@ -73,7 +73,7 @@ namespace Stealth.Player
             if (m_Player.InCar)
             {
                 m_LastSeat = -1;
-                m_Player.transform.position = car.transform.TransformPoint(m_Player.BodyView.ShownCarSpot);
+                m_Player.transform.position = car.Frame.TransformPoint(m_Player.BodyView.ShownCarSpot);
                 m_Player.BodyView.FollowRig();
                 return;
             }

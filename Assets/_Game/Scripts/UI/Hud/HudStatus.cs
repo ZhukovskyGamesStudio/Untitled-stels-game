@@ -49,7 +49,7 @@ namespace Stealth.UI
             var state = new ConditionState
             {
                 Traumas = me.Traumas,
-                Stunned = me.Stunned,
+                Deaf = me.Deafness > 0.01f,
                 Netted = me.Netted,
                 Gas = me.GasShare > 0.01f,
                 Coffee = me.Caffeinated,

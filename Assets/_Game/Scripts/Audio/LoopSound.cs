@@ -5,14 +5,18 @@ using UnityEngine;
 namespace Stealth.Audio
 {
     /// <summary>
-    /// A looping 3D sound on a prefab (robot motor, laser hum). The prefab holds the source and the clip;
-    /// loudness and range come from the audio config. Starts at a random point so that two robots never hum in sync.
+    /// A looping 3D sound on a prefab (a robot's wheels, a drone's rotor). The prefab holds the source and the clip;
+    /// loudness and range come from the audio config. Starts at a random point so that two robots never sound in sync.
+    /// A robot's loop sounds only while it moves (<see cref="FullSpeed"/>): nothing on a robot hums standing still —
+    /// the play of 2026-12-17 heard the motors of a dozen idle robots overlapping into one noise.
     /// </summary>
     [RequireComponent(typeof(AudioSource))]
     public class LoopSound : MonoBehaviour
     {
         // the scene's one-of-a-kind objects it uses (null when there is none)
         [SerializeField] internal AudioSource Source;
+        [Tooltip("Sounds only while it moves, full at this ground speed, m/s (AudioRules.MovingLoop: silent standing); 0 — all the time.")]
+        [SerializeField] internal float FullSpeed;
 
         bool m_On = true;
         float m_NextMuffle;
@@ -31,6 +35,7 @@ namespace Stealth.Audio
             Source.maxDistance = mix.LoopMaxDistance;
             Source.volume = mix.Loops;
             Source.dopplerLevel = 0f;
+            if (FullSpeed > 0f && m_FullSpeed <= 0f) ByMotion(FullSpeed);
             if (Source.clip == null) return;
             Source.time = Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Range(0f, Source.clip.length * 0.95f);
             Source.Play();
@@ -47,6 +52,9 @@ namespace Stealth.Audio
             m_HasWas = false;
             m_Speed = 0f;
         }
+
+        /// <summary>It sounds only while it moves (silent standing).</summary>
+        public bool OnlyMoving => m_FullSpeed > 0f || FullSpeed > 0f;
 
         /// <summary>Sounding now (not switched off).</summary>
         public bool On => m_On;

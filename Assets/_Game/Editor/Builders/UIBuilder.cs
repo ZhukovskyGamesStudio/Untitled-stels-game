@@ -421,12 +421,13 @@ namespace Stealth.EditorTools
 
             e.Arc = Prefab(ElementsDir + "/Arc.prefab", () =>
             {
+                // the arc's circle round the shape's pivot, the screen's middle (ArcShape draws it as a mesh)
                 var root = R(null, "Arc", Center, Center, Vector2.zero, Vector2.zero);
-                var arc = R(root, "Shape", Center, Center, new Vector2(0, 92), new Vector2(126, 36));
+                var arc = R(root, "Shape", Center, Center, Vector2.zero, Vector2.zero);
                 var view = root.gameObject.AddComponent<ArcView>();
                 view.Rotator = root;
-                view.Arc = arc;
-                view.Image = Img(arc, Color.white, S("Arc"));
+                view.Shape = arc.gameObject.AddComponent<ArcShape>();
+                view.Shape.raycastTarget = false;
                 return root.gameObject;
             }).GetComponent<ArcView>();
 

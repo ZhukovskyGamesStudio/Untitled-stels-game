@@ -93,10 +93,10 @@ namespace Stealth.Net
         /// <summary>The camp chief's errand (GameManager.Errand, ErrandTarget): the building + 8 × the target; -1: none.</summary>
         readonly NetworkVariable<int> m_Errand = new(-1);
         int m_PushedBench = -1;
-        /// <summary>The trunk's shelves (GameManager.Shelves), one list each (fields of their own: NGO finds no list in an array).</summary>
-        NetworkList<NetInventoryEntry> m_Shelf0, m_Shelf1, m_Shelf2, m_Shelf3;
-        NetworkList<NetInventoryEntry>[] m_Shelves;
-        readonly int[] m_PushedShelves = { -1, -1, -1, -1 };
+        /// <summary>The car's crates (GameManager.Crates), one list each (fields of their own: NGO finds no list in an array).</summary>
+        NetworkList<NetInventoryEntry> m_Crate0, m_Crate1, m_Crate2, m_Crate3;
+        NetworkList<NetInventoryEntry>[] m_Crates;
+        readonly int[] m_PushedCrates = { -1, -1, -1, -1 };
         NetworkList<ulong> m_Cargo, m_Shred;
         readonly NetworkVariable<double> m_ShredStart = new();
         int m_PushedShred = -1;
@@ -124,11 +124,11 @@ namespace Stealth.Net
             m_Game = GetComponent<GameManager>();
             m_Stash = new NetworkList<NetInventoryEntry>();
             m_Bench = new NetworkList<NetInventoryEntry>();
-            m_Shelf0 = new NetworkList<NetInventoryEntry>();
-            m_Shelf1 = new NetworkList<NetInventoryEntry>();
-            m_Shelf2 = new NetworkList<NetInventoryEntry>();
-            m_Shelf3 = new NetworkList<NetInventoryEntry>();
-            m_Shelves = new[] { m_Shelf0, m_Shelf1, m_Shelf2, m_Shelf3 };
+            m_Crate0 = new NetworkList<NetInventoryEntry>();
+            m_Crate1 = new NetworkList<NetInventoryEntry>();
+            m_Crate2 = new NetworkList<NetInventoryEntry>();
+            m_Crate3 = new NetworkList<NetInventoryEntry>();
+            m_Crates = new[] { m_Crate0, m_Crate1, m_Crate2, m_Crate3 };
             m_Cargo = new NetworkList<ulong>();
             m_Shred = new NetworkList<ulong>();
             m_Explored = new NetworkList<ulong>();
@@ -163,7 +163,7 @@ namespace Stealth.Net
             PullStash();
             m_Stash.OnListChanged += _ => PullStash();
             m_Bench.OnListChanged += _ => PullStash();
-            foreach (var shelf in m_Shelves) shelf.OnListChanged += _ => PullStash();
+            foreach (var crate in m_Crates) crate.OnListChanged += _ => PullStash();
             m_Known.OnValueChanged += (_, _) => m_Game.Crafting.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
             m_LastCombine.OnValueChanged += (_, _) => m_Game.Crafting.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
             m_Game.Crafting.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
@@ -233,8 +233,8 @@ namespace Stealth.Net
             PushExplored();
             NetSync.SetList(m_Stash, ref m_PushedStash, m_Game.Stash.Version, m_Game.Stash.Items, NetInventoryEntry.From);
             NetSync.SetList(m_Bench, ref m_PushedBench, m_Game.Bench.Version, m_Game.Bench.Items, NetInventoryEntry.From);
-            for (int i = 0; i < m_Shelves.Length; i++)
-                NetSync.SetList(m_Shelves[i], ref m_PushedShelves[i], m_Game.Shelves[i].Version, m_Game.Shelves[i].Items, NetInventoryEntry.From);
+            for (int i = 0; i < m_Crates.Length; i++)
+                NetSync.SetList(m_Crates[i], ref m_PushedCrates[i], m_Game.Crates[i].Version, m_Game.Crates[i].Items, NetInventoryEntry.From);
             NetSync.Set(m_Known, m_Game.KnownRecipes);
             NetSync.Set(m_PartHouse, m_Game.PartHouse);
             NetSync.Set(m_Errand, m_Game.Errand < 0 ? -1 : m_Game.Errand + 8 * m_Game.ErrandTarget);
@@ -320,12 +320,12 @@ namespace Stealth.Net
             m_Buffer.Clear();
             foreach (var e in m_Bench) m_Buffer.Add(e.ToEntry());
             m_Game.Bench.ApplyReplicated(m_Buffer);
-            for (int i = 0; i < m_Shelves.Length; i++)
+            for (int i = 0; i < m_Crates.Length; i++)
             {
-                if (m_Shelves[i] == null) continue;
+                if (m_Crates[i] == null) continue;
                 m_Buffer.Clear();
-                foreach (var e in m_Shelves[i]) m_Buffer.Add(e.ToEntry());
-                m_Game.Shelves[i].ApplyReplicated(m_Buffer);
+                foreach (var e in m_Crates[i]) m_Buffer.Add(e.ToEntry());
+                m_Game.Crates[i].ApplyReplicated(m_Buffer);
             }
         }
 

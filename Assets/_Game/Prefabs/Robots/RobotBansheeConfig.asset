@@ -28,7 +28,9 @@ MonoBehaviour:
     PeripheralDistance: 2.5
     DetectionSpeed: 0.6
     EyePitch: 0
-    HearingMultiplier: 1.4
+    HearingMultiplier: 2.4
+    HearingSpeed: 1
+    HearingLinger: 1.5
     SeismicRange: 0
     SeismicSpeed: 0.8
     SeismicPeriod: 2.6

@@ -25,6 +25,31 @@ namespace Stealth.UI
     /// <summary>Pure UI helpers (unit tested).</summary>
     public static class UiMath
     {
+        /// <summary>
+        /// The soft veil at the edges of the view while the body is not itself (the user 2026-12-18: «some small effect on the
+        /// screen» when the banshee deafened you, under the nurse's drug, limping after a fall), each 0..1 strong:
+        /// deaf — a pale throb, as if the ears ring; drugged — a pink haze that breathes slowly; limping — a dark red beat
+        /// at a walking pace. Together they mix by strength. Clear (alpha 0) when none.
+        /// </summary>
+        public static Color AilmentVeil(float deaf, float drugged, float limp, float now)
+        {
+            deaf = Mathf.Clamp01(deaf); drugged = Mathf.Clamp01(drugged); limp = Mathf.Clamp01(limp);
+            float a0 = deaf * VeilDeaf * (0.85f + 0.15f * Mathf.Sin(now * 1.3f));
+            float a1 = drugged * VeilDrugged * (0.7f + 0.3f * Mathf.Sin(now * 0.9f));
+            float a2 = limp * VeilLimp * (0.8f + 0.2f * Mathf.Sin(now * 5f));
+            float sum = a0 + a1 + a2;
+            if (sum <= 0.001f) return Color.clear;
+            var c = (UiPalette.PaperDim * a0 + UiPalette.MarkPink * a1 + UiPalette.Stamp * a2) / sum;
+            return c.A(Mathf.Min(VeilMost, Mathf.Max(a0, Mathf.Max(a1, a2))));
+        }
+
+        /// <summary>The veil's strongest edge for each cause, and for all of them at once (it never hides the view).</summary>
+        public const float VeilDeaf = 0.45f, VeilDrugged = 0.32f, VeilLimp = 0.38f, VeilMost = 0.5f;
+
+        /// <summary>A spell's strength: full until its last <paramref name="fade"/> seconds, then down to nothing at <paramref name="until"/>.</summary>
+        public static float Lasting(double now, double until, float fade) =>
+            now >= until ? 0f : Mathf.Clamp01((float)(until - now) / Mathf.Max(0.01f, fade));
+
         /// <summary>The single most important prompt; ties keep the first one added.</summary>
         public static Prompt Choose(IReadOnlyList<Prompt> prompts)
         {

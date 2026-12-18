@@ -184,12 +184,8 @@ namespace Stealth.Game
         void RequestStashAll();
         /// <summary>A quick slot's key: its thing into the hand, the held one into the slot (<see cref="Player.Backpack.QuickToHand"/>).</summary>
         void RequestQuick(int slot);
-        /// <summary>A thing from the car's bed into a cell of the backpack (named by value: <see cref="Vehicles.CargoItem.Pack"/>).</summary>
+        /// <summary>A thing from the car's floor into a cell of the backpack (named by value: <see cref="Vehicles.CargoItem.Pack"/>).</summary>
         void RequestTakeCargo(ulong cargo, byte x, byte y, byte rot);
-        /// <summary>A thing of the backpack onto these cells of the car's bed.</summary>
-        void RequestCargo(int index, byte x, byte y, byte rot);
-        /// <summary>A thing of the car's bed (named by value) to other cells of it, or turned.</summary>
-        void RequestCargoMove(ulong cargo, byte x, byte y, byte rot);
         /// <summary>The thing in a worker's bed (the robot's net id) into a cell of the backpack.</summary>
         void RequestTakeRobotCargo(ulong robot, byte x, byte y, byte rot);
         /// <summary>A battery (backpack index) onto a flashlight (backpack index): recharge.</summary>
@@ -202,10 +198,10 @@ namespace Stealth.Game
         void RequestBench(int index, byte x, byte y, byte rot);
         void RequestUnbench(InventoryEntry from, byte x, byte y, byte rot);
         void RequestBenchMove(InventoryEntry from, byte x, byte y, byte rot);
-        // A shelf in the car's bed (its number: Vehicles.CarShelf.Number), the same way.
-        void RequestShelf(byte shelf, int index, byte x, byte y, byte rot);
-        void RequestUnshelf(byte shelf, InventoryEntry from, byte x, byte y, byte rot);
-        void RequestShelfMove(byte shelf, InventoryEntry from, byte x, byte y, byte rot);
+        // A crate of the car's stack (its number; a move: the target crate in the low four bits, the source in the high), the same way.
+        void RequestCrate(byte crate, int index, byte x, byte y, byte rot);
+        void RequestUncrate(byte crate, InventoryEntry from, byte x, byte y, byte rot);
+        void RequestCrateMove(byte crate, InventoryEntry from, byte x, byte y, byte rot);
         /// <summary>«Combine»: what lies on the bench becomes its recipe's result (or may break).</summary>
         void RequestCombine();
         /// <summary>Raise a car upgrade one level at the garage's upgrade bench (Vehicles.CarUpgrade).</summary>

@@ -31,7 +31,7 @@ namespace Stealth.Net
         readonly NetworkVariable<Vector3> m_CaptiveSpot = new();
         /// <summary>Ailments (PlayerController.Ailments): a net, a stun's end, the muddled head and its end, the ends of the dizziness, of hearing backwards and of the haunted ears (server time).</summary>
         readonly NetworkVariable<bool> m_Netted = new();
-        readonly NetworkVariable<double> m_StunUntil = new();
+        readonly NetworkVariable<double> m_DeafUntil = new();
         readonly NetworkVariable<byte> m_Muddle = new();
         readonly NetworkVariable<double> m_MuddleUntil = new();
         readonly NetworkVariable<double> m_DizzyUntil = new();
@@ -86,7 +86,7 @@ namespace Stealth.Net
             m_Captor.OnValueChanged += (_, _) => Pull();
             m_CaptiveSpot.OnValueChanged += (_, _) => Pull();
             m_Netted.OnValueChanged += (_, _) => Pull();
-            m_StunUntil.OnValueChanged += (_, _) => Pull();
+            m_DeafUntil.OnValueChanged += (_, _) => Pull();
             m_Muddle.OnValueChanged += (_, _) => Pull();
             m_MuddleUntil.OnValueChanged += (_, _) => Pull();
             m_DizzyUntil.OnValueChanged += (_, _) => Pull();
@@ -141,7 +141,7 @@ namespace Stealth.Net
                 NetSync.Set(m_Captor, m_Player.CaptorId);
                 NetSync.Set(m_CaptiveSpot, m_Player.CaptiveSpot);
                 NetSync.Set(m_Netted, m_Player.Netted);
-                NetSync.Set(m_StunUntil, m_Player.StunnedUntil);
+                NetSync.Set(m_DeafUntil, m_Player.DeafUntil);
                 NetSync.Set(m_Muddle, (byte)m_Player.Muddled);
                 NetSync.Set(m_MuddleUntil, m_Player.MuddledUntil);
                 NetSync.Set(m_DizzyUntil, m_Player.DizzyUntil);
@@ -199,7 +199,7 @@ namespace Stealth.Net
                 m_Player.ApplyServerState((Trauma)m_Traumas.Value, m_Downed.Value, m_InHatch.Value, m_Hatch.Value, m_Flashlight.Value);
                 m_Player.ApplyGear(m_Coffee.Value, m_Loadout.Value, m_Ram.Value, m_GearFlags.Value);
                 m_Player.Captivity.ApplyCaptivity((CaptiveKind)m_Captive.Value, m_Captor.Value, m_CaptiveSpot.Value);
-                m_Player.Ailments.ApplyAilments(m_Netted.Value, m_StunUntil.Value, (Muddle)m_Muddle.Value, m_MuddleUntil.Value, m_DizzyUntil.Value, m_BackwardsUntil.Value, m_HauntedUntil.Value, m_ColoursUntil.Value);
+                m_Player.Ailments.ApplyAilments(m_Netted.Value, m_DeafUntil.Value, (Muddle)m_Muddle.Value, m_MuddleUntil.Value, m_DizzyUntil.Value, m_BackwardsUntil.Value, m_HauntedUntil.Value, m_ColoursUntil.Value);
             }
             if (!IsOwner) m_Player.ApplyOwnerState(m_Crouching.Value, m_LookPitch.Value, m_Name.Value.ToString(), (BodyPose)m_Pose.Value, m_LookYaw.Value);
         }

@@ -75,8 +75,6 @@ namespace Stealth.Tests
         public void RequestSellWorld(WorldItem item) => Requests.Add("sell-world");
         public void RequestStashAll() => Requests.Add("stash-all");
         public void RequestTakeCargo(ulong cargo, byte x, byte y, byte rot) => Requests.Add($"take-cargo {x},{y},{rot}");
-        public void RequestCargo(int index, byte x, byte y, byte rot) => Requests.Add($"cargo {index} {x},{y},{rot}");
-        public void RequestCargoMove(ulong cargo, byte x, byte y, byte rot) => Requests.Add($"cargo-move {x},{y},{rot}");
         public void RequestTakeRobotCargo(ulong robot, byte x, byte y, byte rot) => Requests.Add($"take-robot-cargo {robot} {x},{y},{rot}");
         public void RequestRecharge(int battery, int flashlight) => Requests.Add($"recharge {battery} {flashlight}");
         public void RequestRechargeWorld(WorldItem battery, int flashlight) => Requests.Add($"recharge-world {flashlight}");
@@ -85,9 +83,9 @@ namespace Stealth.Tests
         public void RequestUnbench(InventoryEntry from, byte x, byte y, byte rot) => Requests.Add($"unbench {from.X},{from.Y} {x},{y},{rot}");
         public void RequestBenchMove(InventoryEntry from, byte x, byte y, byte rot) => Requests.Add($"bench-move {from.X},{from.Y} {x},{y},{rot}");
         public void RequestCombine() => Requests.Add("combine");
-        public void RequestShelf(byte shelf, int index, byte x, byte y, byte rot) => Requests.Add($"shelf {shelf} {index} {x},{y},{rot}");
-        public void RequestUnshelf(byte shelf, InventoryEntry from, byte x, byte y, byte rot) => Requests.Add($"unshelf {shelf} {from.X},{from.Y} {x},{y},{rot}");
-        public void RequestShelfMove(byte shelf, InventoryEntry from, byte x, byte y, byte rot) => Requests.Add($"shelf-move {shelf} {from.X},{from.Y} {x},{y},{rot}");
+        public void RequestCrate(byte crate, int index, byte x, byte y, byte rot) => Requests.Add($"crate {crate} {index} {x},{y},{rot}");
+        public void RequestUncrate(byte crate, InventoryEntry from, byte x, byte y, byte rot) => Requests.Add($"uncrate {crate} {from.X},{from.Y} {x},{y},{rot}");
+        public void RequestCrateMove(byte crate, InventoryEntry from, byte x, byte y, byte rot) => Requests.Add($"crate-move {crate} {from.X},{from.Y} {x},{y},{rot}");
         public void RequestCarUpgrade(byte upgrade) => Requests.Add($"upgrade {upgrade}");
     }
 

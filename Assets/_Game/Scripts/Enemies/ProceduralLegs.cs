@@ -42,9 +42,6 @@ namespace Stealth.Enemies
 
         [SerializeField] internal Leg[] Legs = Array.Empty<Leg>();
 
-        /// <summary>A foot has landed (the end of its step): the sound director plays the step there.</summary>
-        public static readonly Signal<ProceduralLegs, Vector3> FootDown = new();
-
         /// <summary>The robot or device these legs carry.</summary>
         public Detector Detector { get; private set; }
 
@@ -85,6 +82,7 @@ namespace Stealth.Enemies
             bool teleport = move.magnitude > 3f;
             if (!teleport) m_Velocity = Vector3.Lerp(m_Velocity, move / dt, 1f - Mathf.Exp(-8f * dt));
             var up = transform.up;
+            float speed = Vector3.ProjectOnPlane(m_Velocity, up).magnitude;
             var lead = Vector3.ProjectOnPlane(m_Velocity, up) * m_S.StepTime * 0.6f; // step a little ahead of the body
 
             foreach (var leg in Legs)
@@ -109,13 +107,13 @@ namespace Stealth.Enemies
                 if (leg.Stepping)
                 {
                     leg.To = target;
-                    leg.StepT += dt / Mathf.Max(0.05f, m_S.StepTime);
+                    leg.StepT += dt / Mathf.Max(0.05f, LegMath.StepTimeAt(m_S.StepTime, length, speed));
                     foot = LegMath.Swing(leg.From, leg.To, leg.StepT, up, length * m_S.StepLift);
                     if (leg.StepT >= 1f)
                     {
                         leg.Stepping = false;
                         leg.Planted = leg.To;
-                        FootDown.Raise(this, leg.To);
+                        if (Detector != null) Detector.FootDown.Raise(Detector, leg.To);
                     }
                 }
                 else foot = leg.Planted;

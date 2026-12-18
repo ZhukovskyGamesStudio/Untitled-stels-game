@@ -53,6 +53,8 @@ namespace Stealth.Level
         public const int FillerLook = 0xF112;
         // which of the vault's shelf places its treasure takes (HouseFeatures.ShelveTreasure)
         public const int VaultShelves = 0x0B83;
+        // where each bullet of a gunner's burst goes round its aim (MinigunRules.Offset)
+        public const int GunSpread = 0x6A11;
         // when a player with hurt lungs coughs (TraumaRules.Coughs)
         public const int Cough = 0xC0F6;
         // what of a room's ceiling grid burns as the house starts (CeilingGrid.StateOf)

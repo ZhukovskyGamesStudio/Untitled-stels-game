@@ -189,7 +189,8 @@ namespace Stealth.Player
             var feet = m_Player.transform.position;
             if (!m_Player.Climbing || Ladder == null) Ladder = ShaftLadder.At(feet) ?? ShaftLadder.AtHole(feet); // the entry's or the exit's: whichever we are at
             var ladder = Ladder;
-            if (ladder == null || m_Player.Downed || m_Player.InHatch || m_Player.SeatIndex >= 0) { m_Player.Climbing = false; ClimbingOut = false; m_LadderLatch = false; return; }
+            // (flying in ghost mode, F5, a ladder never catches the body: the user 2026-12-18)
+            if (ladder == null || m_Player.Downed || m_Player.InHatch || m_Player.SeatIndex >= 0 || m_Player.Ghost) { m_Player.Climbing = false; ClimbingOut = false; m_LadderLatch = false; return; }
             if (!m_Player.Climbing)
             {
                 bool inZone = ladder.InZone(feet);

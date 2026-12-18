@@ -128,7 +128,7 @@ namespace Stealth.UI
         static string Status(CarUpgrade u, int level, CarUpgradeSettings s) => u switch
         {
             CarUpgrade.Engine => Mathf.RoundToInt((1f - CarUpgrades.FuelFactor(level, s)) * 100f) + "%",
-            CarUpgrade.Trunk => level.ToString(),
+            CarUpgrade.Trunk => CarCrates.CountAt(level).ToString(),
             CarUpgrade.Kennel => CarUpgrades.StashSize(level, s).x + " × " + CarUpgrades.StashSize(level, s).y,
             CarUpgrade.Radio => level == 0 ? "" : InRun && View.Cassette >= 0
                 ? Loc.T(Items.ItemCatalog.CassetteKey(View.Cassette)) : "—",

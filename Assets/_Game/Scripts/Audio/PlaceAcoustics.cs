@@ -32,6 +32,7 @@ namespace Stealth.Audio
         {
             var hearing = Tuning.Perception.Hearing;
             float transmission = Vector3.Distance(mouth, ears) < 0.3f ? 1f : Perception.SoundTransmission(mouth, ears, hearing, furniture: false);
+            transmission *= SoundMufflers.Source(mouth); // (a voice in a thumper's field dies there; the listener's own field is the ears' muffle)
             VoiceAcoustics.Blocked(transmission, s, out volume, out cutoff, hearing.Wall);
         }
 

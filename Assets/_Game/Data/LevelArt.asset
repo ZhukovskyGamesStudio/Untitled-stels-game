@@ -2194,6 +2194,7 @@ MonoBehaviour:
   LiftCab: {fileID: 8210410103165619602, guid: d2c98189ab56d0d4c8ca9c169447b968, type: 3}
   AutoDoor: {fileID: 3894816378439637263, guid: 16ee68f04fdb72a44a3d335542501ed0, type: 3}
   RoomLight: {fileID: 5477175111340807937, guid: 2d1b8d4112d4f57498393fadbc48b119, type: 3}
+  BasementLight: {fileID: 4905549250333806505, guid: 5701b9005501cc74da8af699e9c44096, type: 3}
   Troffer: {fileID: 7627521021023582204, guid: ebc77c3636c1c614a8228b7c8f13ed12, type: 3}
   TrofferLouvre: {fileID: 7958878264263107970, guid: 5224316507f8bf14bae53f6faf402e3c, type: 3}
   TrofferDisc: {fileID: 7479247584481611106, guid: b137b5a4dd03d4d4bacc83594ff5a606, type: 3}

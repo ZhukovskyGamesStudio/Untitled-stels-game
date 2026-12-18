@@ -62,13 +62,13 @@ namespace Stealth.Configs
         [Tooltip("Seconds a voice takes to follow a change of loudness or muffling (stepping behind a wall, a door closing): it glides, never jumps.")]
         public float Smoothing = 0.12f;
         [Tooltip("Low-pass cutoff (Hz) of a voice behind one wall: duller, but the words still understood (a closed door — a little more open, each further wall — half).")]
-        [SerializeField] internal float WallCutoff = 3000f;
+        [SerializeField] internal float WallCutoff = 4500f;
         [Tooltip("Share of volume left behind one wall (each further wall takes this share again).")]
-        [SerializeField] internal float WallVolume = 0.6f;
+        [SerializeField] internal float WallVolume = 0.75f;
         [Tooltip("The dullest a voice gets however many walls (Hz): it comes through as a murmur.")]
-        [SerializeField] internal float BlockedCutoff = 700f;
+        [SerializeField] internal float BlockedCutoff = 900f;
         [Tooltip("The least share of volume left however many walls.")]
-        [SerializeField] internal float BlockedVolume = 0.08f;
+        [SerializeField] internal float BlockedVolume = 0.18f;
         [Tooltip("How strongly rooms ring: 0 dry everywhere, 1 as designed, more = cathedral.")]
         public float Reverb = 1f;
         [Tooltip("Seconds between the acoustic checks of a voice (walls, rooms).")]

@@ -15,8 +15,8 @@ namespace Stealth.UI
     /// <list type="bullet">
     /// <item>Hold the left mouse button on an item in the world and drag it into the backpack: the camera stays put
     /// until the button is released (a click without dragging puts it into the first free spot).</item>
-    /// <item>Hold Tab: the cursor appears; drag items between the backpack, the world, and at the hatch — the team
-    /// stash grid hanging above it (<see cref="StashBoard"/>) and its "sell" area. R rotates the dragged item.</item>
+    /// <item>Hold Tab: the cursor appears; drag items between the backpack, the world (the car's floor too: a thing let go
+    /// over it lies there), Linus's backpack (<see cref="StashBoard"/>), the car's workbench and crates. R rotates the dragged item.</item>
     /// </list>
     /// Works on the local player's <see cref="PlayerInventory"/>; the server validates every request.
     /// </summary>
@@ -34,24 +34,21 @@ namespace Stealth.UI
         static Car TheCar => Car.Active;
         static StashBoard TheStashBoard => StashBoard.Instance;
 
-        InventoryBedView m_BedView;
         InventoryBenchView m_BenchView;
-        InventoryShelfView m_ShelfView;
+        InventoryCratesView m_CratesView;
         InventoryGridView m_GridView;
         InventoryDrops m_Drops;
-        /// <summary>The car's bed as a surface to drop on.</summary>
-        internal InventoryBedView BedView => m_BedView ??= new InventoryBedView(this);
         /// <summary>The grids and things drawn each frame.</summary>
         internal InventoryGridView GridView => m_GridView ??= new InventoryGridView(this);
         /// <summary>Where a dragged thing lands.</summary>
         internal InventoryDrops Drops => m_Drops ??= new InventoryDrops(this);
         /// <summary>The car's workbench panel.</summary>
         internal InventoryBenchView BenchView => m_BenchView ??= new InventoryBenchView(this);
+        /// <summary>The car's crates' panel.</summary>
+        internal InventoryCratesView CratesView => m_CratesView ??= new InventoryCratesView(this);
         /// <summary>The one-thing slots: the hand, the quick slots, the body's slots.</summary>
         internal InventorySlotsView SlotsView => m_SlotsView ??= new InventorySlotsView(this);
         InventorySlotsView m_SlotsView;
-        /// <summary>The trunk's shelves as surfaces to drop on.</summary>
-        internal InventoryShelfView ShelfView => m_ShelfView ??= new InventoryShelfView(this);
 
         public static InventoryUI Instance { get; private set; }
 
@@ -100,8 +97,8 @@ namespace Stealth.UI
         [Tooltip("The warning marks on the blueprint's legs and chest: hurt legs, hurt lungs (Trauma).")]
         [SerializeField] internal Image LegsMark, LungsMark;
 
-        internal enum DragSource { None, Inventory, World, Stash, Cargo, Bench, Shelf, Robot }
-        internal enum Target { None, Backpack, Stash, Sell, Slot, Belt, Bench, Combine, Info, Shelf, Bed, Body }
+        internal enum DragSource { None, Inventory, World, Stash, Cargo, Bench, Crate, Robot }
+        internal enum Target { None, Backpack, Stash, Sell, Slot, Belt, Bench, Combine, Info, Crate, Body }
 
         /// <summary>The slot <see cref="MouseTarget"/> found under the cursor (its place code: Backpack.HandX, QuickX0 + n…).</summary>
         internal byte OverSlot;
@@ -145,6 +142,7 @@ namespace Stealth.UI
             m_GhostIcons = new UiPool<Image>(HighlightPrefab, Ghost);
             SlotsView.Awake();
             BenchView.AwakeBench();
+            CratesView.AwakeCrates();
         }
 
         void OnDestroy()
@@ -185,10 +183,8 @@ namespace Stealth.UI
             if (BodyPanel != null && m_Expand > 0.5f && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)BodyPanel.transform, MouseScreen, null)) return Target.Body;
             var bench = BenchView.BenchTarget(me, out var benchCell);
             if (bench != Target.None) { cell = benchCell; return bench; }
-            var shelfOver = ShelfView.ShelfTarget(me, out var shelfCell);
-            if (shelfOver != Target.None) { cell = shelfCell; return shelfOver; }
-            var bedOver = BedView.BedTarget(me, out var bedCell);
-            if (bedOver != Target.None) { cell = bedCell; return bedOver; }
+            var crate = CratesView.CrateTarget(me, out var crateCell);
+            if (crate != Target.None) { cell = crateCell; return crate; }
             if (!StashActive(me) || !Board.Visible) return Target.None;
             if (CellIn(Board.Grid, me.Camera, MouseScreen, out cell)) return Target.Stash;
             if (Board.SellZone.gameObject.activeInHierarchy && RectTransformUtility.ScreenPointToLocalPointInRectangle(Board.SellZone, MouseScreen, me.Camera, out var local) &&
@@ -215,7 +211,7 @@ namespace Stealth.UI
             if (me == null || !Controls.HasPointer || atTerminal)
             {
                 CancelDrag();
-                m_Hover = null; m_HoverCargo = null; m_HoverShelf = -1;
+                m_Hover = null; m_HoverCargo = null;
                 GridView.HideDynamic();
                 if (Board != null) Board.Show(false);
                 return;
@@ -224,7 +220,7 @@ namespace Stealth.UI
             {
                 // knocked out, watching a teammate: their backpack, to look at only
                 CancelDrag();
-                m_Hover = null; m_HoverCargo = null; m_HoverShelf = -1;
+                m_Hover = null; m_HoverCargo = null;
                 if (Board != null) Board.Show(false);
                 GridView.Draw(me, watched);
                 return;
@@ -261,7 +257,7 @@ namespace Stealth.UI
 
         void HandleInput(PlayerController me, PlayerInventory inv)
         {
-            if (me.Downed || GameMenu.IsOpen || me.UsingTerminal != null) { CancelDrag(); m_Hover = null; m_HoverCargo = null; m_HoverShelf = -1; return; } // at a terminal the camera is far away
+            if (me.Downed || GameMenu.IsOpen || me.UsingTerminal != null) { CancelDrag(); m_Hover = null; m_HoverCargo = null; return; } // at a terminal the camera is far away
             if (Controls.Pressed(GameAction.StashAll)) Drops.StashAll(me, inv);
 
             if (!me.CursorMode && !PlayerController.HoldCursor)
@@ -269,13 +265,11 @@ namespace Stealth.UI
                 CancelDrag();
                 var look = new Ray(me.Camera.transform.position, me.Camera.transform.forward);
                 m_Hover = RaycastWorldItem(me, look);
-                // (the shelf first: its thing is looked at exactly, the bed's under it only passed near)
-                m_HoverShelf = m_Hover == null ? InventoryShelfView.ShelvedUnder(me, look, out m_HoverShelved, out m_HoverShelfCell) : -1;
-                m_HoverCargo = m_Hover == null && m_HoverShelf < 0 ? RaycastCargo(me, look) : null;
-                m_HoverRobot = m_Hover == null && m_HoverCargo == null && m_HoverShelf < 0 ? RaycastRobotCargo(me, look) : null;
+                m_HoverCargo = m_Hover == null ? RaycastCargo(me, look) : null;
+                m_HoverRobot = m_Hover == null && m_HoverCargo == null ? RaycastRobotCargo(me, look) : null;
                 // "backpack full" is about the thing one tried to take: looking away from anything to take, it goes
                 // (it stayed its 1.5 s, and clicking again kept it up — play of P46, 2026-12-05)
-                if (m_Hover == null && m_HoverCargo == null && m_HoverShelf < 0 && m_HoverRobot == null) FullUntil = -1f;
+                if (m_Hover == null && m_HoverCargo == null && m_HoverRobot == null) FullUntil = -1f;
                 // Grab it: the camera freezes and the cursor appears until the button is released.
                 if (m_Hover != null && Controls.ClickPressed)
                 {
@@ -285,11 +279,6 @@ namespace Stealth.UI
                 else if (m_HoverCargo != null && Controls.ClickPressed)
                 {
                     BeginCargoDrag(m_HoverCargo);
-                    PlayerController.HoldCursor = true;
-                }
-                else if (m_HoverShelf >= 0 && Controls.ClickPressed)
-                {
-                    BeginShelvedDrag(m_HoverShelf, m_HoverShelved, m_HoverShelfCell);
                     PlayerController.HoldCursor = true;
                 }
                 else if (m_HoverRobot != null && Controls.ClickPressed)
@@ -304,7 +293,6 @@ namespace Stealth.UI
             var over = MouseTarget(me, out var cell);
             m_Hover = over != Target.None ? null : RaycastWorldItem(me, mouseRay);
             m_HoverCargo = over != Target.None || m_Hover != null ? null : RaycastCargo(me, mouseRay);
-            m_HoverShelf = -1;
             m_HoverRobot = over != Target.None || m_Hover != null || m_HoverCargo != null ? null : RaycastRobotCargo(me, mouseRay);
 
             if (Source == DragSource.None)
@@ -318,7 +306,7 @@ namespace Stealth.UI
             if (Source == DragSource.Cargo && !InBed(DragCargo)) { CancelDrag(); return; }
             if (Source == DragSource.Robot && (m_DragRobot == null || !m_DragRobot.GivesCargo)) { CancelDrag(); return; }
             if (Source == DragSource.Bench && (InventoryBenchView.BenchStash == null || InventoryBenchView.BenchStash.IndexOf(DragBenched) < 0)) { CancelDrag(); return; }
-            if (Source == DragSource.Shelf && !ShelfView.ShelvedStillThere(me)) { CancelDrag(); return; }
+            if (Source == DragSource.Crate && !CratesView.StillThere()) { CancelDrag(); return; }
 
             m_DragTravel += Controls.PointerDelta.magnitude;
             if (Controls.Pressed(GameAction.Rotate))
@@ -382,9 +370,9 @@ namespace Stealth.UI
             {
                 BenchView.BeginBenchDrag(over, cell, inv, press);
             }
-            else if (over == Target.Shelf)
+            else if (over == Target.Crate)
             {
-                ShelfView.BeginShelfDrag(OverShelf, cell, press);
+                CratesView.BeginCrateDrag(cell, press);
             }
             else if (over == Target.Sell)
             {
@@ -415,24 +403,14 @@ namespace Stealth.UI
             m_DragTravel = 0f;
         }
 
-        /// <summary>A clicked thing of Linus's pack, the bed or a shelf: into the backpack's first free spot (or "full").</summary>
+        /// <summary>A clicked thing of Linus's pack, the car's floor or a crate: into the backpack's first free spot (or "full").</summary>
         internal void ClickToBackpack(PlayerInventory inv)
         {
             if (!inv.Backpack.FindSpot(DragShape, out var x, out var y, out var r)) { FullUntil = Time.time + 1.5f; return; }
             if (Source == DragSource.Stash) inv.Stash.RequestUnstash(m_DragStashed, x, y, r);
             else if (Source == DragSource.Cargo) inv.CarBed.RequestTakeCargo(DragCargo, x, y, r);
-            else if (Source == DragSource.Shelf) inv.Bench.RequestUnshelf(DragShelf, DragShelved, x, y, r);
+            else if (Source == DragSource.Crate) inv.Bench.RequestUncrate(CratesView.DragCrate, CratesView.DragCrated, x, y, r);
             Sfx.Ui(Sfx.Bank?.Pickup, 0.8f, Sfx.Group.Items);
-        }
-
-        /// <summary>A thing lying on a shelf grabbed under the crosshair (the camera free): held by the cell under it.</summary>
-        void BeginShelvedDrag(int shelf, InventoryEntry e, Vector2Int cell)
-        {
-            Source = DragSource.Shelf;
-            DragShelved = e;
-            DragShelf = shelf;
-            StartShape(e, cell);
-            if (ShelfFor[shelf] != null) BedView.GridToScreen(ShelfFor[shelf].Grid, new Vector2Int(e.X, e.Y)); // (drawn as it is seen lying there)
         }
 
         void BeginWorldDrag(WorldItem item)
@@ -448,20 +426,9 @@ namespace Stealth.UI
         {
             Source = DragSource.Cargo;
             DragCargo = piece.Item;
-            DragShape = piece.Item.Shape; DragColor = piece.Item.Color; DragRot = piece.Item.Rot; // (as it lies in the bed)
+            DragShape = piece.Item.Shape; DragColor = piece.Item.Color; DragRot = 0;
             GrabCell = Vector2Int.zero;
             m_DragTravel = 0f;
-            // held by the cell under the cursor, as in the backpack (so a move keeps it under the hand)
-            var board = InventoryBedView.BedGrid;
-            if (board == null || Me == null) return;
-            var origin = new Vector2Int(piece.Item.X, piece.Item.Y);
-            if (CellIn(board.Grid, Me.Camera, MouseScreen, out var c))
-            {
-                var grab = c - origin;
-                foreach (var cc in piece.Item.Cells)
-                    if (cc == grab) { GrabCell = grab; break; }
-            }
-            BedView.GridToScreen(board.Grid, origin); // (drawn under the cursor as it is seen lying there)
         }
 
         void BeginRobotDrag(Enemies.RobotController robot)
@@ -499,7 +466,7 @@ namespace Stealth.UI
             return false;
         }
 
-        /// <summary>The thing in the car's bed nearest to the ray (within its aim radius and the hands' reach), or null.</summary>
+        /// <summary>The thing on the car's floor nearest to the ray (within its aim radius and the hands' reach), or null.</summary>
         static Vehicles.CargoPiece RaycastCargo(PlayerController me, Ray ray)
         {
             var car = TheCar;
@@ -590,8 +557,6 @@ namespace Stealth.UI
             return icons != null && shape < icons.Length ? icons[shape] : null;
         }
 
-        internal UiPool<Image> BedHighlightPool;
-
         [Header("Workbench (the car's)")]
         [Tooltip("The bench's panel (shown while the local player has the car's bench open).")]
         [SerializeField] internal GameObject BenchPanel;
@@ -625,21 +590,19 @@ namespace Stealth.UI
 
         internal InventoryEntry DragBenched;
 
-        internal readonly BedBoard[] ShelfFor = new BedBoard[CarShelves.Count];
+        [Header("Crates (the car's)")]
+        [Tooltip("The crates' panel (shown while the crates or the workbench are open): a grid per crate in a row, the bottom crate first.")]
+        [SerializeField] internal GameObject CratesPanel;
 
-        internal InventoryEntry DragShelved;
+        [Tooltip("Each crate's part of the panel (hidden while that crate is not fitted).")]
+        [SerializeField] internal GameObject[] CrateBoxes;
 
-        internal int DragShelf = -1;
+        [Tooltip("Each crate's 4 x 4 grid (top-left pivot, cells like the backpack's).")]
+        [SerializeField] internal RectTransform[] CrateGrids;
 
-        /// <summary>The shelf whose cell <see cref="MouseTarget"/> found under the cursor (−1 none).</summary>
-        internal int OverShelf = -1;
+        [SerializeField] internal RectTransform[] CrateItems, CrateHighlights;
 
-        /// <summary>The shelf and its thing under the crosshair (the camera free: a press grabs it, as a thing in the bed).</summary>
-        int m_HoverShelf = -1;
-
-        InventoryEntry m_HoverShelved;
-
-        Vector2Int m_HoverShelfCell;
+        [SerializeField] internal Image[] CrateCells;
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

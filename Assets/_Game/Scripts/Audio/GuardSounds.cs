@@ -6,10 +6,10 @@ using UnityEngine;
 namespace Stealth.Audio
 {
     /// <summary>
-    /// A guard's own voice loop, on every peer, by what it is doing (replicated state): a humming charge while it rests on
-    /// its dock, a purr and a chitter while it walks its rounds or goes to check something, a fast aggressive warble while
-    /// it chases — a player hears from the next room which of the three it is. Fades between them; floors muffle it
-    /// (<see cref="AudioDirector.Muffle"/>); silent while hacked.
+    /// A guard's own voice loop, on every peer, by what it is doing (replicated state): a fast aggressive warble while it
+    /// chases. Resting and walking its rounds have no loop (the guard's set leaves <see cref="Charging"/> and
+    /// <see cref="Patrolling"/> empty: the play of 2026-12-17 — the robots' steady hums piled into a noise; a walking
+    /// guard is heard by its feet). Fades between them; floors muffle it (<see cref="AudioDirector.Muffle"/>); silent while hacked.
     /// </summary>
     public class GuardSounds : MonoBehaviour
     {

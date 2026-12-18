@@ -559,6 +559,9 @@ namespace Stealth.EditorTools
             // Overlays (full screen, hidden until needed).
             var overlays = Stretch(content, "Overlays");
             hud.HitFlash = Img(Stretch(overlays, "HitFlash"), new Color(1, 0, 0, 0.2f));
+            hud.AilmentVignette = Img(Stretch(overlays, "AilmentVignette"), Color.clear, S("Vignette"));
+            hud.AilmentVignette.raycastTarget = false;
+            hud.AilmentVignette.gameObject.SetActive(false);
             hud.GasVignette = Img(Stretch(overlays, "GasVignette"), new Color(0.4f, 0.95f, 0.3f, 0.5f), S("Vignette"));
             hud.GasTint = Img(Stretch(overlays, "GasTint"), new Color(0.5f, 0.9f, 0.3f, 0.1f));
             hud.SpeedLines = Img(Stretch(overlays, "SpeedLines"), new Color(1f, 0.95f, 0.85f, 0f), UiSprite("speed_lines"));

@@ -7,6 +7,24 @@ namespace Stealth.Tests
     public class UiMathTests
     {
         [Test]
+        public void TheAilmentVeilIsSoftAndClearWhenWell()
+        {
+            Assert.AreEqual(0f, UiMath.AilmentVeil(0f, 0f, 0f, 1f).a, "well: nothing over the view");
+            for (float now = 0f; now < 10f; now += 0.37f)
+            {
+                var all = UiMath.AilmentVeil(1f, 1f, 1f, now);
+                Assert.LessOrEqual(all.a, UiMath.VeilMost + 1e-5f, "never hides the view");
+                Assert.Greater(UiMath.AilmentVeil(1f, 0f, 0f, now).a, 0.2f, "deaf shows");
+                Assert.Greater(UiMath.AilmentVeil(0f, 1f, 0f, now).a, 0.1f, "drugged shows");
+                Assert.Greater(UiMath.AilmentVeil(0f, 0f, 1f, now).a, 0.2f, "limping shows");
+            }
+            Assert.Less(UiMath.AilmentVeil(0.2f, 0f, 0f, 0f).a, UiMath.AilmentVeil(1f, 0f, 0f, 0f).a, "weaker as it fades");
+            Assert.AreEqual(1f, UiMath.Lasting(0, 10, 4f));
+            Assert.AreEqual(0.5f, UiMath.Lasting(8, 10, 4f), 1e-5f);
+            Assert.AreEqual(0f, UiMath.Lasting(10, 10, 4f));
+        }
+
+        [Test]
         public void ChoosesHighestPriorityPrompt()
         {
             var p = UiMath.Choose(new[]

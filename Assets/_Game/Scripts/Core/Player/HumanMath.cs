@@ -319,6 +319,27 @@ namespace Stealth.Player
         public static float PlantFollow(float now, float want, float dt) =>
             Mathf.Lerp(now, want, 1f - Mathf.Exp(-(want > now ? PlantUpRate : PlantDownRate) * Mathf.Max(0f, dt)));
 
+        /// <summary>
+        /// A foot's step, by its sole's height over the floor under it (<paramref name="height"/>, metres; the body's size
+        /// <paramref name="size"/>): it lands — heard — as it comes down to within <see cref="FootDownAt"/> after it was
+        /// lifted past <see cref="FootUpAt"/> (<paramref name="down"/>: it stands now). A step's sound is the take's own
+        /// foot coming down (the play of 2026-12-17: steps on a timer did not match the legs).
+        /// </summary>
+        public static bool FootLands(ref bool down, float height, float size)
+        {
+            if (down)
+            {
+                if (height > FootUpAt * size) down = false;
+                return false;
+            }
+            if (height >= FootDownAt * size) return false;
+            down = true;
+            return true;
+        }
+
+        /// <summary>A sole lower than this over the floor stands on it; one higher than <see cref="FootUpAt"/> has been lifted (metres for a body of size 1).</summary>
+        public const float FootDownAt = 0.025f, FootUpAt = 0.05f;
+
         /// <summary>How fast the planted body comes up out of the floor and goes down to it, per second.</summary>
         public const float PlantUpRate = 30f, PlantDownRate = 4f;
 

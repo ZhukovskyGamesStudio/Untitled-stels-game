@@ -1,4 +1,4 @@
-"""Upgrades the team builds into the pickup's cargo bed (car.py): the storage robot's kennel and the bed shelves.
+"""Upgrades the team builds into the pickup (car.py): the storage robot's kennel, the shredder's levels, the radio, the button.
 
   car_kennel.fbx   a dog house for the hermit-crab storage robot (a grey crate 0.5 w x 0.52 d x 0.62 h) in the bed's
                    rear-left corner: plank walls with a dark painted lining inside (the doorway reads as a hole), a
@@ -6,9 +6,6 @@
                    an arched door facing the tailgate (+Y) with a light trim and a steel threshold ramp, a bone-shaped
                    red name plate on the trim's crown, a caged lamp on the front corner, a patch on the bed-side wall, two
                    red ratchet straps over the roof and down the walls holding it to the bed.
-  car_shelves.fbx  four shelves, each its own objects (names contain Shelf1…Shelf4; the trunk's levels show 1, 2 and 4
-                   of them): a low shelf lying on the right wall's rail cap on brackets (1), a rack standing on it with a
-                   top shelf and a tie-down rail (2), and the same pair on the left wall (3, 4).
 
   car_shredder.fbx the engine's three levels as the shredder on the hood grows (concept: Logs/comfy/upgrades/shredder_*.png),
                    each level its own objects (names contain Engine1 / Engine2 / Engine3; the game shows every level up to the
@@ -22,9 +19,9 @@
                    top over the glovebox (the passenger's side of the right-hand-drive model).
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/car_upgrades.py -- Assets/_Game/Art/Models
-      (writes <root>/Car/car_kennel.fbx and <root>/Car/car_shelves.fbx)
+      (writes <root>/Car/car_shredder.fbx, car_radio.fbx, car_panic.fbx)
 Look: blender.exe -b --factory-startup --python Tools/Blender/car_upgrades.py -- <scratch> --review <sheet.png>
-      (the car with the kennel and shelf level 1, the car with everything, the upgrades alone; read from <scratch>/Car
+      (the car with the shredder's first level, the car with everything, the upgrades alone; read from <scratch>/Car
       and Assets/_Game/Art/Models/Car/pickup.fbx)
 
 Same frame as car.py and car_bench.py, so both models drop in as children of the car at its origin: metres, Blender
@@ -274,115 +271,6 @@ def build_kennel():
     return objs
 
 
-# --------------------------------------------------------------------------- shelves
-
-SX0, SX1 = 0.58, 0.93            # shelf boards: from the bed's inside over the wall to the rail cap's outer part
-SY0, SY1 = 0.97, 2.33
-CAP_TOP = 1.33                   # the wall's rail cap: the low board lies on it
-LOW_TOP = CAP_TOP + 0.025        # the low board's top
-TOP_TOP = 1.625                  # the rack's top board
-POSTS_Y = (0.99, 1.65, 2.31)     # the rack's posts, standing on the low board
-BRACKETS_Y = (1.25, 2.05)        # the low board's brackets under its inner part (clear of the posts)
-POST_X = 0.823                   # the rack's square posts, 5 cm
-
-
-def board(z_top, x0=SX0, x1=SX1):
-    b = s.rbox((x1 - x0, SY1 - SY0, 0.025), ((x0 + x1) / 2, (SY0 + SY1) / 2, z_top - 0.0125), r=0.005, seg=1)
-    s.groove(b, "Y", (SY0 + SY1) / 2, 0.006, 0.003)    # two boards butted end to end
-    return b
-
-
-def bracket(y, z_top, reach=0.24, drop=0.16):
-    """A pressed steel shelf bracket: a wall plate and a triangular gusset under the board, one piece."""
-    zt = z_top - 0.024                                   # board underside, 1 mm up into it
-    plate = s.rbox((0.01, 0.05, drop + 0.02), (WALL_X - 0.004, y, zt - drop / 2), r=0.003, seg=1)
-    tri = [(WALL_X - 0.006, zt - drop), (WALL_X - 0.006, zt), (WALL_X - reach, zt), (WALL_X - reach, zt - 0.025)]
-    g = bmesh.new()                                     # the gusset, 12 mm thick
-    pts = tri
-    a = [g.verts.new((x, y - 0.006, z)) for x, z in pts]
-    b = [g.verts.new((x, y + 0.006, z)) for x, z in pts]
-    g.faces.new(a)
-    g.faces.new(b[::-1])
-    for k in range(len(pts)):
-        g.faces.new((a[k], a[(k + 1) % len(pts)], b[(k + 1) % len(pts)], b[k]))
-    bmesh.ops.recalc_face_normals(g, faces=g.faces)
-    s.bevel_edges(g, 0.002, 1, angle=30)
-    flange = s.rbox((reach + 0.01, 0.03, 0.006), (WALL_X - reach / 2 - 0.004, y, zt - 0.002), r=0.002, seg=1)
-    bolts = [s.rcyl(0.007, 0.008, (WALL_X - 0.011, y, zt - drop * f), axis="X", seg=8, r=0.0) for f in (0.3, 0.8)]
-    return [plate, g, flange], bolts
-
-
-def lip(z_top, h=0.05):
-    """A board on edge along the shelf's inner side, its ends rounded: stops cargo sliding off in a turn."""
-    return s.rbox((0.018, SY1 - SY0, h + 0.004), (SX0 + 0.009, (SY0 + SY1) / 2, z_top + h / 2 - 0.002), r=0.006, seg=1)
-
-
-def low_shelf():
-    """The low shelf: a board lying on the wall's rail cap, its inner part over the bed on brackets bolted to the wall's
-    inner face (its underside at the wall's top: it takes no room in the bed), a lip on its inner edge."""
-    frame, steel = [], []
-    for y in BRACKETS_Y:
-        b, bolts = bracket(y, LOW_TOP, reach=WALL_X - SX0 - 0.02, drop=0.14)   # (its top: the board's underside)
-        frame += b
-        steel += bolts
-    for y in (1.6, 2.2):                                 # cleats on the cap holding the board's outer part
-        steel.append(s.rbox((0.05, 0.04, 0.012), (SX1 - 0.03, y, LOW_TOP + 0.004), r=0.003, seg=1))
-    return [board(LOW_TOP), lip(LOW_TOP)], frame, steel
-
-
-def top_shelf():
-    """The rack over the low shelf: posts standing on the low board, arms and braces under a top board, a tie-down rail."""
-    frame, steel = [], []
-    z0 = LOW_TOP - 0.002                                 # the posts' feet, 2 mm into the low board
-    for y in POSTS_Y:
-        frame.append(s.rbox((0.05, 0.05, TOP_TOP - 0.008 - z0), (POST_X, y, (TOP_TOP - 0.008 + z0) / 2), r=0.006, seg=1))
-        frame.append(s.rbox((POST_X - SX0, 0.035, 0.035), ((POST_X + SX0) / 2, y, TOP_TOP - 0.035), r=0.005, seg=1))  # arm
-        frame.append(s.tube([(POST_X - 0.01, y, LOW_TOP + 0.10), (SX0 + 0.06, y, TOP_TOP - 0.055)], 0.011, res=1, smooth=False))
-        steel.append(s.rbox((0.09, 0.09, 0.008), (POST_X, y, LOW_TOP + 0.003), r=0.002, seg=1))        # foot plate
-        steel += [s.rcyl(0.007, 0.012, (POST_X + sx * 0.03, y + sy * 0.03, LOW_TOP + 0.008), seg=8, r=0.0)
-                  for sx in (-1, 1) for sy in (-1, 1)]
-    frame.append(s.rbox((0.035, SY1 - SY0, 0.035), (POST_X, (SY0 + SY1) / 2, TOP_TOP - 0.035), r=0.005, seg=1))  # beam
-    for y0, y1 in zip(POSTS_Y, POSTS_Y[1:]):            # diagonal flat bars between the posts
-        z0b, z1b = LOW_TOP + 0.05, TOP_TOP - 0.06
-        ln = math.hypot(y1 - y0 - 0.05, z1b - z0b)
-        bar = s.rbox((0.012, ln, 0.03), (0, 0, 0), r=0.003, seg=1)
-        s.place(bar, (POST_X + 0.02, (y0 + y1) / 2, (z0b + z1b) / 2), (math.atan2(z1b - z0b, y1 - y0 - 0.05), 0, 0))
-        frame.append(bar)
-    rx, rz = SX0 + 0.02, TOP_TOP + 0.075                # the tie-down rail on stanchions, with rings for straps
-    steel.append(s.tube([(rx, SY0 + 0.02, TOP_TOP - 0.005), (rx, SY0 + 0.02, rz), (rx, SY1 - 0.02, rz),
-                         (rx, SY1 - 0.02, TOP_TOP - 0.005)], 0.011, res=1, smooth=False))
-    for y in POSTS_Y[1:2]:
-        steel.append(s.rcyl(0.009, 0.08, (rx, y, TOP_TOP + 0.035), seg=8, r=0.0))
-    for y in (1.3, 2.0):
-        steel.append(s.lathe([(0.0, -0.004), (0.022, -0.004), (0.022, 0.004), (0.0, 0.004)], seg=12, axis="X",
-                             loc=(rx, y, rz - 0.032)))
-    return [board(TOP_TOP, x1=POST_X + 0.03)], frame, steel
-
-
-def mirrored(bms):
-    """The same pieces on the other wall (x mirrored, faces turned back out)."""
-    for b in bms:
-        bmesh.ops.scale(b, vec=Vector((-1.0, 1.0, 1.0)), verts=b.verts)
-        bmesh.ops.reverse_faces(b, faces=b.faces)
-    return bms
-
-
-def build_shelves():
-    """Four shelves, each its own objects (names contain Shelf1…Shelf4; the trunk's level shows 1, 2 or 4 of them:
-    CarShelves.Fitted): the low shelf on the right wall (1), the rack over it (2), and the same pair on the left wall (3, 4)."""
-    s.clear_scene()
-    shelves = []
-    for n, make, flip in ((1, low_shelf, False), (2, top_shelf, False), (3, low_shelf, True), (4, top_shelf, True)):
-        boards, frame, steel = make()
-        if flip:
-            boards, frame, steel = mirrored(boards), mirrored(frame), mirrored(steel)
-        frame_name = f"Body_Shelf{n}_Rack" if make is top_shelf else f"Body_Shelf{n}_Brackets"
-        shelves.append([s.part(f"Accent_Shelf{n}_Board", boards),
-                        s.part(frame_name, frame),
-                        s.part(f"Trim_Shelf{n}_Rail", steel)])
-    return shelves
-
-
 # --------------------------------------------------------------------------- the shredder (engine levels) and the panic button
 
 HOP = Vector((0.0, -1.55, 0.0))    # car.HOPPER: the funnel's axis
@@ -566,15 +454,9 @@ def bounds(objs):
 
 def export(root):
     # (the kennel, build_kennel, is not exported any more: Linus sleeps in the open bed, his backpack is the upgrade)
-    levels = build_shelves()
-    bpy.context.view_layer.update()
-    for k, objs in enumerate(levels, 1):          # each level on its own: meshfix must not pull one level onto another
-        meshfix.fix_objects(objs, floor=False, name=f"car_shelves shelf {k}")
-        print(f"SHELF{k} blender lo", *bounds(objs))
-    s.export_fbx(os.path.join(root, "Car", "car_shelves.fbx"), [o for lv in levels for o in lv])
     levels = build_shredder()
     bpy.context.view_layer.update()
-    for k, objs in enumerate(levels, 1):
+    for k, objs in enumerate(levels, 1):          # each level on its own: meshfix must not pull one level onto another
         meshfix.fix_objects(objs, floor=False, name=f"car_shredder level {k}")
         print(f"ENGINE{k} blender lo", *bounds(objs))
     s.export_fbx(os.path.join(root, "Car", "car_shredder.fbx"), [o for lv in levels for o in lv])
@@ -595,19 +477,19 @@ def review(scratch, sheet_path):
     s.clear_scene()
     car = os.path.join(os.getcwd(), "Assets", "_Game", "Art", "Models", "Car")
     groups = []
-    for with_car, levels in ((True, "1"), (True, "1234"), (False, "1234")):
+    for with_car, levels in ((True, "1"), (True, "123"), (False, "123")):
         before = set(bpy.context.scene.objects)
         if with_car:
             bpy.ops.import_scene.fbx(filepath=os.path.join(car, "pickup.fbx"))
             bpy.ops.import_scene.fbx(filepath=os.path.join(car, "car_workbench.fbx"))
-        for f in ("car_shelves.fbx", "car_shredder.fbx", "car_panic.fbx"):
+        for f in ("car_shredder.fbx", "car_panic.fbx"):
             bpy.ops.import_scene.fbx(filepath=os.path.join(scratch, "Car", f))
         new = [o for o in bpy.context.scene.objects if o not in before and o.type == "MESH"]
-        for o in [o for o in new if "Shelf" in o.name and o.name.split("Shelf")[1][0] not in levels]:
+        for o in [o for o in new if "Engine" in o.name and o.name.split("Engine")[1][0] not in levels]:
             new.remove(o)
             bpy.data.objects.remove(o, do_unlink=True)
         groups.append(new)
-    for g, name in zip(groups, ("car + low shelf", "car + all upgrades", "upgrades")):
+    for g, name in zip(groups, ("car + engine 1", "car + all upgrades", "upgrades")):
         rv.check(g, name)
     rv.sheet(groups, sheet_path, tile=500, focus=(0.0, 1.75, 1.3, 0.9))
 

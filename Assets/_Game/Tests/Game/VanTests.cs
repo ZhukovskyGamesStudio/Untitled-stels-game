@@ -120,13 +120,15 @@ namespace Stealth.Tests
         }
 
         /// <summary>
-        /// The floor: the bed's cells on it between the cab and the second row, clear of the passengers' feet; the workbench along
-        /// the door side's wall clear of the seats, Linus's den on his cushion in the back corner by the driver's wall, the
-        /// shelf behind the cab always there.
+        /// The floor things lie on loose: every spot of it on the floor's top inside the saloon, clear of the seats, the
+        /// housings, the workbench, the crates and Linus's cushion; the workbench along the door side's wall clear of the
+        /// seats; the saloon's rows (doubles by the driver's wall, the first across from the sliding door, the second behind
+        /// it, a single on the door side in line with the second); the crates behind the second row across from the bench;
+        /// Linus's den on his cushion in the back corner by the driver's wall.
         /// </summary>
         [TestCase(true)]
         [TestCase(false)]
-        public void TheFloorHoldsTheBedTheBenchAndLinusCushion(bool leftHand)
+        public void TheFloorHoldsTheThingsTheRowsTheBenchTheCratesAndLinusCushion(bool leftHand)
         {
             var van = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Car>(VanPath));
             try
@@ -138,59 +140,97 @@ namespace Stealth.Tests
                 var use = t.InverseTransformPoint(van.Bench.transform.position);
                 Assert.AreEqual(-driver, Mathf.Sign(use.x), "the bench along the door side's wall");
                 Assert.IsTrue(use.z < -1.2f && use.z > -2.65f && Mathf.Abs(use.y - 1.2f) < 0.05f, $"used at its worktop behind the seats ({use})");
-                var cabinet = van.Model.GetComponentsInChildren<MeshRenderer>().First(r => r.name == "CabPaint").bounds;
-                for (int x = 0; x < Cargo.Columns; x++)
-                    for (int y = 0; y < Cargo.Rows; y++)
-                    {
-                        var cell = new Vector3((x + 0.5f) * Cargo.Cell - Cargo.Columns * Cargo.Cell / 2f, 0f, Cargo.TopEdge - (y + 0.5f) * Cargo.Cell) / 100f;
-                        var at = van.Bed.TransformPoint(cell);
-                        var local = t.InverseTransformPoint(at);
-                        if (!Cargo.Open(x, y))
+
+                // the rows: seats 3, 4 across from the sliding door, 5, 6 behind them by the driver's wall, 7 the door side's single in line with them
+                var seat = van.Seats.Select(s => t.InverseTransformPoint(s.position)).ToArray();
+                Assert.AreEqual(8, seat.Length);
+                Assert.IsTrue(seat[3].z > -0.55f && seat[3].z < 0.52f && Mathf.Abs(seat[3].z - seat[4].z) < 0.01f, "the first row across from the sliding door's opening");
+                Assert.IsTrue(seat[5].z < seat[3].z - 0.6f && Mathf.Abs(seat[5].z - seat[6].z) < 0.01f, "the second row behind it");
+                Assert.AreEqual(seat[5].z, seat[7].z, 0.01f, "the single in line with the second row");
+                foreach (int i in new[] { 3, 4, 5, 6 }) Assert.AreEqual(driver, Mathf.Sign(seat[i].x), $"seat {i} on the driver's side");
+                Assert.AreEqual(-driver, Mathf.Sign(seat[7].x), "the single on the door side");
+                Assert.AreEqual(seat[3].x, seat[5].x, 0.01f, "the rows one behind the other");
+
+                // every spot of the floor: on its top, in the saloon, clear of what stands on it
+                var shell = van.Shell;
+                var solid = shell.Boxes.Where(b => !b.name.StartsWith("Floor") && b != shell.SlideRamp && b != shell.RearRamp).ToArray();
+                Assert.Greater(van.Floor.Count, 0, "the floor's areas");
+                float area = 0f;
+                foreach (var r in van.Floor)
+                {
+                    area += r.width * r.height;
+                    for (float x = r.xMin + 1f; x <= r.xMax - 1f + 0.01f; x += Mathf.Max(1f, (r.width - 2f) / 6f))
+                        for (float z = r.yMin + 1f; z <= r.yMax - 1f + 0.01f; z += Mathf.Max(1f, (r.height - 2f) / 6f))
                         {
-                            Assert.IsTrue(local.z < -0.1f && local.x * driver > 0.05f, $"not the bed's: cell {x},{y} under the first row's feet ({local})");
-                            continue;
+                            var at = van.Bed.TransformPoint(new Vector3(x, 0f, z) / 100f);
+                            var local = t.InverseTransformPoint(at);
+                            Assert.AreEqual(0.55f, local.y, 0.02f, $"spot {x},{z} on the floor's top");
+                            Assert.IsTrue(shell.Holds(local + Vector3.up * 0.05f), $"spot {x},{z} in the saloon ({local})");
+                            foreach (var b in solid)
+                            {
+                                var inBox = b.transform.InverseTransformPoint(at + t.up * 0.05f) - b.center;
+                                bool inside = Mathf.Abs(inBox.x) < b.size.x / 2f && Mathf.Abs(inBox.y) < b.size.y / 2f && Mathf.Abs(inBox.z) < b.size.z / 2f;
+                                Assert.IsFalse(inside, $"spot {x},{z} ({local}) clear of {b.name}");
+                            }
                         }
-                        Assert.IsTrue(local.x * -driver + Cargo.Cell / 200f < 0.64f && local.x * driver + Cargo.Cell / 200f < 0.95f, $"cell {x},{y} before the door's step, inside the wall ({local})");
-                        Assert.IsTrue(local.z < 0.83f && local.z > -0.75f, $"cell {x},{y} between the cab and the second row (z {local.z})");
-                        foreach (var seat in van.Seats.Skip(1))
-                        {
-                            // a passenger's feet: HumanMath.KneesIn to either side of the seat's middle, half a shoe more, ahead of it
-                            var sits = seat.localPosition;
-                            bool ahead = local.z > sits.z + 0.37f - 0.11f && local.z < sits.z + 0.74f + 0.11f;
-                            if (ahead) Assert.Greater(Mathf.Abs(local.x - sits.x), Cargo.Cell / 200f + Stealth.Player.HumanMath.KneesIn + 0.03f, $"cell {x},{y} clear of the feet of {seat.name}");
-                        }
-                        Assert.AreEqual(0.56f, local.y, 0.02f, $"cell {x},{y} on the floor");
-                    }
-                foreach (var seat in van.Seats)
-                    Assert.IsFalse(cabinet.Contains(new Vector3(seat.position.x, cabinet.center.y, seat.position.z)), $"{seat.name} clear of the bench");
-                // a thing dropped anywhere on the floor goes into the bed (the cab's, beside the rows, by the rear doors); outside
+                }
+                Assert.Greater(area, 15000f, "a metre and a half of floor at least");
+                // a thing dropped anywhere on the floor lands on it (the cab's, beside the rows, by the rear doors); outside
                 // the walls, behind the rear doors, on the ground, over the bonnet — not
                 foreach (var inside in new[] { new Vector3(-0.2f * driver, 1.0f, 0.3f), new Vector3(-0.4f * driver, 0.7f, -1.6f), new Vector3(0f, 0.7f, -2.5f), new Vector3(0.2f, 0.7f, 1.5f) })
                     Assert.IsTrue(van.OverBed(t.TransformPoint(inside), out _), $"dropped over the floor at {inside}");
                 foreach (var outside in new[] { new Vector3(1.3f, 1.0f, 0.3f), new Vector3(-1.3f, 1.0f, 0.3f), new Vector3(0f, 1.0f, -3.0f), new Vector3(0.3f, 0.05f, 0.3f), new Vector3(0f, 1.1f, 2.4f) })
                     Assert.IsFalse(van.OverBed(t.TransformPoint(outside), out _), $"dropped at {outside}: not through the body");
-                // Linus sleeps on his cushion in the back corner, right behind the second row, and hops out at the rear doors
+
+                // the crates: behind the second row on the driver's side, across the aisle from the bench, E at the bottom one's face
+                Assert.IsNotNull(van.Crates, "the crates' stack");
+                Assert.AreEqual(CarCrates.Count, shell.Crates.Length, "a box per crate");
+                var bottom = t.InverseTransformPoint(shell.Crates[0].transform.position);
+                Assert.Less(bottom.z, seat[5].z - 0.4f, "behind the second row");
+                Assert.AreEqual(driver, Mathf.Sign(bottom.x), "on the driver's side");
+                Assert.IsTrue(bottom.z < use.z + 0.5f && bottom.z > use.z - 0.5f, "across from the workbench");
+                var point = t.InverseTransformPoint(van.Crates.Point);
+                Assert.AreEqual(bottom.z, point.z, 0.05f);
+                Assert.Less(point.y, 0.55f + 0.3f, "at the bottom crate, there at every trunk level");
+                Assert.Less(Mathf.Abs(point.x), Mathf.Abs(bottom.x), "on its face to the aisle");
+                for (int k = 1; k < CarCrates.Count; k++)
+                    Assert.Greater(shell.Crates[k].transform.position.y, shell.Crates[k - 1].transform.position.y, $"crate {k + 1} on crate {k}");
+
+                // Linus sleeps on his cushion in the back corner, right behind the crates, and hops out at the rear doors
                 var den = t.InverseTransformPoint(van.Den.position);
                 Assert.Less(den.z, -2.1f, "at the back");
-                Assert.Less(van.Seats.Min(s => s.localPosition.z), -1.4f, "the second row moved back to it");
+                Assert.Less(den.z, bottom.z, "behind the crates");
                 Assert.AreEqual(driver, Mathf.Sign(den.x), "the cushion by the driver's wall");
                 Assert.AreEqual(0.59f, den.y, 0.03f, "pressed into the cushion");
                 Assert.Less(t.InverseTransformDirection(-van.Den.forward).z, -0.9f, "he hops out at the rear doors");
                 Assert.IsTrue(van.Seats.All(s => Vector3.Distance(s.position, van.Den.position) > 0.75f), "no seat over the den");
-                var shelf = van.Shelf(0);
-                Assert.IsNotNull(shelf, "the shelf behind the cab");
-                Assert.Greater(van.OwnShelves, 0, "…always fitted");
-                var board = t.InverseTransformPoint(shelf.Board.position);
-                Assert.IsTrue(board.z > van.Seats[3].localPosition.z && board.z < van.Seats[0].localPosition.z, "between the cab and the saloon");
-                Assert.AreEqual(1.215f, board.y, 0.02f, "on the board's top");
+            }
+            finally { Object.DestroyImmediate(van.gameObject); }
+        }
+
+        /// <summary>
+        /// Everything inside rides the body's bounce: the seats, the floor and what lies on it, the den, the crates, the
+        /// shell one stands in are the body's, so a bump moves them all as one (the user, 2026-12-18: things and players
+        /// stood still while the van shook).
+        /// </summary>
+        [Test]
+        public void EverythingInsideRidesTheBody()
+        {
+            var van = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Car>(VanPath));
+            try
+            {
+                var body = van.Body;
+                Assert.AreSame(body, van.Frame, "the car's frame is its body");
+                foreach (var part in van.Seats.Concat(new[] { van.Bed, van.CargoRoot, van.Den, van.Shell.transform, van.Crates.transform, van.Bench.transform }))
+                    Assert.IsTrue(part.IsChildOf(body), $"{part.name} under the body");
             }
             finally { Object.DestroyImmediate(van.gameObject); }
         }
 
         /// <summary>
         /// The upgrades as the van wears them: the engine's three levels on the shredder, all under the shut bonnet; the
-        /// trunk's three shelves after the van's own, each a board inside the body; the radio, the panic button; Linus
-        /// asleep on his cushion.
+        /// trunk's crates stacked on the first, each in its box of the shell; the radio, the panic button; Linus asleep on
+        /// his cushion.
         /// </summary>
         [TestCase(true)]
         [TestCase(false)]
@@ -206,16 +246,25 @@ namespace Stealth.Tests
                 Assert.AreEqual(3, look.Shredder.Length);
                 Assert.IsTrue(look.Shredder.All(l => l != null && l.GetComponentsInChildren<MeshRenderer>(true).Length > 0), "each engine level has its parts");
                 AssertUnderTheLid(van, look.Shredder.SelectMany(l => l.GetComponentsInChildren<MeshFilter>(true)));
-                Assert.AreEqual(CarShelves.Count, look.Shelves.Length);
-                Assert.AreSame(van.Shelf(0).gameObject, look.Shelves[0], "the van's own shelf first, shown at every level");
-                for (int k = van.OwnShelves; k < CarShelves.Count; k++)
+                Assert.AreEqual(CarCrates.Count, look.Crates.Length);
+                for (int k = 0; k < CarCrates.Count; k++)
                 {
-                    var shelf = van.Shelf(k);
-                    Assert.IsNotNull(shelf, $"shelf {k}");
-                    Assert.IsTrue(shelf.transform.IsChildOf(look.Shelves[k].transform), $"shelf {k} shown with its level");
-                    var board = t.InverseTransformPoint(shelf.Board.position);
-                    Assert.IsTrue(Mathf.Abs(board.x) < 0.99f && Mathf.Abs(board.z) < 2.7f && board.y > 0.9f && board.y < 2.0f, $"shelf {k}'s grid inside the body ({board})");
+                    var parts = look.Crates[k].GetComponentsInChildren<MeshRenderer>(true);
+                    Assert.Greater(parts.Length, 0, $"crate {k + 1} has its parts");
+                    var box = van.Shell.Crates[k];
+                    foreach (var mesh in look.Crates[k].GetComponentsInChildren<MeshFilter>(true))
+                        foreach (var v in mesh.sharedMesh.vertices)
+                        {
+                            var inBox = box.transform.InverseTransformPoint(mesh.transform.TransformPoint(v)) - box.center;
+                            Assert.IsTrue(Mathf.Abs(inBox.x) < box.size.x / 2f + 0.03f && Mathf.Abs(inBox.y) < box.size.y / 2f + 0.03f && Mathf.Abs(inBox.z) < box.size.z / 2f + 0.03f,
+                                $"crate {k + 1}'s {mesh.name} in its box ({inBox})");
+                        }
                 }
+                // the boxes one stands against: as many as stand there
+                van.Shell.ShowCrates(CarCrates.CountAt(0));
+                Assert.IsTrue(van.Shell.Crates[0].enabled && !van.Shell.Crates[1].enabled, "one crate with no trunk");
+                van.Shell.ShowCrates(CarCrates.CountAt(3));
+                Assert.IsTrue(van.Shell.Crates.All(b => b.enabled), "four at the last level");
                 Assert.IsNotNull(look.Radio, "the radio");
                 Assert.IsNotNull(look.PanicButton, "the panic button");
                 float driver = Mathf.Sign(van.Seats[0].localPosition.x);

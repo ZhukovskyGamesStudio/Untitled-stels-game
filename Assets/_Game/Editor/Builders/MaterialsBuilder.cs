@@ -445,21 +445,13 @@ namespace Stealth.EditorTools
         internal static Sprite S(string name) =>
             s_Sprites.TryGetValue(name, out var s) ? s : throw new KeyNotFoundException($"Sprite {name} is not registered in BuildSprites");
 
-        /// <summary>Procedural UI textures saved as PNG sprites (vignette, direction arc, soft disc).</summary>
+        /// <summary>Procedural UI textures saved as PNG sprites (vignette, soft disc…; the direction arcs are a mesh, <see cref="Stealth.UI.ArcShape"/>).</summary>
         internal static void BuildSprites()
         {
             Sprite("Vignette", 128, 128, (u, v) =>
             {
                 float d = new Vector2(u - 0.5f, v - 0.5f).magnitude * 2f;
                 return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1.35f, d));
-            });
-            Sprite("Arc", 128, 32, (u, v) =>
-            {
-                float x = u * 2f - 1f;                  // -1..1 across
-                float curve = 1f - x * x * 0.6f;         // bow towards the centre
-                float band = Mathf.Clamp01(1f - Mathf.Abs(v - curve * 0.6f) * 4f);
-                float fade = Mathf.Clamp01(1f - Mathf.Abs(x) * 1.1f);
-                return band * fade;
             });
             Sprite("Disc", 64, 64, (u, v) =>
             {

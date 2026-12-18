@@ -86,7 +86,7 @@ namespace Stealth.Enemies
                     return;
                 case AttackKind.Shriek:
                     foreach (var p in PlayerController.All)
-                        if (RoleRules.Reaches(m_Robot.transform.position, p.transform.position, m_Robot.Traits.RoleRadius)) p.Ailments.StunServer(m_Robot.Traits.RoleDuration);
+                        if (RoleRules.Reaches(m_Robot.transform.position, p.transform.position, m_Robot.Traits.RoleRadius)) p.Ailments.DeafenServer(); // (deaf, not stunned: the user, 2026-12-17)
                     m_Robot.Pulse(RobotController.PulseShriek);
                     return;
                 case AttackKind.Sedate:

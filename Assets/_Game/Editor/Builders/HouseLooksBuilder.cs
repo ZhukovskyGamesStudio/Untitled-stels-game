@@ -305,10 +305,11 @@ namespace Stealth.EditorTools
                         switch (t)
                         {
                             // the technical basement (every room under the street floor wears this: DecorLooks.LookType) and
-                            // the plant rooms: bare concrete overhead and underfoot, grey block walls over a grimy concrete band
+                            // the plant rooms and the whole basement (DecorLooks.LookType): bare concrete walls, ceiling and floor — a real
+                            // block basement, not a finished storey (the user, 2026-12-18)
                             case RoomType.Utility:
-                                looks.Add(Room(t, "Fin_BlockGrey", 1.2f, "Real_ConcreteWall", 1.1f, "Ceiling_Concrete", 3f, 3f));
-                                floors.Add(Under(t, "Real_ConcreteClean", 2f));
+                                looks.Add(Room(t, "Real_ConcreteWall", 3f, null, 0f, "Ceiling_Concrete", 3f, 3f));
+                                floors.Add(Under(t, "Real_HangarConcrete", 3f));
                                 break;
                             // every flat is decorated its own way (each room one of these, by the seed): papers of three
                             // patterns over parquet, laminate or carpet; kitchens with a splash band of their own tiles; bathrooms

@@ -311,7 +311,7 @@ namespace Stealth.EditorTools
             hud.Stamina.Set(0.6f, UiPalette.OnWorld.A(0.8f));
             On(hud.Stamina);
             var arc = Add(hud.ArcPrefab, hud.ArcLayer);
-            arc.Set(40f, 80f, UiPalette.MarkOrange.A(0.8f));
+            arc.Set(40f, 44f, 34f, 2.6f, UiPalette.MarkOrange.A(0.8f));
             var inv = Make("Inventory");
             InventoryCompact(inv.GetComponent<InventoryUI>());
             return new List<GameObject> { go, inv };

@@ -12,9 +12,11 @@ namespace Stealth.Configs
         [Tooltip("Music in the houses and the sewer (off = only the menu plays music).")]
         public bool LevelMusic = true;
         [Tooltip("Office hum inside, gas wind outside.")]
-        public float Ambience = 0.3f;
+        public float Ambience = 0.22f;
         [Tooltip("The alarm's siren (on what raised it) and its speakers, up close: they are in the world now, heard from where they are.")]
-        public float Alarm = 0.6f;
+        public float Alarm = 0.45f;
+        [Tooltip("The player's own steps (and own breath and cough) against a teammate's: you know you are walking, the steps you must hear are the others' (Tools/Audio/mix_report.py: at 0.8 your walk hid a guard's steps 6 m off).")]
+        public float OwnSteps = 0.55f;
         public float Ui = 0.5f;
         public float Footsteps = 0.6f;
         [Tooltip("Robot beeps, turret shots, radio.")]
@@ -65,6 +67,8 @@ namespace Stealth.Configs
         [SerializeField] internal float CrouchStep = 0.3f, WalkStep = 0.65f, RunStep = 1f;
         [Tooltip("Steps in water and on the wet sewer floor (the squelch, StepSurface.Wet): this share of any other step's loudness.")]
         [SerializeField] internal float WetStep = 0.5f;
+        [Tooltip("Steps on metal — the sewer's gratings, ducts, steel plates: this share of any other step's loudness (a boot on a grating rings out over everything).")]
+        [SerializeField] internal float MetalStep = 0.5f;
         [Tooltip("Speed (m/s) above which steps count as running.")]
         [SerializeField] internal float RunSpeed = 5f;
 
@@ -73,6 +77,10 @@ namespace Stealth.Configs
         public float Crossfade = 1.5f;
         [Tooltip("The exploring track is a quiet bed under the footsteps: its share of the music volume.")]
         public float ExploreMusic = 0.45f;
+        [Tooltip("The chase music's share of Music: its kick and bass sit where the robots' steps are (Tools/Audio/mix_report.py, «alarm and a chase»), so it plays under them.")]
+        public float ChaseMusic = 0.7f;
+        [Tooltip("The soft interference deep in a thumper's field, as heard (the listener is turned down there: it never sounds past it).")]
+        public float SmotherStatic = 0.05f;
         [Tooltip("The chase music keeps playing this long after the last chase / alarm.")]
         public float ChaseHold = 5f;
     }
