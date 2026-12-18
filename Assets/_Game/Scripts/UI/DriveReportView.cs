@@ -4,9 +4,9 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// The last house's report on the drive (prefab UI/DriveReport): a sheet on a world-space canvas before the car's
+    /// The last house's report on the drive (prefab UI/DriveReport): a steel plate on a world-space canvas before the car's
     /// windscreen from outside, its lower edge a few centimetres off the glass, leaning back half as far as the glass (the
-    /// glass's full slant read as lying flat; upright looked like a board in the road) — still the game's paper interface, but in
+    /// glass's full slant read as lying flat; upright looked like a board in the road) — the game's steel interface, but in
     /// the world and the same one for the whole team (<see cref="GameHUD"/> puts it there and fills it). A row per player:
     /// who, their title, what they did, a few numbers.
     /// </summary>

@@ -84,16 +84,16 @@ namespace Stealth.UI
         static void Fill(StartSlotView v, PlayerController p, bool mine)
         {
             var team = PlayerLooks.TeamColor(PlayerLooks.SlotOf(p.ClientId));
-            Ui.Set(v.Name, p.Nick, UiPalette.InkOf(team));
+            Ui.Set(v.Name, p.Nick, UiPalette.EtchOf(team));
             // the look: only on the local player's own card (the characters' names are their own, not on the wire)
             bool look = mine && v.LookName != null;
             Ui.Show(v.LookName, look);
-            if (look) Ui.Set(v.LookName, CharacterName(), UiPalette.Pen);
+            if (look) Ui.Set(v.LookName, CharacterName(), UiPalette.Amber);
             bool arrows = look && s_Characters > 1;
             Ui.Show(v.LookPrev, arrows);
             Ui.Show(v.LookNext, arrows);
             Ui.Show(v.Status, !mine);
-            if (!mine) Ui.Set(v.Status, Loc.T("start.choosing"), UiPalette.InkFaint);
+            if (!mine) Ui.Set(v.Status, Loc.T("start.choosing"), UiPalette.EtchFaint);
         }
 
         static int s_Characters;

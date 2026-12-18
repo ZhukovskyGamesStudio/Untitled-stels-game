@@ -50,7 +50,7 @@ namespace Stealth.EditorTools
             "ret_fuel", "ret_terminal", "ret_craft", "ret_lever", "ret_safe", "ret_crate", "ret_door", "ret_vent",
         };
 
-        /// <summary>A key cap: a light paper key (9-sliced, grows with the key's name, typed in PT Mono), or a little mouse instead.</summary>
+        /// <summary>A key cap: a small raised steel key (9-sliced, grows with the key's name, etched in PT Mono), or a little mouse instead.</summary>
         static KeyCapView KeyCap(Transform parent, string name)
         {
             var root = R(parent, name, UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(24, 24));
@@ -61,18 +61,16 @@ namespace Stealth.EditorTools
             h.childForceExpandWidth = h.childForceExpandHeight = false;
 
             var cap = R(root, "Cap", UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(24, 24));
-            view.Cap = Img(cap, Color.white, PaperSprite("keycap", new Vector4(10, 13, 10, 10)));
-            view.Cap.type = Image.Type.Sliced;
-            view.Cap.pixelsPerUnitMultiplier = 1.7f; // the 40 px key drawn at ~24 px
+            view.Cap = MetalBuilder.KeyCapFace(cap);
             var ch = cap.gameObject.AddComponent<HorizontalLayoutGroup>();
-            ch.padding = new RectOffset(7, 7, 1, 4);
+            ch.padding = new RectOffset(7, 7, 1, 3);
             ch.childAlignment = TextAnchor.MiddleCenter;
             ch.childControlWidth = ch.childControlHeight = true;
             ch.childForceExpandWidth = ch.childForceExpandHeight = false; // or the cap reports itself flexible and stretches
             var cle = cap.gameObject.AddComponent<LayoutElement>();
             cle.minWidth = 24;
             cle.minHeight = cle.preferredHeight = 24;
-            view.Key = Ink(R(cap, "Key", UIBuilder.Center, UIBuilder.Center, Vector2.zero, Vector2.zero), "E", 13, TextAnchor.MiddleCenter, Face.Mono);
+            view.Key = MetalBuilder.Etched(R(cap, "Key", UIBuilder.Center, UIBuilder.Center, Vector2.zero, Vector2.zero), "E", 13, TextAnchor.MiddleCenter, Face.Mono);
             view.Key.horizontalOverflow = HorizontalWrapMode.Overflow;
 
             var mouse = R(root, "Mouse", UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(24, 24));
@@ -88,7 +86,7 @@ namespace Stealth.EditorTools
             return view;
         }
 
-        /// <summary>One line of the hint stack: [key][key] and the word on a paper slip, right-aligned.</summary>
+        /// <summary>One line of the hint stack: [key][key] and the word on a dark steel slip, right-aligned.</summary>
         static GameObject BuildHintRow()
         {
             var root = R(null, "HintRow", UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(200, 26));
@@ -105,12 +103,12 @@ namespace Stealth.EditorTools
             view.First = KeyCap(root, "Key1");
             view.Second = KeyCap(root, "Key2");
             var tag = R(root, "Tag", UIBuilder.Center, UIBuilder.Center, Vector2.zero, Vector2.zero);
-            Card(tag);
+            MetalBuilder.Well(tag).color = Color.white.A(0.9f);
             var th = tag.gameObject.AddComponent<HorizontalLayoutGroup>();
-            th.padding = new RectOffset(8, 11, 2, 5); // (the card's shadow is in its right and bottom 4 px)
+            th.padding = new RectOffset(9, 9, 3, 3);
             th.childControlWidth = th.childControlHeight = true;
             th.childForceExpandWidth = th.childForceExpandHeight = false;
-            view.Label = Ink(R(tag, "Label", UIBuilder.Center, UIBuilder.Center, Vector2.zero, Vector2.zero), "—", 14, TextAnchor.MiddleLeft, Face.Sans);
+            view.Label = MetalBuilder.Etched(R(tag, "Label", UIBuilder.Center, UIBuilder.Center, Vector2.zero, Vector2.zero), "—", 14, TextAnchor.MiddleLeft, Face.Sans);
             view.Label.horizontalOverflow = HorizontalWrapMode.Overflow;
             var lle = view.Label.gameObject.AddComponent<LayoutElement>();
             lle.minHeight = 19;
@@ -125,17 +123,18 @@ namespace Stealth.EditorTools
         static void BuildHouseClock(GameHUD hud, Transform column)
         {
             const float w = 300f;
-            var panel = R(column, "HouseClock", TopLeft, TopLeft, Vector2.zero, new Vector2(w, 92));
+            var panel = R(column, "HouseClock", TopLeft, TopLeft, Vector2.zero, new Vector2(w, 100));
             hud.ClockPanel = MetalBuilder.Plate(panel);
             // the time in the house on the left, the time until the awareness is full (the armed guards) on the right
             hud.HouseTime = MetalBuilder.Etched(R(panel, "Time", TopLeft, TopLeft, new Vector2(16, -8), new Vector2(110, 30)), "0:00", 26, TextAnchor.MiddleLeft, Face.Mono);
             Img(R(panel, "Guard", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-86, -13), new Vector2(22, 22)), UiPalette.Alert, Icon("robot_guard")).preserveAspect = true;
             hud.ClockNext = MetalBuilder.Etched(R(panel, "Next", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-16, -8), new Vector2(66, 30)), "3:00", 20, TextAnchor.MiddleRight, Face.Mono, UiPalette.Amber);
-            MetalBuilder.Caption(R(panel, "Caption", TopLeft, TopLeft, new Vector2(16, -40), new Vector2(180, 18)), L("hud.awareness_caption"), 12);
-            hud.ClockTime = MetalBuilder.Etched(R(panel, "Percent", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-16, -40), new Vector2(80, 18)), "0%", 13, TextAnchor.MiddleRight, Face.Mono, UiPalette.EtchSoft);
+            MetalBuilder.Caption(R(panel, "Caption", TopLeft, TopLeft, new Vector2(16, -40), new Vector2(180, 20)), L("hud.awareness_caption"), 15);
+            hud.ClockTime = MetalBuilder.Etched(R(panel, "Percent", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-16, -40), new Vector2(80, 20)), "0%", 15, TextAnchor.MiddleRight, Face.Mono, UiPalette.Etch);
             // the danger zone the player stands in: a coloured tab on the plate's left edge
-            hud.ZoneTab = Img(R(panel, "Zone", TopLeft, TopLeft, new Vector2(-4, -10), new Vector2(6, 72)), UiPalette.MarkGreen);
-            hud.AwarenessCells = MetalBuilder.Segments(panel, "Meter", BottomLeft, BottomLeft, new Vector2(14, 12), new Vector2(w - 28, 18), 12, UiPalette.Seam);
+            hud.ZoneTab = Img(R(panel, "Zone", TopLeft, TopLeft, new Vector2(-4, -10), new Vector2(6, 80)), UiPalette.MarkGreen);
+            // the meter: red-rimmed segments, so the empty ones read too (the reference's hostility row)
+            hud.AwarenessCells = MetalBuilder.Segments(panel, "Meter", BottomLeft, BottomLeft, new Vector2(14, 13), new Vector2(w - 28, 26), 12, UiPalette.Alert.A(0.8f));
             var meter = (RectTransform)hud.AwarenessCells[0].transform.parent;
             // its scale: thin ticks over the segments (HudClock puts them where the awareness stages begin, HouseClockRules.StageTicks; the rest hidden)
             hud.ClockTicks = Enumerable.Range(0, 8).Select(i =>
@@ -216,9 +215,9 @@ namespace Stealth.EditorTools
 
             const float rowH = 26f, head = 42f;
             var hack = Screen("HackScreen");
-            Card(hack);
-            screens.HackTitle = Ink(R(hack, "Title", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -4), new Vector2(w - 28, 30)), "—", 19, TextAnchor.LowerCenter, Face.Caps);
-            RuleLine(hack, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -head + 6), w - 28, UiPalette.Ink, 2f);
+            MetalBuilder.Well(hack);
+            screens.HackTitle = MetalBuilder.Etched(R(hack, "Title", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -4), new Vector2(w - 28, 30)), "—", 19, TextAnchor.LowerCenter, Face.Caps);
+            MetalBuilder.Rule(hack, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -head + 6), w - 28, UiPalette.Glow.A(0.6f));
             screens.HackRowsShown = Mathf.FloorToInt((h - head - 10f) / rowH);
             var rows = R(hack, "Rows", TopLeft, TopLeft, new Vector2(12, -head), new Vector2(w - 28, screens.HackRowsShown * rowH));
             var layout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
@@ -232,12 +231,12 @@ namespace Stealth.EditorTools
             view.Back = Sliced(Img(row, Color.clear, HighlightSprite));
             var fill = Stretch(row, "Fill");
             fill.anchorMax = new Vector2(0f, 1f);
-            view.Fill = Sliced(Img(fill, UiPalette.MarkGreen.A(0.6f), HighlightSprite));
+            view.Fill = Sliced(Img(fill, UiPalette.Ready.A(0.3f), HighlightSprite));
             view.Icon = Img(R(row, "Icon", Left, Left, new Vector2(6, 0), new Vector2(20, 20)), Color.white);
             view.Icon.preserveAspect = true;
-            view.Name = Ink(R(row, "Name", Left, Left, new Vector2(34, 0), new Vector2(330, rowH - 2)), "—", 15, TextAnchor.MiddleLeft, Face.Sans);
-            view.State = Ink(R(row, "State", Right, Right, new Vector2(-8, 0), new Vector2(120, rowH - 2)), "", 14, TextAnchor.MiddleRight, Face.Mono);
-            RuleLine(row, BottomLeft, BottomLeft, new Vector2(0, -1), w - 28, UiPalette.Rule.A(0.6f));
+            view.Name = MetalBuilder.Etched(R(row, "Name", Left, Left, new Vector2(34, 0), new Vector2(330, rowH - 2)), "—", 15, TextAnchor.MiddleLeft, Face.Sans);
+            view.State = MetalBuilder.Etched(R(row, "State", Right, Right, new Vector2(-8, 0), new Vector2(120, rowH - 2)), "", 14, TextAnchor.MiddleRight, Face.Mono);
+            MetalBuilder.Rule(row, BottomLeft, BottomLeft, new Vector2(0, -1), w - 28, UiPalette.Seam, 1f);
             row.gameObject.SetActive(false);
             screens.HackRowTemplate = view;
             screens.HackKindPictures = RobotKindIcons();
@@ -246,7 +245,7 @@ namespace Stealth.EditorTools
             hack.gameObject.SetActive(false);
         }
 
-        /// <summary>The team is up in the house and its clock starts: a big red stamp on a sheet across the screen (fades in and out).</summary>
+        /// <summary>The team is up in the house and its clock starts: a big red stencil badge on a steel plate across the screen (fades in and out).</summary>
         static void BuildEntryBanner(GameHUD hud, Transform root)
         {
             var band = R(root, "EntryBanner", UIBuilder.Center, UIBuilder.Center, new Vector2(0, 110), new Vector2(880, 160));
@@ -254,19 +253,16 @@ namespace Stealth.EditorTools
             hud.EntryBanner.blocksRaycasts = false;
             hud.EntryBanner.interactable = false;
             var card = R(band, "Card", UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(880, 160));
-            card.localEulerAngles = new Vector3(0, 0, 1.2f);
-            Card(card);
-            Tape(card, TopLeft, new Vector2(40, -4), 90, -28);
-            Tape(card, UIBuilder.TopRight, new Vector2(-40, -4), 90, 26);
-            hud.EntryTitle = Stamp(card, "Stamp", UIBuilder.Center, UIBuilder.Center, new Vector2(0, -2), new Vector2(800, 112), L("hud.entry.title"), 62, -3f);
-            hud.EntrySub = Ink(R(card, "Sub", BottomCenter, BottomCenter, new Vector2(0, 6), new Vector2(800, 24)), "", 18, TextAnchor.MiddleCenter, Face.Sans, UiPalette.InkSoft);
+            MetalBuilder.Plate(card);
+            hud.EntryTitle = MetalBuilder.Badge(card, "Stamp", UIBuilder.Center, UIBuilder.Center, new Vector2(0, 0), new Vector2(800, 104), L("hud.entry.title"), 62, -1.5f);
+            hud.EntrySub = MetalBuilder.Etched(R(card, "Sub", BottomCenter, BottomCenter, new Vector2(0, 6), new Vector2(800, 24)), "", 18, TextAnchor.MiddleCenter, Face.Sans, UiPalette.EtchSoft);
             hud.EntrySub.gameObject.SetActive(false); // the notice is the stamp alone
             band.gameObject.SetActive(false);
         }
 
         /// <summary>
-        /// The drive's report (prefab UI/DriveReport): the last house's titles — a row per player with their title in
-        /// handwriting — on a world-space canvas the HUD lays on the car's windscreen from outside, one for the team.
+        /// The drive's report (prefab UI/DriveReport): the last house's titles — a row per player with their title in amber
+        /// capitals on a steel plate — on a world-space canvas the HUD lays on the car's windscreen from outside, one for the team.
         /// </summary>
         static void BuildStatsPanel(GameHUD hud, Transform root)
         {
@@ -285,22 +281,21 @@ namespace Stealth.EditorTools
             var report = go.AddComponent<DriveReportView>();
             var panel = R(go.transform, "HouseStats", UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(760, 446));
             report.Panel = panel.gameObject;
-            Card(panel);
-            Clip(panel, new Vector2(0, 0));
-            report.Header = Ink(R(panel, "Header", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -16), new Vector2(720, 36)), "—", 26, TextAnchor.LowerCenter, Face.Caps);
-            RuleLine(panel, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -58), 712, UiPalette.Ink, 2f);
+            MetalBuilder.Plate(panel);
+            report.Header = MetalBuilder.Etched(R(panel, "Header", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -16), new Vector2(720, 36)), "—", 26, TextAnchor.LowerCenter, Face.Caps);
+            MetalBuilder.Rule(panel, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -58), 712, UiPalette.Amber.A(0.7f));
             report.Rows = new StatsRowView[4];
             for (int i = 0; i < 4; i++)
             {
                 var row = R(panel, $"Row{i}", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -68 - i * 92), new Vector2(712, 86));
                 var view = row.gameObject.AddComponent<StatsRowView>();
                 view.Bar = Img(R(row, "Bar", Left, Left, new Vector2(0, 0), new Vector2(7, 70)), Color.white);
-                view.Name = Ink(R(row, "Name", TopLeft, TopLeft, new Vector2(18, -6), new Vector2(230, 26)), "Name", 18, TextAnchor.MiddleLeft, Face.Bold);
-                view.Numbers = Ink(R(row, "Numbers", BottomLeft, BottomLeft, new Vector2(18, 8), new Vector2(234, 44)), "—", 13, TextAnchor.LowerLeft, Face.Sans, UiPalette.InkSoft);
-                view.Title = Ink(R(row, "Title", TopLeft, TopLeft, new Vector2(262, 0), new Vector2(450, 44)), "—", 34, TextAnchor.MiddleLeft, Face.Hand, UiPalette.Pen);
+                view.Name = MetalBuilder.Etched(R(row, "Name", TopLeft, TopLeft, new Vector2(18, -6), new Vector2(230, 26)), "Name", 18, TextAnchor.MiddleLeft, Face.Bold);
+                view.Numbers = MetalBuilder.Etched(R(row, "Numbers", BottomLeft, BottomLeft, new Vector2(18, 8), new Vector2(234, 44)), "—", 13, TextAnchor.LowerLeft, Face.Sans, UiPalette.EtchSoft);
+                view.Title = MetalBuilder.Etched(R(row, "Title", TopLeft, TopLeft, new Vector2(262, 0), new Vector2(450, 44)), "—", 30, TextAnchor.MiddleLeft, Face.Caps, UiPalette.Amber);
                 view.Title.horizontalOverflow = HorizontalWrapMode.Overflow;
-                view.Did = Ink(R(row, "Did", BottomLeft, BottomLeft, new Vector2(262, 10), new Vector2(450, 26)), "—", 15, TextAnchor.MiddleLeft, Face.Sans, UiPalette.InkSoft);
-                if (i < 3) RuleLine(row, BottomCenter, BottomCenter, new Vector2(0, -3), 712, UiPalette.Rule);
+                view.Did = MetalBuilder.Etched(R(row, "Did", BottomLeft, BottomLeft, new Vector2(262, 10), new Vector2(450, 26)), "—", 15, TextAnchor.MiddleLeft, Face.Sans, UiPalette.EtchSoft);
+                if (i < 3) MetalBuilder.Rule(row, BottomCenter, BottomCenter, new Vector2(0, -3), 712);
                 report.Rows[i] = view;
             }
             panel.gameObject.SetActive(false);
@@ -309,7 +304,7 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// The camp's start screen: an index card per player under their figure on its spot (name; the local player's own:
+        /// The camp's start screen: a steel plate per player under their figure on its spot (name; the local player's own:
         /// the character they come as with arrows; a teammate's: «choosing…»), a title and the button into the camp. Outside
         /// the HUD's content (it fades out).
         /// </summary>
@@ -325,8 +320,8 @@ namespace Stealth.EditorTools
             var screen = Stretch(holder, "Screen");
             view.Root = screen.gameObject;
             view.Canvas = (RectTransform)root;
-            var title = Ink(R(screen, "Title", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -24), new Vector2(900, 40)), L("start.title"), 28, TextAnchor.MiddleCenter, Face.Caps);
-            Slip(title, true, new Vector2(18, 4));
+            var title = MetalBuilder.Etched(R(screen, "Title", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -24), new Vector2(900, 40)), L("start.title"), 28, TextAnchor.MiddleCenter, Face.Caps);
+            MetalBuilder.Slip(title, true, new Vector2(18, 6));
             var layer = R(screen, "Slots", BottomLeft, BottomLeft, Vector2.zero, Vector2.zero);
             view.Slots = new StartSlotView[4];
             for (int i = 0; i < 4; i++)
@@ -334,19 +329,18 @@ namespace Stealth.EditorTools
                 var col = R(layer, $"Slot{i}", BottomLeft, UIBuilder.TopCenter, new Vector2(320 + i * 220, 300), new Vector2(204, 96));
                 var slot = col.gameObject.AddComponent<StartSlotView>();
                 slot.Rect = col;
-                Card(col);
-                Tape(col, UIBuilder.TopCenter, new Vector2(0, -2), 70, (i % 2 == 0 ? -1 : 1) * 4f);
-                slot.Name = Ink(R(col, "Name", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(-2, -10), new Vector2(190, 24)), "Player", 17, TextAnchor.MiddleCenter, Face.Bold);
-                RuleLine(col, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(-2, -36), 176, UiPalette.Rule);
+                MetalBuilder.Plate(col);
+                slot.Name = MetalBuilder.Etched(R(col, "Name", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -12), new Vector2(170, 24)), "Player", 17, TextAnchor.MiddleCenter, Face.Bold);
+                MetalBuilder.Rule(col, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -38), 160);
                 // the character the local player comes as (their own card only): its name between arrows
-                slot.LookName = Ink(R(col, "LookName", UIBuilder.TopCenter, UIBuilder.Center, new Vector2(-2, -62), new Vector2(124, 22)), "—", 15, TextAnchor.MiddleCenter, Face.Hand, UiPalette.Pen);
+                slot.LookName = MetalBuilder.Etched(R(col, "LookName", UIBuilder.TopCenter, UIBuilder.Center, new Vector2(-2, -62), new Vector2(124, 22)), "—", 15, TextAnchor.MiddleCenter, Face.Caps, UiPalette.Amber);
                 slot.LookName.resizeTextForBestFit = true;
                 slot.LookName.resizeTextMinSize = 10;
                 slot.LookName.resizeTextMaxSize = 15;
                 slot.LookPrev = Arrow(e, col, "LookPrev", new Vector2(-76, -62), "arrow_left");
                 slot.LookNext = Arrow(e, col, "LookNext", new Vector2(72, -62), "arrow_right");
                 // a teammate's card: still choosing
-                slot.Status = Ink(R(col, "Status", UIBuilder.TopCenter, UIBuilder.Center, new Vector2(-2, -62), new Vector2(190, 22)), "—", 15, TextAnchor.MiddleCenter, Face.Caps, UiPalette.InkFaint);
+                slot.Status = MetalBuilder.Etched(R(col, "Status", UIBuilder.TopCenter, UIBuilder.Center, new Vector2(-2, -62), new Vector2(170, 22)), "—", 15, TextAnchor.MiddleCenter, Face.Caps, UiPalette.EtchFaint);
                 view.Slots[i] = slot;
             }
             view.DoneButton = Instance<Button>(e.Button, screen, "Done");
@@ -364,7 +358,7 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// The garage's car upgrade bench, open: a sheet with the title, a close button and an index card per upgrade
+        /// The garage's car upgrade bench, open: a steel sheet with the title, a close button and a plate per upgrade
         /// (<see cref="CarUpgradeCardView"/>) — the three levelled ones on top, the unique ones under them. Outside the HUD's
         /// content, with its own canvas and raycaster (the HUD's takes no clicks).
         /// </summary>
@@ -382,10 +376,9 @@ namespace Stealth.EditorTools
             view.Tick = PaperSprite("tick");
             view.Cross = PaperSprite("cross");
             // (up off the bottom: the backpack's bar stays in view under the sheet)
-            var (sheet, _) = Sheet(screen, "Sheet", UIBuilder.Center, UIBuilder.Center, new Vector2(0, 24), new Vector2(1180, 600));
-            Clip(sheet, new Vector2(0, 8));
-            Ink(R(sheet, "Title", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -22), new Vector2(700, 40)), L("upgrade.title"), 30, TextAnchor.MiddleCenter, Face.Caps);
-            RuleLine(sheet, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -64), 1100, UiPalette.Ink, 1.5f);
+            var (sheet, _) = MetalBuilder.Sheet(screen, "Sheet", UIBuilder.Center, UIBuilder.Center, new Vector2(0, 24), new Vector2(1180, 600));
+            MetalBuilder.Etched(R(sheet, "Title", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -24), new Vector2(700, 40)), L("upgrade.title"), 30, TextAnchor.MiddleCenter, Face.Caps);
+            MetalBuilder.Rule(sheet, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -66), 1100, UiPalette.Amber.A(0.7f));
             view.Close = Instance<Button>(e.Button, sheet, "Close");
             var cb = (RectTransform)view.Close.transform;
             cb.anchorMin = cb.anchorMax = new Vector2(1, 1);
@@ -403,17 +396,16 @@ namespace Stealth.EditorTools
                 // (the top row clear of the title and its rule: a card's tape stood on the title)
                 var card = R(sheet, $"Card{i}", UIBuilder.Center, UIBuilder.Center, new Vector2(-376 + col * 376, 98 - row * 256), new Vector2(356, 240));
                 var v = card.gameObject.AddComponent<CarUpgradeCardView>();
-                Card(card, row == 0 ? UiPalette.Paper : UiPalette.PaperShade);
-                Tape(card, UIBuilder.TopCenter, new Vector2(0, -2), 64, (i % 2 == 0 ? -1 : 1) * 3f);
-                v.Icon = Img(R(card, "Icon", TopLeft, TopLeft, new Vector2(14, -16), new Vector2(64, 64)), UiPalette.Paper, Icon(icons[i]));
+                MetalBuilder.Plate(card, light: row == 0);
+                v.Icon = Img(R(card, "Icon", TopLeft, TopLeft, new Vector2(16, -18), new Vector2(62, 62)), UiPalette.Etch, Icon(icons[i]));
                 v.Icon.preserveAspect = true;
-                v.Name = Ink(R(card, "Name", TopLeft, TopLeft, new Vector2(90, -16), new Vector2(150, 28)), "—", 21, TextAnchor.MiddleLeft, Face.Bold);
+                v.Name = MetalBuilder.Etched(R(card, "Name", TopLeft, TopLeft, new Vector2(90, -16), new Vector2(150, 28)), "—", 21, TextAnchor.MiddleLeft, Face.Bold);
                 v.Name.resizeTextForBestFit = true;
                 v.Name.resizeTextMinSize = 14;
                 v.Name.resizeTextMaxSize = 21;
                 // what it gives now, top right: a small caption over the value
-                v.StatusLabel = Ink(R(card, "StatusLabel", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-14, -16), new Vector2(104, 18)), "—", 12, TextAnchor.MiddleRight, Face.Sans, UiPalette.InkSoft);
-                v.Status = Ink(R(card, "Status", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-14, -36), new Vector2(104, 40)), "—", 28, TextAnchor.MiddleRight, Face.Sans);
+                v.StatusLabel = MetalBuilder.Etched(R(card, "StatusLabel", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-16, -16), new Vector2(104, 18)), "—", 12, TextAnchor.MiddleRight, Face.Sans, UiPalette.EtchSoft);
+                v.Status = MetalBuilder.Etched(R(card, "Status", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-16, -36), new Vector2(104, 40)), "—", 28, TextAnchor.MiddleRight, Face.Sans);
                 v.Status.resizeTextForBestFit = true;
                 v.Status.resizeTextMinSize = 12;
                 v.Status.resizeTextMaxSize = 28;
@@ -421,11 +413,11 @@ namespace Stealth.EditorTools
                 v.Ticks = new Image[CarUpgrades.MaxLevelled];
                 for (int b = 0; b < CarUpgrades.MaxLevelled; b++)
                 {
-                    v.Boxes[b] = Img(R(card, $"Box{b}", TopLeft, TopLeft, new Vector2(92 + b * 32, -50), new Vector2(26, 26)), UiPalette.Ink, PaperSprite("checkbox"));
-                    v.Ticks[b] = Img(R(v.Boxes[b].rectTransform, "Tick", UIBuilder.Center, UIBuilder.Center, new Vector2(2, 3), new Vector2(26, 26)), UiPalette.Good, PaperSprite("tick"));
+                    v.Boxes[b] = MetalBuilder.Well(R(card, $"Box{b}", TopLeft, TopLeft, new Vector2(92 + b * 32, -50), new Vector2(26, 26)));
+                    v.Ticks[b] = Img(R(v.Boxes[b].rectTransform, "Tick", UIBuilder.Center, UIBuilder.Center, new Vector2(1, 2), new Vector2(24, 24)), UiPalette.Ready, PaperSprite("tick"));
                 }
-                RuleLine(card, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -90), 326, UiPalette.Rule);
-                v.What = Ink(R(card, "What", TopLeft, TopLeft, new Vector2(16, -98), new Vector2(326, 22)), "—", 15, TextAnchor.MiddleLeft, Face.Sans, UiPalette.InkSoft);
+                MetalBuilder.Rule(card, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -90), 316);
+                v.What = MetalBuilder.Etched(R(card, "What", TopLeft, TopLeft, new Vector2(18, -98), new Vector2(320, 22)), "—", 15, TextAnchor.MiddleLeft, Face.Sans, UiPalette.EtchSoft);
                 int things = CarUpgrades.MostThings;
                 var recipe = R(card, "Recipe", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -130), new Vector2(things * 60 - 10, 52));
                 v.Recipe = recipe.gameObject;
@@ -434,10 +426,10 @@ namespace Stealth.EditorTools
                 for (int k = 0; k < things; k++)
                 {
                     var spot = R(recipe, $"Thing{k}", TopLeft, TopLeft, new Vector2(k * 60, 0), new Vector2(50, 50));
-                    FormBox(spot, UiPalette.PaperShade);
-                    v.Things[k] = Img(R(spot, "Picture", UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(42, 42)), UiPalette.Paper);
+                    MetalBuilder.Well(spot);
+                    v.Things[k] = Img(R(spot, "Picture", UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(42, 42)), Color.white);
                     v.Things[k].preserveAspect = true;
-                    v.Marks[k] = Img(R(spot, "Mark", BottomRight, UIBuilder.Center, new Vector2(-4, 6), new Vector2(22, 22)), UiPalette.Good, PaperSprite("tick"));
+                    v.Marks[k] = Img(R(spot, "Mark", BottomRight, UIBuilder.Center, new Vector2(-4, 6), new Vector2(22, 22)), UiPalette.Ready, PaperSprite("tick"));
                 }
                 v.Raise = Instance<Button>(e.Button, card, "Raise");
                 var rb = (RectTransform)v.Raise.transform;
@@ -449,17 +441,15 @@ namespace Stealth.EditorTools
                 v.RaiseLabel.resizeTextMaxSize = 16;
                 v.RaiseLabel.fontSize = 16;
                 SetText(v.RaiseLabel, L("upgrade.raise"));
-                v.Done = Stamp(card, "Done", BottomCenter, BottomCenter, new Vector2(0, 26), new Vector2(170, 56), L("upgrade.top"), 30, -7f).transform.parent.gameObject;
-                var planned = Note(card, "Planned", BottomCenter, BottomCenter, new Vector2(0, 20), new Vector2(190, 70), UiPalette.NoteYellow, 3f);
-                Ink(Stretch(planned, "Text", 8f), L("upgrade.planned"), 26, TextAnchor.MiddleCenter, Face.Hand, UiPalette.Pen);
-                v.Planned = planned.gameObject;
+                v.Done = MetalBuilder.Badge(card, "Done", BottomCenter, BottomCenter, new Vector2(0, 22), new Vector2(170, 52), L("upgrade.top"), 26, -4f, UiPalette.Ready).transform.parent.gameObject;
+                v.Planned = MetalBuilder.Badge(card, "Planned", BottomCenter, BottomCenter, new Vector2(0, 22), new Vector2(190, 52), L("upgrade.planned"), 22, 2f, UiPalette.Amber).transform.parent.gameObject;
                 view.Cards[i] = v;
             }
             screen.gameObject.SetActive(false);
         }
 
         /// <summary>
-        /// A camp stand's sheet (<see cref="CampPickScreen"/>): the building's name, a row of index cards — one per class or
+        /// A camp stand's steel sheet (<see cref="CampPickScreen"/>): the building's name, a row of plates — one per class or
         /// start item, each a button with its picture and name, a big «?» instead while the building has not opened it, a
         /// tick on the player's pick — and a close button. Outside the HUD's content, with its own canvas and raycaster.
         /// </summary>
@@ -477,10 +467,9 @@ namespace Stealth.EditorTools
             int most = Mathf.Max(ItemCatalog.ClassTools.Length, ItemCatalog.StartItems.Length);
             const float cw = 176f, gap = 16f;
             float width = most * cw + (most - 1) * gap + 80f;
-            var (sheet, _) = Sheet(screen, "Sheet", UIBuilder.Center, UIBuilder.Center, new Vector2(0, 24), new Vector2(width, 360));
-            Clip(sheet, new Vector2(0, 8));
-            view.Title = Ink(R(sheet, "Title", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -22), new Vector2(600, 40)), "—", 30, TextAnchor.MiddleCenter, Face.Caps);
-            RuleLine(sheet, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -64), width - 80f, UiPalette.Ink, 1.5f);
+            var (sheet, _) = MetalBuilder.Sheet(screen, "Sheet", UIBuilder.Center, UIBuilder.Center, new Vector2(0, 24), new Vector2(width, 360));
+            view.Title = MetalBuilder.Etched(R(sheet, "Title", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -24), new Vector2(600, 40)), "—", 30, TextAnchor.MiddleCenter, Face.Caps);
+            MetalBuilder.Rule(sheet, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -66), width - 80f, UiPalette.Amber.A(0.7f));
             view.Close = Instance<Button>(e.Button, sheet, "Close");
             var cb = (RectTransform)view.Close.transform;
             cb.anchorMin = cb.anchorMax = new Vector2(1, 1);
@@ -496,28 +485,28 @@ namespace Stealth.EditorTools
                 float x = -(most - 1) * (cw + gap) / 2f + i * (cw + gap);
                 var card = R(sheet, $"Card{i}", UIBuilder.Center, UIBuilder.Center, new Vector2(x, -28), new Vector2(cw, 220));
                 var v = card.gameObject.AddComponent<CampPickCardView>();
-                var paper = Card(card);
-                paper.raycastTarget = true; // (the button's graphic: Img leaves it deaf, and the card took no click)
-                v.Paper = paper;
-                Tape(card, UIBuilder.TopCenter, new Vector2(0, -2), 56, (i % 2 == 0 ? -1 : 1) * 3f);
+                var plate = MetalBuilder.Plate(card, light: true);
+                plate.raycastTarget = true; // (the button's graphic: Img leaves it deaf, and the card took no click)
+                v.Plate = plate;
                 v.Button = card.gameObject.AddComponent<Button>();
-                v.Button.targetGraphic = paper;
+                v.Button.targetGraphic = plate;
+                v.Button.colors = MetalBuilder.ControlColors(Color.white);
                 card.gameObject.AddComponent<UiHover>().HoverScale = 1.05f;
                 var spot = R(card, "Spot", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -22), new Vector2(120, 120));
-                FormBox(spot, UiPalette.PaperShade);
+                MetalBuilder.Well(spot);
                 v.Icon = Img(R(spot, "Picture", UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(104, 104)), Color.white);
                 v.Icon.preserveAspect = true;
                 v.Icon.raycastTarget = false;
-                v.Unknown = Ink(R(spot, "Unknown", UIBuilder.Center, UIBuilder.Center, new Vector2(0, -4), new Vector2(110, 110)), "?", 90, TextAnchor.MiddleCenter, Face.Hand, UiPalette.InkFaint);
+                v.Unknown = MetalBuilder.Etched(R(spot, "Unknown", UIBuilder.Center, UIBuilder.Center, new Vector2(0, -2), new Vector2(110, 110)), "?", 80, TextAnchor.MiddleCenter, Face.Bold, UiPalette.EtchFaint);
                 v.Unknown.raycastTarget = false;
-                v.Name = Ink(R(card, "Name", BottomCenter, BottomCenter, new Vector2(0, 26), new Vector2(cw - 16, 44)), "—", 17, TextAnchor.MiddleCenter, Face.Bold);
+                v.Name = MetalBuilder.Etched(R(card, "Name", BottomCenter, BottomCenter, new Vector2(0, 24), new Vector2(cw - 28, 44)), "—", 17, TextAnchor.MiddleCenter, Face.Bold);
                 v.Name.resizeTextForBestFit = true;
                 v.Name.resizeTextMinSize = 11;
                 v.Name.resizeTextMaxSize = 17;
                 v.Name.raycastTarget = false;
-                v.Picked = Img(R(card, "Picked", UIBuilder.TopRight, UIBuilder.Center, new Vector2(-18, -18), new Vector2(34, 34)), UiPalette.Good, PaperSprite("tick"));
+                v.Picked = Img(R(card, "Picked", UIBuilder.TopRight, UIBuilder.Center, new Vector2(-20, -20), new Vector2(34, 34)), UiPalette.Ready, PaperSprite("tick"));
                 v.Picked.raycastTarget = false;
-                var stamp = Stamp(card, "PickedStamp", UIBuilder.Center, UIBuilder.Center, new Vector2(0, 8), new Vector2(150, 44), L("camp.picked"), 24, -12f);
+                var stamp = MetalBuilder.Badge(card, "PickedStamp", UIBuilder.Center, UIBuilder.Center, new Vector2(0, 8), new Vector2(150, 44), L("camp.picked"), 22, -8f, UiPalette.Ready);
                 v.PickedStamp = stamp.transform.parent.gameObject;
                 foreach (var g in v.PickedStamp.GetComponentsInChildren<Graphic>(true)) g.raycastTarget = false;
                 v.PickedStamp.SetActive(false);
@@ -527,8 +516,8 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// A small square arrow button of the start screen: a paper button with a drawn chevron (Tools/Art/generate_icons.py),
-        /// highlighter yellow and a little bigger under the mouse (<see cref="UiHover"/>).
+        /// A small square arrow button of the start screen: a steel button with a drawn chevron (Tools/Art/generate_icons.py),
+        /// lit amber and a little bigger under the mouse (<see cref="UiHover"/>).
         /// </summary>
         static Button Arrow(UiElements e, RectTransform parent, string name, Vector2 pos, string icon)
         {
@@ -570,8 +559,7 @@ namespace Stealth.EditorTools
             hud.DownedText = WorldTxt(R(overlays, "Downed", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -90), new Vector2(600, 30)), "—", 20, TextAnchor.MiddleCenter);
             // In the hatch: peeking out at floor level, the rim of the hatch dark around the view; the note on a slip.
             hud.HatchTint = Img(Stretch(overlays, "HatchTint"), new Color(0f, 0f, 0f, 1f), S("Vignette"));
-            hud.HatchText = Ink(R(overlays, "HatchText", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -120), new Vector2(760, 30)), "—", 17, TextAnchor.MiddleCenter, Face.Sans);
-            hud.HatchText.color = UiPalette.Etch;
+            hud.HatchText = MetalBuilder.Etched(R(overlays, "HatchText", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -120), new Vector2(760, 30)), "—", 17, TextAnchor.MiddleCenter, Face.Sans);
             MetalBuilder.Slip(hud.HatchText, true, new Vector2(14, 4));
             hud.RouteCountdown = WorldTxt(R(overlays, "RouteCountdown", UIBuilder.Center, UIBuilder.Center, new Vector2(0, 120), new Vector2(300, 100)), "3", 84, TextAnchor.MiddleCenter, Face.Mono);
             var alarm = Stretch(overlays, "Alarm");
@@ -643,15 +631,15 @@ namespace Stealth.EditorTools
             var eyeRow = Row("EyeRow", -10);
             hud.Eye = Img(R(eyeRow, "Eye", Left, Left, new Vector2(14, 0), new Vector2(28, 28)), Color.white, Icon("eye_0"));
             hud.EyeSprites = Enumerable.Range(0, 8).Select(i => Icon($"eye_{i}")).ToArray();
-            hud.EyeCells = MetalBuilder.Segments(eyeRow, "Gauge", Left, Left, new Vector2(50, 0), new Vector2(gw - 66, 18), seg, UiPalette.Seam);
+            hud.EyeCells = MetalBuilder.Segments(eyeRow, "Gauge", Left, Left, new Vector2(50, 0), new Vector2(gw - 66, 18), seg, UiPalette.Glow.A(0.55f));
             var noiseRow = Row("NoiseRow", -41);
             hud.Speaker = Img(R(noiseRow, "Ear", Left, Left, new Vector2(14, 0), new Vector2(28, 28)), Color.white, Icon("noise_0"));
             hud.SpeakerSprites = Enumerable.Range(0, 4).Select(i => Icon($"noise_{i}")).ToArray();
-            hud.NoiseCells = MetalBuilder.Segments(noiseRow, "Gauge", Left, Left, new Vector2(50, 0), new Vector2(gw - 66, 18), seg, UiPalette.Seam);
+            hud.NoiseCells = MetalBuilder.Segments(noiseRow, "Gauge", Left, Left, new Vector2(50, 0), new Vector2(gw - 66, 18), seg, UiPalette.Glow.A(0.55f));
             var hackRow = Row("HackRow", -72);
             hud.HackGauge = hackRow.gameObject;
             Img(R(hackRow, "Bolt", Left, Left, new Vector2(14, 0), new Vector2(28, 28)), UiPalette.Glow, Icon("ret_hack")).preserveAspect = true;
-            hud.HackCells = MetalBuilder.Segments(hackRow, "Gauge", Left, Left, new Vector2(50, 0), new Vector2(gw - 66, 18), seg, UiPalette.Seam);
+            hud.HackCells = MetalBuilder.Segments(hackRow, "Gauge", Left, Left, new Vector2(50, 0), new Vector2(gw - 66, 18), seg, UiPalette.Glow.A(0.55f));
             hackRow.gameObject.SetActive(false);
             // the row of conditions over the plate: an icon each (white with a dark rim, readable over the world)
             hud.StatusSprites = new Sprite[Stealth.Player.StatusRules.Kinds];

@@ -101,6 +101,19 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheBlueprintMapReads()
+        {
+            // the map (MapView) is white lines and bright marks on the blueprint's blue: on the sheet and on a room's floor
+            foreach (var (name, back) in new[] { ("the sheet", UiPalette.Blueprint), ("a floor", UiPalette.BlueprintFloor) })
+            {
+                Assert.GreaterOrEqual(UiPalette.Contrast(UiPalette.Etch, back), 4.5f, $"labels and walls on {name}");
+                foreach (var (mark, c) in new[] { ("robots", UiPalette.AlertText), ("doors", UiPalette.Amber), ("the way in", UiPalette.MarkBlue), ("the way out", UiPalette.MarkGreen) })
+                    Assert.GreaterOrEqual(UiPalette.Contrast(c, back), 3f, $"{mark} on {name}");
+            }
+            Assert.Greater(UiPalette.BlueprintFloor.grayscale, UiPalette.Blueprint.grayscale, "a room is lighter than the sheet round it");
+        }
+
+        [Test]
         public void ContrastIsTheWcagRatio()
         {
             Assert.AreEqual(21f, UiPalette.Contrast(Color.black, Color.white), 0.01f);

@@ -76,7 +76,7 @@ namespace Stealth.UI
             int level = Upgrades.Level(u), max = CarUpgrades.MaxLevel(u);
             bool planned = CarUpgrades.IsPlanned(u), top = !planned && level >= max;
             string key = GameManager.UpgradeKey(u);
-            Ui.Set(v.Name, Loc.T(key), UiPalette.Ink);
+            Ui.Set(v.Name, Loc.T(key), UiPalette.Etch);
             // the level boxes: as many as the upgrade has, ticked up to its level
             for (int b = 0; v.Boxes != null && b < v.Boxes.Length; b++)
             {
@@ -84,14 +84,14 @@ namespace Stealth.UI
                 if (v.Ticks != null && b < v.Ticks.Length) Ui.Show(v.Ticks[b], b < level);
             }
             var s = Tuning.Run.Upgrades;
-            Ui.Set(v.What, Loc.T(key + ".what"), UiPalette.InkSoft);
+            Ui.Set(v.What, Loc.T(key + ".what"), UiPalette.EtchSoft);
             string status = Status(u, level, s);
             Ui.Show(v.StatusLabel, status.Length > 0);
             Ui.Show(v.Status, status.Length > 0);
             if (status.Length > 0)
             {
-                Ui.Set(v.StatusLabel, Loc.T(key + ".status"), UiPalette.InkSoft);
-                Ui.Set(v.Status, status, UiPalette.Ink);
+                Ui.Set(v.StatusLabel, Loc.T(key + ".status"), UiPalette.EtchSoft);
+                Ui.Set(v.Status, status, UiPalette.Etch);
             }
             Ui.Show(v.Planned, planned);
             Ui.Show(v.Done, top);
@@ -115,7 +115,7 @@ namespace Stealth.UI
                     {
                         var mark = got ? Tick : Cross;
                         if (v.Marks[k].sprite != mark) v.Marks[k].sprite = mark;
-                        v.Marks[k].color = got ? UiPalette.Good : UiPalette.Stamp;
+                        v.Marks[k].color = got ? UiPalette.Ready : UiPalette.AlertText;
                     }
                 }
             }

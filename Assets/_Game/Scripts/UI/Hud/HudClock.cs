@@ -74,7 +74,7 @@ namespace Stealth.UI
                 var hot = stage >= AwarenessStage.Search ? UiPalette.Alert : UiPalette.Amber;
                 for (int i = 0; i < m_Hud.AwarenessCells.Length; i++)
                 {
-                    var c = i < lit ? hot : UiPalette.Seam;
+                    var c = i < lit ? hot : UiPalette.SegmentOff;
                     if (m_Hud.AwarenessCells[i].color != c) m_Hud.AwarenessCells[i].color = c;
                 }
             }

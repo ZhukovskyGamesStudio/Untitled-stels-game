@@ -39,24 +39,24 @@ namespace Stealth.UI
         [Tooltip("The marks on the stairs: a flight going up from the shown floor, one arriving from the floor below.")]
         [SerializeField] internal Sprite StairsUp, StairsDown;
 
-        // A plan drawn on the sheet: rooms shaded, walls in ink, doors in pen blue, stairs in highlighter, furniture faint.
+        // A plan drawn as a blueprint: rooms a lighter blue, walls in white lines, doors amber, stairs yellow, furniture faint.
         static readonly Color[] PartColors =
         {
-            UiPalette.PaperShade.A(0.9f),    // Floor
-            UiPalette.Ink.A(0.95f),          // Wall
-            UiPalette.Pen.A(0.9f),           // Door
-            UiPalette.Warn.A(0.8f),          // Vent
+            UiPalette.BlueprintFloor.A(0.95f), // Floor
+            UiPalette.Etch.A(0.95f),         // Wall
+            UiPalette.Amber.A(0.9f),         // Door
+            UiPalette.MarkOrange.A(0.8f),    // Vent
             UiPalette.MarkYellow.A(0.8f),    // Stairs
-            UiPalette.InkFaint.A(0.35f),     // Prop
+            UiPalette.Glow.A(0.22f),         // Prop
             UiPalette.MarkBlue,              // Hatch (the way in: blue)
-            UiPalette.InkSoft.A(0.6f),       // Railing (the edge of a gallery)
-            UiPalette.InkFaint.A(0.25f),     // Void (an atrium seen from above)
-            UiPalette.NoteGreen.A(0.55f),    // Ground (the yard outside, seen up close in the gas)
+            UiPalette.Glow.A(0.55f),         // Railing (the edge of a gallery)
+            UiPalette.Glow.A(0.12f),         // Void (an atrium seen from above)
+            UiPalette.MarkGreen.A(0.3f),     // Ground (the yard outside, seen up close in the gas)
             UiPalette.MarkGreen,             // ExitHatch (the way out: green, like its marker in the HUD)
-            UiPalette.MarkYellow.A(0.38f),   // ZoneYellow (a yellow room: guards, traps)
-            UiPalette.Stamp.A(0.32f),        // ZoneRed (a red room: the worst of the house)
+            UiPalette.MarkYellow.A(0.28f),   // ZoneYellow (a yellow room: guards, traps)
+            UiPalette.Alert.A(0.38f),        // ZoneRed (a red room: the worst of the house)
         };
-        static readonly Color Marked = UiPalette.Stamp;
+        static readonly Color Marked = UiPalette.Alert;
 
         readonly List<MapRect> m_Rects = new();
         readonly List<(Vector2 at, bool up)> m_Stairs = new();
@@ -88,10 +88,10 @@ namespace Stealth.UI
             return m_Full;
         }
 
-        // the icons' fills (outlined pictures and marks in ink colours that read on the paper)
-        static readonly Color RobotColor = UiPalette.Stamp, DeviceColor = UiPalette.MarkOrange, HackedColor = UiPalette.InkFaint.A(0.7f),
+        // the icons' fills (outlined pictures and marks in colours that read on the blueprint's dark blue)
+        static readonly Color RobotColor = UiPalette.AlertText, DeviceColor = UiPalette.MarkOrange, HackedColor = UiPalette.EtchFaint.A(0.7f),
             LaserColor = UiPalette.MarkPink, TerminalColor = UiPalette.MarkBlue, StorageColor = UiPalette.MarkYellow,
-            DoorColor = UiPalette.Pen, EntryColor = UiPalette.MarkBlue, ExitColor = UiPalette.MarkGreen;
+            DoorColor = UiPalette.Amber, EntryColor = UiPalette.MarkBlue, ExitColor = UiPalette.MarkGreen;
 
         void Awake()
         {
@@ -156,7 +156,7 @@ namespace Stealth.UI
             // which way each staircase goes, in ink on its highlighter square (the minimap keeps only those in its circle)
             foreach (var (at, up) in m_Stairs)
                 if (!FollowPlayer || (at - me2).magnitude * scale <= radius)
-                    Icon(at, floor, floor, me2, scale, radius, turn, UiPalette.Ink, null, IconShape.Glyph, 0.8f, 0f, up ? StairsUp : StairsDown, still: true);
+                    Icon(at, floor, floor, me2, scale, radius, turn, UiPalette.Etch, null, IconShape.Glyph, 0.8f, 0f, up ? StairsUp : StairsDown, still: true);
             if (WholeHouse) HouseIcons(layout, floor, me2, scale, radius, turn);
             else if (Upgraded) UpgradedIcons(gm, layout, floor, me2, scale, radius, turn);
             foreach (var d in Detector.All)
@@ -168,11 +168,11 @@ namespace Stealth.UI
             foreach (var p in PlayerController.All)
             {
                 if (p == me) continue;
-                var color = p.Downed ? UiPalette.Stamp : UiPalette.InkOf(PlayerLooks.TeamColor(PlayerLooks.SlotOf(p.ClientId)));
+                var color = p.Downed ? UiPalette.AlertText : UiPalette.EtchOf(PlayerLooks.TeamColor(PlayerLooks.SlotOf(p.ClientId)));
                 Icon(Flat(p.transform.position), LevelLayout.FloorOf(p.transform.position.y), floor, me2, scale, radius, turn, color,
                     FollowPlayer ? null : p.Nick, p.Downed ? IconShape.Dot : IconShape.Arrow, 1f, p.transform.eulerAngles.y);
             }
-            Icon(me2, myFloor, floor, me2, scale, radius, turn, UiPalette.Ink, null, IconShape.Arrow, 1.15f, yaw);
+            Icon(me2, myFloor, floor, me2, scale, radius, turn, UiPalette.Etch, null, IconShape.Arrow, 1.15f, yaw);
             m_Icons.End();
 
             if (Caption != null)
@@ -261,7 +261,7 @@ namespace Stealth.UI
             }
         }
 
-        static readonly Color LockedColor = UiPalette.Stamp;
+        static readonly Color LockedColor = UiPalette.AlertText;
 
         void Draw(ExplorationMap map, int floor, float scale)
         {
@@ -315,7 +315,7 @@ namespace Stealth.UI
             if (shape == IconShape.Arrow) image.rectTransform.localRotation = Quaternion.Euler(0f, 0f, turn - yaw);
             string text = label == null ? null : itsFloor == floor ? label : $"{label} {(itsFloor > floor ? "↑" : "↓")}";
             Ui.Show(icon.Label, text != null);
-            if (text != null) Ui.Set(icon.Label, text, UiPalette.Ink.A(Mathf.Max(0.6f, color.a))); // labels in ink: a pale fill colour does not read as text
+            if (text != null) Ui.Set(icon.Label, text, UiPalette.Etch.A(Mathf.Max(0.6f, color.a))); // labels in white: a dark fill colour does not read as text
             if (text == null) return;
             // a label by the building's edge leans inwards (a corner's "way out" was cut by the outer wall); the label of a
             // mark that stands still also keeps off the walls' ink (the wall under a hatch's mark ran through its words) —

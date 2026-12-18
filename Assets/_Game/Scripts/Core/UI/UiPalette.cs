@@ -20,6 +20,12 @@ namespace Stealth.UI
         public static readonly Color SteelDeep = Hex(0x1B1C1D);
         /// <summary>A seam, a divider between rows on a plate.</summary>
         public static readonly Color Seam = Hex(0x15161A, 0.8f);
+        /// <summary>A plate's tint for the player's pick among plates (a camp stand's cards): the steel warmed towards amber.</summary>
+        public static readonly Color PickedSteel = Hex(0xF2D49A);
+        /// <summary>A plate's tint for what is not open yet: the steel dimmed.</summary>
+        public static readonly Color ClosedSteel = Hex(0x8E8E8E);
+        /// <summary>An unlit gauge segment's fill: a dark glass over the well (its rim keeps the gauge's colour).</summary>
+        public static readonly Color SegmentOff = new(0f, 0f, 0f, 0.35f);
         /// <summary>Text etched on steel: warm off-white.</summary>
         public static readonly Color Etch = Hex(0xE8E2D2);
         /// <summary>Secondary text on steel: captions, numbers in a row.</summary>
@@ -32,6 +38,8 @@ namespace Stealth.UI
         public static readonly Color Glow = Hex(0x66CFEF);
         /// <summary>The blueprint's dark blue under its lines.</summary>
         public static readonly Color Blueprint = Hex(0x0E2233);
+        /// <summary>A room's floor on a blueprint map: a lighter blue than the sheet round it.</summary>
+        public static readonly Color BlueprintFloor = Hex(0x1C3E58);
         /// <summary>Danger on steel: the awareness bar's lit segments, a trauma, an alarm.</summary>
         public static readonly Color Alert = Hex(0xD8402F);
         /// <summary>Alert as text on steel: <see cref="Alert"/> itself is for marks, bars and tints (too dark for letters).</summary>

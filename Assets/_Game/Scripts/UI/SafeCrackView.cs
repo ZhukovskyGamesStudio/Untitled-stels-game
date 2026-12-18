@@ -52,10 +52,10 @@ namespace Stealth.UI
         [SerializeField] internal InkLine ScopeLine, ScopeGlow;
         [SerializeField] internal Image ScopeFlash;
 
-        // on paper: numbers written in pen, a highlighter over the box being listened for, green ink once found, the
-        // recorder's pen blue far off and red close by
-        static readonly Color Gold = UiPalette.Pen, Mark = UiPalette.MarkYellow, Green = UiPalette.Good, Red = UiPalette.Stamp,
-            LedOff = UiPalette.PaperShade, TraceCold = UiPalette.Pen;
+        // on steel: numbers lit amber, a yellow glow over the well being listened for, green once found, the recorder's
+        // trace the blueprint's cyan far off and red close by
+        static readonly Color Gold = UiPalette.Amber, Mark = UiPalette.MarkYellow, Green = UiPalette.Ready, Red = UiPalette.Alert,
+            LedOff = UiPalette.SteelDeep, TraceCold = UiPalette.Glow;
 
         /// <summary>How fast a pulse runs across the scope (its widths per second), and how many are remembered.</summary>
         const float ScopeSpeed = 0.55f;
@@ -242,7 +242,7 @@ namespace Stealth.UI
                 tick.rectTransform.anchoredPosition = dir * (TickRadius - (major ? 8f : 4.5f));
                 tick.rectTransform.localRotation = Quaternion.Euler(0, 0, rot);
                 tick.rectTransform.sizeDelta = major ? new Vector2(3f, 16f) : new Vector2(1.5f, 9f);
-                tick.color = major ? UiPalette.Ink : UiPalette.InkSoft.A(0.8f);
+                tick.color = major ? UiPalette.Etch : UiPalette.EtchSoft.A(0.8f);
                 tick.transform.SetAsFirstSibling();                       // under the knob
                 m_Marks.Add(tick.gameObject);
                 if (!major) continue;

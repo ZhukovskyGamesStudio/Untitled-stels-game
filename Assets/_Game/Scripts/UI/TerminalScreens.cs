@@ -234,7 +234,7 @@ namespace Stealth.UI
                 return;
             }
             m_HackRows ??= new UiPool<HackRowView>(HackRowTemplate, HackRows);
-            Ui.Set(HackTitle, Loc.F("hud.hack.title", t.Charges), t.Charges > 0 ? UiPalette.Ink : UiPalette.Stamp);
+            Ui.Set(HackTitle, Loc.F("hud.hack.title", t.Charges), t.Charges > 0 ? UiPalette.Etch : UiPalette.AlertText);
             var list = me.TerminalTargets;
             int pick = list.Count > 0 ? Mathf.Clamp(me.TerminalIndex, 0, list.Count - 1) : -1;
             int rows = Mathf.Max(1, HackRowsShown);
@@ -249,12 +249,12 @@ namespace Stealth.UI
                 var icon = HackKindPictures != null && (int)d.Kind < HackKindPictures.Length ? HackKindPictures[(int)d.Kind] : null;
                 if (row.Icon.sprite != icon) row.Icon.sprite = icon;
                 row.Icon.color = d.IsHacked ? Color.white.A(0.4f) : Color.white;
-                Ui.Set(row.Name, HackListRules.Label(d.DisplayName, list, i, x => x.Kind), d.IsHacked ? UiPalette.InkFaint : UiPalette.Ink);
+                Ui.Set(row.Name, HackListRules.Label(d.DisplayName, list, i, x => x.Kind), d.IsHacked ? UiPalette.EtchFaint : UiPalette.Etch);
                 float share = picked && !d.IsHacked ? me.TerminalHackShare : 0f;
                 string state = d.IsHacked ? Loc.T("hud.terminal.hacked") : share > 0f ? $"{Mathf.RoundToInt(share * 100f)}%" : "";
-                Ui.Set(row.State, state, d.IsHacked ? UiPalette.InkFaint : UiPalette.Good);
-                // the pick: a highlighter stroke over the line
-                var back = picked ? UiPalette.MarkYellow.A(0.75f) : Color.clear;
+                Ui.Set(row.State, state, d.IsHacked ? UiPalette.EtchFaint : UiPalette.Ready);
+                // the pick: a cyan glow over the line (the white text stays readable on it)
+                var back = picked ? UiPalette.Glow.A(0.28f) : Color.clear;
                 if (row.Back.color != back) row.Back.color = back;
                 row.Fill.rectTransform.anchorMax = new Vector2(share, 1f);
                 Ui.Show(row.Fill, share > 0f);

@@ -36,7 +36,7 @@ namespace Stealth.UI
             if (cells == null) return;
             for (int i = 0; i < cells.Length; i++)
             {
-                var c = i < lit ? on : UiPalette.Seam;
+                var c = i < lit ? on : UiPalette.SegmentOff;
                 if (cells[i].color != c) cells[i].color = c;
             }
         }

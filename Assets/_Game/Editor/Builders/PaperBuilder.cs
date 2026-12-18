@@ -69,17 +69,19 @@ namespace Stealth.EditorTools
         /// A sprite drawn by a script of Tools/Art, imported for the interface: single, no mipmaps, uncompressed (thin lines:
         /// no blocks), with its 9-slice border (left, bottom, right, top); <paramref name="tiled"/> — it repeats.
         /// </summary>
-        internal static Sprite SlicedSprite(string path, Vector4 border, bool tiled, string script)
+        internal static Sprite SlicedSprite(string path, Vector4 border, bool tiled, string script, float pixelsPerUnit = 100f)
         {
             if (AssetImporter.GetAtPath(path) is not TextureImporter importer)
                 throw new System.IO.FileNotFoundException($"{path}: run {script}");
             var wrap = tiled ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             if (importer.textureType != TextureImporterType.Sprite || importer.mipmapEnabled || !importer.alphaIsTransparency
-                || importer.spriteBorder != border || importer.wrapMode != wrap || importer.textureCompression != TextureImporterCompression.Uncompressed)
+                || importer.spriteBorder != border || importer.wrapMode != wrap || importer.textureCompression != TextureImporterCompression.Uncompressed
+                || !Mathf.Approximately(importer.spritePixelsPerUnit, pixelsPerUnit))
             {
                 importer.textureType = TextureImporterType.Sprite;
                 importer.spriteImportMode = SpriteImportMode.Single;
                 importer.spriteBorder = border;
+                importer.spritePixelsPerUnit = pixelsPerUnit;
                 importer.mipmapEnabled = false;
                 importer.wrapMode = wrap;
                 importer.alphaIsTransparency = true;

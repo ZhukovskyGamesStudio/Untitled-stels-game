@@ -59,6 +59,11 @@ namespace Stealth.EditorTools
             ui.Grid = R(ui.Panel, "Grid", BottomCenter, TopCenter, Vector2.zero, new Vector2(gw, gh));
             ui.Grid.pivot = TopLeft;
             ui.Grid.anchoredPosition = new Vector2(-gw / 2f, pad + gh);
+            // the pockets pressed into the bag's tray, always there under the things (the reference's grid)
+            for (int y = 0; y < InventoryLayout.Height; y++)
+                for (int x = 0; x < InventoryLayout.Width; x++)
+                    if (InventoryLayout.IsCell(x, y))
+                        MetalBuilder.Pocket(R(ui.Grid, $"Pocket_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)));
             var cells = new List<Image>();
             for (int y = 0; y < InventoryLayout.Height; y++)
                 for (int x = 0; x < InventoryLayout.Width; x++)
@@ -80,6 +85,9 @@ namespace Stealth.EditorTools
             MetalBuilder.Plate(beltPlate);
             beltPlate.SetAsFirstSibling();
             MetalBuilder.Well(R(belt, "Tray", Center, Center, Vector2.zero, new Vector2(bs * c + 6, bs * c + 6)));
+            for (int y = 0; y < bs; y++)
+                for (int x = 0; x < bs; x++)
+                    MetalBuilder.Pocket(R(belt, $"Pocket_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)));
             var beltCells = new List<Image>();
             for (int y = 0; y < bs; y++)
                 for (int x = 0; x < bs; x++)
@@ -109,8 +117,8 @@ namespace Stealth.EditorTools
             ui.Ghost = R(root.transform, "DragGhost", BottomLeft, TopLeft, Vector2.zero, Vector2.zero);
             ui.BlockPrefab = e.InventoryBlock;
             ui.HighlightPrefab = e.CellHighlight;
-            ui.Tooltip = Ink(R(root.transform, "Tooltip", BottomLeft, TopLeft, Vector2.zero, new Vector2(340, 22)), "", 14, TextAnchor.MiddleLeft, Face.Sans);
-            Slip(ui.Tooltip, true, new Vector2(8, 3)).MinWidth = 40f;
+            ui.Tooltip = MetalBuilder.Etched(R(root.transform, "Tooltip", BottomLeft, TopLeft, Vector2.zero, new Vector2(340, 22)), "", 14, TextAnchor.MiddleLeft, Face.Sans);
+            MetalBuilder.Slip(ui.Tooltip, true, new Vector2(9, 5)).MinWidth = 40f;
             return root;
         }
 
@@ -152,8 +160,8 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// The car's workbench above the open backpack (shown while the bench is open, InventoryUI.Bench): a card with its
-        /// 4 x 4 grid on graph paper on the left, «combine» right of it a little under the middle with what comes of it
+        /// The car's workbench above the open backpack (shown while the bench is open, InventoryUI.Bench): a steel plate with
+        /// its 4 x 4 grid of pockets in a well on the left, «combine» right of it a little under the middle with what comes of it
         /// over the button (a picture and a name, or «result unknown»), and an (i) in the corner whose rules show on hover.
         /// </summary>
         internal static void BuildBenchPanel(UiElements e, Transform root, InventoryUI ui)
@@ -164,20 +172,21 @@ namespace Stealth.EditorTools
             float w = pad + gw + gap + side + pad, h = title + pad + gh + pad;
             // above the backpack (its panel is ~190 px high, 13 px off the bottom)
             var panel = R(root, "Bench", BottomCenter, BottomCenter, new Vector2(0, 222), new Vector2(w, h));
-            Card(Stretch(panel, "Background"));
-            Ink(R(panel, "Title", TopLeft, TopLeft, new Vector2(pad, -4), new Vector2(gw + gap + side - 24, 24)), L("bench.title"), 16, TextAnchor.LowerLeft, Face.Caps);
-            RuleLine(panel, TopLeft, TopLeft, new Vector2(pad, -title), w - 2 * pad, UiPalette.Ink, 1.5f);
+            MetalBuilder.Plate(Stretch(panel, "Background", -8f));
+            MetalBuilder.Caption(R(panel, "Title", TopLeft, TopLeft, new Vector2(pad, -4), new Vector2(gw + gap + side - 24, 24)), L("bench.title"), 16, TextAnchor.LowerLeft);
+            MetalBuilder.Rule(panel, TopLeft, TopLeft, new Vector2(pad, -title), w - 2 * pad, UiPalette.Amber.A(0.7f));
 
             var grid = R(panel, "Grid", TopLeft, TopLeft, new Vector2(pad, -(title + pad)), new Vector2(gw, gh));
             grid.pivot = TopLeft;
             grid.anchoredPosition = new Vector2(pad, -(title + pad));
-            FormBox(R(grid, "Lining", Center, Center, Vector2.zero, new Vector2(gw + 6, gh + 6)), UiPalette.PaperShade);
-            var paper = Img(R(grid, "Graph", Center, Center, Vector2.zero, new Vector2(gw, gh)), UiPalette.Rule.A(0.7f), PaperSprite("graph"));
-            paper.type = Image.Type.Tiled;
+            MetalBuilder.Well(R(grid, "Lining", Center, Center, Vector2.zero, new Vector2(gw + 8, gh + 8)));
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                    MetalBuilder.Pocket(R(grid, $"Pocket_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)));
             var cells = new List<Image>();
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
-                    cells.Add(Img(R(grid, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.Ink.A(0.04f)));
+                    cells.Add(Img(R(grid, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.Glow.A(0f)));
             ui.BenchGrid = grid;
             ui.BenchCells = cells.ToArray();
             ui.BenchItems = Stretch(grid, "Items");
@@ -190,9 +199,9 @@ namespace Stealth.EditorTools
             float mid = -(title + pad + gh / 2f);
             var button = R(panel, "Combine", TopLeft, TopLeft, new Vector2(sx, mid - 14f), new Vector2(side, 36f));
             ui.CombineButton = button;
-            ui.CombineBackground = Sliced(Img(Stretch(button, "Background"), UiPalette.NoteOrange, PaperSprite("button", B(8))));
-            ui.CombineLabel = Ink(Stretch(button, "Label"), L("bench.combine"), 15, TextAnchor.MiddleCenter, Face.Bold);
-            ui.ResultLabel = Ink(R(panel, "Result", TopLeft, BottomLeft, new Vector2(sx, mid - 14f + 4f), new Vector2(side, 36f)), "", 13, TextAnchor.LowerCenter, Face.Sans);
+            ui.CombineBackground = MetalBuilder.ButtonFace(Stretch(button, "Background"), hot: true);
+            ui.CombineLabel = MetalBuilder.Etched(Stretch(button, "Label"), L("bench.combine"), 15, TextAnchor.MiddleCenter, Face.Bold);
+            ui.ResultLabel = MetalBuilder.Etched(R(panel, "Result", TopLeft, BottomLeft, new Vector2(sx, mid - 14f + 4f), new Vector2(side, 36f)), "", 13, TextAnchor.LowerCenter, Face.Sans);
             ui.ResultIcon = Img(R(panel, "ResultIcon", TopLeft, BottomLeft, new Vector2(sx + side / 2f - 20f, mid - 14f + 42f), new Vector2(40f, 40f)), Color.white);
             ui.ResultIcon.preserveAspect = true;
             ui.ResultIcon.raycastTarget = false;
@@ -203,8 +212,8 @@ namespace Stealth.EditorTools
             Img(info, Color.white, HudBuilder.Icon("info"));
             ui.InfoZone = info;
             var tip = R(panel, "InfoTip", TopRight, BottomRight, new Vector2(0, 8), new Vector2(370, 84));
-            Card(Stretch(tip, "Background"), UiPalette.NoteYellow);
-            Ink(Stretch(tip, "Text", 10f), L("bench.info"), 13, TextAnchor.MiddleLeft, Face.Sans);
+            MetalBuilder.Plate(Stretch(tip, "Background"));
+            MetalBuilder.Etched(Stretch(tip, "Text", 14f), L("bench.info"), 13, TextAnchor.MiddleLeft, Face.Sans);
             tip.gameObject.SetActive(false);
             ui.InfoTip = tip.gameObject;
             ui.QuestionIcon = HudBuilder.Icon("question");

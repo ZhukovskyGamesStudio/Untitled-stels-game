@@ -18,9 +18,16 @@ namespace Stealth.EditorTools
     {
         const string MetalDir = SpritesDir + "/UI/Metal";
 
-        /// <summary>A metal sprite (Art/Sprites/UI/Metal) with an even 9-slice border.</summary>
+        /// <summary>
+        /// Sprite pixels per UI unit of the metal sprites (generate_metal_ui.py's RES): they are painted at this many times
+        /// their size on screen and imported at 100 * Res pixels per unit, so they stay sharp on big screens while their
+        /// sizes and 9-slice borders are in UI units.
+        /// </summary>
+        internal const float Res = 3f;
+
+        /// <summary>A metal sprite (Art/Sprites/UI/Metal) with an even 9-slice border of <paramref name="border"/> UI units.</summary>
         internal static Sprite MetalSprite(string name, float border = 0f) =>
-            SlicedSprite($"{MetalDir}/{name}.png", B(border), name == "grid", "python Tools/Art/generate_metal_ui.py");
+            SlicedSprite($"{MetalDir}/{name}.png", B(border * Res), name == "grid", "python Tools/Art/generate_metal_ui.py", 100f * Res);
 
         static Image SlicedImg(RectTransform rt, Color color, string sprite, float border)
         {
@@ -56,7 +63,7 @@ namespace Stealth.EditorTools
             colors.selectedColor = normal;
             colors.highlightedColor = Color.Lerp(Color.white, UiPalette.Amber, 0.45f);
             colors.pressedColor = Color.Lerp(Color.white, UiPalette.Amber, 0.75f) * 0.85f;
-            colors.disabledColor = normal * 0.6f;
+            colors.disabledColor = new Color(normal.r * 0.6f, normal.g * 0.6f, normal.b * 0.6f, normal.a); // (darker, not see-through)
             colors.colorMultiplier = 1f;
             colors.fadeDuration = 0.08f;
             return colors;
@@ -73,6 +80,50 @@ namespace Stealth.EditorTools
 
         /// <summary>A tab's face (a menu's tabs): tinted <see cref="UiPalette.Amber"/> when selected.</summary>
         internal static Image TabFace(RectTransform rt) => SlicedImg(rt, Color.white, "tab", 12);
+
+        /// <summary>One pocket of an item grid: a square pressed into the tray (drawn under the items, always).</summary>
+        internal static Image Pocket(RectTransform rt)
+        {
+            var i = SlicedImg(rt, Color.white, "pocket", 8);
+            i.raycastTarget = false;
+            return i;
+        }
+
+        /// <summary>A keyboard key's cap: a small raised steel key (grows with the key's name).</summary>
+        internal static Image KeyCapFace(RectTransform rt) => SlicedImg(rt, Color.white, "keycap", 8);
+
+        /// <summary>
+        /// A stencil badge for a big moment or a mark on a card (the steel counterpart of the rubber stamp): a dark plate with
+        /// a rim and the words in capitals, both in <paramref name="color"/>, turned a little. Returns the words (their parent
+        /// is the badge).
+        /// </summary>
+        internal static Text Badge(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size, string text, int fontSize, float angle, Color? color = null)
+        {
+            var c = color ?? UiPalette.AlertText;
+            var root = R(parent, name, anchor, pivot, pos, size);
+            root.localEulerAngles = new Vector3(0, 0, angle);
+            var back = SlicedImg(root, Color.white, "well", 12);
+            back.raycastTarget = false;
+            var ring = SlicedImg(Stretch(root, "Rim", 3f), c, "bar_off", 4);
+            ring.raycastTarget = false;
+            var words = Etched(Stretch(root, "Words", 8f), text, fontSize, TextAnchor.MiddleCenter, Face.Caps, c);
+            words.resizeTextForBestFit = true;
+            words.resizeTextMinSize = Mathf.Max(8, fontSize / 2);
+            words.resizeTextMaxSize = fontSize;
+            words.raycastTarget = false;
+            return words;
+        }
+
+        /// <summary>A thin line on steel between rows: a dark seam with a lit edge under it.</summary>
+        internal static Image Rule(Transform parent, Vector2 anchor, Vector2 pivot, Vector2 pos, float width, Color? color = null, float thickness = 2f)
+        {
+            var i = RuleLine(parent, anchor, pivot, pos, width, color ?? UiPalette.Seam, thickness);
+            var lit = Img(R(i.rectTransform, "Lit", BottomLeft, TopLeft, Vector2.zero, new Vector2(width, 1f)), Color.white.A(0.08f));
+            lit.rectTransform.anchorMax = new Vector2(1f, 0f);
+            lit.rectTransform.sizeDelta = new Vector2(0f, 1f);
+            lit.raycastTarget = false;
+            return i;
+        }
 
         /// <summary>A screw head in a corner (decoration).</summary>
         internal static void Screw(Transform parent, Vector2 anchor, Vector2 pos)
@@ -105,7 +156,7 @@ namespace Stealth.EditorTools
             f.anchorMax = new Vector2(0.5f, 1f);
             var view = rt.gameObject.AddComponent<BarView>();
             view.Fill = f;
-            view.FillImage = SlicedImg(f, fill, "bar", 6);
+            view.FillImage = SlicedImg(f, fill, "bar", 4);
             return view;
         }
 
@@ -113,7 +164,7 @@ namespace Stealth.EditorTools
         /// A row of <paramref name="count"/> bar segments in a well (the reference's eye, ear, charge and awareness gauges):
         /// returns the segments, which the presenter lights (<see cref="UiPalette"/>) or dims.
         /// </summary>
-        internal static Image[] Segments(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size, int count, Color color, float gap = 3f)
+        internal static Image[] Segments(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size, int count, Color rim, float gap = 3f)
         {
             var rt = R(parent, name, anchor, pivot, pos, size);
             Well(rt);
@@ -123,8 +174,11 @@ namespace Stealth.EditorTools
             for (int i = 0; i < count; i++)
             {
                 var c = R(rt, $"Seg{i}", Left, Left, new Vector2(pad + i * (w + gap), 0), new Vector2(w, size.y - 2 * pad));
-                cells[i] = SlicedImg(c, color, "bar", 6);
+                cells[i] = SlicedImg(c, UiPalette.SegmentOff, "bar", 4);
                 cells[i].raycastTarget = false;
+                // its rim: always there in the gauge's colour, so an empty segment still reads (a child: hidden with it)
+                var ring = SlicedImg(Stretch(c, "Rim"), rim, "bar_off", 4);
+                ring.raycastTarget = false;
             }
             return cells;
         }
@@ -181,9 +235,7 @@ namespace Stealth.EditorTools
         /// <summary>The leather backpack's frame (the inventory's grid lies on its tray).</summary>
         internal static Image BagFrame(RectTransform rt)
         {
-            var i = Img(rt, Color.white, MetalSprite("bag", 24f));
-            i.type = Image.Type.Sliced;
-            return i;
+            return SlicedImg(rt, Color.white, "bag", 24f);
         }
     }
 }

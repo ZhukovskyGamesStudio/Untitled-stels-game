@@ -12,16 +12,24 @@ Details of the subsystem, moved out of CLAUDE.md. General code rules are in the 
 The HUD and the backpack are worn riveted steel (the user's reference of 2026-12-18): dark plates with rivets (`UiPalette.Steel`),
 recessed wells, bevelled item slots, gauges of lit segments, etched off-white text (`Etch`, `EtchSoft`, `EtchFaint`), amber for fuel and
 what to mind (`Amber`), a blueprint's cyan for the body (`Glow` on `Blueprint`), red for danger and traumas (`Alert`), green for ready
-(`Ready`); a player's name on steel is `EtchOf(team)`, the house clock's plate reddens by `HeatSteel(heat)`. The sprites are
-`python Tools/Art/generate_metal_ui.py` → `Art/Sprites/UI/Metal` (`plate`, `plate_light`, `well`, `slot`, `bar`, `button`, `button_hot`, `tab`,
-`grid`, `body`, `warn`, `plus`, `screw`, `bag`; its `BORDERS` are the 9-slice borders `MetalBuilder` uses), the bricks are
-`Editor/Builders/MetalBuilder.cs`: `Plate`, `Well`, `SlotFrame`, `ButtonFace`, `TabFace`, `Etched` (text on steel with a dark drop),
-`Caption`, `MetalBar`, `Segments` (a gauge), `Blueprint` + `WarnMark` (the body panel), `BagFrame`, `Slip` (a well under a text a presenter
-shows and hides). `UiLookTests.TextOnSteelReads` holds the contrast. The menus (main, pause, settings and its pages, the keys list, the look page,
-the cheat panel) are plates (`MetalBuilder.Sheet`), their columns etched (`UIBuilder.ColumnText`/`ColumnTitle`), the shared controls
-(`UiElements.Button`, `Slider`, `Toggle`, `Dropdown`, `InputField`) steel with `MetalBuilder.ControlColors`. Still paper: the HUD's
-screens built in `HudBuilder` beyond the corners (the start, camp-pick and upgrade screens, the house's stats and the drive report,
-the safe and the terminals, the map) — and for good the house's task note, the stash board, the route sheet and notices in the world.
+(`Ready`); a player's name on steel is `EtchOf(team)`, the house clock's plate reddens by `HeatSteel(heat)`. The sprites are painted by
+`python Tools/Art/generate_metal_ui.py` → `Art/Sprites/UI/Metal`: each piece is a height map (frames raised and chamfered, panels sunk,
+bolts domed) under layers of material (painted gunmetal worn bare on the edges, grime and rust in the crevices, leather, canvas), lit from
+the top left; drawn at `RES` (3) sprite pixels a UI unit and imported at 100 × `MetalBuilder.Res` pixels per unit, so sizes and the
+9-slice borders (its `BORDERS`, in UI units) stay as they were while the sprites are sharp on big screens. The pieces: `plate`,
+`plate_light`, `well`, `slot`, `pocket` (one cell of an item grid), `bar` / `bar_off` (a lit segment / an empty one's rim), `keycap`,
+`button`, `button_hot`, `tab`, `grid`, `body`, `warn`, `plus`, `screw`, `bag` (the backpack at the inventory's exact size: nothing
+stretches). The bricks are `Editor/Builders/MetalBuilder.cs`: `Plate`, `Well`, `SlotFrame`, `Pocket`, `KeyCapFace`, `ButtonFace`,
+`TabFace`, `Etched` (text on steel with a dark drop), `Caption`, `Rule` (a seam between rows), `Badge` (a stencil with a rim: the steel
+rubber stamp), `MetalBar`, `Segments` (a gauge: each segment has a rim in the gauge's colour, unlit ones are `SegmentOff`, so an empty
+gauge still reads), `Blueprint` + `WarnMark` (the body panel), `BagFrame`, `Slip` (a well under a text a presenter shows and hides).
+`UiLookTests.TextOnSteelReads` and `TheBlueprintMapReads` hold the contrast. Everything on screen is steel: the menus (main, pause,
+settings and its pages, the keys list, the look page, the cheat panel) and the HUD's screens (the start, camp-pick and upgrade
+screens, the drive report, the safe, the terminals' hack list, the bench, the key hints) are plates (`MetalBuilder.Sheet`/`Plate`),
+the shared controls (`UiElements.Button`, `Slider`, `Toggle`, `Dropdown`, `InputField`) steel with `MetalBuilder.ControlColors`. The
+map (`MapView`: the big map, the tablet, the map terminals) is a blueprint: white walls and bright marks on `Blueprint`, rooms
+`BlueprintFloor`. Paper stays only for paper things: the house's task note, the chief's errand, the stash board, the route sheet and
+notices in the world.
 
 The paper look is office paper: printed forms on warm off-white paper (`UiPalette.Paper`), stickers with handwritten text,
 tape, a clip, a red stamp, highlighter markers. The user picked it out of a hundred directions (No. 53 "Bureaucratic form" +
@@ -145,7 +153,7 @@ not shown to the autopilot; the menu music is silent for the duration of the spl
 
 ## Edits of 02.12.2026
 
-- The record bar at the safe (`SafeScope`) is a bare strip of graph paper, without a backing sheet and a frame around it (it took much room).
+- The record bar at the safe (`SafeScope`) is a bare dark strip with a faint grid, without a backing sheet and a frame around it (it took much room).
 - The house results on the drive are not a HUD but a world canvas `UI/DriveReport` in front of the car (see `stealth-sewer-car`); the tunnel plates darken by the light.
 - The character editor: without the "Template" and the "custom" variants (see `stealth-humans`).
 

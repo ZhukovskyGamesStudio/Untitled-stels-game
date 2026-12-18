@@ -282,7 +282,7 @@ namespace Stealth.EditorTools
                 back.rectTransform.anchorMin = new Vector2(0f, 0.3f);
                 back.rectTransform.anchorMax = new Vector2(1f, 0.7f);
                 var fill = Child(go, "Fill");
-                fill.sprite = MetalBuilder.MetalSprite("bar", 6);
+                fill.sprite = MetalBuilder.MetalSprite("bar", 4);
                 fill.type = Image.Type.Sliced;
                 fill.color = UiPalette.Amber;
                 fill.rectTransform.anchorMin = new Vector2(fill.rectTransform.anchorMin.x, 0.3f);
@@ -369,7 +369,7 @@ namespace Stealth.EditorTools
                 var content = (RectTransform)item.transform.parent;
                 content.sizeDelta = new Vector2(0, DropdownRow + 8);
                 var back = Child(go, "Item Background");
-                back.sprite = MetalBuilder.MetalSprite("bar", 6);
+                back.sprite = MetalBuilder.MetalSprite("bar", 4);
                 back.type = Image.Type.Sliced;
                 back.color = UiPalette.Amber.A(0.45f);
                 var colors = MetalBuilder.ControlColors(new Color(1f, 1f, 1f, 0f)); // (only the line under the mouse is lit)
@@ -596,7 +596,7 @@ namespace Stealth.EditorTools
                 // a robot or a device on the map terminal: the picture of its kind (MapView.KindIcons)
                 view.Glyph = Img(R(root, "Glyph", Center, Center, Vector2.zero, new Vector2(18, 18)), Color.white, HudBuilder.Icon("robot_guard"));
                 view.Glyph.preserveAspect = true;
-                view.Label = Ink(R(root, "Label", Center, Center, new Vector2(0, -14), new Vector2(160, 16)), "P1", 12, TextAnchor.MiddleCenter, Face.Bold);
+                view.Label = MetalBuilder.Etched(R(root, "Label", Center, Center, new Vector2(0, -14), new Vector2(160, 16)), "P1", 12, TextAnchor.MiddleCenter, Face.Bold);
                 view.Label.horizontalOverflow = HorizontalWrapMode.Overflow;
                 return root.gameObject;
             }).GetComponent<MapIconView>();
@@ -665,10 +665,10 @@ namespace Stealth.EditorTools
             }).GetComponent<RouteSignView>();
 
             e.DialNumber = Prefab(ElementsDir + "/DialNumber.prefab", () =>
-                Ink(R(null, "DialNumber", Center, Center, Vector2.zero, new Vector2(40, 22)), "0", 16, TextAnchor.MiddleCenter, Face.Mono).gameObject)
+                MetalBuilder.Etched(R(null, "DialNumber", Center, Center, Vector2.zero, new Vector2(40, 22)), "0", 16, TextAnchor.MiddleCenter, Face.Mono).gameObject)
                 .GetComponent<Text>();
             e.DialTick = Prefab(ElementsDir + "/DialTick.prefab", () =>
-                Img(R(null, "DialTick", Center, Center, Vector2.zero, new Vector2(2, 10)), UiPalette.Ink).gameObject).GetComponent<Image>();
+                Img(R(null, "DialTick", Center, Center, Vector2.zero, new Vector2(2, 10)), UiPalette.Etch).gameObject).GetComponent<Image>();
 
             e.ControlGroup = Prefab(ElementsDir + "/ControlGroup.prefab", () =>
             {
@@ -680,27 +680,31 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// A map: a sheet with a clipped viewport; inside, a pivot and the content in metres with a layer of rectangles
-        /// (the plan, drawn in ink on the paper by MapView) and a layer of icons. Its own canvas: redrawing the map does not
-        /// rebuild the HUD.
+        /// A map: a blueprint (on a steel plate unless it follows the player on the tablet) with a clipped viewport; inside, a
+        /// pivot and the content in metres with a layer of rectangles (the plan, drawn in white lines on the blue by MapView)
+        /// and a layer of icons. Its own canvas: redrawing the map does not rebuild the HUD.
         /// </summary>
         internal static MapView BuildMap(UiElements e, Transform parent, string name, bool follow, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size, float scale)
         {
             var root = R(parent, name, anchor, pivot, pos, size);
             root.gameObject.AddComponent<Canvas>();
-            if (follow) Img(root, UiPalette.PaperDim);
-            else Card(root);
+            if (follow) Img(root, UiPalette.Blueprint);
+            else
+            {
+                MetalBuilder.Plate(root);
+                Img(Stretch(root, "Sheet", 11f), UiPalette.Blueprint).raycastTarget = false;
+            }
             var view = root.gameObject.AddComponent<MapView>();
             view.FollowPlayer = follow;
             view.Scale = scale;
             float captionH = follow ? 0f : 36f;
             var viewport = Stretch(root, "Viewport", follow ? 4f : 10f);
-            viewport.offsetMax = new Vector2(follow ? -4f : -14f, (follow ? -4f : -10f) - captionH);
-            if (!follow) viewport.offsetMin = new Vector2(10f, 14f);
+            viewport.offsetMax = new Vector2(follow ? -4f : -14f, (follow ? -4f : -14f) - captionH);
+            if (!follow) viewport.offsetMin = new Vector2(14f, 14f);
             viewport.gameObject.AddComponent<RectMask2D>();
             if (!follow)
             {
-                var grid = Img(Stretch(viewport, "Graph"), UiPalette.Rule.A(0.35f), PaperSprite("graph"));
+                var grid = Img(Stretch(viewport, "Graph"), UiPalette.Glow.A(0.22f), MetalBuilder.MetalSprite("grid"));
                 grid.type = Image.Type.Tiled;
             }
             view.Viewport = viewport;
@@ -714,11 +718,11 @@ namespace Stealth.EditorTools
             view.StairsUp = HudBuilder.Icon("stairs_up");
             view.StairsDown = HudBuilder.Icon("stairs_down");
             if (follow)
-                view.Caption = Ink(R(root, "Caption", TopLeft, TopLeft, new Vector2(6, -2), new Vector2(120, 18)), "1", 12, TextAnchor.MiddleLeft, Face.Bold, UiPalette.InkSoft);
+                view.Caption = MetalBuilder.Etched(R(root, "Caption", TopLeft, TopLeft, new Vector2(6, -2), new Vector2(120, 18)), "1", 12, TextAnchor.MiddleLeft, Face.Bold, UiPalette.EtchSoft);
             else
             {
-                view.Caption = Ink(R(root, "Caption", TopLeft, TopLeft, new Vector2(16, -8), new Vector2(size.x - 40, 30)), "1", 18, TextAnchor.LowerLeft, Face.Caps);
-                RuleLine(root, TopLeft, TopLeft, new Vector2(14, -42), size.x - 32, UiPalette.Ink, 2f);
+                view.Caption = MetalBuilder.Etched(R(root, "Caption", TopLeft, TopLeft, new Vector2(18, -12), new Vector2(size.x - 40, 30)), "1", 18, TextAnchor.LowerLeft, Face.Caps);
+                MetalBuilder.Rule(root, TopLeft, TopLeft, new Vector2(16, -44), size.x - 32, UiPalette.Glow.A(0.6f));
             }
             return view;
         }

@@ -50,7 +50,7 @@ namespace Stealth.UI
             if (sheet.rect.height > 0f) sheet.localScale = Vector3.one * (m_Report.Height / sheet.rect.height);
             var rows = m_Report.Rows;
             if (rows == null) return;
-            Ui.Set(m_Report.Header, Loc.F("stats.header", gm.LastTitlesHouse), UiPalette.Ink);
+            Ui.Set(m_Report.Header, Loc.F("stats.header", gm.LastTitlesHouse), UiPalette.Etch);
             for (int i = 0; i < rows.Length; i++)
             {
                 var row = rows[i];
@@ -60,10 +60,10 @@ namespace Stealth.UI
                 var t = gm.LastTitles[i];
                 var who = PlayerController.Find(t.Player);
                 var team = PlayerLooks.TeamColor(PlayerLooks.SlotOf(t.Player));
-                Ui.Set(row.Name, who != null ? who.Nick : "—", UiPalette.InkOf(team));
-                Ui.Set(row.Title, Loc.T(HouseStats.TitleKey(t.Kind)), UiPalette.Pen);
-                Ui.Set(row.Did, t.Kind == StatKind.None ? Loc.T(HouseStats.DidKey(t.Kind)) : string.Format(Loc.Plural(HouseStats.DidKey(t.Kind), Mathf.RoundToInt(t.Value)), Mathf.RoundToInt(t.Value)), UiPalette.InkSoft);
-                Ui.Set(row.Numbers, Loc.F("stats.numbers", t.Fuel, t.Downs, t.Revives, t.Metres), UiPalette.InkFaint);
+                Ui.Set(row.Name, who != null ? who.Nick : "—", UiPalette.EtchOf(team));
+                Ui.Set(row.Title, Loc.T(HouseStats.TitleKey(t.Kind)), UiPalette.Amber);
+                Ui.Set(row.Did, t.Kind == StatKind.None ? Loc.T(HouseStats.DidKey(t.Kind)) : string.Format(Loc.Plural(HouseStats.DidKey(t.Kind), Mathf.RoundToInt(t.Value)), Mathf.RoundToInt(t.Value)), UiPalette.EtchSoft);
+                Ui.Set(row.Numbers, Loc.F("stats.numbers", t.Fuel, t.Downs, t.Revives, t.Metres), UiPalette.EtchFaint);
                 if (row.Bar != null) row.Bar.color = team;
             }
         }

@@ -69,7 +69,7 @@ namespace Stealth.UI
             if (!on) return;
             Wire();
             var building = me.AtCamp.Building;
-            Ui.Set(Title, Loc.T(CampStand.NameKey(building)), UiPalette.Ink);
+            Ui.Set(Title, Loc.T(CampStand.NameKey(building)), UiPalette.Etch);
             // the barracks: the kinds of stall they have opened in the sewers, to see (nothing to pick)
             bool stalls = building == CampBuilding.Barracks;
             int count = stalls ? MetaRules.StallKinds : MetaRules.PickCount(building), mine = me.CampStands.PickOf(building);
@@ -86,11 +86,11 @@ namespace Stealth.UI
                 if (sprite != null && v.Icon.sprite != sprite) v.Icon.sprite = sprite;
                 Ui.Show(v.Unknown, !open);
                 Ui.Show(v.Name, open);
-                if (open) Ui.Set(v.Name, stalls ? Loc.T(MetaRules.StallKey((SewerStall)k)) : building == CampBuilding.Hr ? Loc.T($"start.class.{k}") : Loc.T(ItemCatalog.NameKey((byte)shape)), UiPalette.Ink);
+                if (open) Ui.Set(v.Name, stalls ? Loc.T(MetaRules.StallKey((SewerStall)k)) : building == CampBuilding.Hr ? Loc.T($"start.class.{k}") : Loc.T(ItemCatalog.NameKey((byte)shape)), UiPalette.Etch);
                 bool picked = !stalls && open && k == mine;
                 Ui.Show(v.Picked, picked);
                 if (v.PickedStamp != null && v.PickedStamp.activeSelf != picked) v.PickedStamp.SetActive(picked);
-                if (v.Paper != null) v.Paper.color = picked ? UiPalette.NoteYellow : open ? UiPalette.Paper : UiPalette.PaperShade;
+                if (v.Plate != null) v.Plate.color = picked ? UiPalette.PickedSteel : open ? Color.white : UiPalette.ClosedSteel;
                 if (v.Button != null) v.Button.interactable = open && !stalls;
             }
         }

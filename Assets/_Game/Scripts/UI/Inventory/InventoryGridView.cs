@@ -28,7 +28,7 @@ namespace Stealth.UI
             // Compact while walking around: small and quiet, it only shows what you carry.
             m_Ui.Panel.localScale = Vector3.one * Mathf.Lerp(InventoryUI.CompactScale, 1f, m_Ui.m_Expand);
             float alpha = Mathf.Lerp(0.3f, 0.6f, m_Ui.m_Expand);
-            Ui.Alpha(m_Ui.GridBackground, Mathf.Lerp(0.7f, 1f, m_Ui.m_Expand)); // the backpack itself: solid when open
+            Ui.Alpha(m_Ui.GridBackground, Mathf.Lerp(0.9f, 1f, m_Ui.m_Expand)); // the backpack itself: solid when open
             Ui.Alpha(m_Ui.HeaderBackground, alpha);
             bool header = m_Ui.m_Expand > 0.5f || inv.Items.Count > 0;
             Ui.Show(m_Ui.Header, header);
@@ -51,7 +51,7 @@ namespace Stealth.UI
             {
                 bool belt = inv.Backpack.HasBelt;
                 if (m_Ui.BeltPanel.activeSelf != belt) m_Ui.BeltPanel.SetActive(belt);
-                if (belt) foreach (var c in m_Ui.BeltCells) Ui.Alpha(c, m_Ui.Source != InventoryUI.DragSource.None ? 0.16f : 0.06f);
+                if (belt) foreach (var c in m_Ui.BeltCells) Ui.Alpha(c, m_Ui.Source != InventoryUI.DragSource.None ? 0.16f : 0f); // (the pockets under them show the grid)
             }
             m_Ui.m_Icons.End();
             m_Ui.SlotsView.Draw(me, inv);

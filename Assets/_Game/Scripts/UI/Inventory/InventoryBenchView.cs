@@ -135,7 +135,7 @@ namespace Stealth.UI
             if (!open || m_BenchItems == null) return;
             var bench = Bench;
             bool dragging = m_Ui.Source != InventoryUI.DragSource.None;
-            foreach (var c in m_Ui.BenchCells) Ui.Alpha(c, dragging ? 0.16f : 0.08f);
+            foreach (var c in m_Ui.BenchCells) Ui.Alpha(c, dragging ? 0.16f : 0f); // (the pockets under them show the grid)
             m_BenchItems.Begin();
             BenchIconPool.Begin();
             for (int i = 0; i < bench.Items.Count; i++)
@@ -195,7 +195,7 @@ namespace Stealth.UI
             bool can = BenchRules.CanCombine(bench.Items.Count);
             bool over = !dragging && me.CursorMode && m_Ui.MouseTarget(me, out _) == InventoryUI.Target.Combine;
             if (m_Ui.CombineBackground != null)
-                m_Ui.CombineBackground.color = !can ? UiPalette.PaperShade : over ? UiPalette.MarkOrange : UiPalette.NoteOrange;
+                m_Ui.CombineBackground.color = !can ? UiPalette.ClosedSteel : over ? UiPalette.PickedSteel : Color.white;
             if (m_Ui.InfoTip != null)
             {
                 bool tip = !dragging && me.CursorMode && m_Ui.MouseTarget(me, out _) == InventoryUI.Target.Info;

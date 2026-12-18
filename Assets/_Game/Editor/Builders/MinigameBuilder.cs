@@ -52,24 +52,24 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// A minigame's sheet: a form on a clipboard's clip, a soft shadow under it, a red flash over it for a wrong try,
-        /// the title in capitals with a line under it. Returns the sheet, the flash and the title.
+        /// A minigame's steel sheet: a riveted plate with a soft shadow under it, a red flash over it for a wrong try, the
+        /// title in etched capitals with an amber line under it. Returns the sheet, the flash and the title.
         /// </summary>
         internal static (RectTransform root, Image flash, Text title) MinigamePanel(Transform holder, Vector2 pos, Vector2 size, string title, float titleWidth)
         {
-            var (root, _) = Sheet(holder, "Panel", Center, Center, pos, size);
-            var flash = Sliced(Img(Stretch(root, "Flash"), UiPalette.Stamp.A(0.3f), SheetSprite));
-            Clip(root, new Vector2(0, 0));
-            var text = Ink(R(root, "Title", TopCenter, TopCenter, new Vector2(0, -22), new Vector2(titleWidth, 30)), title, 20, TextAnchor.LowerCenter, Face.Caps);
-            RuleLine(root, TopCenter, TopCenter, new Vector2(0, -56), size.x - 60f, UiPalette.Ink, 2f);
+            var (root, _) = MetalBuilder.Sheet(holder, "Panel", Center, Center, pos, size);
+            var flash = Img(Stretch(root, "Flash", 11f), UiPalette.Alert.A(0.3f));
+            flash.raycastTarget = false;
+            var text = MetalBuilder.Etched(R(root, "Title", TopCenter, TopCenter, new Vector2(0, -22), new Vector2(titleWidth, 30)), title, 20, TextAnchor.LowerCenter, Face.Caps);
+            MetalBuilder.Rule(root, TopCenter, TopCenter, new Vector2(0, -56), size.x - 60f, UiPalette.Amber.A(0.7f));
             return (root, flash, text);
         }
 
         /// <summary>
-        /// The safe minigame on a sheet: three form boxes the numbers are written into, a sticker under each that lights
-        /// while that number is listened for; the combination dial printed on a paper disc (ticks and numbers added by the
-        /// view) with an ink knob that turns with it, the number typed on its cap, a red pointer; under it a strip of graph
-        /// paper where every click of the dial is a pen stroke as tall as the dial is close.
+        /// The safe minigame on a steel sheet: three wells the numbers light up in, a lamp under each that lights while that
+        /// number is listened for; the combination dial — a dark steel face in a knurled bezel (ticks and numbers added by
+        /// the view) with a fluted knob that turns with it, the number on its cap, a brass pointer; under it a recorder's
+        /// dark screen where every click of the dial is a trace as tall as the dial is close.
         /// </summary>
         internal static void BuildSafeCrack(UiElements e, Transform content)
         {
@@ -90,60 +90,61 @@ namespace Stealth.EditorTools
             for (int i = 0; i < 3; i++)
             {
                 var slot = R(root, $"Slot{i}", TopCenter, TopCenter, new Vector2((i - 1) * 86f, -82), new Vector2(70, 46));
-                view.Slots[i] = FormBox(slot, UiPalette.Paper);
+                view.Slots[i] = MetalBuilder.Well(slot);
                 var mark = R(slot, "Glow", Center, Center, new Vector2(0, -2), new Vector2(78, 26));
                 view.SlotGlows[i] = Sliced(Img(mark, Color.clear, HighlightSprite));
-                view.SlotTexts[i] = Ink(Stretch(slot, "Digit"), "", 30, TextAnchor.MiddleCenter, Face.Mono, UiPalette.Pen);
-                view.SlotLeds[i] = Img(R(slot, "Led", Center, Center, new Vector2(0, -36), new Vector2(14, 14)), UiPalette.PaperShade, PaperSprite("sticker"));
+                view.SlotTexts[i] = MetalBuilder.Etched(Stretch(slot, "Digit"), "", 30, TextAnchor.MiddleCenter, Face.Mono, UiPalette.Amber);
+                view.SlotLeds[i] = Img(R(slot, "Led", Center, Center, new Vector2(0, -36), new Vector2(14, 14)), UiPalette.SteelDeep, MgSprite("mg_led"));
             }
 
             // The dial.
             var face = R(root, "Dial", Center, Center, new Vector2(0, -2), new Vector2(262, 262));
             Img(R(face, "Shadow", Center, Center, new Vector2(3, -6), new Vector2(300, 300)), new Color(0, 0, 0, 0.35f), S("SoftGlow"));
-            view.Ring = Img(R(face, "Ring", Center, Center, Vector2.zero, new Vector2(300, 300)), UiPalette.Good.A(0.8f), S("Ring"));
-            Img(R(face, "Face", Center, Center, Vector2.zero, new Vector2(262, 262)), Color.white, PaperSprite("dial_face"));
+            view.Ring = Img(R(face, "Ring", Center, Center, Vector2.zero, new Vector2(300, 300)), UiPalette.Ready.A(0.8f), S("Ring"));
+            Img(R(face, "Face", Center, Center, Vector2.zero, new Vector2(262, 262)), Color.white, MgSprite("mg_dial_face"));
+            Img(R(face, "Bezel", Center, Center, Vector2.zero, new Vector2(276, 276)), Color.white, MgSprite("mg_dial_bezel")).raycastTarget = false;
             view.Dial = R(face, "Turning", Center, Center, Vector2.zero, Vector2.zero);
             view.TickPrefab = e.DialTick;
             view.NumberPrefab = e.DialNumber;
             view.TickRadius = 124f;
             view.NumberRadius = 88f;
             // the knob turns with the dial (its flutes and notch show it turning)
-            Img(R(view.Dial, "Knob", Center, Center, Vector2.zero, new Vector2(118, 118)), Color.white, PaperSprite("dial_knob"));
+            Img(R(view.Dial, "Knob", Center, Center, Vector2.zero, new Vector2(118, 118)), Color.white, MgSprite("mg_knob"));
             view.ReadoutGlow = Img(R(face, "ReadoutGlow", Center, Center, Vector2.zero, new Vector2(84, 56)), UiPalette.MarkYellow.A(0.15f), S("SoftGlow"));
-            view.Readout = Ink(R(face, "Readout", Center, Center, new Vector2(0, -1), new Vector2(80, 40)), "00", 30, TextAnchor.MiddleCenter, Face.Mono, UiPalette.Paper);
-            view.FaceFlash = Img(R(face, "Flash", Center, Center, Vector2.zero, new Vector2(256, 256)), UiPalette.Stamp.A(0.35f), S("Disc"));
-            Img(R(face, "Pointer", Center, Center, new Vector2(0, 144), new Vector2(26, 26)), Color.white, PaperSprite("pointer"));
+            view.Readout = MetalBuilder.Etched(R(face, "Readout", Center, Center, new Vector2(0, -1), new Vector2(80, 40)), "00", 30, TextAnchor.MiddleCenter, Face.Mono, UiPalette.Amber);
+            view.FaceFlash = Img(R(face, "Flash", Center, Center, Vector2.zero, new Vector2(256, 256)), UiPalette.Alert.A(0.35f), S("Disc"));
+            Img(R(face, "Pointer", Center, Center, new Vector2(0, 146), new Vector2(26, 26)), Color.white, MgSprite("mg_pointer"));
 
-            // The recorder: graph paper in a box, the pen's trace one soft-edged line.
+            // The recorder: a dark screen with a faint grid, the trace one soft-edged line.
             var scope = R(root, "Scope", BottomCenter, BottomCenter, new Vector2(0, 44), new Vector2(330, 86));
-            FormBox(scope, UiPalette.Paper);
-            var grid = Img(Stretch(scope, "Graph", 1.5f), UiPalette.Rule.A(0.8f), PaperSprite("graph"));
+            MetalBuilder.Well(scope);
+            var grid = Img(Stretch(scope, "Graph", 4f), UiPalette.Glow.A(0.18f), MetalBuilder.MetalSprite("grid"));
             grid.type = Image.Type.Tiled;
             var trace = R(scope, "Trace", Center, Center, Vector2.zero, new Vector2(310, 72));
             view.Trace = trace;
             (view.TraceGlow, view.TraceLine) = InkTrace(trace, new Vector2(310, 72));
 
-            view.Hint = Ink(R(root, "Hint", BottomCenter, BottomCenter, new Vector2(0, 12), new Vector2(440, 26)), "", 13, TextAnchor.MiddleCenter, Face.Sans, UiPalette.InkSoft);
+            view.Hint = MetalBuilder.Etched(R(root, "Hint", BottomCenter, BottomCenter, new Vector2(0, 14), new Vector2(420, 26)), "", 13, TextAnchor.MiddleCenter, Face.Sans, UiPalette.EtchSoft);
             all.gameObject.SetActive(false);
 
-            // At a safe the dial turns on its door: on screen only the recorder — a bare strip of graph paper low in the middle
+            // At a safe the dial turns on its door: on screen only the recorder — a bare dark strip low in the middle
             // (over it the safe stays in view; the numbers found light on the safe itself).
             var at = R(content, "SafeScope", BottomCenter, BottomCenter, new Vector2(0, 150), Vector2.zero);
             view.ScopeRoot = at.gameObject;
             // (only the strip itself: no sheet with its border round it — it took too much of the screen)
             var box = R(at, "Scope", Center, Center, Vector2.zero, new Vector2(360, 82));
             view.ScopePanel = box;
-            FormBox(box, UiPalette.Paper);
-            var paper = Img(Stretch(box, "Graph", 1.5f), UiPalette.Rule.A(0.8f), PaperSprite("graph"));
+            MetalBuilder.Well(box);
+            var paper = Img(Stretch(box, "Graph", 4f), UiPalette.Glow.A(0.18f), MetalBuilder.MetalSprite("grid"));
             paper.type = Image.Type.Tiled;
-            view.ScopeFlash = Sliced(Img(Stretch(box, "Flash", 1.5f), UiPalette.Stamp.A(0.3f), SheetSprite));
+            view.ScopeFlash = Img(Stretch(box, "Flash", 3f), UiPalette.Alert.A(0.3f));
             var line = R(box, "Trace", Center, Center, Vector2.zero, new Vector2(340, 68));
             view.ScopeTrace = line;
             (view.ScopeGlow, view.ScopeLine) = InkTrace(line, new Vector2(340, 68));
             at.gameObject.SetActive(false);
         }
 
-        /// <summary>The recorder's pen: a wide faint bleed into the paper under a thin line with soft edges (one mesh each).</summary>
+        /// <summary>The recorder's trace: a wide faint glow under a thin line with soft edges (one mesh each).</summary>
         internal static (InkLine glow, InkLine line) InkTrace(RectTransform trace, Vector2 size)
         {
             InkLine Make(string name, float width, float feather, Color color)
@@ -155,7 +156,7 @@ namespace Stealth.EditorTools
                 ink.raycastTarget = false;
                 return ink;
             }
-            return (Make("Glow", 3f, 4f, Color.clear), Make("Line", 1.6f, 1.1f, UiPalette.Pen));
+            return (Make("Glow", 3f, 4f, Color.clear), Make("Line", 1.6f, 1.1f, UiPalette.Glow));
         }
     }
 }
