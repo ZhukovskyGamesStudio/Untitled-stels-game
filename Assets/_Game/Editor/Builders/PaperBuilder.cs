@@ -176,6 +176,27 @@ namespace Stealth.EditorTools
             return note;
         }
 
+        internal static Sprite ScrapSprite => PaperSprite("scrap", B(24));
+
+        /// <summary>
+        /// A torn scrap of old paper taped onto the steel (the house's task note, the chief's errand): its shadow, the scrap
+        /// tinted (old paper by default), a strip of tape over each top corner.
+        /// </summary>
+        internal static Image ScrapBack(RectTransform root, Color? color = null)
+        {
+            var shade = Stretch(root, "Shadow", -12f);
+            shade.anchoredPosition = new Vector2(2f, -4f);
+            var s = Img(shade, new Color(0f, 0f, 0f, 0.5f), PaperSprite("shadow", B(24)));
+            s.type = Image.Type.Sliced;
+            IgnoreLayout(shade);
+            var note = Img(Stretch(root, "Note"), color ?? UiPalette.PaperShade, ScrapSprite);
+            note.type = Image.Type.Sliced;
+            IgnoreLayout(note.rectTransform);
+            Tape(root, TopLeft, new Vector2(16, 2), 46, 24f);
+            Tape(root, UIBuilder.TopRight, new Vector2(-16, 1), 42, -22f);
+            return note;
+        }
+
         static void IgnoreLayout(Component c) => (c.GetComponent<LayoutElement>() ?? c.gameObject.AddComponent<LayoutElement>()).ignoreLayout = true;
 
         /// <summary>A strip of masking tape over an edge.</summary>

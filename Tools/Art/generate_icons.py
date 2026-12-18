@@ -406,6 +406,25 @@ STATUS = {"status_legs": status_legs, "status_lungs": status_lungs, "status_stun
           "status_dizzy": status_dizzy, "status_backwards": status_backwards, "status_haunted": status_haunted, "status_colours": status_colours}
 
 
+def stopwatch(g):
+    # the house clock's time: a stopwatch, its crown and button on top
+    g.ellipse((0.16, 0.24, 0.84, 0.92), fill=False, width=STROKE)
+    g.rrect((0.43, 0.08, 0.57, 0.16), 0.02)
+    g.line([(0.50, 0.16), (0.50, 0.24)], STROKE)
+    g.line([(0.76, 0.24), (0.83, 0.17)], STROKE * 0.8)
+    g.line([(0.50, 0.58), (0.50, 0.36)], STROKE * 0.9)
+    g.line([(0.50, 0.58), (0.65, 0.66)], STROKE * 0.9)
+
+
+def fuel_pump(g):
+    # the fuel: a filling-station pump with its hose and nozzle
+    g.rrect((0.18, 0.14, 0.58, 0.88), 0.05)
+    g.rrect((0.12, 0.84, 0.64, 0.92), 0.02)
+    g.rrect((0.25, 0.22, 0.51, 0.40), 0.02, on="d")
+    g.line([(0.58, 0.30), (0.72, 0.30), (0.80, 0.40), (0.80, 0.70), (0.72, 0.76)], STROKE * 0.75)
+    g.line([(0.72, 0.30), (0.80, 0.20)], STROKE * 0.75)
+
+
 def combine(g):
     """Two pieces going into one: two small squares on the left, their paths meeting in an arrow, a big square."""
     g.rrect((0.06, 0.10, 0.30, 0.34), 0.05)
@@ -1164,7 +1183,7 @@ def main(only=None):
     glyphs = {
         "ret_hand": hand, "ret_lock": lock, "ret_key": key, "ret_hack": bolt, "ret_revive": plus_ring,
         "ret_heal": cross, "ret_search": magnifier, "ret_seat": wheel, "ret_fuel": drop, "ret_terminal": monitor,
-        "ret_craft": gem, "ret_lever": lever, "ret_safe": dial, "ret_crate": box, "ret_door": door, "ret_vent": grille,
+        "hud_clock": stopwatch, "hud_pump": fuel_pump, "ret_craft": gem, "ret_lever": lever, "ret_safe": dial, "ret_crate": box, "ret_door": door, "ret_vent": grille,
     }
     for name, draw in glyphs.items():
         jobs.append((name, lambda n=name, d=draw: make(n, d)))

@@ -1,8 +1,8 @@
 """The interface's paper look (UiPalette, AssetBuilder.UI): paper cards and their shadow, sticky notes, masking tape,
 a binder clip, a rubber stamp frame, form boxes and checkboxes, a highlighter stroke, a light key cap, a push pin, a
-round sticker, graph paper, and the safe's dial drawn on paper.
+round sticker, graph paper, a torn scrap, and the safe's dial drawn on paper.
 
-    D:/AI/ComfyUI_windows_portable/python_embeded/python.exe -I Tools/Art/generate_paper_ui.py
+    python Tools/Art/generate_paper_ui.py [--only scrap]
 
 Writes Assets/_Game/Art/Sprites/UI/Paper/*.png (deterministic: the noise has a fixed seed). Most sprites are white or grey
 so Unity tints them (Image.color = the paper / note / ink colour of UiPalette); the clip, the key cap, the pin and the
@@ -98,6 +98,57 @@ def sticky():
     im = rgb.convert("RGBA")
     im.putalpha(mask)
     save(im, "sticky", w, h)
+
+
+def scrap():
+    """A torn scrap of old paper (grey-white, tinted by the paper colour): ragged torn edges, browned along them, a
+    crease across, a few stains — the house's task note taped to the steel. Drawn near the note's size so the 9-slice
+    (24) barely stretches the tears."""
+    w, h = 280, 120
+    W, H = w * SS, h * SS
+    rnd = random.Random(31)
+    # the outline: each edge walked in small random steps (the tear), the corners cut a little
+    def edge(n, amp):
+        v, out = 0.0, []
+        for _ in range(n):
+            v = max(-amp, min(amp, v + rnd.uniform(-1.1, 1.1)))
+            out.append(v)
+        return out
+    pts = []
+    top, right, bottom, left = edge(70, 3.0), edge(30, 2.2), edge(70, 3.4), edge(30, 2.2)
+    for i, d in enumerate(top):
+        pts.append((6 + i * (w - 12) / 69, 6 + d))
+    for i, d in enumerate(right):
+        pts.append((w - 6 + d, 8 + i * (h - 16) / 29))
+    for i, d in enumerate(bottom):
+        pts.append((w - 6 - i * (w - 12) / 69, h - 6 + d))
+    for i, d in enumerate(left):
+        pts.append((6 + d, h - 8 - i * (h - 16) / 29))
+    mask = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(mask).polygon([(x * SS, y * SS) for x, y in pts], fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(0.6 * SS))
+    # browned edges: the distance in from the tear, as a blurred mask
+    inner = mask.filter(ImageFilter.GaussianBlur(5 * SS))
+    body = ImageChops.multiply(Image.new("L", (W, H), 255), noise((W, H), 32, 232, 255, 1.5 * SS))
+    edge_dark = ImageChops.invert(inner).point(lambda v: int(v * 0.8))
+    body = ImageChops.subtract(body, edge_dark)
+    # blotchy age and two stains
+    blotch = noise((w // 4, h // 4), 33, 215, 255, 2).resize((W, H), Image.BICUBIC)
+    body = ImageChops.multiply(body, blotch)
+    st = Image.new("L", (W, H), 255)
+    d = ImageDraw.Draw(st)
+    for cx, cy, r in ((0.78 * w, 0.30 * h, 16), (0.20 * w, 0.78 * h, 11)):
+        d.ellipse(((cx - r) * SS, (cy - r) * SS, (cx + r) * SS, (cy + r) * SS), outline=200, width=int(1.6 * SS))
+        d.ellipse(((cx - r + 3) * SS, (cy - r + 3) * SS, (cx + r - 3) * SS, (cy + r - 3) * SS), fill=242)
+    body = ImageChops.multiply(body, st.filter(ImageFilter.GaussianBlur(1.2 * SS)))
+    # a crease across: a dark line with a lit one beside it
+    cr = Image.new("L", (W, H), 255)
+    d = ImageDraw.Draw(cr)
+    d.line(((0.58 * W, 0), (0.50 * W, H)), fill=222, width=int(1.4 * SS))
+    body = ImageChops.multiply(body, cr.filter(ImageFilter.GaussianBlur(0.8 * SS)))
+    im = Image.merge("RGB", (body, body, body)).convert("RGBA")
+    im.putalpha(mask)
+    save(im, "scrap", w, h)
 
 
 def tape():
@@ -453,7 +504,10 @@ def house_kinds():
 
 
 if __name__ == "__main__":
-    for f in (paper, card, shadow, sticky, tape, clip, stamp_frame, stamp_ink, box, outline, button, checkbox, tick, cross,
+    import sys
+    only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
+    for f in (paper, card, shadow, sticky, scrap, tape, clip, stamp_frame, stamp_ink, box, outline, button, checkbox, tick, cross,
               highlight, keycap, pin, sticker, graph, lines, dial_face, dial_knob, pointer, ring, house, house_kinds):
-        f()
+        if only is None or f.__name__ == only:
+            f()
     print("ok", OUT)

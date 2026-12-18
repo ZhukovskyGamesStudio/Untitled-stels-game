@@ -228,7 +228,18 @@ namespace Stealth.EditorTools
             hud.HouseTime.text = "1:24";
             hud.ClockTime.text = "41%";
             hud.ClockNext.text = "3:00";
-            for (int i = 0; i < hud.AwarenessCells.Length; i++) hud.AwarenessCells[i].color = i < 4 ? UiPalette.Amber : UiPalette.Seam;
+            for (int i = 0; i < hud.AwarenessCells.Length; i++) hud.AwarenessCells[i].color = i < 5 ? UiPalette.Amber : UiPalette.SegmentOff;
+            // two stage notches, as HudClock leaves them (patrol, search), in the gaps after the 6th and the 9th segment
+            for (int i = 0; i < hud.ClockTicks.Length; i++)
+            {
+                On(hud.ClockTicks[i], i < 2);
+                if (i >= 2) continue;
+                var a = hud.AwarenessCells[i == 0 ? 5 : 8].rectTransform;
+                var b = hud.AwarenessCells[i == 0 ? 6 : 9].rectTransform;
+                float x = (a.anchoredPosition.x + a.rect.width + b.anchoredPosition.x) * 0.5f / ((RectTransform)a.parent).rect.width;
+                hud.ClockTicks[i].anchorMin = new Vector2(x, 0f);
+                hud.ClockTicks[i].anchorMax = new Vector2(x, 1f);
+            }
             On(hud.ObjectiveNote);
             foreach (var (line, done) in new[] { ("Найдите выход", true), ("<b>Найдите заложника</b>", false), ("Наберите топливо на поездку", false) })
             {
@@ -259,10 +270,10 @@ namespace Stealth.EditorTools
             hud.Eye.color = Color.Lerp(UiPalette.EtchFaint, UiPalette.Amber, 0.45f);
             hud.Speaker.sprite = hud.SpeakerSprites[2];
             hud.Speaker.color = UiPalette.Glow;
-            for (int i = 0; i < hud.EyeCells.Length; i++) hud.EyeCells[i].color = i < 3 ? UiPalette.Amber : UiPalette.Seam;
-            for (int i = 0; i < hud.NoiseCells.Length; i++) hud.NoiseCells[i].color = i < 5 ? UiPalette.Glow : UiPalette.Seam;
+            for (int i = 0; i < hud.EyeCells.Length; i++) hud.EyeCells[i].color = i < 3 ? UiPalette.Amber : UiPalette.SegmentOff;
+            for (int i = 0; i < hud.NoiseCells.Length; i++) hud.NoiseCells[i].color = i < 5 ? UiPalette.Glow : UiPalette.SegmentOff;
             On(hud.HackGauge);
-            for (int i = 0; i < hud.HackCells.Length; i++) { On(hud.HackCells[i], i < 3); hud.HackCells[i].color = i < 2 ? UiPalette.Glow : UiPalette.Seam; }
+            for (int i = 0; i < hud.HackCells.Length; i++) { On(hud.HackCells[i], i < 3); hud.HackCells[i].color = i < 2 ? UiPalette.Glow : UiPalette.SegmentOff; }
             var conditions = new[] { Stealth.Player.Condition.Legs, Stealth.Player.Condition.Coffee, Stealth.Player.Condition.Dizzy };
             for (int i = 0; i < hud.StatusIcons.Length; i++)
             {

@@ -87,8 +87,9 @@ namespace Stealth.UI
                     bool tickShown = i < m_Ticks.Count;
                     Ui.Show(tick, tickShown);
                     if (!tickShown) continue;
-                    var anchor = new Vector2(m_Ticks[i], tick.anchorMin.y);
-                    if (tick.anchorMin != anchor) { tick.anchorMin = anchor; tick.anchorMax = new Vector2(m_Ticks[i], tick.anchorMax.y); }
+                    float x = GapAt(m_Ticks[i]);
+                    var anchor = new Vector2(x, tick.anchorMin.y);
+                    if (tick.anchorMin != anchor) { tick.anchorMin = anchor; tick.anchorMax = new Vector2(x, tick.anchorMax.y); }
                 }
             }
             if (m_Hud.ZoneTab != null)
@@ -106,5 +107,23 @@ namespace Stealth.UI
         }
 
         int m_Shown = -1, m_Secs = -1;
+
+        /// <summary>
+        /// A stage's share of the meter moved to the middle of the nearest gap between two segments (a notch never cuts a
+        /// segment), as a share of the meter's width.
+        /// </summary>
+        float GapAt(float share)
+        {
+            var cells = m_Hud.AwarenessCells;
+            int n = cells?.Length ?? 0;
+            if (n < 2) return share;
+            int k = Mathf.Clamp(Mathf.RoundToInt(share * n), 1, n - 1);
+            var a = cells[k - 1].rectTransform;
+            var b = cells[k].rectTransform;
+            float width = ((RectTransform)a.parent).rect.width;
+            if (width <= 0f) return share;
+            // (the segments are anchored at the meter's left edge, pivot left: anchoredPosition.x is their left edge)
+            return (a.anchoredPosition.x + a.rect.width + b.anchoredPosition.x) * 0.5f / width;
+        }
     }
 }

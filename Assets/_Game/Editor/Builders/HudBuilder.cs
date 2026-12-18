@@ -126,7 +126,8 @@ namespace Stealth.EditorTools
             var panel = R(column, "HouseClock", TopLeft, TopLeft, Vector2.zero, new Vector2(w, 100));
             hud.ClockPanel = MetalBuilder.Plate(panel);
             // the time in the house on the left, the time until the awareness is full (the armed guards) on the right
-            hud.HouseTime = MetalBuilder.Etched(R(panel, "Time", TopLeft, TopLeft, new Vector2(16, -8), new Vector2(110, 30)), "0:00", 26, TextAnchor.MiddleLeft, Face.Mono);
+            Img(R(panel, "ClockIcon", TopLeft, TopLeft, new Vector2(14, -11), new Vector2(24, 24)), UiPalette.Amber, Icon("hud_clock")).preserveAspect = true;
+            hud.HouseTime = MetalBuilder.Etched(R(panel, "Time", TopLeft, TopLeft, new Vector2(46, -8), new Vector2(110, 30)), "0:00", 26, TextAnchor.MiddleLeft, Face.Mono);
             Img(R(panel, "Guard", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-86, -13), new Vector2(22, 22)), UiPalette.Alert, Icon("robot_guard")).preserveAspect = true;
             hud.ClockNext = MetalBuilder.Etched(R(panel, "Next", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-16, -8), new Vector2(66, 30)), "3:00", 20, TextAnchor.MiddleRight, Face.Mono, UiPalette.Amber);
             MetalBuilder.Caption(R(panel, "Caption", TopLeft, TopLeft, new Vector2(16, -40), new Vector2(180, 20)), L("hud.awareness_caption"), 15);
@@ -136,7 +137,8 @@ namespace Stealth.EditorTools
             // the meter: red-rimmed segments, so the empty ones read too (the reference's hostility row)
             hud.AwarenessCells = MetalBuilder.Segments(panel, "Meter", BottomLeft, BottomLeft, new Vector2(14, 13), new Vector2(w - 28, 26), 12, UiPalette.Alert.A(0.8f));
             var meter = (RectTransform)hud.AwarenessCells[0].transform.parent;
-            // its scale: thin ticks over the segments (HudClock puts them where the awareness stages begin, HouseClockRules.StageTicks; the rest hidden)
+            // its scale: where the awareness stages begin, a small amber notch on the meter's top and bottom edges in the
+            // gap between two segments (HudClock places them, HouseClockRules.StageTicks snapped to the gaps; the rest hidden)
             hud.ClockTicks = Enumerable.Range(0, 8).Select(i =>
             {
                 var tick = new GameObject($"Tick{i}", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -144,9 +146,10 @@ namespace Stealth.EditorTools
                 tick.anchorMin = new Vector2((i + 1) / 9f, 0f);
                 tick.anchorMax = new Vector2((i + 1) / 9f, 1f);
                 tick.pivot = new Vector2(0.5f, 0.5f);
-                tick.sizeDelta = new Vector2(2f, 6f);
+                tick.sizeDelta = new Vector2(3f, 8f);
                 tick.anchoredPosition = Vector2.zero;
-                Img(tick, UiPalette.Etch.A(0.85f));
+                Img(R(tick, "Top", UIBuilder.TopCenter, UIBuilder.TopCenter, Vector2.zero, new Vector2(3f, 6f)), UiPalette.Amber);
+                Img(R(tick, "Bottom", UIBuilder.BottomCenter, UIBuilder.BottomCenter, Vector2.zero, new Vector2(3f, 6f)), UiPalette.Amber);
                 return tick;
             }).ToArray();
             panel.gameObject.SetActive(false);
@@ -673,7 +676,7 @@ namespace Stealth.EditorTools
             var column = R(content, "TopLeft", TopLeft, TopLeft, new Vector2(12, -12), new Vector2(320, 0));
             hud.TopLeftColumn = column; // out only while TAB is held (HudHouseCard.ShowTopLeft slides it in from the left)
             var cl = column.gameObject.AddComponent<VerticalLayoutGroup>();
-            cl.spacing = 8;
+            cl.spacing = -6; // the plates join into one riveted stack (the clock's frame over the card's), the note tucks under it
             cl.childAlignment = TextAnchor.UpperLeft;
             cl.childControlWidth = cl.childControlHeight = false;
             cl.childForceExpandWidth = cl.childForceExpandHeight = false;
@@ -681,7 +684,7 @@ namespace Stealth.EditorTools
             MetalBuilder.Plate(quota);
             hud.HouseLabel = MetalBuilder.Caption(R(quota, "House", TopLeft, TopLeft, new Vector2(16, -8), new Vector2(268, 20)), "House", 14);
             hud.HouseLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
-            Img(R(quota, "FuelIcon", TopLeft, TopLeft, new Vector2(14, -32), new Vector2(24, 24)), UiPalette.Amber, Icon("ret_fuel")).preserveAspect = true;
+            Img(R(quota, "FuelIcon", TopLeft, TopLeft, new Vector2(14, -32), new Vector2(24, 24)), UiPalette.Amber, Icon("hud_pump")).preserveAspect = true;
             hud.QuotaLabel = MetalBuilder.Etched(R(quota, "Count", UIBuilder.TopRight, UIBuilder.TopRight, new Vector2(-16, -30), new Vector2(110, 28)), "0 / 100", 22, TextAnchor.MiddleRight, Face.Mono, UiPalette.Amber);
             hud.QuotaLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
             hud.QuotaBar = MetalBuilder.MetalBar(quota, "Bar", TopLeft, TopLeft, new Vector2(44, -36), new Vector2(124, 16), UiPalette.Amber);
@@ -695,10 +698,10 @@ namespace Stealth.EditorTools
             hud.GainLabel = WorldTxt(hud.GainRect, "+20", 24, TextAnchor.MiddleLeft, Face.Mono, UiPalette.Exit);
             BuildHouseClock(hud, column);
             var tasks = R(column, "Tasks", TopLeft, TopLeft, new Vector2(0, 0), new Vector2(276, 40));
-            NoteBack(tasks, UiPalette.NoteYellow);
+            ScrapBack(tasks);
             tasks.localEulerAngles = new Vector3(0, 0, -1f);
             var tl = tasks.gameObject.AddComponent<VerticalLayoutGroup>();
-            tl.padding = new RectOffset(12, 12, 12, 12);
+            tl.padding = new RectOffset(20, 20, 18, 16);
             tl.spacing = 1;
             tl.childControlWidth = tl.childControlHeight = true;
             tl.childForceExpandWidth = true;
@@ -708,12 +711,14 @@ namespace Stealth.EditorTools
             hud.TaskRows = tasks;
             hud.TaskRowPrefab = e.TaskRow;
             tasks.gameObject.SetActive(false);
+            // (a gap before the errand: the column's negative spacing is for the plates, two scraps must not overlap)
+            R(column, "ErrandGap", TopLeft, TopLeft, Vector2.zero, new Vector2(276, 16));
             // the camp chief's errand on a blue note of its own under the tasks (HudHouseCard.ShowErrand)
             var errand = R(column, "Errand", TopLeft, TopLeft, new Vector2(0, 0), new Vector2(276, 40));
-            NoteBack(errand, UiPalette.NoteBlue);
+            ScrapBack(errand, UiPalette.NoteBlue);
             errand.localEulerAngles = new Vector3(0, 0, 1.2f);
             var el = errand.gameObject.AddComponent<VerticalLayoutGroup>();
-            el.padding = new RectOffset(12, 12, 10, 10);
+            el.padding = new RectOffset(20, 20, 16, 14);
             el.childControlWidth = el.childControlHeight = true;
             el.childForceExpandWidth = true;
             el.childForceExpandHeight = false;
