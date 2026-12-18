@@ -16,6 +16,8 @@ namespace Stealth.Game
         public static int ForcedSeed;
         /// <summary>Every staircase shows this look (StairStyle index), −1 = the one its family and seed pick (autopilot "floors").</summary>
         public static int ForcedStairStyle = -1;
+        /// <summary>The time every house is visited at (-1: by its seed; 0 night, 1 day — <see cref="Stealth.Level.DayTime"/>).</summary>
+        public static int ForcedTime = -1;
         /// <summary>The style's light and colour as before their rework (a measurement compares them; once a player's setting).</summary>
         public static bool OldLighting;
         /// <summary>Without the models' baked maps, the 2K scans read a level down (a measurement compares them; once a player's setting).</summary>
@@ -42,10 +44,16 @@ namespace Stealth.Game
         public static bool ForceHandsMode;
         /// <summary>No sight rays and no light on players are worked out: nothing is seen (the perf scenario measures what they cost).</summary>
         public static bool BlindRobots;
+        /// <summary>The working lights of the equipment (EquipmentLight: bench strips, lit cabinets) are off: the picture without them.</summary>
+        public static bool NoEquipmentLights;
         /// <summary>The rooms' reflection probes take no pictures and are off (the spikes scenario measures what they cost).</summary>
         public static bool NoRoomProbes;
         /// <summary>No room lamp casts a shadow (the spikes scenario measures what the lamps' shadow maps cost).</summary>
         public static bool NoLampShadows;
+        /// <summary>The standing lamps draw their static shadows themselves instead of leaving them to the cache (StillLamps; perf runs).</summary>
+        public static bool LiveStillLamps;
+        /// <summary>The ceiling grids' fixtures without a light of their own have no highlight (PanelLights; -perfoff carried, any run).</summary>
+        public static bool NoCarriedRects;
         /// <summary>The local player's flashlight shines as if switched on (perf scenarios: what the beam's shadow map costs).</summary>
         public static bool ForceFlashlight;
         /// <summary>The lamps' shadow budget instead of LightBudget.Budget, 0 = the game's (perf scenarios compare budgets).</summary>
@@ -111,6 +119,8 @@ namespace Stealth.Game
             AutotestCheats = default;
             ForcedSeed = default;
             ForcedStairStyle = -1;
+            ForcedTime = -1;
+            NoEquipmentLights = default;
             OldLighting = default;
             OldTextures = default;
             HideStashBoard = default;
@@ -126,6 +136,8 @@ namespace Stealth.Game
             BlindRobots = default;
             NoRoomProbes = default;
             NoLampShadows = default;
+            LiveStillLamps = default;
+            NoCarriedRects = default;
             ForceFlashlight = default;
             ShadowBudget = default;
             ShapeSkip = -1;

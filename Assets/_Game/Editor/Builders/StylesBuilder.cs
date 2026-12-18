@@ -25,6 +25,9 @@ namespace Stealth.EditorTools
         const string FxaaShaderPath = Root + "/Art/Shaders/ScreenFxaa.shader";
 
         internal const string PcRendererPath = "Assets/Settings/PC_Renderer.asset";
+        const string TaaShaderPath = Root + "/Art/Shaders/StealthTemporalAA.shader";
+        const string PostProcessDataPath = "Assets/Settings/StealthPostProcessData.asset";
+
 
         /// <summary>
         /// Visual styles: the whole-screen filter on the PC renderer, the style assets (created once from the definitions
@@ -40,6 +43,7 @@ namespace Stealth.EditorTools
             // the one style left draws none of it, and its pass was a full-screen copy every frame for nothing)
             RemoveRendererFeature("StyleScreen");
             AddFxaaFeature();
+            AddTaaDisocclusion();
             AddXrayFeature();
             AddHauntFeatures();
             AddWorldTextFeature();
@@ -390,6 +394,49 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
+        /// The temporal filter that drops old frames where a mover uncovered what is behind it: PC_Renderer gets its own
+        /// post-process data — URP's, with the TAA shader swapped for Hidden/Stealth/TemporalAA — and the pass that keeps
+        /// last frame's depth for it (Game.TaaDisocclusionFeature).
+        /// </summary>
+        static void AddTaaDisocclusion()
+        {
+            var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(PcRendererPath);
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(TaaShaderPath);
+            if (data == null || shader == null) { Debug.LogWarning("[Builder] no PC renderer or Stealth TAA shader: URP's own temporal filter"); return; }
+            var post = AssetDatabase.LoadAssetAtPath<PostProcessData>(PostProcessDataPath);
+            if (post == null)
+            {
+                var urp = AssetDatabase.LoadAssetAtPath<PostProcessData>(UniversalRenderPipelineAsset.packagePath + "/Runtime/Data/PostProcessData.asset");
+                if (urp == null) { Debug.LogWarning("[Builder] URP's post-process data not found: URP's own temporal filter"); return; }
+                post = UnityEngine.Object.Instantiate(urp);
+                post.name = "StealthPostProcessData";
+                AssetDatabase.CreateAsset(post, PostProcessDataPath);
+            }
+            if (post.shaders.temporalAntialiasingPS != shader) { post.shaders.temporalAntialiasingPS = shader; EditorUtility.SetDirty(post); }
+            if (data.postProcessData != post) { data.postProcessData = post; EditorUtility.SetDirty(data); }
+
+            var feature = data.rendererFeatures.OfType<Stealth.Game.TaaDisocclusionFeature>().FirstOrDefault();
+            if (feature == null)
+            {
+                feature = ScriptableObject.CreateInstance<Stealth.Game.TaaDisocclusionFeature>();
+                feature.name = "TaaDisocclusion";
+                AssetDatabase.AddObjectToAsset(feature, data);
+                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out _, out long id);
+                var so = new SerializedObject(data);
+                var list = so.FindProperty("m_RendererFeatures");
+                var map = so.FindProperty("m_RendererFeatureMap");
+                list.arraySize++;
+                list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = feature;
+                map.arraySize++;
+                map.GetArrayElementAtIndex(map.arraySize - 1).longValue = id;
+                so.ApplyModifiedProperties();
+            }
+            feature.SetActive(true);
+            EditorUtility.SetDirty(feature);
+            EditorUtility.SetDirty(data);
+        }
+
+        /// <summary>
         /// FXAA over the finished picture, after post-processing (the "FXAA" and "temporal + FXAA" smoothing choices).
         /// </summary>
         static void AddFxaaFeature()
@@ -461,6 +508,7 @@ namespace Stealth.EditorTools
         const string SkyDir = Root + "/Art/Textures/Sky";
 
         const string DerelictSkyPath = SkyDir + "/derelict_night.png";
+        const string DerelictDaySkyPath = SkyDir + "/derelict_day.png";
 
         /// <summary>
         /// The gas outside and the sky above it (Stealth.Level.GasView): a full-screen pass before post-processing that
@@ -479,25 +527,15 @@ namespace Stealth.EditorTools
             else if (mat.shader != shader) { mat.shader = shader; EditorUtility.SetDirty(mat); }
             AddFullScreenFeature("GasFog", mat, ScriptableRenderPassInput.Depth, FullScreenPassRendererFeature.InjectionPoint.BeforeRenderingPostProcessing);
 
-            // window glass: lit, clear, a faint tint and sharp reflections — the real outside shows through the hole
+            // window glass: real clear glass (Glass) — the real outside shows through the hole, the room mirrors in it
             var window = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialsDir}/Environment/Window.mat");
-            var lit = Shader.Find("Universal Render Pipeline/Lit");
-            if (window != null && lit != null && (window.shader != lit || window.renderQueue != (int)UnityEngine.Rendering.RenderQueue.Transparent))
-            {
-                window.shader = lit;
-                window.SetColor("_BaseColor", new Color(0.55f, 0.62f, 0.6f, 0.14f));
-                window.SetFloat("_Smoothness", 0.92f);
-                window.SetFloat("_Metallic", 0f);
-                window.SetColor("_EmissionColor", Color.black);
-                window.DisableKeyword("_EMISSION");
-                Translucent(window);
-            }
+            if (window != null) Glass(window, new Color(0.08f, 0.1f, 0.095f), 0.08f);
         }
 
         /// <summary>The night sky of the derelict style (Tools/Blender/derelict_sky.py): a lat-long panorama imported as a cubemap.</summary>
-        static Cubemap DerelictSky()
+        static Cubemap DerelictSky(string path = DerelictSkyPath)
         {
-            if (AssetImporter.GetAtPath(DerelictSkyPath) is not TextureImporter imp) return null;
+            if (AssetImporter.GetAtPath(path) is not TextureImporter imp) return null;
             if (imp.textureShape != TextureImporterShape.TextureCube || imp.generateCubemap != TextureImporterGenerateCubemap.Cylindrical ||
                 imp.maxTextureSize != 2048)
             {
@@ -512,7 +550,7 @@ namespace Stealth.EditorTools
                 imp.textureCompression = TextureImporterCompression.CompressedHQ;
                 imp.SaveAndReimport();
             }
-            return AssetDatabase.LoadAssetAtPath<Cubemap>(DerelictSkyPath);
+            return AssetDatabase.LoadAssetAtPath<Cubemap>(path);
         }
 
         /// <summary>
@@ -534,6 +572,7 @@ namespace Stealth.EditorTools
             if ((a.RoomFloors == null || a.RoomFloors.Length == 0) && d.RoomFloors.Length > 0) { a.RoomFloors = d.RoomFloors; dirty = true; }
             if ((a.RoomLooks == null || a.RoomLooks.Length == 0) && d.RoomLooks.Length > 0) { a.RoomLooks = d.RoomLooks; dirty = true; }
             if (asset.World.Sky == null && def.World.Sky != null) { asset.World.Sky = def.World.Sky; dirty = true; }
+            if (asset.World.Day.Sky == null && def.World.Day.Sky != null) { asset.World.Day.Sky = def.World.Day.Sky; dirty = true; }
             if (dirty) EditorUtility.SetDirty(asset);
         }
 
@@ -576,20 +615,23 @@ namespace Stealth.EditorTools
                     // (the user: "feels cartoonish"; the same models, relit, did not). Not the old burnt-out look: the
                     // exposure is set so that nothing under a lamp clips and what a lamp does not reach still shows.
                     // (first try: exposure 1.15, contrast +8, fill 0.35 — dark and dim rooms sank to black again; lifted)
-                    g.Tonemap = StyleTonemap.Aces; g.Exposure = 1.35f; g.Contrast = 0f; g.Saturation = -20f;
+                    g.Tonemap = StyleTonemap.AgX; g.Exposure = 1.35f; // (AgX at contrast 1.45, mid-grey 0.16 — the field defaults — chosen over ACES 2026-12-13)
+                    g.Contrast = 0f; g.Saturation = -20f;
                     // the look before it, kept to set the two side by side (Settings → Look)
                     s.Old.Has = true; s.Old.Tonemap = StyleTonemap.Neutral; s.Old.Exposure = 0.9f; s.Old.Contrast = -4f; s.Old.Saturation = -8f;
                     s.Old.RoomFill = 0.6f; s.Old.LampPool = 0f; s.Old.Ambient = C(0.10f, 0.103f, 0.108f);
                     // (no green in it: that is the abandoned station's alone, its HouseLook)
                     g.ColorFilter = C(1f, 1f, 1f); g.Temperature = 3f; g.Tint = 0f;
                     g.SplitShadows = C(0.47f, 0.49f, 0.53f); g.SplitHighlights = C(0.55f, 0.52f, 0.47f); g.SplitBalance = 0f; // cool shadows under warm lamps
-                    g.BloomIntensity = 0.3f; g.BloomThreshold = 1.2f; g.BloomScatter = 0.6f; // a little glow on what really shines, no halo over the room
+                    g.BloomIntensity = 0.1f; g.BloomThreshold = 1.2f; g.BloomScatter = 0.6f; // a little glow on what really shines, no halo over the room (0.3 until the lamps' faces got as bright as their light: LightMath.FaceGlow)
                     g.Vignette = 0.2f; g.VignetteColor = C(0f, 0f, 0f);
-                    g.ChromaticAberration = 0.08f; g.FilmGrain = 0.2f; g.Reflections = 1f; g.LensDistortion = 0.03f;
+                    g.ChromaticAberration = 0f; g.FilmGrain = 0.2f; g.Reflections = 1f; g.LensDistortion = 0f; // (no lens defects: they read as a filter over the picture; the grain stays — it dithers the dark gradients)
                     g.Bounce = 0f; g.BounceReach = 1.6f; // off: unblurred, it drew a grainy halo round every glowing lampshade; the room fill does the soft light
-                    g.Contact = 0.5f; // small things are grounded where they touch (ContactShadows)
+                    g.Contact = 0.8f; // small things are grounded where they touch (ContactShadows)
                     g.Probes = 0.6f; // gloss and metal mirror their room (RoomProbes); matt things do not (RoomProbes.Mirrors)
-                    g.RoomFill = 0.45f; // and the room's own lamps fill its shadows (RoomFill): never through a wall; low — shadows have weight
+                    // the room's own lamps fill its shadows with their solved bounce (RoomGI: the finishes' colours, furniture in the
+                    // way, open doorways), not the even fill (RoomFill 0.45 before it: the same grey on every surface of the room)
+                    g.RoomFill = 0f; g.HouseExposure = -0.25f; g.RoomGI = 1f; // (as the light really bounces: at 1.8 with the exposure lowered, lit rooms came out flat - play of 2026-12-10)
                     // a small fill everywhere (sRGB: about 1 % of white) — a room whose lamps are off is dark, a flashlight's
                     // job; a lit room's fill is its own lamps' (CeilingGlow: they light its ceiling and the tops of its walls)
                     s.World.Ambient = C(0.12f, 0.123f, 0.129f); // (0.10 under the neutral curve; the film curve takes some of it back — still under the guard: a room with its lamps off needs a flashlight)
@@ -604,6 +646,7 @@ namespace Stealth.EditorTools
                     s.World.FinishWear = 1f; // the rooms' own finishes are handled and scuffed like the things in them
                     s.World.EyeGlow = 0.09f; s.World.EyeGlowRange = 3.2f; // what is right before the player is never pitch black
                     s.World.Sky = DerelictSky(); // a dead city under toxic clouds, above the gas
+                    s.World.Day.Sky = DerelictSky(DerelictDaySkyPath); // the same city by day (HouseWeather)
                     var p = s.Palette;
                     p.Building.Saturation = 0.9f; p.Building.Brightness = 1.1f;
                     p.Furniture.Saturation = 0.95f; p.Furniture.Brightness = 1.1f; p.Furniture.Smoothness = 0.25f;

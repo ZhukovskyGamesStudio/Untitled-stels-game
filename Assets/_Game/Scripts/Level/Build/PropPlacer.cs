@@ -61,6 +61,9 @@ namespace Stealth.Level
                 if (pick.Part != null ? !r.name.StartsWith(pick.Part, System.StringComparison.Ordinal) : r.sharedMaterial != Art.Mirror) continue;
                 r.sharedMaterial = material;
                 LiveScreens.AddPicture(r, pick.Faces);
+                if (pick.Kind != PictureKind.Mirror) continue;
+                var room = Layout.RoomAt(go.transform.position + Vector3.up * 0.3f);
+                LiveMirror.Add(r, room != null ? room.Center + Vector3.up * 1.5f : go.transform.position + go.transform.forward, room != null ? room.Id : -1);
             }
         }
 

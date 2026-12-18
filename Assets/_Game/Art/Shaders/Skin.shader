@@ -1,3 +1,4 @@
+// (lighting includes as of 2026-12-17c: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl - a line to change when only an include did, so that builds see it)
 // The players' skin (AssetBuilder.HumanMaps): URP's Lit with the skin's paint — stubble, freckles, lips, the shadow round
 // the eyes, one of four brows — laid over its albedo from baked masks, as much as the player's person has (SkinInput.hlsl).
 Shader "Stealth/Skin"
@@ -118,12 +119,12 @@ Shader "Stealth/Skin"
             AlphaToMask[_AlphaToMask]
 
             HLSLPROGRAM
-            #pragma target 2.0
+            #pragma target 4.5
 
             // -------------------------------------
             // Shader Stages
             #pragma vertex LitPassVertex
-            #pragma fragment LitPassFragment
+            #pragma fragment LitRoomFragment
 
             // -------------------------------------
             // Material Keywords
@@ -193,7 +194,7 @@ Shader "Stealth/Skin"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
 
             #include "SkinInput.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
+            #include "LitRoom.hlsl" // (URP's lit pass with the room's bounce light)
             ENDHLSL
         }
 

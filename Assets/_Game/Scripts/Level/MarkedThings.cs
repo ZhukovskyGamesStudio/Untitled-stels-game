@@ -120,6 +120,7 @@ namespace Stealth.Level
                 r.gameObject.layer = XrayLayer;
             }
             s_Marked[thing] = list;
+            RoomCulling.Remark();
             XrayPasses.Use(thing, XrayLayer, true);
             ShadowRests.StirAll(); // (a marked part stays out of the shadow cache's layer)
         }

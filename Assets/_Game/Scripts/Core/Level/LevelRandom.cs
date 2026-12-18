@@ -16,6 +16,7 @@ namespace Stealth.Level
         Engine = 7,   // UnityEngine.Random of the level (safety net for code that still uses it)
         Storage = 8,  // which loot hides in drawers and lockers, and behind which part
         Windows = 9,  // how many windows a house with a window limit gets, and which
+        Weather = 11, // day or night over the house (HouseWeather)
         Dressing = 10, // the things that lie with furniture: books on bookcases, paper in cubicles, junk in bins (PropDressing)
     }
 

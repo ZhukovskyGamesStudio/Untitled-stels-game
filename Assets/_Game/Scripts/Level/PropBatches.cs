@@ -40,6 +40,17 @@ namespace Stealth.Level
 
         /// <summary>Whether the merge took this renderer's place (it neither draws nor casts itself).</summary>
         public static bool IsMerged(Renderer r) => s_HiddenSet.Contains(r);
+
+        /// <summary>
+        /// A batch draws and casts for this renderer from now on. Whoever changes what is merged stirs
+        /// <see cref="ShadowRests"/> after (<see cref="ShadowRests.StirAll"/>): a merged part rests there until then.
+        /// </summary>
+        internal static void TakePlaceOf(Renderer r)
+        {
+            r.forceRenderingOff = true;
+            s_Hidden.Add(r);
+            s_HiddenSet.Add(r);
+        }
         public static int Renderers => s_Batches.Count;
 
         /// <summary>Names of the house's pieces (children of the level root, <see cref="LevelBuilder"/>) that never change once built.</summary>
@@ -75,6 +86,9 @@ namespace Stealth.Level
             if (lamp.Panels != null)
                 foreach (var p in lamp.Panels)
                     if (p == r) return false;
+            if (lamp.Louvres != null)
+                foreach (var p in lamp.Louvres)
+                    if (p == r) return false;
             // (its soft glow — the diffusers' hot middle, the light on the ceiling — follows the lamp too)
             if (lamp.Halo == r) return false;
             if (lamp.Cores != null)
@@ -102,10 +116,15 @@ namespace Stealth.Level
                 if (go != null)
                 {
                     if (go.layer == ShadowCache.Layer && go.TryGetComponent<MeshRenderer>(out var shadow)) ShadowCache.Remove(shadow);
-                    Object.Destroy(go);
+                    if (Application.isPlaying) Object.Destroy(go);
+                    else Object.DestroyImmediate(go); // (a test's: as ActiveLevel does)
                 }
             foreach (var m in s_Meshes)
-                if (m != null) Object.Destroy(m);
+                if (m != null)
+                {
+                    if (Application.isPlaying) Object.Destroy(m);
+                    else Object.DestroyImmediate(m);
+                }
             s_Hidden.Clear();
             s_HiddenSet.Clear();
             ShadowRests.StirAll();
@@ -118,6 +137,12 @@ namespace Stealth.Level
         {
             foreach (var _ in RebuildSteps(holder)) { }
         }
+
+        /// <summary>A part of a piece merges with the room round it: not what is used or can be marked (it draws itself), and only what can merge.</summary>
+        static bool Mergeable(MeshRenderer r) =>
+            r.GetComponentInParent<KeepUnmerged>() == null && r.GetComponentInParent<Interactable>() == null
+            && r.GetComponentInParent<Items.SafeBox>() == null && r.GetComponentInParent<SecurityTerminal>() == null
+            && MeshBatcher.CanMerge(r, out _);
 
         /// <summary>The same a piece of the frame at a time (<see cref="FrameBudget"/>): the house put up on the drive.</summary>
         public static IEnumerable<bool> RebuildSteps(GameObject holder)
@@ -140,14 +165,18 @@ namespace Stealth.Level
                 }
                 if (prop == null) continue;
                 var room = plan?.RoomAt(prop.transform.position + Vector3.up * 0.3f);
-                foreach (var r in prop.GetComponentsInChildren<MeshRenderer>())
+                // one shade for the whole piece: none at all where a part of it draws itself (a door, a drawer, a lamp's shade —
+                // those carry no shade of their own, and the body must not differ from them)
+                var renderers = prop.GetComponentsInChildren<MeshRenderer>();
+                float hue = PieceHue.Of(prop.transform.position);
+                foreach (var r in renderers)
+                    if (r.enabled && !r.forceRenderingOff && !Mergeable(r) && r.name != StillLamps.AnchorName) { hue = 0f; break; }
+                foreach (var r in renderers)
                 {
                     // things that are used (and can be marked: their layer changes) draw themselves
-                    if (r.GetComponentInParent<KeepUnmerged>() != null || r.GetComponentInParent<Interactable>() != null
-                        || r.GetComponentInParent<Items.SafeBox>() != null || r.GetComponentInParent<SecurityTerminal>() != null
-                        || !MeshBatcher.CanMerge(r, out var mesh)) continue;
-                    if (room != null) batcher.Add(r, mesh, new Vector3Int(room.Id, room.Floor, RoomGroup));
-                    else batcher.Add(r, mesh);
+                    if (!Mergeable(r) || !MeshBatcher.CanMerge(r, out var mesh)) continue;
+                    if (room != null) batcher.Add(r, mesh, new Vector3Int(room.Id, room.Floor, RoomGroup), hue);
+                    else batcher.Add(r, mesh, MeshBatcher.ChunkOf(r.bounds.center), hue);
                     merged.Add(r);
                 }
             }
@@ -195,9 +224,7 @@ namespace Stealth.Level
             foreach (var r in merged)
             {
                 if (r == null) continue;
-                r.forceRenderingOff = true;
-                s_Hidden.Add(r);
-                s_HiddenSet.Add(r);
+                TakePlaceOf(r);
             }
             Version++;
             Complete = true;

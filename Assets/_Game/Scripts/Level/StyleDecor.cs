@@ -32,6 +32,15 @@ namespace Stealth.Level
             return k >= 0 ? s_Look.RoomFloors[k].Material : s_Look.Floor;
         }
 
+        /// <summary>
+        /// The finish quads laid in the house now — floors, walls, ceilings — with their material and the box they fill in
+        /// the world (what the room's solved bounce light reads its surfaces' colours from, <see cref="RoomRadiosity"/>).
+        /// </summary>
+        public static IReadOnlyList<(DecorKind kind, Bounds box, Material material)> Finishes => s_Finishes;
+        static readonly List<(DecorKind, Bounds, Material)> s_Finishes = new();
+        /// <summary>Bumped when a rebuild is done (and by every clear): whoever read the finishes knows to read them again.</summary>
+        public static int Version { get; private set; }
+
         /// <summary>Pieces in the house now.</summary>
         public static int Count { get; private set; }
         /// <summary>Renderers they are drawn with.</summary>
@@ -45,6 +54,8 @@ namespace Stealth.Level
         public static void Clear()
         {
             s_Run++;
+            Version++;
+            s_Finishes.Clear();
             foreach (var go in s_Batches)
                 if (go != null)
                 {
@@ -113,6 +124,8 @@ namespace Stealth.Level
                     {
                         var mat = FinishOf(p, g, out var tiling);
                         batcher.Add(chunk, part.look, mat, part.mesh, 0, at * part.local, tiling);
+                        if (mat != null && p.Kind is DecorKind.FloorFinish or DecorKind.WallFinish or DecorKind.CeilingFinish)
+                            s_Finishes.Add((p.Kind, BoundsOf(part.mesh.bounds, at * part.local), mat));
                         continue;
                     }
                     if (IsWallPart(p.Kind, part.name, g))
@@ -129,13 +142,23 @@ namespace Stealth.Level
                         batcher.Add(chunk, part.look, paper ?? g.Wall, part.mesh, 0, Matrix4x4.Translate(n * DecorGeometry.FinishLift) * at * part.local, null, wall);
                         continue;
                     }
-                    var style = thing ? null : MaterialFor(p.Kind, part.name, g);
+                    var style = thing ? null : MaterialFor(p.Kind, part.name, g, p.Variant);
                     // no wall finish to continue: the spandrels with their lap stand just proud of the wall (no z-fighting with it)
                     var place = p.Kind == DecorKind.Arch && part.name.StartsWith("Body")
                         ? Matrix4x4.Translate(p.Rotation * Vector3.forward * DecorGeometry.FinishLift) * at * part.local
                         : at * part.local;
+                    // (a cove of the room's floor: its pattern at the floor's own size — the kit's map is in metres)
+                    Vector4? coveTile = null;
+                    if (p.Kind == DecorKind.CoveBase && p.Variant > 0 && g.RoomFloors != null && p.Variant <= g.RoomFloors.Length && style == g.RoomFloors[p.Variant - 1].Material)
+                    {
+                        float tile = Mathf.Max(0.05f, g.RoomFloors[p.Variant - 1].Tile);
+                        // (the 1 m piece is stretched to its run: along it the map is scaled by the run's length, and
+                        // starts where the wall puts it, so the pattern runs on from piece to piece)
+                        float along = Vector3.Dot(p.Position, p.Rotation * Vector3.right);
+                        coveTile = new Vector4(p.Scale.x / tile, 1f / tile, along / tile, 0f);
+                    }
                     for (int i = 0; i < (style != null ? 1 : part.materials.Length); i++)
-                        batcher.Add(chunk, part.look, style != null ? style : part.materials[i], part.mesh, i, place);
+                        batcher.Add(chunk, part.look, style != null ? style : part.materials[i], part.mesh, i, place, coveTile);
                 }
             }
             if (FrameBudget.Over)
@@ -152,6 +175,7 @@ namespace Stealth.Level
             int first = s_Batches.Count;
             MeshBatcher.Spawn(baked, holder, root, "Decor", s_Batches);
             MeshBatcher.SpawnShadows(shadows, baked, absorbed, s_Batches.GetRange(first, baked.Count), holder, VisualStyles.Config?.ShadowCaster, VisualStyles.Config?.ShadowCasterTwoSided, root, "Decor", s_Batches);
+            Version++;
         }
 
         /// <summary>
@@ -226,7 +250,7 @@ namespace Stealth.Level
                 if (p.Kind == DecorKind.WallThing) continue;
                 if (!finish)
                 {
-                    var m = MaterialFor(p.Kind, r.gameObject.name, g);
+                    var m = MaterialFor(p.Kind, r.gameObject.name, g, p.Variant);
                     if (m != null) r.sharedMaterial = m;
                     continue;
                 }
@@ -251,6 +275,15 @@ namespace Stealth.Level
             if (variant <= 0 || g.RoomLooks == null || k >= g.RoomLooks.Length) return (g.Wall, g.WallTile);
             var look = g.RoomLooks[k];
             return variant % 2 == 1 ? (look.Wall ?? g.Wall, look.Wall != null ? look.WallTile : g.WallTile) : (look.Lower, look.LowerTile);
+        }
+
+        /// <summary>A mesh's box carried by a matrix (the box round its eight corners).</summary>
+        static Bounds BoundsOf(Bounds local, Matrix4x4 m)
+        {
+            var b = new Bounds(m.MultiplyPoint3x4(local.center), Vector3.zero);
+            for (int i = 0; i < 8; i++)
+                b.Encapsulate(m.MultiplyPoint3x4(local.center + Vector3.Scale(local.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1))));
+            return b;
         }
 
         /// <summary>The material of a decal: its variant in the style's decay or poster list.</summary>
@@ -311,9 +344,16 @@ namespace Stealth.Level
         public static bool IsWallPart(DecorKind kind, string child, StyleGeometry g) =>
             kind == DecorKind.Arch && g.Wall != null && child.StartsWith("Body");
 
-        /// <summary>The style material for a child of a kit piece (pure).</summary>
-        public static Material MaterialFor(DecorKind kind, string child, StyleGeometry g)
+        /// <summary>
+        /// The style material for a child of a kit piece (pure). <paramref name="variant"/>: a coved skirting's room floor
+        /// (k + 1: <see cref="StyleGeometry.RoomFloors"/>[k]) — the floor's own sheet or tile turned up the wall, as an
+        /// integral flash cove or a sanitary cove tile is; 0: the house's cove.
+        /// </summary>
+        public static Material MaterialFor(DecorKind kind, string child, StyleGeometry g, int variant = 0)
         {
+            if (kind == DecorKind.CoveBase && !child.StartsWith("Eye") && variant > 0 && g.RoomFloors != null && variant <= g.RoomFloors.Length
+                && g.RoomFloors[variant - 1].Material != null)
+                return g.RoomFloors[variant - 1].Material;
             if (child.StartsWith("Eye")) return g.Glow ?? g.Trim;
             bool accent = child.StartsWith("Accent");
             Material m = kind switch
@@ -325,6 +365,8 @@ namespace Stealth.Level
                 DecorKind.IBeam => accent ? g.Pipe : g.Beam,
                 DecorKind.Coffer => accent ? g.Trim : g.Beam,
                 DecorKind.Tray or DecorKind.TrayHanger => accent ? g.Trim : g.Pipe,
+                DecorKind.CeilingEdge => s_Kit == null ? null : accent ? s_Kit.CeilingGap : s_Kit.CeilingEdge,
+                DecorKind.CoveBase => g.Cove,
                 _ => g.Trim,
             };
             return m ?? g.Trim;

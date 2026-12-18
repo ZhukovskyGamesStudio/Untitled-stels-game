@@ -144,6 +144,25 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void DeepInTheGasTheTownIsBoxesOnly([Values(0, 1)] int front)
+        {
+            // far from the house nothing stands on the ground and no facade has modelled windows: the gas hides them
+            var house = new Rect(0f, 0f, 58f, 45f);
+            var city = CityPlan.Make(house, front, 3, 8);
+            float GapOf(Vector3 p) => Gap(new Rect(p.x, p.z, 0f, 0f), house);
+            var heavy = new[] { CityPropKind.Sedan, CityPropKind.Hatchback, CityPropKind.Van, CityPropKind.Bench, CityPropKind.Bin, CityPropKind.Bollard, CityPropKind.TrafficLight, CityPropKind.Hydrant };
+            CollectionAssert.IsEmpty(city.Props.Where(p => heavy.Contains(p.Kind) && GapOf(p.Position) > CityPlan.StreetReach + 0.01f).Select(p => $"{p.Kind} at {p.Position}"));
+            CollectionAssert.IsEmpty(city.Props.Where(p => p.Kind is CityPropKind.TreeA or CityPropKind.TreeB or CityPropKind.TreeC && GapOf(p.Position) > CityPlan.TreeReach + 0.01f).Select(p => $"{p.Kind} at {p.Position}"));
+            // (a window sits on its building's wall: no farther than the building's near corner plus its length)
+            CollectionAssert.IsEmpty(city.Props.Where(p => p.Kind is CityPropKind.WindowA or CityPropKind.WindowB && GapOf(p.Position) > CityPlan.DetailReach + 45f).Select(p => $"{p.Kind} at {p.Position}"));
+            // …the buildings themselves and the street lamps stay to the town's edge, and near the house everything is there
+            Assert.IsTrue(city.Boxes.Any(b => IsBuilding(b) && GapOf(b.Center) > 50f), "far buildings stand");
+            Assert.IsTrue(city.Props.Any(p => p.Kind == CityPropKind.Lamp && GapOf(p.Position) > CityPlan.StreetReach), "far lamps stand (each has its light)");
+            Assert.IsTrue(city.Props.Any(p => CityPlan.IsCar(p.Kind)), "cars near the house");
+            Assert.IsTrue(city.Props.Any(p => p.Kind is CityPropKind.WindowA or CityPropKind.WindowB), "windows on the neighbours");
+        }
+
+        [Test]
         public void WhatPlayersCanReachIsSolid([Values(0, 1)] int front)
         {
             // inside the yard every lamp, tree, bench, bin, car… has a solid round its spot

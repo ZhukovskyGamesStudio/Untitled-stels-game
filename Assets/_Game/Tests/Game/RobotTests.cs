@@ -308,7 +308,7 @@ namespace Stealth.Tests
                     Assert.IsNotNull(room, $"seed {seed}: a sensor out of any room");
                     float ceiling = LevelLayout.FloorY(room.Floor + room.Levels - 1) + LevelMetrics.WallHeight;
                     Assert.AreEqual(ceiling, r.Position.y, 0.01f, $"seed {seed}: the sensor at {r.Position} does not hang from its room's ceiling");
-                    float clear = VentPlan.LampHalf + MotionSensorSpot.Radius;
+                    float clear = VentPlan.LampHalfOf(l, room) + MotionSensorSpot.Radius;
                     foreach (var lamp in LevelGeometry.LightSpots(l, room))
                         Assert.IsFalse(Mathf.Abs(lamp.x - r.Position.x) < clear && Mathf.Abs(lamp.y - r.Position.z) < clear,
                             $"seed {seed}: the sensor at {r.Position} hangs into the lamp at {lamp}");

@@ -299,10 +299,17 @@ namespace Stealth.EditorTools
             Pbr("SewerConcrete", "concrete_floor_worn_001", new Color(0.7f, 0.69f, 0.64f), 0.5f, 0.5f);
             Pbr("SewerRust", "green_metal_rust", new Color(0.85f, 0.8f, 0.75f), 0.45f, 1f);
             Pbr("SewerWood", "dark_planks", new Color(0.95f, 0.85f, 0.75f), 0.35f, 1f);
-            Plain("SewerWater", new Color(0.06f, 0.12f, 0.1f), 0.96f, 0.35f);
-            Plain("SewerMetal", new Color(0.22f, 0.23f, 0.24f), 0.62f, 0.7f);
+            Plain("SewerWater", new Color(0.06f, 0.12f, 0.1f), 0.96f, 0f); // (water is a dielectric: no metal share)
             Plain("SewerDark", new Color(0.01f, 0.01f, 0.012f), 0f, 0f);
-            Plain("SewerStripe", new Color(0.95f, 0.72f, 0.08f), 0.35f, 0.1f);
+            // rails, pipes and the stripe paint: years without care, on real surfaces (box UVs in metres), no half-metal
+            void Made(string name, Color color, string surface)
+            {
+                var m = FamiliesBuilder.LitAsset($"{SewerMaterials}/{name}.mat");
+                SurfacesBuilder.SetSurface(m, surface, color, 0.7f, 1f, thing: true);
+                EditorUtility.SetDirty(m);
+            }
+            Made("SewerMetal", new Color(0.22f, 0.23f, 0.24f), "steel");
+            Made("SewerStripe", new Color(0.95f, 0.72f, 0.08f), "powdercoat");
             Mat("Sewer", "SewerGlow", new Color(1f, 0.82f, 0.55f), new Color(3.2f, 2.4f, 1.3f));
             Mat("Sewer", "SewerZone", new Color(0.35f, 1f, 0.55f), new Color(0.5f, 2.2f, 0.9f));
             // the road: a steel grate the water shows through (alpha-clipped texture, 0.5 m per tile)
@@ -311,7 +318,7 @@ namespace Stealth.EditorTools
             grate.SetTexture("_BaseMap", tex);
             grate.SetTextureScale("_BaseMap", new Vector2(2f, 2f));
             grate.SetColor("_BaseColor", new Color(0.42f, 0.43f, 0.44f));
-            grate.SetFloat("_Metallic", 0.75f);
+            grate.SetFloat("_Metallic", 1f); // galvanised steel: all metal (0.75 was half of something)
             grate.SetFloat("_Smoothness", 0.5f);
             grate.SetFloat("_AlphaClip", 1f);
             grate.SetFloat("_Cutoff", 0.5f);
@@ -600,7 +607,17 @@ namespace Stealth.EditorTools
 
         static void BuildCarMaterials()
         {
-            Mat("Car", "CarBody", new Color(0.78f, 0.36f, 0.12f), smoothness: 0.55f);
+            // The pickup's body on a real surface (its parts have box UVs in metres): glossy paint worn by daily use; the rest of
+            // both cars is CarCab. The colour is fixed here, and the
+            // surface is laid on every build (Mat keeps an existing material, so a colour read back from it would drift).
+            void Made(string name, Color color, float smoothness, string surface, float wear)
+            {
+                var m = Mat("Car", name, color, smoothness: smoothness);
+                SurfacesBuilder.SetSurface(m, surface, color, 0.7f, wear, thing: true);
+                EditorUtility.SetDirty(m);
+            }
+            // (the body's wear kept low: wear also takes the finish's gloss down, and at 0.5 the gloss paint was plain powder coat)
+            Made("CarBody", new Color(0.78f, 0.36f, 0.12f), 0.55f, "powdercoat_gloss", 0.2f);
             VanPaint();
             Mat("Car", "CarHead", new Color(1f, 0.96f, 0.85f), new Color(4f, 3.7f, 3f));
             Mat("Car", "CarTail", new Color(1f, 0.15f, 0.1f), new Color(3f, 0.3f, 0.2f));

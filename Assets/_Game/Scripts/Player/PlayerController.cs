@@ -273,6 +273,7 @@ namespace Stealth.Player
             if (IsOwner)
             {
                 Local = this;
+                Stealth.Level.LiveMirror.WholeBody.Listen(BodyView.MirrorBody);
                 // (a house built before this player was there — joining on a drive: the server must still hear of it)
                 if (Stealth.Level.ActiveLevel.Ready && Stealth.Level.ActiveLevel.Layout != null) ReportBuilt(Stealth.Level.ActiveLevel.Layout.Seed);
                 GameSettings.EnsureLoaded(); // and the controls
@@ -302,6 +303,7 @@ namespace Stealth.Player
             m_Link = null;
             if (Local != this) return;
             Local = null;
+            Stealth.Level.LiveMirror.WholeBody.Unlisten(BodyView.MirrorBody);
             GasView.Hide();
             LocalChanged.Raise(false);
         }

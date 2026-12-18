@@ -84,6 +84,9 @@ namespace Stealth.EditorTools
             gameRoot.NetworkPrefabs = list;
             gameRoot.Screens = ui.Screens.Where(s => s != null).ToArray();
             gameRoot.AudioDirector = AudioBuilder.AudioDirectorPrefab;
+            gameRoot.WarmList = AssetDatabase.LoadAssetAtPath<TextAsset>(DataDir + "/WarmShaders.txt");
+            gameRoot.WarmedShaders = gameRoot.WarmList == null ? System.Array.Empty<Shader>()
+                : gameRoot.WarmList.text.Split('\n').Select(l => l.Split('\t')[0]).Where(n => n.Length > 0).Distinct().OrderBy(n => n, System.StringComparer.Ordinal).Select(Shader.Find).Where(s => s != null).ToArray();
             EditorUtility.SetDirty(gameRoot);
 
             // (a scene from before the boot links the prefabs itself: made anew)
@@ -185,12 +188,13 @@ namespace Stealth.EditorTools
             var boot = new GameObject("Boot").AddComponent<Boot>();
             boot.Screen = BuildBootScreen(boot.transform);
 
-            // The moon: shadows from the roof and walls, so it only shines in through the windows (striped by the blinds).
+            // The night's one outside light, a street lamp's colour, low enough to reach across a room (trial 2026-12-10: was a
+            // cold moon, 0.32 at 38 degrees): shadows from the roof and walls, so it only shines in through the windows (striped by the blinds).
             var sun = new GameObject("Moonlight");
             var dl = sun.AddComponent<Light>();
             dl.type = LightType.Directional;
-            dl.intensity = 0.32f;
-            dl.color = new Color(0.62f, 0.72f, 1f);
+            dl.intensity = 0.29f; // (what robots count, as bright as the old cold moon; the picture draws it StyleSky.SunShown times brighter, in the colour of the time of day)
+            dl.color = new Color(1f, 0.77f, 0.5f);
             dl.shadows = LightShadows.Soft;
             dl.shadowStrength = 1f; // anything less lets a share of the moon through every wall and roof
             // Walls are only 20 cm thick: a small bias keeps the moon from leaking through them.
@@ -199,7 +203,7 @@ namespace Stealth.EditorTools
             dl.shadowBias = 0.05f;
             dl.shadowNormalBias = 0.1f;
             sun.AddComponent<LightSource>();
-            sun.transform.rotation = Quaternion.Euler(38f, 30f, 0f);
+            sun.transform.rotation = Quaternion.Euler(22f, 30f, 0f);
 
             var menuCam = new GameObject("MenuCamera");
             var mc = menuCam.AddComponent<Camera>();
@@ -305,6 +309,20 @@ namespace Stealth.EditorTools
             PlayerSettings.resizableWindow = true;
         }
 
+        /// <summary>
+        /// PLAYERDIR=Builds/DevPerf: a measurement build goes to this folder instead of the variant's own, which stays as it
+        /// is with its stamps (2026-12-18: Builds/Dev was the build the team played, and a timing needed the same code
+        /// before and after a change side by side). Null: the variant's own folder.
+        /// </summary>
+        internal static string PlayerDir
+        {
+            get
+            {
+                var dir = System.Environment.GetEnvironmentVariable("PLAYERDIR");
+                return string.IsNullOrWhiteSpace(dir) ? null : dir.Trim().TrimEnd('/', '\\');
+            }
+        }
+
         internal static bool BuildPlayerWithSettings(BuildVariant variant, bool scriptsOnly)
         {
             SetAppIcon();
@@ -320,7 +338,7 @@ namespace Stealth.EditorTools
                 if (scriptsOnly) Debug.Log("[Content] no finished content for a scripts-only build: a full player build instead");
                 scriptsOnly = false;
             }
-            string exe = BuildVariants.Exe(variant);
+            string exe = PlayerDir is { } dir ? dir + "/USG.exe" : BuildVariants.Exe(variant);
             ContentIntoPlayer.Variant = variant;
             var watch = System.Diagnostics.Stopwatch.StartNew();
             UnityEditor.Build.Reporting.BuildReport report;

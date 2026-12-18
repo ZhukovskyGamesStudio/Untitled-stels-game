@@ -40,12 +40,21 @@ namespace Stealth.Level
         internal static void IdleConsoles(LevelLayout l)
         {
             for (int i = 0; i < l.Props.Count; i++)
-                if (l.Props[i].Kind == PropKind.Terminal && !l.Terminals.Exists(t => t.prop == i))
-                {
-                    var p = l.Props[i];
-                    p.Kind = PropKind.Desk;
-                    l.Props[i] = p;
-                }
+                if (l.Props[i].Kind == PropKind.Terminal && !l.Terminals.Exists(t => t.prop == i)) Idle(l, i);
+        }
+
+        /// <summary>
+        /// A console with nothing to do is a desk like the others — or, where a desk's drawers would have no room (a console
+        /// has none, so the furnisher kept no strip clear before it), a plain table of the same size.
+        /// </summary>
+        static void Idle(LevelLayout l, int prop)
+        {
+            var p = l.Props[prop];
+            p.Kind = PropKind.Desk;
+            l.Props[prop] = p;
+            if (!PropOpening.OpeningClashes(l).Exists(c => c.prop == prop || c.other == prop)) return;
+            p.Kind = PropKind.WorkTable;
+            l.Props[prop] = p;
         }
 
         /// <summary>What a map terminal's kiosk may stand in place of when no desk is left (<see cref="LevelLayout.KioskTerminals"/>).</summary>
@@ -173,12 +182,7 @@ namespace Stealth.Level
                 l.OverloadRooms[pick] = room;
             }
             consoles.AddRange(leftover);
-            foreach (int i in consoles)
-            {
-                var p = l.Props[i];
-                p.Kind = PropKind.Desk; // a console with nothing to do: a desk like the others
-                l.Props[i] = p;
-            }
+            foreach (int i in consoles) Idle(l, i);
         }
 
         /// <summary>The shop's paint booth: its one door widened for a car (it is driven in), remembered for its big sliding door.</summary>

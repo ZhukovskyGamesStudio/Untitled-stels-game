@@ -712,8 +712,9 @@ namespace Stealth.Tests
                     machines++;
                     var room = l.Plan.RoomAt(p.Position + Vector3.up * 0.3f);
                     var column = PropFootprints.RectAt(part, p.Position, p.RotationY);
+                    float half = VentPlan.LampHalfOf(l, room); // (the big lamp's, or a ceiling grid's small panel's)
                     foreach (var lamp in LevelGeometry.LightSpots(l, room))
-                        Assert.IsFalse(column.Overlaps(Rect.MinMaxRect(lamp.x - VentPlan.LampHalf, lamp.y - VentPlan.LampHalf, lamp.x + VentPlan.LampHalf, lamp.y + VentPlan.LampHalf)),
+                        Assert.IsFalse(column.Overlaps(Rect.MinMaxRect(lamp.x - half, lamp.y - half, lamp.x + half, lamp.y + half)),
                             $"seed {l.Seed}: the X-ray's column in room {room.Id} runs up into a lamp");
                 }
             Assert.Greater(machines, 2, "hardly an X-ray machine in eight hospitals");

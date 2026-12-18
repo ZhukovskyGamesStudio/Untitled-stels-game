@@ -1,3 +1,4 @@
+// (lighting includes as of 2026-12-17c: SurfaceLighting.hlsl, RoomGI.hlsl, SurfaceForward.hlsl, SurfaceInput.hlsl — a line to change when only an include did, so that builds see it)
 // What things are made of (AssetBuilder.Surfaces): a tileable PBR surface and its wear — fingerprints, scratches, stains,
 // edges rubbed through, dirt in the corners and at the floor — found from the shape on the screen, nothing baked per model.
 Shader "Stealth/Surface"
@@ -11,7 +12,7 @@ Shader "Stealth/Surface"
         _MetallicGlossMap("Mask (metal R, occlusion G, smoothness A)", 2D) = "white" {}
         _OcclusionMap("Occlusion (the mask again)", 2D) = "white" {}
         _OcclusionStrength("Occlusion", Range(0, 1)) = 1
-        _Smoothness("Smoothness", Range(0, 1)) = 1
+        _Smoothness("Smoothness", Range(0, 2)) = 1
         _Metallic("Metal at least (over the mask's)", Range(0, 1)) = 0
         _Cutoff("Cutoff (unused)", Range(0, 1)) = 0.5
         _WearMap("Wear (fingerprints R, scratches G, stains B, runs A)", 2D) = "black" {}
@@ -39,6 +40,9 @@ Shader "Stealth/Surface"
         _SheenVary("Uneven sheen: wiped here, dull there, duller where the model shelters it (the colour stays)", Range(0, 1)) = 0
         _Dust("Dust on what faces up: matt, a little paler", Range(0, 1)) = 0
         _SmudgeSheen("Fingerprints shine on a satin surface (0: they only dull a glossy one and lift a matt one)", Range(0, 1)) = 0
+        _GrazeSheen("Paint: how smooth it is seen along the surface (0: as smooth as head on)", Range(0, 1)) = 0
+        _Fuzz("Cloth: the pale sheen of its fibres at a grazing look and light (0: none)", Range(0, 1)) = 0
+        _SmoothLift("A finish smoother than its texture: how far every texel is brought towards a mirror (its unevenness shrinks with it)", Range(0, 1)) = 0
         _ShapeShade("The model's baked shadowing darkens its colour under any lamp (0: only the light from all round)", Range(0, 1)) = 0.55
         _DirtColor("Dirt", Color) = (0.36, 0.32, 0.27, 1)
         [ToggleOff] _EnvironmentReflections("Mirrors its room", Float) = 1
@@ -73,6 +77,7 @@ Shader "Stealth/Surface"
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SCREEN_SPACE_REFLECTION
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SHADOWS_PCSS                // a lamp's shadow widens with the distance from what casts it (the lamp's size: Light.shapeRadius)
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fragment _ _LIGHT_COOKIES
             #pragma multi_compile _ _LIGHT_LAYERS
@@ -81,6 +86,12 @@ Shader "Stealth/Surface"
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
             #pragma shader_feature_local_fragment _ENVIRONMENTREFLECTIONS_OFF
+            // What does not mirror its room does not mirror the screen (the DepthNormals pass below writes it no
+            // smoothness, and the reflections pass then leaves the frame's own colour in its texture: read here, a wall
+            // would mirror a blurred copy of itself).
+            #if defined(_ENVIRONMENTREFLECTIONS_OFF)
+            #define _SCREENSPACEREFLECTIONS_OFF 1
+            #endif
             #pragma shader_feature_fragment _ _SURFACE_VIEW              // the look-dev tool's views (LookDev VIEW=…): no material has it — never in a player
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
@@ -139,7 +150,14 @@ Shader "Stealth/Surface"
             #pragma multi_compile _ _WRITE_SMOOTHNESS
             #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
             #pragma multi_compile_instancing
+            #pragma shader_feature_local_fragment _ENVIRONMENTREFLECTIONS_OFF
             #include "SurfaceInput.hlsl"
+            // What does not mirror its room (RoomProbes.Mirrors: a painted wall, a ceiling, cloth) does not mirror the
+            // screen either: it writes no smoothness, and the screen reflections pass leaves it alone. A wall's low sheen
+            // (0.51–0.57) is over that pass's threshold, which dull steel needs where it is.
+            #if defined(_ENVIRONMENTREFLECTIONS_OFF)
+            #define _SCREENSPACEREFLECTIONS_OFF 1
+            #endif
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitDepthNormalsPass.hlsl"
             ENDHLSL
         }

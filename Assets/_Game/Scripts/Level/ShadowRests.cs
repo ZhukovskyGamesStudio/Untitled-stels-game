@@ -29,15 +29,27 @@ namespace Stealth.Level
             public Quaternion[] Rotation { get; init; }
             public Mesh[] Mesh { get; init; } // (a part re-dressed with another mesh moved too)
             public MeshFilter[] Filters { get; init; }
+            public Transform[] At { get; init; } // (each part's transform and object, kept: asked every frame of a lone part)
+            public GameObject[] Objects { get; init; }
             public bool Holding;
             internal bool Lone;           // one part of a piece of furniture nobody tells about: looked at every frame
             internal int Moves;           // (a lone part that keeps moving — a clock hand — stops being followed)
             internal bool Restless;       // never put in the cache again; still looked at when stirred (a mark taken off)
             internal bool Stirred;        // its owner says something of it changed: look at its parts
+            internal bool Resting;        // in s_Resting, not in the list walked every frame
             public float Still;         // when it last moved
         }
 
         static readonly List<Thing> s_Things = new();
+        /// <summary>
+        /// The lone parts their batch draws (<see cref="PropBatches.IsMerged"/>), none of them in the cache: nothing of such
+        /// a part is looked at until it is stirred, and what could change it — a merge undone, a mark put on or taken off —
+        /// stirs all. Out of the list walked every frame (2026-12-18: most of a hospital's furniture, 1.1 ms a frame).
+        /// </summary>
+        static readonly List<Thing> s_Resting = new();
+        // the last step's time and whether the cache was on: what a resting thing's Holding would be had it been walked
+        static float s_SteppedAt;
+        static bool s_SteppedOn;
         static readonly Dictionary<Component, Thing> s_Known = new();
         static GameObject s_Root;
         static int s_Seen = -1;
@@ -48,6 +60,9 @@ namespace Stealth.Level
 
         /// <summary>Parts casting from the cache now (the cache's log).</summary>
         public static int Holding { get; private set; }
+
+        /// <summary>The things looked at every frame (the others rest until stirred).</summary>
+        internal static int Followed => s_Things.Count;
 
         /// <summary>
         /// Once a frame, after everything has moved and before the cameras cull (<see cref="LightBudget"/>'s LateUpdate):
@@ -90,7 +105,8 @@ namespace Stealth.Level
             var parts = new List<MeshRenderer>();
             var found = alone && owner is MeshRenderer self ? new[] { self } : owner.GetComponentsInChildren<MeshRenderer>(true);
             foreach (var r in found)
-                if (r.shadowCastingMode is ShadowCastingMode.On or ShadowCastingMode.ShadowsOnly && r.gameObject.layer != ShadowCache.Layer
+                if (r.name != StillLamps.AnchorName // (a lamp's own speck must stay live: it keeps the lamp its shadow map)
+                    && r.shadowCastingMode is ShadowCastingMode.On or ShadowCastingMode.ShadowsOnly && r.gameObject.layer != ShadowCache.Layer
                     && r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null)
                     parts.Add(r);
             if (parts.Count == 0) return;
@@ -98,11 +114,14 @@ namespace Stealth.Level
             var t = new Thing
             {
                 Owner = owner, Parts = parts.ToArray(), Layers = new int[n], Shown = new bool[n], Held = new bool[n], Was = new Bounds[n],
-                Position = new Vector3[n], Rotation = new Quaternion[n], Mesh = new Mesh[n], Filters = new MeshFilter[n], Still = now, Stirred = true,
+                Position = new Vector3[n], Rotation = new Quaternion[n], Mesh = new Mesh[n], Filters = new MeshFilter[n],
+                At = new Transform[n], Objects = new GameObject[n], Still = now, Stirred = true,
             };
             for (int k = 0; k < n; k++)
             {
                 var p = t.Parts[k];
+                t.At[k] = p.transform;
+                t.Objects[k] = p.gameObject;
                 // (a part marked by a player right now has the default layer of its own: MarkedThings gives it back later)
                 t.Layers[k] = p.gameObject.layer == MarkedThings.XrayLayer ? 0 : p.gameObject.layer;
                 t.Shown[k] = Shows(p);
@@ -127,9 +146,15 @@ namespace Stealth.Level
             {
                 if (s_Known.ContainsKey(r) || r.GetComponentInParent<AutoDoor>(true) != null || r.GetComponentInParent<Items.Storage>(true) != null) continue;
                 if (r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null && mf.sharedMesh.lodCount > 1) { s_Known[r] = null; continue; }
-                Track(r, now, alone: true); // (the renderer alone: a child mesh is followed on its own)
-                if (s_Known.TryGetValue(r, out var t) && t != null) t.Lone = true;
+                TrackPart(r, now);
             }
+        }
+
+        /// <summary>Follow one part on its own (<see cref="TrackParts"/>; a child mesh of it is followed on its own too).</summary>
+        internal static void TrackPart(MeshRenderer part, float now)
+        {
+            Track(part, now, alone: true);
+            if (s_Known.TryGetValue(part, out var t) && t != null) t.Lone = true;
         }
 
         /// <summary>
@@ -138,18 +163,36 @@ namespace Stealth.Level
         /// </summary>
         public static void Stir(Component owner)
         {
-            if (owner != null && s_Known.TryGetValue(owner, out var t) && t != null) t.Stirred = true;
+            if (owner == null || !s_Known.TryGetValue(owner, out var t) || t == null) return;
+            t.Stirred = true;
+            if (t.Resting && s_Resting.Remove(t)) Rouse(t);
+        }
+
+        /// <summary>
+        /// A resting thing is walked again, in the state the walk would have left it in: with nothing in the cache it still
+        /// counts as holding once it has stood a while with the cache on (a part that moved in that state casts itself for
+        /// good — <see cref="Step"/>).
+        /// </summary>
+        static void Rouse(Thing t)
+        {
+            t.Resting = false;
+            t.Holding = s_SteppedOn && !t.Restless && s_SteppedAt - t.Still >= SettleSeconds;
+            s_Things.Add(t);
         }
 
         /// <summary>Every thing is looked at once (a merge done or undone, a mark put on or taken off).</summary>
         public static void StirAll()
         {
+            foreach (var t in s_Resting) Rouse(t);
+            s_Resting.Clear();
             foreach (var t in s_Things) t.Stirred = true;
         }
 
         /// <summary>Each thing: moved (or a part shown or hidden) — out of the cache; still long enough — into it.</summary>
         public static void Step(float now, bool on)
         {
+            s_SteppedAt = now;
+            s_SteppedOn = on;
             for (int i = s_Things.Count - 1; i >= 0; i--)
             {
                 var t = s_Things[i];
@@ -160,7 +203,8 @@ namespace Stealth.Level
                     s_Things.RemoveAt(i);
                     continue;
                 }
-                if (t.Stirred || (t.Lone && !PropBatches.IsMerged((Renderer)t.Owner))) // (merged: casts through its batch; a merge undone stirs all)
+                bool merged = t.Lone && PropBatches.IsMerged((Renderer)t.Owner);
+                if (t.Stirred || (t.Lone && !merged)) // (merged: casts through its batch; a merge undone stirs all)
                 {
                     t.Stirred = false;
                     if (Moved(t, out bool shifted))
@@ -178,6 +222,15 @@ namespace Stealth.Level
                 }
                 if (!on) Wake(t);
                 else if (!t.Holding && !t.Restless && now - t.Still >= SettleSeconds) Hold(t);
+                // (its batch draws it and the cache has nothing of it: it rests until stirred — s_Resting; the last thing of
+                // the list, already looked at this frame, takes its place)
+                if (merged && !t.Stirred && !t.Held[0])
+                {
+                    t.Resting = true;
+                    s_Resting.Add(t);
+                    s_Things[i] = s_Things[^1];
+                    s_Things.RemoveAt(s_Things.Count - 1);
+                }
             }
         }
 
@@ -186,6 +239,9 @@ namespace Stealth.Level
         {
             foreach (var t in s_Things) Wake(t);
             s_Things.Clear();
+            s_Resting.Clear(); // (nothing of a resting thing is in the cache)
+            s_SteppedAt = 0f;
+            s_SteppedOn = false;
             s_Known.Clear();
             s_Root = null;
             s_Seen = -1;
@@ -214,11 +270,12 @@ namespace Stealth.Level
                     continue;
                 }
                 // (a mark taken off a part after it woke puts back the layer it had when marked: the cache's)
-                if (!t.Held[k] && p.gameObject.layer == ShadowCache.Layer) p.gameObject.layer = t.Layers[k];
-                bool shown = Shows(p);
+                var go = t.Objects[k];
+                if (!t.Held[k] && go.layer == ShadowCache.Layer) go.layer = t.Layers[k];
+                bool shown = p.enabled && go.activeInHierarchy && !PropBatches.IsMerged(p); // (Shows, with the object kept)
                 var f = t.Filters[k];
                 var mesh = f != null ? f.sharedMesh : null;
-                p.transform.GetPositionAndRotation(out var pos, out var rot);
+                t.At[k].GetPositionAndRotation(out var pos, out var rot);
                 // (exact: a door poses its leaf every frame, with the same numbers while it stands)
                 if (shown == t.Shown[k] && Same(pos, t.Position[k]) && Same(rot, t.Rotation[k]) && mesh == t.Mesh[k]) continue;
                 if (!Same(pos, t.Position[k]) || !Same(rot, t.Rotation[k]) || mesh != t.Mesh[k]) shifted = true;
@@ -276,6 +333,9 @@ namespace Stealth.Level
         static void ResetStatics()
         {
             s_Things.Clear();
+            s_Resting.Clear();
+            s_SteppedAt = default;
+            s_SteppedOn = default;
             s_Known.Clear();
             s_Root = default;
             s_Seen = -1;

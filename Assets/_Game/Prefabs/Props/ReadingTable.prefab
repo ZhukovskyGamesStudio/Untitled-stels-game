@@ -168,8 +168,8 @@ Light:
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
-    m_Bias: 0.03
-    m_NormalBias: 0.2
+    m_Bias: 0.105
+    m_NormalBias: 0.7
     m_NearPlane: 0.1
     m_CullingMatrixOverride:
       e00: 1
@@ -207,7 +207,7 @@ Light:
   m_UseBoundingSphereOverride: 0
   m_UseViewFrustumForShadowCasterCull: 1
   m_ForceVisible: 0
-  m_ShapeRadius: 0.025
+  m_ShapeRadius: 0.1
   m_ShadowAngle: 0
   m_LightUnit: 1
   m_LuxAtDistance: 1
@@ -445,7 +445,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a195ea2c8bdf6d644891ee0b522d6fe7, type: 2}
+  - {fileID: 2100000, guid: 73b51e65363227347a89f20deac39289, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -684,6 +684,7 @@ MonoBehaviour:
   Bulbs:
   - {fileID: 1417561646568200651}
   Lift: 0.6
+  Picture: {fileID: 0}
 --- !u!1 &6147528476123970931
 GameObject:
   m_ObjectHideFlags: 0

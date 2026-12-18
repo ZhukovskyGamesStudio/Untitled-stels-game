@@ -193,6 +193,77 @@ namespace Stealth.Tests
             }
         }
 
+        /// <summary>
+        /// A whole slab hides the storeys over and under the eye; a hole knocked in it shows the rooms at its ends — as the eye
+        /// stands by it, and from across the room (2026-12-17: every slab counted as open).
+        /// </summary>
+        [Test]
+        public void AStoreyShowsThroughAHoleInItsSlabOnly()
+        {
+            int whole = 0;
+            foreach (var l in Houses())
+            {
+                string name = $"{l.Seed}/{l.LevelIndex}";
+                var plan = l.Plan;
+                var seen = new bool[plan.Rooms.Count];
+                foreach (var r in plan.Rooms.Where(r => r.Floor + 1 < l.Floors && r.Levels <= 1 && r.Area >= 6f))
+                {
+                    var at = new Vector2(r.Center.x, r.Center.z);
+                    var c = HousePlan.CellOf(at);
+                    if (plan.IdAt(r.Floor, c.x, c.y) != r.Id || plan.KindAt(r.Floor + 1, c.x, c.y) != CellKind.Room) continue;
+                    int above = plan.IdAt(r.Floor + 1, c.x, c.y);
+                    var sight = new RoomSight(l);
+                    sight.See(EyeIn(r), seen);
+                    if (seen[above]) continue; // (a stair, a lift or an atrium shows it: not this test's)
+                    whole++;
+                    sight.Cut(r.Floor + 1, new Rect(at.x - 0.5f, at.y - 0.5f, 1f, 1f));
+                    sight.See(EyeIn(r), seen);
+                    Assert.IsTrue(seen[above], $"{name}: from under a hole in room {r.Id}'s ceiling, room {above} over it");
+                    sight.See(new Vector3(at.x, LevelLayout.FloorY(r.Floor + 1) + 1.6f, at.y), seen);
+                    Assert.IsTrue(seen[r.Id], $"{name}: from over a hole in room {above}'s floor, room {r.Id} under it");
+                }
+            }
+            Assert.Greater(whole, 20, "rooms with a whole slab over them do not see the storey above");
+        }
+
+        /// <summary>
+        /// A grate opens into the duct: crawling over it (the eye then stands within the slab, on the storey above by its
+        /// height) the room under it shows, and from that room the duct's deck over the grate is drawn (2026-12-17, a review).
+        /// </summary>
+        [Test]
+        public void AGrateShowsTheRoomUnderItAndTheDuctOverIt()
+        {
+            int grates = 0;
+            foreach (var l in Houses())
+            {
+                string name = $"{l.Seed}/{l.LevelIndex}";
+                var sight = new RoomSight(l);
+                var seen = new bool[l.Plan.Rooms.Count];
+                var rooms = new List<int>();
+                var yard = new List<int>();
+                for (int f = 0; f < l.Vents.Count && f + 1 < l.Floors; f++)
+                    foreach (var g in l.Vents[f].Grates)
+                    {
+                        if (g.Room < 0) continue;
+                        grates++;
+                        float duct = LevelLayout.FloorY(f + 1) - LevelMetrics.SlabThickness;
+                        foreach (float height in new[] { 0.5f, 0.95f, 1.3f }) // (lying, crouched, the highest there is room for)
+                        {
+                            if (!sight.See(new Vector3(g.Position.x, duct + height, g.Position.z), seen)) continue; // (no storey over it: the street's look)
+                            Assert.IsTrue(seen[g.Room], $"{name}: room {g.Room} under the grate at {g.Position}, the eye {height} m up in the duct");
+                        }
+                        var deck = new Bounds(new Vector3(g.Position.x, LevelLayout.FloorY(f + 1) - LevelMetrics.DeckThickness / 2f, g.Position.z), new Vector3(2f, LevelMetrics.DeckThickness, 2f));
+                        Assert.IsTrue(sight.Under(deck, rooms, yard), name);
+                        CollectionAssert.Contains(rooms, g.Room, $"{name}: the deck over room {g.Room}'s grate");
+                        if (l.Plan.Rooms[g.Room].Levels > 1) continue;
+                        var wall = new Bounds(new Vector3(g.Position.x, LevelLayout.FloorY(f + 1) + LevelMetrics.WallHeight / 2f, g.Position.z), new Vector3(2f, LevelMetrics.WallHeight, 2f));
+                        sight.Under(wall, rooms, yard);
+                        CollectionAssert.DoesNotContain(rooms, g.Room, $"{name}: a wall of the storey over room {g.Room}'s grate");
+                    }
+            }
+            Assert.Greater(grates, 20, "grates between storeys");
+        }
+
         [Test]
         public void FromTheStreetEverythingShows()
         {

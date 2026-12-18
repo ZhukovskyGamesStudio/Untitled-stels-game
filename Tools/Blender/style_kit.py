@@ -188,6 +188,41 @@ def baseboard():
     export("kit_baseboard")
 
 
+def extrude(profile):
+    """A profile (depth out of the wall, height) drawn once round, run 1 m along the wall."""
+    bm = bmesh.new()
+    a = [bm.verts.new((-0.5, -d, z)) for d, z in profile]
+    b = [bm.verts.new((0.5, -d, z)) for d, z in profile]
+    n = len(profile)
+    for i in range(n):
+        bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bm.faces.new(a)
+    bm.faces.new(list(reversed(b)))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def ceiling_edge():
+    """The wall angle of a suspended ceiling: the painted steel strip the tiles' edge rests on, 22 mm of it in sight
+    under the ceiling all round the room. The origin is its top edge (it hangs down): a room's tiles hang 14 mm under
+    the slab (CeilingGrid.TileDrop) and the strip's underside 8 mm under them - at 12 mm it was above the tiles."""
+    # a shadow-line trim: the flange stands 10 mm off the wall, and the gap between them is a dark reveal (Accent) -
+    # white on a pale ceiling with nothing dark beside it was a line nobody saw
+    # (wall finishes stand 6 mm off the wall - FinishLift: 16 mm leaves 10 mm of reveal in sight; the reveal is shorter
+    # and laps under the flange, or meshfix pushes its touching faces out past the flange's ends)
+    merge("Body", [box(-0.5, 0.5, 0.016, 0.040, -0.022, 0)])
+    merge("Accent", [box(-0.498, 0.498, 0, 0.018, -0.017, -0.001)])
+    export("kit_ceiling_edge")
+
+
+def cove():
+    """A coved skirting of sheet vinyl, 100 mm: the floor's sheet turned up the wall over a cove former and capped -
+    what a hospital has instead of a wooden skirting (nothing for dirt to sit in)."""
+    arc = [(0.035 + 0.030 * math.cos(t), 0.035 + 0.030 * math.sin(t)) for t in (math.radians(180 + 90 * k / 6) for k in range(7))]
+    merge("Body", [extrude([(0, 0.1), (0.007, 0.1), (0.007, 0.094), (0.005, 0.094)] + arc + [(0.035, 0), (0, 0)])])
+    export("kit_cove")
+
+
 def crown():
     """Stepped cornice under the ceiling: the origin is the top edge (it hangs down)."""
     merge("Body", [box(-0.5, 0.5, 0, 0.03, -0.2, 0), box(-0.5, 0.5, 0.03, 0.08, -0.12, 0), box(-0.5, 0.5, 0.08, 0.14, -0.05, 0),
@@ -337,7 +372,7 @@ if __name__ == "__main__":
     for family in FAMILIES:
         out_dir = base_dir if family is None else os.path.join(base_dir, family.capitalize())
         clear()
-        for fn in (baseboard, crown, rail, wainscot, pipes, strip, pilaster, casing, arch, beam, ibeam, coffer, tray):
+        for fn in (baseboard, ceiling_edge, cove, crown, rail, wainscot, pipes, strip, pilaster, casing, arch, beam, ibeam, coffer, tray):
             if not ONLY or fn.__name__ in ONLY:
                 fn()
     print("DONE")

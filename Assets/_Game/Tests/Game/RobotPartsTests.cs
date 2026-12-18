@@ -218,6 +218,13 @@ namespace Stealth.Tests
             foreach (var h in m.Heads) Assert.IsNotNull(h);
             foreach (var n in m.Necks) Assert.GreaterOrEqual(n.Segments.Length, 2, "a neck of ring segments");
 
+            // its parts are one skinned mesh (but for the eyes): a draw per part was 136 in every pass
+            var skin = body.GetComponentInChildren<SkinnedMeshRenderer>(true);
+            Assert.IsNotNull(skin, "the hub, the necks and the heads in one mesh");
+            foreach (var h in m.Heads) CollectionAssert.Contains(skin.bones, h, "each head moves its part of it");
+            foreach (var n in m.Necks) foreach (var s in n.Segments) CollectionAssert.Contains(skin.bones, s, "and each neck segment its own");
+            Assert.LessOrEqual(body.GetComponentsInChildren<Renderer>(true).Sum(r => r.sharedMaterials.Length), 12, "draws of one sensor in a pass");
+
             Assert.AreSame(body, go.GetComponent<DeviceParts>().Assemble(), "putting it together twice changes nothing");
             Assert.AreEqual(1, go.GetComponentsInChildren<DeviceBody>(true).Length);
         }

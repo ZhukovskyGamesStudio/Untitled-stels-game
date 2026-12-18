@@ -58,6 +58,7 @@ namespace Stealth.Level
             public readonly int Floors, NX, NZ;
             readonly int[] m_Room;
             readonly uint[] m_Flags;
+            readonly byte[] m_Windows; // bit 0: a window between rooms on the cell's +x side, bit 1: on its +z side
             Vector3[] m_A, m_B;
 
             public int Count => m_Room.Length;
@@ -66,6 +67,22 @@ namespace Stealth.Level
             /// <summary>The room a cell's light belongs to (−1: outside, a sealed shaft).</summary>
             public int RoomAt(int f, int x, int z) => f < 0 || f >= Floors || x < 0 || z < 0 || x >= NX || z >= NZ ? -1 : m_Room[Index(f, x, z)];
 
+            /// <summary>Nothing shut stands between a cell and its neighbour one step along x or z (an open passage, a breach, a railing).</summary>
+            /// <summary>A window between rooms (no glass) stands in the wall on this side of the cell: light passes over its sill, nothing walks through.</summary>
+            public bool Window(int f, int x, int z, int dx, int dz)
+            {
+                if (RoomAt(f, x, z) < 0 || RoomAt(f, x + dx, z + dz) < 0) return false;
+                int lx = dx < 0 ? x - 1 : x, lz = dz < 0 ? z - 1 : z;
+                return (m_Windows[Index(f, lx, lz)] & (dx != 0 ? 1 : 2)) != 0;
+            }
+
+            public bool Opens(int f, int x, int z, int dx, int dz)
+            {
+                if (RoomAt(f, x, z) < 0 || RoomAt(f, x + dx, z + dz) < 0) return false;
+                int lx = dx < 0 ? x - 1 : x, lz = dz < 0 ? z - 1 : z;
+                return (m_Flags[Index(f, lx, lz)] & (dx != 0 ? BlockX : BlockZ)) == 0;
+            }
+
             public Grid(HousePlan plan, IEnumerable<(int floor, Rect hole)> holes = null)
             {
                 Floors = plan.Floors;
@@ -73,6 +90,7 @@ namespace Stealth.Level
                 NZ = plan.NZ;
                 m_Room = new int[Floors * NX * NZ];
                 m_Flags = new uint[m_Room.Length];
+                m_Windows = new byte[m_Room.Length];
                 for (int f = 0; f < Floors; f++)
                     for (int z = 0; z < NZ; z++)
                         for (int x = 0; x < NX; x++)
@@ -101,14 +119,16 @@ namespace Stealth.Level
                     if (w.Railing && !w.Shaped) Unblock(w, w.Length / 2f, w.Length / 2f);
                 foreach (var o in plan.Openings)
                 {
-                    if (o.Kind is not (EdgeType.Open or EdgeType.Breach) || o.Wall < 0 || o.Wall >= plan.Walls.Count) continue;
+                    if (o.Wall < 0 || o.Wall >= plan.Walls.Count) continue;
                     var w = plan.Walls[o.Wall];
-                    if (!w.Shaped) Unblock(w, o.At, Mathf.Min(LevelMetrics.ClearWidth(o.Width), w.Length) / 2f);
+                    if (w.Shaped) continue;
+                    if (o.Kind == EdgeType.InnerWindow) Unblock(w, o.At, Mathf.Min(LevelMetrics.InnerWindowWidth, w.Length) / 2f, true);
+                    else if (o.Kind is EdgeType.Open or EdgeType.Breach) Unblock(w, o.At, Mathf.Min(LevelMetrics.ClearWidth(o.Width), w.Length) / 2f);
                 }
             }
 
             /// <summary>Opens the cells' sides that lie on a grid wall within <paramref name="half"/> of a point of it.</summary>
-            void Unblock(PlanWall w, float at, float half)
+            void Unblock(PlanWall w, float at, float half, bool window = false)
             {
                 var mid = w.At(at);
                 bool alongZ = Mathf.Abs(w.A.x - w.B.x) < 0.01f;
@@ -120,7 +140,8 @@ namespace Stealth.Level
                     if (c < centre - half || c > centre + half) continue;
                     int x = alongZ ? line - 1 : k, z = alongZ ? k : line - 1;
                     if (RoomAt(w.Floor, x, z) < 0 || RoomAt(w.Floor, alongZ ? x + 1 : x, alongZ ? z : z + 1) < 0) continue;
-                    m_Flags[Index(w.Floor, x, z)] &= ~(alongZ ? BlockX : BlockZ);
+                    if (window) m_Windows[Index(w.Floor, x, z)] |= (byte)(alongZ ? 1 : 2);
+                    else m_Flags[Index(w.Floor, x, z)] &= ~(alongZ ? BlockX : BlockZ);
                 }
             }
 

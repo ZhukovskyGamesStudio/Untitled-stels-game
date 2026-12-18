@@ -38,10 +38,10 @@ namespace Stealth.EditorTools
             (PropKind.HospitalBed, "hospital_bed", "Ceiling", "Fabric", "Metal", "Metal"),
             (PropKind.MedicineCabinet, "medicine_cabinet", "Ceiling", "Metal", "PropAccent", "StairGlass"),
             (PropKind.PrivacyScreen, "privacy_screen", "Metal", "Fabric", "Fabric", "Metal"),
-            (PropKind.SleepPod, "sleep_pod", "Ceiling", "Fabric", "Fabric", "LampBulb"),
+            (PropKind.SleepPod, "sleep_pod", "Ceiling", "Fabric", "Fabric", "LampLit"),
             (PropKind.Hammock, "hammock", "Metal", "Fabric", "Fabric", "Metal"),
             (PropKind.TallBookcase, "tall_bookcase", "Wood", "Folders", "PropAccent", "Folders"),
-            (PropKind.ReadingTable, "reading_table", "Wood", "Metal", "Printed", "LampBulb"),
+            (PropKind.ReadingTable, "reading_table", "Wood", "Metal", "Printed", "LampLit"),
             (PropKind.Globe, "globe", "Wood", "Metal", "GlobeMap", "Metal"),
             (PropKind.Copier, "copier", "Ceiling", "Rack", "Rack", "PropScreen"),
             (PropKind.PaperStack, "paper_stack", "Cardboard", "Ceiling", "Wood", "Ceiling"),
@@ -94,7 +94,7 @@ namespace Stealth.EditorTools
             (PropKind.SanitaryBin, "sanitary_bin", "Metal", "PropAccent", "PropAccent", "PropScreen"),
             (PropKind.SectionalSofa, "sectional_sofa", "Fabric", "PropAccent", "BeanBag", "PropScreen"),
             (PropKind.EggChair, "egg_chair", "PropBody", "Metal", "Fabric", "PropScreen"),
-            (PropKind.SideTable, "side_table", "Wood", "Metal", "Printed", "LampBulb"),
+            (PropKind.SideTable, "side_table", "Wood", "Metal", "Printed", "LampShade"),
             (PropKind.MagazineRack, "magazine_rack", "Wood", "Metal", "Printed", "PropScreen"),
             (PropKind.AreaRug, "area_rug", "Felt", "Fabric", "Fabric", "PropScreen"),
             (PropKind.CorridorBench, "corridor_bench", "Fabric", "Metal", "Wood", "PropScreen"),
@@ -146,7 +146,7 @@ namespace Stealth.EditorTools
             (PropKind.Daybed, "daybed", "Wood", "Fabric", "BeanBag", "PropScreen"),
             (PropKind.CurtainDivider, "curtain_divider", "Metal", "Fabric", "Rubber", "PropScreen"),
             (PropKind.FloorCushions, "floor_cushions", "Fabric", "BeanBag", "Felt", "PropScreen"),
-            (PropKind.NightTable, "night_table", "Wood", "Metal", "Metal", "LampBulb"),
+            (PropKind.NightTable, "night_table", "Wood", "Metal", "Metal", "LampShade"),
             (PropKind.CardCatalog, "card_catalog", "Wood", "Metal", "Metal", "PropScreen"),
             (PropKind.StudyCarrel, "study_carrel", "Fabric", "PropAccent", "Wood", "LampBulb"),
             (PropKind.Lectern, "lectern", "Wood", "Folders", "Ceiling", "PropScreen"),
@@ -230,7 +230,7 @@ namespace Stealth.EditorTools
             (PropKind.AutopsyTableCovered, "autopsy_table_covered", "Metal", "PropAccent", "Metal", "PropScreen"),
             (PropKind.BodyTrolleySheet, "body_trolley_sheet", "Metal", "Rubber", "Metal", "PropScreen"),
             (PropKind.BodyTrolleyEmpty, "body_trolley_empty", "Metal", "Rubber", "Metal", "PropScreen"),
-            (PropKind.XrayViewer, "xray_viewer", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.XrayViewer, "xray_viewer", "Metal", "PropAccent", "Metal", "ViewerLit"), // (its front glows with its light: not a screen)
             // the clinical lab (Tools/Blender/hospital_lab.py)
             (PropKind.BloodAnalyser, "blood_analyser", "Ceiling", "PropAccent", "Metal", "PropScreen"),
             (PropKind.ReagentShelf, "reagent_shelf", "Metal", "PropAccent", "Metal", "PropScreen"),
@@ -385,6 +385,7 @@ namespace Stealth.EditorTools
                     if (kind == PropKind.ShoeRack) FillerBuilder.ShoeRackSpots(go);             // the real boots on top (nothing grey on the tiers)
                     // (no garments on the hall's hooks: they looked like things to take)
                     if (FurnitureLamps.TryGetValue(kind, out var lamp)) FurnitureLamp(go, lamp);
+                    if (WorkLights.TryGetValue(kind, out var work)) WorkLightOn(go, work);
                     return go;
                 });
                 var id = LoadableObjectIdEditorUtility.CreateLoadableObjectId(prefab);
@@ -453,21 +454,31 @@ namespace Stealth.EditorTools
             public readonly Color Colour;
             public readonly float Intensity, Range, Angle, Lift;
             public readonly bool Shadows;
-            public LampLook(Color colour, float intensity, float range, float angle, float lift, bool shadows)
-            { Colour = colour; Intensity = intensity; Range = range; Angle = angle; Lift = lift; Shadows = shadows; }
+            /// <summary>The picture's light sits in the shade itself (the one over it is the game's only).</summary>
+            public readonly bool Inside;
+            public LampLook(Color colour, float intensity, float range, float angle, float lift, bool shadows, bool inside = false)
+            { Colour = colour; Intensity = intensity; Range = range; Angle = angle; Lift = lift; Shadows = shadows; Inside = inside; }
         }
 
         /// <summary>
         /// Furniture with a lamp of its own, and the light it gives. A table lamp's light is shadowed (it stands by a wall:
-        /// without shadows its pool lay on the neighbour's floor too); a light strip's is a short shadowless spot.
+        /// without shadows its pool lay on the neighbour's floor too). The eye sees another light, in the shade itself, a
+        /// wide cone down (<see cref="GlowLamp.Picture"/>; play of 2026-12-11: hung half a metre over the shade, "the light
+        /// source is much above the lamp" — the shade's top and the wall over it were lit from the air), and the one
+        /// over the shade stays for the robots, undrawn. The reading table has two lamps: one light over both, as
+        /// before. A light strip's is a short shadowless spot.
         /// </summary>
         static readonly Dictionary<PropKind, LampLook> FurnitureLamps = new()
         {
-            [PropKind.NightTable] = new LampLook(new Color(1f, 0.82f, 0.55f), 0.9f, 2.6f, 120f, 0.55f, true),
-            [PropKind.SideTable] = new LampLook(new Color(1f, 0.82f, 0.55f), 0.9f, 2.6f, 120f, 0.55f, true),
+            [PropKind.NightTable] = new LampLook(new Color(1f, 0.82f, 0.55f), 0.9f, 2.6f, 120f, 0.55f, true, true),
+            [PropKind.SideTable] = new LampLook(new Color(1f, 0.82f, 0.55f), 0.9f, 2.6f, 120f, 0.55f, true, true),
             [PropKind.ReadingTable] = new LampLook(new Color(1f, 0.86f, 0.6f), 1f, 2.8f, 130f, 0.6f, true),
             [PropKind.SleepPod] = new LampLook(new Color(0.85f, 0.92f, 1f), 0.5f, 1.6f, 130f, 0.3f, false),
         };
+
+        // (the eye's light in the shade: 0.5 until 2026-12-15 put ~8700 lx on the table top under it, 5–10× a bedside lamp's
+        // 470–800 lm; at 0.15 the top under it gets ~2600 lx and the wall a metre off ~70 lx, as a real one)
+        const float PictureShare = 0.15f, PictureAngle = 150f;
 
         /// <summary>Hangs a small light over the glowing parts (Eye*) of a piece of furniture: a pool under its lamp, seen by robots.</summary>
         static void FurnitureLamp(GameObject go, LampLook look)
@@ -480,12 +491,147 @@ namespace Stealth.EditorTools
                 look.Shadows ? LightShadows.Soft : LightShadows.None, UnityEngine.Rendering.Universal.UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow); // small: low maps (LightBudget.Cost)
             lamp.spotAngle = look.Angle;
             lamp.innerSpotAngle = look.Angle * 0.3f;
+            if (look.Shadows) lamp.shapeRadius = LevelLightBuilder.TableShade;
             if (look.Shadows)
                 foreach (var b in bulbs) b.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // (the shade does not shadow the light that stands for its bulb)
             var glow = go.AddComponent<GlowLamp>();
             glow.Lamp = lamp;
             glow.Bulbs = bulbs;
             glow.Lift = look.Lift;
+            if (!look.Inside) return;
+            // the light the eye sees: in the shade, half the game's (the table is a hand's width under it), no LightSource
+            var picture = AssetBuilder.Child(go.transform, "Glow", box.center).AddComponent<Light>();
+            picture.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            picture.type = LightType.Spot;
+            picture.color = look.Colour;
+            picture.intensity = look.Intensity * PictureShare;
+            picture.range = look.Range;
+            picture.spotAngle = PictureAngle;
+            picture.innerSpotAngle = PictureAngle * 0.3f;
+            picture.shapeRadius = LevelLightBuilder.TableShade;
+            LevelLightBuilder.ShadowedLight(picture, UnityEngine.Rendering.Universal.UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow);
+            glow.Picture = picture;
+            // what glows here is the shade itself, its bulb in its middle: brightest round it, dimmer to the rims (ShadeGlow)
+            var shade = go.AddComponent<ShadeGlow>();
+            shade.Shades = bulbs;
+            shade.Bulbs = bulbs;
+            shade.UpShare = LevelLightBuilder.TableLampUp; // (the lamps with a shade: open at the top)
+        }
+
+        /// <summary>
+        /// The working light of a piece of equipment (EquipmentLight): a short spot without shadows, either under a shelf
+        /// (<see cref="Shelf"/>: the shelf's height in the model, metres — the light hangs under its open edge) or behind
+        /// a glass front (<see cref="Glass"/>: how the glass part's name begins — the light hangs inside, by the glass's top).
+        /// </summary>
+        internal readonly struct WorkLight
+        {
+            /// <summary>The model's part the light belongs to (a name's start): the glass, or the part the shelf is in.</summary>
+            public readonly string Part;
+            /// <summary>Over 0: the light hangs under the shelf at this height; 0: behind the glass.</summary>
+            public readonly float Shelf;
+            /// <summary>How many lights along the shelf.</summary>
+            public readonly int Count;
+            /// <summary>The light sits in the glowing part itself (a lamp's head, a light box) and leans away from the piece.</summary>
+            public readonly bool Lamp;
+            public readonly Color Colour;
+            /// <summary>Tilt: degrees off straight down, towards the open side (a shelf) or towards the glass (negative: away from it).
+            /// Lift: over the glass's top. Depth: behind the glass.</summary>
+            public readonly float Intensity, Range, Angle, Tilt, Lift, Depth;
+            WorkLight(string part, float shelf, int count, Color colour, float intensity, float range, float angle, float tilt, float lift, float depth, bool lamp = false)
+            { Lamp = lamp; Part = part; Shelf = shelf; Count = count; Colour = colour; Intensity = intensity; Range = range; Angle = angle; Tilt = tilt; Lift = lift; Depth = depth; }
+            public static WorkLight UnderShelf(string part, float shelf, int count, Color colour, float intensity, float range, float angle, float tilt) =>
+                new(part, shelf, count, colour, intensity, range, angle, tilt, 0f, 0f);
+            public static WorkLight InLamp(string part, Color colour, float intensity, float range, float angle, float tilt) =>
+                new(part, 0f, 1, colour, intensity, range, angle, tilt, 0f, 0f, true);
+            public static WorkLight BehindGlass(string glass, Color colour, float intensity, float range, float angle, float tilt, float lift, float depth) =>
+                new(glass, 0f, 1, colour, intensity, range, angle, tilt, lift, depth);
+        }
+
+        /// <summary>
+        /// Equipment with working lights of its own — only where the lamp is plain to see or plainly hidden (play of
+        /// 2026-12-11: the bench's strip, the fridge's and the medicine cabinet's lamps lit their shelves from no
+        /// source one could see, through glass; they are gone until their models have a lamp). The
+        /// fume hood: the lamp under its housing, on the worktop inside. The glass lamps lean to the glass, away from the
+        /// wall the piece stands against, and end before the floor: unshadowed, they must not reach the room behind.
+        /// </summary>
+        // (the intensities: a third of the first set's — play of 2026-12-10: "light in furniture is too obvious", a burnt
+        // pool on the cabinet's top shelf with no source to be seen)
+        static readonly Dictionary<PropKind, WorkLight> WorkLights = new()
+        {
+            [PropKind.FumeHood] = WorkLight.BehindGlass("EyeSash", new Color(0.9f, 0.95f, 1f), 0.18f, 1.3f, 100f, 10f, 0.15f, 0.3f),
+            // the film viewer's light box on whoever reads it, the show case's lamp on what it shows
+            [PropKind.XrayViewer] = WorkLight.InLamp("Eye", new Color(0.85f, 0.93f, 1f), 0.135f, 1.8f, 80f, 45f),
+            [PropKind.DisplayCase] = WorkLight.BehindGlass("Eye", new Color(1f, 0.93f, 0.8f), 0.15f, 1.1f, 90f, 0f, -0.03f, 0f),
+        };
+
+        /// <summary>Hangs a piece of equipment's working light where its model has the shelf or the glass (found in the mesh: the model may be turned or mirrored on import).</summary>
+        internal static void WorkLightOn(GameObject go, WorkLight look)
+        {
+            // every vertex in the prefab's own space: all of it, and the part the light belongs to
+            bool anyAll = false, anyPart = false;
+            Bounds all = default, part = default;
+            foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null) continue;
+                bool named = mf.name.StartsWith(look.Part);
+                foreach (var v in mf.sharedMesh.vertices)
+                {
+                    var p = go.transform.InverseTransformPoint(mf.transform.TransformPoint(v));
+                    if (anyAll) all.Encapsulate(p); else { all = new Bounds(p, Vector3.zero); anyAll = true; }
+                    if (!named || (look.Shelf > 0f && Mathf.Abs(p.y - look.Shelf) > 0.03f)) continue;
+                    if (anyPart) part.Encapsulate(p); else { part = new Bounds(p, Vector3.zero); anyPart = true; }
+                }
+            }
+            if (!anyPart) { Debug.LogWarning($"[Builder] {go.name}: no {look.Part}{(look.Shelf > 0f ? $" at {look.Shelf} m" : "")} in its model — no working light"); return; }
+            // the thin way: across the shelf, through the glass
+            bool alongX = part.size.x >= part.size.z;
+            Vector3 thin = alongX ? Vector3.forward : Vector3.right;
+            float mid = Vector3.Dot(part.center, thin), half = Vector3.Dot(part.extents, thin), centre = Vector3.Dot(all.center, thin);
+            Vector3 at, dir;
+            float tilt = look.Tilt * Mathf.Deg2Rad;
+            if (look.Lamp)
+            {
+                // in the glowing part, under its top, leaning the way the part stands off the piece's middle
+                var off = part.center - all.center;
+                off.y = 0f;
+                var outward = off.magnitude < 0.02f ? Vector3.zero : Mathf.Abs(off.x) >= Mathf.Abs(off.z) ? new Vector3(Mathf.Sign(off.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(off.z));
+                at = part.center;
+                at.y = part.max.y - 0.01f;
+                dir = Vector3.down * Mathf.Cos(tilt) + outward * Mathf.Sin(tilt);
+            }
+            else if (look.Shelf > 0f)
+            {
+                // under the shelf's open edge (the one nearer the piece's middle), turned a little out over the worktop
+                float outward = centre >= mid ? 1f : -1f;
+                at = part.center + thin * (outward * (half - 0.04f));
+                at.y = part.min.y - 0.02f;
+                dir = Vector3.down * Mathf.Cos(tilt) + thin * (outward * Mathf.Sin(tilt));
+            }
+            else
+            {
+                float inward = centre >= mid ? 1f : -1f;
+                at = part.center + thin * (inward * look.Depth);
+                at.y = part.max.y + look.Lift;
+                dir = Vector3.down * Mathf.Cos(tilt) - thin * (inward * Mathf.Sin(tilt));
+            }
+            var lights = new Light[look.Count];
+            Vector3 along = alongX ? Vector3.right : Vector3.forward;
+            float length = Vector3.Dot(part.size, along);
+            for (int i = 0; i < look.Count; i++)
+            {
+                // (spread along the part: each light in the middle of its share of the length)
+                var light = AssetBuilder.Child(go.transform, look.Count > 1 ? $"WorkLight{i}" : "WorkLight", at + along * (((i + 0.5f) / look.Count - 0.5f) * length)).AddComponent<Light>();
+                light.transform.localRotation = Quaternion.LookRotation(dir, along);
+                light.type = LightType.Spot;
+                light.color = look.Colour;
+                light.intensity = look.Intensity;
+                light.range = look.Range;
+                light.spotAngle = look.Angle;
+                light.innerSpotAngle = look.Angle * 0.4f;
+                light.shadows = LightShadows.None; // (short and aimed down: it stays in its piece; not a LightSource — robots do not count it)
+                lights[i] = light;
+            }
+            go.AddComponent<EquipmentLight>().Lights = lights;
         }
 
         internal static bool HasModel(string file)

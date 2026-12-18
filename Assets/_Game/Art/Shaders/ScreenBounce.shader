@@ -99,8 +99,9 @@ Shader "Stealth/ScreenBounce"
 
             #define CONTACT_LAMPS 8
             #define CONTACT_STEPS 12
-            #define CONTACT_REACH 0.12
-            #define CONTACT_THICK 0.06
+            // (0.12 / 0.06 until 2026-12-12: a chair leg or a cabinet foot shaded a finger's width of floor and furniture floated)
+            #define CONTACT_REACH 0.2 // (0.3 drew ragged false shadows on cabinet sides - see the styles skill)
+            #define CONTACT_THICK 0.08
             float4 _ContactLamps[CONTACT_LAMPS]; // where a lamp hangs (world), how bright it burns
             int _ContactCount;
             float _ContactStrength;
@@ -133,7 +134,9 @@ Shader "Stealth/ScreenBounce"
                         if (clip.w <= 0.05) break;
                         float2 at = ComputeNormalizedDeviceCoordinates(s, UNITY_MATRIX_VP);
                         if (any(at < 0.001) || any(at > 0.999)) break;
-                        float behind = clip.w - LinearEyeDepth(SampleSceneDepth(at), _ZBufferParams);
+                        // (the eye's depth of what is there from its own place, not from _ZBufferParams: a mirror's camera
+                        // draws through an oblique near plane, whose depth those sums do not read)
+                        float behind = clip.w + TransformWorldToView(ComputeWorldSpacePosition(at, SampleSceneDepth(at), UNITY_MATRIX_I_VP)).z;
                         // (only what stands right there: a thing a hand's width in front of the ray is in front of it, not on it)
                         if (behind > bias && behind < CONTACT_THICK) { float f = 1.0 - t; hit = f * f; break; } // (nearer things shade harder, at the reach nothing)
                     }
@@ -178,7 +181,7 @@ Shader "Stealth/ScreenBounce"
                 {
                     // what glows of itself (a lamp's glass, a screen) is not lit by the lamps: nothing to take away
                     float own = saturate((1.6 - dot(colour, float3(0.299, 0.587, 0.114))) * 2.5);
-                    colour *= 1.0 - _ContactStrength * own * ContactShade(p, n, LinearEyeDepth(depth, _ZBufferParams));
+                    colour *= 1.0 - _ContactStrength * own * ContactShade(p, n, -TransformWorldToView(p).z);
                 }
                 // what this surface makes of the light that falls on it: its own hue where it is lit, grey where one cannot tell
                 float luma = dot(colour, float3(0.299, 0.587, 0.114));
@@ -195,7 +198,7 @@ Shader "Stealth/ScreenBounce"
                 #endif
                 }
                 if (_BounceStrength <= 0.001) return half4(colour + fill * albedo, 1);
-                float eye = LinearEyeDepth(depth, _ZBufferParams);
+                float eye = -TransformWorldToView(p).z; // (not from _ZBufferParams: see the contact shading)
                 float reach = max(_BounceReach, 0.5);
                 // the disc of the world round the point, as it lies on the screen (never the whole screen, never a few pixels)
                 float radius = clamp(reach * UNITY_MATRIX_P[1][1] * 0.5 / max(eye, 0.1), 0.05, 0.8);

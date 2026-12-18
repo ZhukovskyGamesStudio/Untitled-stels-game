@@ -22,3 +22,13 @@ MonoBehaviour:
   - {fileID: 6387340418944958374, guid: cadec2ca5da6c62478b4023cae5d0da3, type: 3}
   - {fileID: 4708755305545730581, guid: ceed1dbd4e909a84bb45bbd5ebea701a, type: 3}
   AudioDirector: {fileID: 7728867318770160624, guid: 4a7c65a4d88af4e42af6ce7ecb8937ba, type: 3}
+  WarmList: {fileID: 4900000, guid: 44db063b8de269748b45fa6a7cf37504, type: 3}
+  WarmedShaders:
+  - {fileID: 4800000, guid: 9b381ab170ea4874bafc0de87ff6f9f4, type: 3}
+  - {fileID: 4800000, guid: dbb158a7915eb684a930b883d61b81b6, type: 3}
+  - {fileID: 4800000, guid: c26212f4daa803e4dbeb95fd96a74fcf, type: 3}
+  - {fileID: 4800000, guid: 8c47c401897f1bc4a9c1289db42efd40, type: 3}
+  - {fileID: 4800000, guid: ef53875a1056464428d015476f2ef834, type: 3}
+  - {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
+  - {fileID: 4800000, guid: b7839dad95683814aa64166edc107ae2, type: 3}
+  - {fileID: 4800000, guid: 650dd9526735d5b46b79224bc6e94025, type: 3}

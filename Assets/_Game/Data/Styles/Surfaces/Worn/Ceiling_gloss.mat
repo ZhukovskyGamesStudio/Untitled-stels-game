@@ -132,9 +132,11 @@ Material:
     - _Finish: 0
     - _FloorDirt: 0.95
     - _FloorHeight: 4.45
+    - _Fuzz: 0
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
+    - _GrazeSheen: 0
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _Parallax: 0.005
@@ -152,7 +154,7 @@ Material:
     - _ShapeSlice: 0
     - _ShapeUv: 1
     - _SheenVary: 0
-    - _Smoothness: 1
+    - _Smoothness: 0.9642785
     - _SmoothnessTextureChannel: 0
     - _SmudgeSheen: 0
     - _Smudges: 0.36

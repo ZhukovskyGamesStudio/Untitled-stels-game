@@ -23,7 +23,7 @@ namespace Stealth.EditorTools
     /// <c>-executeMethod Stealth.EditorTools.LookDev.Batch</c> → Logs/lookdev/&lt;piece&gt;__&lt;light&gt;_&lt;turn&gt;.png and
     /// materials.md; <c>python Tools/Art/lookdev_sheet.py</c> lays them out. ONLY=Desk,Fridge: these pieces; SIZE=1536 (the default: an edge or a seam is judged on a close crop — at 512 a
     /// corner is a few dozen pixels, and its anti-aliasing steps read as a rough model);
-    /// TURNS=4; TAG=name: a suffix, to set two runs side by side; HOUSE=Hospital; BRDF=1: our own lighting
+    /// TURNS=4; TAG=name: a suffix, to set two runs side by side; HOUSE=Hospital; BRDF=1: our own lighting (Stealth/Surface always has it since 2026-12-17: BRDF=0 only turns its panel rectangles off)
     /// (SurfaceLighting.hlsl) instead of URP's; SHAPES=0: without the models' baked maps; MIRRORS=game|all: which
     /// surfaces mirror the studio (all by default there; the lamp light always keeps the game's rule).
     /// VIEWS=1: with the studio's pictures, what each piece's surface is — &lt;piece&gt;__albedo|smooth|metal|shade_&lt;turn&gt;.png, the
@@ -114,7 +114,7 @@ namespace Stealth.EditorTools
             var prefabs = new List<GameObject>();
             foreach (var name in only.Length > 0 ? only : Pieces)
             {
-                var prefab = AssetDatabase.FindAssets(name + " t:Prefab", new[] { "Assets/_Game/Prefabs/Props", "Assets/_Game/Prefabs/StyleKit/Things", "Assets/_Game/Prefabs/StyleKit/Scanned", "Assets/_Game/Prefabs/Items", "Assets/_Game/Prefabs/Level" })
+                var prefab = AssetDatabase.FindAssets(name + " t:Prefab", new[] { "Assets/_Game/Prefabs/Props", "Assets/_Game/Prefabs/StyleKit/Things", "Assets/_Game/Prefabs/StyleKit/Scanned", "Assets/_Game/Prefabs/Items", "Assets/_Game/Prefabs/Level", "Assets/_Game/Prefabs/Robots", "Assets/_Game/Prefabs/Sensors", "Assets/_Game/Prefabs/Vehicles" })
                     .Select(g => AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(g))).FirstOrDefault(p => p != null && p.name == name);
                 if (prefab != null) prefabs.Add(prefab);
                 else Debug.LogWarning($"[LookDev] no prefab '{name}'");
@@ -397,7 +397,7 @@ namespace Stealth.EditorTools
             LightSource.CeilingGlow = style.World.CeilingGlow;
             LightSource.LampPool = style.World.LampPool;
             LightSource.GlowScale = Env("LAMPGLOW", style.World.LampGlow >= 0f ? style.World.LampGlow : 1f); // (LAMPGLOW=1: the diffusers as bright as they are — what a glossy thing mirrors)
-            float scale = style.World.LightScale * (LightSource.LampPool > 0f ? Mathf.Lerp(1f, LightMath.PoolBoost, Mathf.Clamp01(LightSource.LampPool)) : 1f);
+            float scale = style.World.LightScale * LightMath.PoolGain(LightSource.LampPool);
             var lamp = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Level/RoomLight.prefab"), new Vector3(0.3f, 2.75f, 0.7f), Quaternion.identity, root.transform);
             lamp.GetComponent<RoomLight>().Init(new Color(1f, 0.95f, 0.88f), LightMath.RoomIntensity * scale, false, 0f);
             // LAMPSHADOWS=0: the lamp without shadows; LAMPBIAS=depth,normal: its shadow bias (to tell a shadow artefact from a texture; URP ignores a point light's normal bias)
@@ -426,7 +426,10 @@ namespace Stealth.EditorTools
             }
             var grade = style.Grade;
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            profile.Add<Tonemapping>(true).mode.Override(grade.Tonemap == StyleTonemap.Aces ? TonemappingMode.ACES : grade.Tonemap == StyleTonemap.Neutral ? TonemappingMode.Neutral : TonemappingMode.None);
+            var tonemap = profile.Add<Tonemapping>(true);
+            tonemap.mode.Override(grade.Tonemap == StyleTonemap.Aces ? TonemappingMode.ACES : grade.Tonemap == StyleTonemap.AgX ? TonemappingMode.AgX : grade.Tonemap == StyleTonemap.Neutral ? TonemappingMode.Neutral : TonemappingMode.None);
+            tonemap.agxContrast.Override(grade.AgxContrast);
+            tonemap.agxMidGrey.Override(grade.AgxMidGrey);
             var adjust = profile.Add<ColorAdjustments>(true);
             adjust.postExposure.Override(grade.Exposure);
             adjust.contrast.Override(grade.Contrast);

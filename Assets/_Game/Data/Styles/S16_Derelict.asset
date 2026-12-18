@@ -35,68 +35,29 @@ MonoBehaviour:
     SplitBalance: 0
     Temperature: 3
     Tint: 0
-    Tonemap: 1
-    BloomIntensity: 0.3
+    Tonemap: 3
+    AgxContrast: 1.45
+    AgxMidGrey: 0.16
+    BloomIntensity: 0.1
     BloomThreshold: 1.2
     BloomScatter: 0.6
     BloomTint: {r: 1, g: 1, b: 1, a: 1}
     Vignette: 0.2
     VignetteColor: {r: 0, g: 0, b: 0, a: 1}
-    ChromaticAberration: 0.08
+    ChromaticAberration: 0
     FilmGrain: 0.2
     Reflections: 1
     Bounce: 0
     BounceReach: 1.6
-    RoomFill: 0.45
+    RoomFill: 0
+    RoomGI: 1
+    ScreenGlow: {r: 0.3, g: 0.42, b: 0.55, a: 1}
+    HouseExposure: -0.25
+    EyeAdapt: 1.8
+    PanelLamps: 1
     Probes: 0.6
-    Contact: 0.5
-    LensDistortion: 0.03
-  Screen:
-    PixelSize: 1
-    CelBands: 0
-    CelSoftness: 0.05
-    CelMix: 1
-    ColorLevels: 0
-    OrderedDither: 0
-    PaintRadius: 0
-    OutlineStrength: 0
-    OutlineWidth: 1
-    OutlineDepth: 8
-    OutlineNormal: 2
-    OutlineColor: {r: 0, g: 0, b: 0, a: 1}
-    OutlineSurfaceTint: 0
-    OutlineInvert: 0
-    HatchStrength: 0
-    HatchSpacing: 5
-    HatchStart: 0.4
-    PaperGrain: 0
-    PaperTint: 0
-    PaperColor: {r: 1, g: 1, b: 1, a: 1}
-    OneBit: 0
-    Ink: {r: 0, g: 0, b: 0, a: 1}
-    Light: {r: 1, g: 1, b: 1, a: 1}
-    DotSize: 1
-    DitherBias: 0
-    Scanlines: 0
-    ChromaShift: 0
-    Noise: 0
-    Wobble: 0
-    RecDot: 0
-    Viewfinder: 0
-    ColorOnlyLights: 0
-    Visor: 0
-    GradientMap: 0
-    MapDark: {r: 0, g: 0, b: 0, a: 1}
-    MapMid: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-    MapLight: {r: 1, g: 1, b: 1, a: 1}
-    GridStrength: 0
-    GridSpacing: 16
-    GridColor: {r: 1, g: 1, b: 1, a: 1}
-    NeonStrength: 0
-    NeonKeep: 1
-    NeonFar: 20
-    NeonNear: {r: 0, g: 1, b: 1, a: 1}
-    NeonFarColor: {r: 1, g: 0, b: 1, a: 1}
+    Contact: 0.8
+    LensDistortion: 0
   World:
     Ambient: {r: 0.12, g: 0.123, b: 0.129, a: 1}
     IndoorFog: {r: 0.014, g: 0.016, b: 0.019, a: 1}
@@ -117,6 +78,20 @@ MonoBehaviour:
     GasClear: 10
     GasLayer: 8
     GasFalloff: 4
+    Night:
+      SunColor: {r: 0.7, g: 0.8, b: 1, a: 1}
+      SunShown: 1.6
+      GasFog: {r: 0.04, g: 0.055, b: 0.038, a: 1}
+      Sky: {fileID: 0}
+      SkyExposure: 1
+      WindowGlow: {r: 0.1, g: 0.11, b: 0.13, a: 1}
+    Day:
+      SunColor: {r: 1, g: 0.86, b: 0.66, a: 1}
+      SunShown: 7
+      GasFog: {r: 0.32, g: 0.44, b: 0.29, a: 1}
+      Sky: {fileID: 8900000, guid: 864b65ecd03cd8a43b6cdb4bbde346f7, type: 3}
+      SkyExposure: 0.8
+      WindowGlow: {r: 0.4, g: 0.37, b: 0.31, a: 1}
   Palette:
     Building:
       Tint: {r: 1, g: 1, b: 1, a: 1}

@@ -140,3 +140,10 @@ MonoBehaviour:
     FogDensity: 1
     LightScale: 1
     LampGlow: 1
+  Light:
+    Kelvin: 4200
+    Tint: 2
+    Rooms:
+    - Room: 6
+      Kelvin: 2200
+      Tint: 0

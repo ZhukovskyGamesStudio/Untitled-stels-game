@@ -22,6 +22,11 @@ Shader "Stealth/GasFog"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "GasCommon.hlsl"
 
+            // the live mirror's camera stands behind the wall, at the eye's mirror image: its gas starts at the glass
+            // (xyz a point of it, w 1 while it films; LiveMirror), or the wall's thickness and what lies beyond it would fog it
+            float4 _GasFromGlass;
+            float4 _GasGlassNormal;
+
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
@@ -37,6 +42,12 @@ Shader "Stealth/GasFog"
                 #endif
                 float3 world = ComputeWorldSpacePosition(uv, raw, UNITY_MATRIX_I_VP);
                 float3 eye = _WorldSpaceCameraPos;
+                if (_GasFromGlass.w > 0.5)
+                {
+                    float3 ray = world - eye;
+                    float across = dot(ray, _GasGlassNormal.xyz);
+                    if (abs(across) > 1e-5) eye += ray * saturate(dot(_GasFromGlass.xyz - eye, _GasGlassNormal.xyz) / across);
+                }
                 // (exact early-out, most of the frame indoors: the density is 0 inside the house's footprint (GasDensity's ramp)
                 // and the footprint is convex — a segment between two points inside it crosses no gas: tau 0, the colour as is)
                 bool eyeIn = all(abs(eye.xz - _GasBox.xy) <= _GasBox.zw);

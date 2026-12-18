@@ -13,13 +13,18 @@ namespace Stealth.Level
         public const string SurfaceShader = "Stealth/Surface";
         /// <summary>URP's lit shader.</summary>
         public const string LitShader = "Universal Render Pipeline/Lit";
+        /// <summary>The game's own version of it, for opaque things: the room's light per pixel and our lighting (Art/Shaders/Lit.shader).</summary>
+        public const string RoomLitShader = "Stealth/Lit";
         /// <summary>URP's switch: the material takes no reflection probe (screen reflections stay).</summary>
         public const string NoMirrorKeyword = "_ENVIRONMENTREFLECTIONS_OFF";
         /// <summary>The switch's property on the material (1 — mirrors).</summary>
         public const string MirrorProperty = "_EnvironmentReflections";
 
         /// <summary>Whether the rule is about this material at all: a lit one of ours.</summary>
-        public static bool Lit(Material m) => m != null && m.shader != null && (m.shader.name == SurfaceShader || m.shader.name == LitShader);
+        public static bool Lit(Material m) => m != null && m.shader != null && (m.shader.name == SurfaceShader || Plain(m.shader));
+
+        /// <summary>URP's lit shader or our version of it: the same properties and keywords, a material made without a surface of ours.</summary>
+        public static bool Plain(Shader shader) => shader != null && shader.name is LitShader or RoomLitShader;
 
         /// <summary>The material's smoothness and metal on the whole, 0..1.</summary>
         public static (float smoothness, float metal) Of(Material m)

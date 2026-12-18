@@ -37,12 +37,16 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 7905906062478400759, guid: d3628f9558028e4438347bba954e5136, type: 3}
   - {fileID: 0}
+  - {fileID: 4912681236341515954, guid: 88ec8e6ec2d6ddd449cd61f606c17786, type: 3}
+  - {fileID: 836960832210183185, guid: 98996b4eff4dbe548a6bf5f0d0d95806, type: 3}
   Finish: {fileID: 7135979958451930327, guid: d5af53d0aea0be046ac8c91ef853326e, type: 3}
   VaultWall: {fileID: 2100000, guid: b8e2e7d05d6acfe4aa7cb3b2c7dfe6ef, type: 2}
   VaultFloor: {fileID: 2100000, guid: 8a6e44af146366e4788149fd1d6cce91, type: 2}
   VaultWallTile: 2
   VaultFloorTile: 1
   Threshold: {fileID: 2100000, guid: af2c7aa02848aec40b3d9505ba155a64, type: 2}
+  CeilingEdge: {fileID: 2100000, guid: fe5ca12aa19bd3a429580e116aa2e322, type: 2}
+  CeilingGap: {fileID: 2100000, guid: e7924508bad951445adc1322ac5b7912, type: 2}
   RuinFloor:
   - {fileID: 2100000, guid: 23f7f81d9af8e3942980a144a620ab4c, type: 2}
   - {fileID: 2100000, guid: 1ce6a1f7141b7374db455280d1b6ccda, type: 2}

@@ -1038,8 +1038,8 @@ Light:
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
-    m_Bias: 0.03
-    m_NormalBias: 0.2
+    m_Bias: 0.105
+    m_NormalBias: 0.7
     m_NearPlane: 0.1
     m_CullingMatrixOverride:
       e00: 1
@@ -1430,6 +1430,13 @@ MonoBehaviour:
   DragShoulder: {x: 0.3, y: 1.24, z: 0.33}
   DragElbow: {x: 0.23, y: 1.64, z: 0.55}
   DragHand: {x: 0.21, y: 0.98, z: 0.5}
+  ToolUpper: {fileID: 0}
+  ToolFore: {fileID: 0}
+  ToolShoulder: {x: 0, y: 0, z: 0}
+  ToolElbow: {x: 0, y: 0, z: 0}
+  ToolHand: {x: 0, y: 0, z: 0}
+  WeaponStowed: {fileID: 0}
+  WeaponDrawn: {fileID: 0}
   CargoMesh: {fileID: 7933387880990251764}
   CargoRenderer: {fileID: 7887290192148583878}
 --- !u!114 &3800375291201032003

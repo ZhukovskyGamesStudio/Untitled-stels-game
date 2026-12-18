@@ -184,8 +184,15 @@ namespace Stealth.UI
         /// Black until this peer has its player, the player stands where the location put them (no jump from the network's
         /// spawn point to the real one) and, in the sewer, the car is there; <paramref name="waited"/> — seconds it has been black.
         /// </summary>
-        public static bool StillLoading(bool hasPlayer, bool placed, bool inSewer, bool carHere, float waited) =>
-            waited < GiveUp && (!hasPlayer || !placed || (inSewer && !carHere));
+        /// <remarks>
+        /// <paramref name="lit"/>: a house's bounce light is solved — it stays black for that too, up to
+        /// <see cref="LightGiveUp"/> (the ceilings light up seconds after the house stood: not seen any more).
+        /// </remarks>
+        public static bool StillLoading(bool hasPlayer, bool placed, bool inSewer, bool carHere, float waited, bool lit = true) =>
+            (waited < GiveUp && (!hasPlayer || !placed || (inSewer && !carHere))) || (!lit && waited < LightGiveUp);
+
+        /// <summary>Seconds the screen stays black at most for a house's light (a hospital's solve took 12 s, 2026-12-14).</summary>
+        public const float LightGiveUp = 40f;
     }
 
     public static class ObjectiveRules

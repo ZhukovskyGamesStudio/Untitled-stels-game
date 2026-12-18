@@ -770,7 +770,7 @@ def model_floor_cushions():
 
 
 MODELS = {
-    "rowing_machine": model_rowing_machine,
+    # "rowing_machine": now Tools/Blender/gym.py (a designed model, skill designed-model)
     "power_cage": model_power_cage,
     "kettlebell_rack": model_kettlebell_rack,
     "mat_rack": model_mat_rack,

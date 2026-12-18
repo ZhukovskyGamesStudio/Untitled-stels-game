@@ -43,6 +43,7 @@ namespace Stealth.Dev
         {
             DevFlags.SkipGracePeriod = true;
             DevFlags.Peaceful = true;
+            DevFlags.NoEquipmentLights = true; // (they switch themselves back on when the eye comes into their room)
             Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
             Me.Cheats.RequestCheat(Cheat.Invisible, true);
             yield return new WaitForSeconds(10f); // (the entry banner gone, the house's pictures taken)

@@ -28,6 +28,9 @@ namespace Stealth.Tests
         {
             "SecurityCamera.Status.Light",  // the spot light shows the camera's status instead
             "SafeKey.Safe",                 // only a safe's keys: the conspiracy hatch's locks are not safes (SafeKey.Pad is set by its keypad)
+            "GlowLamp.Picture",             // only a lamp with one shade has the eye's light in it
+            "RoomLight.Halo",               // a ceiling grid's panel has no glow on the ceiling round it
+            "RoomLight.ShadowAnchor",       // only the panel's is put away (the big lamp is always a light)
             "HumanRig.OwnSkin",             // only an older person (head and hands in one part): a newer one's head is a part of its own
             "RobotController.PatchPrefab",  // only the robots that leave goo, smoke or gas
             "RobotController.Tracer",       // only the robot with a gun

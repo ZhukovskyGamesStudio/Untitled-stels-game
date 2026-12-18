@@ -473,7 +473,7 @@ def m_sedan():
     p = CarParts()
     yf, yr = garage.sedan(p)
     for sx in (-1, 1):                                      # red lenses over the wrapped tail lamps
-        p.add("CarRed", s.rbox((0.34, 0.09, 0.1), (sx * 0.49, yr + 0.005, 0.665), r=0.022, seg=2, rot=(0, 0, sx * -0.2)))
+        p.add("CarRed", s.rbox((0.34, 0.09, 0.1), (sx * 0.49, yr - 0.015, 0.665), r=0.022, seg=2, rot=(0, 0, sx * -0.08)))
     hubcaps(p, (-garage.WHEELBASE / 2, garage.WHEELBASE / 2), garage.TRACK)
     p.finish()
     return export("sedan")

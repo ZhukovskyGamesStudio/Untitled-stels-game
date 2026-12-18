@@ -10,6 +10,7 @@ the model that exists only for the bake —
                  (a bevel of RADIUS that is not in the mesh), sheet metal a little uneven (waves), and the details the
                  model's script designed for it: pressed ribs, rivets, beads, plates (detail())
   <name>_m.png   R occlusion   1 open … 0 shut in (by the model itself, its details and the floor it stands on)
+                 (its alpha - the model's own sheen pattern - is added afterwards: python Tools/Art/shape_story.py <name>)
                  G edge        1 flat … 0 a sharp outer edge: where paint wears through
                  B cavity      1 open … 0 a tight inner corner: where grime gathers
 

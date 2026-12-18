@@ -10,7 +10,9 @@
 #   Tools/dev.sh player           build a Windows player: BUILD=dev | release (the default; DEV=1 = dev) | devship | ship —
 #                                Development (cheats, Unity's dev console) or Release, each also as Shipping (data and content
 #                                compressed, fast LZ4). Folders: Builds/Dev, Builds/Release, Builds/DevelopmentShipping,
-#                                Builds/ReleaseShipping. The content is rebuilt only if its files changed (FULL=1: anyway)
+#                                Builds/ReleaseShipping. The content is rebuilt only if its files changed (FULL=1: anyway).
+#                                PLAYERDIR=Builds/DevPerf: into that folder instead (a measurement build; the variant's
+#                                own player and its marks are not touched)
 #   Tools/dev.sh run <scenario> [clients]   run the build with -autotest <scenario> (SEEDS=7,42,3: one window per seed, at once;
 #                                BUILD=release|devship|ship: that player instead of the development one)
 #   Tools/dev.sh ward             play by hand in the cheat's nurse's ward (one room, a bed, a nurse): the development player
@@ -146,7 +148,8 @@ EOF
     [ -n "$vdir" ] || { echo "player: BUILD=$variant is not a build variant (dev, release, devship, ship)"; exit 1; }
     export BUILD="$variant"
     # (Builds/last_cycle.txt speaks of the development player in Builds/Dev: only its build touches it)
-    mark() { [ "$vdir" = Dev ] && echo "$1" > "$ROOT/Builds/last_cycle.txt"; true; }
+    # (PLAYERDIR=Builds/DevPerf: a measurement build into a folder of its own — Builds/Dev and its marks stay as they are)
+    mark() { [ "$vdir" = Dev ] && [ -z "${PLAYERDIR:-}" ] && echo "$1" > "$ROOT/Builds/last_cycle.txt"; true; }
     mkdir -p "$ROOT/Builds"; mark running; rm -f "$LOGS/build_player.log"
     [ -e "$LOGS/build_player.log" ] && { echo "Logs/build_player.log is held by another Unity (a stuck one? Tools/kill_stuck_unity.ps1)"; mark 1; exit 1; }
     unity_watched 'grep -aq "\[Builder\] Player build:" "$LOGS/build_player.log"' -batchmode -nographics -projectPath "$P" \
@@ -238,7 +241,7 @@ EOF
       echo "run: another USG.exe is running - close it first (ALONGSIDE=1 to run next to it)"; exit 1
     fi
     # what the house and the render are like: the same for one window or a window per seed
-    house=(${PEACEFUL:+-peaceful} ${LEVEL:+-level $LEVEL} ${HOSTILE:+-hostile} ${KINDS:+-kinds $KINDS} ${HOUSEKIND:+-housekind $HOUSEKIND} ${HOUSES:+-houses $HOUSES} ${SPECIALTY:+-specialty $SPECIALTY} ${TEXSIZE:+-texsize $TEXSIZE} ${PERFOFF:+-perfoff $PERFOFF} ${SHADOWBUDGET:+-shadowbudget $SHADOWBUDGET} ${MYSETTINGS:+-mysettings} ${SHAPESKIP:+-shapeskip $SHAPESKIP} ${NOSTREAM:+-nostream} ${POINTLAMPS:+-pointlamps} ${NOPROXIES:+-noshadowproxies} ${NOSHADOWCACHE:+-noshadowcache} ${MERGEZTEST:+-mergeztest $MERGEZTEST} ${SOFTSHADOWS:+-softshadows $SOFTSHADOWS} ${GFXAPI:+-force-$GFXAPI} ${DEPTHPRIMING:+-depthpriming $DEPTHPRIMING})
+    house=(${PEACEFUL:+-peaceful} ${LEVEL:+-level $LEVEL} ${HOSTILE:+-hostile} ${KINDS:+-kinds $KINDS} ${HOUSEKIND:+-housekind $HOUSEKIND} ${HOUSES:+-houses $HOUSES} ${SPECIALTY:+-specialty $SPECIALTY} ${TEXSIZE:+-texsize $TEXSIZE} ${PERFOFF:+-perfoff $PERFOFF} ${SHADOWBUDGET:+-shadowbudget $SHADOWBUDGET} ${MYSETTINGS:+-mysettings} ${SHAPESKIP:+-shapeskip $SHAPESKIP} ${NOSTREAM:+-nostream} ${POINTLAMPS:+-pointlamps} ${NOGRID:+-nogrid} ${TIME:+-time $TIME} ${NOPROXIES:+-noshadowproxies} ${NOSHADOWCACHE:+-noshadowcache} ${MERGEZTEST:+-mergeztest $MERGEZTEST} ${SOFTSHADOWS:+-softshadows $SOFTSHADOWS} ${GFXAPI:+-force-$GFXAPI} ${DEPTHPRIMING:+-depthpriming $DEPTHPRIMING})
     if [ -n "${SEEDS:-}" ] && [ "$clients" -eq 0 ]; then
       # one quiet window per seed, all at once: shots in Builds/shots/<scenario>_<seed>, logs in Builds/host_<seed>.log
       exe="$ROOT/Builds/$vdir/USG.exe"

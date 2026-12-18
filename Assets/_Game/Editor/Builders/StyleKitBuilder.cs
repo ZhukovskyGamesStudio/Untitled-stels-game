@@ -59,9 +59,9 @@ namespace Stealth.EditorTools
             {
                 var path = $"{KitMaterialsDir}/{name}.mat";
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-                // what glows stays URP's Lit (its emission); the rest is drawn like everything else, Stealth/Surface: the same
+                // what glows is a plain lit material (Stealth/Lit: it has emission); the rest is drawn like everything else, Stealth/Surface: the same
                 // shading, wear and lamps' highlights on the floors, walls and ceilings as on the things in the room
-                var shader = Shader.Find(glow.HasValue ? "Universal Render Pipeline/Lit" : "Stealth/Surface");
+                var shader = Shader.Find(glow.HasValue ? Stealth.Level.MaterialGloss.RoomLitShader : "Stealth/Surface");
                 if (m == null)
                 {
                     m = new Material(shader);
@@ -90,7 +90,7 @@ namespace Stealth.EditorTools
             }
 
             // floors
-            Mat("Floor_Diamond", new Color(0.5f, 0.46f, 0.4f), "diamondplate", 0.45f, 0.6f);
+            Mat("Floor_Diamond", new Color(0.74f, 0.73f, 0.71f), "diamondplate", 0.45f, 1f); // (a metal is a metal: 0.6 of one at a dielectric's colour until 2026-12-12)
             Mat("Floor_Checker", new Color(0.86f, 0.8f, 0.7f), "checker", 0.55f);
             Mat("Floor_Marble", new Color(0.93f, 0.9f, 0.84f), "marble", 0.75f);
             Mat("Floor_Planks", new Color(0.5f, 0.36f, 0.24f), "planks", 0.3f);
@@ -101,15 +101,15 @@ namespace Stealth.EditorTools
             Mat("Floor_ConcreteWhite", new Color(0.96f, 0.97f, 0.99f), "concrete", 0.3f);
             // the themed rooms' floors (StyleGeometry.RoomFloors)
             Mat("Floor_SmallTiles", new Color(0.9f, 0.93f, 0.95f), "smalltiles", 0.6f);
-            Mat("Floor_Rubber", new Color(0.55f, 0.55f, 0.58f), "rubber", 0.15f);
+            Mat("Floor_Rubber", new Color(0.8f, 0.8f, 0.84f), "rubber", 0.15f);
             Mat("Floor_CarpetGreen", new Color(0.3f, 0.48f, 0.36f), "carpet", 0.05f);
-            Mat("Floor_CarpetBlue", new Color(0.32f, 0.42f, 0.62f), "carpet", 0.05f);
-            Mat("Floor_CarpetCharcoal", new Color(0.36f, 0.37f, 0.4f), "carpet", 0.05f);
+            Mat("Floor_CarpetBlue", new Color(0.52f, 0.63f, 0.86f), "carpet", 0.05f);
+            Mat("Floor_CarpetCharcoal", new Color(0.52f, 0.53f, 0.57f), "carpet", 0.05f);
             Mat("Floor_CarpetRed", new Color(0.62f, 0.24f, 0.22f), "carpet", 0.05f);
             Mat("Floor_Lino", new Color(0.72f, 0.84f, 0.8f), "bigtiles", 0.62f);   // sheet lino, polished: the lamps lie in it
             Mat("Floor_Grid", new Color(0.32f, 0.32f, 0.38f), "gridtiles", 0.6f, 0f, "gridtiles_glow", new Color(0.2f, 1.6f, 1.8f));
             // walls
-            Mat("Wall_Corrugated", new Color(0.42f, 0.48f, 0.44f), "corrugated", 0.35f, 0.45f);
+            Mat("Wall_Corrugated", new Color(0.42f, 0.48f, 0.44f), "corrugated", 0.35f, 0f); // (painted sheet: the paint is no metal)
             Mat("Wall_Damask", new Color(0.5f, 0.14f, 0.13f), "damask", 0.2f);
             Mat("Wall_PlasterWarm", new Color(0.92f, 0.86f, 0.76f), "plaster", 0.15f);
             Mat("Wall_PlasterOld", new Color(0.74f, 0.7f, 0.58f), "plaster", 0.1f);
@@ -127,35 +127,35 @@ namespace Stealth.EditorTools
             Mat("Wall_PaintWhite", new Color(0.9f, 0.91f, 0.9f), "plaster", 0.15f);
             Mat("Wall_Concrete", new Color(0.7f, 0.7f, 0.68f), "concrete", 0.1f);
             Mat("Wall_Padding", new Color(0.2f, 0.32f, 0.52f), "panels", 0.2f);
-            Mat("Ceiling_Plain", new Color(0.93f, 0.93f, 0.91f), "plaster", 0.1f);
+            Mat("Ceiling_Plain", new Color(1.06f, 1.06f, 1.04f), "plaster", 0.1f); // (with its picture: 0.8, a white ceiling)
             Mat("Ceiling_Acoustic", new Color(0.9f, 0.9f, 0.87f), "panels", 0.1f);
-            Mat("Ceiling_Concrete", new Color(0.6f, 0.6f, 0.6f), "concrete", 0.1f);
+            Mat("Ceiling_Concrete", new Color(0.8f, 0.8f, 0.8f), "concrete", 0.1f);
             // trims and parts
             Mat("Trim_WoodDark", new Color(0.24f, 0.14f, 0.08f), null, 0.45f);
             Mat("Trim_WoodMid", new Color(0.46f, 0.3f, 0.18f), null, 0.35f);
             Mat("Trim_White", new Color(0.93f, 0.93f, 0.9f), null, 0.3f);
             Mat("Trim_PaleBlue", new Color(0.6f, 0.68f, 0.78f), null, 0.3f);
             Mat("Trim_Stone", new Color(0.84f, 0.82f, 0.76f), "marble", 0.55f);
-            Mat("Trim_Metal", new Color(0.42f, 0.44f, 0.47f), null, 0.5f, 0.8f);
-            Mat("Trim_Rust", new Color(0.42f, 0.27f, 0.17f), null, 0.3f, 0.4f);
-            Mat("Trim_Brass", new Color(0.78f, 0.62f, 0.32f), null, 0.6f, 1f);
+            Mat("Trim_Metal", new Color(0.76f, 0.77f, 0.79f), null, 0.5f, 1f); // (steel: a metal at a metal's colour - 0.8 of one at a dielectric's grey until 2026-12-12)
+            Mat("Trim_Rust", new Color(0.42f, 0.27f, 0.17f), null, 0.3f, 0f); // (rust is an oxide: no metal)
+            Mat("Trim_Brass", new Color(0.95f, 0.87f, 0.62f), null, 0.6f, 1f); // (brass mirrors 0.91 / 0.78 / 0.42 of the light, linear)
             Mat("Threshold", new Color(0.3f, 0.29f, 0.27f), null, 0.12f); // a worn, dull strip: nobody looks at it
             Mat("Trim_Black", new Color(0.07f, 0.07f, 0.08f), null, 0.4f);
             Mat("Trim_Toon", new Color(0.98f, 0.55f, 0.22f), null, 0.2f);
             Mat("Trim_Olive", new Color(0.32f, 0.3f, 0.2f), null, 0.2f);
-            Mat("Pipe_Green", new Color(0.24f, 0.36f, 0.28f), null, 0.4f, 0.3f);
+            Mat("Pipe_Green", new Color(0.24f, 0.36f, 0.28f), null, 0.4f, 0f); // (painted)
             Mat("Panel_WoodDark", new Color(0.3f, 0.18f, 0.1f), "boards", 0.4f);
             Mat("Panel_PaleBlue", new Color(0.66f, 0.74f, 0.84f), null, 0.3f);
             // the bank vault in every style: brushed steel panels, a clean steel floor plate
-            Mat("Vault_Wall", new Color(0.74f, 0.76f, 0.8f), "vaultsteel", 0.6f, 0.35f);
-            Mat("Vault_Floor", new Color(0.6f, 0.62f, 0.65f), "diamondplate", 0.5f, 0.35f);
+            Mat("Vault_Wall", new Color(0.74f, 0.76f, 0.8f), "vaultsteel", 0.6f, 0f); // (painted steel panels: 0.35 of a metal until 2026-12-12; all metal, the room would mirror only itself)
+            Mat("Vault_Floor", new Color(0.76f, 0.77f, 0.79f), "diamondplate", 0.5f, 1f);
             // the auto repair shop (Data/Styles/Houses/Garage): painted block, a blue-grey band, epoxy, a metal deck; the paint booth
             Mat("Shop_Wall", new Color(0.86f, 0.87f, 0.85f), "blockwall", 0.2f);
             Mat("Shop_WallLower", new Color(0.32f, 0.37f, 0.44f), "blockwall", 0.3f);
             Mat("Shop_Floor", new Color(0.62f, 0.64f, 0.66f), "epoxy", 0.7f);
-            Mat("Shop_Ceiling", new Color(0.62f, 0.64f, 0.66f), "corrugated", 0.4f, 0.5f);
+            Mat("Shop_Ceiling", new Color(0.78f, 0.8f, 0.82f), "corrugated", 0.4f, 1f); // (galvanized sheet)
             Mat("Booth_Wall", new Color(0.97f, 0.97f, 0.96f), "boothwall", 0.15f);
-            Mat("Booth_Floor", new Color(0.55f, 0.57f, 0.6f), "grating", 0.45f, 0.6f);
+            Mat("Booth_Floor", new Color(0.76f, 0.77f, 0.79f), "grating", 0.45f, 1f);
             Mat("Booth_Ceiling", new Color(0.98f, 0.98f, 0.97f), "boothwall", 0.1f);
             // the hospital (Data/Styles/Houses/Hospital)
             Mat("Clinic_Wall", new Color(0.84f, 0.92f, 0.9f), "plaster", 0.38f);   // washable eggshell paint
@@ -166,19 +166,20 @@ namespace Stealth.EditorTools
             Mat("Theatre_Wall", new Color(0.9f, 0.96f, 0.93f), "panels", 0.45f);
             Mat("Theatre_Floor", new Color(0.55f, 0.7f, 0.65f), "vinyl", 0.75f);
             // the apartment block (Data/Styles/Houses/Apartments)
-            Mat("Home_Wallpaper", new Color(0.86f, 0.76f, 0.6f), "damask", 0.15f);
-            Mat("Home_WallpaperBed", new Color(0.72f, 0.76f, 0.84f), "damask", 0.15f);
-            Mat("Home_WallpaperHall", new Color(0.62f, 0.5f, 0.4f), "damask", 0.15f);
-            Mat("Home_Parquet", new Color(0.62f, 0.42f, 0.26f), "parquet", 0.35f);
+            // (the pictures are dark, so the colours go over 1: the papers reflect 0.33–0.45, the floors 0.09–0.25, as a flat's do)
+            Mat("Home_Wallpaper", new Color(1.18f, 1.05f, 0.83f), "damask", 0.15f);
+            Mat("Home_WallpaperBed", new Color(1.01f, 1.07f, 1.18f), "damask", 0.15f);
+            Mat("Home_WallpaperHall", new Color(1.1f, 0.89f, 0.72f), "damask", 0.15f);
+            Mat("Home_Parquet", new Color(0.86f, 0.64f, 0.44f), "parquet", 0.35f);
             Mat("Home_Ceiling", new Color(0.94f, 0.93f, 0.9f), "plaster", 0.05f);
             Mat("Home_KitchenWall", new Color(0.9f, 0.88f, 0.76f), "plaster", 0.25f);
             Mat("Home_KitchenTile", new Color(0.86f, 0.9f, 0.88f), "smalltiles", 0.6f);
-            Mat("Home_KitchenFloor", new Color(0.72f, 0.62f, 0.5f), "checker", 0.4f);
+            Mat("Home_KitchenFloor", new Color(0.92f, 0.79f, 0.64f), "checker", 0.4f);
             Mat("Home_BathTile", new Color(0.82f, 0.9f, 0.93f), "smalltiles", 0.65f);
             Mat("Home_BathFloor", new Color(0.55f, 0.6f, 0.62f), "smalltiles", 0.5f);
             Mat("Home_StairWall", new Color(0.9f, 0.9f, 0.86f), "plaster", 0.1f);
             Mat("Home_StairLower", new Color(0.32f, 0.5f, 0.45f), "plaster", 0.55f);
-            Mat("Home_StairFloor", new Color(0.55f, 0.42f, 0.34f), "gridtiles", 0.35f);
+            Mat("Home_StairFloor", new Color(1.2f, 1.08f, 0.98f), "gridtiles", 0.35f);
             Mat("Glow_White", Color.white, null, 0.5f, 0f, null, new Color(2.4f, 2.6f, 2.8f));
             Mat("Glow_Cyan", new Color(0.2f, 1f, 1f), null, 0.5f, 0f, null, new Color(0.3f, 2.6f, 3f));
             Mat("Glow_DimCyan", new Color(0.1f, 0.5f, 0.5f), null, 0.5f, 0f, null, new Color(0.1f, 0.9f, 1.05f)); // dying electronics (S16_Derelict)
@@ -220,8 +221,10 @@ namespace Stealth.EditorTools
             m.SetFloat("_WearTile", part == KitPart.Trim ? 0.6f : 1.7f);
             m.SetFloat("_FloorHeight", Stealth.Level.LevelMetrics.FloorHeight);
             m.SetFloat("_RoomHeight", Stealth.Level.LevelMetrics.WallHeight);
-            m.SetColor("_WearColor", new Color(0.86f, 0.84f, 0.8f));
-            m.SetFloat("_WearMetal", 0f);
+            // (a metal trim worn through is the same metal, not cream primer)
+            bool bare = m.GetFloat("_Metallic") > 0.5f;
+            m.SetColor("_WearColor", bare ? m.GetColor("_BaseColor") : new Color(0.86f, 0.84f, 0.8f));
+            m.SetFloat("_WearMetal", bare ? 1f : 0f);
             m.SetFloat("_WearSmooth", 0.3f);
             m.SetColor("_DirtColor", new Color(0.4f, 0.36f, 0.31f));
             //                                      relief clouds smudge scratch stains runs  edges corners floor band contact
@@ -239,6 +242,8 @@ namespace Stealth.EditorTools
             m.SetFloat("_Relief", relief);
             m.SetFloat("_Clouds", clouds);
             m.SetFloat("_Smudges", smudges);
+            m.SetFloat("_SheenVary", part == KitPart.Ceiling ? 0.25f : 0.5f);
+            m.SetFloat("_SmudgeSheen", 1f);
             m.SetFloat("_Scratches", scratches);
             m.SetFloat("_Stains", stains);
             m.SetFloat("_Streaks", runs);
@@ -274,7 +279,7 @@ namespace Stealth.EditorTools
                 [DecorKind.Strip] = "kit_strip", [DecorKind.Pilaster] = "kit_pilaster", [DecorKind.Casing] = "kit_casing",
                 [DecorKind.Arch] = "kit_arch", [DecorKind.Beam] = "kit_beam", [DecorKind.IBeam] = "kit_ibeam",
                 [DecorKind.Coffer] = "kit_coffer", [DecorKind.Tray] = "kit_tray", [DecorKind.TrayHanger] = "kit_tray_hanger",
-                [DecorKind.PipeBend] = "kit_pipe_bend",
+                [DecorKind.PipeBend] = "kit_pipe_bend", [DecorKind.CeilingEdge] = "kit_ceiling_edge", [DecorKind.CoveBase] = "kit_cove",
             };
             var kit = AssetDatabase.LoadAssetAtPath<StyleKit>(asset);
             if (kit == null)
@@ -288,6 +293,8 @@ namespace Stealth.EditorTools
             kit.VaultWallTile = 2f;
             kit.VaultFloorTile = 1f;
             kit.Threshold = K("Threshold");
+            kit.CeilingEdge = K("Trim_White");
+            kit.CeilingGap = K("Trim_Black");
             // the dead rooms' ruin and water (Docs/HouseZones.md), in every style
             kit.RuinFloor = KitDecals("Dc_floor_rubble", "Dc_floor_scorch", "Dc_floor_oil", "Dc_floor_rubble", "Dc_floor_rust");
             kit.RuinWall = KitDecals("Dc_wall_leak", "Dc_wall_mold", "Dc_wall_peel", "Dc_wall_scorch", "Dc_wall_mold");

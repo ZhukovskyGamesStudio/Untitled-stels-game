@@ -165,6 +165,54 @@ namespace Stealth.Tests
                 UnityEngine.Object.DestroyImmediate(go);
             }
         }
+        /// <summary>
+        /// One white through the house (IlluminationSettings.LampUnify): every room's and every zone's lamp takes the
+        /// house's white and keeps the brightness of its own colour — what robots see by (LightSource.Brightness).
+        /// </summary>
+        [Test]
+        public void EveryLampOfAHouseBurnsOneWhiteAsBrightAsItsOwnColourWas()
+        {
+            float Luma(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+            var settings = new Stealth.Enemies.IlluminationSettings();
+            Assert.AreEqual(1f, settings.LampUnify, "the game's lamps are one white (0 gives the rooms' and zones' colours back)");
+            var white = settings.LampWhite;
+            foreach (RoomType type in System.Enum.GetValues(typeof(RoomType)))
+                foreach (var zone in new[] { DangerZone.Green, DangerZone.Yellow, DangerZone.Red })
+                {
+                    var (own, _) = RoomLighting.ByZone(zone, RoomLighting.For(type, false).color, 3f);
+                    var one = RoomLighting.Unified(own, white, 1f);
+                    Assert.AreEqual(Luma(own), Luma(one), 1e-4f, $"{type} in {zone}: as bright as its own colour");
+                    Assert.AreEqual(white.g / white.r, one.g / one.r, 1e-4f, $"{type} in {zone}: the house's white");
+                    Assert.AreEqual(white.b / white.r, one.b / one.r, 1e-4f, $"{type} in {zone}: the house's white");
+                    Assert.AreEqual(own, RoomLighting.Unified(own, white, 0f), $"{type} in {zone}: at 0 its own colour");
+                    var half = RoomLighting.Unified(own, white, 0.5f);
+                    Assert.AreEqual(Luma(own), Luma(half), 1e-4f, $"{type} in {zone}: as bright half way too");
+                }
+        }
+
+        /// <summary>A white scaled to a lamp's own luminance may pass 1 in a channel (the lobby's 1.035): the light must hold it as given — robots read it there.</summary>
+        [Test]
+        public void ALightKeepsAColourOverOneSoRobotsSeeTheLampsOwnBrightness()
+        {
+            float Luma(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+            var own = RoomLighting.For(RoomType.Lobby, false).color;
+            var one = RoomLighting.Unified(own, new Stealth.Enemies.IlluminationSettings().LampWhite, 1f);
+            Assert.Greater(one.r, 1f, "the case in hand: a channel over 1");
+            var go = new GameObject("lamp");
+            try
+            {
+                var light = go.AddComponent<Light>();
+                light.intensity = 3f;
+                var src = go.AddComponent<LightSource>();
+                light.color = own;
+                float before = src.Brightness;
+                light.color = one;
+                Assert.AreEqual(before, src.Brightness, before * 1e-4f, "as bright to robots in the house's white as in its own colour");
+                Assert.AreEqual(Luma(own) * 3f, src.Brightness, 1e-3f);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
         [Test]
         public void TheWarmSoftLightIsWarmerAndSofterThanALampsOwn()
         {

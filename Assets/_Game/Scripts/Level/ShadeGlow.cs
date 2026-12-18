@@ -15,6 +15,8 @@ namespace Stealth.Level
         [SerializeField] internal Renderer[] Shades = new Renderer[0];
         [Tooltip("The bulb or the diffuser: where the light comes from.")]
         [SerializeField] internal Renderer[] Bulbs = new Renderer[0];
+        [Tooltip("What the shade's open top sends up, as a share of what its lamp's cone sends down: 0 — closed (a desk lamp's metal cone); ~0.5–0.6 — a cloth drum or empire shade (an open-top shade is a 'general diffuse' luminaire: about as much light up as down). Lights the ceiling over the lamp in the room's bounce solve (RoomFillField); robots do not count it.")]
+        [Range(0f, 2f)] [SerializeField] internal float UpShare;
 
         MaterialPropertyBlock m_Block;
 
@@ -52,7 +54,14 @@ namespace Stealth.Level
             foreach (var shade in Shades)
             {
                 if (shade == null) continue;
-                var (near, far) = Reach(shade.bounds, at);
+                // (in the shade's own space: its box in the world grows when the lamp is turned, and two lamps alike
+                // glowed differently by the way they faced)
+                var t = shade.transform;
+                var (near, far) = Reach(shade.localBounds, t.InverseTransformPoint(at));
+                var s = t.lossyScale;
+                float scale = Mathf.Max(Mathf.Abs(s.x), Mathf.Max(Mathf.Abs(s.y), Mathf.Abs(s.z)));
+                near *= scale;
+                far *= scale;
                 shade.GetPropertyBlock(m_Block);
                 m_Block.SetVector(AtId, new Vector4(at.x, at.y, at.z, near));
                 m_Block.SetFloat(SpanId, Mathf.Max(far - near, 0.01f));

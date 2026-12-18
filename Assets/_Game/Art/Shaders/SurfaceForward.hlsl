@@ -8,6 +8,7 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
 #include "SurfaceLighting.hlsl"
 #include "Haunted.hlsl"
+#include "RoomGI.hlsl"
 
 // How much of an outer edge a pixel is (0 a face or a hollow .. 1 a right angle): the normals and places a few millimetres
 // to either side, from the normals the ambient occlusion has drawn already — nothing is baked, any shape will do, whether
@@ -79,10 +80,17 @@ SurfaceVaryings SurfaceVertex(SurfaceAttributes input)
     bool named = !merged || abs(abs(input.shapeId.y) - 2.0) < 0.25;
     float slice = (named ? (merged ? input.shapeId.x : shapeSlice) : 0.0) - 1.0;
     float mirrored = merged ? (input.shapeId.y < 0.0 ? -1.0 : 1.0) : unity_WorldTransformParams.w;
+    // the piece's own shade (PieceHue: the fraction of the merged vertex's y), carried in w beside the sign: |w| = 2 + shade
+    float hue = 0.0;
+    if (merged)
+    {
+        float a = abs(input.shapeId.y), f = frac(a) * 5.0;
+        hue = (f > 0.05 && f < 0.95) ? (f - 0.1) / 0.8 * 2.0 - 1.0 : 0.0;
+    }
     // (the mesh's second UV set, or its third where the part came with a spare one: nothing here is lightmapped; a
     // merged mesh always carries them as its second)
     float2 own = !merged && shapeUv > 1.5 ? input.lit.dynamicLightmapUV : input.lit.staticLightmapUV;
-    o.shape = float4(own, slice, mirrored);
+    o.shape = float4(own, slice, mirrored * (2.0 + hue));
     return o;
 }
 
@@ -104,18 +112,29 @@ void SurfaceFragment(
     float2 uv1 = sv.shape.xy;
     float slice = floor(sv.shape.z + 0.5);
     half shapeOn = (slice >= 0.0 ? 1.0 : 0.0) * _ShapesBound * (1.0 - _ShapesOff);
-    half3 shape = lerp(half3(1.0, 1.0, 1.0), SAMPLE_TEXTURE2D_ARRAY(_ShapeMasks, sampler_ShapeMasks, uv1, max(slice, 0.0)).rgb, shapeOn);
-    half2 shapeXY = SAMPLE_TEXTURE2D_ARRAY(_ShapeNormals, sampler_ShapeNormals, uv1, max(slice, 0.0)).rg * 2.0 - 1.0;
+    // (read only where the model has them: most of a room's surfaces have none. The mip bias by hand: the plain array read
+    // has it, the one with gradients does not)
+    float2 dux = ddx(uv1), duy = ddy(uv1);
+    half4 shapeMask = half4(1.0, 1.0, 1.0, 128.0 / 255.0);
+    half2 shapeXY = 0.0;
+    UNITY_BRANCH
+    if (shapeOn > 0.0)
+    {
+        shapeMask = SAMPLE_TEXTURE2D_ARRAY_GRAD(_ShapeMasks, sampler_ShapeMasks, uv1, max(slice, 0.0), dux * _GlobalMipBias.y, duy * _GlobalMipBias.y);
+        shapeXY = SAMPLE_TEXTURE2D_ARRAY_GRAD(_ShapeNormals, sampler_ShapeNormals, uv1, max(slice, 0.0), dux * _GlobalMipBias.y, duy * _GlobalMipBias.y).rg * 2.0 - 1.0;
+    }
+    half3 shape = lerp(half3(1.0, 1.0, 1.0), shapeMask.rgb, shapeOn);
+    // the model's own sheen pattern (Tools/Art/shape_story.py): above 0 handled and shinier, under it grimy and duller
+    half shapeStory = (shapeMask.a - 128.0 / 255.0) * 2.0 * shapeOn;
     float3 faceN = normalize(input.normalWS);
     float3 dpx = ddx(input.positionWS), dpy = ddy(input.positionWS);
-    float2 dux = ddx(uv1), duy = ddy(uv1);
     float3 perpY = cross(dpy, faceN), perpX = cross(faceN, dpx);
     float3 shapeT = perpY * dux.x + perpX * duy.x, shapeB = perpY * dux.y + perpX * duy.y;
     float shapeScale = rsqrt(max(max(dot(shapeT, shapeT), dot(shapeB, shapeB)), 1e-20));
     // (the sign: our models are imported mirrored in X, their UVs are not, and the bake never flips an island — so the
     // frame found this way is the mirror of the one the map was baked in: without the minus every rib was a slot,
     // checked on a picture; an object mirrored once more by its scale turns it back)
-    half3 shapeBend = -(shapeT * shapeXY.x + shapeB * shapeXY.y) * shapeScale * shapeOn * sv.shape.w;
+    half3 shapeBend = -(shapeT * shapeXY.x + shapeB * shapeXY.y) * shapeScale * shapeOn * sign(sv.shape.w);
 
     half4 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
     half4 mask = SurfaceMaskMap(input.uv);
@@ -123,6 +142,7 @@ void SurfaceFragment(
     half metal = max(mask.r, _Metallic);                                // (a material with the flat mask says it itself)
     half smooth = mask.a;
     half occlusion = LerpWhiteTo(mask.g, _OcclusionStrength) * shape.r;
+    s_MicroAo = LerpWhiteTo(mask.g, _OcclusionStrength);              // (the texture's joints and pores alone: a shape's wide shade is no cone round the normal)
 
     // the wear, at its own scale: turned a little against the surface's tile, so the two never repeat together
     float2 metres = input.uv / max(abs(_BaseMap_ST.xy), 1e-4);
@@ -147,7 +167,10 @@ void SurfaceFragment(
     half far = SAMPLE_TEXTURE2D(_ReliefMap, sampler_ReliefMap, float2(0.79 * ruv.x - 0.61 * ruv.y, 0.61 * ruv.x + 0.79 * ruv.y) * 0.31 + 0.11).b;
     half clouds = ((relief.b - 0.5) + 1.4 * (far - 0.5)) * 2.0 * _Clouds * wearK;
     albedo *= 1.0 + clouds;
-    smooth *= 1.0 - 1.2 * clouds;
+    // (the gloss patterns laid from the shared wear and relief maps, the same on every material — off unless asked back:
+    // the gloss is then what the surface's and the model's own textures give)
+    half procSheen = _ShaderSheenOn;
+    smooth *= 1.0 - 1.2 * clouds * procSheen;
     half2 waves = (relief.rg * 2.0 - 1.0) * 0.2 * _Relief * wearK;
 
     // a wall is marked where hands, chairs and feet reach
@@ -158,20 +181,27 @@ void SurfaceFragment(
     // the sheen alone, unevenly — the colour stays: a door wiped here and not there, a top polished where things slide,
     // at three sizes (a cloud across the room, a hand's wipe, a finger's) so that one piece is not one gloss; and duller
     // where the model's own parts shelter the surface from the cloth (its baked shadowing)
-    half uneven = (relief.b - 0.5) * 2.9 + (wear.b - 0.25) * 2.5 + (prints - 0.34) * 1.8;
-    smooth *= max(0.0, 1.0 + uneven * 0.22 * _SheenVary * wearK);      // (both ways: the smoothness is clamped at the end)
+    // (centred on the wear map's means as they are read - sRGB, see AssetBuilder.Families: 0.25 and 0.34, its means as
+    // drawn, made every surface duller on the whole. And most in the middle of the range: times the smoothness itself, a
+    // chromed tube had a fifth of its area clipped to a perfect mirror.)
+    half uneven = (relief.b - 0.5) * 2.9 + (wear.b - 0.095) * 4.0 + (prints - 0.133) * 3.0;
+    smooth = saturate(smooth);
+    // (s + 2k s(1 - s) stays within 0..1 only for |k| <= 0.5)
+    half sheenK = clamp((uneven * 0.22 * procSheen + shapeStory * 0.5) * _SheenVary * wearK, -0.5, 0.5);
+    smooth += sheenK * 2.0 * smooth * (1.0 - smooth);
+    albedo *= 1.0 - 0.16 * saturate(-shapeStory) * _SheenVary * wearK;  // (grime is a little darker too)
     smooth *= 1.0 - 0.6 * (1.0 - shape.r) * _SheenVary * wearK;
     half smudge = saturate(prints * wear2.r * 1.7 + wear2.r * 0.35) * _Smudges * band * wearK;
     // (on a satin surface — most paint and plastic — a greasy print is the shinier spot: by the first rule alone it was
     // the same gloss as the surface, and nothing showed)
     half smudged = lerp(lerp(0.62, 0.46, smooth), lerp(0.72, 0.42, smoothstep(0.35, 0.75, smooth)), _SmudgeSheen);
-    smooth = lerp(smooth, smudged, smudge * 0.75);
+    smooth = lerp(smooth, smudged, smudge * 0.75 * procSheen);
     albedo *= 1.0 - 0.07 * smudge;
 
     // hairlines: bright in the light, through to what is under the paint where they are deep
     half handled = smoothstep(0.3, 0.85, wear2.r * 1.1 + wear2.b * 0.5); // where hands and things get at it, not all over
     half scratch = saturate(wear.g * 1.3 + wear2.g * 0.7) * _Scratches * lerp(0.12, 1.0, handled) * band * wearK;
-    smooth = lerp(smooth, smooth * 0.72, saturate(scratch * 1.3));
+    smooth = lerp(smooth, smooth * 0.72, saturate(scratch * 1.3) * procSheen);
     albedo = lerp(albedo, lerp(albedo, _WearColor.rgb, 0.55), scratch);
 
     // edges rubbed through
@@ -180,12 +210,15 @@ void SurfaceFragment(
     #if defined(_SCREEN_SPACE_OCCLUSION)                                // (its normals are there only with it)
     if ((_EdgeWear > 0.0 || _EdgePolish > 0.0) && shapeOn < 0.5) edge = OuterEdge(screenUv, input.positionWS);
     #endif
-    edge = max(edge, saturate((1.0 - shape.g) * 1.7));                 // the model's own edges: the same from any distance
+    half modelEdge = saturate((1.0 - shape.g) * 1.7);                  // the model's own edges: the same from any distance
+    edge = max(edge, modelEdge);
     half rub = saturate(wear2.b * 1.3 + wear.r * 0.6 + wear2.g * 0.5);
     half worn = edge * smoothstep(0.95 - _EdgeWear, 1.45 - 0.6 * _EdgeWear, 0.35 + rub) * wearK;
     // an edge that hands and things brush past, not yet through its paint: burnished — a dull surface shines along it, a
     // glossy one is scuffed duller
-    half polished = edge * (1.0 - worn) * (0.35 + 0.65 * rub) * _EdgePolish * wearK;
+    // (without the shader's patterns only the model's baked edges are burnished, evenly: no edges found on the screen, no
+    // rub from the shared wear map)
+    half polished = lerp(modelEdge * 0.675, edge * (0.35 + 0.65 * rub), procSheen) * (1.0 - worn) * _EdgePolish * wearK;
     smooth = lerp(smooth, lerp(0.74, 0.5, smoothstep(0.5, 0.85, smooth)), polished);
     albedo = lerp(albedo, _WearColor.rgb, worn);
     metal = lerp(metal, _WearMetal, worn);
@@ -193,9 +226,17 @@ void SurfaceFragment(
 
     // dirt: stains, runs down the sides, what gathers in corners and near the floor
     half side = saturate(1.4 - 1.6 * abs(normalWS.y));
-    half dirt = wear2.b * _Stains + (wear.a * 0.8 + wear2.a * 0.5) * side * _Streaks;
+    // Stains are where something happened (a spill, a leak, a hand that keeps going there), not a film over all of it: the
+    // stain map evenly everywhere read as a cheap grunge overlay (play of 2026-12-15). Kept in a few patches where the slow
+    // clouds are darker: about a tenth of a kept thing, a fifth of a worked one, a third of one left for years; stronger there.
+    half patchLo = 0.65 - 0.2 * _Stains;                               // (the band's middle at the share wanted: its start left a third less)
+    half stainPatch = smoothstep(patchLo, patchLo + 0.1, 1.0 - far);
+    half runPatch = smoothstep(patchLo - 0.08, patchLo + 0.12, 1.0 - far);
+    half dirt = wear2.b * _Stains * 1.6 * stainPatch + (wear.a * 0.8 + wear2.a * 0.5) * side * _Streaks * 1.3 * runPatch;
     #if defined(_SCREEN_SPACE_OCCLUSION)
-    half corner = saturate((1.0 - SampleAmbientOcclusion(screenUv)) * 2.0);
+    // (the occlusion picture is at full strength now — it was at half — and three times wider: the same dirt for the
+    // same corner, not twice as much of it)
+    half corner = saturate(1.0 - SampleAmbientOcclusion(screenUv));
     dirt += corner * _Corners * (0.45 + 0.55 * rub);
     #endif
     dirt += (1.0 - shape.b) * _Corners * (0.5 + 0.5 * rub);            // the model's own cavities
@@ -263,6 +304,15 @@ void SurfaceFragment(
     InputData inputData;
     InitializeInputData(input, s.normalTS, inputData);
     inputData.normalWS = normalize(inputData.normalWS + shapeBend);
+    // Paint seen along the wall is glossier than its head-on gloss says: the makers' sheets give a low-sheen wall paint
+    // 0–10 gloss units at 60° and 10–35 at 85° — no one roughness is both (the pigment's roughness hides at a grazing
+    // look). There the surface is as smooth as _GrazeSheen (0: no such paint): a lamp down the corridor lies along the wall.
+    UNITY_BRANCH
+    if (_GrazeSheen > 0.001)
+    {
+        half along = 1.0 - smoothstep(0.09, 0.5, saturate(dot(inputData.normalWS, inputData.viewDirectionWS))); // (none up to 60° off the normal, all of it from 85°)
+        s.smoothness = lerp(s.smoothness, max(s.smoothness, _GrazeSheen), along * (1.0 - _GrazeSheenOff));
+    }
     // Specular anti-aliasing (Kaplanyan & Hoffman 2016, as HDRP's geometric normal filtering): where the normal turns fast
     // across one pixel — a rolled door edge, a bevel of a few millimetres baked into the model's map — the lamp's highlight
     // would be a hairline the pixel grid steps and the next frame loses (pale ragged rims along every edge of the designed
@@ -282,11 +332,17 @@ void SurfaceFragment(
         s.smoothness = 1.0 - sqrt(filtered);
     }
     InitializeBakedGIData(input, inputData);
-    half4 color;
-    UNITY_BRANCH
-    if (_StealthBrdf > 0.5) color = StealthFragmentPBR(inputData, s);  // our own lighting (SurfaceLighting.hlsl)
-    else color = StealthUniversalPBR(inputData, s); // URP's, but a lamp adding nothing here skips its shadow (SurfaceLighting.hlsl)
-    color.rgb = MixFog(color.rgb, inputData.fogCoord);
+    inputData.bakedGI += RoomGIAt(inputData.positionWS, inputData.normalWS); // (the room's solved bounce light: RoomGI.hlsl)
+    // Our own lighting (SurfaceLighting.hlsl), as Stealth/Lit has. URP's beside it (StealthUniversalPBR, by _StealthBrdf 0) was
+    // a look tool's comparison: a whole second lighting in every pixel's shader, never run in the game, cost a 1440p frame
+    // 0.1 ms by being there and doubled the pass's compile (2026-12-17).
+    half4 color = StealthFragmentPBR(inputData, s, _Fuzz * (1.0 - _FuzzOff));
+    // no two pieces alike: a little lighter or darker, the darker a little warmer (aged, sun-bleached; PieceHue). On the
+    // lit colour, not the albedo: an albedo that varies by pixel ran through every light loop and made the forward pass
+    // compile eight times longer (37 → 300 s in its test); the highlight's ±4 % with it is not seen.
+    half pieceHue = (half)(abs(sv.shape.w) - 2.0) * _PieceVary;
+    color.rgb *= (1.0 + pieceHue) * (1.0 - 0.3 * pieceHue * half3(1.0, 0.0, -1.0)); // (darker: red up, blue down)
+    color.rgb = MixFog(color.rgb, inputData.fogCoord); // (after the shade: a piece lost in the fog shows no outline)
     outColor = half4(color.rgb, 1.0);
 
 #ifdef _WRITE_RENDERING_LAYERS

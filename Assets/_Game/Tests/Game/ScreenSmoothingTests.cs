@@ -74,7 +74,7 @@ namespace Stealth.Tests
             var data = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRendererData>("Assets/Settings/PC_Renderer.asset");
             Assert.IsNotNull(data);
             Assert.AreEqual(UnityEngine.Rendering.Universal.DepthPrimingMode.Forced, data.depthPrimingMode);
-            foreach (var name in new[] { "Stealth/Surface", "Stealth/Skin", "Stealth/Hair", "Stealth/Shade", "Hidden/Stealth/BoneTint" })
+            foreach (var name in new[] { "Stealth/Surface", "Stealth/Lit", "Stealth/Skin", "Stealth/Hair", "Stealth/Shade", "Hidden/Stealth/BoneTint" })
             {
                 var shader = Shader.Find(name);
                 if (shader == null) continue;
@@ -83,6 +83,24 @@ namespace Stealth.Tests
                     depth |= shader.FindPassTagValue(i, new UnityEngine.Rendering.ShaderTagId("LightMode")).name is "DepthNormals" or "DepthNormalsOnly";
                 Assert.IsTrue(depth, $"{name}: no depth-normals pass — with depth priming it would not be drawn");
             }
+        }
+
+        /// <summary>
+        /// The temporal filter is ours (URP's with a disocclusion test): a drawer sliding over a wall of its own colour
+        /// left a trail of itself, which URP's colour-only rejection keeps. The renderer must carry both the swapped
+        /// shader and the pass that keeps last frame's depth for it.
+        /// </summary>
+        [Test]
+        public void TheTemporalFilterDropsWhatAMoverUncovered()
+        {
+            var data = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRendererData>("Assets/Settings/PC_Renderer.asset");
+            Assert.IsNotNull(data);
+            Assert.IsNotNull(data.postProcessData, "no post-process data: no post-processing at all");
+            Assert.AreEqual("Hidden/Stealth/TemporalAA", data.postProcessData.shaders.temporalAntialiasingPS?.name);
+            Assert.IsTrue(data.postProcessData.shaders.temporalAntialiasingPS.isSupported, "the Stealth TAA shader does not compile");
+            Assert.IsTrue(System.Linq.Enumerable.Any(data.rendererFeatures, f => f is TaaDisocclusionFeature && f.isActive),
+                "no TaaDisocclusionFeature: the filter has no last frame's depth and tests nothing");
+            Assert.Greater(new SmoothingSettings().Disocclusion, 0f);
         }
 
         [Test]

@@ -100,7 +100,7 @@ MonoBehaviour:
     Exposure: 0
     Contrast: 4
     Saturation: 0
-    Temperature: 5
+    Temperature: 0
     Tint: 0
     ColorFilter: {r: 1, g: 1, b: 1, a: 1}
     SplitShadows: {r: 0.5, g: 0.5, b: 0.5, a: 1}
@@ -116,3 +116,13 @@ MonoBehaviour:
     FogDensity: 1
     LightScale: 1
     LampGlow: 1
+  Light:
+    Kelvin: 3500
+    Tint: 0
+    Rooms:
+    - Room: 0
+      Kelvin: 3000
+      Tint: 0
+    - Room: 3
+      Kelvin: 3000
+      Tint: 0

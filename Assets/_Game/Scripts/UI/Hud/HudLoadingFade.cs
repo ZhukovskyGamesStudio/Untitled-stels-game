@@ -62,7 +62,7 @@ namespace Stealth.UI
             {
                 if (m_LoadingSince < 0f) m_LoadingSince = Time.unscaledTime;
                 loading = LoadingRules.StillLoading(me != null, me != null && me.PlacedHere, sewer != null, TheCar != null,
-                    Time.unscaledTime - m_LoadingSince);
+                    Time.unscaledTime - m_LoadingSince, lit: sewer != null || RoomFillField.LightReady(here));
                 if (!loading) { m_LoadedFor = here; m_LoadingSince = -1f; }
             }
             Stealth.Game.UploadPace.Set(loading); // (textures go up faster while nothing is seen)

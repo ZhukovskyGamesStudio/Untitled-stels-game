@@ -117,7 +117,7 @@ namespace Stealth.EditorTools
                 LightSource.LampPool = Env("POOL", style.World.LampPool);
                 LightSource.GlowScale = style.World.LampGlow >= 0f ? style.World.LampGlow : 1f;
                 // (no LateUpdate here: the lamp's share for the eye — a pooled lamp's boost — is applied by hand)
-                float scale = Env("SCALE", style.World.LightScale) * (LightSource.LampPool > 0f ? Mathf.Lerp(1f, LightMath.PoolBoost, Mathf.Clamp01(LightSource.LampPool)) : 1f);
+                float scale = Env("SCALE", style.World.LightScale) * LightMath.PoolGain(LightSource.LampPool);
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Level/RoomLight.prefab");
                 foreach (float x in new[] { -1.7f, 1.7f })
                 {
@@ -144,8 +144,11 @@ namespace Stealth.EditorTools
             // the style's own grade (TONE=aces|neutral, EXPOSURE, CONTRAST, SATURATION override it; without REAL the tool's
             // old neutral curve with nothing else, as its earlier pictures were made)
             var grade = style.Grade;
-            string tone = System.Environment.GetEnvironmentVariable("TONE") ?? (real && grade.Tonemap == StyleTonemap.Aces ? "aces" : "neutral");
-            profile.Add<Tonemapping>(true).mode.Override(tone == "aces" ? TonemappingMode.ACES : TonemappingMode.Neutral);
+            string tone = System.Environment.GetEnvironmentVariable("TONE") ?? (real && grade.Tonemap == StyleTonemap.Aces ? "aces" : real && grade.Tonemap == StyleTonemap.AgX ? "agx" : "neutral");
+            var tonemap = profile.Add<Tonemapping>(true);
+            tonemap.mode.Override(tone == "aces" ? TonemappingMode.ACES : tone == "agx" ? TonemappingMode.AgX : TonemappingMode.Neutral);
+            tonemap.agxContrast.Override(grade.AgxContrast);
+            tonemap.agxMidGrey.Override(grade.AgxMidGrey);
             var adjust = profile.Add<ColorAdjustments>(true);
             adjust.postExposure.Override(Env("EXPOSURE", grade.Exposure));
             adjust.contrast.Override(Env("CONTRAST", real ? grade.Contrast : 0f));
@@ -167,7 +170,7 @@ namespace Stealth.EditorTools
             // BOUNCE=0: without the bounced light, to set the two side by side
             VisualStyles.Bounce(float.TryParse(System.Environment.GetEnvironmentVariable("BOUNCE"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float bounce) ? bounce : style.Grade.Bounce, style.Grade.BounceReach);
             // the room's fill, as a house would give it: one room of the plan under these four lamps (FILL=0: without)
-            RoomFillField.Strength = float.TryParse(System.Environment.GetEnvironmentVariable("FILL"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float fill) ? fill : style.Grade.RoomFill;
+            RoomFillField.Strength = float.TryParse(System.Environment.GetEnvironmentVariable("FILL"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float fill) ? fill : style.Grade.RoomGI > 0f ? 0.45f : style.Grade.RoomFill; // (no solve in this tool: a style with the solved bounce gets the even fill it had before)
             // CONTACT=0: without the contact shadows, to set the two side by side
             ContactShadows.Strength = float.TryParse(System.Environment.GetEnvironmentVariable("CONTACT"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float contact) ? contact : style.Grade.Contact;
             ContactShadows.Show(Object.FindObjectsByType<Light>().Where(l => l.name == "Lamp").Select(l => (l.transform.position, 1f)).ToList(), Vector3.zero);
@@ -513,6 +516,33 @@ namespace Stealth.EditorTools
                             tex.Apply();
                             RenderTexture.active = null;
                             File.WriteAllBytes(Path.Combine(dir, $"room_{house}_{view}_{(after ? "after" : "before")}{part}{(string.IsNullOrEmpty(tag) ? "" : "_" + tag)}.png"), tex.EncodeToPNG());
+                            if (System.Environment.GetEnvironmentVariable("SURFVIEW") == "1")
+                            {
+                                // SURFVIEW=1: what the room's surfaces are, not how they are lit (the colour, smoothness and
+                                // metal the lighting is given, as LookDev's VIEWS; no post-processing: the picture holds them)
+                                string[] names = { "albedo", "smooth", "metal" };
+                                var passes = new[] { "_FxaaOff", "_BounceStrength", "_ContactStrength", "_RoomFillStrength" };
+                                var were = passes.Select(Shader.GetGlobalFloat).ToArray();
+                                Shader.SetGlobalFloat("_FxaaOff", 1f);
+                                for (int k = 1; k < passes.Length; k++) Shader.SetGlobalFloat(passes[k], 0f);
+                                bool post = camData.renderPostProcessing;
+                                camData.renderPostProcessing = false;
+                                Shader.EnableKeyword("_SURFACE_VIEW");
+                                for (int v = 0; v < names.Length; v++)
+                                {
+                                    Shader.SetGlobalFloat("_SurfaceView", v + 1);
+                                    for (int i = 0; i < 2; i++) cam.Render();
+                                    RenderTexture.active = rt;
+                                    tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                                    tex.Apply();
+                                    RenderTexture.active = null;
+                                    File.WriteAllBytes(Path.Combine(dir, $"room_{house}_{view}_{(after ? "after" : "before")}{part}{(string.IsNullOrEmpty(tag) ? "" : "_" + tag)}__{names[v]}.png"), tex.EncodeToPNG());
+                                }
+                                Shader.SetGlobalFloat("_SurfaceView", 0f);
+                                Shader.DisableKeyword("_SURFACE_VIEW");
+                                for (int k = 0; k < passes.Length; k++) Shader.SetGlobalFloat(passes[k], were[k]);
+                                camData.renderPostProcessing = post;
+                            }
                         }
                         if (roomProbe != null) roomProbe.intensity = probeWas;
                         ContactShadows.Strength = contactWas;

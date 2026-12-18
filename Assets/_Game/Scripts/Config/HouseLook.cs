@@ -37,6 +37,7 @@ namespace Stealth.Configs
         [Tooltip("Under the ceilings")] [SerializeField] internal Material CeilingFinish;
         [SerializeField] internal float CeilingTile = 1.2f;
         [Tooltip("Skirting, cornices, rails, door casings")] [SerializeField] internal Material Trim;
+        [Tooltip("A coved sheet skirting of this material instead of the baseboard (none: the style's)")] public Material Cove;
         [SerializeField] internal Material Panel, Column, Beam, Pipe;
 
         [Header("Rooms of their own")]
@@ -67,6 +68,8 @@ namespace Stealth.Configs
         [Header("Light and colour (over the style's)")]
         [SerializeField] internal HouseGrade Grade = new();
         [SerializeField] internal HouseAir Air = new();
+        [Tooltip("The colour of its lamps' light: what kind of tubes the building has (the identity is in the light, not in the grade)")]
+        public HouseLight Light = new();
 
         /// <summary>The shell is dressed in a style with these models.</summary>
         public bool ShellAppliesIn(ModelFamily family) => ShellIn == null || ShellIn.Length == 0 || Array.IndexOf(ShellIn, family) >= 0;
@@ -78,7 +81,7 @@ namespace Stealth.Configs
         /// <summary>What its things are made of in a style with these models (null: the models' own materials).</summary>
         public SurfaceSet SurfacesFor(ModelFamily family) => Surfaces != null && SurfacesIn != null && Array.IndexOf(SurfacesIn, family) >= 0 ? Surfaces : null;
 
-        bool HasShell => OwnTrim || Stairs != StairChoice.Auto || Floor != null || Wall != null || CeilingFinish != null || Trim != null || Panel != null || Column != null
+        bool HasShell => OwnTrim || Stairs != StairChoice.Auto || Floor != null || Wall != null || CeilingFinish != null || Trim != null || Cove != null || Panel != null || Column != null
             || Beam != null || Pipe != null || !KeepStyleRooms || Count(RoomLooks) > 0 || Count(RoomFloors) > 0 || DecayDensity > 0f || PosterChance > 0f;
 
         static int Count(Array a) => a?.Length ?? 0;
@@ -104,6 +107,7 @@ namespace Stealth.Configs
             if (Wall != null) { s.Wall = Wall; s.WallTile = WallTile; }
             if (CeilingFinish != null) { s.CeilingFinish = CeilingFinish; s.CeilingTile = CeilingTile; }
             if (Trim != null) s.Trim = Trim;
+            if (Cove != null) s.Cove = Cove;
             if (Panel != null) s.Panel = Panel;
             if (Column != null) s.Column = Column;
             if (Beam != null) s.Beam = Beam;

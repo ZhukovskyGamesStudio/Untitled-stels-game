@@ -20,9 +20,16 @@ namespace Stealth.Game
 
         /// <summary>
         /// The longest the car drives on waiting for a peer that has not built the house yet (P27: a peer loads the house's
-        /// content first — a cold disk after a restart is slow). Past it the car arrives all the same.
+        /// content first — a cold disk after a restart is slow) and then its light (<see cref="LightWait"/>). Past it the
+        /// car arrives all the same.
         /// </summary>
-        public const float MostPeerWait = 60f;
+        public const float MostPeerWait = 60f + LightWait;
+
+        /// <summary>
+        /// The longest a peer waits for its house's bounce light (RoomFillField.LightReady) before it says the house is
+        /// built: the car drives on and a new session stays black meanwhile (a hospital's solve took 12 s, 2026-12-14).
+        /// </summary>
+        public const float LightWait = 40f;
 
         /// <summary>
         /// Whether the car may change into the basement: every peer says it has built this house (<paramref name="built"/>:
