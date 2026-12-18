@@ -38,7 +38,7 @@ namespace Stealth.UI
         internal int OverCrate = -1;
 
         /// <summary>The gap between the bench's panel and the crates' over it, canvas units.</summary>
-        const float OverBench = 10f;
+        internal const float OverBench = 10f;
 
         float m_Base = float.NaN;
 

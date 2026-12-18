@@ -269,6 +269,18 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheBenchAndTheCratesStandOverTheQuickSlots()
+        {
+            var ui = Load($"{Prefabs}/UI/Inventory.prefab").GetComponent<InventoryUI>();
+            float top = ui.Panel.anchoredPosition.y + ui.Panel.sizeDelta.y;
+            foreach (var panel in new[] { ui.BenchPanel, ui.CratesPanel })
+                Assert.GreaterOrEqual(((RectTransform)panel.transform).anchoredPosition.y, top, $"{panel.name}: covers the backpack's quick slots");
+            // both open at the car: the crates over the bench, still on a 720 px high screen
+            float both = top + ((RectTransform)ui.BenchPanel.transform).sizeDelta.y + ((RectTransform)ui.CratesPanel.transform).sizeDelta.y;
+            Assert.Less(both, 700f, "the bench and the crates over it leave the screen");
+        }
+
+        [Test]
         public void TheHudHasAnIconForEveryCondition()
         {
             var hud = Load($"{Prefabs}/UI/HUD.prefab").GetComponent<GameHUD>();

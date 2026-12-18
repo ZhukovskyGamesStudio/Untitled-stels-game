@@ -115,6 +115,9 @@ namespace Stealth.EditorTools
             return root;
         }
 
+        /// <summary>Where the bench's and the crates' cards stand: over the open backpack with its row of quick slots.</summary>
+        static float AboveBackpack(InventoryUI ui) => ui.Panel.anchoredPosition.y + ui.Panel.sizeDelta.y + 8f;
+
         /// <summary>An item slot on <paramref name="rt"/>: its frame, the layer its thing is drawn on, its caption.</summary>
         static ItemSlot Slot(RectTransform rt, byte place, float fit, Text label, bool openOnly)
         {
@@ -163,8 +166,7 @@ namespace Stealth.EditorTools
             int n = Stealth.Items.CraftBook.BenchSize;
             float gw = n * c, gh = n * c;
             float w = pad + gw + gap + side + pad, h = title + pad + gh + pad;
-            // above the backpack (its panel is ~190 px high, 13 px off the bottom)
-            var panel = R(root, "Bench", BottomCenter, BottomCenter, new Vector2(0, 222), new Vector2(w, h));
+            var panel = R(root, "Bench", BottomCenter, BottomCenter, new Vector2(0, AboveBackpack(ui)), new Vector2(w, h));
             Card(Stretch(panel, "Background"));
             Ink(R(panel, "Title", TopLeft, TopLeft, new Vector2(pad, -4), new Vector2(gw + gap + side - 24, 24)), L("bench.title"), 16, TextAnchor.LowerLeft, Face.Caps);
             RuleLine(panel, TopLeft, TopLeft, new Vector2(pad, -title), w - 2 * pad, UiPalette.Ink, 1.5f);
@@ -226,7 +228,7 @@ namespace Stealth.EditorTools
             float gw = cols * c, gh = rows * c;
             float w = pad + n * gw + (n - 1) * gap + pad, h = title + label + gh + pad;
             // where the bench's panel is (InventoryCratesView lifts it over the bench's while that is open)
-            var panel = R(root, "Crates", BottomCenter, BottomCenter, new Vector2(0, 222), new Vector2(w, h));
+            var panel = R(root, "Crates", BottomCenter, BottomCenter, new Vector2(0, AboveBackpack(ui)), new Vector2(w, h));
             Card(Stretch(panel, "Background"));
             Ink(R(panel, "Title", TopLeft, TopLeft, new Vector2(pad, -4), new Vector2(w - 2 * pad, 24)), L("crates.title"), 16, TextAnchor.LowerLeft, Face.Caps);
             RuleLine(panel, TopLeft, TopLeft, new Vector2(pad, -title), w - 2 * pad, UiPalette.Ink, 1.5f);

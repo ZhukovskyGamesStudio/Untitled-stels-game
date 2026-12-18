@@ -495,7 +495,7 @@ namespace Stealth.EditorTools
             On(view.Flash, false);
             On(view.FaceFlash, false);
             On(view.Ring, false);
-            Call(view, "DrawScope", 0f, 0.7f);
+            Call(view, "DrawScope", 0f, 0.7f, view.Trace, view.TraceLine, view.TraceGlow);
             view.Hint.text = "Мышь — крутить · ЛКМ — попробовать · Пробел — уйти";
             return new List<GameObject> { go };
         }
@@ -579,6 +579,9 @@ namespace Stealth.EditorTools
             On(ui.Header);
             ui.ValueLabel.text = "34 очк.";
             On(ui.BenchPanel);
+            On(ui.CratesPanel);
+            var bench = (RectTransform)ui.BenchPanel.transform;
+            ((RectTransform)ui.CratesPanel.transform).anchoredPosition = new Vector2(0f, bench.anchoredPosition.y + bench.sizeDelta.y + InventoryCratesView.OverBench);
             On(ui.BeltPanel);
             if (ui.BodyPanel != null) ui.BodyPanel.alpha = 1f;
             On(ui.LegsMark);
