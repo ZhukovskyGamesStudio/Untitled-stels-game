@@ -90,7 +90,13 @@ namespace Stealth.Player
             new(GameAction.CallHelp, "team", KeyBinding.Of(Key.Z)),
             new(GameAction.PushToTalk, "team", KeyBinding.Of(Key.CapsLock)),
             new(GameAction.Ghost, "other", KeyBinding.Of(Key.F5)),
+            new(GameAction.Quick1, "actions", KeyBinding.Of(Key.Digit1)),
+            new(GameAction.Quick2, "actions", KeyBinding.Of(Key.Digit2)),
+            new(GameAction.Quick3, "actions", KeyBinding.Of(Key.Digit3)),
         };
+
+        /// <summary>The action of quick slot <paramref name="slot"/> (0–2).</summary>
+        public static GameAction QuickAction(int slot) => GameAction.Quick1 + slot;
 
         const string Prefix = "stealth.key.";
         static readonly KeyBinding[] s_Bindings = Defaults();

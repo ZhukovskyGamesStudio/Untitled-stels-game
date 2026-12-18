@@ -84,8 +84,8 @@ namespace Stealth.UI
             if (e.Shape == ItemCatalog.Flashlight) return e.Color > 0 || me.FlashlightOn ? Loc.T(me.FlashlightOn ? "hint.flashlight.off" : "hint.flashlight.on") : null;
             if (e.Shape == ItemCatalog.Battery)
                 for (int i = 0; i < inventory.Items.Count; i++) if (inventory.Backpack.CanRecharge(i)) return Loc.T("hint.battery.use");
-            if (e.Shape == ItemCatalog.Medkit) return me.Hp < HealthState.MaxHp ? Loc.T("hint.medkit") : null;
-            if (e.Shape == ItemCatalog.Bandage) return me.Hp < HealthState.MaxHp ? Loc.T("hint.bandage") : null;
+            if (e.Shape == ItemCatalog.Medkit) return me.Traumas != Trauma.None ? Loc.T("hint.medkit") : null;
+            if (e.Shape == ItemCatalog.Bandage) return me.Traumas != Trauma.None ? Loc.T("hint.bandage") : null;
             if (e.Shape == ItemCatalog.Coffee) return Loc.T("hint.coffee");
             if (e.Shape == ItemCatalog.Espresso) return Loc.T("hint.espresso");
             if (e.Shape is ItemCatalog.Tablet or ItemCatalog.ProTablet) return Loc.T("hint.tablet");
@@ -106,8 +106,6 @@ namespace Stealth.UI
                 Downed = me.Downed,
                 Netted = me.Netted && !me.Downed,
                 StruggleProgress = me.StruggleShare,
-                Hp = me.Hp,
-                CanGetUp = me.CanGetUp,
                 Watching = me.Watching != null,
                 MenuOpen = GameMenu.IsOpen,
                 CursorMode = me.CursorMode,

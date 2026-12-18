@@ -73,6 +73,7 @@ namespace Stealth.Net
 
         public void RequestPickup(WorldItem item, byte x, byte y, byte rot) => PickupRpc(item.GetComponent<NetworkObject>(), x, y, rot);
         public void RequestMove(int index, byte x, byte y, byte rot) => MoveRpc(index, x, y, rot);
+        public void RequestQuick(int slot) => QuickRpc((byte)slot);
         public void RequestSwapHand(int index) => SwapHandRpc(index);
         public void RequestDrop(int index, Vector3 position, float yaw) => DropRpc(index, position, yaw);
         public void RequestDeposit(int index) => DepositRpc(index);
@@ -163,6 +164,9 @@ namespace Stealth.Net
 
         [Rpc(SendTo.Server)]
         void MoveRpc(int index, byte x, byte y, byte rot) => m_Inventory.MoveServer(index, x, y, rot);
+
+        [Rpc(SendTo.Server)]
+        void QuickRpc(byte slot) => m_Inventory.QuickServer(slot);
 
         [Rpc(SendTo.Server)]
         void SwapHandRpc(int index) => m_Inventory.SwapHandServer(index);

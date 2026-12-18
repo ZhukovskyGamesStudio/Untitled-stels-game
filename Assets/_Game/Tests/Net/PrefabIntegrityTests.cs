@@ -230,6 +230,34 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void InventoryScreenHasASlotPerOneThingPlace()
+        {
+            // the hand, the quick slots, the head, the belt, the feet: each drawn and reachable exactly once
+            var ui = Load($"{Prefabs}/UI/Inventory.prefab").GetComponent<InventoryUI>();
+            var places = new List<byte> { Stealth.Player.Backpack.HandX, Stealth.Player.Backpack.HeadX, Stealth.Player.Backpack.WornX, Stealth.Player.Backpack.FeetX };
+            for (int q = 0; q < Stealth.Player.Backpack.QuickSlots; q++) places.Add((byte)(Stealth.Player.Backpack.QuickX0 + q));
+            CollectionAssert.AreEquivalent(places, ui.Slots.Select(s => s.X).ToList());
+            foreach (var slot in ui.Slots)
+            {
+                Assert.IsNotNull(slot.Root, $"slot {slot.X}: its rect");
+                Assert.IsNotNull(slot.Items, $"slot {slot.X}: where its thing is drawn");
+                Assert.IsNotNull(slot.Background, $"slot {slot.X}: its frame");
+            }
+            Assert.IsNotNull(ui.BodyPanel, "the body panel");
+            Assert.IsNotNull(ui.LegsMark);
+            Assert.IsNotNull(ui.LungsMark);
+        }
+
+        [Test]
+        public void TheHudHasAnIconForEveryCondition()
+        {
+            var hud = Load($"{Prefabs}/UI/HUD.prefab").GetComponent<GameHUD>();
+            Assert.AreEqual(Stealth.Player.StatusRules.Kinds, hud.StatusSprites.Length);
+            for (int i = 0; i < hud.StatusSprites.Length; i++) Assert.IsNotNull(hud.StatusSprites[i], $"{(Stealth.Player.Condition)i}: its icon");
+            Assert.AreEqual(Stealth.Player.StatusRules.Kinds, hud.StatusIcons.Length, "room in the row for every condition at once");
+        }
+
+        [Test]
         public void GameSceneOnlyBootsAndTheContentRootHoldsTheGame()
         {
             // (P27: the scene links to no prefab — every asset is built once, into the content; Boot makes the screens)

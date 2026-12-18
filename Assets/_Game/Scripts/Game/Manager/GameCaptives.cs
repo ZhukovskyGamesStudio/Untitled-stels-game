@@ -45,7 +45,7 @@ namespace Stealth.Game
             if (check) m_NextCaptiveCheck = Time.time + 0.5f;
             foreach (var p in PlayerController.All)
             {
-                if (!p.KnockedOut) continue;
+                if (!p.Downed) continue;
                 out_++;
                 float lying = Time.time - p.HeldSince;
                 if (p.Captive == CaptiveKind.Ward)

@@ -62,7 +62,7 @@ namespace Stealth.Audio
         float m_BannerMuteUntil;
         bool m_WasCursor;
 
-        class Walker { public Vector3 Pos; public bool InCar; public float NextStep; public float Climb; public bool Climbing; public readonly AirState Air = new(); public bool Downed; public float NextGas; }
+        class Walker { public Vector3 Pos; public bool InCar; public float NextStep; public float Climb; public bool Climbing; public readonly AirState Air = new(); public bool Downed; public float NextGas; public double CoughCheckedAt = double.NaN; }
         float m_NextHostage;
         int m_HostageSaid, m_HostageLast = -1;
         class Watched
@@ -514,6 +514,13 @@ namespace Stealth.Audio
                     Sfx.At(p.Downed ? Bank.Downed : Bank.Revive, pos + Vector3.up, 1f, Sfx.Group.Items, p.Downed ? PeopleSounds.VoicePitch(p.Look, p.Person) : 1f);
                     w.Downed = p.Downed;
                 }
+                // hurt lungs: a cough now and then, at the moments the owner makes its noise (the same rule on every peer)
+                double nowServer = Session.ServerTime;
+                double coughFrom = double.IsNaN(w.CoughCheckedAt) ? nowServer : w.CoughCheckedAt;
+                w.CoughCheckedAt = nowServer;
+                if (!p.Downed && TraumaRules.Has(p.Traumas, Trauma.Lungs) && Bank.GasCough != null && Bank.GasCough.Length > 0
+                    && TraumaRules.Coughs(p.CoughSeed, coughFrom, nowServer, p.TraumaTuning))
+                    Sfx.At(Bank.GasCough[Bank.GasCough.Length - 1], pos + Vector3.up * 1.6f, volume, Sfx.Group.Footsteps, PeopleSounds.VoicePitch(p.Look, p.Person));
                 if (p.Downed) continue;
 
                 // the gas: heavy breathing, then coughing ever harder (everyone hears it, from the replicated share)

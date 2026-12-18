@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 5043020337040647095}
   - component: {fileID: 1173337911420734694}
   - component: {fileID: 406351488178295006}
+  - component: {fileID: 8795082725449961664}
   m_Layer: 0
   m_Name: Title
   m_TagString: Untagged
@@ -59,7 +60,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Text
   m_Material: {fileID: 0}
-  m_Color: {r: 0.13725491, g: 0.14901961, b: 0.16862746, a: 1}
+  m_Color: {r: 0.9098039, g: 0.8862745, b: 0.8235294, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -80,6 +81,21 @@ MonoBehaviour:
     m_VerticalOverflow: 1
     m_LineSpacing: 1
   m_Text: "\u2014"
+--- !u!114 &8795082725449961664
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2406957380110104292}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cfabb0440166ab443bba8876756fdfa9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Shadow
+  m_EffectColor: {r: 0, g: 0, b: 0, a: 0.8}
+  m_EffectDistance: {x: 1, y: -1.5}
+  m_UseGraphicAlpha: 1
 --- !u!1 &5009803445858005004
 GameObject:
   m_ObjectHideFlags: 0
@@ -140,7 +156,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.68235296, g: 0.7411765, b: 0.79607844, a: 0.7}
+  m_Color: {r: 0.08235294, g: 0.08627451, b: 0.101960786, a: 0.8}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -351,15 +367,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4568595036243613690, guid: 175241a686b59f044b020994f1daac97, type: 3}
-      propertyPath: m_Colors.m_NormalColor.b
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 4568595036243613690, guid: 175241a686b59f044b020994f1daac97, type: 3}
-      propertyPath: m_Colors.m_NormalColor.g
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 4568595036243613690, guid: 175241a686b59f044b020994f1daac97, type: 3}
-      propertyPath: m_Colors.m_NormalColor.r
+      propertyPath: m_Colors.m_PressedColor.a
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4568595036243613690, guid: 175241a686b59f044b020994f1daac97, type: 3}
@@ -388,18 +396,6 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4568595036243613690, guid: 175241a686b59f044b020994f1daac97, type: 3}
       propertyPath: m_Colors.m_DisabledColor.r
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 4568595036243613690, guid: 175241a686b59f044b020994f1daac97, type: 3}
-      propertyPath: m_Colors.m_SelectedColor.b
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 4568595036243613690, guid: 175241a686b59f044b020994f1daac97, type: 3}
-      propertyPath: m_Colors.m_SelectedColor.g
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 4568595036243613690, guid: 175241a686b59f044b020994f1daac97, type: 3}
-      propertyPath: m_Colors.m_SelectedColor.r
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4568595036243613690, guid: 175241a686b59f044b020994f1daac97, type: 3}

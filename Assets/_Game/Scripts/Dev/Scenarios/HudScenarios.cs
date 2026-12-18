@@ -44,10 +44,10 @@ namespace Stealth.Dev
             Me.Cheats.RequestCheat(Cheat.KillRobots, true);
             Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
             yield return new WaitForSeconds(0.4f);
-            int hp = Me.Hp;
+            bool wasDown = Me.Downed;
             if (Me.IsServer) Me.HitServer(Me.transform.position + Me.transform.right);
             yield return new WaitForSeconds(0.3f);
-            Log($"cheats: robots off {Detector.All.Count(d => d.IsHacked)}/{Detector.All.Count}, invulnerable hp {hp} -> {Me.Hp}, panel open {UI.CheatPanel.IsOpen}");
+            Log($"cheats: robots off {Detector.All.Count(d => d.IsHacked)}/{Detector.All.Count}, invulnerable down {wasDown} -> {Me.Downed}, panel open {UI.CheatPanel.IsOpen}");
             if (panel != null) panel.SetOpen(false);
 
             // outside: the yard round the player opens on the map, not further

@@ -102,11 +102,14 @@ namespace Stealth.Player
         internal FootstepNoise m_Footsteps = new();
         internal InteractionSettings Interaction = new();
         internal HealthSettings m_HealthSettings;
+        internal TraumaSettings TraumaTuning = new();
 
         // ------------------------------------------------------------------ replicated state
 
-        /// <summary>Server-owned.</summary>
-        public int Hp { get; internal set; } = HealthState.MaxHp;
+        /// <summary>Server-owned: what the body carries from house to house until healed.</summary>
+        public Trauma Traumas { get; internal set; }
+        /// <summary>The seed of this player's coughs (<see cref="TraumaRules.Coughs"/>): the same on every peer.</summary>
+        public int CoughSeed => (int)ClientId;
         /// <summary>Server-owned.</summary>
         public bool Downed { get; internal set; }
         /// <summary>Server-owned: hiding in the hatch (robots do not see you; when the whole team is in, it leaves the house).</summary>
@@ -179,7 +182,7 @@ namespace Stealth.Player
         /// <summary>Where the owner's requests go: the network twin, or (no twin: offline, tests) straight to this player's server side.</summary>
         internal IPlayerLink Link => m_Link ?? (m_Offline ??= new OfflinePlayerLink(this));
         internal int PlacedSeed;
-        internal HealthState Health = HealthState.Full(0f);
+        internal HealthState Health = HealthState.Fresh(0f);
         internal Vector3 ServerLastPos;
 
         /// <summary>Horizontal speed measured on the server from the replicated position (for vibration sensors).</summary>
@@ -216,11 +219,6 @@ namespace Stealth.Player
             if (Motor != null && IsOwner) Motor.SetGhost(on);
         }
 
-        /// <summary>Lying with no HP: only a teammate can lift you (lying with HP left you get up yourself).</summary>
-        public bool KnockedOut => Downed && Hp == 0;
-        /// <summary>Owner: lying with HP left long enough to get up (Space).</summary>
-        public bool CanGetUp => Downed && Hp > 0 && Time.time >= m_DownedSince + m_HealthSettings.GetUpDelay;
-        internal float m_DownedSince;
         public float GroundSpeed => ServerSpeed;
         public Vector3 GroundVelocity => ServerVelocity;
 
@@ -246,6 +244,7 @@ namespace Stealth.Player
             Gas = new GasExposure(tuning.Gas);
             Interaction = tuning.Interaction;
             m_HealthSettings = tuning.Health;
+            TraumaTuning = tuning.Traumas;
             Captivity.CaptiveTuning = tuning.Captive;
             Ailments.AilmentTuning = tuning.Ailments;
             Motor.Landed += OnLanded;
@@ -308,10 +307,9 @@ namespace Stealth.Player
         }
 
         /// <summary>Client: health as decided by the server.</summary>
-        public void ApplyServerState(int hp, bool downed, bool inHatch, int hatch = 0, bool flashlight = false)
+        public void ApplyServerState(Trauma traumas, bool downed, bool inHatch, int hatch = 0, bool flashlight = false)
         {
-            if (downed && !Downed) m_DownedSince = Time.time;
-            Hp = hp;
+            Traumas = traumas;
             Downed = downed;
             InHatch = inHatch;
             HatchIndex = hatch;
@@ -509,11 +507,6 @@ namespace Stealth.Player
 
         void UpdateInteractions()
         {
-            // Knocked down with HP left: Space gets you up — when the robot that hit you has gone.
-            if (Downed && !UiFocus.PauseMenu && CanGetUp && Controls.Pressed(GameAction.Jump))
-            {
-                Link.SendGetUp();
-            }
             if (UiFocus.PauseMenu) { ReviveProgress = 0; ReviveTarget = null; return; }
             if (Controls.Pressed(GameAction.Unstuck) && !CursorMode) Placement.RequestUnstuck();
             if (Downed) { ReviveProgress = 0; ReviveTarget = null; SafeCracking.LeaveAllModes(); return; }
@@ -529,6 +522,10 @@ namespace Stealth.Player
             UnityEngine.Profiling.Profiler.BeginSample("PC.I.Storage"); UseActions.UpdateStorage(); UnityEngine.Profiling.Profiler.EndSample();
             UnityEngine.Profiling.Profiler.BeginSample("PC.I.Terminal"); Terminals.UpdateTerminal(holdE); UnityEngine.Profiling.Profiler.EndSample();
             UnityEngine.Profiling.Profiler.BeginSample("PC.I.Use"); UseActions.UpdateUse(holdE); UnityEngine.Profiling.Profiler.EndSample();
+            // the quick slots: 1–3 put their thing in the hand (not at a lock panel: its number keys are its own)
+            if (!AtVaultLock && CrackingSafe == null && !Driving && Inventory != null)
+                for (int slot = 0; slot < Backpack.QuickSlots; slot++)
+                    if (Controls.Pressed(Controls.QuickAction(slot))) Inventory.RequestQuick(slot);
             // the storage robot: B calls it here, N sends it to the exit (once the exit room is known)
             if (!CursorMode && !Downed)
                 foreach (var (action, command) in BotKeys)
@@ -583,7 +580,7 @@ namespace Stealth.Player
         public void HitServer(Vector3 source, DownCause cause = DownCause.Servant) => Vitals.HitServer(source, cause);
 
         /// <summary>Lying with nobody holding them (a carrier may lift them).</summary>
-        public bool CanBeCarried => IsSpawned && KnockedOut && Captive == CaptiveKind.None && !InHatch;
+        public bool CanBeCarried => IsSpawned && Downed && Captive == CaptiveKind.None && !InHatch;
 
         /// <summary>Server: the seed of the last house this player's peer has built (the car's arrival waits for every peer).</summary>
         public int BuiltSeed { get; private set; }

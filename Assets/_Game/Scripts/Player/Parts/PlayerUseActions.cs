@@ -165,11 +165,11 @@ namespace Stealth.Player
             m_Player.Link.SendUse(m_Player.UseTarget.Kind, m_Player.UseTarget.Index);
         }
 
-        /// <summary>Server: the med table raised this player's health.</summary>
-        public void HealServer(int hp)
+        /// <summary>Server: a cure (the med table, a medkit, a bandage) took traumas off this player.</summary>
+        public void HealServer(Cure cure)
         {
-            m_Player.Health.Heal(hp);
-            m_Player.Vitals.PublishHealth();
+            if (m_Player.Downed) return;
+            m_Player.Vitals.HurtServer(TraumaRules.Heal(m_Player.Traumas, cure));
         }
 
         /// <summary>Owner: hide in the hatch or climb out (also a test hook).</summary>

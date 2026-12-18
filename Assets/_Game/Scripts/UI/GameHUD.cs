@@ -14,7 +14,8 @@ namespace Stealth.UI
     /// <summary>
     /// HUD presenter (prefab UI/HUD). Principle: almost no text. The reticle changes its glyph when E would do something
     /// (<see cref="ReticleRules"/>), the keys of the moment sit quietly in the bottom right corner (<see cref="HintRules"/>),
-    /// noise, light and health are icons in the bottom left; overlays only while something is happening (damage, gas, alarm).
+    /// light, noise and hack charges are gauges bottom left with the row of conditions over them (traumas, the nurse's
+    /// after-effects…); overlays only while something is happening (damage, gas, alarm).
     /// Every element is pre-built in the prefab; this component only shows, hides, moves and recolours them.
     /// </summary>
     public class GameHUD : MonoBehaviour
@@ -42,7 +43,6 @@ namespace Stealth.UI
         [SerializeField] internal CanvasGroup ContentGroup;
 
         [Header("Overlays")]
-        [SerializeField] internal Image LowHpVignette;
         [SerializeField] internal Image HitFlash;
         [SerializeField] internal Image GasVignette;
         [Tooltip("The coffee's speed lines round the edges (Tools/Art/generate_speed_lines.py): shown while running caffeinated.")]
@@ -98,26 +98,35 @@ namespace Stealth.UI
         [Tooltip("How loud you are: a speaker with 0–3 waves.")]
         [SerializeField] internal Image Speaker;
         [SerializeField] internal Sprite[] SpeakerSprites;
-        [SerializeField] internal Image[] Hearts;
-        [SerializeField] internal Sprite HeartFull, HeartEmpty;
+        [Tooltip("The eye's gauge: segments lit by how lit you are.")]
+        [SerializeField] internal Image[] EyeCells;
+        [Tooltip("The ear's gauge: segments lit by how loud you are.")]
+        [SerializeField] internal Image[] NoiseCells;
+        [Tooltip("The charges' gauge (the lightning): one segment per hack slot of the team, lit while free (shown in a house).")]
+        [SerializeField] internal Image[] HackCells;
+        [SerializeField] internal GameObject HackGauge;
+        [Tooltip("The row of conditions over the gauges (StatusRules): icons in order, the unused ones hidden.")]
+        [SerializeField] internal Image[] StatusIcons;
+        [Tooltip("Each condition's icon, indexed by Condition.")]
+        [SerializeField] internal Sprite[] StatusSprites;
         [Tooltip("The team's hack slots, bottom left: lit = a robot / device is switched off.")]
         [SerializeField] internal Image[] HackSlots;
         [Tooltip("The card the hack slots lie on, beside the status card: shown only while there are slots to show (the keyboard in the hand), as wide as they are.")]
         [SerializeField] internal RectTransform HackPanel;
         /// <summary>The hack card's layout: from one slot to the next, and its padding left and right.</summary>
         public const float HackStep = 28f, HackPad = 8f;
-        [Tooltip("Tired arms: this player has swung a hammer in this house (it cannot again; a teammate can).")]
-        [SerializeField] internal Image TiredArms;
         [Header("The house's clock")]
-        [Tooltip("Its time card: from plain paper through the pink copy to a reddish sheet as extra robots come.")]
+        [Tooltip("Its plate: the steel reddens stage by stage of the house's awareness.")]
         [SerializeField] internal Image ClockPanel;
+        [Tooltip("How long the team has been in this house.")]
+        [SerializeField] internal Text HouseTime;
         [Tooltip("A small tab on the clock's card in the colour of the danger zone the player stands in (green, yellow, red).")]
         [SerializeField] internal Image ZoneTab;
-        [SerializeField] internal Text ClockTime, ClockNext, ClockCount;
+        [SerializeField] internal Text ClockTime, ClockNext;
         [Tooltip("The frame rate and the frame's time (Settings: show FPS), top middle")]
         [SerializeField] internal Text FpsLabel;
-        [Tooltip("From the last extra robot to the next.")]
-        [SerializeField] internal BarView ClockBar;
+        [Tooltip("The awareness meter: segments lit as the house grows aware of the team.")]
+        [SerializeField] internal Image[] AwarenessCells;
         [Tooltip("The awareness bar's marks where its stages begin (HouseClockRules.StageTicks), the unused ones hidden.")]
         [SerializeField] internal RectTransform[] ClockTicks;
         [Header("The team comes up into the house")]
@@ -283,14 +292,13 @@ namespace Stealth.UI
             Status.ShowNoise(me, now);
             Status.ShowVisibility(me, now);
             UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("HUD.QuotaHealthSlots");
+            UnityEngine.Profiling.Profiler.BeginSample("HUD.QuotaStatusSlots");
             HouseCard.ShowQuota(gm, now);
             Callouts.ShowHatchMarker(gm, me);
-            Status.ShowHealth(me);
+            Status.ShowConditions(gm, me);
             Status.ShowHackSlots(gm, me);
             HouseCard.ShowTopLeft(gm, me);
             UnityEngine.Profiling.Profiler.EndSample();
-            Status.ShowTiredArms(gm, me);
             UnityEngine.Profiling.Profiler.BeginSample("HUD.ClockTeamMaps");
             Clock.ShowHouseClock(gm);
             Overlays.ShowEntryBanner(gm);

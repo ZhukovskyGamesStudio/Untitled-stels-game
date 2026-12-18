@@ -134,8 +134,6 @@ namespace Stealth.Game
         void SendNoise(Vector3 position, float radius);
         void SendGasKnockout();
         void SendRevive(PlayerController target);
-        /// <summary>Owner → server: get up after being knocked down (HP left).</summary>
-        void SendGetUp();
         /// <summary>Owner → server: this peer has built the house of this seed (the car's arrival waits for every peer).</summary>
         void SendBuilt(int seed);
         /// <summary>Owner → server: tore out of the net.</summary>
@@ -184,6 +182,8 @@ namespace Stealth.Game
         void RequestSellWorld(WorldItem item);
         /// <summary>Everything in the backpack into the first free spots of the stash (what does not fit stays).</summary>
         void RequestStashAll();
+        /// <summary>A quick slot's key: its thing into the hand, the held one into the slot (<see cref="Player.Backpack.QuickToHand"/>).</summary>
+        void RequestQuick(int slot);
         /// <summary>A thing from the car's bed into a cell of the backpack (named by value: <see cref="Vehicles.CargoItem.Pack"/>).</summary>
         void RequestTakeCargo(ulong cargo, byte x, byte y, byte rot);
         /// <summary>A thing of the backpack onto these cells of the car's bed.</summary>

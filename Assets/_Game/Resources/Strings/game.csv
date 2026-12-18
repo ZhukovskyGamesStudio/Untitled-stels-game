@@ -28,7 +28,7 @@ banner.bot_no_way,{=name.raccoon.dat} туда не пробраться,{=name.
 banner.bot_home,{=name.raccoon} бежит к машине,{=name.raccoon} is running back to the car
 banner.bot_riding,{=name.raccoon} не прыгает на ходу,{=name.raccoon} won't jump off a moving car
 banner.bot_unsafe,{=name.raccoon} ждёт в вентиляции: внизу охрана,{=name.raccoon} waits in the vent: there are guards below
-banner.healed,{0}: здоровье {1},{0}: health {1}
+banner.healed,{0}: травмы вылечены,{0}: traumas healed
 banner.car_upgraded,{0}: {1} — уровень {2},{0}: {1} — level {2}
 banner.stun,{0}: оглушитель · {1} с,{0}: stunner · {1} s
 banner.gate_open,Ворота открыты,Gate open

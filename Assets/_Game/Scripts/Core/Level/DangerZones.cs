@@ -91,7 +91,7 @@ namespace Stealth.Level
         [Tooltip("Share of the house's floor that is living, green, the rooms nearest the entry (0: green is whatever the core and the workshop leave — then the workshop is YellowShare). Above 0 every other room is the workshop.")]
         [Range(0f, 1f)] [SerializeField] internal float GreenShare;
         [Tooltip("Cores of a house, each grown from its own heart, on different floors where it can; the red share is split between them.")]
-        [Min(1)] public int Hearts = 1;
+        [Min(1)] [SerializeField] internal int Hearts = 1;
         [Tooltip("A core room lies on its heart's floor, at most so far from the heart, m (0: anywhere, through the corridors).")]
         [Min(0f)] [SerializeField] internal float CoreReach;
     }

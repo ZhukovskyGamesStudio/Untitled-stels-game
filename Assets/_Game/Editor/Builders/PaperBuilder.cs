@@ -62,12 +62,18 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>A paper sprite (Art/Sprites/UI/Paper) with its 9-slice border (left, bottom, right, top).</summary>
-        internal static Sprite PaperSprite(string name, Vector4 border = default)
+        internal static Sprite PaperSprite(string name, Vector4 border = default) =>
+            SlicedSprite($"{PaperDir}/{name}.png", border, name is "graph" or "lines", "Tools/Art/generate_paper_ui.py");
+
+        /// <summary>
+        /// A sprite drawn by a script of Tools/Art, imported for the interface: single, no mipmaps, uncompressed (thin lines:
+        /// no blocks), with its 9-slice border (left, bottom, right, top); <paramref name="tiled"/> — it repeats.
+        /// </summary>
+        internal static Sprite SlicedSprite(string path, Vector4 border, bool tiled, string script)
         {
-            var path = $"{PaperDir}/{name}.png";
             if (AssetImporter.GetAtPath(path) is not TextureImporter importer)
-                throw new System.IO.FileNotFoundException($"{path}: run Tools/Art/generate_paper_ui.py");
-            var wrap = name is "graph" or "lines" ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                throw new System.IO.FileNotFoundException($"{path}: run {script}");
+            var wrap = tiled ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             if (importer.textureType != TextureImporterType.Sprite || importer.mipmapEnabled || !importer.alphaIsTransparency
                 || importer.spriteBorder != border || importer.wrapMode != wrap || importer.textureCompression != TextureImporterCompression.Uncompressed)
             {
@@ -77,7 +83,7 @@ namespace Stealth.EditorTools
                 importer.mipmapEnabled = false;
                 importer.wrapMode = wrap;
                 importer.alphaIsTransparency = true;
-                importer.textureCompression = TextureImporterCompression.Uncompressed; // thin ink lines: no blocks
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
                 importer.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);

@@ -23,8 +23,10 @@ namespace Stealth.EditorTools
     public static class InventoryScreenBuilder
     {
         /// <summary>
-        /// The backpack as an inventory form: a card on a clip with graph paper where the grid is, the total typed on a
-        /// highlighted caption above it; the belt bag and the hand slot are sticky notes stuck beside it.
+        /// The backpack as the reference draws it: a leather bag with a steel tray where the grid is, the total etched beside
+        /// the quick slots above it (keys 1–3), the hand's slot right of it, the belt bag's grid on a plate left of it; the
+        /// body panel at the screen's right while the inventory is open — the blueprint with its hurt marks and the head,
+        /// belt and feet slots.
         /// </summary>
         internal static GameObject BuildInventoryScreen(UiElements e)
         {
@@ -33,27 +35,35 @@ namespace Stealth.EditorTools
             ui.Canvas = (RectTransform)root.transform;
             const float c = InventoryUI.Cell;
             float gw = InventoryLayout.Width * c, gh = InventoryLayout.Height * c;
+            var slots = new List<ItemSlot>();
 
-            const float pad = 16f;
-            ui.Panel = R(root.transform, "Panel", BottomCenter, BottomCenter, new Vector2(0, 13), new Vector2(gw + 2 * pad, gh + 2 * pad + 24));
-            ui.GridBackground = Card(R(ui.Panel, "GridBackground", BottomCenter, BottomCenter, Vector2.zero, new Vector2(gw + 2 * pad + 4, gh + 2 * pad + 4)));
-            var paper = Img(R(ui.GridBackground.rectTransform, "Graph", TopLeft, TopLeft, new Vector2(pad, -pad), new Vector2(gw, gh)), UiPalette.Rule.A(0.55f), PaperSprite("graph"));
-            paper.type = Image.Type.Tiled;
-            var header = R(ui.Panel, "Header", BottomCenter, BottomCenter, new Vector2(0, gh + 2 * pad + 2), new Vector2(gw + 2 * pad, 24));
+            const float pad = 24f, quick = 46f, row = quick + 8f;
+            float bw = gw + 2 * pad + 20, bh = gh + 2 * pad;
+            ui.Panel = R(root.transform, "Panel", BottomCenter, BottomCenter, new Vector2(0, 13), new Vector2(bw, bh + row));
+            ui.GridBackground = MetalBuilder.BagFrame(R(ui.Panel, "GridBackground", BottomCenter, BottomCenter, Vector2.zero, new Vector2(bw, bh)));
+
+            // the quick slots above the bag's left half, their keys in their corners
+            for (int q = 0; q < Stealth.Player.Backpack.QuickSlots; q++)
+            {
+                var rt = R(ui.Panel, $"Quick{q + 1}", BottomLeft, BottomLeft, new Vector2(10 + q * (quick + 6), bh + 4), new Vector2(quick, quick));
+                var key = MetalBuilder.Etched(R(rt, "Key", TopLeft, TopLeft, new Vector2(5, -2), new Vector2(quick - 8, 16)), (q + 1).ToString(), 13, TextAnchor.UpperLeft, Face.Mono, UiPalette.Amber);
+                slots.Add(Slot(rt, (byte)(Stealth.Player.Backpack.QuickX0 + q), quick - 12, key, false));
+                key.transform.SetAsLastSibling(); // (the key's digit over the thing in the slot)
+            }
+            var header = R(ui.Panel, "Header", BottomRight, BottomRight, new Vector2(-8, bh + 4), new Vector2(110, 26));
             ui.Header = header.gameObject;
-            ui.HeaderBackground = Sliced(Img(R(header, "Mark", Left, Left, new Vector2(2, 0), new Vector2(130, 20)), UiPalette.NoteYellow, HighlightSprite));
-            ui.ValueLabel = Ink(R(header, "Value", Left, Left, new Vector2(8, 0), new Vector2(200, 22)), "0", 15, TextAnchor.MiddleLeft, Face.Mono);
+            ui.HeaderBackground = MetalBuilder.Well(header);
+            ui.ValueLabel = MetalBuilder.Etched(Stretch(header, "Value", 4f), "0", 15, TextAnchor.MiddleCenter, Face.Mono, UiPalette.Amber);
             ui.ValueLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
-            WorldRim(ui.ValueLabel, 0.6f); // the compact backpack lies over the world: a light rim keeps the total readable there
 
-            ui.Grid = R(ui.Panel, "Grid", BottomCenter, TopCenter, new Vector2(0, pad + gh), new Vector2(gw, gh));
+            ui.Grid = R(ui.Panel, "Grid", BottomCenter, TopCenter, Vector2.zero, new Vector2(gw, gh));
             ui.Grid.pivot = TopLeft;
-            ui.Grid.anchoredPosition = new Vector2(-gw / 2f, pad + gh + 2);
+            ui.Grid.anchoredPosition = new Vector2(-gw / 2f, pad + gh);
             var cells = new List<Image>();
             for (int y = 0; y < InventoryLayout.Height; y++)
                 for (int x = 0; x < InventoryLayout.Width; x++)
                     if (InventoryLayout.IsCell(x, y))
-                        cells.Add(Img(R(ui.Grid, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.Pen.A(0f)));
+                        cells.Add(Img(R(ui.Grid, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.Glow.A(0f)));
             ui.Cells = cells.ToArray();
             ui.ItemLayer = Stretch(ui.Grid, "Items");
             ui.ItemLayer.pivot = TopLeft;
@@ -65,17 +75,19 @@ namespace Stealth.EditorTools
             var belt = R(ui.Grid, "Belt", TopLeft, TopLeft, new Vector2(InventoryUI.BeltUi * c, 0f), new Vector2(bs * c, bs * c));
             belt.pivot = TopLeft;
             belt.anchoredPosition = new Vector2(InventoryUI.BeltUi * c, 0f);
-            // the note reaches above the grid for its handwritten label (below it would leave the screen)
-            var beltNote = Note(belt, "Background", Center, Center, new Vector2(0, 11), new Vector2(bs * c + 16, bs * c + 40), UiPalette.NoteGreen, 1.2f);
-            beltNote.SetAsFirstSibling();
+            // the plate reaches above the grid for its label (below it would leave the screen)
+            var beltPlate = R(belt, "Background", Center, Center, new Vector2(0, 12), new Vector2(bs * c + 28, bs * c + 52));
+            MetalBuilder.Plate(beltPlate);
+            beltPlate.SetAsFirstSibling();
+            MetalBuilder.Well(R(belt, "Tray", Center, Center, Vector2.zero, new Vector2(bs * c + 6, bs * c + 6)));
             var beltCells = new List<Image>();
             for (int y = 0; y < bs; y++)
                 for (int x = 0; x < bs; x++)
-                    beltCells.Add(Img(R(belt, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.Ink.A(0.06f)));
-            var beltLabel = Ink(R(belt, "Label", TopCenter, BottomCenter, new Vector2(0, 1), new Vector2(bs * c, 24)), L("inventory.belt"), 20, TextAnchor.MiddleCenter, Face.Hand, UiPalette.Pen);
+                    beltCells.Add(Img(R(belt, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.Glow.A(0.06f)));
+            var beltLabel = MetalBuilder.Caption(R(belt, "Label", TopCenter, BottomCenter, new Vector2(0, 4), new Vector2(bs * c, 20)), L("inventory.belt"), 13, TextAnchor.MiddleCenter);
             beltLabel.resizeTextForBestFit = true;
-            beltLabel.resizeTextMinSize = 12;
-            beltLabel.resizeTextMaxSize = 20;
+            beltLabel.resizeTextMinSize = 9;
+            beltLabel.resizeTextMaxSize = 13;
             ui.BeltPanel = belt.gameObject;
             ui.BeltGrid = belt;
             ui.BeltCells = beltCells.ToArray();
@@ -85,12 +97,12 @@ namespace Stealth.EditorTools
             ui.HighlightLayer.SetAsLastSibling();
 
             // the hand slot right of the backpack: one held item (the flashlight, batteries), used with the hand key
-            ui.HandSlot = R(ui.Panel, "HandSlot", new Vector2(1, 0), BottomLeft, new Vector2(10, 0), new Vector2(2 * c + 14, 3 * c + 32));
-            ui.HandBackground = NoteBack(ui.HandSlot, UiPalette.NoteYellow);
-            ui.HandSlot.localEulerAngles = new Vector3(0, 0, -1.5f);
-            var hole = R(ui.HandSlot, "Hole", TopCenter, TopCenter, new Vector2(0, -8), new Vector2(2 * c - 4, 3 * c + 32 - 32));
-            ui.HandItems = R(hole, "HandItems", Center, TopLeft, Vector2.zero, Vector2.zero);
-            ui.HandLabel = Ink(R(ui.HandSlot, "Label", BottomCenter, BottomCenter, new Vector2(0, 1), new Vector2(2 * c + 14, 22)), "", 18, TextAnchor.MiddleCenter, Face.Hand, UiPalette.Pen);
+            var hand = R(ui.Panel, "HandSlot", BottomRight, BottomLeft, new Vector2(10, 0), new Vector2(2 * c + 20, 3 * c + 20));
+            var handLabel = MetalBuilder.Caption(R(hand, "Label", TopCenter, BottomCenter, new Vector2(0, 2), new Vector2(2 * c + 40, 18)), L("inventory.hand"), 13, TextAnchor.LowerCenter);
+            slots.Add(Slot(hand, Stealth.Player.Backpack.HandX, 2 * c, handLabel, false));
+
+            BuildBodyPanel(root.transform, ui, slots);
+            ui.Slots = slots.ToArray();
 
             BuildBenchPanel(e, root.transform, ui);
 
@@ -102,12 +114,41 @@ namespace Stealth.EditorTools
             return root;
         }
 
-        /// <summary>A light ink rim round a text that sits on paper and, at times, over the world.</summary>
-        internal static void WorldRim(Text t, float alpha)
+        /// <summary>An item slot on <paramref name="rt"/>: its frame, the layer its thing is drawn on, its caption.</summary>
+        static ItemSlot Slot(RectTransform rt, byte place, float fit, Text label, bool openOnly)
         {
-            var o = t.gameObject.AddComponent<Outline>();
-            o.effectColor = UiPalette.Paper.A(alpha);
-            o.effectDistance = new Vector2(1, -1);
+            var frame = MetalBuilder.SlotFrame(Stretch(rt, "Frame"));
+            frame.transform.SetAsFirstSibling();
+            var items = R(rt, "Items", Center, TopLeft, Vector2.zero, Vector2.zero);
+            return new ItemSlot { X = place, Root = rt, Background = frame, Items = items, Label = label, Fit = fit, OpenOnly = openOnly };
+        }
+
+        /// <summary>
+        /// The body panel at the screen's right (shown while the inventory is open): a steel plate with the blueprint of the
+        /// body — a red mark on the legs or the chest while they are hurt — and the head, belt and feet slots beside it.
+        /// </summary>
+        static void BuildBodyPanel(Transform root, InventoryUI ui, List<ItemSlot> slots)
+        {
+            const float w = 300f, h = 380f, slot = 64f;
+            var panel = R(root, "Body", Right, Right, new Vector2(-20, 30), new Vector2(w, h));
+            ui.BodyPanel = panel.gameObject.AddComponent<CanvasGroup>();
+            ui.BodyPanel.alpha = 0f;
+            ui.BodyPanel.blocksRaycasts = false;
+            MetalBuilder.Plate(Stretch(panel, "Plate"));
+            MetalBuilder.Caption(R(panel, "Title", TopLeft, TopLeft, new Vector2(22, -12), new Vector2(w - 44, 20)), L("inventory.body"), 14);
+            var print = R(panel, "Blueprint", TopLeft, TopLeft, new Vector2(18, -38), new Vector2(170, h - 58));
+            var figure = MetalBuilder.Blueprint(print, new Vector2(150, 300));
+            // the figure's own drawing is 160 x 320: the chest about 85 down from its top, the knees about 236
+            float k = 300f / 320f;
+            ui.LungsMark = MetalBuilder.WarnMark(figure, "Lungs", new Vector2(0, (160 - 88) * k));
+            ui.LegsMark = MetalBuilder.WarnMark(figure, "Legs", new Vector2(0, (160 - 240) * k));
+            var places = new[] { (Stealth.Player.Backpack.HeadX, "inventory.head"), (Stealth.Player.Backpack.WornX, "inventory.belt_slot"), (Stealth.Player.Backpack.FeetX, "inventory.feet") };
+            for (int i = 0; i < places.Length; i++)
+            {
+                var rt = R(panel, $"Slot{i}", TopRight, TopRight, new Vector2(-28, -48 - i * (slot + 40)), new Vector2(slot, slot));
+                var label = MetalBuilder.Caption(R(rt, "Label", BottomCenter, TopCenter, new Vector2(0, -2), new Vector2(slot + 30, 18)), L(places[i].Item2), 12, TextAnchor.UpperCenter);
+                slots.Add(Slot(rt, places[i].Item1, slot - 12, label, true));
+            }
         }
 
         /// <summary>

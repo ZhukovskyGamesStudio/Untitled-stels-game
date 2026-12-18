@@ -158,9 +158,9 @@ namespace Stealth.Game
             foreach (var p in PlayerController.All)
             {
                 // left lying in the house: back with the team, but whatever they carried stayed there
-                if (p.KnockedOut) p.GetComponent<PlayerInventory>()?.ClearServer();
+                if (p.Downed) p.GetComponent<PlayerInventory>()?.ClearServer();
                 p.Callouts.LeaveHatchServer();
-                p.Vitals.ResetForLevelServer();
+                p.Vitals.ResetForRunServer();
             }
             m_Game.SewerScene.SyncLocation();
             m_Game.Sewer.SpawnCarServer();

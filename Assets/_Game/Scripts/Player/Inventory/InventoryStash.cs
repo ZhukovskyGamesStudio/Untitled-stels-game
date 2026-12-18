@@ -103,7 +103,7 @@ namespace Stealth.Player
         /// </summary>
         public void StashAllServer()
         {
-            var carried = m_Inv.Backpack.Entries.FindAll(e => !Backpack.Worn(e)); // (the worn belt bag stays on)
+            var carried = m_Inv.Backpack.Entries.FindAll(e => Backpack.WornIn(e) == WearSlot.None); // (what is worn stays on)
             if (carried.Count == 0) return;
             if (!AtHatch(out var stash))
             {
@@ -118,7 +118,7 @@ namespace Stealth.Player
                 return;
             }
             if (stash.AddAll(carried, out var left) == 0) return;
-            m_Inv.Backpack.Entries.RemoveAll(e => !Backpack.Worn(e));
+            m_Inv.Backpack.Entries.RemoveAll(e => Backpack.WornIn(e) == WearSlot.None);
             m_Inv.Backpack.Entries.AddRange(left);
             m_Inv.Backpack.Changed();
         }

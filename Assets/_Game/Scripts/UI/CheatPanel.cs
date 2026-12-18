@@ -36,7 +36,7 @@ namespace Stealth.UI
         [Tooltip("The pages the tabs show (index = Tab)")]
         [SerializeField] internal GameObject[] Pages = new GameObject[0];
         [Tooltip("Tint of the open tab's button, the chosen colour and the current upgrade levels")]
-        [SerializeField] internal Color CurrentColor = UiPalette.NoteYellow;
+        [SerializeField] internal Color CurrentColor = UiPalette.Amber;
 
         [Header("Cheats")]
         [SerializeField] internal Button KillRobots;

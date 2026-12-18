@@ -444,7 +444,6 @@ namespace Stealth.Dev
             var guard = RobotController.Robots.FirstOrDefault(r => r.Senses.HasEyes) ?? RobotController.Robots.FirstOrDefault();
             if (guard != null)
             {
-                int hpBefore = Me.Hp;
                 var gp = guard.transform.position;
                 var spot = gp + guard.transform.forward * 5f;
                 spot.y = gp.y + 0.05f;
@@ -457,7 +456,7 @@ namespace Stealth.Dev
                 DevFlags.HoldRobots = false;
                 Log($"robot '{guard.name}': state={guard.State}");
                 yield return new WaitForSeconds(3f);
-                Log($"robot attack: hp {hpBefore} -> {Me.Hp}, downed={Me.Downed}");
+                Log($"robot attack: downed={Me.Downed}");
             }
 
             var cam = FindObjectsByType<SecurityCamera>().FirstOrDefault();
@@ -479,7 +478,6 @@ namespace Stealth.Dev
             var laser = FindObjectsByType<LaserGate>().FirstOrDefault();
             if (laser != null)
             {
-                int hpBefore = Me.Hp;
                 var lp = laser.transform.position;
                 Me.Placement.TeleportOwner(lp - laser.transform.forward * 2.5f + Vector3.up * 0.05f, Quaternion.LookRotation(laser.transform.forward));
                 yield return new WaitForSeconds(0.8f);
@@ -488,7 +486,7 @@ namespace Stealth.Dev
                 while (Time.time < until && !laser.BeamsOn) yield return null;
                 Me.Placement.TeleportOwner(lp + Vector3.up * 0.05f, Quaternion.LookRotation(laser.transform.forward));
                 yield return new WaitForSeconds(0.6f);
-                Log($"laser pattern={laser.Pattern}: hp {hpBefore} -> {Me.Hp}, downed={Me.Downed}");
+                Log($"laser pattern={laser.Pattern}: downed={Me.Downed}");
             }
 
             var outside = new Vector3(-6f, 0.05f, layout.HatchPosition.z);

@@ -26,6 +26,19 @@ namespace Stealth.Player
         {
             float radius = m_Player.m_Footsteps.Tick(m_Player.Motor.HorizontalSpeed, m_Player.Motor.Grounded && !m_Player.Downed, m_Player.Crouching, m_Player.IsSprinting, Time.deltaTime);
             if (radius > 0f) EmitNoise(radius);
+            UpdateCough();
+        }
+
+        double m_CoughCheckedAt = double.NaN;
+
+        /// <summary>Owner: hurt lungs cough now and then (<see cref="TraumaRules.Coughs"/>) — a noise robots hear; every peer plays the sound by the same rule.</summary>
+        void UpdateCough()
+        {
+            double now = Session.ServerTime;
+            double from = double.IsNaN(m_CoughCheckedAt) ? now : m_CoughCheckedAt;
+            m_CoughCheckedAt = now;
+            if (m_Player.Downed || !TraumaRules.Has(m_Player.Traumas, Trauma.Lungs)) return;
+            if (TraumaRules.Coughs(m_Player.CoughSeed, from, now, m_Player.TraumaTuning)) EmitNoise(m_Player.TraumaTuning.CoughNoise);
         }
 
         /// <summary>Last noise m_Player player made (owner side, for the HUD meter).</summary>

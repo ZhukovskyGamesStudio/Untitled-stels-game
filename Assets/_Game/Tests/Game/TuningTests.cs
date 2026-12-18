@@ -178,11 +178,12 @@ namespace Stealth.Tests
             for (int i = 0; i < 25 && last != GasExposure.Effect.Knockout; i++) last = gas.Tick(true, 0.1f);
             Assert.AreEqual(GasExposure.Effect.Knockout, last);
 
-            var h = HealthState.Full(0f, new HealthSettings { LevelStartGrace = 0f, HitGrace = 0f, GetUpDelay = 0f, GetUpGrace = 0f, OneHitDown = false });
-            Assert.IsTrue(h.TryHit(0.1f));
-            Assert.IsTrue(h.GetUp(0.1f), "no time on the floor");
-            Assert.IsTrue(h.TryHit(0.2f), "no invulnerability");
-            Assert.IsTrue(h.KnockedOut);
+            var h = HealthState.Fresh(0f, new HealthSettings { LevelStartGrace = 0f, ReviveGrace = 0f });
+            Assert.IsTrue(h.TryHit(0f), "no grace at the house's start");
+            h.Revive(0.1f);
+            Assert.IsTrue(h.TryHit(0.1f), "no grace after a revive");
+
+            Assert.AreEqual(0.5f, TraumaRules.SpeedScale(Trauma.Legs, new TraumaSettings { LegSpeed = 0.5f }));
 
             Assert.AreEqual(20f, new FootstepNoise(new NoiseSettings { SprintRadius = 20f }).Radius(false, true));
         }

@@ -36,7 +36,7 @@ namespace Stealth.Player
         internal void UpdateCallouts()
         {
             // knocked out: call the team to the body (seen through walls by everyone for a while)
-            if (m_Player.KnockedOut && !UiFocus.PauseMenu && Controls.Pressed(GameAction.CallHelp) && InRun)
+            if (m_Player.Downed && !UiFocus.PauseMenu && Controls.Pressed(GameAction.CallHelp) && InRun)
             {
                 m_Player.Link.SendPing(m_Player.transform.position + Vector3.up * 0.4f);
                 return;

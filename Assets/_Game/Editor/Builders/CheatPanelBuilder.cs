@@ -33,9 +33,9 @@ namespace Stealth.EditorTools
             holder.gameObject.AddComponent<GraphicRaycaster>();
             var panel = holder.gameObject.AddComponent<CheatPanel>();
             var root = R(holder, "Panel", Center, Center, Vector2.zero, new Vector2(960, 580));
-            Card(root, UiPalette.CarbonYellow).raycastTarget = true;
-            Clip(root, new Vector2(0, 0));
+            MetalBuilder.Plate(root).raycastTarget = true;
             panel.Root = root.gameObject;
+            panel.CurrentColor = UiPalette.Amber;
 
             // the tabs along the top
             var tabs = R(root, "Tabs", TopCenter, TopCenter, new Vector2(0, -18), new Vector2(900, 36));
@@ -46,7 +46,7 @@ namespace Stealth.EditorTools
             var tabKeys = new[] { "cheats.tab_cheats", "cheats.tab_houses", "cheats.tab_items", "cheats.tab_car", "cheats.tab_camp" };
             if (tabKeys.Length != System.Enum.GetValues(typeof(CheatPanel.Tab)).Length) throw new System.InvalidOperationException("CheatPanel: a label per tab");
             panel.Tabs = tabKeys.Select((k, i) => ButtonIn(e, tabs, "Tab" + (CheatPanel.Tab)i, L(k), 36)).ToArray();
-            RuleLine(root, TopCenter, TopCenter, new Vector2(0, -64), 900, UiPalette.Ink, 2f);
+            RuleLine(root, TopCenter, TopCenter, new Vector2(0, -64), 900, UiPalette.Amber.A(0.8f), 2f);
             var pages = tabKeys.Select((_, i) => R(root, "Page" + (CheatPanel.Tab)i, TopCenter, TopCenter, new Vector2(0, -76), new Vector2(900, 488))).ToArray();
             panel.Pages = pages.Select(p => p.gameObject).ToArray();
 
@@ -117,7 +117,7 @@ namespace Stealth.EditorTools
                 h.childControlWidth = h.childControlHeight = true;
                 h.childForceExpandWidth = false;
                 h.childForceExpandHeight = true;
-                var name = Ink(R(line, "Name", Center, Center, Vector2.zero, Vector2.zero), "", 18, TextAnchor.MiddleLeft, Face.Caps);
+                var name = MetalBuilder.Etched(R(line, "Name", Center, Center, Vector2.zero, Vector2.zero), "", 18, TextAnchor.MiddleLeft, Face.Caps);
                 SetText(name, L(Stealth.Game.GameManager.UpgradeKey(u)));
                 Fixed(name, 36, 280);
                 for (int level = 0; level < levels; level++)
@@ -143,7 +143,7 @@ namespace Stealth.EditorTools
                 h.childControlWidth = h.childControlHeight = true;
                 h.childForceExpandWidth = false;
                 h.childForceExpandHeight = true;
-                var name = Ink(R(line, "Name", Center, Center, Vector2.zero, Vector2.zero), "", 18, TextAnchor.MiddleLeft, Face.Caps);
+                var name = MetalBuilder.Etched(R(line, "Name", Center, Center, Vector2.zero, Vector2.zero), "", 18, TextAnchor.MiddleLeft, Face.Caps);
                 SetText(name, L(Stealth.Game.MetaRules.NameKey(building)));
                 Fixed(name, 36, 240);
                 for (int level = 0; level < CheatPanel.CampLevels; level++)

@@ -21,5 +21,7 @@ namespace Stealth.Player
         PushToTalk,
         // testing: fly through walls (the cheat panel's ghost mode)
         Ghost,
+        // the quick slots above the backpack: put that slot's thing in the hand (again: back into the slot)
+        Quick1, Quick2, Quick3,
     }
 }

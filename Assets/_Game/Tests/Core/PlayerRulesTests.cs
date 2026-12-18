@@ -21,44 +21,24 @@ namespace Stealth.Tests
         [Test]
         public void OneHitAndYouLieUntilATeammateComes()
         {
-            var h = HealthState.Full(0f);
+            var h = HealthState.Fresh(0f);
+            Assert.IsFalse(h.TryHit(1f), "invulnerable right after the house starts");
             Assert.IsTrue(h.TryHit(4f));
-            Assert.IsTrue(h.KnockedOut, "one hit: out");
-            Assert.IsFalse(h.CanGetUp(60f), "nobody gets up alone");
-            Assert.IsFalse(h.GetUp(60f));
+            Assert.IsTrue(h.Downed, "one hit: out");
+            Assert.IsFalse(h.TryHit(5f), "no hits while lying");
             h.Revive(70f);
             Assert.IsFalse(h.Downed, "a teammate brings you round");
+            Assert.IsFalse(h.TryHit(71f), "short protection after the revive");
+            Assert.IsTrue(h.TryHit(73f), "then any hit is out again");
         }
 
         [Test]
-        public void WithTwoHitPointsYouGetUpYourselfOnce()
+        public void TheSedativeAndTheGasKnockOutWhateverTheGrace()
         {
-            var h = HealthState.Full(0f, new HealthSettings { OneHitDown = false });
-            Assert.IsFalse(h.TryHit(1f), "invulnerable right after the level starts");
-            Assert.IsTrue(h.TryHit(4f));
-            Assert.AreEqual(1, h.Hp);
-            Assert.IsTrue(h.Downed, "every hit knocks you down");
-            Assert.IsFalse(h.KnockedOut, "but with HP left you are not out");
-            Assert.IsFalse(h.TryHit(4.5f), "no hits while lying");
-            Assert.IsFalse(h.CanGetUp(4.5f), "a moment on the floor first");
-            Assert.IsTrue(h.GetUp(6f));
-            Assert.IsFalse(h.Downed);
-            Assert.IsFalse(h.TryHit(6.5f), "a moment to run after getting up");
-            Assert.IsTrue(h.TryHit(8f));
-            Assert.IsTrue(h.KnockedOut, "the second hit: out, a teammate must lift you");
-            Assert.IsFalse(h.GetUp(20f), "no getting up on your own at 0 HP");
-        }
-
-        [Test]
-        public void RevivedPlayersComeBackWithOneHp()
-        {
-            var h = HealthState.Full(0f);
-            h.Knockout();
+            var h = HealthState.Fresh(0f);
+            h.Knockout(0.5f);
             Assert.IsTrue(h.Downed);
-            h.Revive(10f);
-            Assert.IsFalse(h.Downed);
-            Assert.AreEqual(1, h.Hp);
-            Assert.IsFalse(h.TryHit(11f), "short protection after the revive");
+            Assert.AreEqual(0.5f, h.DownedAt);
         }
 
         [Test]

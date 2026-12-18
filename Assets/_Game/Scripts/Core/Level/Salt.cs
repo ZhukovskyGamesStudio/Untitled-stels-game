@@ -53,5 +53,7 @@ namespace Stealth.Level
         public const int FillerLook = 0xF112;
         // which of the vault's shelf places its treasure takes (HouseFeatures.ShelveTreasure)
         public const int VaultShelves = 0x0B83;
+        // when a player with hurt lungs coughs (TraumaRules.Coughs)
+        public const int Cough = 0xC0F6;
     }
 }

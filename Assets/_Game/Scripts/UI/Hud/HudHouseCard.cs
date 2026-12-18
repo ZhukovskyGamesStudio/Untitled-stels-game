@@ -73,7 +73,7 @@ namespace Stealth.UI
                 if (m_Hud.HouseLabel.text != where) m_Hud.HouseLabel.text = where;
                 m_TitleKey = int.MinValue; // (the house title is written again when it comes back)
                 Ui.Show(m_Hud.QuotaLabel, false);
-                m_Hud.QuotaBar.Set(1f, UiPalette.MarkGreen);
+                m_Hud.QuotaBar.Set(1f, UiPalette.Ready);
                 m_FuelTicks.Clear();
                 ShowFuelTicks();
                 Ui.Show(m_Hud.GainLabel, false);
@@ -94,12 +94,12 @@ namespace Stealth.UI
             }
             int countKey = System.HashCode.Combine(collected, quota);
             if (countKey != m_CountKey) { m_CountKey = countKey; m_CountText = $"{collected} / {quota}"; }
-            Ui.Set(m_Hud.QuotaLabel, m_CountText, met ? UiPalette.Good : UiPalette.Ink);
+            Ui.Set(m_Hud.QuotaLabel, m_CountText, met ? UiPalette.Ready : UiPalette.Amber);
             // (the ways' prices change only with the house, the lane and the engine: not worked out every frame)
             int costKey = System.HashCode.Combine(gm.Level.Index, gm.Level.Lane, gm.Level.RunSeed, quota, gm.Quota, Upgrades.Level(Vehicles.CarUpgrade.Engine));
             if (costKey != m_CostKey) { m_CostKey = costKey; gm.RouteCosts(m_Costs); }
             float fill = FuelBarRules.Marks(collected, m_Costs, quota, m_FuelTicks);
-            m_Hud.QuotaBar.Set(fill, met ? UiPalette.MarkGreen : UiPalette.MarkOrange);
+            m_Hud.QuotaBar.Set(fill, met ? UiPalette.Ready : UiPalette.Amber);
             ShowFuelTicks();
             bool gain = m_Gain.Visible(now);
             Ui.Show(m_Hud.GainLabel, gain);
@@ -133,7 +133,7 @@ namespace Stealth.UI
                 var rt = tick.rectTransform;
                 rt.anchorMin = new Vector2(at, target ? -0.25f : 0f);
                 rt.anchorMax = new Vector2(at, target ? 1.25f : 1f);
-                var color = reached ? UiPalette.InkFaint : UiPalette.Ink;
+                var color = reached ? UiPalette.EtchFaint : UiPalette.Etch;
                 if (tick.color != color) tick.color = color;
             }
             m_TickPool.End();

@@ -64,13 +64,13 @@ namespace Stealth.Player
             return true;
         }
 
-        /// <summary>Owner, every frame: the jump boots and the gas mask work while they are anywhere on the player.</summary>
+        /// <summary>Owner, every frame: the jump boots and the gas mask work while they are worn (the feet's and the head's slots).</summary>
         internal void UpdateCrafted()
         {
             var inv = m_Player.Inventory;
-            bool boots = inv != null && inv.Backpack.CarriesExactly(ItemCatalog.JumpBoots);
+            bool boots = inv != null && inv.Backpack.WearsExactly(ItemCatalog.JumpBoots);
             m_Player.Motor.JumpHeightOverride = boots ? CraftedRules.JumpHeight(0f, true, Crafted) : 0f;
-            bool mask = inv != null && inv.Backpack.CarriesExactly(ItemCatalog.GasMask);
+            bool mask = inv != null && inv.Backpack.WearsExactly(ItemCatalog.GasMask);
             m_Player.Gas.SetLimit(mask ? CraftedRules.GasLimit(m_Player.Gas.Settings.Limit, true, Crafted) : 0f);
             UpdateRam();
         }

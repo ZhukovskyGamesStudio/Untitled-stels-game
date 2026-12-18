@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// The hospital's point of interest (prefab Props/MedTable): lie on it (hold E) and your health goes up to
-    /// <see cref="Items.GadgetSettings.MedTableHp"/> — more than the usual two — once per player per house.
+    /// The hospital's point of interest (prefab Props/MedTable): lie on it (hold E) and every trauma is cured
+    /// (<see cref="Cure.All"/>), once per player per house.
     /// </summary>
     public class MedTable : Interactable
     {
@@ -18,10 +18,9 @@ namespace Stealth.Level
 
         public override string Prompt(PlayerController player, out bool available)
         {
-            int hp = Tuning.Items.Gadgets.MedTableHp;
             available = false;
             if (World.IsOpened(OpenKeys.Med(player.ClientId))) return Loc.T("use.med.used");
-            if (player.Hp >= hp) return Loc.T("use.med.full");
+            if (player.Traumas == Trauma.None) return Loc.T("use.med.full");
             available = true;
             return Loc.T("use.med");
         }

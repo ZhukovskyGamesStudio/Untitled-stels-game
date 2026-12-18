@@ -255,8 +255,6 @@ namespace Stealth.Tests
             Assert.IsTrue(ItemCatalog.IsTool(ItemCatalog.Keyboard));
             // bandages: loot that is also used from the hand
             Assert.IsTrue(ItemCatalog.IsLoot(ItemCatalog.Bandage) && ItemCatalog.Holdable(ItemCatalog.Bandage) && ItemCatalog.Consumable(ItemCatalog.Bandage));
-            Assert.Greater(new GadgetSettings().BandageHp, 0);
-            Assert.Less(new GadgetSettings().BandageHp, Stealth.Player.HealthState.MaxHp, "less than a medkit: that heals in full");
             foreach (byte s in new[] { ItemCatalog.Ssd, ItemCatalog.Gamepad, ItemCatalog.GameKeyboard, ItemCatalog.Canister })
                 Assert.IsFalse(ItemCatalog.Consumable(s));
         }

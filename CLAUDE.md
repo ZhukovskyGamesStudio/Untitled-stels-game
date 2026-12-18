@@ -6,7 +6,7 @@ subsystem details are in the skills (table below), the generator's design is in 
 
 - Unity **7000.0.0a22** (Unity 7, since A112), URP Forward+, the new Input System (through `Controls`, not `Keyboard.current`).
 - Network: Netcode for GameObjects 3.2, Steam transport (Steamworks.NET, AppID 480) or UnityTransport UDP 7777.
-- UI: uGUI (legacy `Text`), the "paper forms and sticky notes" look: colours only from `UiPalette`, fonts from `Art/Fonts` (PT Sans/Narrow/Mono, Caveat). Player text only by keys from `Resources/Strings/*.csv` (`key,ru,en`), see `stealth-ui`.
+- UI: uGUI (legacy `Text`), the riveted-steel look (`MetalBuilder`), paper only for paper things (the task note, the stash board — `PaperBuilder`): colours only from `UiPalette`, fonts from `Art/Fonts` (PT Sans/Narrow/Mono, Caveat). Player text only by keys from `Resources/Strings/*.csv` (`key,ru,en`), see `stealth-ui`.
 - Navmesh: com.unity.ai.navigation, baked at runtime; the `Stairs` area is for legged robots only, `Ladder` for the mule only.
 - Language: every document (this file, README, skills, `Docs/`), comment and commit is English; talk to the user in the language they write in.
 

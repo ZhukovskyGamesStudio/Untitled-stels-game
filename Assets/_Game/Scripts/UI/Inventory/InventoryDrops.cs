@@ -50,9 +50,9 @@ namespace Stealth.UI
                 return;
             }
             // batteries dropped onto a flashlight (in the backpack or in the hand) recharge it
-            if (m_Ui.DragShape == ItemCatalog.Battery && (over == InventoryUI.Target.Backpack || over == InventoryUI.Target.Hand) && m_Ui.Source != InventoryUI.DragSource.Stash)
+            if (m_Ui.DragShape == ItemCatalog.Battery && (over == InventoryUI.Target.Backpack || over == InventoryUI.Target.Slot) && m_Ui.Source != InventoryUI.DragSource.Stash)
             {
-                int flash = over == InventoryUI.Target.Hand ? inv.Backpack.HandIndex() : inv.Backpack.IndexAt(cell);
+                int flash = over == InventoryUI.Target.Slot ? inv.Backpack.IndexIn(m_Ui.OverSlot) : inv.Backpack.IndexAt(cell);
                 if (flash >= 0 && flash != m_Ui.DragIndex && inv.Items[flash].Shape == ItemCatalog.Flashlight)
                 {
                     if (!inv.Backpack.CanRecharge(flash)) { m_Ui.m_FullChargeUntil = Time.time + 1.5f; return; } // already full: the battery stays
@@ -64,19 +64,26 @@ namespace Stealth.UI
             }
             switch (over)
             {
-                case InventoryUI.Target.Hand:
-                    if (!HandTakes(inv)) return;
-                    // from outside (the floor, the car's bed, the stash): the held thing makes way on the server
-                    if (m_Ui.Source == InventoryUI.DragSource.World) Take(inv, Backpack.HandX, 0, 0);
-                    else if (m_Ui.Source == InventoryUI.DragSource.Cargo) { inv.CarBed.RequestTakeCargo(m_Ui.DragCargo, Backpack.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
-                    else if (m_Ui.Source == InventoryUI.DragSource.Robot) { inv.CarBed.RequestTakeRobotCargo(m_Ui.m_DragRobot, Backpack.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
-                    else if (m_Ui.Source == InventoryUI.DragSource.Stash) { inv.Stash.RequestUnstash(m_Ui.m_DragStashed, Backpack.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
-                    else if (m_Ui.Source == InventoryUI.DragSource.Bench) { inv.Bench.RequestUnbench(m_Ui.DragBenched, Backpack.HandX, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
-                    else if (m_Ui.Source == InventoryUI.DragSource.Shelf) m_Ui.ShelfView.UnshelfTo(inv, Backpack.HandX, 0, 0);
-                    else if (m_Ui.Source == InventoryUI.DragSource.Inventory && inv.Backpack.CanPlace(m_Ui.DragShape, 0, Backpack.HandX, 0, m_Ui.DragIndex)) { inv.RequestMove(m_Ui.DragIndex, Backpack.HandX, 0, 0); Sfx.Ui(bank?.Click, 0.5f); }
+                case InventoryUI.Target.Slot:
+                {
+                    byte place = m_Ui.OverSlot;
+                    if (!SlotTakes(inv, place)) return;
+                    // from outside (the floor, the car's bed, the stash): into the hand the held thing makes way on the server
+                    if (m_Ui.Source == InventoryUI.DragSource.World) Take(inv, place, 0, 0);
+                    else if (m_Ui.Source == InventoryUI.DragSource.Cargo) { inv.CarBed.RequestTakeCargo(m_Ui.DragCargo, place, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Ui.Source == InventoryUI.DragSource.Robot) { inv.CarBed.RequestTakeRobotCargo(m_Ui.m_DragRobot, place, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Ui.Source == InventoryUI.DragSource.Stash) { inv.Stash.RequestUnstash(m_Ui.m_DragStashed, place, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Ui.Source == InventoryUI.DragSource.Bench) { inv.Bench.RequestUnbench(m_Ui.DragBenched, place, 0, 0); Sfx.Ui(bank?.Pickup, 0.8f, Sfx.Group.Items); }
+                    else if (m_Ui.Source == InventoryUI.DragSource.Shelf) m_Ui.ShelfView.UnshelfTo(inv, place, 0, 0);
+                    else if (m_Ui.Source == InventoryUI.DragSource.Inventory && inv.Backpack.CanPlace(m_Ui.DragShape, 0, place, 0, m_Ui.DragIndex)) { inv.RequestMove(m_Ui.DragIndex, place, 0, 0); Sfx.Ui(bank?.Click, 0.5f); }
+                    // a quick slot and the busy hand: the two swap, as the slot's key does
+                    else if (QuickHandSwap(inv, place, out int quick)) { inv.RequestQuick(quick); Sfx.Ui(bank?.Click, 0.5f); }
                     // the hand is busy: the two swap (the held one where this one was, if there is room)
-                    else if (m_Ui.Source == InventoryUI.DragSource.Inventory && inv.Backpack.CanSwapHand(m_Ui.DragIndex, out _, out _, out _)) { inv.RequestSwapHand(m_Ui.DragIndex); Sfx.Ui(bank?.Click, 0.5f); }
+                    else if (m_Ui.Source == InventoryUI.DragSource.Inventory && place == Backpack.HandX && inv.Backpack.CanSwapHand(m_Ui.DragIndex, out _, out _, out _)) { inv.RequestSwapHand(m_Ui.DragIndex); Sfx.Ui(bank?.Click, 0.5f); }
                     return;
+                }
+                case InventoryUI.Target.Body:
+                    return; // (the panel round the body's slots: nothing happens)
                 case InventoryUI.Target.Backpack:
                 case InventoryUI.Target.Belt:
                     if (!inside) return;
@@ -155,12 +162,32 @@ namespace Stealth.UI
             }
         }
 
-        /// <summary>Whether the dragged thing can be let go on the hand slot (the same from everywhere; a held thing swaps).</summary>
-        internal bool HandTakes(PlayerInventory inv)
+        /// <summary>
+        /// Whether the dragged thing can be let go on the slot <paramref name="place"/>: a free slot that takes it (held things
+        /// in the hand and the quick slots, worn ones on their body slot); the busy hand too — the held thing swaps or makes way.
+        /// </summary>
+        internal bool SlotTakes(PlayerInventory inv, byte place)
         {
             if (m_Ui.Source == InventoryUI.DragSource.Inventory)
-                return inv.Backpack.CanPlace(m_Ui.DragShape, 0, Backpack.HandX, 0, m_Ui.DragIndex) || inv.Backpack.CanSwapHand(m_Ui.DragIndex, out _, out _, out _);
-            return inv.Backpack.CanTake(m_Ui.DragShape, 0, Backpack.HandX, 0);
+                return inv.Backpack.CanPlace(m_Ui.DragShape, 0, place, 0, m_Ui.DragIndex)
+                       || QuickHandSwap(inv, place, out _)
+                       || place == Backpack.HandX && inv.Backpack.CanSwapHand(m_Ui.DragIndex, out _, out _, out _);
+            return inv.Backpack.CanTake(m_Ui.DragShape, 0, place, 0);
+        }
+
+        /// <summary>
+        /// Whether the dragged thing goes between a quick slot and the busy hand (one onto the other): the two swap, which
+        /// quick slot's key does it (<see cref="Backpack.QuickToHand"/>).
+        /// </summary>
+        bool QuickHandSwap(PlayerInventory inv, byte place, out int quick)
+        {
+            quick = -1;
+            if (m_Ui.Source != InventoryUI.DragSource.Inventory || !inv.CanAct || m_Ui.DragIndex < 0 || m_Ui.DragIndex >= inv.Items.Count) return false;
+            var from = inv.Items[m_Ui.DragIndex];
+            bool fromQuick = Backpack.InQuick(from), toQuick = place >= Backpack.QuickX0 && place < Backpack.QuickX0 + Backpack.QuickSlots;
+            if (fromQuick && place == Backpack.HandX && inv.Backpack.HandIndex() >= 0) quick = from.X - Backpack.QuickX0;
+            else if (Backpack.InHand(from) && toQuick && inv.Backpack.QuickIndex(place - Backpack.QuickX0) >= 0) quick = place - Backpack.QuickX0;
+            return quick >= 0;
         }
 
         /// <summary>The whole backpack onto Linus's backpack, or at the car onto its bed (the server puts in what fits).</summary>

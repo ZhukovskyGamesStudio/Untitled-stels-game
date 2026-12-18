@@ -2,36 +2,24 @@ using UnityEngine;
 
 namespace Stealth.Player
 {
-    /// <summary>Tuning of player health (PlayerConfig). The number of hit points is fixed by the HUD (two pips).</summary>
+    /// <summary>Tuning of being knocked out (PlayerConfig → Health).</summary>
     [System.Serializable]
     public class HealthSettings
     {
-        [Tooltip("Invulnerability after a hit: a moment to run.")]
-        [SerializeField] internal float HitGrace = 1.5f;
         [Tooltip("Invulnerability after being revived.")]
         [SerializeField] internal float ReviveGrace = 2f;
         [Tooltip("Invulnerability when a house starts.")]
         [SerializeField] internal float LevelStartGrace = 3f;
-        [Tooltip("Knocked down with HP left: seconds on the floor before you can get up yourself.")]
-        public float GetUpDelay = 1.2f;
-        [Tooltip("Invulnerability after getting up.")]
-        [SerializeField] internal float GetUpGrace = 1f;
-        [Tooltip("One hit and you lie until a teammate brings you round. Off: two hit points — the first knock-down you get up from yourself.")]
-        [SerializeField] internal bool OneHitDown = true;
     }
 
     /// <summary>
-    /// Server-side health rules (pure, unit tested). Every hit knocks you down — robots do not hit a lying player. By default
-    /// one hit is enough (<see cref="HealthSettings.OneHitDown"/>): you lie until a teammate brings you round. With the
-    /// setting off there are 2 HP: with HP left you get up yourself (after <see cref="HealthSettings.GetUpDelay"/>).
-    /// A short invulnerability after every hit so that one robot cannot finish you in the same second.
+    /// Whether a player is conscious (pure, unit tested; the server decides). Every hit knocks them out: they lie until a
+    /// teammate brings them round or a guard carries them off to the prison (robots do not hit a lying player). What a body
+    /// carries beyond that is its <see cref="Trauma"/>s. A short invulnerability at the start of a house and after a revive.
     /// </summary>
     public struct HealthState
     {
-        public const int MaxHp = 2;
-
-        public int Hp { get; private set; }
-        /// <summary>Lying on the floor (after any hit).</summary>
+        /// <summary>Out cold on the floor (after any hit, the sedative or the gas).</summary>
         public bool Downed { get; private set; }
         public float InvulnerableUntil { get; private set; }
         public float DownedAt { get; private set; }
@@ -39,56 +27,32 @@ namespace Stealth.Player
 
         HealthSettings S => m_S ??= new HealthSettings();
 
-        public static HealthState Full(float now, HealthSettings settings = null)
+        /// <summary>Conscious, with the house's opening grace.</summary>
+        public static HealthState Fresh(float now, HealthSettings settings = null)
         {
-            var h = new HealthState { Hp = MaxHp, m_S = settings };
+            var h = new HealthState { m_S = settings };
             h.InvulnerableUntil = now + h.S.LevelStartGrace;
             return h;
         }
 
-        /// <summary>Knocked out: lying with no HP, only a teammate can help.</summary>
-        public bool KnockedOut => Downed && Hp == 0;
-
-        /// <summary>Apply one hit: lose a point and fall. Returns false if it was ignored (already down or invulnerable).</summary>
+        /// <summary>Apply one hit: out. Returns false if it was ignored (already out or invulnerable).</summary>
         public bool TryHit(float now)
         {
             if (Downed || now < InvulnerableUntil) return false;
-            InvulnerableUntil = now + S.HitGrace;
-            Hp = S.OneHitDown ? 0 : Mathf.Max(0, Hp - 1);
-            Downed = true;
-            DownedAt = now;
+            Knockout(now);
             return true;
         }
 
-        /// <summary>Can get up by yourself: down, with HP left, after a moment on the floor.</summary>
-        public bool CanGetUp(float now) => Downed && Hp > 0 && now >= DownedAt + S.GetUpDelay;
-
-        public bool GetUp(float now)
-        {
-            if (!CanGetUp(now)) return false;
-            Downed = false;
-            InvulnerableUntil = now + S.GetUpGrace;
-            return true;
-        }
-
-        /// <summary>Knocked out at once (laughing gas).</summary>
+        /// <summary>Out at once, whatever the grace (the sedative, the gas).</summary>
         public void Knockout(float now = 0f)
         {
-            Hp = 0;
             Downed = true;
             DownedAt = now;
-        }
-
-        /// <summary>The med table: up to <paramref name="hp"/> points (more than the usual maximum); not while lying.</summary>
-        public void Heal(int hp)
-        {
-            if (!Downed) Hp = Mathf.Max(Hp, hp);
         }
 
         public void Revive(float now)
         {
             Downed = false;
-            Hp = 1;
             InvulnerableUntil = now + S.ReviveGrace;
         }
     }

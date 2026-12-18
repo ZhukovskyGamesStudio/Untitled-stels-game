@@ -106,7 +106,7 @@ namespace Stealth.Player
         /// <summary>Server: a robot takes the lying player by the ankle to drag away. False if they are not there to be lifted.</summary>
         public bool PickUpServer(Detector captor)
         {
-            if (!m_Player.IsServer || captor == null || !m_Player.KnockedOut || m_Player.Captive != CaptiveKind.None) return false;
+            if (!m_Player.IsServer || captor == null || !m_Player.Downed || m_Player.Captive != CaptiveKind.None) return false;
             m_Player.Captive = CaptiveKind.Carried;
             m_Player.CaptorId = captor.NetId;
             m_Player.Fetcher = null;
@@ -126,7 +126,7 @@ namespace Stealth.Player
         /// <summary>Server: locked up in a place (the prison, a cocoon, the ward, a lair); the body is moved there.</summary>
         public void ImprisonServer(CaptiveKind kind, Vector3 at)
         {
-            if (!m_Player.IsServer || !m_Player.KnockedOut || kind is CaptiveKind.None or CaptiveKind.Carried) return;
+            if (!m_Player.IsServer || !m_Player.Downed || kind is CaptiveKind.None or CaptiveKind.Carried) return;
             m_Player.Captive = kind;
             m_Player.CaptorId = 0;
             m_Player.CaptiveSpot = at;

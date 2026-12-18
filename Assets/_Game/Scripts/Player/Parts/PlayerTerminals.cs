@@ -247,9 +247,9 @@ namespace Stealth.Player
         internal void UpdateWatching()
         {
             PlayerController.Mates.Clear();
-            if (m_Player.KnockedOut && InRun && View.Phase == RunPhase.Playing)
+            if (m_Player.Downed && InRun && View.Phase == RunPhase.Playing)
                 foreach (var p in PlayerController.All)
-                    if (p != m_Player && p.IsSpawned && !p.KnockedOut) PlayerController.Mates.Add(p);
+                    if (p != m_Player && p.IsSpawned && !p.Downed) PlayerController.Mates.Add(p);
             if (PlayerController.Mates.Count == 0)
             {
                 if (m_Player.Watching == null) return;
@@ -281,9 +281,9 @@ namespace Stealth.Player
         bool WithinCallRange(Vector3 position, float range)
         {
             if ((position - m_Player.transform.position).magnitude <= range) return true;
-            if (!m_Player.KnockedOut) return false;
+            if (!m_Player.Downed) return false;
             foreach (var p in PlayerController.All)
-                if (p != m_Player && !p.KnockedOut && (position - p.transform.position).magnitude <= range) return true;
+                if (p != m_Player && !p.Downed && (position - p.transform.position).magnitude <= range) return true;
             return false;
         }
 
@@ -291,7 +291,7 @@ namespace Stealth.Player
         {
             if (!InRun || (m_Player.AtTerminal < 0 && !WithinCallRange(position, m_Player.Callouts.Team.PingRange + 5f))) return;
             // knocked out, calling at their own body: a call for help (the team sees them through walls)
-            bool help = m_Player.KnockedOut && (position - m_Player.transform.position).magnitude < 1.5f;
+            bool help = m_Player.Downed && (position - m_Player.transform.position).magnitude < 1.5f;
             Commands.CalloutServer(m_Player.ClientId, help ? PingKind.Help : PingKind.Here, position, null);
         }
 

@@ -12,8 +12,6 @@ namespace Stealth.UI
         public bool Netted;
         /// <summary>0..1 of tearing out of the net (held E).</summary>
         public float StruggleProgress;
-        public int Hp;
-        public bool CanGetUp;
         /// <summary>Knocked out and looking through a teammate's eyes.</summary>
         public bool Watching;
         public bool CanRevive;
@@ -75,6 +73,13 @@ namespace Stealth.UI
     /// <summary>Small rules of the HUD (pure).</summary>
     public static class HudRules
     {
+        /// <summary>How many of a gauge's <paramref name="cells"/> segments a share lights: rounded, any share above none lights one.</summary>
+        public static int LitCells(float share, int cells)
+        {
+            if (cells <= 0 || !(share > 0f)) return 0;
+            return Mathf.Clamp(Mathf.RoundToInt(share * cells), 1, cells);
+        }
+
         /// <summary>The colour of a danger zone on the HUD and the map: green, yellow, red.</summary>
         public static Color ZoneColor(Level.DangerZone zone) => zone switch
         {

@@ -1,22 +1,36 @@
 ---
 name: stealth-ui
-description: "USG interface: the "forms and stickers" look (UiPalette, fonts, paper sprites, the PaperBuilder builder, screen resolutions, UiSheet), texts only by keys (Loc, Resources/Strings/*.csv, LocText), a HUD almost without text (the reticle ReticleRules, the key stack HintRules, eye/noise/hearts), controls Controls/GameAction, the camera terminal, the F4 cheat panel (tabs: cheats, locations, items, car), the map/pings/marks (ExplorationMap, MapSketch, MapView, PingBoard, MarkedXray), the house clock and titles, hack slots, world-space text, the studio splash. Use before changing the HUD, menus, texts, icons, keys or the map."
+description: "USG interface: the riveted-steel look with paper for paper things (UiPalette, fonts, metal and paper sprites, the MetalBuilder and PaperBuilder builders, screen resolutions, UiSheet), texts only by keys (Loc, Resources/Strings/*.csv, LocText), a HUD almost without text (the reticle ReticleRules, the key stack HintRules, the gauges and the conditions row StatusRules, the quick slots and the body slots), controls Controls/GameAction, the camera terminal, the F4 cheat panel (tabs: cheats, locations, items, car), the map/pings/marks (ExplorationMap, MapSketch, MapView, PingBoard, MarkedXray), the house clock and titles, hack slots, world-space text, the studio splash. Use before changing the HUD, menus, texts, icons, keys or the map."
 ---
 
 # stealth-ui
 
 Details of the subsystem, moved out of CLAUDE.md. General code rules are in the `stealth-code` skill, verification is in `stealth-verify`.
 
-## The look of the interface: forms and stickers
+## The look of the interface: steel, and paper for paper things
 
-The whole UI is office paper: printed forms on warm off-white paper (`UiPalette.Paper`), stickers with handwritten text,
+The HUD and the backpack are worn riveted steel (the user's reference of 2026-12-18): dark plates with rivets (`UiPalette.Steel`),
+recessed wells, bevelled item slots, gauges of lit segments, etched off-white text (`Etch`, `EtchSoft`, `EtchFaint`), amber for fuel and
+what to mind (`Amber`), a blueprint's cyan for the body (`Glow` on `Blueprint`), red for danger and traumas (`Alert`), green for ready
+(`Ready`); a player's name on steel is `EtchOf(team)`, the house clock's plate reddens by `HeatSteel(heat)`. The sprites are
+`python Tools/Art/generate_metal_ui.py` → `Art/Sprites/UI/Metal` (`plate`, `plate_light`, `well`, `slot`, `bar`, `button`, `button_hot`, `tab`,
+`grid`, `body`, `warn`, `plus`, `screw`, `bag`; its `BORDERS` are the 9-slice borders `MetalBuilder` uses), the bricks are
+`Editor/Builders/MetalBuilder.cs`: `Plate`, `Well`, `SlotFrame`, `ButtonFace`, `TabFace`, `Etched` (text on steel with a dark drop),
+`Caption`, `MetalBar`, `Segments` (a gauge), `Blueprint` + `WarnMark` (the body panel), `BagFrame`, `Slip` (a well under a text a presenter
+shows and hides). `UiLookTests.TextOnSteelReads` holds the contrast. The menus (main, pause, settings and its pages, the keys list, the look page,
+the cheat panel) are plates (`MetalBuilder.Sheet`), their columns etched (`UIBuilder.ColumnText`/`ColumnTitle`), the shared controls
+(`UiElements.Button`, `Slider`, `Toggle`, `Dropdown`, `InputField`) steel with `MetalBuilder.ControlColors`. Still paper: the HUD's
+screens built in `HudBuilder` beyond the corners (the start, camp-pick and upgrade screens, the house's stats and the drive report,
+the safe and the terminals, the map) — and for good the house's task note, the stash board, the route sheet and notices in the world.
+
+The paper look is office paper: printed forms on warm off-white paper (`UiPalette.Paper`), stickers with handwritten text,
 tape, a clip, a red stamp, highlighter markers. The user picked it out of a hundred directions (No. 53 "Bureaucratic form" +
 No. 54 "Office cooler and stickers", `Logs/comfy/ui100`).
 
 - **Colours only from `UiPalette`** (`Scripts/Core/UI/UiPalette.cs`): paper (`Paper`, `PaperShade`, `PaperDim` for the world, the copies `CarbonPink/Yellow`,
   the menu desk `Desk`), ink (`Ink`, `InkSoft`, `InkFaint`, the rules `Rule`), the stamp `Stamp`, the pen `Pen`, `Good`/`Warn`, the stickers `Note*`,
   the markers `Mark*`; over 3D there is `OnWorld` with an ink outline (`Rim`), `Danger`/`Caution`/`Exit`. A player's name on paper is `InkOf(team)`
-  (team colours are bright and do not read on paper), the house clock is `HeatPaper(heat)`. `UiLookTests` holds the text contrast (WCAG) on every paper.
+  (team colours are bright and do not read on paper). `UiLookTests` holds the text contrast (WCAG) on every paper.
   Do not add new `new Color(...)` in presenters.
 - **Fonts** (`Art/Fonts`, OFL, `CREDITS.md`): `Face.Sans` is the form text, `Bold` is headings and buttons, `Caps` (PT Sans Narrow Bold) is
   capital captions and stamps, `Mono` (PT Mono) is whatever is "typed in": numbers, timers, keys, `Hand` (Caveat) is the handwriting on stickers.
@@ -53,8 +67,12 @@ the same `{n}`, the keys from the code are in the tables, no Cyrillic is left in
 safe, crate, med table, workbench, key, lever, seat, tank, terminal, take), dim if it cannot be done now, a ring is a hold; in the drone's net —
 a hand and a ring of getting free, whatever is in the reticle (`PromptContext.StruggleProgress` = `PlayerController.StruggleShare`). The keys of the moment are a stack
 at bottom right (`HintRules` → `HintView`/`KeyCapView`: a drawn key or mouse + one word, semi-transparent; the most important at the bottom; nothing obvious
-like WASD). At bottom left there is an eye (illumination, 8 frames from closed to open), a speaker (noise: 0–3 waves) and hearts (the third is golden
-from the med table). The icons are drawn by `python Tools/Art/generate_icons.py` → `Art/Sprites/Icons` (white with a dark outline, tinted by `Image.color`). The house tasks are a sticker under the house card (`TaskRowView`: a checkbox and handwriting), the team is a card at top right (`TeamRowView`: the name in the player's ink, hearts or a word).
+like WASD). At bottom left, on a plate, three gauges of lit segments: the eye (illumination, 8 frames from closed to open), the ear (noise: the
+speaker's 0–3 waves) and the lightning (the team's free hack charges, in a house: one segment per slot, `GameHUD.HackCells`); the segments
+are `HudRules.LitCells`. Over the plate the **row of conditions** (`HudStatus.ShowConditions` → `StatusRules.Active`, the order of
+`Condition`): hurt legs and lungs (red: they last until healed), then the stun, the net, laughing gas, coffee, the espresso's ram, tired arms
+and the nurse's after-effects — muddle, dizzy, voices backwards, haunted ears, colour-mad eyes (amber: they wear off); none while downed.
+The icons are `status_<condition>` (and `tired_arms`). The icons are drawn by `python Tools/Art/generate_icons.py` → `Art/Sprites/Icons` (white with a dark outline, tinted by `Image.color`). The house tasks are a sticker under the house card (`TaskRowView`: a checkbox and handwriting), the team is a plate at top right (`TeamRowView`: the name in the player's colour, then their hurt legs and lungs or a word).
 
 Linus's backpack board (`StashBoard`): all sizes are set anew from the number of rows and the "burn" note (`Fit`/`SetSell` → `Layout`, the paper is `StashBoard.Size`). There is no "stash all" button on the board: it is a key in the hint stack — `[G] stash all` (`HintRules`, for Linus with things, and with an open cursor too).
 
@@ -78,7 +96,7 @@ Whoever sits at a terminal (`PlayerController.AtTerminal`, `IPlayerLink.SendTerm
 ## The cheat panel, the map, pings, marks
 
 **The cheat panel (F4)** exists only in the development player and the editor (`BuildVariants.HasCheats`; in release F4 and F5 are not read and not visible in settings — `Controls.Offered`, the build variants are in `stealth-verify`). `CheatPanel` in the HUD, five tabs (`CheatPanel.Tab`, the buttons `Tabs` on top, the pages `Pages`; the open tab is highlighted and remembered):
-**cheats** — turn off all robots, invulnerability (gas does not take him either; turning it on at once lifts him, heals to full, removes the net and the stun and takes him out of a robot's hands or captivity — `PlayerController.RestoreServer`), invisibility to robots (`PlayerController.Invisible` is part of `IsDown`; no noise, no trace), the quota, teleport to the hatch, the whole map;
+**cheats** — turn off all robots, invulnerability (gas does not take him either; turning it on at once lifts him, clears the traumas, removes the net and the stun and takes him out of a robot's hands or captivity — `PlayerController.RestoreServer`), invisibility to robots (`PlayerController.Invisible` is part of `IsDown`; no noise, no trace), the quota, teleport to the hatch, the whole map;
 **locations** — start a house of any type (a button for every `HouseKind`, and the test rooms: at any moment — in a house, in the sewer, on a drive, after a failure; `Cheat.StartHouse + kind` → `GameManager.StartHouseServer`, the seed is chosen by `HouseKinds.SeedOf`, the house number stays the same);
 **items** — a button for every shape of `ItemCatalog.Shapes` (the caption is `ItemCatalog.ShortName`: **the name only, no points**, every thing has its own key `item.name.<id>`; the points are in the `Describe` tooltip) and a row of colours on top: an item of the chosen colour appears in front of the player at chest level and falls, not into a wall (`Cheat.SpawnItem`, `GameManager.Cheats.CheatItemServer`, the point is `CheatArgs.InFront`);
 **camp** — a row for every camp building with buttons for levels 0–4 (above the ceiling they are hidden, the current one is highlighted; `Cheat.SetCamp` → `GameManager.CampSite.CheatCampServer`: a counter to the level threshold, `MetaRules.CountFor`) and "Camp from scratch" (`Cheat.ResetCamp`); in the menu settings there is "Reset the camp" (`GameMenu.CampReset`, the second press confirms, visible to the host and in the main menu);

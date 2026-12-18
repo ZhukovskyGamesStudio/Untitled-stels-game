@@ -191,20 +191,20 @@ namespace Stealth.EditorTools
             return rt;
         }
 
-        /// <summary>A line of a column: ink on paper in the given face.</summary>
+        /// <summary>A line of a column (the menus): text etched on steel in the given face.</summary>
         internal static Text ColumnText(Transform column, string name, string text, int size, float height, Face face = Face.Sans, TextAnchor anchor = TextAnchor.MiddleLeft, Color? color = null)
         {
-            var t = Ink(R(column, name, Center, Center, Vector2.zero, Vector2.zero), text, size, anchor, face, color);
+            var t = MetalBuilder.Etched(R(column, name, Center, Center, Vector2.zero, Vector2.zero), text, size, anchor, face, color);
             Fixed(t, height);
             return t;
         }
 
-        /// <summary>A column's heading: capitals and a printed line under them.</summary>
+        /// <summary>A column's heading: capitals and an amber seam under them.</summary>
         internal static Text ColumnTitle(Transform column, string text, int size = 24)
         {
             var t = ColumnText(column, "Title", text, size, size + 18, Face.Caps, TextAnchor.LowerCenter);
             var line = R(column, "TitleRule", Center, Center, Vector2.zero, Vector2.zero);
-            Img(line, UiPalette.Ink);
+            Img(line, UiPalette.Amber.A(0.8f));
             Fixed(line, 2);
             return t;
         }
@@ -219,20 +219,6 @@ namespace Stealth.EditorTools
             SetText(b.GetComponentInChildren<Text>(), label);
             Fixed(b, height);
             return b;
-        }
-
-        /// <summary>A paper button's colours: the paper, a highlighter yellow under the mouse, darker when pressed.</summary>
-        static ColorBlock PaperButtonColors(Color normal)
-        {
-            var colors = ColorBlock.defaultColorBlock;
-            colors.normalColor = normal;
-            colors.selectedColor = normal;
-            colors.highlightedColor = UiPalette.NoteYellow;
-            colors.pressedColor = Color.Lerp(UiPalette.NoteYellow, UiPalette.MarkOrange, 0.45f);
-            colors.disabledColor = normal.A(0.45f);
-            colors.colorMultiplier = 1f;
-            colors.fadeDuration = 0.08f;
-            return colors;
         }
 
         /// <summary>The smoothing list's lines (every choice fits without scrolling: SmoothingRules.Count) and their height.</summary>
@@ -261,16 +247,19 @@ namespace Stealth.EditorTools
                 go.name = "Button";
                 ((RectTransform)go.transform).sizeDelta = new Vector2(320, 36);
                 var img = go.GetComponent<Image>();
-                img.sprite = PaperSprite("button", B(8));
+                img.sprite = MetalBuilder.MetalSprite("button", 14);
                 img.type = Image.Type.Sliced;
                 img.color = Color.white;
                 var b = go.GetComponent<Button>();
                 go.AddComponent<UiSound>().Control = b;
-                b.colors = PaperButtonColors(UiPalette.Paper);
+                b.colors = MetalBuilder.ControlColors(Color.white);
                 var label = go.GetComponentInChildren<Text>();
                 label.font = FontOf(Face.Bold);
                 label.fontStyle = FontStyle.Normal;
-                label.color = UiPalette.Ink;
+                label.color = UiPalette.Etch;
+                var drop = label.gameObject.AddComponent<Shadow>();
+                drop.effectColor = new Color(0f, 0f, 0f, 0.8f);
+                drop.effectDistance = new Vector2(1f, -1.5f);
                 label.fontSize = 15;
                 label.resizeTextForBestFit = true; // a long word in English or Russian shrinks rather than spills
                 label.resizeTextMinSize = 10;
@@ -282,35 +271,40 @@ namespace Stealth.EditorTools
             });
             e.Slider = Prefab(ElementsDir + "/Slider.prefab", () =>
             {
-                // a printed line, a highlighter stroke along it up to the value, a red push pin for the handle
+                // a recessed track, a lit amber bar along it up to the value, a screw head for the handle
                 var go = DefaultControls.CreateSlider(res);
                 go.name = "Slider";
                 go.AddComponent<UiSound>().Control = go.GetComponent<Slider>();
                 var back = Child(go, "Background");
-                back.sprite = null;
-                back.color = UiPalette.InkSoft.A(0.8f);
-                back.rectTransform.anchorMin = new Vector2(0f, 0.45f);
-                back.rectTransform.anchorMax = new Vector2(1f, 0.55f);
+                back.sprite = MetalBuilder.MetalSprite("well", 12);
+                back.type = Image.Type.Sliced;
+                back.color = Color.white;
+                back.rectTransform.anchorMin = new Vector2(0f, 0.3f);
+                back.rectTransform.anchorMax = new Vector2(1f, 0.7f);
                 var fill = Child(go, "Fill");
-                fill.sprite = HighlightSprite;
+                fill.sprite = MetalBuilder.MetalSprite("bar", 6);
                 fill.type = Image.Type.Sliced;
-                fill.color = UiPalette.MarkGreen.A(0.85f);
+                fill.color = UiPalette.Amber;
+                fill.rectTransform.anchorMin = new Vector2(fill.rectTransform.anchorMin.x, 0.3f);
+                fill.rectTransform.anchorMax = new Vector2(fill.rectTransform.anchorMax.x, 0.7f);
                 var handle = Child(go, "Handle");
-                handle.sprite = PaperSprite("pin");
+                handle.sprite = MetalBuilder.MetalSprite("screw");
                 handle.color = Color.white;
                 handle.preserveAspect = true;
-                handle.rectTransform.sizeDelta = new Vector2(26, 8);
+                handle.rectTransform.sizeDelta = new Vector2(20, 4);
                 return go;
             });
             e.Toggle = Prefab(ElementsDir + "/Toggle.prefab", () =>
             {
-                // a form's checkbox ticked in pen
+                // a recessed square with an amber tick
                 var go = DefaultControls.CreateToggle(res);
                 go.name = "Toggle";
                 go.AddComponent<UiSound>().Control = go.GetComponent<Toggle>();
+                go.GetComponent<Toggle>().colors = MetalBuilder.ControlColors(Color.white);
                 var box = Child(go, "Background");
-                box.sprite = PaperSprite("checkbox");
-                box.color = UiPalette.Ink;
+                box.sprite = MetalBuilder.MetalSprite("well", 12);
+                box.type = Image.Type.Sliced;
+                box.color = Color.white;
                 var brt = box.rectTransform;
                 brt.anchorMin = brt.anchorMax = new Vector2(0f, 0.5f);
                 brt.pivot = new Vector2(0f, 0.5f);
@@ -318,27 +312,27 @@ namespace Stealth.EditorTools
                 brt.sizeDelta = new Vector2(20, 20);
                 var tick = Child(go, "Checkmark");
                 tick.sprite = PaperSprite("tick");
-                tick.color = UiPalette.Pen;
+                tick.color = UiPalette.Amber;
                 var trt = tick.rectTransform;
                 trt.anchorMin = trt.anchorMax = new Vector2(0.5f, 0.5f);
                 trt.anchoredPosition = new Vector2(3, 3);
                 trt.sizeDelta = new Vector2(24, 24);
                 var label = go.GetComponentInChildren<Text>();
                 label.font = FontOf(Face.Sans);
-                label.color = UiPalette.Ink;
+                label.color = UiPalette.Etch;
                 label.fontSize = 15;
                 label.rectTransform.offsetMin = new Vector2(28, label.rectTransform.offsetMin.y);
                 return go;
             });
             e.Dropdown = Prefab(ElementsDir + "/Dropdown.prefab", () =>
             {
-                // a paper button with an inked arrow; its list — a sheet of paper, each line a choice, the current one ticked
-                // in pen, the one under the mouse highlighted
+                // a metal button with an etched arrow; its list — a dark well, each line a choice, the current one ticked
+                // amber, the one under the mouse lit
                 var go = DefaultControls.CreateDropdown(res);
                 go.name = "Dropdown";
                 ((RectTransform)go.transform).sizeDelta = new Vector2(320, 30);
                 var img = go.GetComponent<Image>();
-                img.sprite = PaperSprite("button", B(8));
+                img.sprite = MetalBuilder.MetalSprite("button", 14);
                 img.type = Image.Type.Sliced;
                 img.color = Color.white;
                 // (uGUI's Dropdown swapped for ChoiceList, which knows when its list is open: same fields)
@@ -351,10 +345,10 @@ namespace Stealth.EditorTools
                 dd.captionText = caption;
                 dd.itemText = itemText;
                 go.AddComponent<UiSound>().Control = dd;
-                dd.colors = PaperButtonColors(UiPalette.Paper);
+                dd.colors = MetalBuilder.ControlColors(Color.white);
                 var label = dd.captionText;
                 label.font = FontOf(Face.Bold);
-                label.color = UiPalette.Ink;
+                label.color = UiPalette.Etch;
                 label.fontSize = 15;
                 label.alignment = TextAnchor.MiddleCenter;
                 label.resizeTextForBestFit = true;
@@ -363,22 +357,22 @@ namespace Stealth.EditorTools
                 label.rectTransform.offsetMin = new Vector2(28, 2);
                 label.rectTransform.offsetMax = new Vector2(-28, 0);
                 dd.captionText = null; // (the menu writes the header itself: "Anti-aliasing: TAA", not the bare name)
-                Child(go, "Arrow").color = UiPalette.Ink;
+                Child(go, "Arrow").color = UiPalette.Etch;
                 var template = dd.template;
                 template.sizeDelta = new Vector2(0, DropdownRows * DropdownRow + 8);
                 var sheet = template.GetComponent<Image>();
-                sheet.sprite = BoxSprite;
+                sheet.sprite = MetalBuilder.MetalSprite("well", 12);
                 sheet.type = Image.Type.Sliced;
-                sheet.color = UiPalette.Paper;
+                sheet.color = Color.white;
                 var item = template.GetComponentInChildren<Toggle>(true);
                 ((RectTransform)item.transform).sizeDelta = new Vector2(0, DropdownRow);
                 var content = (RectTransform)item.transform.parent;
                 content.sizeDelta = new Vector2(0, DropdownRow + 8);
                 var back = Child(go, "Item Background");
-                back.sprite = HighlightSprite;
+                back.sprite = MetalBuilder.MetalSprite("bar", 6);
                 back.type = Image.Type.Sliced;
-                back.color = Color.white;
-                var colors = PaperButtonColors(new Color(1f, 1f, 1f, 0f)); // (only the line under the mouse is marked)
+                back.color = UiPalette.Amber.A(0.45f);
+                var colors = MetalBuilder.ControlColors(new Color(1f, 1f, 1f, 0f)); // (only the line under the mouse is lit)
                 colors.disabledColor = new Color(1f, 1f, 1f, 0f);
                 // a list line under the mouse is *selected* (DropdownItem.OnPointerEnter selects it), and Selected wins over
                 // Highlighted: with a clear selected colour no line was ever marked (play of P46, 2026-12-05)
@@ -386,12 +380,12 @@ namespace Stealth.EditorTools
                 item.colors = colors;
                 var tick = Child(go, "Item Checkmark");
                 tick.sprite = PaperSprite("tick");
-                tick.color = UiPalette.Pen;
+                tick.color = UiPalette.Amber;
                 tick.preserveAspect = true;
                 tick.rectTransform.sizeDelta = new Vector2(22, 22);
                 var itemLabel = dd.itemText;
                 itemLabel.font = FontOf(Face.Sans);
-                itemLabel.color = UiPalette.Ink;
+                itemLabel.color = UiPalette.Etch;
                 itemLabel.fontSize = 15;
                 itemLabel.alignment = TextAnchor.MiddleLeft;
                 // (no scrollbar: the sheet is tall enough for every choice)
@@ -405,25 +399,22 @@ namespace Stealth.EditorTools
             });
             e.InputField = Prefab(ElementsDir + "/InputField.prefab", () =>
             {
-                // a typed-in field of the form: a box, typewriter letters
+                // a typed-in field: a recessed well, typewriter letters etched in it
                 var go = DefaultControls.CreateInputField(res);
                 go.name = "InputField";
                 var img = go.GetComponent<Image>();
-                img.sprite = BoxSprite;
+                img.sprite = MetalBuilder.MetalSprite("well", 12);
                 img.type = Image.Type.Sliced;
-                img.color = UiPalette.Paper;
+                img.color = Color.white;
                 var field = go.GetComponent<InputField>();
-                var colors = field.colors;
-                colors.highlightedColor = UiPalette.NoteYellow;
-                colors.selectedColor = UiPalette.NoteYellow;
-                field.colors = colors;
-                field.selectionColor = UiPalette.MarkYellow.A(0.6f);
-                field.caretColor = UiPalette.Ink;
+                field.colors = MetalBuilder.ControlColors(Color.white);
+                field.selectionColor = UiPalette.Amber.A(0.45f);
+                field.caretColor = UiPalette.Amber;
                 foreach (var t in go.GetComponentsInChildren<Text>(true))
                 {
                     t.font = FontOf(Face.Mono);
                     t.fontSize = 15;
-                    t.color = t.name == "Placeholder" ? UiPalette.InkFaint : UiPalette.Ink;
+                    t.color = t.name == "Placeholder" ? UiPalette.EtchFaint : UiPalette.Etch;
                 }
                 return go;
             });
@@ -453,11 +444,10 @@ namespace Stealth.EditorTools
             e.FriendRow = Prefab(ElementsDir + "/FriendLobbyRow.prefab", () =>
             {
                 var root = R(null, "FriendLobbyRow", TopLeft, TopLeft, Vector2.zero, new Vector2(330, 34));
-                Img(root, Color.white.A(0.4f));
+                MetalBuilder.Well(root);
                 Fixed(root.GetComponent<Image>(), 34);
                 var view = root.gameObject.AddComponent<FriendLobbyRowView>();
-                view.Label = Ink(R(root, "Label", Left, Left, new Vector2(10, 0), new Vector2(200, 30)), "— · 1/4", 14, TextAnchor.MiddleLeft, Face.Hand);
-                view.Label.fontSize = 19;
+                view.Label = MetalBuilder.Etched(R(root, "Label", Left, Left, new Vector2(10, 0), new Vector2(200, 30)), "— · 1/4", 15, TextAnchor.MiddleLeft, Face.Bold);
                 view.Join = Instance<Button>(e.Button, root, "Join");
                 SetText(view.Join.GetComponentInChildren<Text>(), L("friends.join"));
                 var jrt = (RectTransform)view.Join.transform;
@@ -469,7 +459,7 @@ namespace Stealth.EditorTools
 
             e.TeamRow = Prefab(ElementsDir + "/TeamRow.prefab", () =>
             {
-                // a line of the roster card: the name in the player's ink, then a state word or the hearts
+                // a line of the roster plate: the name in the player's colour, then a state word or their traumas' icons
                 var root = R(null, "TeamRow", TopRight, TopRight, Vector2.zero, new Vector2(230, 20));
                 Fixed(root, 20);
                 var h = root.gameObject.AddComponent<HorizontalLayoutGroup>();
@@ -478,17 +468,20 @@ namespace Stealth.EditorTools
                 h.childControlWidth = h.childControlHeight = true;
                 h.childForceExpandWidth = h.childForceExpandHeight = false;
                 var view = root.gameObject.AddComponent<TeamRowView>();
-                view.Name = Ink(R(root, "Name", Center, Center, Vector2.zero, Vector2.zero), "P1", 14, TextAnchor.MiddleRight, Face.Bold);
+                view.Name = MetalBuilder.Etched(R(root, "Name", Center, Center, Vector2.zero, Vector2.zero), "P1", 14, TextAnchor.MiddleRight, Face.Bold);
                 view.Name.horizontalOverflow = HorizontalWrapMode.Overflow;
-                view.State = Ink(R(root, "State", Center, Center, Vector2.zero, Vector2.zero), "", 13, TextAnchor.MiddleRight, Face.Sans, UiPalette.InkSoft);
+                view.State = MetalBuilder.Etched(R(root, "State", Center, Center, Vector2.zero, Vector2.zero), "", 13, TextAnchor.MiddleRight, Face.Sans, UiPalette.EtchSoft);
                 view.State.horizontalOverflow = HorizontalWrapMode.Overflow;
-                view.Hearts = Enumerable.Range(0, Stealth.Player.HealthState.MaxHp + 1).Select(i =>
+                Image Mark(string name)
                 {
-                    var heart = Img(R(root, $"Heart{i}", Center, Center, Vector2.zero, new Vector2(14, 14)), UiPalette.Stamp, HudBuilder.Icon("heart_full"));
-                    heart.preserveAspect = true;
-                    Fixed(heart, 14, 14);
-                    return heart;
-                }).ToArray();
+                    var mark = Img(R(root, name, Center, Center, Vector2.zero, new Vector2(16, 16)), UiPalette.Alert, HudBuilder.Icon("status_" + name.ToLowerInvariant()));
+                    mark.preserveAspect = true;
+                    Fixed(mark, 16, 16);
+                    mark.gameObject.SetActive(false);
+                    return mark;
+                }
+                view.Legs = Mark("Legs");
+                view.Lungs = Mark("Lungs");
                 return root.gameObject;
             }).GetComponent<TeamRowView>();
 
@@ -546,15 +539,15 @@ namespace Stealth.EditorTools
 
             e.ControlRow = Prefab(ElementsDir + "/ControlRow.prefab", () =>
             {
-                // a line of the form: the action, a dotted rule, the key on a paper key
+                // a line of the list: the action, a seam under it, the key on a metal key
                 var root = R(null, "ControlRow", TopLeft, TopLeft, Vector2.zero, new Vector2(330, 26));
                 Fixed(root, 26);
                 var view = root.gameObject.AddComponent<ControlRowView>();
-                view.Title = Ink(R(root, "Title", Left, Left, new Vector2(2, 0), new Vector2(218, 24)), "—", 14, TextAnchor.MiddleLeft);
+                view.Title = MetalBuilder.Etched(R(root, "Title", Left, Left, new Vector2(2, 0), new Vector2(218, 24)), "—", 14, TextAnchor.MiddleLeft, Face.Sans);
                 view.Title.resizeTextForBestFit = true;
                 view.Title.resizeTextMinSize = 10;
                 view.Title.resizeTextMaxSize = 14;
-                RuleLine(root, BottomLeft, BottomLeft, new Vector2(0, 0), 330, UiPalette.Rule.A(0.7f));
+                RuleLine(root, BottomLeft, BottomLeft, new Vector2(0, 0), 330, UiPalette.Seam);
                 view.Key = Instance<Button>(e.Button, root, "Key");
                 var krt = (RectTransform)view.Key.transform;
                 krt.anchorMin = krt.anchorMax = krt.pivot = new Vector2(1, 0.5f);
@@ -679,7 +672,7 @@ namespace Stealth.EditorTools
 
             e.ControlGroup = Prefab(ElementsDir + "/ControlGroup.prefab", () =>
             {
-                var t = Ink(R(null, "ControlGroup", TopLeft, TopLeft, Vector2.zero, new Vector2(330, 26)), "—", 15, TextAnchor.LowerLeft, Face.Caps, UiPalette.Stamp);
+                var t = MetalBuilder.Etched(R(null, "ControlGroup", TopLeft, TopLeft, Vector2.zero, new Vector2(330, 26)), "—", 15, TextAnchor.LowerLeft, Face.Caps, UiPalette.Amber);
                 Fixed(t, 30);
                 return t.gameObject;
             }).GetComponent<Text>();

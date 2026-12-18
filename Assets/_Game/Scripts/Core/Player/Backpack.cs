@@ -10,8 +10,9 @@ namespace Stealth.Player
 {
     /// <summary>
     /// What a player carries (pure; the same on every peer — the server decides, the clients get it replicated): the
-    /// backpack's grid, the belt's when a belt bag is worn, the hand slot. Where a thing fits, what is held, what a recipe can
-    /// take; the place a thing taken from outside goes to.
+    /// backpack's grid, the belt's when a belt bag is worn, the hand slot, the three worn slots (head, belt, feet: what is
+    /// worn works, <see cref="Wears"/>) and the quick slots (keys 1–3 put their thing in the hand). Where a thing fits, what is
+    /// held, what a recipe can take; the place a thing taken from outside goes to.
     /// </summary>
     public sealed class Backpack
     {
@@ -30,10 +31,26 @@ namespace Stealth.Player
 
         public static bool Worn(InventoryEntry e) => e.X == WornX;
 
+        /// <summary>The head's slot (a gas mask) and the feet's (boots): an entry with this X is worn there.</summary>
+        public const byte HeadX = 253, FeetX = 252;
+
+        /// <summary>The X of a worn slot (the belt's is <see cref="WornX"/>).</summary>
+        public static byte XOf(WearSlot slot) => slot switch { WearSlot.Head => HeadX, WearSlot.Belt => WornX, _ => FeetX };
+
+        /// <summary>The worn slot an entry is in, or <see cref="WearSlot.None"/>.</summary>
+        public static WearSlot WornIn(InventoryEntry e) => e.X switch { HeadX => WearSlot.Head, WornX => WearSlot.Belt, FeetX => WearSlot.Feet, _ => WearSlot.None };
+
+        /// <summary>The quick slots: an entry with X = <see cref="QuickX0"/> + n sits in quick slot n (its key puts it in the hand).</summary>
+        public const byte QuickX0 = 240;
+
+        public const int QuickSlots = 3;
+
+        public static bool InQuick(InventoryEntry e) => e.X >= QuickX0 && e.X < QuickX0 + QuickSlots;
+
         public static bool InBelt(InventoryEntry e) => e.X >= BeltX0 && e.X < BeltX0 + BeltSize;
 
-        /// <summary>Off the backpack's and the belt's grids (the hand, the worn bag).</summary>
-        static bool OffGrid(InventoryEntry e) => InHand(e) || Worn(e);
+        /// <summary>Off the backpack's and the belt's grids (the hand, a worn slot, a quick slot).</summary>
+        static bool OffGrid(InventoryEntry e) => InHand(e) || WornIn(e) != WearSlot.None || InQuick(e);
 
         public readonly List<InventoryEntry> Entries = new();
 
@@ -64,11 +81,47 @@ namespace Stealth.Player
             return false;
         }
 
-        /// <summary>Anywhere on the player (backpack, belt, hand): the boots work while they are carried (an upgraded one counts as its base, <see cref="ItemCatalog.Works"/>).</summary>
+        /// <summary>Anywhere on the player (backpack, belt, hand, a slot) — an upgraded one counts as its base (<see cref="ItemCatalog.Works"/>).</summary>
         public bool Carries(byte shape)
         {
             foreach (var e in Entries) if (ItemCatalog.Works(e.Shape, shape)) return true;
             return false;
+        }
+
+        /// <summary>Worn in its slot (boots on the feet, a gas mask on the head): only then does it work. An upgraded one counts as its base.</summary>
+        public bool Wears(byte shape)
+        {
+            foreach (var e in Entries) if (WornIn(e) != WearSlot.None && ItemCatalog.Works(e.Shape, shape)) return true;
+            return false;
+        }
+
+        /// <summary>This very thing worn (not a thing it is the upgrade of).</summary>
+        public bool WearsExactly(byte shape)
+        {
+            foreach (var e in Entries) if (WornIn(e) != WearSlot.None && e.Shape == shape) return true;
+            return false;
+        }
+
+        /// <summary>What is worn in <paramref name="slot"/> (index in <see cref="Entries"/>), -1 if nothing.</summary>
+        public int WornIndex(WearSlot slot, int ignoreIndex = -1)
+        {
+            byte x = XOf(slot);
+            for (int i = 0; i < Entries.Count; i++) if (i != ignoreIndex && Entries[i].X == x) return i;
+            return -1;
+        }
+
+        /// <summary>What sits in a one-thing place (the hand, a quick slot, a body slot: its code), -1 if nothing.</summary>
+        public int IndexIn(byte place)
+        {
+            for (int i = 0; i < Entries.Count; i++) if (Entries[i].X == place) return i;
+            return -1;
+        }
+
+        /// <summary>What sits in quick slot <paramref name="slot"/> (index in <see cref="Entries"/>), -1 if nothing.</summary>
+        public int QuickIndex(int slot, int ignoreIndex = -1)
+        {
+            for (int i = 0; i < Entries.Count; i++) if (i != ignoreIndex && Entries[i].X == QuickX0 + slot) return i;
+            return -1;
         }
 
         public HashSet<Vector2Int> Occupied(int ignoreIndex = -1)
@@ -101,6 +154,12 @@ namespace Stealth.Player
             if (ignoreIndex >= 0 && ignoreIndex < Entries.Count && Worn(Entries[ignoreIndex]) && x != WornX && BeltCount() > 0) return false;
             if (x == HandX) return ItemCatalog.Holdable(shape) && HandIndex(ignoreIndex) < 0;
             if (x == WornX) return shape == ItemCatalog.BeltBag && WornIndex(ignoreIndex) < 0;
+            if (x == HeadX || x == FeetX)
+            {
+                var slot = x == HeadX ? WearSlot.Head : WearSlot.Feet;
+                return ItemCatalog.WornOn(shape) == slot && WornIndex(slot, ignoreIndex) < 0;
+            }
+            if (x >= QuickX0 && x < QuickX0 + QuickSlots) return ItemCatalog.Holdable(shape) && QuickIndex(x - QuickX0, ignoreIndex) < 0;
             if (x >= BeltX0 && x < BeltX0 + BeltSize)
                 return WornIndex(ignoreIndex) >= 0 && BeltFits(ItemCatalog.RotatedCells(shape, rot), x, y, Occupied(ignoreIndex));
             return InventoryLayout.Fits(ItemCatalog.RotatedCells(shape, rot), x, y, Occupied(ignoreIndex));
@@ -118,11 +177,7 @@ namespace Stealth.Player
         }
 
         /// <summary>The worn belt bag (index in <see cref="Items"/>), -1 without one.</summary>
-        public int WornIndex(int ignoreIndex = -1)
-        {
-            for (int i = 0; i < Entries.Count; i++) if (i != ignoreIndex && Worn(Entries[i])) return i;
-            return -1;
-        }
+        public int WornIndex(int ignoreIndex = -1) => WornIndex(WearSlot.Belt, ignoreIndex);
 
         /// <summary>A belt bag is worn: the belt's grid is there.</summary>
         public bool HasBelt => WornIndex() >= 0;
@@ -149,7 +204,8 @@ namespace Stealth.Player
         /// <summary>First free position for an item, trying all rotations: the backpack, then the belt (if worn). Used by tests and quick pickup.</summary>
         public bool FindSpot(int shape, out byte x, out byte y, out byte rot)
         {
-            if (shape == ItemCatalog.BeltBag && !HasBelt) { x = WornX; y = 0; rot = 0; return true; } // a belt bag is put on
+            var wear = ItemCatalog.WornOn(shape);
+            if (wear != WearSlot.None && WornIndex(wear) < 0) { x = XOf(wear); y = 0; rot = 0; return true; } // a belt bag, boots, a gas mask are put on
             return FindSpotIn(shape, Occupied(), out x, out y, out rot);
         }
 
@@ -222,12 +278,16 @@ namespace Stealth.Player
             x == HandX ? ItemCatalog.Holdable(shape) : CanPlace(shape, rot, x, y);
 
         /// <summary>
-        /// Puts a thing taken from outside at its place. Into a busy hand: the held one goes to the first free spot of the
+        /// Puts a thing taken from outside at its place (a wearable into its free slot instead of the grid). Into a busy hand: the held one goes to the first free spot of the
         /// backpack or the belt; with none, it is <paramref name="evicted"/> — the caller leaves it where the taken one was.
         /// </summary>
         public bool PlaceTaken(byte shape, byte color, byte x, byte y, byte rot, out InventoryEntry? evicted)
         {
             evicted = null;
+            // a belt bag, boots, a gas mask taken into the grid are put on if their slot is free (from the floor, the stash,
+            // the bench, the car's bed, a shelf alike): a thing that works only worn does not sit in the backpack by mistake
+            var wear = ItemCatalog.WornOn(shape);
+            if (wear != WearSlot.None && WornIndex(wear) < 0 && x != HandX && !(x >= QuickX0 && x < QuickX0 + QuickSlots)) { x = XOf(wear); y = 0; rot = 0; }
             if (!CanTake(shape, rot, x, y)) return false;
             int hand = x == HandX ? HandIndex() : -1;
             if (hand >= 0)
@@ -247,6 +307,29 @@ namespace Stealth.Player
         }
 
         public void Changed() => Version++;
+
+        /// <summary>
+        /// A quick slot's key: its thing goes into the hand and what the hand held takes its place; an empty slot takes the
+        /// held thing back (the key holsters). False if neither has anything.
+        /// </summary>
+        public bool QuickToHand(int slot)
+        {
+            if (slot < 0 || slot >= QuickSlots) return false;
+            int quick = QuickIndex(slot), hand = HandIndex();
+            if (quick < 0 && hand < 0) return false;
+            if (hand >= 0) Entries[hand] = Moved(Entries[hand], (byte)(QuickX0 + slot));
+            if (quick >= 0) Entries[quick] = Moved(Entries[quick], HandX);
+            Changed();
+            return true;
+        }
+
+        static InventoryEntry Moved(InventoryEntry e, byte x)
+        {
+            e.X = x;
+            e.Y = 0;
+            e.Rot = 0;
+            return e;
+        }
 
         /// <summary>The worn belt bag comes off only empty (its belt's things have nowhere to go).</summary>
         public bool Locked(int index) => Worn(Entries[index]) && BeltCount() > 0;

@@ -62,7 +62,7 @@ namespace Stealth.Dev
                     Me.Placement.TeleportOwner(Front(p, 1.2f), Quaternion.identity);
                     yield return new WaitForSeconds(0.3f);
                     gm.Features.UseServer(Me, UseKind.MedTable, l.PointOfInterest);
-                    Log($"med table: hp {Me.Hp}");
+                    Log($"med table: traumas {Me.Traumas}");
                 }
                 if (p.Kind == PropKind.Workbench)
                 {

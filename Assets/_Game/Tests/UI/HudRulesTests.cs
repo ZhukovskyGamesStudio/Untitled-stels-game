@@ -311,11 +311,8 @@ namespace Stealth.Tests
         [Test]
         public void LyingDown()
         {
-            var c = new PromptContext { Downed = true, Hp = 1, CanGetUp = true };
+            var c = new PromptContext { Downed = true };
             Assert.IsFalse(ReticleRules.Choose(c).Visible);
-            Assert.AreEqual(Controls.Get(GameAction.Jump), Hints(c).Single().Key);
-            c.Hp = 0;
-            c.CanGetUp = false;
             CollectionAssert.IsEmpty(Hints(c), "out cold: nothing to press");
             c.Watching = true;
             var watching = Hints(c).ToList();

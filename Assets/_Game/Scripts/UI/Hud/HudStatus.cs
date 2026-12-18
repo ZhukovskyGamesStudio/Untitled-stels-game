@@ -12,8 +12,10 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// The status card bottom left: the eye (how lit), the speaker (how loud), the hearts, the stamina bar, the tired arms, and
-    /// the team's hack slots on their own card beside it.
+    /// The gauges bottom left (the reference's riveted plate): the eye (how lit you are), the ear (how loud), the lightning
+    /// (the team's free hack charges), each a picture and a row of lit segments; the row of conditions over them
+    /// (<see cref="StatusRules"/>); the stamina bar; the team's hack slots with what is switched off, on their own plate beside
+    /// it with the keyboard in the hand.
     /// </summary>
     public sealed class HudStatus
     {
@@ -21,20 +23,58 @@ namespace Stealth.UI
         static GameHacks Hacks => Run.Hacks;
 
         readonly GameHUD m_Hud;
+        readonly List<Condition> m_Conditions = new();
 
         internal HudStatus(GameHUD hud)
         {
             m_Hud = hud;
         }
 
-        /// <summary>Tired arms: this player swung a hammer in this house.</summary>
-        public void ShowTiredArms(IRunView gm, PlayerController me)
+        /// <summary>A gauge's segments: the first <paramref name="lit"/> in <paramref name="on"/>, the rest dark.</summary>
+        static void Light(Image[] cells, int lit, Color on)
         {
-            if (m_Hud.TiredArms != null) Ui.Show(m_Hud.TiredArms, me.TiredArms && !me.Downed && gm.Phase == RunPhase.Playing);
+            if (cells == null) return;
+            for (int i = 0; i < cells.Length; i++)
+            {
+                var c = i < lit ? on : UiPalette.Seam;
+                if (cells[i].color != c) cells[i].color = c;
+            }
         }
 
-        // The status card's icons are outlined pictures on paper: their fill is the colour (a pale one is "nothing").
-        static readonly Color[] NoiseColors = { UiPalette.PaperShade, UiPalette.NoteBlue, UiPalette.MarkOrange, UiPalette.Danger };
+        /// <summary>The row of conditions over the gauges: traumas (red, until healed), then what wears off (amber).</summary>
+        public void ShowConditions(IRunView gm, PlayerController me)
+        {
+            if (m_Hud.StatusIcons == null) return;
+            var now = Session.ServerTime;
+            var state = new ConditionState
+            {
+                Traumas = me.Traumas,
+                Stunned = me.Stunned,
+                Netted = me.Netted,
+                Gas = me.GasShare > 0.01f,
+                Coffee = me.Caffeinated,
+                Espresso = me.Espresso,
+                TiredArms = me.TiredArms && gm.Phase == RunPhase.Playing,
+                Muddle = me.ActiveMuddle != Muddle.None,
+                Dizzy = now < me.DizzyUntil,
+                Backwards = me.HearsBackwards,
+                Haunted = now < me.HauntedUntil,
+                Colours = now < me.ColoursUntil,
+            };
+            StatusRules.Active(state, me.Downed, m_Conditions);
+            for (int i = 0; i < m_Hud.StatusIcons.Length; i++)
+            {
+                var icon = m_Hud.StatusIcons[i];
+                bool shown = i < m_Conditions.Count;
+                Ui.Show(icon, shown);
+                if (!shown) continue;
+                var c = m_Conditions[i];
+                var sprite = m_Hud.StatusSprites[(int)c];
+                if (icon.sprite != sprite) icon.sprite = sprite;
+                var color = StatusRules.Lasting(c) ? UiPalette.Alert : UiPalette.Amber;
+                if (icon.color != color) icon.color = color;
+            }
+        }
 
         public void ShowStamina(PlayerController me)
         {
@@ -46,77 +86,71 @@ namespace Stealth.UI
 
         float m_NextLight, m_Visibility;
 
-        /// <summary>How lit you are (= how well eyes see you): an eye that opens as the light on you grows.</summary>
+        /// <summary>How lit you are (= how well eyes see you): an eye that opens as the light on you grows, its segments lit as far.</summary>
         public void ShowVisibility(PlayerController me, float now)
         {
-            bool visible = !me.Downed;
-            Ui.Show(m_Hud.Eye, visible);
-            if (!visible) return;
             if (now >= m_NextLight)
             {
                 m_NextLight = now + 0.1f;
                 var s = Tuning.Perception.Illumination;
-                float target = SensorMath.Visibility(SensorMath.LightFactor(Perception.IlluminationOf(me), s), s);
+                float target = me.Downed ? 0f : SensorMath.Visibility(SensorMath.LightFactor(Perception.IlluminationOf(me), s), s);
                 m_Visibility = Mathf.Lerp(m_Visibility, target, 0.6f);
             }
             int frame = Mathf.Clamp(Mathf.RoundToInt(m_Visibility * (m_Hud.EyeSprites.Length - 1)), 0, m_Hud.EyeSprites.Length - 1);
             if (m_Hud.Eye.sprite != m_Hud.EyeSprites[frame]) m_Hud.Eye.sprite = m_Hud.EyeSprites[frame];
-            // a pale eye in the dark, a highlighter-yellow one in full light (the picture itself opens too)
-            var color = Color.Lerp(UiPalette.PaperShade, UiPalette.MarkYellow, m_Visibility);
+            var color = Color.Lerp(UiPalette.EtchFaint, UiPalette.Amber, m_Visibility);
             if (m_Hud.Eye.color != color) m_Hud.Eye.color = color;
+            Light(m_Hud.EyeCells, HudRules.LitCells(m_Visibility, m_Hud.EyeCells?.Length ?? 0), UiPalette.Amber);
         }
 
-        /// <summary>How loud you are right now: a speaker with 0–3 waves, dim when silent.</summary>
+        /// <summary>How loud you are right now: an ear (the speaker's 0–3 waves) and its segments, fading after a sound.</summary>
         public void ShowNoise(PlayerController me, float now)
         {
-            bool visible = !me.Downed;
-            Ui.Show(m_Hud.Speaker, visible);
-            if (!visible) return;
             float age = now - me.Noise.LastNoiseTime;
-            bool fresh = age <= 0.9f;
+            bool fresh = age <= 0.9f && !me.Downed;
             int level = fresh ? UiMath.NoiseBars(me.Noise.LastNoiseRadius) : 0;
             if (m_Hud.Speaker.sprite != m_Hud.SpeakerSprites[level]) m_Hud.Speaker.sprite = m_Hud.SpeakerSprites[level];
-            var color = NoiseColors[level];
-            if (level > 0) color = Color.Lerp(UiPalette.PaperShade, color, Mathf.Lerp(0.5f, 1f, Mathf.Clamp01(1f - age / 0.9f))); // fading on paper: towards the pale fill, not see-through
+            var color = level == 0 ? UiPalette.EtchFaint : level >= 3 ? UiPalette.Alert : UiPalette.Glow;
             if (m_Hud.Speaker.color != color) m_Hud.Speaker.color = color;
-        }
-
-        /// <summary>Hearts: two as a rule, the third (gold) only while the med table's extra point is there.</summary>
-        public void ShowHealth(PlayerController me)
-        {
-            for (int i = 0; i < m_Hud.Hearts.Length; i++)
-            {
-                bool shown = i < Mathf.Max(HealthState.MaxHp, me.Hp);
-                Ui.Show(m_Hud.Hearts[i], shown);
-                if (!shown) continue;
-                bool full = i < me.Hp;
-                var sprite = full ? m_Hud.HeartFull : m_Hud.HeartEmpty;
-                if (m_Hud.Hearts[i].sprite != sprite) m_Hud.Hearts[i].sprite = sprite;
-                var color = !full ? UiPalette.PaperShade : i >= HealthState.MaxHp ? UiPalette.MarkOrange : UiPalette.Danger;
-                if (m_Hud.Hearts[i].color != color) m_Hud.Hearts[i].color = color;
-            }
+            float share = fresh ? (level / 3f) * Mathf.Lerp(1f, 0.5f, Mathf.Clamp01(age / 0.9f)) : 0f;
+            Light(m_Hud.NoiseCells, HudRules.LitCells(share, m_Hud.NoiseCells?.Length ?? 0), color);
         }
 
         readonly List<int> m_HackedKinds = new();
 
-        /// <summary>The team's hack slots: free ones (blue bolts) on the left, then what is switched off, oldest first, grey (HackSlotRules).</summary>
+        /// <summary>
+        /// The team's hack charges: the lightning's gauge in a house (one segment per slot, lit while free), and with the
+        /// keyboard in the hand the slots themselves on their plate — free ones (bolts) first, then what is switched off,
+        /// oldest first (HackSlotRules).
+        /// </summary>
         public void ShowHackSlots(IRunView gm, PlayerController me)
         {
-            if (m_Hud.HackSlots == null) return;
-            bool house = HackSlotRules.Shown(gm != null && gm.Phase == RunPhase.Playing, me != null && me.HoldsKeyboard); // only with the keyboard in the hand
-            int max = house ? gm.MaxHacked : 0;
+            bool inHouse = gm != null && gm.Phase == RunPhase.Playing;
+            int max = inHouse ? gm.MaxHacked : 0;
             m_HackedKinds.Clear();
-            if (house)
+            if (inHouse)
                 for (int i = 0; i < 8; i++)
                 {
                     int k = Hacks.HackedKind(i);
                     if (k < 0) break;
                     m_HackedKinds.Add(k);
                 }
-            var layout = HackSlotRules.Layout(Mathf.Min(max, m_Hud.HackSlots.Length), m_HackedKinds);
+            if (m_Hud.HackGauge != null)
+            {
+                bool gauge = max > 0;
+                if (m_Hud.HackGauge.activeSelf != gauge) m_Hud.HackGauge.SetActive(gauge);
+                if (gauge && m_Hud.HackCells != null)
+                {
+                    for (int i = 0; i < m_Hud.HackCells.Length; i++) Ui.Show(m_Hud.HackCells[i], i < max);
+                    Light(m_Hud.HackCells, Mathf.Max(0, max - m_HackedKinds.Count), UiPalette.Glow);
+                }
+            }
+            if (m_Hud.HackSlots == null) return;
+            bool slots = HackSlotRules.Shown(inHouse, me != null && me.HoldsKeyboard); // only with the keyboard in the hand
+            var layout = HackSlotRules.Layout(slots ? Mathf.Min(max, m_Hud.HackSlots.Length) : 0, m_HackedKinds);
             if (m_Hud.HackPanel != null)
             {
-                // no slots to show: no card at all (it used to hang there empty)
+                // no slots to show: no plate at all
                 bool any = layout.Length > 0;
                 if (m_Hud.HackPanel.gameObject.activeSelf != any) m_Hud.HackPanel.gameObject.SetActive(any);
                 float width = GameHUD.HackPad * 2f + layout.Length * GameHUD.HackStep;
@@ -130,7 +164,7 @@ namespace Stealth.UI
                 int kind = layout[i];
                 var sprite = kind < 0 || m_Hud.HackKindIcons == null || kind >= m_Hud.HackKindIcons.Length || m_Hud.HackKindIcons[kind] == null ? m_Hud.HackFree : m_Hud.HackKindIcons[kind];
                 if (sprite != null && m_Hud.HackSlots[i].sprite != sprite) m_Hud.HackSlots[i].sprite = sprite;
-                var color = kind < 0 ? UiPalette.MarkBlue : UiPalette.PaperShade;
+                var color = kind < 0 ? UiPalette.Glow : UiPalette.EtchFaint;
                 if (m_Hud.HackSlots[i].color != color) m_Hud.HackSlots[i].color = color;
             }
         }

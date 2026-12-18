@@ -100,14 +100,12 @@ namespace Stealth.EditorTools
             menu.LookStagePrefab = Prefab(UiPrefabsDir + "/LookStage.prefab", BuildLookStage).GetComponent<HumanLookStage>();
             var page = Stretch(root, "Look");
             menu.LookPage = page.gameObject;
-            Img(page, UiPalette.Desk).raycastTarget = true;
-            Img(Stretch(page, "Vignette", -80f), UiPalette.DeskDeep.A(0.9f), S("Vignette"));
+            Img(page, UiPalette.SteelDeep).raycastTarget = true;
+            Img(Stretch(page, "Vignette", -80f), Color.black.A(0.8f), S("Vignette"));
 
             // the form: the title, hair / hair colour / brows / eyes, the outfit, the sliders in three columns, then the camera, dice,
             // as made, done
-            var (sheet, _) = Sheet(page, "Sheet", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(-230, -30), new Vector2(720, 664));
-            sheet.localEulerAngles = new Vector3(0, 0, 0.4f);
-            Clip(sheet, new Vector2(0, 0));
+            MetalBuilder.Sheet(page, "Sheet", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(-230, -30), new Vector2(720, 664));
             var head = Column(page, "Head", new Vector2(-230, -52), 660);
             ColumnTitle(head, L("look.title"), 30);
             Spacer(head, 4);
@@ -146,13 +144,12 @@ namespace Stealth.EditorTools
             menu.LookDone = ButtonIn(e, foot, "Done", L("menu.done"), 36);
 
             // the player's characters: a strip above the picture — previous, which of them, next; the name, new, delete
-            var (strip, _) = Sheet(page, "Characters", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(372, -12), new Vector2(420, 90));
-            strip.localEulerAngles = new Vector3(0, 0, 0.6f);
+            MetalBuilder.Sheet(page, "Characters", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(372, -12), new Vector2(420, 90));
             var roster = Column(page, "Roster", new Vector2(372, -22), 392);
             var which = FreeRow(roster, "Which", 30);
             menu.LookPrev = ButtonIn(e, which, "Prev", L("look.prev"), 30);
             menu.LookPrev.GetComponent<LayoutElement>().preferredWidth = 56;
-            menu.LookNumber = Ink(R(which, "Number", UIBuilder.Center, UIBuilder.Center, Vector2.zero, Vector2.zero), "", 18, TextAnchor.MiddleCenter, Face.Hand);
+            menu.LookNumber = MetalBuilder.Etched(R(which, "Number", UIBuilder.Center, UIBuilder.Center, Vector2.zero, Vector2.zero), "", 16, TextAnchor.MiddleCenter, Face.Mono, UiPalette.Amber);
             menu.LookNumber.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
             menu.LookNext = ButtonIn(e, which, "Next", L("look.next"), 30);
             menu.LookNext.GetComponent<LayoutElement>().preferredWidth = 56;
@@ -167,15 +164,14 @@ namespace Stealth.EditorTools
             menu.LookDelete.GetComponent<LayoutElement>().preferredWidth = 112;
 
             // the picture: a photo pinned beside the form, under the strip; dragging over it turns the person
-            var (photo, _) = Sheet(page, "Photo", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(372, -110), new Vector2(420, 540));
-            photo.localEulerAngles = new Vector3(0, 0, -0.8f);
+            var (photo, _) = MetalBuilder.Sheet(page, "Photo", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(372, -110), new Vector2(420, 540));
             var view = R(photo, "View", UIBuilder.Center, UIBuilder.Center, new Vector2(0, 10), new Vector2(372, 465));
             var raw = view.gameObject.AddComponent<RawImage>();
             raw.texture = LookTexture();
             raw.raycastTarget = true;
             menu.LookView = raw;
             menu.LookDrag = view.gameObject.AddComponent<UiDrag>();
-            Ink(R(photo, "Hint", BottomCenter, BottomCenter, new Vector2(0, 2), new Vector2(400, 28)), L("look.drag"), 20, TextAnchor.MiddleCenter, Face.Hand, UiPalette.Pen);
+            MetalBuilder.Caption(R(photo, "Hint", BottomCenter, BottomCenter, new Vector2(0, 10), new Vector2(380, 24)), L("look.drag"), 13, TextAnchor.MiddleCenter);
             page.gameObject.SetActive(false);
         }
     }
