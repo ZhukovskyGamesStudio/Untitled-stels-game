@@ -148,9 +148,9 @@ namespace Stealth.Player
         }
 
         /// <summary>A gripped bar lies this share of the way from the wrist to the knuckles, the palm's flesh there this thick over its bones, metres of a person of scale 1.</summary>
-        const float BarAlong = 0.86f, BarSkin = 0.0215f;
+        const float BarAlong = 0.86f, BarSkin = 0.0285f;
         /// <summary>A gripping finger's flesh round its bones' line, the thumb's, metres of a person of scale 1.</summary>
-        const float GripSkin = 0.009f, ThumbSkin = 0.012f;
+        const float GripSkin = 0.0105f, ThumbSkin = 0.012f;
         /// <summary>The thumb lies along a gripped rim: its end so far past the index finger's knuckle, metres of a person of scale 1.</summary>
         const float ThumbPast = 0.03f;
         /// <summary>How far each joint goes round a bar at most, degrees.</summary>

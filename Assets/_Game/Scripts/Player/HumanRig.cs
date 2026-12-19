@@ -703,6 +703,19 @@ namespace Stealth.Player
             clavicle.rotation = Quaternion.FromToRotation(outward, turned) * clavicle.rotation;
         }
 
+        /// <summary>The shoulder put forward after a hand that does not get to <paramref name="wrist"/> by the arm alone (<see cref="ReachRules.Stretch"/>).</summary>
+        internal void StretchTo(bool left, Vector3 wrist, float weight)
+        {
+            Transform clavicle = left ? m_ClavicleL : m_ClavicleR, upperArm = left ? m_UpperArmL : m_UpperArmR;
+            Transform forearm = left ? m_ForearmL : m_ForearmR, hand = left ? m_HandL : HandR;
+            if (clavicle == null || !upperArm.IsChildOf(clavicle)) return;
+            float arm = (forearm.position - upperArm.position).magnitude + (hand.position - forearm.position).magnitude;
+            float turn = ReachRules.Stretch(clavicle.position, upperArm.position, wrist, arm) * weight;
+            if (turn <= 0f) return;
+            var to = ReachRules.Stretched(clavicle.position, upperArm.position, wrist, turn);
+            clavicle.rotation = Quaternion.FromToRotation(upperArm.position - clavicle.position, to - clavicle.position) * clavicle.rotation;
+        }
+
         /// <summary>How far the elbow goes towards keeping the wrist straight (<see cref="LimbIK.EaseWrist"/>): 0 — as the pose has it, 1 — all the way.</summary>
         const float WristEase = 0.75f;
         /// <summary>The highest the elbow lifts over the shoulder for it, metres of a body of the model's size.</summary>

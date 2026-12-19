@@ -43,6 +43,33 @@ namespace Stealth.Player
             return up * (bone * Mathf.Sin(lift)) + (level.sqrMagnitude > 1e-8f ? level.normalized * (bone * Mathf.Sin(swing)) : Vector3.zero);
         }
 
+        /// <summary>The most the shoulder is put forward after a hand that does not get to what it holds, degrees of the collar bone; the arm is then straight but for this share.</summary>
+        public const float StretchMost = 24f, StretchArm = 0.985f;
+
+        /// <summary>
+        /// How far the collar bone turns the shoulder's point towards <paramref name="target"/> (degrees), no more than it takes
+        /// for an <paramref name="arm"/> of this length to get there, nor than <see cref="StretchMost"/>: a driver of short arms
+        /// puts the shoulder forward to the far side of the wheel.
+        /// </summary>
+        /// <param name="collar">The collar bone's root.</param>
+        public static float Stretch(Vector3 collar, Vector3 shoulder, Vector3 target, float arm)
+        {
+            float reach = arm * StretchArm;
+            if ((target - shoulder).magnitude <= reach) return 0f;
+            float lo = 0f, hi = StretchMost;
+            for (int i = 0; i < 10; i++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                if ((target - Stretched(collar, shoulder, target, mid)).magnitude > reach) lo = mid;
+                else hi = mid;
+            }
+            return hi;
+        }
+
+        /// <summary>Where the shoulder's point is with the collar bone turned <paramref name="degrees"/> towards <paramref name="target"/>.</summary>
+        public static Vector3 Stretched(Vector3 collar, Vector3 shoulder, Vector3 target, float degrees) =>
+            collar + Vector3.RotateTowards(shoulder - collar, target - collar, degrees * Mathf.Deg2Rad, 0f);
+
         /// <summary>
         /// How far from the shoulder a hand is held without effort, a share of the arm's length: a straight, locked arm is
         /// not how a person reaches — past this the body comes along.

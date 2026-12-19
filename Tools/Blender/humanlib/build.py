@@ -25,6 +25,7 @@ class Piece:
         self.slot = None                # the wardrobe slot of an item's piece (None: the body); the game part is "<part>.<slot>"
         self.own_uv = False             # its UVs are its own (hair cards on the strand texture): not unwrapped, packed or baked
         self.angle = angle              # the unwrap's angle between faces of one island (a curled finger folds onto itself at 66°)
+        self.placed = False             # it stands on the figure already (his skin, his eyes: humanlib/skin.py), not on the mannequin
         self.ao_alone = False           # its occlusion from itself only (an eyeball: the socket and lids round it darkened the white)
         self.fine = fine                # nearer passes over the first (one reach or several, far to near): where one finds the sculpt it wins
 
@@ -373,7 +374,7 @@ def assign(obj, wts):
 
 def audit_report(obj, open_ok=False):
     """Topology and weights of a game mesh in three kinds (TZ 12.2): `hard` — what breaks a closed game mesh (edges
-    shared by three faces, holes where none are allowed, faces with no area, loose vertices, vertices without weights
+    shared by three faces, holes where none are allowed, faces with no area, closed shells turned inside out, loose vertices, vertices without weights
     or with more than four, faces whose winding disagrees with their neighbour's); `warn` — what looks bad but may be
     meant (slivers, poles, folded edges, UVs outside the atlas, sharp jumps of the normal, a triangle far bigger or
     smaller than its neighbours); `metrics` — counts to compare builds by. `open_ok`: open edges are allowed (hair
@@ -402,21 +403,26 @@ def audit_report(obj, open_ok=False):
             a, b = (f.calc_area() for f in e.link_faces)
             if min(a, b) > 0 and max(a, b) / min(a, b) > 12:
                 density += 1
-    components = 0
+    components = inside_out = 0
     seen = set()
     for v in bm.verts:
         if v.index in seen:
             continue
         components += 1
         stack = [v]
+        shell, shut = set(), True
         seen.add(v.index)
         while stack:
             x = stack.pop()
+            shell.update(x.link_faces)
             for e in x.link_edges:
+                shut &= e.is_manifold
                 o = e.other_vert(x)
                 if o.index not in seen:
                     seen.add(o.index)
                     stack.append(o)
+        if shut and sum((f.calc_center_median() - v.co).dot(f.normal) * f.calc_area() for f in shell) < -1e-9:
+            inside_out += 1                              # (Blender shows both sides of a face, the game only its front)
     area = sum(f.calc_area() for f in bm.faces)
     nverts = len(bm.verts)
     bm.free()
@@ -434,7 +440,7 @@ def audit_report(obj, open_ok=False):
         me.uv_layers.active.data.foreach_get("uv", co)
         uv_out = int(((co < -1e-4) | (co > 1 + 1e-4)).sum())
     hard = dict(non_manifold=nonman, open_edges=0 if open_ok else rim, zero_area=zero, loose=loose, unweighted=unweighted,
-                over_four=heavy, winding=winding)
+                over_four=heavy, winding=winding, inside_out=inside_out)
     warn = dict(slivers=slivers, poles=poles, folded=flipped, uv_outside=uv_out, sharp_normals=sharp, density_jumps=density)
     metrics = dict(verts=nverts, tris=tris, sliver_share=round(100.0 * slivers / max(1, tris), 2), poles=poles, boundary_edges=rim,
                    components=components, area=round(area, 5), influences={str(k): infl[k] for k in range(6)})
@@ -448,7 +454,7 @@ def audit(obj, label=None, open_ok=False):
     h, w, m = r["hard"], r["warn"], r["metrics"]
     AUDITS[label or obj.name] = r
     print(f"TOPO {label or obj.name}: {m['tris']} tris, {m['verts']} verts | non-manifold {h['non_manifold']}, open edges {m['boundary_edges']}, "
-          f"zero-area {h['zero_area']}, loose {h['loose']}, winding {h['winding']} | slivers {w['slivers']} ({m['sliver_share']:.1f}%), "
+          f"zero-area {h['zero_area']}, loose {h['loose']}, winding {h['winding']}, inside out {h['inside_out']} | slivers {w['slivers']} ({m['sliver_share']:.1f}%), "
           f"poles>9 {w['poles']}, folded {w['folded']}, sharp {w['sharp_normals']}, density {w['density_jumps']} | "
           f"unweighted {h['unweighted']}, >4 bones {h['over_four']}, uv outside {w['uv_outside']}" + ("  <-- ERRORS" if r["errors"] else ""))
     return r["errors"]

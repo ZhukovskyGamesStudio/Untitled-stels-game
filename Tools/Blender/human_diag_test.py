@@ -13,7 +13,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from humanlib import anim, body, build, clothes, measure as M  # noqa: E402
+from humanlib import anim, body, build, clothes, measure as M, skin  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 RESULTS, NOW = [], [""]
@@ -508,7 +508,9 @@ def test_topology():
     co, t = box((-0.02,) * 3, (0.02,) * 3)
     h = lambda o: build.audit_report(o)["hard"]
     r = h(_object(co, t))
-    check("a box", tuple(r[k] for k in ("non_manifold", "open_edges", "zero_area", "loose", "winding")), (0, 0, 0, 0, 0))
+    check("a box", tuple(r[k] for k in ("non_manifold", "open_edges", "zero_area", "loose", "winding", "inside_out")), (0, 0, 0, 0, 0, 0))
+    check("a box turned inside out", h(_object(co, t[:, ::-1]))["inside_out"], 1)
+    check("his eyeballs face outwards", [h(p.lo)["inside_out"] for p in skin.pieces() if p.name.startswith("eye.")], [0, 0])
     check("a box without a face: open edges", h(_object(co, t[1:]))["open_edges"], 3)
     bad = t.copy()
     bad[0] = bad[0][::-1]
