@@ -50,11 +50,18 @@ namespace Stealth.EditorTools
                 slots.Add(Slot(rt, (byte)(Stealth.Player.Backpack.QuickX0 + q), quick - 12, key, false));
                 key.transform.SetAsLastSibling(); // (the key's digit over the thing in the slot)
             }
-            var header = R(ui.Panel, "Header", BottomRight, BottomRight, new Vector2(-8, bh + 4), new Vector2(110, 26));
+            // the total right of the quick slots, in what is left of the bag's width (a long one shrinks, never overlaps them)
+            float quickEnd = 10 + Stealth.Player.Backpack.QuickSlots * (quick + 6);
+            float headerW = bw - quickEnd - 8;
+            var header = R(ui.Panel, "Header", BottomRight, BottomRight, new Vector2(-8, bh + 10), new Vector2(headerW, 30));
             ui.Header = header.gameObject;
             ui.HeaderBackground = MetalBuilder.Well(header);
-            ui.ValueLabel = MetalBuilder.Etched(Stretch(header, "Value", 4f), "0", 15, TextAnchor.MiddleCenter, Face.Mono, UiPalette.Amber);
-            ui.ValueLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
+            ui.ValueLabel = MetalBuilder.Etched(Stretch(header, "Value", 5f), "0", 15, TextAnchor.MiddleCenter, Face.Mono, UiPalette.Amber);
+            ui.ValueLabel.resizeTextForBestFit = true;
+            ui.ValueLabel.resizeTextMinSize = 9;
+            ui.ValueLabel.resizeTextMaxSize = 15;
+            ui.ValueLabel.horizontalOverflow = HorizontalWrapMode.Wrap; // (best fit shrinks only inside its rect)
+            ui.ValueLabel.verticalOverflow = VerticalWrapMode.Truncate;
 
             ui.Grid = R(ui.Panel, "Grid", BottomCenter, TopCenter, Vector2.zero, new Vector2(gw, gh));
             ui.Grid.pivot = TopLeft;
