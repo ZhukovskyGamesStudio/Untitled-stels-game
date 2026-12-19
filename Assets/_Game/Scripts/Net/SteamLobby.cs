@@ -176,10 +176,10 @@ namespace Stealth.Net
             }
             Debug.Log($"[SteamLobby] Entered lobby {LobbyId}, host {owner}");
             AdvertiseLobby();
-            // (an invite taken while the boot screen is still up — the shaders take it seconds —: the session's prefabs are
-            // not in yet. Only the last one counts, and only if its lobby was not left meanwhile)
+            // (an invite taken while the game is still loading behind the menu: the session's prefabs are not in yet. Only the
+            // last one counts, and only if its lobby was not left meanwhile)
             ulong entry = LobbyId, host = owner.m_SteamID;
-            Stealth.Game.Boot.WhenReady(_ =>
+            GameNetwork.Instance.OnceLoaded(() =>
             {
                 if (this == null || LobbyId != entry || GameNetwork.Instance.IsRunning) return;
                 GameNetwork.Instance.StartClientSteam(host);

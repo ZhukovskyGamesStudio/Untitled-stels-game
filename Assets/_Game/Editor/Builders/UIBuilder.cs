@@ -33,6 +33,8 @@ namespace Stealth.EditorTools
         internal struct UiPrefabs
         {
             public GameObject[] Screens;
+            /// <summary>The screen the game opens with (StartRoot); the others are made once the game is in.</summary>
+            public GameObject Menu;
             public RouteSignView RouteSign;
         }
 
@@ -78,9 +80,9 @@ namespace Stealth.EditorTools
                     {
                         Prefab(UiPrefabsDir + "/HUD.prefab", () => HudBuilder.BuildHud(e)),
                         Prefab(UiPrefabsDir + "/Inventory.prefab", () => BuildInventoryScreen(e)),
-                        Prefab(UiPrefabsDir + "/Menu.prefab", () => BuildMenu(e)),
                         Prefab(UiPrefabsDir + "/StashBoard.prefab", () => BuildStashBoard(e)),
                     },
+                    Menu = Prefab(UiPrefabsDir + "/Menu.prefab", () => BuildMenu(e)),
                 };
             }
             finally

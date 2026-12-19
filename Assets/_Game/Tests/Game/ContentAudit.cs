@@ -85,7 +85,7 @@ namespace Stealth.Tests
             while (it.NextVisible(true))
                 if (it.propertyType == SerializedPropertyType.ObjectReference && it.objectReferenceValue != null && it.name != "m_Script") direct.Add(it.objectReferenceValue);
             parts.Add(("art (direct fields)", direct));
-            var root = AssetDatabase.LoadAssetAtPath<Stealth.Game.GameRoot>("Assets/_Game/Data/Content/Game.asset");
+            var root = AssetDatabase.LoadAssetAtPath<Stealth.Game.GameRoot>(Stealth.Game.GameRoot.AssetPath);
 
             var reached = parts.Select(p => (p.name, set: Reach(p.roots))).ToList();
             var all = new HashSet<string>(Reach(new Object[] { root }));

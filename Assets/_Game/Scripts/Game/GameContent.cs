@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Unity.Loading;
 using UnityEngine;
 
@@ -59,12 +58,20 @@ namespace Stealth.Game
             return true;
         }
 
-        /// <summary>Waits for every loadable of the list (a coroutine step a frame); true once all are in (or failed).</summary>
-        public static bool Done<T>(IReadOnlyList<Loadable<T>> list) where T : Object
+        /// <summary>Starts loading it over the next frames, unless it is in or on its way (ask <see cref="Loading"/>, then take it by <see cref="Now"/>).</summary>
+        internal static void Begin<T>(Loadable<T> l) where T : Object
         {
-            foreach (var l in list)
-                if (l != null && l.Status == LoadableStatus.Loading) return false;
-            return true;
+            if (!Set(l) || l.Status is LoadableStatus.Loading || l.Status is LoadableStatus.Loaded && l.Target != null) return;
+            _ = l.LoadAsync();
         }
+
+        /// <summary>It is on its way.</summary>
+        internal static bool Loading<T>(Loadable<T> l) where T : Object => Set(l) && l.Status == LoadableStatus.Loading;
+
+        /// <summary>Its target; if it is not in, loaded within this frame, however long that takes (null: not set, or it failed).</summary>
+        internal static T Now<T>(Loadable<T> l) where T : Object =>
+            !Set(l) ? null : l.Status == LoadableStatus.Loaded && l.Target != null ? l.Target : l.Load();
+
+        static bool Set<T>(Loadable<T> l) where T : Object => l != null && l.LoadableObjectId.IsValid;
     }
 }

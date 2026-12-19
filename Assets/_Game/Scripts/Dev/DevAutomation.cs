@@ -19,7 +19,7 @@ namespace Stealth.Dev
     ///   -autotest-linger                        keep running 45 s after the scenario (host waiting for clients)
     ///   -autotest-sound / -autotest-front       autotests are muted and stay behind other windows unless asked
     ///   -traceshaders file                      write every shader variant and state the run draws with to this file when it
-    ///                                           ends (a .graphicsstate: what the game warms up behind the boot screen)
+    ///                                           ends (a .graphicsstate: what the game warms up behind the menu)
     ///   -ward                                   a game by hand (with -host-local) that starts in the cheat's nurse's ward:
     ///                                           one room, a bed, a nurse (NurseWard; Tools/dev.sh ward)
     /// </summary>

@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 namespace Stealth.Game
 {
     /// <summary>
-    /// The shader variants the houses draw with, made ready behind the boot screen. The driver compiles a variant at its
+    /// The shader variants the houses draw with, made ready behind the menu (Boot). The driver compiles a variant at its
     /// first draw and keeps it on the disk: the first run after a shader change stood still for 4 s, four times, in the
     /// middle of rooms (2026-12-16), the next ones never. The list is traced from real runs of the player
     /// (-traceshaders, Tools/warm_shaders.py → Data/WarmShaders.txt): shader, pass, keywords by tabs, as the player
@@ -14,10 +14,13 @@ namespace Stealth.Game
     /// </summary>
     public static class WarmShaders
     {
-        /// <summary>The longest the boot screen waits, seconds: what is left is made at its first draw, as before.</summary>
+        /// <summary>The longest the game's readiness waits for it, seconds: what is left is made at its first draw, as before.</summary>
         const float AtMost = 90f;
-        /// <summary>How much of a frame goes to it, seconds (a variant the driver has to compile takes longer, one at a time).</summary>
-        const float PerFrame = 0.05f;
+        /// <summary>
+        /// How much of a frame goes to it, seconds: behind the menu, and when the player waits for the game (a variant the
+        /// driver has to compile takes longer, one at a time).
+        /// </summary>
+        const float PerFrame = 0.004f, PerFrameWaited = 0.05f;
 
         /// <summary>The list as a collection; <paramref name="unknown"/> — lines whose shader or pass is not there.</summary>
         public static GraphicsStateCollection Read(string list, IReadOnlyList<Shader> shaders, out int unknown)
@@ -44,8 +47,8 @@ namespace Stealth.Game
             return all;
         }
 
-        /// <summary>Makes them ready, a slice a frame: the window goes on answering.</summary>
-        public static IEnumerator WarmUp(TextAsset list, Shader[] shaders)
+        /// <summary>Makes them ready, a slice a frame (a bigger one while <paramref name="waited"/> for): the window goes on answering.</summary>
+        public static IEnumerator WarmUp(TextAsset list, Shader[] shaders, System.Func<bool> waited)
         {
             if (list == null || shaders == null || Application.isEditor || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) yield break;
             float from = Time.realtimeSinceStartup, frame = from, longest = 0f;
@@ -58,7 +61,7 @@ namespace Stealth.Game
                 asked++;
                 float now = Time.realtimeSinceStartup;
                 longest = Mathf.Max(longest, now - step);
-                if (now - frame < PerFrame) continue;
+                if (now - frame < (waited() ? PerFrameWaited : PerFrame)) continue;
                 yield return null;
                 frame = Time.realtimeSinceStartup;
             }

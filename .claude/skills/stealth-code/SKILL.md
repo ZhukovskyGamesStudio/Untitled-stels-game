@@ -65,8 +65,9 @@ How the big components are cut (one pattern for all of them):
 
 ## Content — not in the scene
 
-- The scene is only a loader (`Boot`): a new "always needed" thing (a screen, a network prefab) goes in a `GameRoot` field (`Data/Content/Game.asset`), not as a scene object and not as a field of a scene component: a direct reference from the scene builds the asset into both the player and the content — two copies, and a style that looks materials up by object will not recognise them.
+- The scene is only a loader (`Boot`): a new "always needed" thing (a screen, a network prefab) goes in a `GameRoot` field (`Data/Game.asset`), not as a scene object and not as a field of a scene component: a direct reference from the scene builds the asset into both the player and the content — two copies, and a style that looks materials up by object will not recognise them.
 - What not every house needs — a `Loadable<T>` reference in a catalog (`LevelArt.RoomProps`, `ShapeMapsContent`), in the house list — `HouseManifest`; load before building, release after (`LevelArt.LoadSteps/ReleaseUnwanted`; styles — house looks, model families, scans: `VisualStyles.LoadSteps/ReleaseUnwanted`). Outside play mode a `Loadable` loads from the project on demand — tests and tools work the same way.
+- **The start stays light.** The main thread must never wait for content: Windows calls a window that does not answer for 5 s hung. `StartRoot` (`Data/Content/Start.asset`: the menu, the numbers) loads in one frame, so nothing heavy may be linked from it, the menu or `GameConfig` (`StartRootTests`); all else is a `Loadable` that `Boot` brings in over frames. `Boot.Root != null` / `Boot.WhenReady` — the whole game is in; a menu button that needs it waits through `GameNetwork.OnceLoaded` or is off until then. `Tuning.*` may be read at once, except `Tuning.Styles` / `VisualStyles`: asked for early, they load within the frame (a warning in the log). What `WhenReady` handlers need loaded, `Boot` loads before (`StyleConfig.KeepSteps`).
 - Settings — `GameConfig.Load()` / `Tuning`, not `Resources`.
 
 ## Network — a separate assembly

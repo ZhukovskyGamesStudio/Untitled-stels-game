@@ -241,7 +241,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// The game's own look (StyleConfig.Default) goes on once the game's content is in (Boot): reading the styles
-        /// before that loaded the whole content root before the boot screen was ever drawn (P27).
+        /// before that loads them all in one frame, and the window stands still (P27).
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void ApplyDefault() => Stealth.Game.Boot.WhenReady(_ =>

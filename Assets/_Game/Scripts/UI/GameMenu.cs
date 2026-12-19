@@ -558,6 +558,7 @@ namespace Stealth.UI
         {
             SteamStatus.text = net.SteamStatus; // only our words: the technical reason is in the log
             HostSteam.interactable = net.SteamAvailable;
+            if (MainLook != null) MainLook.interactable = Boot.Root != null; // (the people are in the content still loading behind the menu)
             LocalCaption.text = Loc.F("menu.local", net.LocalPort);
             Ui.Show(NetStatus, !string.IsNullOrEmpty(net.Status));
             NetStatus.text = net.Status;

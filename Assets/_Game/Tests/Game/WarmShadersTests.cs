@@ -5,13 +5,13 @@ using UnityEngine;
 
 namespace Stealth.Tests
 {
-    /// <summary>The shaders made ready behind the boot screen (<see cref="WarmShaders"/>): the list still fits the shaders.</summary>
+    /// <summary>The shaders made ready behind the menu (<see cref="WarmShaders"/>): the list still fits the shaders.</summary>
     public class WarmShadersTests
     {
         [Test]
         public void EveryListedVariantIsOfAShaderTheGameHolds()
         {
-            var root = new SerializedObject(AssetDatabase.LoadAssetAtPath<GameRoot>("Assets/_Game/Data/Content/Game.asset"));
+            var root = new SerializedObject(AssetDatabase.LoadAssetAtPath<GameRoot>(GameRoot.AssetPath));
             var list = root.FindProperty("WarmList").objectReferenceValue as TextAsset;
             Assert.NotNull(list, "GameRoot.WarmList (Stealth → Build Missing Assets)");
             var held = root.FindProperty("WarmedShaders");

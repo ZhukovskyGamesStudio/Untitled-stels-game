@@ -34,7 +34,7 @@ namespace Stealth.Level
         static bool s_Unsupported;
 
         static bool Wanted => ShadowCacheFeature.Supported && !Stealth.Game.DevFlags.NoShadowCache && Stealth.Player.GameSettings.ShadowCache
-            // (not before the game's content is in: the tuning read here would load it all before the boot screen is drawn)
+            // (not before the game's content is in: there is no house to draw)
             && Stealth.Game.Boot.Root != null && (Stealth.Configs.Tuning.Player?.Picture?.ShadowCache ?? true);
 
         /// <summary>The static shadow meshes of the house now standing: what a lamp's cache tile is drawn of.</summary>

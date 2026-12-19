@@ -312,16 +312,14 @@ namespace Stealth.Tests
             {
                 EditorSceneManager.CloseScene(scene, true);
             }
-            var root = AssetDatabase.LoadAssetAtPath<Stealth.Game.GameRoot>("Assets/_Game/Data/Content/Game.asset");
-            Assert.IsNotNull(root, "the game's content root (build the assets)");
-            Assert.IsNotNull(root.Config);
+            var root = AssetDatabase.LoadAssetAtPath<Stealth.Game.GameRoot>(Stealth.Game.GameRoot.AssetPath);
+            Assert.IsNotNull(root, "the whole game's root (build the assets)");
             Assert.IsNotNull(root.Session);
             Assert.IsNotNull(root.Session.GetComponent<GameManager>());
             Assert.IsNotNull(root.Player);
             Assert.IsTrue(root.NetworkPrefabs is NetworkPrefabsList);
-            foreach (var screen in new[] { "HUD", "Inventory", "Menu", "StashBoard" })
-                Assert.IsTrue(root.Screens.Any(s => s != null && s.name == screen), $"{screen} is made at the start");
-            Assert.IsNotNull(root.AudioDirector);
+            foreach (var screen in new[] { "HUD", "Inventory", "StashBoard" })
+                Assert.IsTrue(root.Screens.Any(s => s != null && s.name == screen), $"{screen} is made once the game is in");
         }
 
         /// <summary>

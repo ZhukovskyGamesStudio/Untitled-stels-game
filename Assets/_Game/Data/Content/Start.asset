@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be4a65e46d8d3794ea9b1e0366d28ebe, type: 3}
+  m_Name: Start
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Game.StartRoot
+  Config: {fileID: 11400000, guid: 27b2349d246d01c439d7efafaa1e484c, type: 2}
+  Menu: {fileID: 6387340418944958374, guid: cadec2ca5da6c62478b4023cae5d0da3, type: 3}
+  Audio:
+    m_LoadableObjectId: {fileID: 7728867318770160624, loadable: 1, guid: 4a7c65a4d88af4e42af6ce7ecb8937ba, type: 3}
+  Game:
+    m_LoadableObjectId: {fileID: 11400000, loadable: 1, guid: cd67c40fa0e15df4683cc4ac35c424fb, type: 2}

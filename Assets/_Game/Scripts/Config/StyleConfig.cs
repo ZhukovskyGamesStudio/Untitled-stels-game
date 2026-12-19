@@ -168,6 +168,16 @@ namespace Stealth.Configs
             return FamilyOf(family);
         }
 
+        /// <summary>As <see cref="Keep"/>, over frames: the family is in when the steps end (Boot, behind the menu).</summary>
+        internal IEnumerable<bool> KeepSteps(ModelFamily family)
+        {
+            var l = family == ModelFamily.None ? null : At(Families, (int)family);
+            if (!Set(l) || !Application.isPlaying) yield break;
+            m_Kept.Add(l);
+            Want(l, true);
+            foreach (var s in Wait(true)) yield return s;
+        }
+
         /// <summary>
         /// Loads what a house of <paramref name="kind"/> needs of the styles before it is built: its look, the families it
         /// shows (the style's <paramref name="style"/> and the one its look furnishes it with) and their replacements of

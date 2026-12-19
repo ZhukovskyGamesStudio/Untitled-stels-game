@@ -1,11 +1,12 @@
 using Stealth.Items;
+using Unity.Loading;
 using UnityEngine;
 
 namespace Stealth.Configs
 {
     /// <summary>
     /// Root of the tuning: points to the configs the game reads (Data/Config/GameConfig.asset, reached through the
-    /// game's content root — <see cref="Stealth.Game.GameRoot"/>, P27). Swap a config here to try another balance.
+    /// game's start root — <see cref="Stealth.Game.StartRoot"/>, P27). Swap a config here to try another balance.
     /// </summary>
     [CreateAssetMenu(menuName = "Stealth/Config/Game Config", fileName = "GameConfig")]
     public class GameConfig : ScriptableObject
@@ -13,7 +14,7 @@ namespace Stealth.Configs
         /// <summary>The game's tuning root (the content root's; in the editor, the project's): null if there is none.</summary>
         public static GameConfig Load()
         {
-            var root = Stealth.Game.GameContent.Root<Stealth.Game.GameRoot>();
+            var root = Stealth.Game.GameContent.Root<Stealth.Game.StartRoot>();
             if (root != null && root.Config != null) return root.Config;
 #if UNITY_EDITOR
             // (the editor before the content root is built: the asset itself)
@@ -32,12 +33,27 @@ namespace Stealth.Configs
         [SerializeField] internal ItemsConfig Items;
         [SerializeField] internal AudioConfig Audio;
         [SerializeField] internal PerceptionConfig Perception;
-        [SerializeField] internal StyleConfig Styles;
+        [Tooltip("The visual styles (Data/Styles/Styles.asset): a loadable — they reach every material of the game, and the numbers here are read in its first frames")]
+        [SerializeField] internal Loadable<StyleConfig> StylesAsset;
         [Tooltip("The camp of survivors (metaprogression): the buildings' thresholds and what their levels open.")]
         [SerializeField] internal MetaConfig Meta;
         [Tooltip("The level settings of the test rooms houses (HouseKind.TestRooms, started from the cheat panel F4): a quiet house of " +
                  "one floor with every room type, workers only (Data/Config/RoomsTest/Level.asset). The rest of the tuning is this root's.")]
         [SerializeField] internal LevelConfig TestRoomsLevel;
+
+        /// <summary>
+        /// The visual styles, or null. The game loads them behind the menu (<see cref="Stealth.Game.Boot"/>); asked for before
+        /// they are in, they are loaded within the frame, which then stands still for seconds — said in the log.
+        /// </summary>
+        internal StyleConfig Styles
+        {
+            get
+            {
+                if (Application.isPlaying && !Application.isEditor && StylesAsset != null && StylesAsset.Status != LoadableStatus.Loaded)
+                    Debug.LogWarning($"[Content] the styles were asked for before the game's content was in ({StylesAsset.Status}): this frame waits for them");
+                return Stealth.Game.GameContent.Now(StylesAsset);
+            }
+        }
     }
 
     /// <summary>

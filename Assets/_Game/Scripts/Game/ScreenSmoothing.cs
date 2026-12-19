@@ -51,19 +51,15 @@ namespace Stealth.Game
             RenderPipelineManager.beginContextRendering += Apply;
         }
 
-        static void Apply(ScriptableRenderContext context, List<Camera> cameras)
+        /// <summary>
+        /// The player's texture size and what is streamed, on a change only: every texture's top levels skipped (how many is
+        /// returned: the models' baked maps are packed from the same level). Also by <see cref="Boot"/> before the game's
+        /// textures load: they come at that size at once.
+        /// </summary>
+        internal static int ApplyTextures()
         {
-            if (!Application.isPlaying) return;
-            if (Boot.Root == null) return; // (the boot screen's frames: the tuning read here would load the whole content before it is drawn)
-            GameSettings.EnsureLoaded();
-            // the look the player chose: the light of the style before or after its rework, the models' own maps on or off
-            VisualStyles.OldLook = DevFlags.OldLighting;
-            Shader.SetGlobalFloat(ShapesOffId, DevFlags.OldTextures ? 1f : 0f);
-            ShapeLibrary.Detail = !DevFlags.OldTextures;
-            // the texture size: every texture's top levels skipped, the models' baked maps packed from the same level
             int skip = TextureSizeRules.Skip(GameSettings.TextureSize);
             if (QualitySettings.globalTextureMipmapLimit != skip) QualitySettings.globalTextureMipmapLimit = skip;
-            ShapeLibrary.Skip = Stealth.Game.DevFlags.ShapeSkip >= 0 ? Stealth.Game.DevFlags.ShapeSkip : skip;
             // only the detail levels the cameras need on the card (P12), within a budget that follows the texture size
             var picture = Tuning.Player.Picture;
             bool stream = picture.Streaming && !DevFlags.NoStreaming;
@@ -78,6 +74,20 @@ namespace Stealth.Game
                 if (QualitySettings.streamingMipmapsMaxLevelReduction != picture.StreamingReduction) QualitySettings.streamingMipmapsMaxLevelReduction = picture.StreamingReduction;
                 if (!QualitySettings.streamingMipmapsAddAllCameras) QualitySettings.streamingMipmapsAddAllCameras = true;
             }
+            return skip;
+        }
+
+        static void Apply(ScriptableRenderContext context, List<Camera> cameras)
+        {
+            if (!Application.isPlaying) return;
+            if (Boot.Root == null) return; // (the menu before the game is in: what follows reaches into the content)
+            GameSettings.EnsureLoaded();
+            // the look the player chose: the light of the style before or after its rework, the models' own maps on or off
+            VisualStyles.OldLook = DevFlags.OldLighting;
+            Shader.SetGlobalFloat(ShapesOffId, DevFlags.OldTextures ? 1f : 0f);
+            ShapeLibrary.Detail = !DevFlags.OldTextures;
+            int skip = ApplyTextures();
+            ShapeLibrary.Skip = Stealth.Game.DevFlags.ShapeSkip >= 0 ? Stealth.Game.DevFlags.ShapeSkip : skip;
             ShapeLibrary.Tick(); // (the models' maps the frame shows: loaded into their slots, the others' slots freed)
             const bool fits = true; // (no screen filter any more — the storybook's outlines and pixels went with it, 2026-11-30)
             // (an upscaler this machine has not runs as TAA; the one it has is switched on in URP before the cameras render)

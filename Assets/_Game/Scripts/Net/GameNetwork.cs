@@ -41,7 +41,7 @@ namespace Stealth.Net
         {
             Instance = this;
             // the session, the player and every networked prefab come from the game's content root (P27: the scene
-            // links to none of them), once Boot has it in — before that nothing can start a session (the menu is in it too)
+            // links to none of them), once Boot has it in — a session asked for before that waits (OnceLoaded)
             Stealth.Game.Boot.WhenReady(BindContent);
             // -port N: another local UDP port (several test windows hosting at once must not share one)
             var args = System.Environment.GetCommandLineArgs();
@@ -68,6 +68,28 @@ namespace Stealth.Net
             PlayerController.LocalChanged.Unlisten(OnLocalPlayerChanged);
             if (Session.Launcher == (ISessionLauncher)this) Session.Launcher = null;
             if (Instance == this) Session.Backend = null;
+        }
+
+        System.Action m_Asked;
+
+        /// <summary>
+        /// Starts or joins a session once the game's content is in (the menu comes up before it): at once if it is, else the
+        /// menu says it is loading and the last one asked for starts then.
+        /// </summary>
+        public void OnceLoaded(System.Action start)
+        {
+            m_Asked = start;
+            if (Stealth.Game.Boot.Root == null)
+            {
+                SetStatus(Loc.T("boot.loading"));
+                Stealth.Game.Boot.Hurry();
+            }
+            Stealth.Game.Boot.WhenReady(_ =>
+            {
+                var asked = m_Asked;
+                m_Asked = null;
+                if (this != null) asked?.Invoke();
+            });
         }
 
         void OnLocalPlayerChanged(bool present) => ShowMenuCamera(!present);
@@ -127,6 +149,7 @@ namespace Stealth.Net
 
         public void Leave()
         {
+            m_Asked = null;
             if (m_Rejoin != null) StopCoroutine(m_Rejoin);
             m_Rejoin = null;
             Manager.Shutdown();
@@ -206,16 +229,16 @@ namespace Stealth.Net
         IReadOnlyList<FriendLobby> ISessionLauncher.FriendLobbies =>
             SteamLobby.Instance != null ? SteamLobby.Instance.Friends.Lobbies : System.Array.Empty<FriendLobby>();
 
-        void ISessionLauncher.HostSteam() => SteamLobby.Instance.HostLobby();
+        void ISessionLauncher.HostSteam() => OnceLoaded(() => SteamLobby.Instance.HostLobby());
         void ISessionLauncher.RefreshFriendLobbies() => SteamLobby.Instance?.RefreshFriends();
 
         void ISessionLauncher.JoinFriendLobby(ulong lobbyId)
         {
             if (IsRunning) Leave();
-            SteamLobby.Instance.JoinLobby(lobbyId);
+            OnceLoaded(() => SteamLobby.Instance.JoinLobby(lobbyId));
         }
-        void ISessionLauncher.HostLocal() => StartHostLocal();
-        void ISessionLauncher.JoinLocal(string address) => StartClientLocal(address);
+        void ISessionLauncher.HostLocal() => OnceLoaded(StartHostLocal);
+        void ISessionLauncher.JoinLocal(string address) => OnceLoaded(() => StartClientLocal(address));
         void ISessionLauncher.InviteFriends() => SteamLobby.Instance.OpenInviteDialog();
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

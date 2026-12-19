@@ -124,7 +124,7 @@ namespace Stealth.EditorTools
             EditorUtility.SetDirty(config);
 
             var root = AssetDatabase.LoadAssetAtPath<GameConfig>(ConfigBuilder.GameConfigPath);
-            if (root != null && root.Styles != config) { root.Styles = config; EditorUtility.SetDirty(root); }
+            if (root != null && root.Styles != config) { root.StylesAsset = FamilyContentBuilder.LoadableOf(config); EditorUtility.SetDirty(root); }
             AssetDatabase.SaveAssets();
         }
 

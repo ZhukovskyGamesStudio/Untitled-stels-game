@@ -75,19 +75,25 @@ namespace Stealth.EditorTools
             foreach (var p in networkPrefabs)
                 if (!list.Contains(p)) { list.Add(new NetworkPrefab { Prefab = p }); EditorUtility.SetDirty(list); }
 
-            // the game's content root (P27): what the scene used to link — the scene only boots it
-            EnsureFolder(GameContent.CatalogueFolder);
-            var gameRoot = DataAsset<GameRoot>(GameContent.CatalogueFolder + "/Game.asset", r => { });
-            gameRoot.Config = AssetDatabase.LoadAssetAtPath<Stealth.Configs.GameConfig>(ConfigBuilder.GameConfigPath);
+            // the whole game (P27): what the scene used to link — the scene only boots it
+            var gameRoot = DataAsset<GameRoot>(GameRoot.AssetPath, r => { });
             gameRoot.Session = session;
             gameRoot.Player = actors.Player;
             gameRoot.NetworkPrefabs = list;
             gameRoot.Screens = ui.Screens.Where(s => s != null).ToArray();
-            gameRoot.AudioDirector = AudioBuilder.AudioDirectorPrefab;
             gameRoot.WarmList = AssetDatabase.LoadAssetAtPath<TextAsset>(DataDir + "/WarmShaders.txt");
             gameRoot.WarmedShaders = gameRoot.WarmList == null ? System.Array.Empty<Shader>()
                 : gameRoot.WarmList.text.Split('\n').Select(l => l.Split('\t')[0]).Where(n => n.Length > 0).Distinct().OrderBy(n => n, System.StringComparer.Ordinal).Select(Shader.Find).Where(s => s != null).ToArray();
             EditorUtility.SetDirty(gameRoot);
+
+            // what the game opens with: the menu and the numbers linked, the rest loaded behind the menu
+            EnsureFolder(GameContent.CatalogueFolder);
+            var start = DataAsset<StartRoot>(GameContent.CatalogueFolder + "/Start.asset", r => { });
+            start.Config = AssetDatabase.LoadAssetAtPath<Stealth.Configs.GameConfig>(ConfigBuilder.GameConfigPath);
+            start.Menu = ui.Menu;
+            start.Audio = FamilyContentBuilder.LoadableOf(AudioBuilder.AudioDirectorPrefab);
+            start.Game = FamilyContentBuilder.LoadableOf(gameRoot);
+            EditorUtility.SetDirty(start);
 
             // (a scene from before the boot links the prefabs itself: made anew)
             string bootGuid = AssetDatabase.AssetPathToGUID(Root + "/Scripts/Game/Boot.cs");
@@ -152,8 +158,7 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// The boot screen (the scene's own: the only picture before the game's content is in — a minute and more on a cold
-        /// disk): the desk's colour and a word in the corner, drawn over everything. Its font is the one thing it shares with
+        /// The boot screen (the scene's own: the only picture until the menu is in): the desk's colour and a word in the corner, drawn over everything. Its font is the one thing it shares with
         /// the content (a small copy in the player).
         /// </summary>
         static GameObject BuildBootScreen(Transform parent)
@@ -179,7 +184,7 @@ namespace Stealth.EditorTools
         /// <summary>
         /// The one scene: only what boots the game (P27) — the moon, the menu camera, the network, the input, the light and
         /// the post-processing. The session, the player, the networked prefabs, the screens and the audio director come
-        /// from the game's content root (<see cref="GameRoot"/>, <see cref="Boot"/>): a link from here would build them into
+        /// from the game's content (<see cref="StartRoot"/>, <see cref="GameRoot"/>, <see cref="Boot"/>): a link from here would build them into
         /// the player as well as into the content.
         /// </summary>
         static void BuildScene()
