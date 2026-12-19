@@ -641,7 +641,10 @@ namespace Stealth.EditorTools
             On(go.GetComponentInChildren<StudioSplash>(true), false);
             On(menu.MainPage, false);
             On(menu.LookPage);
-            menu.LookHair.GetComponentInChildren<Text>().text = "Причёска: каре";
+            menu.LookHair.GetComponentInChildren<Text>().text = "Причёска: короткое афро";
+            menu.LookTone.GetComponentInChildren<Text>().text = "Цвет волос: каштановый";
+            menu.LookBrow.GetComponentInChildren<Text>().text = "Брови: прямые";
+            menu.LookEyes.GetComponentInChildren<Text>().text = "Глаза: карие";
             menu.LookZoom.GetComponentInChildren<Text>().text = "Лицо";
             menu.LookDelete.GetComponentInChildren<Text>().text = "Удалить";
             menu.LookNumber.text = "2 / 3";

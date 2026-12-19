@@ -110,10 +110,7 @@ namespace Stealth.EditorTools
                 // (the prefab alone is the one model in the base's own clothes — every department looked the same)
                 var preset = stage.Rig.PresetLook;
                 if (go.TryGetComponent<HumanWardrobe>(out var worn) && styles.Wardrobe != null)
-                {
-                    worn.Dress(styles.OutfitFor((int)dept), styles.Wardrobe);
-                    worn.WearHair(HumanLookRules.HairItem(preset), styles.Wardrobe);
-                }
+                    worn.Dress(styles.OutfitFor((int)dept), styles.Wardrobe, HumanLookRules.HairItem(preset));
                 PlayerPaint.Paint(go.transform, (int)dept, dept);
                 stage.Rig.ApplyLook(preset);
                 stage.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;

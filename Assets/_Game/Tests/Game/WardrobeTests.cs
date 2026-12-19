@@ -55,9 +55,11 @@ namespace Stealth.Tests
             var styles = GameConfig.Load().Styles;
             if (styles.Wardrobe == null || styles.Wardrobe.Length == 0) Assert.Ignore("the wardrobe is not built (human.py item=all, then the assets)");
             var people = new[] { "base" };    // (one model for every department: its items are made once, on it)
-            foreach (var piece in styles.Wardrobe)
+            foreach (var item in styles.Wardrobe)
             {
-                Assert.IsNotNull(piece, "a missing item prefab");
+                var piece = item.Piece;
+                Assert.IsNotNull(piece, $"{item.Item}: a missing item prefab");
+                Assert.AreEqual((piece.Who, piece.Slot, piece.Item), (item.Who, item.Slot, item.Item), "the wardrobe's entry names its item");
                 Assert.Contains(piece.Who, people, $"{piece.name}: made for nobody");
                 Assert.Contains(piece.Slot, WardrobeRules.Slots, $"{piece.Item}: no slot");
                 Assert.IsNotEmpty(piece.Parts, $"{piece.Who}/{piece.Item}: no meshes");
@@ -74,6 +76,38 @@ namespace Stealth.Tests
             foreach (var h in humans)
                 foreach (var item in all)
                     Assert.IsTrue(h.Own.Any(w => w.Item == item) || styles.Wardrobe.Any(p => p.Who == h.Who && p.Item == item), $"{h.Who} cannot wear {item}");
+        }
+
+        /// <summary>No hairstyle is linked (dozens would lie in memory); it is held by its wearers alone, the last one lets it go.</summary>
+        [Test]
+        public void AHairstyleIsLoadableAndHeldOnlyWhileWorn()
+        {
+            var styles = GameConfig.Load().Styles;
+            foreach (var item in styles.Wardrobe)
+            {
+                Assert.AreEqual(item.Slot == "hair", item.Linked == null, $"{item.Item}: hair is loadable, the rest is linked");
+                item.Forget();
+            }
+            WearItem Of(string name) => styles.Wardrobe.First(w => w.Item == name);
+            var people = new[] { 0, 1 }.Select(i => Object.Instantiate(styles.PlayerHumans[i]).GetComponent<HumanWardrobe>()).ToArray();
+            try
+            {
+                foreach (var p in people) p.Dress(new[] { "hoodie", "jeans", "bob" }, styles.Wardrobe, "afro");
+                Assert.AreEqual(2, Of("afro").Wearers);
+                Assert.AreEqual(0, Of("bob").Wearers, "the outfit's hair under a chosen hairstyle is never loaded");
+                people[0].WearHair("long", styles.Wardrobe);
+                people[0].WearHair("long", styles.Wardrobe);
+                Assert.AreEqual((1, 1), (Of("afro").Wearers, Of("long").Wearers));
+                people[1].Dress(new[] { "hoodie", "jeans", "bob", "beret" }, styles.Wardrobe, "afro");
+                Assert.AreEqual((0, 1), (Of("afro").Wearers, Of("afro@hat").Wearers), "its cut under a hat instead");
+                people[1].TakeOff("hair");
+                Assert.AreEqual(1, styles.Wardrobe.Where(w => w.Slot == "hair").Sum(w => w.Wearers), "one head of hair left");
+            }
+            finally
+            {
+                foreach (var p in people) Object.DestroyImmediate(p.gameObject);
+                foreach (var item in styles.Wardrobe) item.Forget();
+            }
         }
 
         [Test]

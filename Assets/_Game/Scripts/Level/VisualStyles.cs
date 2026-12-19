@@ -222,8 +222,8 @@ namespace Stealth.Level
             Config != null ? Config.OutfitFor((int)department) : System.Array.Empty<string>();
 
         /// <summary>Every item the rigged humans can wear (made for every person's build).</summary>
-        public static IReadOnlyList<Stealth.Player.WearPiece> Wardrobe =>
-            Config != null && Config.Wardrobe != null ? Config.Wardrobe : System.Array.Empty<Stealth.Player.WearPiece>();
+        public static IReadOnlyList<Stealth.Player.WearItem> Wardrobe =>
+            Config != null && Config.Wardrobe != null ? Config.Wardrobe : System.Array.Empty<Stealth.Player.WearItem>();
 
         /// <summary>The ambient light robots reckon with: the game's own, whatever a style shows.</summary>
         public static Color GameplayAmbient => s_Active ? s_BaseAmbient : RenderSettings.ambientLight;

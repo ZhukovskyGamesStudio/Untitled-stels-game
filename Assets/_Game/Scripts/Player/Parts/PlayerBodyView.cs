@@ -47,11 +47,9 @@ namespace Stealth.Player
             if (Rig != null) Rig.ApplyLook(ShownLook);
         }
 
-        /// <summary>The look's hairstyle on the rig (after every outfit dressing: an outfit names its own hair).</summary>
-        void DressHair()
-        {
-            if (m_Wardrobe != null && Rig != null) m_Wardrobe.WearHair(HumanLookRules.HairItem(HumanLookRules.Resolve(m_Player.Look, Rig.PresetLook)), VisualStyles.Wardrobe);
-        }
+        /// <summary>The look's outfit and hairstyle go on the rig.</summary>
+        void Dress() =>
+            m_Wardrobe.Dress(Outfit, VisualStyles.Wardrobe, HumanLookRules.HairItem(HumanLookRules.Resolve(m_Player.Look, Rig.PresetLook)));
 
         /// <summary>What the look wears: its picks over the template person's own outfit (HumanLookRules.Outfit).</summary>
         List<string> Outfit => HumanLookRules.Outfit(m_Player.Look, VisualStyles.OutfitFor(LookDepartment));
@@ -63,8 +61,7 @@ namespace Stealth.Player
         void DressOutfit()
         {
             if (m_Wardrobe == null || Rig == null) return;
-            m_Wardrobe.Dress(Outfit, VisualStyles.Wardrobe);
-            DressHair();
+            Dress();
             m_BootsWorn = -1;
         }
 
@@ -263,15 +260,14 @@ namespace Stealth.Player
             if (want == 1)
             {
                 if (m_Wardrobe.ItemIn(slot) == boots) return;
-                WearPiece piece = null;
+                WearItem piece = null;
                 foreach (var p in VisualStyles.Wardrobe)
                     if (p != null && p.Who == m_Wardrobe.Who && p.Item == boots) { piece = p; break; }
                 if (piece != null) m_Wardrobe.Wear(piece);
                 else m_Wardrobe.WearOwn(slot); // (the person whose own shoes are the boots)
                 return;
             }
-            m_Wardrobe.Dress(Outfit, VisualStyles.Wardrobe);
-            DressHair();
+            Dress();
         }
 
         /// <summary>

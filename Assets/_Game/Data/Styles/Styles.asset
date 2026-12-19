@@ -802,47 +802,708 @@ MonoBehaviour:
   - {fileID: 3473613301418869439, guid: 70f87612521436249abc4c1c2c835135, type: 3}
   - {fileID: 4673593560902818561, guid: 2349705bf3838654ab912de6ff3e4c51, type: 3}
   Wardrobe:
-  - {fileID: 8795174235696907394, guid: 00f643ba0e7586142b7ad8a65c24e3dd, type: 3}
-  - {fileID: 5043632371016442421, guid: 5b83333123f46c84498a36e5cd36c135, type: 3}
-  - {fileID: 4858485065681064092, guid: 85c16f7cb5500924ea55d506d948077c, type: 3}
-  - {fileID: 4702571096916789785, guid: 858e0fdd021967e4eb9e84b99db08122, type: 3}
-  - {fileID: 4388911675088062134, guid: d9599173e7ac11348ae494420171c30c, type: 3}
-  - {fileID: 4356789665501874360, guid: 2775fd9604063984eaaf2a203bf00e4c, type: 3}
-  - {fileID: 5774003490875500106, guid: 46c1945477cb56e4ba359415bcfee89b, type: 3}
-  - {fileID: 615977906452884082, guid: a65a5a7844893604497544761579c462, type: 3}
-  - {fileID: 8624074800743566694, guid: 32210f6f52bd3894ca1c8ec49b04973a, type: 3}
-  - {fileID: 6458759309160414746, guid: 035afec357673714e8adc7fe85c6b98f, type: 3}
-  - {fileID: 6602428622018435241, guid: d40909f1176b59b4f8b3f954cb578d78, type: 3}
-  - {fileID: 7912486107466928950, guid: 85ba4487dd5614741be7a55aef4c8d70, type: 3}
-  - {fileID: 1672674998636281026, guid: ce85a6730c6c9b24c91d1c5dc482619b, type: 3}
-  - {fileID: 6902033248020219230, guid: c785cc0446de47d4582493aa3e0e7a94, type: 3}
-  - {fileID: 6673173552791774247, guid: bac458c1ab5549a47bf5fd050f5bcf40, type: 3}
-  - {fileID: 832414570238115887, guid: d0ca07be20d4aab4ebcbfb23c42db67c, type: 3}
-  - {fileID: 883270035950211947, guid: 042a00512243e594da31dffebc3da556, type: 3}
-  - {fileID: 2792722314540233579, guid: a0dd5650b8ca2234eb8723a5a2b4da5d, type: 3}
-  - {fileID: 7184879225712030297, guid: dfaaccad6d6c0364e948a368a1b290d8, type: 3}
-  - {fileID: 4367259122404699328, guid: 8d8be785a4303ca4792729cd286c65db, type: 3}
-  - {fileID: 3048616995047508839, guid: 0b23acd3bae5b204fa50a65281b4f81e, type: 3}
-  - {fileID: 6078693551549534922, guid: 8b9827aaa7c54e246935762c5b8a7754, type: 3}
-  - {fileID: 6697819875001332046, guid: 322e2d2f2c9267140a4911204225f9e7, type: 3}
-  - {fileID: 712367166575299876, guid: 6f8db8e6ca285114c80034320ec00d7e, type: 3}
-  - {fileID: 9190835619229662993, guid: 72c94ecbb0560864cad398defb3ca109, type: 3}
-  - {fileID: 3043664386036053405, guid: 514589bcff2960341a5ca31d06df3cfd, type: 3}
-  - {fileID: 8134295526526030593, guid: 52e5311dd5295b94d833a9cf128da0ca, type: 3}
-  - {fileID: 3607237057412602664, guid: 97689e87be22d7b44aa638b2fb7755e6, type: 3}
-  - {fileID: 8074820369759187957, guid: 45b06e9de0c05cc45acc54e11ba5eaef, type: 3}
-  - {fileID: 4045367732286956820, guid: a478997bd375738439dd171b4041d82f, type: 3}
-  - {fileID: 6984424763537245100, guid: 06a34f9666af8fe409579ad776216623, type: 3}
-  - {fileID: 733258908470984868, guid: dee5c8b125d7aef40b026b77b2776c9d, type: 3}
-  - {fileID: 2045003153505947917, guid: 0c119a4246edf704490753298cf555eb, type: 3}
-  - {fileID: 6962938776479579446, guid: ecb7d0f0721cadf429033ec073e1b1a4, type: 3}
-  - {fileID: 1316178788252384070, guid: 91055e30a561dde4fa254dafeba82a66, type: 3}
-  - {fileID: 9219053512087634253, guid: 110ab8b2e88df214ea8c053e88218551, type: 3}
-  - {fileID: 6826275324544221531, guid: 9513e5f0ae6dad74dbd1f9c8c983778f, type: 3}
-  - {fileID: 6071032393952801323, guid: de0cd131c56873945ac1dba558720727, type: 3}
-  - {fileID: 7589361977862888487, guid: b9fa34706791d5d47a771543a6d55ccb, type: 3}
-  - {fileID: 762288753401850691, guid: 327defc396de13a45a5e82102c6129c0, type: 3}
-  - {fileID: 2829246060519728314, guid: 8bb8384ac26fb2b4484455f3b30de106, type: 3}
+  - Who: base
+    Slot: hair
+    Item: afro
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 9038653034395950898, loadable: 1, guid: d8cd621554c02ba4b8d532e5cfaee207, type: 3}
+  - Who: base
+    Slot: hair
+    Item: afro@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 7711709247889643065, loadable: 1, guid: 08d48a01d199f9448a3d1fe347093225, type: 3}
+  - Who: base
+    Slot: hair
+    Item: antennae
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 7961189006160653935, loadable: 1, guid: 9dc92bb145b8e8c498bf2590fd8fa6c0, type: 3}
+  - Who: base
+    Slot: hair
+    Item: antennae@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 5007245105954449373, loadable: 1, guid: 62cc7c5bcb878fa4abf457d96d67bc9c, type: 3}
+  - Who: base
+    Slot: head
+    Item: beanie
+    Linked: {fileID: 8795174235696907394, guid: 00f643ba0e7586142b7ad8a65c24e3dd, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: beard
+    Item: beard
+    Linked: {fileID: 5043632371016442421, guid: 5b83333123f46c84498a36e5cd36c135, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: head
+    Item: beret
+    Linked: {fileID: 4858485065681064092, guid: 85c16f7cb5500924ea55d506d948077c, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: hair
+    Item: bob
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 1950525994974154432, loadable: 1, guid: 858e0fdd021967e4eb9e84b99db08122, type: 3}
+  - Who: base
+    Slot: hair
+    Item: bob@beanie
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 4139399203766998703, loadable: 1, guid: d9599173e7ac11348ae494420171c30c, type: 3}
+  - Who: base
+    Slot: hair
+    Item: bob@beret
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 7339548521609586752, loadable: 1, guid: 2775fd9604063984eaaf2a203bf00e4c, type: 3}
+  - Who: base
+    Slot: hair
+    Item: bob@cap
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 7856015920873903717, loadable: 1, guid: 46c1945477cb56e4ba359415bcfee89b, type: 3}
+  - Who: base
+    Slot: feet
+    Item: boots
+    Linked: {fileID: 615977906452884082, guid: a65a5a7844893604497544761579c462, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: hair
+    Item: bouffant
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 2043266283362102151, loadable: 1, guid: 9f2337c5459bd9b4f8cb01b62b1caca3, type: 3}
+  - Who: base
+    Slot: hair
+    Item: bouffant@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 7695890495843430257, loadable: 1, guid: 00254cc6065789e4f91572ab0ffc5b4d, type: 3}
+  - Who: base
+    Slot: hair
+    Item: bun
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 7150794482647508448, loadable: 1, guid: 32210f6f52bd3894ca1c8ec49b04973a, type: 3}
+  - Who: base
+    Slot: hair
+    Item: bun@beanie
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 8253775499111639448, loadable: 1, guid: 035afec357673714e8adc7fe85c6b98f, type: 3}
+  - Who: base
+    Slot: hair
+    Item: bun@beret
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 1390439789937076428, loadable: 1, guid: d40909f1176b59b4f8b3f954cb578d78, type: 3}
+  - Who: base
+    Slot: hair
+    Item: bun@cap
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 6248638110506369877, loadable: 1, guid: 85ba4487dd5614741be7a55aef4c8d70, type: 3}
+  - Who: base
+    Slot: hair
+    Item: buzz
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 3153568009229929604, loadable: 1, guid: ce85a6730c6c9b24c91d1c5dc482619b, type: 3}
+  - Who: base
+    Slot: hair
+    Item: buzz@beanie
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 4858176097205400881, loadable: 1, guid: c785cc0446de47d4582493aa3e0e7a94, type: 3}
+  - Who: base
+    Slot: hair
+    Item: buzz@beret
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 7095839253514343043, loadable: 1, guid: bac458c1ab5549a47bf5fd050f5bcf40, type: 3}
+  - Who: base
+    Slot: hair
+    Item: buzz@cap
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 1462681558989019250, loadable: 1, guid: d0ca07be20d4aab4ebcbfb23c42db67c, type: 3}
+  - Who: base
+    Slot: head
+    Item: cap
+    Linked: {fileID: 883270035950211947, guid: 042a00512243e594da31dffebc3da556, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: bottom
+    Item: cargo
+    Linked: {fileID: 2792722314540233579, guid: a0dd5650b8ca2234eb8723a5a2b4da5d, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: hair
+    Item: chopped
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 1829992148961471599, loadable: 1, guid: 7ccb359afbcc42e4fadb72865dd0e5a8, type: 3}
+  - Who: base
+    Slot: hair
+    Item: chopped@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 2005854100979641304, loadable: 1, guid: 7916ff3aaeca64246b476a08f01dce84, type: 3}
+  - Who: base
+    Slot: hair
+    Item: close
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 3272697218521728070, loadable: 1, guid: c268e76f07e8e394e90e61c6e1a477f9, type: 3}
+  - Who: base
+    Slot: hair
+    Item: close@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 5625404652647088597, loadable: 1, guid: 112523fdf27d9ba429aea6dfd79cc981, type: 3}
+  - Who: base
+    Slot: hair
+    Item: coils
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 3633386494154422350, loadable: 1, guid: 0e97744ab3c8d1a4e897f16aec5f8e70, type: 3}
+  - Who: base
+    Slot: hair
+    Item: coils@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 3400718732586272420, loadable: 1, guid: 925dfca975becca4681498823c4b89e3, type: 3}
+  - Who: base
+    Slot: hair
+    Item: cornrows
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 9124271026887840810, loadable: 1, guid: 2db022fc7b2e75d42a45347b1a5df93d, type: 3}
+  - Who: base
+    Slot: hair
+    Item: cornrows@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 1289237865087692258, loadable: 1, guid: 09197628609c2f34caab4355301a64c4, type: 3}
+  - Who: base
+    Slot: hair
+    Item: crop
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 1010777211083328916, loadable: 1, guid: dfaaccad6d6c0364e948a368a1b290d8, type: 3}
+  - Who: base
+    Slot: hair
+    Item: crop@beanie
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 4403449511711327797, loadable: 1, guid: 8d8be785a4303ca4792729cd286c65db, type: 3}
+  - Who: base
+    Slot: hair
+    Item: crop@beret
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 7019571471301826488, loadable: 1, guid: 0b23acd3bae5b204fa50a65281b4f81e, type: 3}
+  - Who: base
+    Slot: hair
+    Item: crop@cap
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 6215515466197832566, loadable: 1, guid: 8b9827aaa7c54e246935762c5b8a7754, type: 3}
+  - Who: base
+    Slot: hair
+    Item: curls
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 7237279236049034213, loadable: 1, guid: 58d629839d19c6e41ad42924f62d533c, type: 3}
+  - Who: base
+    Slot: hair
+    Item: curls@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 5221969670205638839, loadable: 1, guid: 61ce875bf1bdff545943868858098d27, type: 3}
+  - Who: base
+    Slot: hair
+    Item: curtains
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 8780474738465081718, loadable: 1, guid: 8763017df65fb3443aae2ca5878767b4, type: 3}
+  - Who: base
+    Slot: hair
+    Item: curtains@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 1318220976195012884, loadable: 1, guid: 757d329b5a9f00d4aae65e38e3a9f65d, type: 3}
+  - Who: base
+    Slot: hair
+    Item: dreads
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 8157005952385647465, loadable: 1, guid: ba70ac0fc865fe745abcd2883ece2338, type: 3}
+  - Who: base
+    Slot: hair
+    Item: dreads@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 2832247633251203227, loadable: 1, guid: ef539289b4870d7439aaaa3f970842e1, type: 3}
+  - Who: base
+    Slot: hair
+    Item: fade
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 622778853150256835, loadable: 1, guid: d08ad1e272626364884b88895d7dc7ff, type: 3}
+  - Who: base
+    Slot: hair
+    Item: fade@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 7596404892422381313, loadable: 1, guid: d7dd3686848adbd44b2e6c2530a9a285, type: 3}
+  - Who: base
+    Slot: hair
+    Item: feathered
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 8750239689205559110, loadable: 1, guid: d948f97f58c608f4c9d8380ba6548b6a, type: 3}
+  - Who: base
+    Slot: hair
+    Item: feathered@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 2989759341947456283, loadable: 1, guid: 970c7d52c8ff1564db4772fde0905969, type: 3}
+  - Who: base
+    Slot: hair
+    Item: flames
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 3565211491948891690, loadable: 1, guid: 0e337938175973247a1fffc8fc83c8d8, type: 3}
+  - Who: base
+    Slot: hair
+    Item: flames@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 6464070261430077051, loadable: 1, guid: b7e8f3aa33439d04b8b6bdeb1779d305, type: 3}
+  - Who: base
+    Slot: bottom
+    Item: flares
+    Linked: {fileID: 6697819875001332046, guid: 322e2d2f2c9267140a4911204225f9e7, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: feet
+    Item: flats
+    Linked: {fileID: 712367166575299876, guid: 6f8db8e6ca285114c80034320ec00d7e, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: hair
+    Item: flipped
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 852146423212560270, loadable: 1, guid: f2f8c6683fe13044a9b8fcd8698972d7, type: 3}
+  - Who: base
+    Slot: hair
+    Item: flipped@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 7857530619716558238, loadable: 1, guid: 7570f3f3c15761844968f5fac4f5adcb, type: 3}
+  - Who: base
+    Slot: hair
+    Item: forelock
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 8631068765672519321, loadable: 1, guid: f93ad2a07b7263846bb4230107ddccb4, type: 3}
+  - Who: base
+    Slot: hair
+    Item: forelock@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 3440283056599736617, loadable: 1, guid: e9b4140dcb9b9ec42acb64b507261129, type: 3}
+  - Who: base
+    Slot: hair
+    Item: frontbun
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 8065417570243136821, loadable: 1, guid: acbda028b13c3fb489b5ff7646d8b874, type: 3}
+  - Who: base
+    Slot: hair
+    Item: frontbun@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 1149814728376854068, loadable: 1, guid: 1d537d45f897fbe4a921ef5591048cbb, type: 3}
+  - Who: base
+    Slot: eyes
+    Item: glasses
+    Linked: {fileID: 9190835619229662993, guid: 72c94ecbb0560864cad398defb3ca109, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: hair
+    Item: halves
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 7931095701507566000, loadable: 1, guid: d6f120dca762e9946a72b776f29d0593, type: 3}
+  - Who: base
+    Slot: hair
+    Item: halves@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 3933008881690628790, loadable: 1, guid: e20e245d200be744fa190a0052fb982e, type: 3}
+  - Who: base
+    Slot: head
+    Item: headphones
+    Linked: {fileID: 3043664386036053405, guid: 514589bcff2960341a5ca31d06df3cfd, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: hair
+    Item: highbun
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 6349344528469683705, loadable: 1, guid: af537a6dad9171f4b846963715bc9fc4, type: 3}
+  - Who: base
+    Slot: hair
+    Item: highbun@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 3391523701424959717, loadable: 1, guid: e40419af831620e4f9f79526f8c7a5eb, type: 3}
+  - Who: base
+    Slot: bottom
+    Item: joggers
+    Linked: {fileID: 8134295526526030593, guid: 52e5311dd5295b94d833a9cf128da0ca, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: top
+    Item: jumper
+    Linked: {fileID: 3607237057412602664, guid: 97689e87be22d7b44aa638b2fb7755e6, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: hair
+    Item: layered
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 6440383137725072887, loadable: 1, guid: e89dab00e403aaf4f9d1c7f19a3c3d99, type: 3}
+  - Who: base
+    Slot: hair
+    Item: layered@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 7161176649823261787, loadable: 1, guid: 4526140327def5948832d7b03e6e20a0, type: 3}
+  - Who: base
+    Slot: hair
+    Item: long
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 4276778238714985966, loadable: 1, guid: 9a3cc310c59534f44819b30b0c19779a, type: 3}
+  - Who: base
+    Slot: hair
+    Item: long@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 8320746262228177051, loadable: 1, guid: d0546ba027c0c874190b7ab05d59c607, type: 3}
+  - Who: base
+    Slot: hair
+    Item: loops
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 3602824298541545441, loadable: 1, guid: 09207c64ac8b2834f9ca3c6e547a6399, type: 3}
+  - Who: base
+    Slot: hair
+    Item: loops@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 801261112578943711, loadable: 1, guid: 97282d1fcc2dcaf4ba153cb6b99d88c0, type: 3}
+  - Who: base
+    Slot: hair
+    Item: loose
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 1490336033374768404, loadable: 1, guid: 5abdebfad3788ba4584e7c9307672638, type: 3}
+  - Who: base
+    Slot: hair
+    Item: loose@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 2934984114702581655, loadable: 1, guid: 2f6f69c1c5519ba4c8224db6c5ae7416, type: 3}
+  - Who: base
+    Slot: hair
+    Item: messy@beanie
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 5396195108562509305, loadable: 1, guid: 45b06e9de0c05cc45acc54e11ba5eaef, type: 3}
+  - Who: base
+    Slot: hair
+    Item: messy@beret
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 8732724884162912404, loadable: 1, guid: a478997bd375738439dd171b4041d82f, type: 3}
+  - Who: base
+    Slot: hair
+    Item: messy@cap
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 1524990823050465328, loadable: 1, guid: 06a34f9666af8fe409579ad776216623, type: 3}
+  - Who: base
+    Slot: hair
+    Item: mohawk
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 3952713690457513308, loadable: 1, guid: 503431040b9ee1943b8a72b62fde3cc2, type: 3}
+  - Who: base
+    Slot: hair
+    Item: mohawk@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 4691902127941744008, loadable: 1, guid: c60b2ae316dc5cd42a0b7551c039d12b, type: 3}
+  - Who: base
+    Slot: hair
+    Item: neatbun
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 2726259086164005012, loadable: 1, guid: 0ce2d65d39f0ffc458f4238c5e76be75, type: 3}
+  - Who: base
+    Slot: hair
+    Item: neatbun@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 2237137668271552883, loadable: 1, guid: fb46d055b9e2e254c8654b8748317bfc, type: 3}
+  - Who: base
+    Slot: top
+    Item: parka
+    Linked: {fileID: 733258908470984868, guid: dee5c8b125d7aef40b026b77b2776c9d, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: hair
+    Item: pineapple
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 5464484696174547356, loadable: 1, guid: 6ee353c2459b19147a64ad60775395ed, type: 3}
+  - Who: base
+    Slot: hair
+    Item: pineapple@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 1753562028731485270, loadable: 1, guid: 5582566483ef2654f8f61127a0de24a0, type: 3}
+  - Who: base
+    Slot: hair
+    Item: quiff
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 9096562833615759041, loadable: 1, guid: e92d295ee52cc0f4ca1646c2bab159c1, type: 3}
+  - Who: base
+    Slot: hair
+    Item: quiff@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 645456061229088216, loadable: 1, guid: ec7d77d74f08d4749a4711df7d46aa51, type: 3}
+  - Who: base
+    Slot: feet
+    Item: red_sneakers
+    Linked: {fileID: 2045003153505947917, guid: 0c119a4246edf704490753298cf555eb, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: hair
+    Item: ringed
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 8436550343080510305, loadable: 1, guid: d6a9f1c1c5dbed2458c7426762681eae, type: 3}
+  - Who: base
+    Slot: hair
+    Item: ringed@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 6896171440595036731, loadable: 1, guid: 82cda2e819b25c242be9384842b38308, type: 3}
+  - Who: base
+    Slot: hair
+    Item: ringlets
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 8213868112990672403, loadable: 1, guid: 9d54afe9641c39b4a8334fc294a894b2, type: 3}
+  - Who: base
+    Slot: hair
+    Item: ringlets@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 8564558941760975873, loadable: 1, guid: c482004fc914cb746b77cf66e215ecc0, type: 3}
+  - Who: base
+    Slot: hair
+    Item: rolls
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 6606295137426903420, loadable: 1, guid: 671d85319ef6d6240855df4d9bab9d49, type: 3}
+  - Who: base
+    Slot: hair
+    Item: rolls@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 2523605595809914520, loadable: 1, guid: e62dca3f88823bf47886c8154700dd78, type: 3}
+  - Who: base
+    Slot: hair
+    Item: shag
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 5890458257504895370, loadable: 1, guid: fc66c85bdbad6064087152c853b9b9d6, type: 3}
+  - Who: base
+    Slot: hair
+    Item: shag@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 8708942795230381266, loadable: 1, guid: ab91abbc0979767488e044fe4f59fa82, type: 3}
+  - Who: base
+    Slot: top
+    Item: shirt
+    Linked: {fileID: 6962938776479579446, guid: ecb7d0f0721cadf429033ec073e1b1a4, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: hair
+    Item: short_afro
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 2791225614521535580, loadable: 1, guid: 417d0bed0a5738041a1e5001ad43f94e, type: 3}
+  - Who: base
+    Slot: hair
+    Item: short_afro@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 8089365921860018670, loadable: 1, guid: e16e78f2682e5ac43b789448d502327b, type: 3}
+  - Who: base
+    Slot: hair
+    Item: sidepart
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 3286439279270668405, loadable: 1, guid: 945205ec7acdbfa46bc385af819c9d11, type: 3}
+  - Who: base
+    Slot: hair
+    Item: sidepart@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 8632005944558751546, loadable: 1, guid: 2ad1e7434ccf61f47957564aed48cd11, type: 3}
+  - Who: base
+    Slot: bottom
+    Item: slacks
+    Linked: {fileID: 1316178788252384070, guid: 91055e30a561dde4fa254dafeba82a66, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: beard
+    Item: stubble
+    Linked: {fileID: 9219053512087634253, guid: 110ab8b2e88df214ea8c053e88218551, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: hair
+    Item: sweep
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 7786284126089339096, loadable: 1, guid: 69b6af0381695a341896ecdc75ad2ea2, type: 3}
+  - Who: base
+    Slot: hair
+    Item: sweep@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 1997472824737860072, loadable: 1, guid: 1229c483cc2a1e34bbac77710f4e8883, type: 3}
+  - Who: base
+    Slot: hair
+    Item: topknot
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 3441852656003138482, loadable: 1, guid: 7cb1fb29d4f590c42a0bde6e6fa3c2d5, type: 3}
+  - Who: base
+    Slot: hair
+    Item: topknot@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 8198297316828147559, loadable: 1, guid: c369b7fff485d0a418976b01387a743c, type: 3}
+  - Who: base
+    Slot: head
+    Item: torch
+    Linked: {fileID: 6826275324544221531, guid: 9513e5f0ae6dad74dbd1f9c8c983778f, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: hair
+    Item: tousled
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 2153368129473266096, loadable: 1, guid: 3d963deee5a818040955703b2fa4f2eb, type: 3}
+  - Who: base
+    Slot: hair
+    Item: tousled@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 7541358166494797747, loadable: 1, guid: e967873a83c177e4ba5516ebcd8c72c5, type: 3}
+  - Who: base
+    Slot: top
+    Item: tracksuit
+    Linked: {fileID: 6071032393952801323, guid: de0cd131c56873945ac1dba558720727, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: top
+    Item: trench
+    Linked: {fileID: 7589361977862888487, guid: b9fa34706791d5d47a771543a6d55ccb, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: hair
+    Item: undercut
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 3980306609674705076, loadable: 1, guid: 05670db546e6d6646bda264ec80d9d4e, type: 3}
+  - Who: base
+    Slot: hair
+    Item: undercut@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 7455139451644521334, loadable: 1, guid: 9f8a0be294f2f7b40a796b058e647871, type: 3}
+  - Who: base
+    Slot: hair
+    Item: veil
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 8201589432287396920, loadable: 1, guid: f1e6d4cedaa4251459d521bc53acb91b, type: 3}
+  - Who: base
+    Slot: hair
+    Item: veil@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 2166021237907983695, loadable: 1, guid: 2273be3291f08924d86a31cbe24af917, type: 3}
+  - Who: base
+    Slot: top
+    Item: vest
+    Linked: {fileID: 762288753401850691, guid: 327defc396de13a45a5e82102c6129c0, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
+  - Who: base
+    Slot: hair
+    Item: wavy
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 6988423234908167469, loadable: 1, guid: 9b73889d4717b6e438b128676e26dea0, type: 3}
+  - Who: base
+    Slot: hair
+    Item: wavy@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 2721302821105223957, loadable: 1, guid: 03e3c1241593edc4eb19ee963828ff77, type: 3}
+  - Who: base
+    Slot: bottom
+    Item: wide
+    Linked: {fileID: 2829246060519728314, guid: 8bb8384ac26fb2b4484455f3b30de106, type: 3}
+    Prefab:
+      m_LoadableObjectId: {fileID: 0, loadable: 1}
   PlayerOutfits:
   - Items:
     - hoodie

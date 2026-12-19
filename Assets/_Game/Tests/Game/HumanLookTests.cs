@@ -145,8 +145,8 @@ namespace Stealth.Tests
                 float most = outfit.Append(body).Max(m => m.Of(shape)?.Max(v => v.magnitude) ?? 0f);
                 if (most < 0.001f) wrong.Add($"{shape} moves the model {most * 1000f:0.00} mm");
             }
-            foreach (var piece in Styles.Wardrobe.Where(p => p != null && p.Who == "base" && p.Slot != "feet"))
-            foreach (var part in piece.Parts)
+            foreach (var piece in Styles.Wardrobe.Where(p => p.Who == "base" && p.Slot != "feet"))
+            foreach (var part in piece.Piece.Parts)
             {
                 int head = System.Array.IndexOf(part.Bones, "head");
                 int bone = head >= 0 ? head : 0;
@@ -229,6 +229,15 @@ namespace Stealth.Tests
                 Assert.AreEqual(HumanLookRules.HairStyles[i], HumanLookRules.HairItem(look));
             }
             Assert.AreEqual(HumanLookRules.HairStyles[0], HumanLookRules.HairItem(HumanLookRules.NextHair(look)), "after the last: the first, never \"own\"");
+            for (int i = HumanLookRules.HairStyles.Length - 2; i >= 0; i--)
+            {
+                look = HumanLookRules.NextHair(look, -1);
+                Assert.AreEqual(HumanLookRules.HairStyles[i], HumanLookRules.HairItem(look), "back through the list");
+            }
+            Assert.AreEqual(HumanLookRules.HairStyles[^1], HumanLookRules.HairItem(HumanLookRules.NextHair(look, -1)), "before the first: the last");
+            Assert.AreEqual(HumanLookRules.HairStyles[^1], HumanLookRules.HairItem(HumanLookRules.NextHair(default, -1)), "back from an untouched look: the last");
+            foreach (var key in HumanLookRules.HairKeys) Assert.IsTrue(Loc.Has(key), key);
+            CollectionAssert.AllItemsAreUnique(HumanLookRules.HairStyles);
             var tone = look;
             for (int i = 0; i < 3 * HumanLookRules.HairColours.Length; i++)
             {
@@ -375,7 +384,7 @@ namespace Stealth.Tests
             }
         }
 
-        /// <summary>Every hairstyle goes onto the model; under the designer's beret, its cut for the beret.</summary>
+        /// <summary>Every hairstyle goes onto the model; under any hat, its cut for the hat; under headphones, whole.</summary>
         [Test]
         public void EveryHairstyleGoesOnAndUnderTheBeretItsCut()
         {
@@ -393,7 +402,17 @@ namespace Stealth.Tests
                 foreach (var style in HumanLookRules.HairStyles)
                 {
                     wardrobe.WearHair(style, Styles.Wardrobe);
-                    Assert.AreEqual(style + "@beret", wardrobe.ItemIn("hair"), "cut for the beret");
+                    Assert.That(wardrobe.ItemIn("hair"), Is.EqualTo(style + "@beret").Or.EqualTo(style + HumanWardrobe.AnyHat), "cut for the beret");
+                    Assert.AreEqual(style, wardrobe.HairStyle, "the style under the beret");
+                }
+                foreach (var head in new[] { "beanie", "cap", "headphones" })
+                {
+                    wardrobe.Wear(Styles.Wardrobe.First(p => p != null && p.Item == head));
+                    foreach (var style in HumanLookRules.HairStyles)
+                    {
+                        wardrobe.WearHair(style, Styles.Wardrobe);
+                        Assert.AreEqual(head != "headphones", wardrobe.ItemIn("hair") != style, $"{style} under {head}: {wardrobe.ItemIn("hair")}");
+                    }
                 }
             }
             finally

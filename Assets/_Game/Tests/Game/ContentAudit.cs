@@ -67,7 +67,8 @@ namespace Stealth.Tests
                 ("style.Building", styles.Building), ("style.Furniture", styles.Furniture), ("style.Robots", styles.Robots),
                 ("style.Players", styles.Players), ("style.Loot", styles.Loot), ("style.Kit (plain)", new Object[] { styles.Kit }),
                 ("style.StyleModels", styles.StyleModels.SelectMany(v => v.From.Cast<Object>().Concat(v.To))),
-                ("style.PlayerHumans", styles.PlayerHumans), ("style.Wardrobe", styles.Wardrobe.Select(w => (Object)w)),
+                ("style.PlayerHumans", styles.PlayerHumans), ("style.Wardrobe (linked)", styles.Wardrobe.Where(w => w.Linked != null).Select(w => (Object)w.Linked)),
+                ("style.Wardrobe hair (loadable)", styles.Wardrobe.Where(w => w.Linked == null).Select(w => (Object)w.Piece)),
                 ("style.Styles", styles.Styles),
             };
             // loadable, P27 step 4: each house kind's look, each family (its versions, wear, kit) and its replacements
@@ -136,7 +137,7 @@ namespace Stealth.Tests
             while (it.NextVisible(true))
                 if (it.propertyType == SerializedPropertyType.ObjectReference && it.objectReferenceValue != null && it.name != "m_Script") direct.Add(it.objectReferenceValue);
             var rest = Reach(direct.Concat(styles.Building).Concat(styles.Furniture).Concat(styles.Players).Concat(styles.Loot)
-                .Append(styles.FamilyOf(style.Geometry.Family)).Append(styles.Kit).Concat(styles.PlayerHumans).Concat(styles.Wardrobe.Select(w => (Object)w)));
+                .Append(styles.FamilyOf(style.Geometry.Family)).Append(styles.Kit).Concat(styles.PlayerHumans).Concat(styles.Wardrobe.Where(w => w.Linked != null).Select(w => (Object)w.Linked)));
             var sb = new StringBuilder();
             var a = Size(allFinishes); var onlyF = Size(allFinishes.Where(x => !rest.Contains(x)));
             sb.Append($"every finish ({every.Count} materials): textures {a.tex / 1048576} MB ({a.ntex}); not reached by the always-loaded rest: {onlyF.tex / 1048576} MB ({onlyF.ntex})\n\n");

@@ -96,6 +96,44 @@ look.hair_crop,короткая,crop
 look.hair_bob,каре,bob
 look.hair_buzz,ёжик,buzz cut
 look.hair_bun,пучок,bun
+look.hair_coils,кудри набок,side curls
+look.hair_sweep,чёлка набок,side sweep
+look.hair_curtains,занавес,curtains
+look.hair_veil,до плеч,shoulder length
+look.hair_rolls,пышная,voluminous
+look.hair_cornrows,косички,cornrows
+look.hair_loops,узелки,knots
+look.hair_chopped,рваная чёлка,choppy fringe
+look.hair_ringlets,локоны,ringlets
+look.hair_dreads,дреды,dreads
+look.hair_topknot,пучок с чёлкой,topknot
+look.hair_feathered,перья,feathered
+look.hair_shag,шэгги,shag
+look.hair_frontbun,пучок спереди,front bun
+look.hair_curls,кудри,curls
+look.hair_short_afro,короткое афро,short afro
+look.hair_undercut,андеркат,undercut
+look.hair_close,под машинку,close crop
+look.hair_tousled,взъерошенная,tousled
+look.hair_wavy,волнистая,wavy
+look.hair_quiff,кок,quiff
+look.hair_antennae,антенны,antennae
+look.hair_neatbun,шишка,neat bun
+look.hair_loose,свободная,loose
+look.hair_fade,фейд,fade
+look.hair_flames,вихры,cowlicks
+look.hair_bouffant,бабетта,bouffant
+look.hair_highbun,высокий пучок,high bun
+look.hair_mohawk,ирокез,mohawk
+look.hair_ringed,колечки,ringed
+look.hair_sidepart,пробор,side part
+look.hair_layered,каскад,layered
+look.hair_flipped,кончики вверх,flipped ends
+look.hair_pineapple,ананас,pineapple
+look.hair_halves,пополам,half and half
+look.hair_afro,афро,afro
+look.hair_long,длинная,long
+look.hair_forelock,чуб,forelock
 look.p_sex,Мужская — женская форма,Male — female form
 look.p_height,Рост,Height
 look.p_shoulders,Плечи,Shoulders

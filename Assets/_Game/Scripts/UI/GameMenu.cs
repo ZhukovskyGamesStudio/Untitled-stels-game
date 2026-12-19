@@ -83,6 +83,8 @@ namespace Stealth.UI
         [SerializeField] internal Button[] LookWear = new Button[0];
         [Tooltip("Cycles the hairstyles (HumanLookRules.HairStyles)")]
         [SerializeField] internal Button LookHair;
+        [Tooltip("The hairstyle before")]
+        [SerializeField] internal Button LookHairPrev;
         [Tooltip("Cycles the eye colours (HumanLookRules.EyeColours)")]
         [SerializeField] internal Button LookEyes;
         [Tooltip("Cycles the brows (HumanLookRules.BrowStyles)")]
@@ -296,6 +298,7 @@ namespace Stealth.UI
                 int slot = i;
                 LookWear[i].onClick.AddListener(() => { m_Look = HumanLookRules.NextWear(Own(), slot, m_Stage != null ? m_Stage.Template : null, ClothesUnlocks.Wearable); ShowLook(true); });
             }
+            if (LookHairPrev != null) LookHairPrev.onClick.AddListener(() => { m_Look = HumanLookRules.NextHair(Own(), -1); ShowLook(true); });
             if (LookHair != null) LookHair.onClick.AddListener(() => { m_Look = HumanLookRules.NextHair(Own()); ShowLook(true); });
             if (LookEyes != null) LookEyes.onClick.AddListener(() => { m_Look = HumanLookRules.NextEyeTone(Own()); ShowLook(true); });
             if (LookBrow != null) LookBrow.onClick.AddListener(() => { m_Look = HumanLookRules.NextBrow(Own()); ShowLook(true); });

@@ -260,9 +260,9 @@ namespace Stealth.EditorTools
         /// prefab each (Prefabs/Player/Wear/&lt;who&gt;/&lt;item&gt;) — its skinned meshes with their bones' names
         /// (<see cref="WearPiece"/>), bound to the wearer's skeleton when worn — and its own baked maps.
         /// </summary>
-        internal static WearPiece[] BuildWardrobe()
+        internal static WearItem[] BuildWardrobe()
         {
-            var list = new System.Collections.Generic.List<WearPiece>();
+            var list = new System.Collections.Generic.List<WearItem>();
             string dir = ModelsDir + "/Humans";
             if (!AssetDatabase.IsValidFolder(dir)) return list.ToArray();
             ConfigureHumanTextures();
@@ -275,9 +275,13 @@ namespace Stealth.EditorTools
                 string who = file.Substring("human_".Length, cut - "human_".Length), item = file.Substring(cut + 2);
                 var car = SidecarOf(fbx);
                 if (AssetImporter.GetAtPath(fbx) is ModelImporter imp) ConfigureWearImport(imp);
-                var mat = HumanMaps($"Human_{who}__{item}", $"{who}__{item}", "outfit");
+                // (a sculpted hairstyle's cut for the hats is the same hair on the same maps)
+                string maps = item.EndsWith(HumanWardrobe.AnyHat) ? item.Substring(0, item.Length - HumanWardrobe.AnyHat.Length) : item;
+                var mat = HumanMaps($"Human_{who}__{maps}", $"{who}__{maps}", "outfit");
                 bool soft = item == "stubble";                            // (hairs finer than a pixel: blended, see Stealth/Hair)
-                var hairMat = HairCardMaterial($"Human_{who}__{item}_Hair", HairColourOf(who), soft);
+                var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+                bool cards = model.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(r => WardrobeRules.PartOf(r.gameObject.name) == "Hair");
+                var hairMat = cards ? HairCardMaterial($"Human_{who}__{item}_Hair", HairColourOf(who), soft) : null;
                 var piece = Prefab($"{WearDir}/{who}/{item}.prefab", () =>
                 {
                     var go = new GameObject(item);
@@ -285,7 +289,6 @@ namespace Stealth.EditorTools
                     wear.Slot = car.Slot ?? "";
                     wear.Item = item;
                     wear.Who = who;
-                    var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
                     var parts = new System.Collections.Generic.List<WearPiece.Part>();
                     foreach (var src in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                     {
@@ -302,7 +305,13 @@ namespace Stealth.EditorTools
                     wear.Parts = parts.ToArray();
                     return go;
                 });
-                if (piece != null && piece.TryGetComponent<WearPiece>(out var w)) list.Add(w);
+                if (piece == null || !piece.TryGetComponent<WearPiece>(out var w)) continue;
+                bool loaded = w.Slot == "hair";                           // (dozens of hairstyles, a few of them worn)
+                list.Add(new WearItem
+                {
+                    Who = w.Who, Slot = w.Slot, Item = w.Item, Linked = loaded ? null : w,
+                    Prefab = loaded ? FamilyContentBuilder.LoadableOf(piece) : null,
+                });
             }
             return list.ToArray();
         }

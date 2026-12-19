@@ -96,11 +96,21 @@ namespace Stealth.Player
         /// <summary>The text key of each brow style (<see cref="BrowStyles"/> order).</summary>
         public static readonly string[] BrowKeys = { "look.brow_straight", "look.brow_round", "look.brow_heavy", "look.brow_angled" };
 
-        /// <summary>The hairstyles to choose from: wardrobe items made for the base (human.py ITEMS, slot "hair").</summary>
-        public static readonly string[] HairStyles = { "messy", "crop", "bob", "buzz", "bun" };
+        /// <summary>
+        /// The hairstyles to choose from: wardrobe items made for the base — of hair cards (human.py ITEMS, slot "hair"),
+        /// then the sculpted ones (human_hairpack.py). A look saves the style's number: new ones go to the end.
+        /// </summary>
+        public static readonly string[] HairStyles =
+        {
+            "messy", "crop", "bob", "buzz", "bun",
+            "coils", "sweep", "curtains", "veil", "rolls", "cornrows", "loops", "chopped", "ringlets", "dreads",
+            "topknot", "feathered", "shag", "frontbun", "curls", "short_afro", "undercut", "close", "tousled", "wavy",
+            "quiff", "antennae", "neatbun", "loose", "fade", "flames", "bouffant", "highbun", "mohawk", "ringed",
+            "sidepart", "layered", "flipped", "pineapple", "halves", "afro", "long", "forelock",
+        };
 
         /// <summary>The text key of each hairstyle (<see cref="HairStyles"/> order).</summary>
-        public static readonly string[] HairKeys = { "look.hair_messy", "look.hair_crop", "look.hair_bob", "look.hair_buzz", "look.hair_bun" };
+        public static readonly string[] HairKeys = Array.ConvertAll(HairStyles, s => "look.hair_" + s);
 
         /// <summary>Hair colours to choose from (sRGB): black, dark brown, chestnut, light brown, ginger, blond, grey.</summary>
         public static readonly (float r, float g, float b)[] HairColours =
@@ -287,9 +297,11 @@ namespace Stealth.Player
             return (byte)(best + 1);
         }
 
-        public static HumanLook NextHair(HumanLook look)
+        /// <summary>The next hairstyle, or the one before (<paramref name="step"/> −1), round the list.</summary>
+        public static HumanLook NextHair(HumanLook look, int step = 1)
         {
-            look.Hair = Next(look.Hair, HairStyles.Length);
+            int count = HairStyles.Length, now = look.Hair == 0 && step < 0 ? 1 : look.Hair;      // (from "the preset's" back: the last)
+            look.Hair = (byte)((now - 1 + step + count) % count + 1);
             look.Custom = true;
             return look;
         }

@@ -20,10 +20,7 @@ namespace Stealth.Level
             go.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             var rig = go.GetComponent<HumanRig>();
             if (go.TryGetComponent<HumanWardrobe>(out var wardrobe))
-            {
-                wardrobe.Dress(HumanLookRules.Outfit(look, VisualStyles.OutfitFor(person)), VisualStyles.Wardrobe);
-                wardrobe.WearHair(HumanLookRules.HairItem(look), VisualStyles.Wardrobe);
-            }
+                wardrobe.Dress(HumanLookRules.Outfit(look, VisualStyles.OutfitFor(person)), VisualStyles.Wardrobe, HumanLookRules.HairItem(look));
             PlayerPaint.Paint(go.transform, slot, PlayerLooks.ClothesColor(wardrobe != null ? wardrobe.ItemIn("top") : HumanLookRules.WornIn(look, 0, null)));
             if (rig != null) rig.ApplyLook(look);
             return rig;

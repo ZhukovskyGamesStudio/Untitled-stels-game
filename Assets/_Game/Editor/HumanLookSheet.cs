@@ -144,7 +144,8 @@ namespace Stealth.EditorTools
                 for (int i = 0; i < plain.Length; i++) plain[i] = (new HumanLook { Custom = true, Hair = (byte)(i + 1), Brow = preset.Brow, HairTone = 3 }, i % 2 == 0 ? 0f : 35f);
                 foreach (var (name, shots) in d == 0 ? new[] { ("styles", styles), ("turn", turn), ("plain", plain) } : new[] { ("styles", styles), ("turn", turn) })
                 {
-                    var sheet = new Texture2D(size * shots.Length, size, TextureFormat.RGB24, false);
+                    int across = Mathf.Min(8, shots.Length), down = (shots.Length + across - 1) / across;
+                    var sheet = new Texture2D(size * across, size * down, TextureFormat.RGB24, false);
                     for (int i = 0; i < shots.Length; i++)
                     {
                         if (int.TryParse(System.Environment.GetEnvironmentVariable("HAIR_TILE"), out int onlyTile) && i != onlyTile) continue;   // (HAIR_TILE=4: only this picture of every strip)
@@ -175,7 +176,7 @@ namespace Stealth.EditorTools
                         stage.Camera.Render();
                         stage.Camera.farClipPlane = far;
                         RenderTexture.active = rt;
-                        sheet.ReadPixels(new Rect(0, 0, size, size), i * size, 0);
+                        sheet.ReadPixels(new Rect(0, 0, size, size), i % across * size, (down - 1 - i / across) * size);
                         RenderTexture.active = null;
                     }
                     stage.Spot.localRotation = Quaternion.identity;

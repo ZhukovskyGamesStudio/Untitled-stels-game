@@ -73,8 +73,8 @@ namespace Stealth.Configs
         [SerializeField] internal Material ShadowCasterTwoSided;
         [Tooltip("The players as rigged humans, one per department (PlayerLooks.Department; Tools/Blender/human.py): shown in every style that has no rigged human of its own (StyleGeometry.PlayerRig)")]
         [SerializeField] internal GameObject[] PlayerHumans = new GameObject[0];
-        [Tooltip("Items the rigged humans can wear (Prefabs/Player/Wear/<who>/<item>, Tools/Blender/human.py item=…): every item made for every person's build")]
-        [SerializeField] internal Stealth.Player.WearPiece[] Wardrobe = new Stealth.Player.WearPiece[0];
+        [Tooltip("Items the rigged humans can wear (Prefabs/Player/Wear/<who>/<item>, Tools/Blender/human.py item=…): every item made for every person's build; the hairstyles are loaded while worn")]
+        [SerializeField] internal Stealth.Player.WearItem[] Wardrobe = new Stealth.Player.WearItem[0];
         [Tooltip("What each department's person wears (PlayerLooks.Department order): the character editor's template outfits — a character's untouched slot wears its template's item (HumanLookRules.Outfit); item names, a slot each")]
         [SerializeField] internal HumanOutfit[] PlayerOutfits = new HumanOutfit[0];
 
@@ -225,6 +225,7 @@ namespace Stealth.Configs
             m_Wanted.Clear();
             m_Warned.Clear();
             m_Kept.Clear();
+            foreach (var item in Wardrobe) item.Forget();
         }
 
         /// <summary>How many looks, families and replacements are held loaded now (the scenario "texmem").</summary>

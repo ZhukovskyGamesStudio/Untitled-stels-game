@@ -109,11 +109,19 @@ namespace Stealth.EditorTools
             var head = Column(page, "Head", new Vector2(-230, -52), 660);
             ColumnTitle(head, L("look.title"), 30);
             Spacer(head, 4);
-            var picks = Row(head, "Picks");
+            var picks = FreeRow(head, "Picks", 32);
+            menu.LookHairPrev = ButtonIn(e, picks, "HairPrev", L("look.prev"), 32);   // (there are too many to go round them all)
             menu.LookHair = ButtonIn(e, picks, "Hair", "", 32); // the labels are set by GameMenu
             menu.LookTone = ButtonIn(e, picks, "Tone", "", 32);
             menu.LookBrow = ButtonIn(e, picks, "Brow", "", 32);
             menu.LookEyes = ButtonIn(e, picks, "Eyes", "", 32);
+            menu.LookHairPrev.GetComponent<LayoutElement>().preferredWidth = 34;
+            foreach (var (pick, share) in new[] { (menu.LookHair, 1.4f), (menu.LookTone, 1.35f), (menu.LookBrow, 1f), (menu.LookEyes, 1f) })   // (by the length of their words)
+            {
+                var size = pick.GetComponent<LayoutElement>();
+                size.preferredWidth = 0;
+                size.flexibleWidth = share;
+            }
             // the outfit: any top with any trousers, shoes and headwear (the class has no say), three a row
             int slots = HumanLookRules.WearSlots.Length;
             menu.LookWear = new Button[slots];

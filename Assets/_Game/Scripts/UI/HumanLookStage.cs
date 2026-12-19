@@ -84,10 +84,7 @@ namespace Stealth.UI
             {
                 var worn = HumanLookRules.Resolve(look, m_Rig.PresetLook);
                 if (m_Rig.TryGetComponent<HumanWardrobe>(out var wardrobe))
-                {
-                    wardrobe.Dress(HumanLookRules.Outfit(look, Template), VisualStyles.Wardrobe);
-                    wardrobe.WearHair(HumanLookRules.HairItem(worn), VisualStyles.Wardrobe);
-                }
+                    wardrobe.Dress(HumanLookRules.Outfit(look, Template), VisualStyles.Wardrobe, HumanLookRules.HairItem(worn));
                 PlayerPaint.Paint(m_Rig.transform, 0, PlayerLooks.ClothesColor(wardrobe != null ? wardrobe.ItemIn("top") : HumanLookRules.WornIn(look, 0, Template)));
                 m_Rig.ApplyLook(worn);
             }
