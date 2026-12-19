@@ -40,9 +40,10 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from humanlib import arm, anim, body, build, cache, cards, clothes, cloth, face, handskin, morph, sdf, skinning, trunk, view  # noqa: E402
+from humanlib import arm, anim, body, build, cache, cards, clothes, cloth, face, figure as man, handskin, morph, sdf, shape, skin, skinning, trunk, view  # noqa: E402
 from humanlib.body import Build, J  # noqa: E402
 from humanlib.build import Piece  # noqa: E402
 from humanlib.sdf import cone, ell, gauss, smax, smin, win  # noqa: E402
@@ -156,17 +157,23 @@ def hand_weights(points, sd):
     return out
 
 
-def head_weights(points):
+def head_weights(points, own=None):
     """Skin weights of the head's piece (head, neck, the skin in the collar): the skull and the face — everything over
     the jaw's line and the nape — follow the head alone, the throat under the jaw passes to the neck, the neck's base to
     the chest. By the distance to the bones (the chest's reach is the widest) the face took half its weight from the
     chest: whenever the head bowed, lifted or turned, the nose and the chin stayed behind with the body and the face
-    stretched out from under the hair, the glasses and the beard, which are rigid with the head."""
+    stretched out from under the hair, the glasses and the beard, which are rigid with the head. `own`: the same points on
+    the figure — the skull's base is then read by his own head joint: it is 4 cm over the mannequin's, and the throat
+    given to the head by the mannequin's swung through the collar, 16 mm in a crouch; the throat's pass to the chest
+    stays the mannequin's, the one the collars are weighed by."""
     p = np.array(points, float)
     seg = anim.bone_segments()
     head, neck = np.array(seg["head"][0], float), np.array(seg["neck"][0], float)
     over = (p[:, 2] - head[2]) - 0.30 * (p[:, 1] - head[1])     # over the skull's base: a plane lower at the chin than at the nape
     skull = _step(over, -0.035, 0.0)
+    if own is not None:
+        own, at = np.asarray(own, float), dict((n, np.array(h, float)) for n, h, _, _ in man.bones())["head"]
+        skull = _step((own[:, 2] - at[2]) - 0.42 * (own[:, 1] - at[1]), -0.035, 0.004)
     throat = _step(p[:, 2], neck[2] - 0.03, neck[2] + 0.03) if "neck" not in skinning.RULES else _step(p[:, 2], *skinning.THROAT)
     return {"head": skull, "neck": (1 - skull) * throat, "chest": (1 - skull) * (1 - throat)}
 
@@ -230,8 +237,6 @@ def mirrored(obj, name):
     pts[:, 0] *= -1
     sdf.set_points(o, pts)
     o.data.flip_normals()
-    if obj.name in morph.FIELDS:                       # (the editor's shapes lay the copy on its own field: the original's, mirrored)
-        morph.FIELDS[name] = lambda p, g=morph.FIELDS[obj.name]: g(np.asarray(p, float) * np.array((-1.0, 1.0, 1.0)))
     return o
 
 
@@ -244,7 +249,6 @@ def sculpt(name, f, lo, hi, h, mirror=False):
         return o
     # (from the disk cache when the field still answers as it did: humanlib/cache.py — a rebuild remakes what changed)
     o = cache.sculpt(f"{WHO}|{ITEM_ARG}|{name}|{tuple(lo)}|{tuple(hi)}|{h * K}|{mirror}", name, f, lo, hi, make)
-    morph.FIELDS[o.name] = f                                            # (the character editor's shapes are made on it: humanlib/morph.py)
     print(f"SCULPT {name}: {len(o.data.vertices)} verts, {time.time() - t:.1f} s")
     return o
 
@@ -302,8 +306,7 @@ HEIGHT_RANGE = 0.07
 def figure(who, items=None, body_too=True):
     """Sculpts and paints the pieces of a person: the body (head, hands with the forearms, eyes) and the items — their
     own outfit by default. [Piece], every item's pieces with its slot."""
-    global CURRENT
-    c = CURRENT = Who(who)
+    c = Who(who)
     items = DEFAULTS[who] if items is None else items
     pieces = body_pieces(c) if body_too else []
     for name in items:
@@ -344,6 +347,8 @@ def body_pieces(c):
     # mesh cut under the nose's wings — no bake makes that smooth)
     # (fine: a second pass of the bake looks for the sculpt only 4 mm off the game mesh — from 12 mm the upper lip found the
     # nose's underside first and baked it in: knobs under the nose, a cracked lip, a shadow round the nose's wings)
+    if c.who == "base":                                     # (the game's human: the sculpted man's own skin and eyes; the mannequin's head only bears the brows)
+        return skin.pieces() + brow_pieces(c, hd)
     pieces.append(Piece("head", "AccentHead", "skin", hd, 6500, ["chest", "neck", "head"], keep=keep_face, texel=1.6, fine=0.004, angle=45.0))   # (at 66° the ear folded onto itself in UV)
 
     # the hands always with the forearms: any top may roll its sleeves up (a long sleeve hides the forearm; it is hollow at the cuff)
@@ -699,17 +704,26 @@ def hung(c, kind, over=None, tint=(1.0, 1.0, 1.0)):
 COLLAR_RAY = (0.004, 0.0015)
 
 
+def over_belly(pts):
+    """… a short jacket, its hem at the waist: the front only (its gathered hem cut fine came out in rags)."""
+    p = np.asarray(pts, float)
+    return keep_belly(pts) * ((p[:, 1] < 0) & (np.abs(p[:, 0]) < 0.20))
+
+
 def keep_belly(pts):
     """Where a top's game mesh keeps its triangles: the front of the trunk from the hips to the ribs. Hanging flat at
     rest it was cut to 12 cm triangles, and the belly and waist shapes bulge it there: the flat faces between the
-    vertices sank 2 cm under them, through the trousers' waistband and loops under it."""
+    vertices sank 2 cm under them, through the trousers' waistband and loops under it. And all round the hips, where a
+    bent leg and a wide waist did the same at the sides and the seat."""
     p = np.asarray(pts, float)
     band = np.clip((p[:, 2] - 0.90) / 0.05, 0, 1) * np.clip((1.26 - p[:, 2]) / 0.06, 0, 1)
     front = np.clip(-p[:, 1] / 0.05, 0, 1) * np.clip((0.20 - np.abs(p[:, 0])) / 0.05, 0, 1)
-    return BELLY_KEEP * band * front
+    hips = np.clip((p[:, 2] - 0.88) / 0.03, 0, 1) * np.clip((1.12 - p[:, 2]) / 0.04, 0, 1) * np.clip((0.30 - np.abs(p[:, 0])) / 0.04, 0, 1)
+    return BELLY_KEEP * np.maximum(band * front, hips)
 
 
 BELLY_KEEP = 0.8
+TOP_TRIS = 4200                # a top's triangles: at 3400 the hips' kept ones left the shoulders and the neckline too few
 
 
 def item_top(origin):
@@ -722,16 +736,17 @@ def item_top(origin):
             m = hung(c, origin)
             laid = [Piece(n, "BodyClothes", "outfit", m[n], 520 if n == "hood" else 800, on_chest, **({} if n == "hood" else dict(ray=COLLAR_RAY[0], fine=COLLAR_RAY[1])))
                     for n in CLOTH_PARTS[origin] if n != "top"]
-            return [Piece("top", "BodyClothes", "outfit", m["top"], 3400, TORSO + ["neck"] + arms + (both("thigh") if origin != "tracksuit" else []), keep=keep_belly)] + laid
+            return [Piece("top", "BodyClothes", "outfit", m["top"], TOP_TRIS, TORSO + ["neck"] + arms + (both("thigh") if origin != "tracksuit" else []),
+                          keep=over_belly if origin == "tracksuit" else keep_belly)] + laid
         o = OUTFITS[origin]
         if origin == "backend":
             m = hung(c, "hoodie")
-            return [Piece("top", "BodyClothes", "outfit", m["top"], 3400, TORSO + ["neck"] + arms, keep=keep_belly),
+            return [Piece("top", "BodyClothes", "outfit", m["top"], TOP_TRIS, TORSO + ["neck"] + arms, keep=keep_belly),
                     Piece("hood", "BodyClothes", "outfit", m["hood"], 520, on_chest),
                     Piece("strings", "Outfit", "outfit", m["strings"], 160, ["chest", "spine"])]
         if origin == "designer":
             m = hung(c, "jumper")
-            return [Piece("top", "BodyClothes", "outfit", m["top"], 3400, TORSO + ["neck"] + arms, keep=keep_belly),
+            return [Piece("top", "BodyClothes", "outfit", m["top"], TOP_TRIS, TORSO + ["neck"] + arms, keep=keep_belly),
                     Piece("band", "BodyClothes", "outfit", m["band"], 700, on_chest, ray=COLLAR_RAY[0], fine=COLLAR_RAY[1])]
         if origin == "sysadmin":
             # under a vest: a shirt of its own colour, its sleeves rolled; the vest is the department's garment
@@ -741,7 +756,7 @@ def item_top(origin):
                     Piece("collar", "Outfit", "outfit", s["collar"], 800, on_chest, ray=COLLAR_RAY[0], fine=COLLAR_RAY[1]),
                     Piece("vest", "BodyClothes", "outfit", v["top"], 2800, TORSO + both("shoulder"), keep=keep_belly)]
         m = hung(c, "shirt")
-        return [Piece("top", "BodyClothes", "outfit", m["top"], 3200, TORSO + ["neck"] + arms, keep=keep_belly),
+        return [Piece("top", "BodyClothes", "outfit", m["top"], TOP_TRIS, TORSO + ["neck"] + arms, keep=keep_belly),
                 Piece("collar", "BodyClothes", "outfit", m["collar"], 800, on_chest, ray=COLLAR_RAY[0], fine=COLLAR_RAY[1]),
                 Piece("lanyard", "AccentBand", "outfit", m["lanyard"], 260, on_chest),
                 Piece("badge", "Outfit", "outfit", m["badge"], 120, ["chest", "spine"])]
@@ -892,6 +907,9 @@ def item_headphones(c, worn):
     return [Piece("headphones", "EyeDetails", "outfit", ph, 1400, ["head"])]
 
 
+STRAP_DOWN = 0.035               # how far up from the band a head torch's strap comes down to the skull, metres
+
+
 def item_torch(c, worn):
     # a head torch: an elastic band round the head over the forehead's skin and the hair, a strap over the crown, the
     # lamp on a plate at the forehead, a buckle at the back
@@ -906,7 +924,9 @@ def item_torch(c, worn):
     def torch_f(p):
         depth = outer(p)
         band = smax(np.abs(depth - 0.0040) - 0.0021, np.abs(p[..., 2] - zp(p[..., 1])) - 0.0115, 0.002)
-        strap = smax(smax(np.abs(depth - 0.0032) - 0.0017, np.abs(p[..., 1] - 0.004) - 0.0095, 0.002), zp(p[..., 1]) - p[..., 2], 0.003)
+        over = _step(p[..., 2] - zp(p[..., 1]), 0.0, STRAP_DOWN)
+        tight = depth * (1 - over) + (c.head_f(p) - 0.002) * over           # (drawn tight to the skull, thick hair falls over it: on top of the thickest it hung 2 cm over a shaved head)
+        strap = smax(smax(np.abs(tight - 0.0032) - 0.0017, np.abs(p[..., 1] - 0.004) - 0.0095, 0.002), zp(p[..., 1]) - p[..., 2], 0.003)
         plate = smax(np.abs(depth - 0.0055) - 0.0035, sdf.box(p, F, (0.024, 0.03, 0.0105), 0.003), 0.001)   # (a layer on the forehead, the band's height: taller, it showed under the band)
         lamp = sdf.box(p, L, (0.021, 0.0125, 0.0155), 0.0055)
         lamp = smax(lamp, -sdf.box(p, L + (0, 0.0, 0.0155), (0.012, 0.009, 0.0016), 0.001), 0.001)   # a slot along its top
@@ -926,7 +946,9 @@ def item_torch(c, worn):
     col = np.where(lens[:, None], (0.85, 0.88, 0.8), np.where(lampbox[:, None], (0.75, 0.42, 0.05),
                    np.where(fittings[:, None], (0.12, 0.12, 0.13), (0.06, 0.06, 0.065))))
     build.paint(tc, col, np.where(lens, 0.85, np.where(lampbox, 0.5, np.where(fittings, 0.45, 0.2))))
-    fit("head torch", tc, outer, lambda q: (np.abs(q[:, 2] - zp(q[:, 1])) < 0.008) & (np.abs(q[:, 0]) > 0.04))
+    low = lambda q: q[:, 2] - zp(q[:, 1]) < 0.012
+    fit("head torch", tc, outer, lambda q: (np.abs(q[:, 2] - zp(q[:, 1])) < 0.008) & (np.abs(q[:, 0]) > 0.04), where=low)
+    fit("head torch's strap", tc, c.head_f, lambda q: q[:, 2] > zp(q[:, 1]) + STRAP_DOWN, touch=0.0040)
     return [Piece("torch", "Outfit", "outfit", tc, 900, ["head"])]
 
 
@@ -1514,48 +1536,672 @@ FIGURE = None                                   # the build of the person being 
 
 
 PAINTS = ("Paint1", "Paint2", "Paint3")    # the skin's paint masks (paint_head_masks), baked as human_<who>_skin_paint1..3
-CURRENT = None                  # the person figure() made pieces for last (the editor's shapes are made for them)
 
 
-def add_shapes(pieces, c):
-    """The character editor's sliders as shape keys on every game mesh (humanlib/morph.py); joining the parts keeps
-    them by name."""
+SLEEVE_EASE = 0.0035            # how much looser a sleeve sits on the figure than on the mannequin, metres
+NECK_AXIS = (0.0, 0.018, 0.0)    # the neck's middle over the shoulders, metres
+COLLAR_EASE = 0.0025            # … and a collar round the neck: with the head thrown back in a crouch the throat came 2 mm through its edge
+HEAD_EASE = 0.0016              # … and what lies on the skull: the game's scalp stands that much over the surface it is levelled to
+
+
+LAYERS_ROUND = 0.018                  # cloth moves onto the figure alike within so much, metres …
+HOOD_ROUND = 0.045                    # … and a hood, 26 mm thick: alike within less, its back went through its front
+SUNK = 0.006                          # a turned-in edge's inner side goes so much deeper than it was sewn, metres
+
+
+def layers_together(before, worn):
+    """The garment's layers carried as one: levelled each point by itself, a lining and its outside, millimetres apart, went
+    over by different amounts and changed places (the vest's lining came out on his shoulder blades). Each point takes the
+    mean move of the cloth round it on the mannequin, all pieces and layers alike. `before`: the points there, by piece."""
+    if not worn:
+        return
+    old = np.concatenate([before[p.name] for p in worn])
+    move = np.concatenate([sdf.points_of(p.lo) for p in worn]) - old
+    wide = np.concatenate([np.full(len(before[p.name]), HOOD_ROUND if p.name in ("hood", "collar", "band") else LAYERS_ROUND) for p in worn])
+    even = np.empty_like(move)
+    for i in range(0, len(old), 500):
+        w = np.exp(-(np.linalg.norm(old[i:i + 500, None] - old[None], axis=2) / wide[i:i + 500, None]) ** 2)
+        even[i:i + 500] = (w @ move) / w.sum(1, keepdims=True)
+    k = 0
+    for p in worn:
+        m = len(p.lo.data.vertices)
+        sdf.set_points(p.lo, (old + even)[k:k + m])
+        k += m
+
+
+LAID = ("collar", "band", "hood", "vest", "strings", "badge")      # what lies on the cloth of a top
+EDGE_ROUND, EDGE_IN = 0.20, 0.003            # a band's edge let into the cloth: evened out over so much of the way round, radians; so deep, metres
+SUNK, SUNK_FRONT, SUNK_BACK = 0.010, (1.445, 1.485), (1.475, 1.505)     # how far the skin goes in under the necklines, wholly below the first height and not at all over the second, metres
+LAID_OVER, LAID_MOST, LAID_ROUND, PRESSED_MOST, PRESSED_BACK = 0.0010, 0.015, 0.030, 0.010, 0.006     # … over it by so much at least; lifted at most; alike within so much; the cloth pressed under it at most, and under a collar, whose leaf is lifted too, metres
+
+
+def heights(v, g, under):
+    """How high points stand over a cloth's outer side along the ways `g` out of the skin (negative: under it; nan: none there)."""
+    out = np.full(len(v), np.nan)
+    for i, (a, d) in enumerate(zip(v, g)):
+        hit, _, _, far = under.ray_cast((a + d * 0.05).tolist(), (-d).tolist(), 0.10)
+        if hit is not None:
+            out[i] = 0.05 - far
+    return out
+
+
+def cloth_tree(p, v):
+    return BVHTree.FromPolygons(v.tolist(), [list(f.vertices) for f in p.lo.data.polygons])
+
+
+def lay_on(p, high, under, rounds=6):
+    """A laid piece lifted, its form kept, until what was sewn over the cloth under it (`high`: heights on the mannequin) is
+    over it again: his neck runs into the shoulders otherwise, and the cloth lay over half the collar's leaf."""
+    start = v = sdf.points_of(p.lo)
+    tree = cloth_tree(under, sdf.points_of(under.lo))
+    over = np.nan_to_num(high, nan=-1) > 0.0005
+    w = np.exp(-((v[:, None] - v[None]) ** 2).sum(2) / LAID_ROUND ** 2)
+    w /= w.sum(1, keepdims=True)
+    for _ in range(rounds):
+        _, g = man.distance(v)
+        g = w @ g
+        g /= np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
+        lack = np.where(over, np.nan_to_num(LAID_OVER - heights(v, g, tree)), 0).clip(0, 0.02)
+        v = v + g * (w @ lack)[:, None]
+    off = v - start
+    v = start + off * np.minimum(1, LAID_MOST / np.maximum(np.linalg.norm(off, axis=1, keepdims=True), 1e-9))
+    sdf.set_points(p.lo, v)
+    print(f"LAID the {p.name}: moved {np.linalg.norm(v - start, axis=1).mean() * 1000:.1f} mm on the average, {np.linalg.norm(v - start, axis=1).max() * 1000:.1f} at most")
+
+
+def edge_down(p, under):
+    """A band's lower edge let down into the cloth under it all the way round: his neck runs wider into the shoulders, the edge
+    stood 1 cm off at the nape, and a bowed head opened a slit there with the neck's skin in it."""
+    v = sdf.points_of(p.lo)
+    tree = cloth_tree(under, sdf.points_of(under.lo))
+    out = v * (1, 1, 0) - NECK_AXIS
+    angle, down = np.arctan2(out[:, 1], out[:, 0]), np.linalg.norm(out, axis=1) * 0.5 - v[:, 2]
+    apart = np.abs((angle[:, None] - angle[None] + np.pi) % (2 * np.pi) - np.pi)
+    by = np.where(apart < EDGE_ROUND, down[None], np.nan)
+    low = (down - np.nanmin(by, axis=1)) / np.maximum(np.nanmax(by, axis=1) - np.nanmin(by, axis=1), 1e-6)     # (0 the upper edge … 1 the lower)
+    edge = np.nonzero(low > 0.8)[0]
+    want = np.zeros((len(edge), 3))
+    for i, k in enumerate(edge):
+        at, n, _, _ = tree.find_nearest(v[k].tolist())
+        if (v[k] - np.array(at)) @ np.array(n) > -EDGE_IN:
+            want[i] = np.array(at) - np.array(n) * EDGE_IN - v[k]
+    w = np.exp(-(apart[:, edge] / EDGE_ROUND) ** 2)
+    move = (w @ want) / np.maximum(w.sum(1, keepdims=True), 1e-9) * _step(low, 0.15, 0.85)[:, None]
+    sdf.set_points(p.lo, v + move)
+    print(f"EDGE of the {p.name} let down into the cloth: {np.linalg.norm(move[edge], axis=1).mean() * 1000:.1f} mm on the average, {np.linalg.norm(move, axis=1).max() * 1000:.1f} at most")
+
+
+def sink_skin(pieces):
+    """The skin under every neckline of the wardrobe drawn in: nobody sees it, and in a bow it came through the cloth."""
+    for p in pieces:
+        if p.name != "head":
+            continue
+        v = sdf.points_of(p.lo)
+        n = np.array([x.vector[:] for x in p.lo.data.vertex_normals])
+        front = 1 - _step(v[:, 1], -0.02, 0.05)
+        deep = front * (1 - _step(v[:, 2], *SUNK_FRONT)) + (1 - front) * (1 - _step(v[:, 2], *SUNK_BACK))
+        sdf.set_points(p.lo, v - n * (SUNK * deep)[:, None])
+        print(f"SUNK the skin under the necklines: {int((deep > 0.5).sum())} points")
+
+
+def spots(v, tri, some, step):
+    """Places all over some triangles, `step` apart: (their triangles, their shares of its corners)."""
+    face, share = [], []
+    for k in np.nonzero(some)[0]:
+        a = v[tri[k]]
+        m = int(np.clip(np.ceil(np.linalg.norm(a - np.roll(a, 1, 0), axis=1).max() / step), 1, 10))
+        for i in range(m + 1):
+            for j in range(m + 1 - i):
+                face.append(k)
+                share.append(np.array([i, j, m - i - j]) / m * 0.94 + 0.02)         # (not on the edges: there the sides meet)
+    return np.array(face, int), np.array(share).reshape(-1, 3)
+
+
+def triangles(p):
+    return np.array([(f.vertices[0], f.vertices[i], f.vertices[i + 1]) for f in p.lo.data.polygons for i in range(1, len(f.vertices) - 1)])
+
+
+def press_under(p, over, some, only=None, most=PRESSED_MOST):
+    """The cloth pressed under a piece laid on it wherever it still stands through: looked at from places all over `some`
+    of the piece's triangles, its wide faces and the cloth's alike. The skin has sunk there (human_skin.py TUCK). `only`: these
+    triangles of the cloth alone are looked for and pressed."""
+    v, tri = sdf.points_of(p.lo), triangles(p)
+    tri = tri if only is None else tri[only]
+    u, t2 = sdf.points_of(over.lo), triangles(over)
+    face, share = spots(u, t2, some, 0.008)
+    if not len(face):
+        return
+    _, g = man.distance((u[t2[face]] * share[:, :, None]).sum(1))
+    bodies = [(shaped(v, body) - v, (shaped(u, body)[t2[face]] * share[:, :, None]).sum(1)) for body in clear_bodies()]
+    start, left = v.copy(), []
+    for _ in range(6):
+        short = 0.0
+        for off, at in bodies:                                                 # (on every build in turn)
+            now = v + off
+            tree = BVHTree.FromPolygons(now.tolist(), tri.tolist())
+            push, weight, some_ = np.zeros_like(v), np.zeros(len(v)), False
+            for a, d in zip(at, g):
+                way = Vector(d.tolist())
+                hit, n, k, far = tree.ray_cast((a - d * LAID_OVER).tolist(), way, 0.02)
+                if hit is None or n.dot(way) < 0.2:
+                    continue
+                some_ = True
+                short += far
+                b = now[tri[k]]
+                sh = np.linalg.lstsq(np.vstack([b.T, np.ones(3)]), np.append(np.array(hit), 1.0), rcond=None)[0].clip(0, 1)
+                push[tri[k]] -= d * far * (sh ** 2)[:, None] / max((sh ** 2).sum(), 1e-6)
+                weight[tri[k]] += sh
+            if some_:
+                v = v + push / np.maximum(weight, 1.0)[:, None]
+                off_ = v - start
+                v = start + off_ * np.minimum(1, most / np.maximum(np.linalg.norm(off_, axis=1, keepdims=True), 1e-9))
+        left.append(short * 1000)
+        if short == 0:
+            break
+    sdf.set_points(p.lo, v)
+    print(f"PRESSED the {p.name} under the {over.name}, mm in all by round:", " ".join(f"{x:.0f}" for x in left))
+
+
+def folds(p, v):
+    """A folded piece's triangles that face outwards, its points at `v` (on the mannequin, where the folds lie in order):
+    (those with nothing over them, those another fold lies over — a collar's stand under its leaf)."""
+    tri = triangles(p)
+    tree = BVHTree.FromPolygons(v.tolist(), tri.tolist())
+    c = v[tri]
+    n = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    c = c.mean(1)
+    g = np.stack([man.mannequin_distance(c + k) - man.mannequin_distance(c - k) for k in np.eye(3) * 0.002], 1)
+    out = (n * g).sum(1) > 0.2 * np.linalg.norm(g, axis=1)
+    under = np.array([tree.ray_cast((a + b * 0.0003).tolist(), b.tolist(), 0.030)[0] is not None for a, b in zip(c, n)])
+    return out & ~under, out & under
+
+
+def lift_over(p, under, some):
+    """A laid piece lifted where the cloth, put back over his skin, still stands through `some` of its triangles: looked at
+    from places all over them, for a leaf's faces are wide and its corners may all be clear; each place takes the piece
+    round it along, on every build in turn."""
+    v, tri = sdf.points_of(p.lo), triangles(p)
+    u, t2 = sdf.points_of(under.lo), triangles(under)
+    face, share = spots(v, tri, some, 0.008)
+    if not len(face):
+        return
+    places = lambda x: (x[tri[face]] * share[:, :, None]).sum(1)
+    _, g = man.distance(places(v))
+    bodies = [(shaped(v, body) - v, BVHTree.FromPolygons(shaped(u, body).tolist(), t2.tolist())) for body in clear_bodies()]
+    start, left = v, []
+    for _ in range(6):
+        short = 0.0
+        for off, tree in bodies:
+            at = places(v + off)
+            far = np.zeros(len(at))
+            for i, (a, d) in enumerate(zip(at, g)):
+                way = Vector(d.tolist())
+                hit, n, _, f = tree.ray_cast((a - d * LAID_OVER).tolist(), way, 0.02)
+                if hit is not None and n.dot(way) > 0.2:
+                    far[i] = f
+            on = far > 0
+            if not on.any():
+                continue
+            short += far.sum()
+            q = np.concatenate([at[on], at[on] * (-1, 1, 1)])                  # (both sides alike: a collar lifted on one is crooked)
+            push = np.concatenate([g[on], g[on] * (-1, 1, 1)]) * np.tile(far[on], 2)[:, None]
+            near = np.exp(-(np.linalg.norm((v + off)[:, None] - q[None], axis=2) / LAID_ROUND) ** 2)
+            v = v + (near @ push) / np.maximum(near.sum(1, keepdims=True), 1e-9) * near.max(1, keepdims=True)
+            way = v - start
+            v = start + way * np.minimum(1, LAID_MOST / np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-9))
+        left.append(short * 1000)
+        if short == 0:
+            break
+    sdf.set_points(p.lo, v)
+    print(f"LIFTED the {p.name} over the {under.name}, mm in all by round:", " ".join(f"{x:.0f}" for x in left),
+          f"| moved {np.linalg.norm(v - start, axis=1).max() * 1000:.1f} mm at most")
+
+
+def seat(pieces):
+    """Every piece made on the mannequin put on the figure (humanlib/figure.py): carried by the one map of space, each point
+    as far from his skin as it was from the mannequin's. Shoes keep their last: moved under his ankles as they are; a
+    trouser leg goes over to them above its hem."""
     t = time.time()
-    # (cached by every game mesh's vertices and the code of the fields: unchanged pieces take their shapes from disk)
-    import hashlib
-    h = hashlib.sha1(cache.sources_hash(morph, face, body, clothes, trunk, arm, cards).encode())
+    a, b = man.mannequin_joints(), man.joints()
+    worn = [p for p in pieces if not getattr(p, "placed", False) and worn_on_body(p)]
+    before = {p.name: sdf.points_of(p.lo) for p in worn}
+    for p in worn:
+        if p.name in ("top", "shirt", "vest", "lanyard"):
+            p.lining = lining_of(p.lo)                                     # (told on the mannequin, where the layers lie in order)
+    cloth_ = next((p for p in worn if p.name in ("top", "shirt")), None)
+    high = {}
+    for p in worn:
+        if cloth_ is not None and p.name in LAID:                             # (how high each lies over the cloth, as sewn)
+            e = np.eye(3) * 0.002
+            g = np.stack([man.mannequin_distance(before[p.name] + k) - man.mannequin_distance(before[p.name] - k) for k in e], 1)
+            g /= np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
+            high[p.name] = heights(before[p.name], g, cloth_tree(cloth_, before[cloth_.name]))
     for p in pieces:
-        h.update(p.name.encode())
-        h.update(sdf.points_of(p.lo).astype(np.float32).tobytes())
-    flat = cache.arrays("shapes", f"{WHO}|{ITEM_ARG}|{h.hexdigest()}",
-                        lambda: {f"{pn}|{sn}": off for pn, d in morph.offsets(pieces, c, sdf.points_of).items() for sn, off in d.items()})
-    offs = {p.name: {} for p in pieces}
-    for k, off in flat.items():
-        pn, sn = k.split("|", 1)
-        offs[pn][sn] = off
+        if getattr(p, "placed", False):
+            continue
+        me = p.lo.data
+        pts = sdf.points_of(p.lo)
+        step_ = (b["foot.L"] - a["foot.L"]) * (1, 1, 0)                   # (level: the sole stays on the floor)
+        under = np.where(pts[:, :1] < 0, -1, 1) * step_ * (1, 0, 0) + step_ * (0, 1, 0)
+        if p.name.startswith("shoe."):
+            sdf.set_points(p.lo, pts + under)
+            continue
+        cards_ = me.has_custom_normals
+        normals = None
+        if cards_:                                                       # (hair cards: lit by the head's round, not by their own flat)
+            corner = np.array([n.vector for n in me.corner_normals])
+            at = np.empty(len(me.loops), int)
+            me.loops.foreach_get("vertex_index", at)
+            normals = np.zeros_like(pts)
+            normals[at] = corner
+        got = man.carry(pts, normals)
+        new, normals = got if cards_ else (got, None)
+        gap = man.mannequin_distance(pts)
+        if worn_on_body(p) and any(n.startswith("shoulder.") for n in p.bones):      # (a sleeve: his wrists fill the cuffs, half a millimetre through them)
+            gap = gap + SLEEVE_EASE * _step(np.abs(pts[:, 0]), 0.30, 0.38)
+        if worn_on_body(p):                                                            # (round the neck: a top, its collar, a band, a hood)
+            gap = gap + COLLAR_EASE * _step(pts[:, 2], 1.48, 1.52) * (1 - _step(np.abs(pts[:, 0]), 0.09, 0.13))
+        if list(p.bones) == ["head"] and pts[:, 2].max() > 1.70:                      # (hair, a hat, a band round the skull)
+            gap = gap + HEAD_EASE * _step(pts[:, 2], 1.60, 1.68)
+        new = man.level(new, gap)
+        low = 1 - _step(pts[:, 2:], 0.07, 0.24)
+        new = new * (1 - low) + (pts + under) * low
+        sdf.set_points(p.lo, new)
+        if cards_:
+            me.normals_split_custom_set_from_vertices([tuple(v) for v in normals])
     for p in pieces:
+        if not getattr(p, "placed", False) and p.lo.data.has_custom_normals and p.name not in ("beard", "stubble"):
+            clear_scalp(p)
+    layers_together(before, worn)
+    tuck_under(pieces)
+    clear_skin(worn)
+    for p in worn:
+        if p.name in high and p.name != "vest":
+            lay_on(p, high[p.name], cloth_)
+            if p.name in ("collar", "band", "hood"):
+                over = (np.nan_to_num(high[p.name], nan=-1)[triangles(p)] > 0.0005).all(1)
+                press_under(cloth_, p, over, most=PRESSED_BACK if p.name == "collar" else PRESSED_MOST)
+                clear_skin([cloth_], PRESSED_BACK + CLEAR)            # (pressed too deep in front: the skin, the cloth, the collar in this order)
+                if p.name == "collar":
+                    leaf, stand = folds(p, before[p.name])
+                    lift_over(p, cloth_, leaf & (np.nan_to_num(high[p.name], nan=-1)[triangles(p)] > 0.0005).any(1))
+                    press_under(p, p, leaf, stand)                          # (its own stand under the leaf)
+                else:
+                    lay_on(p, high[p.name], cloth_, 1)                       # (a band, a hood: raised more, his neck shows under them)
+                    if p.name == "band":
+                        edge_down(p, cloth_)
+                for q in worn:
+                    if q.name == "lanyard":                                    # (it runs in the fold under the leaf)
+                        press_under(q, p, over)
+    for p in worn:
+        if p.name == "hood":
+            open_hood(p)
+        if hasattr(p, "lining"):
+            if p.name in ("top", "shirt", "vest"):
+                sink_lining(p)
+            untangle(p)
+    for p in worn:
+        if p.name == "vest":
+            press_under(cloth_, p, np.array([not p.lining[0][f.index] for f in p.lo.data.polygons for _ in range(1, len(f.vertices) - 1)]))
+    sink_skin(pieces)
+    print(f"SEATED {sum(not getattr(p, 'placed', False) for p in pieces)} pieces on the figure, {time.time() - t:.1f} s")
+
+
+CLEAR, CLEAR_ROUND, CLEAR_MOST = 0.002, 0.022, 0.005      # cloth is put this far over skin that came through it, the push fading out over so much round the place, and never more than that in all, metres
+
+
+TUCKED = {"band": (0.022, 0.009), "hood": (0.040, 0.016)}     # a neckline's cloth goes up under what is laid on it: from how near, how far at most, metres
+
+
+def tuck_under(pieces):
+    """The edge of a neckline drawn up under the band or the hood laid on it: between them the neck showed as through a slit."""
+    top = next((p for p in pieces if p.name == "top"), None)
+    for p in pieces:
+        if top is None or p.name not in TUCKED:
+            continue
+        reach, most = TUCKED[p.name]
+        over = BVHTree.FromPolygons(sdf.points_of(p.lo).tolist(), [list(f.vertices) for f in p.lo.data.polygons])
+        v = sdf.points_of(top.lo)
+        for i, a in enumerate(v):
+            at, _, _, far = over.find_nearest(a.tolist(), reach)
+            if at is not None and far > 1e-6:
+                v[i] = a + (np.array(at) - a) / far * min(far, most) * (1 - _step(far, 0.5 * reach, reach))
+        sdf.set_points(top.lo, v)
+
+
+def clear_bodies():
+    """The bodies the cloth is cleared on, {shape: weight} each: his own, a woman's, the departments', and either end of what
+    moves the skin under a collar most."""
+    out = [{}, {"sex": 1.0}]
+    for one in morph.presets(BUILDS["base"], face.PEOPLE["base"].face, face.PEOPLE, BUILDS, HEIGHTS, HEIGHT_RANGE):
+        v = dict(zip([q[0] for q in morph.PARAMS], one["values"][2:]))
+        out.append({"sex": one["values"][0], **{n + ("+" if k > 0 else "-"): abs(k) for n, k in v.items() if k}})
+    return out + [{"sex": f, n + end: 1.0} for f in (0.0, 1.0) for n in ("shoulders", "chest", "neck") for end in "+-"]
+
+
+def shaped(points, body):
+    if not body:
+        return points
+    offs = shape.offsets(points)
+    return points + sum(offs[n] * k for n, k in body.items() if n in offs)
+
+
+SCALP = (0.010, 0.0015, 0.015)   # the hair over a skull that came through: at most, by so much over it, fading out over, metres
+
+
+def clear_skin(worn, most=CLEAR_MOST):
+    """The skin out from under the collars: a garment's faces are flat and wide, and where he stands out between their
+    corners (the collar bones' heads) the skin came through, 5 mm in the jumper. Where a skin's face has the cloth behind it
+    and none in front, with covered skin on every side of it (an open collar is open to one side), the cloth round it —
+    every layer alike — is moved out over it, on every one of clear_bodies() in turn."""
+    if not worn:
+        return
+    d = skin._data()
+    x, tri = d["x"].astype(float), d["tri"][d["piece"] == 0]
+    tri = tri[x[tri].mean(1)[:, 2] < 1.60]                                  # (the neck)
+    bodies = []
+    for body in clear_bodies():
+        c = shaped(x, body)[tri]
+        at = np.concatenate([c.mean(1)] + [c[:, k] * 0.6 + (c[:, (k + 1) % 3] + c[:, (k + 2) % 3]) * 0.2 for k in range(3)])
+        n = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])
+        n = np.tile(n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12), (4, 1))
+        away = at * (1, 1, 0) - NECK_AXIS                                   # (his skin under a neckline turns in, its faces to the neck's middle: never seen)
+        seen = (away * n).sum(1) > 0.2 * np.linalg.norm(away, axis=1)
+        bodies.append((body, at[seen], n[seen]))
+    faces, k = [], 0
+    for p in worn:
+        faces += [[i + k for i in f.vertices] for f in p.lo.data.polygons]
+        k += len(p.lo.data.vertices)
+    start = np.concatenate([sdf.points_of(p.lo) for p in worn])
+    best = cleared(start, faces, bodies, most)
+    k = 0
+    for p in worn:
+        m = len(p.lo.data.vertices)
+        sdf.set_points(p.lo, best[k:k + m])
+        k += m
+
+
+def clear_scalp(p):
+    """The hair out over his skull: the crown behind is rounder on him than on the mannequin and came through between the
+    cards' corners as bald patches. The ears stay out."""
+    me = p.lo.data
+    d = skin._data()
+    x, tri = d["x"].astype(float), d["tri"][d["piece"] == 0]
+    m = x[tri].mean(1)
+    tri = tri[(m[:, 2] > 1.64) & ~((np.abs(m[:, 0]) > 0.060) & (m[:, 2] < 1.72))]
+    bodies = []
+    for body in clear_bodies():
+        c = shaped(x, body)[tri]
+        n = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])
+        at = np.concatenate([c.mean(1)] + [c[:, k] * 0.6 + (c[:, (k + 1) % 3] + c[:, (k + 2) % 3]) * 0.2 for k in range(3)])
+        bodies.append((body, at, np.tile(n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12), (4, 1))))
+    normals = [tuple(n.vector) for n in me.corner_normals]
+    sdf.set_points(p.lo, cleared(sdf.points_of(p.lo), [list(f.vertices) for f in me.polygons], bodies, *SCALP))
+    me.normals_split_custom_set(normals)
+
+
+def cleared(start, faces, bodies, most, clear=CLEAR, round_=CLEAR_ROUND):
+    """The cloth's points moved out over the skin that came through on any of the bodies: the best of a few rounds."""
+    pts = start
+    worst, best, least = [], pts, np.inf
+    for _ in range(8):
+        total, now = 0.0, pts
+        for body, at, n in bodies:
+            v = shaped(pts, body)
+            q, push = skin.came_through(BVHTree.FromPolygons(v.tolist(), faces), at, n, clear)
+            if not q:
+                continue
+            q, push = np.array(q), np.array(push)
+            total += (np.linalg.norm(push, axis=1) - clear).sum()
+            q, push = np.concatenate([q, q * (-1, 1, 1)]), np.concatenate([push, push * (-1, 1, 1)])     # (both sides alike: a collar pushed on one is crooked)
+            near = np.exp(-(np.linalg.norm(v[:, None] - q[None], axis=2) / round_) ** 2)
+            pts = pts + (near @ push) / np.maximum(near.sum(1, keepdims=True), 1e-9) * near.max(1, keepdims=True)
+            off = pts - start
+            pts = start + off * np.minimum(1, most / np.maximum(np.linalg.norm(off, axis=1, keepdims=True), 1e-9))
+        worst.append(total)
+        if total < least:
+            least, best = total, now
+        if not total:
+            break
+    print(f"CLEARED the skin that came through on {len(bodies)} bodies, mm in all by round:", " ".join(f"{v * 1000:.0f}" for v in worst),
+          f"| moved {1000 * np.linalg.norm(best - start, axis=1).max():.1f} mm at most")
+    return best
+
+
+LINING = 0.030                  # how deep a doubled garment's inner layer goes in from its edges, metres
+IN_VIEW = (0.17, 1.12)          # … and whole on the chest, so far aside and from this height up: its wearer looks down behind the neckline (human_own.py), metres
+HIDDEN = 0.040                  # how far from the nearest bare point of the shirt it is cut out under the vest, metres
+
+
+def without(lo, gone):
+    """The mesh's faces marked taken out of it."""
+    bm = bmesh.new()
+    bm.from_mesh(lo.data)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.where(gone)[0]], context="FACES")
+    bm.to_mesh(lo.data)
+    bm.free()
+
+
+def lining_of(lo):
+    """What of a garment on the mannequin is its inner side, a doubled garment's inner layer or a turned-in edge: (which
+    faces face the skin with the cloth's other side close behind them, which points lie on no outward face)."""
+    me = lo.data
+    faces = [list(f.vertices) for f in me.polygons]
+    tree = BVHTree.FromPolygons(sdf.points_of(lo).tolist(), faces)
+    c, n = np.array([f.center[:] for f in me.polygons]), np.array([f.normal[:] for f in me.polygons])
+    out = (man.mannequin_distance(c + n * 0.003) - man.mannequin_distance(c - n * 0.003)) / 0.006      # (1: straight out of the skin, -1: at it)
+    inner = np.array([o < -0.33 and tree.ray_cast((a - b * 0.0003).tolist(), (-b).tolist(), 0.02)[0] is not None for o, a, b in zip(out, c, n)])
+    deep = np.ones(len(me.vertices), bool)
+    for f, o in zip(faces, out):
+        if o > 0.33:
+            deep[f] = False
+    return inner, deep
+
+
+def sink_lining(p):
+    """The inner side drawn SUNK deeper, the edge kept: a hair under the outer faces, wide and flat, it came out through
+    them wherever his body curves otherwise than the mannequin's. What it sinks into is under the cloth anyway."""
+    deep = p.lining[1]
+    v = sdf.points_of(p.lo)
+    _, g = man.distance(v[deep])
+    v[deep] -= g * SUNK
+    sdf.set_points(p.lo, v)
+    print(f"SUNK {deep.sum()} points of the inner side of the {p.name}")
+
+
+APART, APART_MOST, APART_STEP = 0.0015, 0.016, 0.012      # a garment's inner side under its outer, how far either is moved for it at most, between the places looked at, metres
+
+
+def untangle(p):
+    """The cloth's inner side put back behind its outer where they changed places: a blouse hanging over its ribbing, a
+    collar's leaf folded on its stand lie in layers millimetres apart, and pressed on his hips and neck the fold's
+    underside lay on top. Looked at in places all over the inner faces: with no cloth before one and an outer face close
+    behind it, the two are drawn past each other, each half the way."""
+    v = sdf.points_of(p.lo)
+    tri = triangles(p)
+    inner = np.array([p.lining[0][f.index] for f in p.lo.data.polygons for _ in range(1, len(f.vertices) - 1)])
+    face, share = spots(v, tri, inner, APART_STEP)
+    if not len(face):
+        return
+    _, g = man.distance((v[tri[face]] * share[:, :, None]).sum(1))
+    start, left = v.copy(), []
+    for _ in range(12):
+        tree = BVHTree.FromPolygons(v.tolist(), tri.tolist())
+        at = (v[tri[face]] * share[:, :, None]).sum(1)
+        push, weight, short = np.zeros_like(v), np.zeros(len(v)), 0.0
+        for k, w, a, d in zip(face, share, at, g):
+            way = Vector(d.tolist())
+            hit, n, over, far = tree.ray_cast((a + d * 1e-4).tolist(), way, 0.03)
+            if hit is not None:
+                need = APART - far if n.dot(way) > 0.2 else 0.0
+            else:
+                hit, n, over, far = tree.ray_cast((a - d * 1e-4).tolist(), -way, 0.012)
+                need = APART + far if hit is not None and n.dot(way) > 0.2 else 0.0
+            if need <= 0 or over == k:
+                continue
+            short += need
+            b = v[tri[over]]
+            u = np.linalg.lstsq(np.vstack([b.T, np.ones(3)]), np.append(np.array(hit), 1.0), rcond=None)[0].clip(0, 1)
+            for ids, sh, sign in ((tri[k], w, -0.5), (tri[over], u, 0.5)):
+                push[ids] += d * (need * sign) * (sh ** 2)[:, None] / max((sh ** 2).sum(), 1e-6)
+                weight[ids] += sh
+        left.append(short * 1000)
+        if short == 0:
+            break
+        v = v + push / np.maximum(weight, 1.0)[:, None]
+        off = v - start
+        far = np.linalg.norm(off, axis=1, keepdims=True)
+        v = start + off * np.minimum(1, APART_MOST / np.maximum(far, 1e-9))
+    sdf.set_points(p.lo, v)
+    print(f"UNTANGLED the {p.name}, mm in all by round:", " ".join(f"{x:.0f}" for x in left), f"| moved {np.linalg.norm(v - start, axis=1).max() * 1000:.1f} mm at most")
+
+
+FLAP = 1.490                    # a hood's flap down the back hangs under this height, metres
+
+
+def open_hood(p):
+    """The underside of a hood's flap cut out: it lies on the back, nobody sees it, and its few wide faces came out
+    through the flap wherever a shape bends his back (a woman's)."""
+    at = sdf.points_of(p.lo)
+    _, g = man.distance(at)
+    out = np.array([np.dot(np.array(f.normal), g[list(f.vertices)].mean(0)) for f in p.lo.data.polygons])
+    faces = [list(f.vertices) for f in p.lo.data.polygons]
+    c = np.array([at[f].mean(0) for f in faces])
+    gone = (out < -0.3) & (c[:, 1] > 0.05) & (c[:, 2] < FLAP) & np.array([at[f][:, 2].max() < FLAP + 0.02 for f in faces])
+    without(p.lo, gone)
+    p.cut = True
+    print(f"CUT {gone.sum()} of {len(gone)} faces of the hood, its underside")
+
+
+def cut_lining(p):
+    """A doubled garment's inner layer kept only round its openings: deeper in nobody sees it, and its flat faces, 5 mm
+    under the outer ones, came out through them wherever his back curves otherwise than the mannequin's."""
+    lo, at = p.lo, sdf.points_of(p.lo)
+    faces = [list(f.vertices) for f in lo.data.polygons]
+    inner, deep_in = p.lining
+    on_inner = np.zeros(len(at), bool)
+    on_inner[[i for f, k in zip(faces, inner) if k for i in f]] = True
+    rim = at[on_inner & ~deep_in]
+    front = (np.abs(at[:, 0]) < IN_VIEW[0]) & (at[:, 1] < 0) & (at[:, 2] > IN_VIEW[1])
+    deep = (np.linalg.norm(at[:, None] - rim[None], axis=2).min(1) > LINING) & ~front
+    gone = np.array([i and deep[f].any() for f, i in zip(faces, inner)])
+    without(lo, gone)
+    p.cut = True
+    print(f"CUT {gone.sum()} of {inner.sum()} faces of the lining of the {p.name}")
+
+
+TOGETHER = 0.010                # how far in from a vest's edge the shirt under it has taken on the vest's weights, metres
+
+
+def weights_of(lo):
+    """(vertices, groups) of an object's weights."""
+    w = np.zeros((len(lo.data.vertices), len(lo.vertex_groups)))
+    for v in lo.data.vertices:
+        for g in v.groups:
+            w[v.index, g.group] = g.weight
+    return w
+
+
+def weights_under(points, lo, w):
+    """The weights `w` of a mesh at its nearest places to some points."""
+    v, me = sdf.points_of(lo), lo.data
+    me.calc_loop_triangles()
+    tri = np.array([t.vertices[:] for t in me.loop_triangles])
+    tree = BVHTree.FromPolygons(v.tolist(), tri.tolist())
+    out = np.zeros((len(points), w.shape[1]))
+    for i, a in enumerate(points):
+        at, _, k, _ = tree.find_nearest(a.tolist())
+        share = np.linalg.lstsq(np.vstack([v[tri[k]].T, np.ones(3)]), np.append(np.array(at), 1.0), rcond=None)[0].clip(0, 1)
+        out[i] = share @ w[tri[k]] / max(share.sum(), 1e-9)
+    return out
+
+
+def move_as_one(pieces):
+    """The shirt under the vest takes the weights of the vest's face over it: a vest's faces are wide, the shirt's under them
+    finer, and bent each its own way the shirt came through at the shoulder of every lowered arm."""
+    by = {p.name: p for p in pieces}
+    if "vest" not in by or "shirt" not in by:
+        return
+    vest, shirt = by["vest"].lo, by["shirt"].lo
+    names = [g.name for g in vest.vertex_groups]
+    if names != [g.name for g in shirt.vertex_groups]:
+        raise SystemExit("the vest's bones are not the shirt's")
+    a, b = sdf.points_of(shirt), sdf.points_of(vest)
+    n = np.array([x.vector[:] for x in shirt.data.vertex_normals])
+    tree = BVHTree.FromPolygons(b.tolist(), [list(f.vertices) for f in vest.data.polygons])
+    bare = np.array([tree.ray_cast((p - d * 0.006).tolist(), d.tolist(), 0.05)[0] is None for p, d in zip(a, n)])
+    deep = _step(np.linalg.norm(a[:, None] - a[bare][None], axis=2).min(1), 0.0, TOGETHER)[:, None]
+    deep = deep * ~bare[:, None]
+    w = weights_of(shirt) * (1 - deep) + weights_under(a, vest, weights_of(vest)) * deep
+    np.put_along_axis(w, np.argsort(w, axis=1)[:, :-4], 0.0, axis=1)          # (four bones a vertex)
+    w /= np.maximum(w.sum(1, keepdims=True), 1e-12)
+    every = list(range(len(w)))
+    for g in shirt.vertex_groups:
+        g.remove(every)
+    build.assign(shirt, {k: w[:, i] for i, k in enumerate(names)})
+    print(f"TOGETHER: {int((deep > 0.5).sum())} of {len(a)} points of the shirt move with the vest")
+
+
+def cut_hidden(pieces):
+    """The shirt of the vest's item cut out where the vest lies over it: nobody sees it there, and its finer faces came
+    through the vest's wider ones in every bend. Kept for HIDDEN round all that shows — the neck, the hem —, and whole at
+    the shoulders, where a raised arm draws the vest off it."""
+    by = {p.name: p for p in pieces}
+    if "vest" not in by or "shirt" not in by:
+        return
+    lo = by["shirt"].lo
+    v = sdf.points_of(by["vest"].lo)
+    vest = BVHTree.FromPolygons(v.tolist(), [list(f.vertices) for f in by["vest"].lo.data.polygons])
+    at, n = sdf.points_of(lo), np.array([x.vector[:] for x in lo.data.vertex_normals])
+    faces = [list(f.vertices) for f in lo.data.polygons]
+    under = np.array([vest.ray_cast((a - b * 0.006).tolist(), b.tolist(), 0.05)[0] is not None for a, b in zip(at, n)])
+    deep = np.linalg.norm(at[:, None] - at[~under][None], axis=2).min(1) > HIDDEN
+    deep &= (np.abs(at[:, 0]) < 0.15) & (at[:, 2] > 1.08) & (at[:, 2] < 1.36)
+    gone = np.array([deep[f].all() for f in faces])
+    without(lo, gone)
+    by["shirt"].cut = True
+    print(f"CUT {gone.sum()} of {len(gone)} faces of the shirt under the vest")
+    cut_lining(by["vest"])
+
+
+LEAST = 0.0001                  # a shape that moves nothing on a piece further than this is not made, metres
+
+
+def add_shapes(pieces):
+    """The character editor's sliders as shape keys on every game mesh: the warps of humanlib/shape.py read at its vertices.
+    Joining the parts keeps them by name."""
+    t = time.time()
+    for p in pieces:
+        if p.name.startswith("shoe."):
+            continue                                                        # (a shoe keeps its last whatever the build)
         base = sdf.points_of(p.lo)
+        if hasattr(p, "centre"):                                            # an eyeball: moved whole, with its socket
+            offs = {n: np.tile(o, (len(base), 1)) for n, o in shape.offsets(p.centre[None]).items()}
+        else:
+            offs = shape.offsets(base)
         p.lo.shape_key_add(name="Basis", from_mix=False)
-        edges = np.empty(len(p.lo.data.edges) * 2, int)
-        p.lo.data.edges.foreach_get("vertices", edges)
-        edges = edges.reshape(-1, 2)
-        for shape, off in offs[p.name].items():
-            if morph.evened(p):
-                off = morph.smooth(off, edges)                     # (a projection's jump in a hollow — a nostril — evened out by its neighbours)
-            k = p.lo.shape_key_add(name=shape, from_mix=False)
-            k.data.foreach_set("co", (base + off).ravel())
-    print(f"SHAPES {len(next(iter(offs.values())))} on {len(pieces)} pieces, {time.time() - t:.1f} s")
+        for name, off in offs.items():
+            if np.linalg.norm(off, axis=1).max() < LEAST:
+                continue
+            p.lo.shape_key_add(name=name, from_mix=False).data.foreach_set("co", (base + off).astype(np.float32).ravel())
+    print(f"SHAPES on {len(pieces)} pieces, {time.time() - t:.1f} s")
 
 
 def part_weights(p, pts, seg):
     """A piece's skin weights at its points (rest pose), four bones a vertex at most: the rule by what the piece is."""
+    own_pts = None
+    if getattr(p, "placed", False):                     # (his own skin: the rules' points are the mannequin's under it)
+        own_pts, pts = pts, man.uncarry(pts)
     at = np.asarray(pts, float)
     if worn_on_body(p) and "body" in skinning.RULES:    # (a garment weighs as the body under it)
         pts = skinning.onto_body(pts, FIGURE)
     if p.name.startswith("hand."):                      # (every finger its own bones; the forearm as a rolled cuff round it)
-        w = cuff_weights(pts, hand_weights(pts, p.name[-1]), seg, p.name[-1])
+        own = skin.own_weights(p, p.name[-1]) if getattr(p, "placed", False) else hand_weights(pts, p.name[-1])
+        w = cuff_weights(pts, own, seg, p.name[-1])
     elif p.name == "head":                              # (the face with the head alone)
-        w = head_weights(pts)
+        w = head_weights(pts, own_pts)
     elif p.name == "trousers":                          # (each leg under the crotch its own)
         w = skinning.legs_weights(at, seg) if "legs" in skinning.RULES else skinning.trousers_weights(pts, seg, p.bones)
     elif p.name == "belt" and "legs" in skinning.RULES:                # (as the trousers under it)
@@ -1584,7 +2230,8 @@ def part_weights(p, pts, seg):
 
 def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048)), shapes=False):
     """Cuts every piece to its budget, unwraps and packs the atlases, bakes, skins and joins the parts. Returns the rig
-    and the game's part objects."""
+    and the game's part objects. `shapes`: for the game's human — everything put on the figure (`seat`), on his skeleton,
+    with the character editor's sliders."""
     t = time.time()
     for p in pieces:
         if p.lo is None:
@@ -1603,6 +2250,7 @@ def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048)), shapes=Fa
         build.bake(group, size if not DRAFT else size // 2, TEXTURES, f"human_{stem}_{atlas}", ao_samples=64 if not DRAFT else 16,
                    extra=PAINTS if atlas == "skin" else ())   # (24 samples baked a grain of sand into every skin)
         print(f"BAKED {atlas}: {len(group)} pieces, {time.time() - t:.1f} s")
+    anim.use_figure(shapes)                             # (the game's human stands on the figure's joints: humanlib/figure.py)
     rig = anim.skeleton()
     bones = anim.bone_segments()
     seg = {n: (np.array(a), np.array(b)) for n, (a, b) in bones.items()}
@@ -1615,10 +2263,15 @@ def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048)), shapes=Fa
         build.assign(p.lo, w)
         parts.setdefault(p.part if p.slot is None else f"{p.part}.{p.slot}", []).append(p.lo)     # (an item's: "<part>.<slot>", the wardrobe's handle)
     if shapes:
-        add_shapes(pieces, CURRENT)
+        seat(pieces)
+        move_as_one(pieces)
+        cut_hidden(pieces)
+        add_shapes(pieces)
+    cut = {p.lo.name for p in pieces if getattr(p, "cut", False)}
     out = []
     errors = 0
     for part, objs in parts.items():
+        names = {o.name for o in objs}
         bpy.ops.object.select_all(action="DESELECT")
         for o in objs:
             o.select_set(True)
@@ -1626,9 +2279,10 @@ def assemble(pieces, stem, atlases=(("skin", 2048), ("outfit", 2048)), shapes=Fa
         if len(objs) > 1:
             bpy.ops.object.join()
         obj = bpy.context.view_layer.objects.active
+        is_cut = not cut.isdisjoint(names)
         obj.name = obj.data.name = part
         obj.data.uv_layers.active.name = "UVMap"
-        errors += build.audit(obj, open_ok=part.startswith(("Hair", "Brows")))     # (cards are open strips)
+        errors += build.audit(obj, open_ok=part.startswith(("Hair", "Brows")) or (shapes and part == "AccentHead") or is_cut)     # (cards are open strips; the figure's skin ends inside the clothes, the shirt under a vest)
         obj.parent = rig
         mod = obj.modifiers.new("Rig", "ARMATURE")
         mod.object = rig
@@ -1752,9 +2406,16 @@ def export_item(rig, parts, who, item):
     for o in parts:
         o.select_set(True)
     path = os.path.join(OUT, f"human_{who}__{item}.fbx")
-    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y",
-                             bake_space_transform=False, object_types={"ARMATURE", "MESH"}, use_mesh_modifiers=True, mesh_smooth_type="FACE",
-                             use_tspace=False, add_leaf_bones=False, use_armature_deform_only=True, bake_anim=False)
+    for attempt in range(5):                             # (Windows holds a file just read by something else: a moment later it lets go)
+        try:
+            bpy.ops.export_scene.fbx(filepath=path, use_selection=True, apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y",
+                                     bake_space_transform=False, object_types={"ARMATURE", "MESH"}, use_mesh_modifiers=True, mesh_smooth_type="FACE",
+                                     use_tspace=False, add_leaf_bones=False, use_armature_deform_only=True, bake_anim=False)
+            break
+        except RuntimeError:
+            if attempt == 4:
+                raise
+            time.sleep(1)
     sidecar(path, who=who, item=item, slot=ITEMS[item.split("@")[0]][0])
 
 

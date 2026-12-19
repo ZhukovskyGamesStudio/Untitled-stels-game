@@ -188,6 +188,7 @@ namespace Stealth.Player
                 var wrist = HandContact.Wrist(at - palm * rim.Half(at, palm), turn, m_Rig.Fingers.BarOnPalm(left) * size);
                 var elbow = fore.position - m_Rig.transform.up * (0.2f * size) + m_Rig.transform.right * ((left ? -1f : 1f) * 0.12f * size);
                 var take = hand.rotation;
+                m_Rig.StretchTo(left, wrist, m_Wheel);
                 LimbIK.Reach(upper, fore, hand, wrist, elbow, m_Wheel);
                 hand.rotation = Quaternion.Slerp(take, turn, m_Wheel);
                 m_Rig.Fingers.Wrap(left, rim, at, m_Wheel);

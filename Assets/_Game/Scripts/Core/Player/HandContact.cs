@@ -80,7 +80,7 @@ namespace Stealth.Player
         }
 
         /// <summary>A finger's skin over its bones' line, metres of a person of scale 1 (no joint of it goes nearer a surface).</summary>
-        public const float FingerSkin = 0.008f;
+        public const float FingerSkin = 0.0095f;
         /// <summary>The most a finger's knuckle turns to keep it off a surface, degrees.</summary>
         public const float MostLift = 60f;
 

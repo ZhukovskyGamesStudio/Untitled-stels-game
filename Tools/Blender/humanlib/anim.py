@@ -48,14 +48,22 @@ HEEL_BACK = 0.06                        # the heel's end of the sole lies this f
 # three bones a finger (1 from the knuckle … 3 the tip); a take bends "fingers" / "thumb" as a whole (Poser.bend)
 FINGERS = ("thumb", "index", "middle", "ring", "little")
 CURL = (0.85, 1.0, 0.6)                 # how a finger's curl is shared between its three joints
-BONES = _bones()
+MANNEQUIN = _bones()                    # the tailor's mannequin's (body.J): what the clothes are weighed by
+BONES = MANNEQUIN                       # the skeleton's: the figure's own joints once `use_figure` is called
 
 
 def use_hand(chains):
     """The skeleton's finger bones on another hand's joints ({finger: [knuckle, joint, joint, tip]} of the left hand):
     a figure with its own hands calls it before `skeleton`."""
+    global BONES, MANNEQUIN
+    BONES = MANNEQUIN = _bones(chains)
+
+
+def use_figure(on=True):
+    """The skeleton on the figure's joints (humanlib/figure.py) — the same bones, names and parents — or back on the mannequin's."""
     global BONES
-    BONES = _bones(chains)
+    from . import figure
+    BONES = figure.bones() if on else MANNEQUIN
 
 
 def skeleton():
@@ -80,10 +88,15 @@ def skeleton():
 
 
 def bone_segments():
-    return {name: (Vector(h), Vector(t)) for name, h, t, _ in BONES}
+    """Every bone's head and tail on the mannequin: what the clothes and the skin are weighed by (the skeleton itself may stand
+    on the figure's joints: use_figure)."""
+    return {name: (Vector(h), Vector(t)) for name, h, t, _ in MANNEQUIN}
 
 
 # --------------------------------------------------------------------------- posing
+
+SQUARE = 0.5                    # how far a finger's hinge in the takes is turned square to the finger (0: the anatomy's, 1: the humanoid's)
+
 
 class Poser:
     """Poses the rig in the figure's axes: x to its left, -y its front, z up (degrees)."""
@@ -130,16 +143,20 @@ class Poser:
             return
         if base == "fingers":
             # the whole hand's fingers: every joint takes its share of the curl; the little finger closes a little more
-            # than the index, as a hand does
+            # than the index, as a hand does (no more than this: the game's humanoid does not follow it further)
             for k, finger in enumerate(FINGERS[1:]):
                 for i, share in enumerate(CURL):
-                    self.bend(f"{finger}.{i + 1}.{sd}", fwd=fwd * share * (1.0 + 0.06 * k), out=out if i == 0 else 0.0, twist=twist if i == 0 else 0.0)
+                    self.bend(f"{finger}.{i + 1}.{sd}", fwd=fwd * share * (1.0 + 0.045 * k), out=out if i == 0 else 0.0, twist=twist if i == 0 else 0.0)
             return
         d = self._dir(bone)
         if base in FINGERS:
             # a finger's joint: a hinge about the finger's own axis (the three of a finger are parallel; the fingers'
             # are not: bent, they converge on the base of the thumb — humanlib/arm.py), spread about the palm's normal
             k = side_of(A.way_world(A.thumb_hinge() if base == "thumb" else A.finger_hinge(base)))
+            if base != "thumb":
+                # (part of the way to square with the finger: the game's humanoid bends it about that axis and nothing else)
+                first = self._dir(f"{base}.1.{sd}")
+                k = (k - first * (k.dot(first) * SQUARE)).normalized()
             q = Quaternion()
             if out:
                 q = q @ Quaternion(side_of(A.way_world((0, 0, 1))), math.radians(out) * s)
@@ -767,9 +784,9 @@ def animate(rig):
             sg = 1.0 if s == "L" else -1.0
             _, hip = P.world(f"thigh.{s}")
             _, knee = P.world(f"shin.{s}")
-            # the wrist over the thigh's top, part way to the knee: the palm lies on the thigh, the fingers on its far side
+            # the wrist over the thigh's top, part way to the knee (12 cm over its bone: the figure's thighs are strong): the palm lies on the thigh, the fingers on its far side
             on = hip + (knee - hip) * along
-            P.arm_to(s, (on.x - inward * sg, on.y, on.z + 0.095 + 0.002 * b), elbow=(0.55, 0.55, -0.6))
+            P.arm_to(s, (on.x - inward * sg, on.y, on.z + 0.125 + 0.002 * b), elbow=(0.55, 0.55, -0.6))
             way = (knee - hip).normalized()
             P.hand_face(s, (way.x * sg - 0.25, way.y, way.z - 0.45), (0.15, 0.0, -1.0))
             P.bend(f"fingers.{s}", fwd=22)

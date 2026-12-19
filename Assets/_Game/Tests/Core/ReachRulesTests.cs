@@ -135,5 +135,21 @@ namespace Stealth.Tests
             Assert.AreEqual(0f, shift.y, 1e-5f);
             Assert.AreEqual(Vector3.zero, ReachRules.HipsShift(Vector3.right, Vector3.up, 0f, 1f));
         }
+
+        [Test]
+        public void TheShoulderGoesForwardOnlyForWhatTheArmDoesNotReach()
+        {
+            Vector3 collar = new(0.02f, 1.45f, 0f), shoulder = new(0.18f, 1.45f, 0f);
+            const float arm = 0.5f;
+            var near = shoulder + new Vector3(0f, -0.1f, 0.4f);
+            Assert.AreEqual(0f, ReachRules.Stretch(collar, shoulder, near, arm), "the arm gets there by itself");
+            var far = shoulder + new Vector3(0f, 0f, 0.52f);
+            float turn = ReachRules.Stretch(collar, shoulder, far, arm);
+            Assert.That(turn, Is.InRange(1f, ReachRules.StretchMost));
+            var put = ReachRules.Stretched(collar, shoulder, far, turn);
+            Assert.That((far - put).magnitude, Is.EqualTo(arm * ReachRules.StretchArm).Within(0.001f), "as far as it takes, no further");
+            Assert.That((put - collar).magnitude, Is.EqualTo((shoulder - collar).magnitude).Within(1e-4f), "the collar bone keeps its length");
+            Assert.That(ReachRules.Stretch(collar, shoulder, shoulder + Vector3.forward * 2f, arm), Is.EqualTo(ReachRules.StretchMost).Within(0.05f), "and never past its most");
+        }
     }
 }

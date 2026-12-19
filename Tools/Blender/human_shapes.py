@@ -1,4 +1,4 @@
-"""A look at the character editor's shapes of a rigged human (humanlib/morph.py): the FBX imported back — so this also
+"""A look at the character editor's shapes of a rigged human (humanlib/shape.py): the FBX imported back — so this also
 checks that the shapes survive the export — and drawn at every slider's end, every part in its own colour.
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/human_shapes.py -- <out.png> <human_x.fbx> [face]

@@ -117,6 +117,107 @@ namespace Stealth.Tests
             }
         }
 
+        /// <summary>The ends with nothing to do: these sliders only add (softness, a heavy lid, a hump).</summary>
+        static readonly string[] OneWay = { "soft-", "lid-", "nose_hump-" };
+
+        /// <summary>How near an item's spot must be to the skin or the own outfit to be held to what they do, metres.</summary>
+        const float Near = 0.008f;
+
+        /// <summary>
+        /// Every slider of the body and the face moves the model, both ways, and whatever can be worn goes with what lies
+        /// beside it: an item left behind by a slider would be drawn inside the body, or hang off it.
+        /// </summary>
+        [Test]
+        public void EverySliderMovesTheModelAndAllItsClothesTogether()
+        {
+            var human = Styles.PlayerHumans[0];
+            var own = human.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            var skin = own.First(r => r.name == "AccentHead");
+            var body = new ShapedMesh(skin.sharedMesh, Matrix4x4.identity);
+            var shapes = Enumerable.Range(0, HumanLookRules.FirstPaint).Where(i => i != HumanLookRules.Height)
+                .SelectMany(i => i == HumanLookRules.Sex ? new[] { "sex" } : new[] { HumanLookRules.Params[i] + "+", HumanLookRules.Params[i] + "-" }).ToArray();
+            var wrong = new System.Collections.Generic.List<string>();
+            var cells = body.Cells(Near);
+            // (the trunk has no skin of its own under the clothes: its sliders are the outfit's)
+            var outfit = own.Where(r => WardrobeRules.SlotOfPart(r.name) is "top" or "bottom").Select(r => new ShapedMesh(r.sharedMesh, Matrix4x4.identity)).ToArray();
+            foreach (var shape in shapes.Except(OneWay))
+            {
+                float most = outfit.Append(body).Max(m => m.Of(shape)?.Max(v => v.magnitude) ?? 0f);
+                if (most < 0.001f) wrong.Add($"{shape} moves the model {most * 1000f:0.00} mm");
+            }
+            foreach (var piece in Styles.Wardrobe.Where(p => p != null && p.Who == "base" && p.Slot != "feet"))
+            foreach (var part in piece.Parts)
+            {
+                int head = System.Array.IndexOf(part.Bones, "head");
+                int bone = head >= 0 ? head : 0;
+                var bind = skin.sharedMesh.bindposes[System.Array.FindIndex(skin.bones, b => b.name == part.Bones[bone])].inverse;
+                var item = new ShapedMesh(part.Renderer.sharedMesh, bind * part.Renderer.sharedMesh.bindposes[bone]);
+                var pairs = item.NearestIn(body, cells, Near);
+                if (pairs.Count == 0) continue;
+                foreach (var shape in shapes)
+                {
+                    Vector3[] mine = item.Of(shape), its = body.Of(shape);
+                    float worst = pairs.Max(p => ((mine != null ? item.Turn(mine[p.Item1]) : Vector3.zero) - (its != null ? its[p.Item2] : Vector3.zero)).magnitude);
+                    if (worst > 0.004f) wrong.Add($"{piece.Item}/{part.Renderer.name} {shape}: {worst * 1000f:0.0} mm apart from the skin");
+                }
+            }
+            Assert.IsEmpty(wrong, string.Join("\n", wrong));
+        }
+
+        /// <summary>A mesh's points and its shapes' moves, in the skin's own space.</summary>
+        class ShapedMesh
+        {
+            readonly Mesh m_Mesh;
+            readonly Matrix4x4 m_To;
+            readonly Vector3[] m_At;
+            readonly System.Collections.Generic.Dictionary<string, Vector3[]> m_Shapes = new();
+
+            public ShapedMesh(Mesh mesh, Matrix4x4 to)
+            {
+                m_Mesh = mesh;
+                m_To = to;
+                m_At = mesh.vertices.Select(v => to.MultiplyPoint3x4(v)).ToArray();
+            }
+
+            public Vector3 Turn(Vector3 v) => m_To.MultiplyVector(v);
+
+            public Vector3[] Of(string shape)
+            {
+                if (m_Shapes.TryGetValue(shape, out var moves)) return moves;
+                int i = m_Mesh.GetBlendShapeIndex(shape);
+                if (i >= 0) m_Mesh.GetBlendShapeFrameVertices(i, 0, moves = new Vector3[m_Mesh.vertexCount], null, null);
+                return m_Shapes[shape] = moves;
+            }
+
+            static Vector3Int Cell(Vector3 p, float size) => Vector3Int.FloorToInt(p / size);
+
+            public System.Collections.Generic.Dictionary<Vector3Int, int[]> Cells(float size) =>
+                Enumerable.Range(0, m_At.Length).GroupBy(i => Cell(m_At[i], size)).ToDictionary(g => g.Key, g => g.ToArray());
+
+            /// <summary>Every few points of this mesh with the nearest point of another, those nearer than <paramref name="near"/>.</summary>
+            public System.Collections.Generic.List<(int, int)> NearestIn(ShapedMesh other, System.Collections.Generic.Dictionary<Vector3Int, int[]> cells, float near)
+            {
+                var pairs = new System.Collections.Generic.List<(int, int)>();
+                for (int i = 0; i < m_At.Length; i += 7)
+                {
+                    var c = Cell(m_At[i], near);
+                    int best = -1;
+                    float least = near;
+                    for (int x = -1; x <= 1; x++)
+                    for (int y = -1; y <= 1; y++)
+                    for (int z = -1; z <= 1; z++)
+                        if (cells.TryGetValue(c + new Vector3Int(x, y, z), out var there))
+                            foreach (int j in there)
+                            {
+                                float d = (other.m_At[j] - m_At[i]).magnitude;
+                                if (d < least) { least = d; best = j; }
+                            }
+                    if (best >= 0) pairs.Add((i, best));
+                }
+                return pairs;
+            }
+        }
+
         [Test]
         public void TheChoicesCycleRoundWithNoPresetsAmongThem()
         {

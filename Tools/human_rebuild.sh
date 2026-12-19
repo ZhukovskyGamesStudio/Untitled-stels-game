@@ -8,7 +8,7 @@
 P="$(cd "$(dirname "$0")/.." && pwd)"
 . "$(dirname "${BASH_SOURCE[0]}")/paths.sh"  # UNITY, BLENDER
 JOBS="${JOBS:-6}"
-OUT="$P/Assets/_Game/Art/Models/Humans"
+OUT="${OUT:-$P/Assets/_Game/Art/Models/Humans}"      # (OUT=<folder>/Models/Humans: a trial build beside the game's; its maps go to <folder>/Textures/Humans)
 mkdir -p "$P/Logs/human_build"
 if [ $# -eq 0 ]; then
     set -- base $(python - "$P" <<'PY'
@@ -25,7 +25,8 @@ PY
 fi
 once() {
     if [ "$1" = base ]; then
-        "$BLENDER" -b --factory-startup --python-exit-code 1 --python "$P/Tools/Blender/human.py" -- "$OUT" base > "$2" 2>&1
+        "$BLENDER" -b --factory-startup --python-exit-code 1 --python "$P/Tools/Blender/human.py" -- "$OUT" base > "$2" 2>&1 &&
+            python "$P/Tools/Blender/human_skin_maps.py" "$(dirname "$(dirname "$OUT")")/Textures/$(basename "$OUT")" >> "$2" 2>&1     # (his skin: painted, not baked)
     else
         "$BLENDER" -b --factory-startup --python-exit-code 1 --python "$P/Tools/Blender/human.py" -- "$OUT" base "item=$1" > "$2" 2>&1
     fi
@@ -33,7 +34,7 @@ once() {
 run() {
     local what="$1" log="$P/Logs/human_build/${1}.log"
     # (with several at once a baked map's write now and then fails — "Could not write image": once more, alone of it)
-    once "$what" "$log" || { grep -q "Could not write image" "$log" && once "$what" "$log"; }
+    once "$what" "$log" || { grep -q "Could not write image\|Errno 22" "$log" && once "$what" "$log"; }
     echo "$what: $([ $? -eq 0 ] && echo ok || echo FAILED) $(grep -E '^(DONE|ITEM)' "$log" | tail -1)"
 }
 for what in "$@"; do
