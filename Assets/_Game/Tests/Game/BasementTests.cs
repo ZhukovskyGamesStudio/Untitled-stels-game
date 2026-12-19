@@ -88,11 +88,13 @@ namespace Stealth.Tests
             var path = Basement.ClimbPath(f, l.HatchPosition, l.ShaftExit);
             Assert.IsTrue(Basement.Contains(f, path[0] + Vector3.up * 0.5f), "starts in the basement");
             var foot = f.ToLocal(path[0]);
-            Assert.AreEqual(Basement.WalkwayZ, foot.z, 1e-3f, "on the walkway in front of the alcove, off the car's way");
+            Assert.AreEqual(Basement.Across(Basement.WalkwayZ), foot.z, 1e-3f, "on the walkway in front of the alcove, off the car's way");
+            Assert.AreEqual(-1, Basement.AlcoveSide, "the alcove in the right wall, where the van's sliding door faces");
             var column = f.ToLocal(path[1]);
+            float across = column.z * Basement.AlcoveSide; // (towards the alcove)
             Assert.Less(Mathf.Abs(column.x - Basement.AlcoveX), Basement.ShaftHalf - 0.35f, "the climber fits the shaft along the tunnel");
-            Assert.Greater(column.z - 0.35f, Basement.ShaftZ - Basement.ShaftHalf, "and across it (the front wall)");
-            Assert.Less(column.z + 0.35f, Basement.LadderZ, "clear of the rungs");
+            Assert.Greater(across - 0.35f, Basement.ShaftZ - Basement.ShaftHalf, "and across it (the front wall)");
+            Assert.Less(across + 0.35f, Basement.LadderZ, "clear of the rungs");
             Assert.AreEqual(path[1].x, path[2].x, 1e-4f, "straight up");
             Assert.AreEqual(path[1].z, path[2].z, 1e-4f);
             var end = path[path.Length - 1];
@@ -368,7 +370,7 @@ namespace Stealth.Tests
                 Assert.AreEqual(1, alcove.Count, "one alcove: the one the team climbed up from");
                 Assert.AreEqual(p.GateX, alcove[0].X + SewerPlan.SegmentLength, 1e-4f, "the last segment before the gate, as in the basement");
                 Assert.AreEqual(Basement.CarStop.x - Basement.GateX, p.CarX - p.GateX, 1e-4f, "the car stopped where it stopped down there");
-                Assert.IsFalse(alcove[0].Junk.Any(j => j.side > 0), "nothing in front of the alcove");
+                Assert.IsFalse(alcove[0].Junk.Any(j => j.side == Basement.AlcoveSide), "nothing in front of the alcove");
             }
         }
     }

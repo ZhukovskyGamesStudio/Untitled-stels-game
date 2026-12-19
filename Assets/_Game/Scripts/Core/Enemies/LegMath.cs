@@ -26,6 +26,18 @@ namespace Stealth.Enemies
             return hip + Quaternion.AngleAxis(angle, axis.normalized) * dir * upper;
         }
 
+        /// <summary>
+        /// How long one step takes at this speed: the set <paramref name="stepTime"/>, shorter when the body runs faster than
+        /// its legs could follow — two groups take turns, so a cycle is two steps, and in it the body may travel no more
+        /// than <see cref="CycleReach"/> of a leg's length (the play of 2026-12-18: the thumper's short legs lagged behind
+        /// it at a chase, stretched and jumped).
+        /// </summary>
+        public static float StepTimeAt(float stepTime, float legLength, float speed) =>
+            speed <= 0.01f ? stepTime : Mathf.Clamp(CycleReach * legLength / (2f * speed), MinStepTime, stepTime);
+
+        /// <summary>Of a leg's length, how far the body may go in one cycle of both groups' steps; the quickest step, seconds.</summary>
+        public const float CycleReach = 0.7f, MinStepTime = 0.06f;
+
         /// <summary>A planted foot should step once its spot is this far behind where it belongs.</summary>
         public static bool ShouldStep(Vector3 planted, Vector3 target, float stride) => (planted - target).sqrMagnitude > stride * stride;
 

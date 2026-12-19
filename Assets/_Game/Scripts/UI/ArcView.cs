@@ -1,21 +1,19 @@
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace Stealth.UI
 {
-    /// <summary>A soft arc around the crosshair pointing to a direction (0 = up, clockwise).</summary>
+    /// <summary>A thin arc round the crosshair pointing to a direction (0 = up, clockwise): <see cref="ArcShape"/> on a turning holder.</summary>
     public class ArcView : MonoBehaviour
     {
         [SerializeField] internal RectTransform Rotator;
-        [SerializeField] internal RectTransform Arc;
-        [SerializeField] internal Image Image;
+        [SerializeField] internal ArcShape Shape;
 
-        public void Set(float angle, float radius, Color color)
+        /// <summary>Towards <paramref name="angle"/>, <paramref name="radius"/> from the centre, <paramref name="span"/> degrees long.</summary>
+        public void Set(float angle, float radius, float span, float thickness, Color color)
         {
             Rotator.localEulerAngles = new Vector3(0f, 0f, -angle);
-            Arc.anchoredPosition = new Vector2(0f, radius + 2f);
-            Arc.sizeDelta = new Vector2(radius * 1.4f, 36f);
-            if (Image.color != color) Image.color = color;
+            Shape.Shape(radius, span, thickness);
+            if (Shape.color != color) Shape.color = color;
         }
     }
 }

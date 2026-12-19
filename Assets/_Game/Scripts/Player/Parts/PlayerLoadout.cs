@@ -188,6 +188,9 @@ namespace Stealth.Player
             m_Player.Camera.fieldOfView = PickingRules.Fov; // (the motor sets the player's own again once the screen is over)
         }
 
+        /// <summary>Owner: how badly a hard landing still slows the walk, 0..1 (the HUD's limping veil).</summary>
+        public float Limp => Mathf.Clamp01((1f - GearRules.SlowNow(m_LandSlow, Time.time - m_LandedAt, Gear.FallSlowSeconds)) * 2f);
+
         /// <summary>Owner, every frame: the coffee and a hard landing scale the walk; running on coffee widens the view.</summary>
         internal void UpdateGearMotion()
         {

@@ -35,15 +35,22 @@ namespace Stealth.Game
             m_Game = owner;
         }
 
-        /// <summary>The shelf of this number, or null (no such shelf).</summary>
-        public TeamStash Shelf(int shelf) => shelf >= 0 && shelf < m_Game.Shelves.Length ? m_Game.Shelves[shelf] : null;
+        /// <summary>The crate of this number, or null (no such crate).</summary>
+        public TeamStash Crate(int crate) => crate >= 0 && crate < m_Game.Crates.Length ? m_Game.Crates[crate] : null;
 
-        /// <summary>Whether a player at <paramref name="position"/> can reach the car's shelf <paramref name="shelf"/> (and it is fitted).</summary>
-        public bool AtShelf(Vector3 position, int shelf)
+        /// <summary>The crate of this number stands in the car's stack (the trunk's level).</summary>
+        public bool CrateFitted(int crate) => CarCrates.Fitted(crate, m_Game.Upgrades.Level(CarUpgrade.Trunk));
+
+        /// <summary>
+        /// Whether a player at <paramref name="position"/> can reach the car's crate <paramref name="crate"/> (and it stands in
+        /// the stack): at the stack or at the workbench, whose panel shows the crates too.
+        /// </summary>
+        public bool AtCrate(Vector3 position, int crate)
         {
-            if (!CarShelves.Fitted(shelf, m_Game.Upgrades.Level(CarUpgrade.Trunk), TheCar != null ? TheCar.OwnShelves : 0)) return false;
-            var at = TheCar != null ? TheCar.Shelf(shelf) : null;
-            return at != null && ServerReach.WithinFlat(position, at.Point, Vehicles.CarShelf.Reach + 0.6f) && Mathf.Abs(position.y - at.Point.y) < 2.4f;
+            var car = TheCar;
+            if (!CrateFitted(crate) || car == null) return false;
+            bool Near(Interactable at) => at != null && ServerReach.WithinFlat(position, at.Point, at.Reach + 0.6f) && Mathf.Abs(position.y - at.Point.y) < 2.4f;
+            return Near(car.Crates) || Near(car.Bench);
         }
 
         internal static CarUpgradeSettings UpgradeSettings => Tuning.Run.Upgrades;
@@ -100,7 +107,7 @@ namespace Stealth.Game
         internal void ClearUpgradesServer()
         {
             m_Game.Upgrades.Clear();
-            foreach (var shelf in m_Game.Shelves) shelf.Clear(); // (the shelves went with the trunk)
+            foreach (var crate in m_Game.Crates) crate.Clear(); // (the crates went with the trunk)
             FitStash();
             m_Game.CarExtras.FillTeleport();
             m_Game.CarExtras.ClearRadioServer();

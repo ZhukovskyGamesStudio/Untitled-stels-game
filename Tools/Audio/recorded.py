@@ -701,10 +701,17 @@ def ladder_hand(i):
 
 
 def tone(freq, dur, attack=0.004):
-    """A plain electronic beep (a terminal's speaker): a sine with a soft third harmonic, a quick decay."""
-    t = np.arange(int(dur * SR)) / SR
-    x = np.sin(2 * np.pi * freq * t) + 0.18 * np.sin(2 * np.pi * freq * 3 * t)
-    return x * np.minimum(1.0, t / attack) * np.exp(-t * 6.0 / dur)
+    """A terminal's beep as a real one sounds: a piezo disc in a small plastic case, driven by a not quite clean square
+    wave — the disc rings at its own resonance over the note and on for a moment after it, the case passes no bass, the
+    level holds flat while it is driven. (The play of 2026-12-17: the soft decaying sines sounded like a game's reward
+    chime, not like the machine; `python Tools/Audio/import_cc0_sounds.py --only Items/` makes them anew.)"""
+    n = int(dur * SR)
+    t = np.arange(n + int(0.025 * SR)) / SR
+    gate = np.clip(t / attack, 0, 1) * np.clip((dur - t) / 0.004, 0, 1)
+    drive = np.tanh(3.0 * np.sin(2 * np.pi * freq * t)) * gate
+    b, a = signal.iirpeak(3400.0, 3.0, SR)
+    disc = signal.lfilter(b, a, drive)
+    return lp(hp(0.45 * drive + disc, 500), 7000)
 
 
 def terminal_granted():

@@ -14,7 +14,7 @@ robot.vacuum.senses,лазерный веер до пола · тревога,la
 robot.turret.name,Турель,Turret
 robot.turret.senses,глаза · стреляет,eyes · shoots
 robot.thumper.name,Сейсмик,Thumper
-robot.thumper.senses,волны сквозь стены,waves through walls
+robot.thumper.senses,слепой · глушит звук вокруг · слышит заглушённое,blind · smothers sound round it · hears what it smothers
 robot.worker.name,Рабочий,Worker
 robot.worker.senses,не дерётся · тревога · возит лут,harmless · alarm · carries loot
 robot.lidar.name,Лидар,Lidar
@@ -50,7 +50,7 @@ robot.driller.senses,глаза и уши · ломает двери,eyes and ea
 robot.exterminator.name,Дезинсектор,Exterminator
 robot.exterminator.senses,глаза · веселящий газ вокруг,eyes · laughing gas all round
 robot.banshee.name,Банши,Banshee
-robot.banshee.senses,ренегат · слепа · оглушает визгом,renegade · blind · stuns with a shriek
+robot.banshee.senses,ренегат · слепа · визг лишает слуха,renegade · blind · a shriek that deafens
 robot.maniac.name,Маньяк,Maniac
 robot.maniac.senses,ренегат · охотится за одним из вас,renegade · hunts one of you
 # The ceiling motion sensor's voice (spoken lines: Tools/Audio/generate_voices.py makes a clip per line and language)

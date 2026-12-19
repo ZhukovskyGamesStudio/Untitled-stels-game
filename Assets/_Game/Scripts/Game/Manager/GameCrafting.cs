@@ -272,7 +272,7 @@ namespace Stealth.Game
                 if (p.TryGetComponent<PlayerInventory>(out var inv)) n += inv.Items.Count(e => e.Shape == ItemCatalog.ChessDetector);
             n += m_Game.Cargo.Items.Count(e => e.Shape == ItemCatalog.ChessDetector);
             n += m_Game.Bench.Items.Count(e => e.Shape == ItemCatalog.ChessDetector);
-            foreach (var shelf in m_Game.Shelves) n += shelf.Items.Count(e => e.Shape == ItemCatalog.ChessDetector);
+            foreach (var crate in m_Game.Crates) n += crate.Items.Count(e => e.Shape == ItemCatalog.ChessDetector);
             n += m_Game.Stash.Items.Count(e => e.Shape == ItemCatalog.ChessDetector);
             return n;
         }

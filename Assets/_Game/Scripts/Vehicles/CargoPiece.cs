@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Stealth.Vehicles
 {
-    /// <summary>A thing lying in the car's bed on its cells (prefab Vehicles/CargoPiece, shown by <see cref="Car"/> at <see cref="Cargo.Place"/>): E takes it into the backpack.</summary>
+    /// <summary>A thing lying loose on the car's floor (prefab Vehicles/CargoPiece, shown by <see cref="Car"/> at <see cref="Cargo.Place"/>): E takes it into the backpack.</summary>
     public class CargoPiece : Interactable
     {
         // what it takes from the run (null with no game)
@@ -16,7 +16,7 @@ namespace Stealth.Vehicles
         [SerializeField] internal MeshRenderer Renderer;
 
         public CargoItem Item { get; private set; }
-        /// <summary>A piece in the bed is taken with E; one in the shredder's mouth (index −1) only shows what is being eaten.</summary>
+        /// <summary>A piece on the floor is taken with E; one in the shredder's mouth (index −1) only shows what is being eaten.</summary>
         public override bool Usable(PlayerController player) => Index >= 0;
 
         public override UseKind Kind => UseKind.CarCargo;
@@ -41,15 +41,11 @@ namespace Stealth.Vehicles
                 m_Special = Instantiate(model, transform);
                 m_Special.name = model.name;
                 Level.VisualStyles.Dress(m_Special);
-                // in the bed it lies on its thinnest side along its cells, as on the shelves (RaccoonPack.RestOf); in the
-                // shredder's mouth it stays as it stands (the shredder turns it itself)
-                if (index >= 0)
-                {
-                    var rest = Game.RaccoonPack.RestOf(item.Shape, model, MeshFilter.sharedMesh);
-                    m_Special.transform.SetLocalPositionAndRotation(rest.Offset, rest.Turn);
-                }
             }
             Renderer.forceRenderingOff = m_Special != null;
+            // on the floor it stands as on a room's floor (WorldItem): its lowest point on the floor; in the shredder's mouth
+            // it stays as it is (the shredder turns it itself)
+            if (index >= 0) Settle();
             // a blueprint's face: what it takes and a «?» for what it makes, as on the floor (WorldItem) — without it the
             // sheet lay blank, as if face down (play of P46, 2026-12-05)
             ShowSheet(m_Special, item.Shape, item.Color, visuals);
@@ -63,6 +59,25 @@ namespace Stealth.Vehicles
         }
 
         GameObject m_Special;
+
+        /// <summary>How far over the floor the piece's origin stands so the shown model's lowest point is on it, metres.</summary>
+        public float Lift { get; private set; }
+
+        /// <summary>The shown model (its own or the tinted piece) at rest, as on a room's floor: <see cref="Lift"/> from its lowest point.</summary>
+        void Settle()
+        {
+            if (m_Special == null)
+            {
+                var mesh = MeshFilter.sharedMesh;
+                Lift = mesh != null ? -mesh.bounds.min.y : 0f;
+                return;
+            }
+            m_Special.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            float low = float.MaxValue;
+            foreach (var r in m_Special.GetComponentsInChildren<Renderer>())
+                low = Mathf.Min(low, r.bounds.min.y - transform.position.y);
+            Lift = low < float.MaxValue ? -low : 0f;
+        }
 
         public override string Prompt(PlayerController player, out bool available)
         {

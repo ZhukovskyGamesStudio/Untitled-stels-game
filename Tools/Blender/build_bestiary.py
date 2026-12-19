@@ -218,7 +218,7 @@ def check_lift(have, want, report):
 def _danger_anchors():
     A = {name: [("near", eye, ("Eye",), .06)] for name, eye in designs.DANGER_EYES.items()}
     A["robot_banshee"] = [("near", (sx * .08, -.18, 1.8), ("Eye",), .06) for sx in (-1, 1)] + [("floor", 0.0, .02)]
-    A["robot_gunner"].append(("near", designs.GUNNER_MUZZLE, ("Accent", "Body"), .04))
+    A["robot_gunner"].append(("near", designs.GUNNER_MUZZLE, ("AccentGunBarrel", "BodyGunFore"), .04))   # (the muzzle ring spins with the barrels)
     A["robot_gunner"].append(("clear", (-.62, -1.6, .98), (-.38, -1.02, 1.22)))          # the line of fire
     A["robot_driller"] += [("bounds", ("AccentDrill",), .04)]
     A["robot_mimic"] += [("bounds", ("Body", "AccentLid"), .03)]

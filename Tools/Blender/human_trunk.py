@@ -27,15 +27,8 @@ from humanlib import anim, arm, body, build, sdf, trunk, view  # noqa: E402
 from humanlib.body import Build, J  # noqa: E402
 from humanlib.build import Piece  # noqa: E402
 
-# (the figures' builds: Tools/Blender/human.py BUILDS — read there without importing the whole generator)
-BUILDS = {
-    "backend": Build(shoulders=0.97, chest=0.95, waist=0.93, limbs=0.92),
-    "qa": Build(shoulders=0.88, chest=0.88, waist=0.80, hips=1.10, limbs=0.86, neck=0.84, bust=0.008, soft=0.6),
-    "sysadmin": Build(shoulders=1.08, chest=1.10, waist=1.22, belly=0.045, hips=1.08, limbs=1.14, neck=1.12, soft=0.7),
-    "designer": Build(shoulders=0.87, chest=0.86, waist=0.76, hips=1.05, limbs=0.80, neck=0.82, bust=0.006, soft=0.5),
-}
-RADIUS = {"hips": 0.17, "spine": 0.15, "chest": 0.17, "neck": 0.06, "head": 0.10, "shoulder": 0.085, "upper_arm": 0.055, "forearm": 0.045,
-          "hand": 0.040, "thigh": 0.085, "shin": 0.06}
+BUILDS = body.BUILDS                            # (the production builds: one table for the figures and every stand)
+RADIUS = body.RADIUS
 SKIN = (0.86, 0.66, 0.54, 1)
 b = BUILDS[WHO]
 

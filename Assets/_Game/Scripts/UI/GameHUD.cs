@@ -45,6 +45,8 @@ namespace Stealth.UI
         [Header("Overlays")]
         [SerializeField] internal Image HitFlash;
         [SerializeField] internal Image GasVignette;
+        [Tooltip("The veil at the view's edges while deaf, drugged or limping (UiMath.AilmentVeil).")]
+        [SerializeField] internal Image AilmentVignette;
         [Tooltip("The coffee's speed lines round the edges (Tools/Art/generate_speed_lines.py): shown while running caffeinated.")]
         [SerializeField] internal Image SpeedLines;
         [SerializeField] internal Image GasTint;

@@ -19,6 +19,7 @@ namespace Stealth.Player
     {
         // what it takes from the run (null with no game)
         static GameCrafting Crafting => Run.Crafting;
+        static GameUpgradeBench UpgradeBench => Run.UpgradeBench;
         static bool InRun => Run.Active;
         static IRunView View => Run.View;
 
@@ -38,18 +39,19 @@ namespace Stealth.Player
 
         bool m_BenchOpenedNow;
 
-        /// <summary>Owner, every frame: the bench closes when it should.</summary>
+        /// <summary>Owner, every frame: the bench (or the crates' stack) closes when it should.</summary>
         internal void UpdateBench(bool menu)
         {
-            if (!m_Player.AtBench) { m_BenchOpenedNow = false; return; }
-            bool inReach = InRun && Crafting.AtBench(m_Player.transform.position);
+            if (!m_Player.AtBench && !m_Player.AtCrates) { m_BenchOpenedNow = false; return; }
+            var at = m_Player.transform.position;
+            bool inReach = InRun && (m_Player.AtBench ? Crafting.AtBench(at) : UpgradeBench.AtCrate(at, 0));
             bool shut = menu || m_Player.Downed || !inReach || m_Player.SeatIndex >= 0 || m_Player.UsingTerminal != null;
             // (the press that opened it is not the press that shuts it)
             bool pressed = Controls.Pressed(GameAction.Interact);
             if (m_BenchOpenedNow && (pressed || Controls.Pressed(GameAction.Hands))) shut = true;
             m_BenchOpenedNow = true;
             if (!shut) return;
-            m_Player.AtBench = false;
+            m_Player.AtBench = m_Player.AtCrates = false;
             m_BenchOpenedNow = false;
             if (pressed) m_Player.UseActions.UseWaitRelease = true; // (the press that shut it does not open it again)
         }

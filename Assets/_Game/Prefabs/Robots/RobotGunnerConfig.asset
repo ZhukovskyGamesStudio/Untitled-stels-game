@@ -53,6 +53,11 @@ MonoBehaviour:
     AttackRange: 11
     AttackCooldown: 2.8
     Windup: 0.9
+    AttacksPerCharge: 1
+    RechargeTime: 20
+    BurstTime: 5
+    BurstRate: 12
+    BurstSpread: 0.35
     Role: 0
     RolePeriod: 20
     RoleRadius: 4

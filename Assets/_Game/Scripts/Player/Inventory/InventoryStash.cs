@@ -98,8 +98,8 @@ namespace Stealth.Player
         }
 
         /// <summary>
-        /// Every carried item into the first free spot, biggest first — of Linus's backpack when he is in reach, else of the
-        /// car's bed when the car is; what does not fit stays in the backpack.
+        /// Every carried item into the first free spot, biggest first — of Linus's backpack when he is in reach (what does not
+        /// fit stays in the backpack), else onto the car's floor when the car is (all of it: the floor has no end).
         /// </summary>
         public void StashAllServer()
         {
@@ -109,12 +109,10 @@ namespace Stealth.Player
             {
                 if (!InRun || View.Phase is not (RunPhase.Sewer or RunPhase.Playing) || TheCar == null || !m_Inv.CanAct ||
                     (TheCar.transform.position - m_Inv.transform.position).magnitude >= 5f) return;
-                // at the car: onto its bed
-                carried.Sort((a, b) => ItemCatalog.Cells(b.Shape).CompareTo(ItemCatalog.Cells(a.Shape)));
-                bool any = false;
-                foreach (var e in carried)
-                    if (Cargo.TryPut(e.Shape, e.Color, null, out _)) { m_Inv.Backpack.Entries.Remove(e); any = true; }
-                if (any) m_Inv.Backpack.Changed();
+                // at the car: onto its floor, round where the player stands
+                Sewer.PutOnCarServer(carried.ConvertAll(e => (e.Shape, e.Color)), m_Inv.transform.position);
+                m_Inv.Backpack.Entries.RemoveAll(e => !Backpack.Worn(e));
+                m_Inv.Backpack.Changed();
                 return;
             }
             if (stash.AddAll(carried, out var left) == 0) return;

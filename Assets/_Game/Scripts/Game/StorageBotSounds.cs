@@ -42,7 +42,7 @@ namespace Stealth.Game
             if (moved.sqrMagnitude > 4f) moved = Vector3.zero; // (a warp, a teleport)
             if (Asleep || m_Bot == null)
             {
-                Idle(bank.MuleSnore, StorageBotRules.SnoreEvery, StorageBotRules.SnoreEvery, 0.5f);
+                Idle(bank.MuleSnore, StorageBotRules.SnoreEvery, StorageBotRules.SnoreEvery, StorageBotRules.SnoreVolume);
                 return;
             }
             var motion = m_Bot.Motion;
@@ -74,7 +74,7 @@ namespace Stealth.Game
                         Sfx.At(SoundBank.Any(bank.LadderFoot), pos, 0.35f, Sfx.Group.Footsteps, 1.45f); // (a paw, not a boot: lighter, higher)
                     break;
                 case BotMotion.Curled:
-                    Idle(bank.MuleSnore, StorageBotRules.SnoreEvery, StorageBotRules.SnoreEvery, 0.5f);
+                    Idle(bank.MuleSnore, StorageBotRules.SnoreEvery, StorageBotRules.SnoreEvery, StorageBotRules.SnoreVolume);
                     break;
                 case BotMotion.Sit:
                     Idle(bank.MuleSniff, StorageBotRules.SniffMin, StorageBotRules.SniffMax, 0.55f);

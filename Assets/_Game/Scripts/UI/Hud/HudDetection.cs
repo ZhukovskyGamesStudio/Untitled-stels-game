@@ -22,6 +22,31 @@ namespace Stealth.UI
         UiPool<ArcView> m_Arcs;
         UiPool<SuspicionMarkerView> m_Icons;
 
+        /// <summary>Over a robot, its mark sits this far above the top of its body, metres.</summary>
+        const float OverBody = 0.22f;
+
+        readonly Dictionary<Detector, Renderer[]> m_Bodies = new();
+
+        /// <summary>
+        /// Where a detector's "?"/"!" and bar hang: just over the top of a robot's body as it stands now (the play of
+        /// 2026-12-18: 0.6 m over its HUD point left them far above the small robots); a device keeps its point.
+        /// </summary>
+        Vector3 MarkAt(Detector d)
+        {
+            if (d is not RobotController) return d.Position + Vector3.up * 0.6f;
+            if (!m_Bodies.TryGetValue(d, out var parts) || parts == null)
+            {
+                parts = d.GetComponentsInChildren<Renderer>(true).Where(r => r is MeshRenderer or SkinnedMeshRenderer).ToArray();
+                m_Bodies[d] = parts;
+                if (m_Bodies.Count > Detector.All.Count * 2) m_Bodies.Clear(); // (robots gone)
+            }
+            float top = float.NegativeInfinity;
+            foreach (var r in parts)
+                if (r != null && r.enabled && r.gameObject.activeInHierarchy) top = Mathf.Max(top, r.bounds.max.y);
+            var at = d.transform.position;
+            return float.IsInfinity(top) ? d.Position + Vector3.up * 0.6f : new Vector3(at.x, top + OverBody, at.z);
+        }
+
         internal HudDetection(GameHUD hud)
         {
             m_Hud = hud;
@@ -32,30 +57,68 @@ namespace Stealth.UI
         const float DetectionArcMin = 0.12f, DetectionArcRange = 15f;
 
         /// <summary>
+        /// The arcs' size, reference pixels (a 1280 × 720 canvas): close round the crosshair, thin, a short stretch of the
+        /// circle that grows as the meter fills (the user, 2026-12-18: the old arcs took too much of the screen).
+        /// </summary>
+        const float ArcRadius = 40f, ArcRadiusLow = 8f, ArcSpan = 26f, ArcSpanFull = 40f, ArcThickness = 2.6f;
+        /// <summary>How fast an arc turns after its robot and fades in or out, per second (the arcs glide, they do not jump).</summary>
+        const float ArcFollow = 12f, ArcFade = 6f;
+
+        /// <summary>An arc as shown: where it points, how far in it has faded, how full its meter, whether it has seen the player.</summary>
+        struct Shown
+        {
+            public float Angle, Alpha, Level;
+            public bool Detected;
+        }
+
+        readonly Dictionary<Detector, Shown> m_Shown = new();
+        readonly List<Detector> m_Gone = new();
+
+        /// <summary>
         /// Arcs around the crosshair towards a robot or sensor near you that is noticing you (yellow while its meter fills, red
         /// once it has seen you): only those on your floor and close enough to matter — a seismic sensor two floors down
-        /// feeling a step is no news, and an arc nobody can find reads as a bug.
+        /// feeling a step is no news, and an arc nobody can find reads as a bug. Each glides after its robot and fades in and out.
         /// </summary>
         public void ShowDetection(PlayerController me, float now)
         {
+            float dt = Time.unscaledDeltaTime;
             m_Arcs.Begin();
-            if (me.Camera != null && !me.Downed)
+            bool sees = me.Camera != null && !me.Downed;
+            var cam = sees ? me.Camera.transform : null;
+            var at = me.transform.position;
+            foreach (var d in Detector.All)
             {
-                var cam = me.Camera.transform;
-                var at = me.transform.position;
-                foreach (var d in Detector.All)
-                {
-                    float a = UiMath.ArcAwareness(d.AwarenessOf(me.ClientId), d.IsScanning);
-                    if (a < DetectionArcMin) continue;
-                    var to = d.Position - at;
-                    if (Mathf.Abs(to.y) > 2.5f || new Vector2(to.x, to.z).magnitude > DetectionArcRange) continue;
-                    bool detected = a >= 0.99f;
-                    var color = detected
-                        ? UiPalette.Danger.A(0.75f + 0.25f * Mathf.Sin(now * 12f))
-                        : Color.Lerp(UiPalette.MarkYellow.A(0.35f), UiPalette.MarkOrange.A(0.95f), a);
-                    m_Arcs.Next().Set(UiMath.ScreenAngle(cam.position, cam.forward, d.Position), 70f + (1f - a) * 25f, color);
-                }
+                if (!sees) break;
+                float a = UiMath.ArcAwareness(d.AwarenessOf(me.ClientId), d.IsScanning);
+                if (a < DetectionArcMin) continue;
+                var to = d.Position - at;
+                if (Mathf.Abs(to.y) > 2.5f || new Vector2(to.x, to.z).magnitude > DetectionArcRange) continue;
+                float angle = UiMath.ScreenAngle(cam.position, cam.forward, d.Position);
+                var was = m_Shown.TryGetValue(d, out var s) ? s : new Shown { Angle = angle };
+                was.Angle = Mathf.LerpAngle(was.Angle, angle, 1f - Mathf.Exp(-ArcFollow * dt));
+                was.Alpha = Mathf.MoveTowards(was.Alpha, 1f, ArcFade * dt);
+                was.Level = Mathf.MoveTowards(was.Level, a, 2f * dt);
+                was.Detected = a >= 0.99f;
+                m_Shown[d] = was;
             }
+            // those that stopped noticing (or the player who went down) fade out where they were
+            m_Gone.Clear();
+            foreach (var pair in m_Shown)
+            {
+                var s = pair.Value;
+                bool live = sees && pair.Key != null && Detector.All.Contains(pair.Key)
+                    && UiMath.ArcAwareness(pair.Key.AwarenessOf(me.ClientId), pair.Key.IsScanning) >= DetectionArcMin;
+                if (!live) s.Alpha = Mathf.MoveTowards(s.Alpha, 0f, ArcFade * dt);
+                if (s.Alpha <= 0f) { m_Gone.Add(pair.Key); continue; }
+                m_Shown[pair.Key] = s;
+                var color = s.Detected
+                    ? UiPalette.Danger.A(0.8f + 0.15f * Mathf.Sin(now * 6f))
+                    : Color.Lerp(UiPalette.MarkYellow.A(0.45f), UiPalette.MarkOrange.A(0.9f), s.Level);
+                color.a *= s.Alpha;
+                float span = Mathf.Lerp(ArcSpan, ArcSpanFull, s.Level);
+                m_Arcs.Next().Set(s.Angle, ArcRadius + (1f - s.Level) * ArcRadiusLow, span, ArcThickness, color);
+            }
+            foreach (var d in m_Gone) m_Shown.Remove(d);
             m_Arcs.End();
         }
 
@@ -78,7 +141,7 @@ namespace Stealth.UI
                     bool bar = UiMath.ShowSuspicionBar(mine, d.IsChasing, d.IsScanning);
                     int icon = d.IsHacked ? 0 : UiMath.StateIcon(d.Awareness, d.IsInvestigating || d.IsScanning, d.IsChasing);
                     if (icon == 0 && !bar) continue;
-                    var top = d.Position + Vector3.up * 0.6f;
+                    var top = MarkAt(d);
                     var to = top - camPos;
                     float dist = to.magnitude;
                     if (dist > GameHUD.IconRange) continue;

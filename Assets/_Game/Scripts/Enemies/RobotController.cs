@@ -487,13 +487,9 @@ namespace Stealth.Enemies
             float range = Senses.ViewDistance * (p.IsCrouching ? v.CrouchRangeFactor : 1f);
             if (distance > range) return false;
             var forward = Senses.EyePitch > 0f ? Perception.PitchedForward(transform, Senses.EyePitch) : transform.forward;
+            // A cone from the lens, as its contour shows it (the user 2026-12-18: «it sees with its sensor, not its legs»);
+            // close by the peripheral distance still senses below and above it.
             var to = aim - eye;
-            if (Senses.EyePitch <= 0f)
-            {
-                // Robots on the floor look around flat: height differences (stairs) do not leave the cone.
-                forward.y = 0f;
-                to.y = 0f;
-            }
             float half = Senses.ViewAngle / 2f;
             float angle = to.sqrMagnitude < 1e-4f ? 0f : Vector3.Angle(forward, to);
             if (angle > half && distance > Senses.PeripheralDistance) return false;
@@ -529,17 +525,47 @@ namespace Stealth.Enemies
             if (suspicion > 0f) m_Brain.OnSiren(position, suspicion, Time.time);
         }
 
+        /// <summary>
+        /// Its field, drawn along the floor on every peer: the thumper's muffling cylinder in yellow; a robot with eyes its view in
+        /// blue — a sector on its floor (it looks round flat), a cone from a flyer's pitched lens. None while off or asleep on its dock.
+        /// </summary>
+        public override bool Field(out FieldView field)
+        {
+            field = default;
+            if (IsHacked || Profile == null || RestingShown) return false;
+            float muffle = SoundMufflers.RadiusOf(this);
+            if (muffle > 0f)
+            {
+                field = FieldView.Floor(transform.position, transform.forward, 360f, muffle, SecurityPalette.Hearing);
+                return true;
+            }
+            if (!Senses.HasEyes) return false;
+            var forward = Senses.EyePitch > 0f ? Perception.PitchedForward(transform, Senses.EyePitch) : transform.forward;
+            field = FieldView.Cone(EyePosition, forward, Senses.ViewAngle, Senses.ViewDistance, SecurityPalette.Calm);
+            return true;
+        }
+
+        /// <summary>A noise this loud (its radius, metres: a walking step) is swallowed by a thumper's field at full loudness; a crouched step a third of it.</summary>
+        const float SmotheredStep = 6f;
+
         /// <summary>How much suspicion a noise of <paramref name="radius"/> at <paramref name="position"/> gives it (0: not heard).</summary>
         float HeardSuspicion(Vector3 position, float radius)
         {
             if (m_Brain == null || IsHacked || Senses.HearingMultiplier <= 0f) return 0f;
+            if (Senses.MuffleRadius > 0f)
+            {
+                // the thumper hears nothing but what its own field swallows: whoever makes a sound in it is noticed by how
+                // loud it was, wherever in the field (the user 2026-12-17: «it notices that it is muffling someone»)
+                return MuffleRules.Inside(position + Vector3.up * 0.1f, transform.position, SoundMufflers.RadiusOf(this))
+                    ? SensorMath.NoiseSuspicion(Mathf.Clamp01(radius / SmotheredStep), Tuning.Perception.Hearing) : 0f;
+            }
             float hearing = radius * Senses.HearingMultiplier;
             var from = position + Vector3.up * Perception.EarHeight;
             var ear = transform.position + Vector3.up * Perception.EarHeight;
             float distance = Vector3.Distance(from, ear);
             if (distance >= hearing) return 0f;
             var settings = Tuning.Perception.Hearing;
-            float loudness = SensorMath.Loudness(distance, hearing, Perception.SoundTransmission(from, ear, settings));
+            float loudness = SensorMath.Loudness(distance, hearing, Perception.SoundTransmission(from, ear, settings) * SoundMufflers.Through(from, ear, this));
             return SensorMath.NoiseSuspicion(loudness, settings);
         }
 
@@ -875,7 +901,10 @@ namespace Stealth.Enemies
         [Tooltip("Where its shots come from.")]
         [SerializeField] internal Transform Muzzle;
 
-        internal const byte PulsePatch = 7, PulseShriek = 8, PulseNet = 9, PulseGun = 10, PulseTalk = 11, PulseBreak = 12, PulseWork = 13, PulseRobbed = 14, PulseReady = 15, PulseReadyFoe = 16, PulseStruck = 17;
+        [Tooltip("Its rotary gun arm (the gunner): aimed by the arm's own joints, a laser sight, spinning barrels and the burst's rounds.")]
+        [SerializeField] internal RobotGun Gun;
+
+        internal const byte PulsePatch = 7, PulseShriek = 8, PulseNet = 9, PulseGun = 10, PulseTalk = 11, PulseBreak = 12, PulseWork = 13, PulseRobbed = 14, PulseReady = 15, PulseReadyFoe = 16, PulseStruck = 17, PulseBurst = 18;
 
         /// <summary>Server: the maniac's prey (a client id; <see cref="Detector.Nobody"/>: none).</summary>
         public ulong Prey => Roles.PreyId;

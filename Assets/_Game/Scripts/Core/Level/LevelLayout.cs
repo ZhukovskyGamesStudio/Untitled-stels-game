@@ -553,6 +553,12 @@ namespace Stealth.Level
         /// <summary>The street's floor (<see cref="HousePlan.Ground"/>): 1 over the apartment block's basement, else 0.</summary>
         public int Ground => Plan != null ? Plan.Ground : 0;
 
+        /// <summary>
+        /// A room under the street (the apartment block's technical basement, <see cref="Ground"/>): bare concrete, pipes and
+        /// bulbs, crates and drums — none of the finish and furniture of the floors above (the user, 2026-12-18).
+        /// </summary>
+        public bool InBasement(PlanRoom room) => room != null && room.Floor < Ground;
+
         /// <summary>The street's height: the yard, the pavements and the city stand on it.</summary>
         public float GroundY => FloorY(Ground);
 

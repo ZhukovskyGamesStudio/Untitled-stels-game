@@ -246,7 +246,8 @@ namespace Stealth.Level
                 var s = plan.Segments[i];
                 if (UnderHouse && s.X < plan.GateX - 0.01f) continue; // the car's stretch: the basement
                 if (FrameBudget.Over) yield return true;
-                if (s.Alcove && Alcove != null) Put(Alcove, $"Segment{i}", new Vector3(s.X, 0f, 0f)); // its lid shut: no ladder to climb here
+                if (s.Alcove && Alcove != null) // its lid shut: no ladder to climb here (turned round when the alcove is in the right wall, Basement.AlcoveSide)
+                    Put(Alcove, $"Segment{i}", new Vector3(Basement.AlcoveSide < 0 ? s.X + SewerPlan.SegmentLength : s.X, 0f, 0f), Basement.AlcoveSide < 0 ? 180f : 0f);
                 else if (s.Door != 0 && DoorSegment != null) // the doorway to the exit's passage (the model's is in its left wall: turned round for the right)
                     Put(DoorSegment, $"Segment{i}", new Vector3(s.Door > 0 ? s.X : s.X + SewerPlan.SegmentLength, 0f, 0f), s.Door > 0 ? 0f : 180f);
                 else if (Segments != null && Segments.Length > 0) Put(Segments[s.Variant % Segments.Length], $"Segment{i}", new Vector3(s.X, 0f, 0f));

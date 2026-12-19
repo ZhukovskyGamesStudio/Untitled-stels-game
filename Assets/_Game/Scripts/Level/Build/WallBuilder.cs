@@ -287,7 +287,7 @@ namespace Stealth.Level
                         exit.HingeRight();
                 }
                 else if (squeeze) { if (Art.SqueezeFrame != null) Place(Art.SqueezeFrame, "SqueezeFrame", mid, along); }
-                else if (Art.ExitSign != null && !vault && m_Doors.OnEscapeRoute(w)) Place(Art.ExitSign, "ExitSign", mid + d3 * (LampOver(mid) ? 0.36f : 0f) + Vector3.up * (LevelMetrics.DoorHeight + 0.14f), along); // (beside the door's lock lamp)
+                else if (Art.ExitSign != null && !vault && CurrentFloor >= Layout.Ground && m_Doors.OnEscapeRoute(w)) Place(Art.ExitSign, "ExitSign", mid + d3 * (LampOver(mid) ? 0.36f : 0f) + Vector3.up * (LevelMetrics.DoorHeight + 0.14f), along); // (beside the door's lock lamp; none in the basement)
                 from = o1;
                 cornerA = false;
             }

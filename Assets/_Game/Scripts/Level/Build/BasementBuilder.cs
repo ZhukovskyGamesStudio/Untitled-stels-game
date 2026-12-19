@@ -52,7 +52,9 @@ namespace Stealth.Level
             for (int i = 0; i < Basement.CarSegments; i++)
             {
                 bool alcove = i == Basement.CarSegments - 1 && kit.Alcove != null;
-                var go = Put(alcove ? kit.Alcove : Segment(i), alcove ? "BasementAlcove" : $"BasementSegment{i}", new Vector3(i * seg, 0f, 0f));
+                // (the kit's alcove is in its left wall: turned round about its middle when it stands in the right one, Basement.AlcoveSide)
+                bool turned = alcove && Basement.AlcoveSide < 0;
+                var go = Put(alcove ? kit.Alcove : Segment(i), alcove ? "BasementAlcove" : $"BasementSegment{i}", new Vector3((turned ? i + 1 : i) * seg, 0f, 0f), turned ? 180f : 0f);
                 if (alcove) SetChild(go, "MetalShutLid", false);
             }
             // the gate the team opens from the far side after the house: shut here, its lever and the housing over the vault left out
@@ -73,9 +75,9 @@ namespace Stealth.Level
                 SewerLamp.Scale(Put(kit.Lamp, name, new Vector3(x, 2.3f, side * 3.55f), side > 0 ? 90f : -90f), warm, share, range);
             }
             // (at the lamps' full strength: this is where the team arrives and finds the ladder)
-            Lamp("BasementLamp", seg * 0.5f, 1, 1f, 12f);
-            Lamp("BasementLamp", seg * 1.5f, -1, 1f, 12f);
-            Lamp("BasementLamp", Basement.AlcoveX, -1, 1f, 12f);
+            Lamp("BasementLamp", seg * 0.5f, Basement.AlcoveSide, 1f, 12f);
+            Lamp("BasementLamp", seg * 1.5f, -Basement.AlcoveSide, 1f, 12f);
+            Lamp("BasementLamp", Basement.AlcoveX, -Basement.AlcoveSide, 1f, 12f);
             // the ladder's ends: under the lid in the lobby (built with it, as a prop) and at its foot
             var shaft = Layout.HatchPosition;
             var path = Basement.ClimbPath(frame, shaft, Layout.ShaftExit);

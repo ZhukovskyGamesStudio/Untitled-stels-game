@@ -212,13 +212,29 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void GooSlowsNetsAndStunsHold()
+        public void GooSlowsAndNetsHold()
         {
             var s = new AilmentSettings { GooSpeed = 0.5f };
-            Assert.AreEqual(1f, AilmentRules.Speed(false, false, false, s));
-            Assert.AreEqual(0.5f, AilmentRules.Speed(true, false, false, s));
-            Assert.AreEqual(0f, AilmentRules.Speed(true, true, false, s));
-            Assert.AreEqual(0f, AilmentRules.Speed(false, false, true, s));
+            Assert.AreEqual(1f, AilmentRules.Speed(false, false, s));
+            Assert.AreEqual(0.5f, AilmentRules.Speed(true, false, s));
+            Assert.AreEqual(0f, AilmentRules.Speed(true, true, s));
+        }
+
+        [Test]
+        public void AShriekDeafensForItsTimeThenHearingComesBackBitByBit()
+        {
+            var s = new AilmentSettings { DeafTime = 5f, DeafReturn = 6f, DeafMuffle = 300f };
+            double until = 105.0; // deafened at 100
+            Assert.AreEqual(1f, AilmentRules.Hearing(99.0, 0.0, s), "never deafened");
+            Assert.AreEqual(0f, AilmentRules.Hearing(100.0, until, s));
+            Assert.AreEqual(0f, AilmentRules.Hearing(104.9, until, s), "nothing at all for the five seconds");
+            float early = AilmentRules.Hearing(106.0, until, s), mid = AilmentRules.Hearing(108.0, until, s);
+            Assert.Less(early, 0.15f, "slowly at first");
+            Assert.Less(early, mid);
+            Assert.AreEqual(1f, AilmentRules.Hearing(111.0, until, s));
+            Assert.AreEqual(300f, AilmentRules.HearingCutoff(0f, s), 1f, "dull as it starts to come back");
+            Assert.Less(AilmentRules.HearingCutoff(0.5f, s), AilmentRules.HearingCutoff(0.9f, s));
+            Assert.AreEqual(Stealth.Audio.HauntRules.Clear, AilmentRules.HearingCutoff(1f, s), 1f);
         }
 
         [Test]

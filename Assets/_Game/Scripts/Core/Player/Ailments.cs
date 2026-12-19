@@ -59,6 +59,12 @@ namespace Stealth.Player
         [Range(0.1f, 1f)] [SerializeField] internal float GooSpeed = 0.45f;
         [Tooltip("How thick the smoke of a smoke machine is to the eye (fog density inside the cloud).")]
         public float SmokeDensity = 0.55f;
+        [Tooltip("Seconds a banshee's shriek leaves a player hearing nothing of the game at all: the world, the robots, the team's voices.")]
+        public float DeafTime = 5f;
+        [Tooltip("Seconds over which hearing then comes back: from a dull far murmur to clear.")]
+        [SerializeField] internal float DeafReturn = 7f;
+        [Tooltip("How dull the world is as hearing starts to come back (low-pass at the ears, Hz); it opens up to clear over the return.")]
+        [SerializeField] internal float DeafMuffle = 300f;
     }
 
     /// <summary>The rules of a player's ailments (pure, unit tested).</summary>
@@ -149,8 +155,25 @@ namespace Stealth.Player
             return (float)(now % wave / wave * 2.0 * System.Math.PI);
         }
 
-        /// <summary>Share of the speed left: none in a net or stunned, a part of it in the goo.</summary>
-        public static float Speed(bool goo, bool netted, bool stunned, AilmentSettings s) => netted || stunned ? 0f : goo ? s.GooSpeed : 1f;
+        /// <summary>Share of the speed left: none in a net, a part of it in the goo.</summary>
+        public static float Speed(bool goo, bool netted, AilmentSettings s) => netted ? 0f : goo ? s.GooSpeed : 1f;
+
+        /// <summary>
+        /// How much of the game a deafened player hears, 0..1 (a banshee's shriek, the user 2026-12-17: «5 seconds he hears
+        /// nothing at all, then hearing comes back bit by bit»): nothing until <paramref name="deafUntil"/>, then back over
+        /// <see cref="AilmentSettings.DeafReturn"/> — slowly at first, the last of it quicker.
+        /// </summary>
+        public static float Hearing(double now, double deafUntil, AilmentSettings s)
+        {
+            if (now >= deafUntil + s.DeafReturn) return 1f;
+            if (now < deafUntil) return 0f;
+            float t = Mathf.Clamp01((float)(now - deafUntil) / Mathf.Max(0.01f, s.DeafReturn));
+            return t * t * (3f - 2f * t);
+        }
+
+        /// <summary>The low-pass at the ears while hearing comes back: from <see cref="AilmentSettings.DeafMuffle"/> to clear, evenly in octaves.</summary>
+        public static float HearingCutoff(float hearing, AilmentSettings s) =>
+            Mathf.Exp(Mathf.Lerp(Mathf.Log(Mathf.Clamp(s.DeafMuffle, 20f, Stealth.Audio.HauntRules.Clear)), Mathf.Log(Stealth.Audio.HauntRules.Clear), Mathf.Clamp01(hearing)));
     }
 
     /// <summary>What lies or hangs in the air where robots left it (replicated as pulses: append only).</summary>

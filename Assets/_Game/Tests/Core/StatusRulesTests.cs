@@ -23,7 +23,7 @@ namespace Stealth.Tests
         {
             var all = new ConditionState
             {
-                Traumas = Trauma.Legs | Trauma.Lungs, Stunned = true, Netted = true, Gas = true, Coffee = true, Espresso = true,
+                Traumas = Trauma.Legs | Trauma.Lungs, Deaf = true, Netted = true, Gas = true, Coffee = true, Espresso = true,
                 TiredArms = true, Muddle = true, Dizzy = true, Backwards = true, Haunted = true, Colours = true,
             };
             var into = new List<Condition>();

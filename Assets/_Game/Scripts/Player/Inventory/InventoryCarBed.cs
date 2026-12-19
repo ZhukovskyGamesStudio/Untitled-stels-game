@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Stealth.Player
 {
     /// <summary>
-    /// The backpack and the car's bed (and a worker robot's bed): things onto it, off it, about on it.
+    /// The backpack and the car's floor (and a worker robot's bed): things off it (onto it they are dropped, <see cref="PlayerInventory.DropServer"/>).
     /// </summary>
     public sealed class InventoryCarBed
     {
@@ -34,7 +34,7 @@ namespace Stealth.Player
             m_Inv.Link.RequestTakeCargo(item.Pack(), x, y, rot);
         }
 
-        /// <summary>Server: a thing from the car's bed into this cell (standing at the car in the sewer).</summary>
+        /// <summary>Server: a thing from the car's floor into this cell (standing at the car in the sewer or the basement).</summary>
         public void TakeCargoServer(Vehicles.CargoItem item, byte x, byte y, byte rot)
         {
             var car = TheCar;
@@ -42,37 +42,8 @@ namespace Stealth.Player
             if ((car.transform.position - m_Inv.transform.position).magnitude > CarReach || !m_Inv.Backpack.CanTake(item.Shape, rot, x, y)) return;
             if (!Cargo.Remove(item)) return; // taken by somebody else meanwhile
             m_Inv.Backpack.PlaceTaken(item.Shape, item.Color, x, y, rot, out var evicted);
-            // what it pushed out of the backpack: into the bed where it lay, else at the feet
-            if (evicted is { } held && !Cargo.TryPut(held.Shape, held.Color, Vehicles.Cargo.Centre(item), out _))
-                Items.SpawnItemServer(held.Shape, held.Color, m_Inv.transform.position + m_Inv.transform.forward * 0.6f + Vector3.up * 0.3f, 0f);
-        }
-
-        public void RequestCargo(int index, byte x, byte y, byte rot) => m_Inv.Link.RequestCargo(index, x, y, rot);
-
-        public void RequestCargoMove(Vehicles.CargoItem item, byte x, byte y, byte rot) => m_Inv.Link.RequestCargoMove(item.Pack(), x, y, rot);
-
-        /// <summary>Whether this player can work the car's bed (standing at the car, in the sewer or the basement).</summary>
-        bool AtCarBed()
-        {
-            var car = TheCar;
-            return InRun && car != null && m_Inv.CanAct && View.Phase is RunPhase.Sewer or RunPhase.Playing &&
-                   (car.transform.position - m_Inv.transform.position).magnitude <= CarReach;
-        }
-
-        /// <summary>Server: a thing of the backpack onto exactly these cells of the car's bed (a full or taken spot: it stays).</summary>
-        public void CargoServer(int index, byte x, byte y, byte rot)
-        {
-            if (index < 0 || index >= m_Inv.Backpack.Entries.Count || m_Inv.Backpack.Locked(index) || !AtCarBed()) return;
-            var e = m_Inv.Backpack.Entries[index];
-            if (!Cargo.Add(e.Shape, e.Color, x, y, rot)) return;
-            m_Inv.Backpack.Entries.RemoveAt(index);
-            m_Inv.Backpack.Changed();
-        }
-
-        /// <summary>Server: a thing of the car's bed to other cells of it (or turned there).</summary>
-        public void CargoMoveServer(Vehicles.CargoItem item, byte x, byte y, byte rot)
-        {
-            if (AtCarBed()) Cargo.Move(item, x, y, rot);
+            // what it pushed out of the backpack: onto the floor where that one lay
+            if (evicted is { } held) Cargo.Put(held.Shape, held.Color, item.Spot, item.Yaw, car.FloorAreas);
         }
 
         /// <summary>A worker's bed's thing (the robot by its net id) into a cell of the backpack.</summary>
@@ -100,7 +71,7 @@ namespace Stealth.Player
             if (evicted is { } held) Items.SpawnItemServer(held.Shape, held.Color, m_Inv.transform.position + m_Inv.transform.forward * 0.4f, m_Inv.transform.eulerAngles.y);
         }
 
-        /// <summary>How far from the car's middle its bed and hopper are within reach.</summary>
+        /// <summary>How far from the car's middle its floor and hopper are within reach.</summary>
         public const float CarReach = 5f;
     }
 }

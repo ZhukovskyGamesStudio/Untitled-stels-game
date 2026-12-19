@@ -120,6 +120,7 @@ namespace Stealth.EditorTools
             ui.Slots = slots.ToArray();
 
             BuildBenchPanel(e, root.transform, ui);
+            BuildCratesPanel(root.transform, ui);
 
             ui.Ghost = R(root.transform, "DragGhost", BottomLeft, TopLeft, Vector2.zero, Vector2.zero);
             ui.BlockPrefab = e.InventoryBlock;
@@ -128,6 +129,9 @@ namespace Stealth.EditorTools
             MetalBuilder.Slip(ui.Tooltip, true, new Vector2(9, 5)).MinWidth = 40f;
             return root;
         }
+
+        /// <summary>Where the bench's and the crates' cards stand: over the open backpack with its row of quick slots.</summary>
+        static float AboveBackpack(InventoryUI ui) => ui.Panel.anchoredPosition.y + ui.Panel.sizeDelta.y + 8f;
 
         /// <summary>An item slot on <paramref name="rt"/>: its frame, the layer its thing is drawn on, its caption.</summary>
         static ItemSlot Slot(RectTransform rt, byte place, float fit, Text label, bool openOnly)
@@ -177,8 +181,7 @@ namespace Stealth.EditorTools
             int n = Stealth.Items.CraftBook.BenchSize;
             float gw = n * c, gh = n * c;
             float w = pad + gw + gap + side + pad, h = title + pad + gh + pad;
-            // above the backpack (its panel is ~190 px high, 13 px off the bottom)
-            var panel = R(root, "Bench", BottomCenter, BottomCenter, new Vector2(0, 222), new Vector2(w, h));
+            var panel = R(root, "Bench", BottomCenter, BottomCenter, new Vector2(0, AboveBackpack(ui)), new Vector2(w, h));
             MetalBuilder.Plate(Stretch(panel, "Background", -8f));
             MetalBuilder.Caption(R(panel, "Title", TopLeft, TopLeft, new Vector2(pad, -4), new Vector2(gw + gap + side - 24, 24)), L("bench.title"), 16, TextAnchor.LowerLeft);
             MetalBuilder.Rule(panel, TopLeft, TopLeft, new Vector2(pad, -title), w - 2 * pad, UiPalette.Amber.A(0.7f));
@@ -226,6 +229,60 @@ namespace Stealth.EditorTools
             ui.QuestionIcon = HudBuilder.Icon("question");
 
             ui.BenchPanel = panel.gameObject;
+            panel.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// The car's crates above the open backpack (shown while the crates or the bench are open — over the bench's panel
+        /// then, InventoryCratesView): a riveted plate with a 4 x 4 grid per crate in a row in a steel well, each with its number;
+        /// a crate not fitted yet is hidden.
+        /// </summary>
+        internal static void BuildCratesPanel(Transform root, InventoryUI ui)
+        {
+            const float c = InventoryUI.Cell, pad = 14f, title = 30f, gap = 18f, label = 18f;
+            int n = Stealth.Vehicles.CarCrates.Count, cols = Stealth.Vehicles.CarCrates.Columns, rows = Stealth.Vehicles.CarCrates.Rows;
+            float gw = cols * c, gh = rows * c;
+            float w = pad + n * gw + (n - 1) * gap + pad, h = title + label + gh + pad;
+            // where the bench's panel is (InventoryCratesView lifts it over the bench's while that is open)
+            var panel = R(root, "Crates", BottomCenter, BottomCenter, new Vector2(0, AboveBackpack(ui)), new Vector2(w, h));
+            MetalBuilder.Plate(Stretch(panel, "Background", -8f));
+            MetalBuilder.Caption(R(panel, "Title", TopLeft, TopLeft, new Vector2(pad, -4), new Vector2(w - 2 * pad, 24)), L("crates.title"), 16, TextAnchor.LowerLeft);
+            MetalBuilder.Rule(panel, TopLeft, TopLeft, new Vector2(pad, -title), w - 2 * pad, UiPalette.Amber.A(0.7f));
+            var boxes = new GameObject[n];
+            var grids = new RectTransform[n];
+            var items = new RectTransform[n];
+            var highlights = new RectTransform[n];
+            var cells = new List<Image>();
+            for (int k = 0; k < n; k++)
+            {
+                float x0 = pad + k * (gw + gap);
+                var box = R(panel, $"Crate{k + 1}", TopLeft, TopLeft, new Vector2(x0, -title), new Vector2(gw, label + gh));
+                box.pivot = TopLeft;
+                box.anchoredPosition = new Vector2(x0, -title);
+                MetalBuilder.Etched(R(box, "Number", TopLeft, TopLeft, new Vector2(0, -1), new Vector2(gw, label - 2)), $"{k + 1}", 14, TextAnchor.MiddleLeft, Face.Mono);
+                var grid = R(box, "Grid", TopLeft, TopLeft, new Vector2(0, -label), new Vector2(gw, gh));
+                grid.pivot = TopLeft;
+                grid.anchoredPosition = new Vector2(0, -label);
+                MetalBuilder.Well(R(grid, "Lining", Center, Center, Vector2.zero, new Vector2(gw + 8, gh + 8)));
+                for (int y = 0; y < rows; y++)
+                    for (int x = 0; x < cols; x++)
+                        MetalBuilder.Pocket(R(grid, $"Pocket_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)));
+                for (int y = 0; y < rows; y++)
+                    for (int x = 0; x < cols; x++)
+                        cells.Add(Img(R(grid, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.Glow.A(0f)));
+                items[k] = Stretch(grid, "Items");
+                items[k].pivot = TopLeft;
+                highlights[k] = Stretch(grid, "Highlights");
+                highlights[k].pivot = TopLeft;
+                boxes[k] = box.gameObject;
+                grids[k] = grid;
+            }
+            ui.CratesPanel = panel.gameObject;
+            ui.CrateBoxes = boxes;
+            ui.CrateGrids = grids;
+            ui.CrateItems = items;
+            ui.CrateHighlights = highlights;
+            ui.CrateCells = cells.ToArray();
             panel.gameObject.SetActive(false);
         }
 

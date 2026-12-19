@@ -84,6 +84,8 @@ namespace Stealth.Enemies
         public float MinLoudness = 0.05f;
         [Tooltip("Suspicion added by one noise at full loudness (a footstep right next to the robot).")]
         [SerializeField] internal float SuspicionPerNoise = 0.5f;
+        [Tooltip("Share of a sound a thumper's muffling field lets through, made in it or heard in it (MuffleRules) — for the robots' ears and the players' alike.")]
+        public float MuffleField = 0.06f;
 
         public float Transmission(SoundMaterial m) => m switch
         {

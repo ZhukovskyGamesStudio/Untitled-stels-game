@@ -1,3 +1,4 @@
+using Stealth.Enemies;
 using Stealth.Level;
 using System.Collections.Generic;
 using System.Linq;
@@ -87,6 +88,7 @@ namespace Stealth.EditorTools
             var flatDoor = Prefab($"{LevelPrefabs}/FlatDoor.prefab", () => BuildHingedDoor("FlatDoor", DoorKind.Entry, LevelMetrics.DoorWidth, "flat_leaf", "flat_side_leaf", "FlatDoor", "FlatDoorTrim", "Metal"));
             var narrowDoor = Prefab($"{LevelPrefabs}/NarrowDoor.prefab", () => BuildHingedDoor("NarrowDoor", DoorKind.Wood, LevelMetrics.NarrowDoorWidth, "wood_leaf", "wood_leaf", "WoodDoor", "Metal", "DoorFrame"));
             var light = Prefab($"{LevelPrefabs}/RoomLight.prefab", BuildRoomLight);
+            var basementLight = Prefab($"{LevelPrefabs}/BasementLight.prefab", BuildBasementLight);
             var troffer = Prefab($"{LevelPrefabs}/Troffer.prefab", BuildTroffer);
             var trofferLouvre = Prefab($"{LevelPrefabs}/TrofferLouvre.prefab", BuildTrofferLouvre);
             var trofferDisc = Prefab($"{LevelPrefabs}/TrofferDisc.prefab", BuildTrofferDisc);
@@ -294,6 +296,7 @@ namespace Stealth.EditorTools
                 art.ShopDoor = shopDoor;
                 art.VehicleDoor = vehicleDoor;
                 art.RoomLight = light;
+                art.BasementLight = basementLight;
                 art.Troffer = troffer;
                 art.TrofferLouvre = trofferLouvre;
                 art.TrofferDisc = trofferDisc;
@@ -342,6 +345,7 @@ namespace Stealth.EditorTools
             Link(levelArt, ref levelArt.RoomProbe, Prefab($"{LevelPrefabs}/RoomProbe.prefab", BuildRoomProbe));
             Link(levelArt, ref levelArt.LiveMirror, Prefab($"{LevelPrefabs}/LiveMirror.prefab", MirrorsBuilder.BuildLiveMirror));
             Link(levelArt, ref levelArt.BreachFrame, breach);
+            Link(levelArt, ref levelArt.BasementLight, basementLight);
             Link(levelArt, ref levelArt.HoleFrame, hole);
             Link(levelArt, ref levelArt.InnerWindowFrame, innerWindow);
             Link(levelArt, ref levelArt.HighVentFrame, highVent);
@@ -424,6 +428,8 @@ namespace Stealth.EditorTools
         {
             var root = new GameObject("LevelRoot");
             root.AddComponent<LightBudget>(); // only the lamps that fit the shadow atlas are drawn
+            // the detectors' fields over the view: it feeds the full-screen pass FieldContour (StylesBuilder.AddFieldFeature)
+            root.AddComponent<FieldContours>();
             var surface = root.AddComponent<NavMeshSurface>();
             surface.collectObjects = CollectObjects.Children;
             surface.useGeometry = UnityEngine.AI.NavMeshCollectGeometry.PhysicsColliders;

@@ -25,12 +25,15 @@ MonoBehaviour:
     PeripheralDistance: 2.5
     DetectionSpeed: 0.6
     EyePitch: 0
-    HearingMultiplier: 0
+    HearingMultiplier: 1
+    HearingSpeed: 0.8
     ContactDistance: 1.6
-    SeismicRange: 10
+    SeismicRange: 0
     SeismicSpeed: 0.8
     SeismicPeriod: 2.6
     SeismicWaveSpeed: 9
+    MuffleRadius: 3.5
+    MuffleAlertScale: 2
     SmellRange: 0
     SmellSpeed: 1.5
   Traits:
@@ -45,11 +48,11 @@ MonoBehaviour:
     AlarmOnDetect: 0
     AlarmRadius: 30
     SnitchCooldown: 12
-    AttackRange: 1.9
+    AttackRange: 0
     AttackCooldown: 1.7
     Windup: 0.75
     SuspiciousAt: 0.25
-    SuspicionDecay: 0.12
+    SuspicionDecay: 0.25
     PatrolWaitMin: 1
     PatrolWaitMax: 3.5
     InvestigateLookTime: 3

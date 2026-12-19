@@ -30,7 +30,7 @@ namespace Stealth.Level
                     if (vault) { PlanWallFinish(list, post, a, b, none, true); continue; }
                     var look = k >= 0 ? g.RoomLooks[k] : default;
                     bool tiled = k >= 0 && look.Lower != null;
-                    if (g.Baseboard && !(tiled && FloorDecor.TilesToTheFloor(look.Lower)))
+                    if (g.Baseboard && !layout.InBasement(room) && !(tiled && FloorDecor.TilesToTheFloor(look.Lower)))
                         list.Add(new DecorPiece { Kind = g.Cove != null ? DecorKind.CoveBase : DecorKind.Baseboard, Position = post.At((a + b) / 2f), Rotation = Quaternion.LookRotation(post.Normal), Scale = new Vector3(b - a, 1f, 1f), Variant = CoveOf(room, layout, g) });
                     if (!g.Crown && post.Y1 >= LevelMetrics.WallHeight - 0.05f && FloorDecor.HangsInAGrid(DecorLooks.CeilingOver(post, layout, g)))
                         list.Add(new DecorPiece { Kind = DecorKind.CeilingEdge, Position = post.At((a + b) / 2f) + Vector3.up * LevelMetrics.WallHeight, Rotation = Quaternion.LookRotation(post.Normal), Scale = new Vector3(b - a, 1f, 1f) });
@@ -93,7 +93,7 @@ namespace Stealth.Level
             return k > 0 ? k : 0;
         }
 
-        internal static void PlanFace(List<DecorPiece> list, WallFace f, LevelShell shell, StyleGeometry g, int lookIndex = -1, List<SwitchSpot> switches = null, Material ceiling = null, int cove = 0)
+        internal static void PlanFace(List<DecorPiece> list, WallFace f, LevelShell shell, StyleGeometry g, int lookIndex = -1, List<SwitchSpot> switches = null, Material ceiling = null, int cove = 0, bool bare = false)
         {
             var look = lookIndex >= 0 ? g.RoomLooks[lookIndex] : default;
             bool plain = lookIndex >= 0 && look.Plain, tiled = lookIndex >= 0 && look.Lower != null;
@@ -128,7 +128,7 @@ namespace Stealth.Level
 
             // under a vent the panels must clear its bottom flange too
             bool wainscot = !plain && fullHeight && g.WainscotHeight > 0f && f.Y1 >= g.WainscotHeight + (toTop ? 0.02f : FrameReach);
-            if (fullHeight && g.Baseboard && !wainscot && !(tiled && FloorDecor.TilesToTheFloor(look.Lower)) && f.Y1 >= 0.2f)
+            if (fullHeight && g.Baseboard && !bare && !wainscot && !(tiled && FloorDecor.TilesToTheFloor(look.Lower)) && f.Y1 >= 0.2f)
                 foreach (var (a, b) in low)
                     if (g.Cove != null) list.Add(new DecorPiece { Kind = DecorKind.CoveBase, Position = At((a + b) / 2f, 0f), Rotation = rot, Scale = new Vector3(b - a, 1f, 1f), Variant = cove });
                     else Run(DecorKind.Baseboard, 0f, a, b);

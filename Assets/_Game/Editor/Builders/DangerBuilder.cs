@@ -19,6 +19,74 @@ namespace Stealth.EditorTools
     /// </summary>
     public static class DangerBuilder
     {
+        /// <summary>
+        /// The gunner's gun arm (<see cref="RobotGun"/>): the model's parts …GunUpper… on a pivot at the shoulder, …GunFore… on
+        /// one at the elbow, …GunBarrel… on one on the gun's axis under it (they spin about the bore); the muzzle on the
+        /// forearm, the laser sight and its spot, a few rounds' streaks and the muzzle's flash.
+        /// </summary>
+        static RobotGun GunArm(GameObject root, Vector3 shoulder, Vector3 elbow, Vector3 axis, float muzzleZ)
+        {
+            var anim = root.GetComponent<RobotAnimator>();
+            var model = anim.Model;
+            var upper = Child(model, "GunUpperPivot", shoulder).transform;
+            var fore = Child(model, "GunForePivot", elbow).transform;
+            var barrels = Child(fore, "GunBarrelPivot", new Vector3(axis.x, axis.y, elbow.z) - elbow).transform;
+            int moved = 0;
+            foreach (var t in model.GetComponentsInChildren<Transform>(true))
+            {
+                if (t == upper || t == fore || t == barrels) continue;
+                if (t.name.Contains("GunBarrel")) { t.SetParent(barrels, true); moved++; }
+                else if (t.name.Contains("GunUpper")) { t.SetParent(upper, true); moved++; }
+                else if (t.name.Contains("GunFore")) { t.SetParent(fore, true); moved++; }
+            }
+            if (moved == 0) Debug.LogError($"[Builder] {root.name}: the model has no *GunUpper / *GunFore / *GunBarrel parts for its gun arm");
+            var gun = root.AddComponent<RobotGun>();
+            gun.Model = model;
+            gun.Upper = upper;
+            gun.Fore = fore;
+            gun.Barrels = barrels;
+            gun.Shoulder = shoulder;
+            gun.Elbow = elbow;
+            gun.Bore = new Vector3(axis.x, axis.y, muzzleZ);
+            gun.BoreDir = Vector3.forward;
+            gun.Muzzle = Child(fore, "Muzzle", gun.Bore - elbow).transform;
+
+            LineRenderer Line(string name, Transform parent, string material, float width)
+            {
+                var line = Child(parent, name).AddComponent<LineRenderer>();
+                line.sharedMaterial = M(material);
+                line.widthMultiplier = width;
+                line.positionCount = 2;
+                line.useWorldSpace = true;
+                line.numCapVertices = 0;
+                line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                line.receiveShadows = false;
+                line.enabled = false;
+                return line;
+            }
+            Transform Card(string name, Transform parent, Vector3 at, float size, string material)
+            {
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Object.DestroyImmediate(q.GetComponent<Collider>());
+                q.name = name;
+                q.transform.SetParent(parent, false);
+                q.transform.localPosition = at;
+                q.transform.localScale = new Vector3(size, size, 1f);
+                var r = q.GetComponent<MeshRenderer>();
+                r.sharedMaterial = M(material);
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                q.SetActive(false);
+                return q.transform;
+            }
+            gun.Laser = Line("Laser", root.transform, "GunLaser", 0.008f);
+            gun.Dot = Card("LaserDot", root.transform, Vector3.zero, 0.05f, "GunDot");
+            gun.Rounds = new LineRenderer[6];
+            for (int i = 0; i < gun.Rounds.Length; i++) gun.Rounds[i] = Line($"Round{i}", root.transform, "Tracer", 0.012f);
+            gun.Flash = Card("MuzzleFlash", gun.Muzzle, new Vector3(0f, 0f, 0.05f), 0.22f, "GunFlash");
+            return gun;
+        }
+
         /// <summary>The model if it is there, else its stand-in (a new kind before its own model is exported).</summary>
         static string ModelOr(string file, string standIn)
         {
@@ -33,6 +101,18 @@ namespace Stealth.EditorTools
             const string fx = "FX";
             Mat(fx, "Goo", new Color(0.36f, 0.62f, 0.22f), smoothness: 0.85f);
             Mat(fx, "Tracer", new Color(1.6f, 1.3f, 0.5f), unlit: true);
+            // the gunner's laser sight: a thin, half-seen red line (a pointer, not a beam weapon), its spot where it ends,
+            // the rounds' streaks and the muzzle's flash (RobotGun)
+            Additive(Mat(fx, "GunLaser", new Color(1.5f, 0.06f, 0.03f, 0.4f), unlit: true));
+            SoftAdditive(Mat(fx, "GunDot", new Color(2.2f, 0.12f, 0.06f, 0.9f), unlit: true), "SoftGlow");
+            SoftAdditive(Mat(fx, "GunFlash", new Color(2.4f, 1.6f, 0.7f, 1f), unlit: true), "SoftGlow");
+        }
+
+        static Material SoftAdditive(Material m, string sprite)
+        {
+            m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{SpritesDir}/{sprite}.png"));
+            Additive(m);
+            return m;
         }
 
         /// <summary>
@@ -430,6 +510,8 @@ namespace Stealth.EditorTools
                     s.ViewDistance = 15f; s.ViewAngle = 100f; s.DetectionSpeed = 0.7f;
                     t.PatrolSpeed = 1.8f; t.InvestigateSpeed = 2.8f; t.ChaseSpeed = 3.6f;
                     t.Attack = AttackKind.Shoot; t.AttackRange = 11f; t.AttackCooldown = 2.8f; // break the line of sight between shots
+                    // a rotary gun: a 5 s burst into the point its aim stopped on, then off to a dock to reload (MinigunRules)
+                    t.BurstTime = 5f; t.BurstRate = 12f; t.BurstSpread = 0.35f; t.AttacksPerCharge = 1; t.RechargeTime = 20f;
                     t.CarriesPlayers = true;
                     t.AlarmOnDetect = true; // a guard: a chase sounds the house's alarm
                     t.DragGrip = new Vector3(-0.45f, 0.85f, -0.35f);
@@ -437,7 +519,10 @@ namespace Stealth.EditorTools
                 // the gun is its right forearm: it drags with the left arm, the fist (S16_Derelict.gunner — sh, el, the fist at Blender +x)
                 ActorsBuilder.DragArm(go, new Vector3(-0.44f, 1.58f, 0f), new Vector3(-0.5f, 1.18f, 0.06f), new Vector3(-0.5f, 0.8f, 0.13f));
                 var rc = go.GetComponent<RobotController>();
-                var muzzle = Child(go.transform, "Muzzle", new Vector3(0.5f, 1.1f, 0.99f));
+                // the gun arm aims itself (RobotGun): the shoulder and elbow of S16_Derelict.gunner's right arm, the gun's axis
+                // along +Z at x 0.5, y 1.1, the muzzle ring's face at z 0.99 (Blender -x and -y: the import mirrors X)
+                rc.Gun = GunArm(go, shoulder: new Vector3(0.44f, 1.58f, 0f), elbow: new Vector3(0.5f, 1.12f, 0.18f), axis: new Vector3(0.5f, 1.1f, 0f), muzzleZ: 0.99f);
+                var muzzle = rc.Gun.Muzzle.gameObject;
                 rc.Muzzle = muzzle.transform;
                 var tracer = Child(muzzle.transform, "Tracer").AddComponent<LineRenderer>();
                 tracer.sharedMaterial = M("Tracer");

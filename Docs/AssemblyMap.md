@@ -89,7 +89,7 @@ that uses them drops out too. Biggest casualties: `PlanGenerator` (5.2k lines), 
 | --- | --- | --- | --- |
 | C1 | `LevelBuilder.Rectangles / LightSpots / WindowSpots / WindowCuts / StairBands / Wall / KeepsMoving` are static geometry inside the MonoBehaviour-facing builder. `LightMood`, `RoomLighting` and `ActiveLevel` live in `LevelBuilder.cs`. | Move the static geometry to a pure `LevelGeometry`. Give `LightMood` and `RoomLighting` their own files. | Furnisher, ArchitecturePlanner, HouseFeatures, VentPlan, DangerZones → LevelLayout → PlanGenerator, HousePlan, LevelGenerator: **~20k lines** |
 | C2 | `Storage.Follows` (string helper on the component), used by `StorageMath` | Move it into `StorageMath` | ItemCatalog → LootPlanner, MetaRules, TeamStash, … |
-| C3 | `StashCart.Cell`, `StashCart.Place` used by `Cargo`, `PackWrap`, `CarShelves` | Move them to a pure `CartGrid` | the car bed rules |
+| C3 | `StashCart.Cell`, `StashCart.Place` used by `Cargo`, `PackWrap` | Move them to a pure `CartGrid` | the car bed rules |
 | C4 | `RoomLight.TallCone` (const on the component) used by `RoomLighting` | Move it to `RoomLighting` | RoomLighting, PanelLights |
 | C5 | `PlayerInputState` declared in `PlayerMotor.cs` | Give it its own file | DevFlags → BuildVariants → Controls, Upscalers, GasView |
 | C6 | `KeyCapView.WheelCode` used by `HudRules` | Move it to `KeyBinding` | HintRules, HudRules |

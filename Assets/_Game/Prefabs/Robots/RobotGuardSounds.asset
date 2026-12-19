@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Stealth.Game::Stealth.Enemies.RobotSoundSet
   Motor: {fileID: 0}
   MotorPitch: 1
-  Charging: {fileID: 8300000, guid: a1259822541dd59428ffd7e971303bbe, type: 3}
-  Patrolling: {fileID: 8300000, guid: 8c56e57e2bf41fd42978e52882fb2906, type: 3}
+  Charging: {fileID: 0}
+  Patrolling: {fileID: 0}
   Chasing: {fileID: 8300000, guid: 9e9350fd1f061ba4ea7feebdec15ad24, type: 3}
   Speaks: 1
   VoicePitch: 1

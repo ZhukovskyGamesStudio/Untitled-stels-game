@@ -29,7 +29,8 @@ namespace Stealth.Level
                 if (f.Y0 > 0.001f || f.Y1 < LevelMetrics.WallHeight - 0.05f || f.Length < 1.4f || WallFaceDecor.InVault(f, layout)) continue;
                 var room = DecorLooks.RoomOf(f, layout);
                 if (room == null || TheoristFlat.Pinned(layout, room)) continue; // (his walls are pinned over: TheoristFlat)
-                var choice = WallThings.For(layout.PlanKind, room.Type);
+                // (the basement has no signs, plans or thermostats: bare concrete — LevelLayout.InBasement)
+                var choice = layout.InBasement(room) ? System.Array.Empty<WallThing>() : WallThings.For(layout.PlanKind, room.Type);
                 int n = choice.Length == 0 ? 0 : Count(rng, g.ThingChance * f.Length / 4f);
                 if (n == 0) continue;
                 int k = g.RoomLooks != null && g.RoomLooks.Length > 0 ? g.RoomLookOf(DecorLooks.LookType(room, layout), DecorLooks.LookPick(room, layout)) : -1;

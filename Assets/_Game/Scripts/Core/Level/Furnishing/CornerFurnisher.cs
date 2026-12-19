@@ -52,7 +52,7 @@ namespace Stealth.Level
                     bool wz = !Inside.InRoom(room.Floor, room.Id, x, z - 0.6f) || !Inside.InRoom(room.Floor, room.Id, x, z + 0.6f);
                     if (!wx || !wz || !Chance(0.45)) continue;
                     PropKind Pick(params PropKind[] kinds) => kinds[Rng.Next(kinds.Length)];
-                    var kind = room.Type switch
+                    var kind = Layout.InBasement(room) ? Pick(PropKind.Boxes, PropKind.DrumPair, PropKind.HandTruck) : room.Type switch
                     {
                         RoomType.Lounge => Pick(PropKind.FloorLamp, PropKind.Plant, PropKind.PlanterLarge),
                         RoomType.Lobby => Pick(PropKind.FloorLamp, PropKind.PlanterLarge, PropKind.UmbrellaStand),

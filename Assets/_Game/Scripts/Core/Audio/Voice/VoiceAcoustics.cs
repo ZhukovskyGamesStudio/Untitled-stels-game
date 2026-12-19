@@ -129,8 +129,10 @@ namespace Stealth.Audio
                 VoiceSpace.Tiled => new VoiceReverb { Decay = 1.4f, Room = -800f, RoomHF = -150f, Reflections = -400f, Reverb = 150f, Diffusion = 75f, Density = 60f },
                 VoiceSpace.Hall => new VoiceReverb { Decay = 2.4f, Room = -1000f, RoomHF = -500f, Reflections = -1100f, Reverb = -350f, Diffusion = 100f, Density = 100f },
                 VoiceSpace.Metal => new VoiceReverb { Decay = 1.7f, Room = -900f, RoomHF = -300f, Reflections = -600f, Reverb = -250f, Diffusion = 55f, Density = 80f },
-                VoiceSpace.Tunnel => new VoiceReverb { Decay = 3.2f, Room = -700f, RoomHF = -700f, Reflections = -700f, Reverb = -200f, Diffusion = 90f, Density = 100f,
-                    EchoDelay = 0.3f, EchoDecay = 0.3f, EchoWet = 0.25f },
+                // the sewer: a quarter of the echo and of the tail it had (the play of 2026-12-17: «too obvious, sounds bad») —
+                // −12 dB of reverb, a quarter of the echo's share, a shorter tail
+                VoiceSpace.Tunnel => new VoiceReverb { Decay = 1.6f, Room = -1900f, RoomHF = -900f, Reflections = -1900f, Reverb = -1400f, Diffusion = 90f, Density = 100f,
+                    EchoDelay = 0.3f, EchoDecay = 0.2f, EchoWet = 0.0625f },
                 _ => new VoiceReverb { Decay = 0.9f, Room = -1100f, RoomHF = -600f, Reflections = -900f, Reverb = -700f, Diffusion = 100f, Density = 100f },
             };
             float reference = space == VoiceSpace.Hall ? 9f : space == VoiceSpace.Tunnel ? 7f : 4.5f; // side of a typical room of the kind

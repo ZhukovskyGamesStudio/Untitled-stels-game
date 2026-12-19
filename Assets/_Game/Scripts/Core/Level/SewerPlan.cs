@@ -68,7 +68,7 @@ namespace Stealth.Level
         public const float PassageHalf = 0.75f, DoorOut = 4.2f;
         /// <summary>
         /// The middle of the passage's stretch alongside the tunnel: right behind the tunnel's wall, or further out where it
-        /// passes the basement's alcove and its shaft (on the left, +Z, by <see cref="Basement.AlcoveX"/>).
+        /// passes the basement's alcove and its shaft (on <see cref="Basement.AlcoveSide"/>, by <see cref="Basement.AlcoveX"/>).
         /// </summary>
         public const float AlongZ = DoorOut + PassageHalf, AlongPastAlcove = 6.25f;
         /// <summary>
@@ -185,10 +185,10 @@ namespace Stealth.Level
                 return;
             }
             var along = new Vector3(Mathf.Sign(hx - dx), 0f, 0f);
-            // the alcove (sewer-local: the basement's x less the shift of the frames) on the left, where the way along passes it
+            // the alcove (sewer-local: the basement's x less the shift of the frames) on its side, where the way along passes it
             float shift = Basement.GateX - SegmentLength * behind;
             float a0 = Basement.AlcoveX - Basement.AlcoveHalf - 0.2f - shift, a1 = Basement.AlcoveX + Basement.AlcoveHalf + 0.2f - shift;
-            bool byAlcove = side > 0 && Mathf.Min(dx, hx) - PassageHalf < a1 && Mathf.Max(dx, hx) + PassageHalf > a0;
+            bool byAlcove = side == Basement.AlcoveSide && Mathf.Min(dx, hx) - PassageHalf < a1 && Mathf.Max(dx, hx) + PassageHalf > a0;
             float turnZ = byAlcove ? AlongPastAlcove : AlongZ;
             if (Mathf.Abs(hz) >= turnZ + 2f * PassageHalf)
             {
@@ -284,8 +284,8 @@ namespace Stealth.Level
                 // climbed — its lid is shut now, there is no way back up
                 var alcove = p.Segments[behind - 1];
                 alcove.Alcove = true;
-                alcove.LampSide = -1;
-                alcove.Junk.RemoveAll(j => j.side > 0);
+                alcove.LampSide = -Basement.AlcoveSide;
+                alcove.Junk.RemoveAll(j => j.side == Basement.AlcoveSide);
                 p.Segments[behind - 1] = alcove;
             }
             p.EntryLadderX = afterHouse ? SegmentLength * (behind - 1) + 3f : -1f;

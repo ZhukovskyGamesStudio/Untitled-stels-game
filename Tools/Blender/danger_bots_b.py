@@ -306,15 +306,19 @@ def gunner():
                                    seg=12, round_caps=.02)])
     s.part("BodyArmFore", [s.loft([(.86, .11, .115, 3.4, x + .01, -.01), (1.03, .135, .14, 3.8, x + .01, -.02),
                                    (1.17, .1, .105, 3.4, x, -.01)], seg=16, round_caps=.026)])
-    # right arm (blender -x): upper arm down to the elbow, the gun forward from it
-    body.append(s.loft([(1.17, .085, .088, 3.0, -x, 0), (1.36, .095, .098, 3.2, -x, 0), (1.5, .088, .09, 3.0, -x + .01, 0)],
-                       seg=12, round_caps=.02))
+    # right arm (blender -x): upper arm down to the elbow, the gun forward from it — parts of their own (BodyGunUpper,
+    # BodyGunFore, AccentGunUpper, AccentGunFore, AccentGunBarrel): the game aims the arm at its target and spins the
+    # barrels (RobotGun; the joints at GUN_SHOULDER / GUN_ELBOW, the barrels round the axis x GUN_X, z GUN_Z)
+    s.part("BodyGunUpper", [s.loft([(1.17, .085, .088, 3.0, -x, 0), (1.36, .095, .098, 3.2, -x, 0), (1.5, .088, .09, 3.0, -x + .01, 0)],
+                                   seg=12, round_caps=.02)])
+    gun_fore = []
     gun = s.loft([(-.1, .1, .115, 3.6), (.12, .125, .14, 4.0), (.36, .11, .125, 3.8), (.42, .095, .1, 3.2)],
                  seg=16, axis="-Y", loc=(GUN_X, .02, GUN_Z), round_caps=.03)                           # receiver
     s.groove(gun, "Y", -.18, .012, .007)
-    body.append(gun)
-    body.append(s.rbox((.06, .16, .07), (GUN_X, -.12, GUN_Z + .14), r=.02, seg=2))                 # top rail
-    body.append(s.rbox((.12, .14, .1), (GUN_X + .02, .02, GUN_Z - .1), r=.03, seg=2))               # feed housing
+    gun_fore.append(gun)
+    gun_fore.append(s.rbox((.06, .16, .07), (GUN_X, -.12, GUN_Z + .14), r=.02, seg=2))             # top rail
+    gun_fore.append(s.rbox((.12, .14, .1), (GUN_X + .02, .02, GUN_Z - .1), r=.03, seg=2))           # feed housing
+    s.part("BodyGunFore", gun_fore)
     s.part("Body", body)
 
     acc = []
@@ -326,7 +330,7 @@ def gunner():
         acc.append(s.ball(.1, (sx * (G_ARM_X - .05), 0, 1.53), seg=12))                             # shoulder joint
     s.part("AccentArmUpper", [s.ball(.08, (x, 0, 1.19), seg=12)])                                   # left elbow
     hand = [s.ball(.075, (x + .01, -.012, .88), seg=12)]                                            # left wrist
-    acc.append(s.ball(.09, (-x, .0, 1.14), seg=12))                                                 # right elbow
+    s.part("AccentGunUpper", [s.ball(.09, (-x, .0, 1.14), seg=12)])                                 # right elbow
     xh = x + .01                                                                                    # left mitten
     hand.append(s.rbox((.15, .2, .16), (xh, -.015, .79), r=.035, seg=2))
     f = s.rbox((.14, .19, .11), (xh + .005, -.03, .68), r=.04, seg=2, rot=(R(-12), 0, 0))
@@ -353,17 +357,19 @@ def gunner():
         t = (k + .5) / 7
         p = (bp[0].lerp(bp[1], t * 2) if t < .5 else bp[1].lerp(bp[2], t * 2 - 1))
         acc.append(s.rcyl(.022, .09, (p.x, p.y - .045, p.z), seg=8, r=.005, bevel_seg=1, rot=(0, R(48), 0)))
-    # the gun: rotary barrel cluster in a shroud, a muzzle ring
+    # the gun: rotary barrel cluster in a shroud, a muzzle ring — all of it round about the gun's axis: it spins
+    barrels = []
     for k in range(3):
         a = k / 3 * math.tau + R(90)
         bx, bz = GUN_X + math.cos(a) * .045, GUN_Z + math.sin(a) * .045
-        acc.append(s.rcyl(.032, .56, (bx, -.7, bz), axis="Y", seg=10, r=.006, bevel_seg=1))
-    acc.append(s.rcyl(.11, .12, (GUN_X, -.45, GUN_Z), axis="Y", seg=20, r=.012))                  # shroud collar
-    acc.append(s.rcyl(.1, .07, (GUN_X, -.955, GUN_Z), axis="Y", seg=20, r=.012))                  # muzzle shroud
-    acc.append(s.rcyl(.1, .04, (GUN_X, -.72, GUN_Z), axis="Y", seg=20, r=.008))                   # barrel clamp
-    acc.append(s.rcyl(.15, .12, (GUN_X - .02, -.06, GUN_Z - .17), axis="X", seg=20, r=.015))      # ammo drum
-    acc.append(s.rcyl(.04, .03, (GUN_X, -.5, GUN_Z), axis="Y", seg=12, r=.006))                   # (spindle)
-    acc.append(rod((GUN_X, -.42, GUN_Z), (GUN_X, -.97, GUN_Z), .03, seg=10))
+        barrels.append(s.rcyl(.032, .56, (bx, -.7, bz), axis="Y", seg=10, r=.006, bevel_seg=1))
+    barrels.append(s.rcyl(.1, .07, (GUN_X, -.955, GUN_Z), axis="Y", seg=20, r=.012))              # muzzle shroud
+    barrels.append(s.rcyl(.1, .04, (GUN_X, -.72, GUN_Z), axis="Y", seg=20, r=.008))               # barrel clamp
+    barrels.append(s.rcyl(.04, .03, (GUN_X, -.5, GUN_Z), axis="Y", seg=12, r=.006))               # (spindle)
+    barrels.append(rod((GUN_X, -.42, GUN_Z), (GUN_X, -.97, GUN_Z), .03, seg=10))
+    s.part("AccentGunBarrel", barrels)
+    s.part("AccentGunFore", [s.rcyl(.11, .12, (GUN_X, -.45, GUN_Z), axis="Y", seg=20, r=.012),     # shroud collar
+                             s.rcyl(.15, .12, (GUN_X - .02, -.06, GUN_Z - .17), axis="X", seg=20, r=.015)])  # ammo drum
     # ammo belt: ribbed, from the box's right side round under the shoulder to the feed housing
     path = [Vector((-.25, .42, 1.22)), Vector((-.4, .34, 1.12)), Vector((-.5, .2, 1.0)), Vector((-.49, .06, 1.0))]
     pts, radii = [], []

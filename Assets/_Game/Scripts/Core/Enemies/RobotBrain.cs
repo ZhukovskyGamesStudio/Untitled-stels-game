@@ -47,6 +47,14 @@ namespace Stealth.Enemies
         [Tooltip("How fast the wave runs, m/s.")]
         public float SeismicWaveSpeed = 9f;
 
+        [Header("Muffling field")]
+        [Tooltip("The thumper: round it, floor to ceiling, sound dies (MuffleRules): a player inside hears next to nothing, nothing " +
+                 "made inside is heard outside — by players or robots — and nothing outside is heard inside. The robot itself hears " +
+                 "only what is made inside its field: it notices whom it is muffling. Radius when calm, metres (0 = no field).")]
+        public float MuffleRadius;
+        [Tooltip("The field grows this many times once it has noticed someone (warning, chase).")]
+        public float MuffleAlertScale = 2f;
+
         [Header("Floor lidar")]
         [Tooltip("A laser line spinning around the robot at ankle height, this long (0 = none). Feet on the floor that cross it " +
                  "are noticed; standing on a chair or a desk, or jumping over it, is not.")]
@@ -115,7 +123,7 @@ namespace Stealth.Enemies
             AttackKind.Pester => 0.25f, // only noise
             AttackKind.Net => 0.35f,    // holds for a moment
             AttackKind.Gas => 0.5f,
-            AttackKind.Shriek => 0.6f,  // stuns everyone near
+            AttackKind.Shriek => 0.6f,  // deafens everyone near
             AttackKind.Sedate => 0.8f,  // out whatever the health
             AttackKind.Shoot => 0.9f,   // from across the room
             _ => 0.55f,                 // a blow
@@ -125,6 +133,12 @@ namespace Stealth.Enemies
         [SerializeField] internal int AttacksPerCharge;
         [Tooltip("Seconds it stays at the charging dock to make its attacks again (a new net).")]
         [SerializeField] internal float RechargeTime = 10f;
+        [Tooltip("A shooting robot's burst (the gunner's rotary gun, MinigunRules), seconds of fire into the point its aim stopped on; 0 — one shot.")]
+        public float BurstTime;
+        [Tooltip("Rounds a second in a burst.")]
+        public float BurstRate = 12f;
+        [Tooltip("How wide the rounds of a burst scatter round its aim, metres across.")]
+        public float BurstSpread = 0.35f;
 
         [Header("Carrying players")]
         [Tooltip("A player it knocks out (or one lying near, put down by its side) it lifts and carries away: a servant to the prison, a renegade to its lair.")]
@@ -908,18 +922,24 @@ namespace Stealth.Enemies
                         BeginInvestigation(LastKnown, false, now);
                         break;
                     }
-                    var to = Target.Position - m_Body.Position;
+                    // a robot without eyes knows only where it last sensed them (a noise, a tremor): it goes there and
+                    // strikes there, and only while that is fresh — a player gone silent beside it is not found (the play of
+                    // 2026-12-17: the banshee shrieked at players it could not hear)
+                    var aim = BlindChase ? LastKnown : Target.Position;
+                    var to = aim - m_Body.Position;
                     float above = to.y;
                     to.y = 0; // flying robots dive at the player
                     // a blow from the floor: not at someone a flight of stairs up or down (it struck through the landing)
-                    bool inReach = m_Traits.CanAttack && to.magnitude <= m_Traits.AttackRange
+                    // (no reach — the thumper — strikes nothing, even standing on the spot it heard: the play of 2026-12-18)
+                    bool inReach = m_Traits.CanAttack && m_Traits.AttackRange > 0f && to.magnitude <= m_Traits.AttackRange
+                                   && (!BlindChase || now - m_LastSense <= BlindStrikeFresh)
                                    && (RoleRules.Ranged(m_Traits.Attack) || m_Traits.HoverHeight > 0f || TelegraphRules.ReachesHeight(above));
                     // an attack made from afar (a shot, a net, a shriek): it stands while it has them in reach and in its senses
                     if (inReach && RoleRules.Ranged(m_Traits.Attack) && now - m_LastSense < 1f) m_Body.Stop();
                     else m_Body.MoveTo(LastKnown, m_Traits.ChaseSpeed);
                     if (inReach)
                     {
-                        m_Body.Face(Target.Position, dt);
+                        m_Body.Face(aim, dt);
                         if (now >= m_NextAttack)
                         {
                             m_NextAttack = now + m_Traits.AttackCooldown;
@@ -929,6 +949,12 @@ namespace Stealth.Enemies
                     break;
             }
         }
+
+        /// <summary>It chases without eyes: by what it last heard or felt, not by where its target is.</summary>
+        bool BlindChase => !m_Senses.HasEyes;
+
+        /// <summary>A robot without eyes strikes only this soon after it last sensed its target, seconds.</summary>
+        public const float BlindStrikeFresh = 1.2f;
 
         /// <summary>
         /// Its way is blocked again and again (a crowd in a narrow place): it gives up where it was going — a spot it went to

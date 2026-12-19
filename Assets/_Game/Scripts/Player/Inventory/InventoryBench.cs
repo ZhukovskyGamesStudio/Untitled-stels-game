@@ -10,7 +10,7 @@ namespace Stealth.Player
 {
     /// <summary>
     /// The backpack and the car's workbench (<see cref="GameManager.Bench"/>): things onto it, off it, about on it, «combine»;
-    /// and the trunk's shelves (<see cref="GameManager.Shelves"/>) the same way, each by its number.
+    /// and the car's crates (<see cref="GameManager.Crates"/>) the same way, each by its number.
     /// </summary>
     public sealed class InventoryBench
     {
@@ -74,44 +74,60 @@ namespace Stealth.Player
             if (m_Inv.CanAct) Crafting?.CombineServer(m_Inv.Player);
         }
 
-        public void RequestShelf(int shelf, int index, byte x, byte y, byte rot) => m_Inv.Link.RequestShelf((byte)shelf, index, x, y, rot);
+        public void RequestCrate(int crate, int index, byte x, byte y, byte rot) => m_Inv.Link.RequestCrate((byte)crate, index, x, y, rot);
 
-        public void RequestUnshelf(int shelf, InventoryEntry from, byte x, byte y, byte rot) => m_Inv.Link.RequestUnshelf((byte)shelf, from, x, y, rot);
+        public void RequestUncrate(int crate, InventoryEntry from, byte x, byte y, byte rot) => m_Inv.Link.RequestUncrate((byte)crate, from, x, y, rot);
 
-        public void RequestShelfMove(int shelf, InventoryEntry from, byte x, byte y, byte rot) => m_Inv.Link.RequestShelfMove((byte)shelf, from, x, y, rot);
+        public void RequestCrateMove(int crate, InventoryEntry from, byte x, byte y, byte rot) => m_Inv.Link.RequestCrateMove((byte)crate, from, x, y, rot);
 
-        /// <summary>The shelf of this number is fitted and in reach (and the player can act).</summary>
-        bool AtShelf(int number, out TeamStash shelf)
+        /// <summary>The crate of this number stands in the stack and is in reach (and the player can act).</summary>
+        bool AtCrate(int number, out TeamStash crate)
         {
-            shelf = m_Inv.CanAct && InRun && UpgradeBench.AtShelf(m_Inv.transform.position, number) ? UpgradeBench.Shelf(number) : null;
-            return shelf != null;
+            crate = m_Inv.CanAct && InRun && UpgradeBench.AtCrate(m_Inv.transform.position, number) ? UpgradeBench.Crate(number) : null;
+            return crate != null;
         }
 
-        /// <summary>Server: a thing of the backpack onto a shelf.</summary>
-        public void ShelfServer(int number, int index, byte x, byte y, byte rot)
+        /// <summary>Server: a thing of the backpack into a crate.</summary>
+        public void CrateServer(int number, int index, byte x, byte y, byte rot)
         {
-            if (index < 0 || index >= m_Inv.Backpack.Entries.Count || !AtShelf(number, out var shelf) || m_Inv.Backpack.Locked(index)) return;
+            if (index < 0 || index >= m_Inv.Backpack.Entries.Count || !AtCrate(number, out var crate) || m_Inv.Backpack.Locked(index)) return;
             var e = m_Inv.Backpack.Entries[index];
-            if (!shelf.Add(e.Shape, e.Color, x, y, rot)) return;
+            if (!crate.Add(e.Shape, e.Color, x, y, rot)) return;
             m_Inv.Backpack.Entries.RemoveAt(index);
             m_Inv.Backpack.Changed();
         }
 
-        /// <summary>Server: a thing of a shelf into the backpack.</summary>
-        public void UnshelfServer(int number, InventoryEntry from, byte x, byte y, byte rot)
+        /// <summary>Server: a thing of a crate into the backpack.</summary>
+        public void UncrateServer(int number, InventoryEntry from, byte x, byte y, byte rot)
         {
-            if (!AtShelf(number, out var shelf) || shelf.IndexOf(from) < 0 || !m_Inv.Backpack.CanTake(from.Shape, rot, x, y)) return;
-            shelf.Take(from);
-            // (into a busy hand: the held thing makes way; with no room for it, it goes onto the shelf, else the floor)
+            if (!AtCrate(number, out var crate) || crate.IndexOf(from) < 0 || !m_Inv.Backpack.CanTake(from.Shape, rot, x, y)) return;
+            crate.Take(from);
+            // (into a busy hand: the held thing makes way; with no room for it, it goes into the crate, else the floor)
             m_Inv.Backpack.PlaceTaken(from.Shape, from.Color, x, y, rot, out var evicted);
             if (evicted is not { } held) return;
-            if (shelf.AddAll(new[] { held }, out _) == 0)
+            if (crate.AddAll(new[] { held }, out _) == 0)
                 Items?.SpawnItemServer(held.Shape, held.Color, m_Inv.transform.position + m_Inv.transform.forward * 0.6f + UnityEngine.Vector3.up * 0.3f, 0f);
         }
 
-        public void ShelfMoveServer(int number, InventoryEntry from, byte x, byte y, byte rot)
+        /// <summary>A grid a thing goes between with <see cref="CrateMoveServer"/>: a crate of the stack, or the workbench (<see cref="CarCrates.Bench"/>).</summary>
+        bool AtGrid(int number, out TeamStash grid)
         {
-            if (AtShelf(number, out var shelf)) shelf.Move(from, x, y, rot);
+            if (number == CarCrates.Bench) return AtBench(out grid);
+            return AtCrate(number, out grid);
+        }
+
+        /// <summary>
+        /// Server: a thing between the car's grids — to other cells of its crate, into another crate of the stack, between
+        /// a crate and the workbench (<see cref="CarCrates.Bench"/>, so its things are laid out for the bench straight from
+        /// the crates). <paramref name="number"/> = (<see cref="CarCrates.Pair"/>) the source's number × 16 + the target's.
+        /// </summary>
+        public void CrateMoveServer(int number, InventoryEntry from, byte x, byte y, byte rot)
+        {
+            var (of, to) = CarCrates.Unpair(number);
+            if (!AtGrid(of, out var source) || !AtGrid(to, out var crate) || source.IndexOf(from) < 0) return;
+            if (source == crate) { crate.Move(from, x, y, rot); return; }
+            if (!crate.Add(from.Shape, from.Color, x, y, rot)) return;
+            source.Take(from);
         }
     }
 }

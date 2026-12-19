@@ -997,29 +997,33 @@ def gunner(L):
     # ammo canister on the back, the belt over the right shoulder to the gun
     P.add("Body", L.box((.38, .2, .34), (0, .32, 1.42), r=.04))
     P.add("Accent", L.box((.4, .22, .04), (0, .32, 1.5), r=.01))
-    belt = [V((-.18, .25, 1.56)), V((-.3, .12, 1.66)), V((-.44, -.04, 1.55)), V((-.5, -.2, 1.26)), V((-.5, -.3, 1.18))]
+    belt = [V((-.18, .25, 1.56)), V((-.3, .12, 1.66)), V((-.44, -.04, 1.55))]
     P.add("Accent", [s.tube([tuple(p) for p in belt], .028, res=1, segments_per=4)])
+    arm_belt = [V((-.44, -.04, 1.55)), V((-.5, -.12, 1.36)), V((-.52, -.1, 1.2))]                       # (rides the arm)
+    P.add("AccentGunUpper", [s.tube([tuple(p) for p in arm_belt], .028, res=1, segments_per=4)])
     for sx in (-1, 1):
         sh = V((sx * .44, 0, 1.58))
         P.add("Body", L.ball(.17, (sx * .46, 0, 1.64), scale=(1, 1.1, .8)))                                # pauldron
         P.add("Accent", L.cyl(.18, .03, (sx * .47, 0, 1.58), rot=(0, math.radians(18 * sx), 0)))
         el = V((sx * .5, -.06, 1.18)) if sx > 0 else V((-.5, -.18, 1.12))
-        # (the left arm is parts of its own, a link each: it reaches for the ankle of a body it drags — RobotAnimator.DragArm)
-        up = "ArmUpper" if sx > 0 else ""
+        # (each arm is parts of its own, a link each: the left reaches for the ankle of a body it drags —
+        # RobotAnimator.DragArm; the right aims the gun — RobotGun)
+        up = "ArmUpper" if sx > 0 else "GunUpper"
         P.add("Body" + up, L.rod(tuple(sh), tuple(el), .07))
         P.add("Accent" + up, L.ball(.075, tuple(el)))
         if sx > 0:                                                                                           # left: forearm and fist
             P.add("BodyArmFore", L.shell([(.86, .07, .075, 2.4, .5, -.12), (1.02, .085, .09, 2.6, .5, -.09), (1.16, .07, .075, 2.4, .5, -.06)], caps=.02))
             P.add("AccentArmFore", L.box((.12, .14, .14), (.5, -.13, .8), r=.03))
-    # the rotary gun on the right forearm
+    # the rotary gun on the right forearm (its housing rides the forearm, the barrels spin round its axis)
     gx, gz = -.5, 1.1
-    P.add("Body", L.shell([(0, .1, .1, 2.2), (.12, .11, .11, 2.2), (.3, .09, .09, 2.2)], axis="-Y", loc=(gx, -.16, gz), caps=.03))
-    P.add("Accent", L.cyl(.085, .05, (gx, -.48, gz), axis="Y") + L.cyl(.07, .04, (gx, -.75, gz), axis="Y"))  # barrel clamps
+    P.add("BodyGunFore", L.shell([(0, .1, .1, 2.2), (.12, .11, .11, 2.2), (.3, .09, .09, 2.2)], axis="-Y", loc=(gx, -.16, gz), caps=.03))
+    P.add("AccentGunFore", L.cyl(.085, .05, (gx, -.48, gz), axis="Y"))                                     # the housing's collar
+    P.add("AccentGunBarrel", L.cyl(.07, .04, (gx, -.75, gz), axis="Y"))                                    # barrel clamp
     for k in range(6):
         a = k / 6 * math.tau
-        P.add("Accent", L.cyl(.017, .52, (gx + math.cos(a) * .045, -.72, gz + math.sin(a) * .045), axis="Y", seg=8))
-    P.add("Accent", L.cyl(.02, .53, (gx, -.72, gz), axis="Y", seg=8))
-    P.add("Accent", [s.lathe([(.05, 0), (.075, 0), (.075, .04), (.05, .04)], seg=16, axis="-Y", loc=(gx, -.94, gz))])  # muzzle ring
+        P.add("AccentGunBarrel", L.cyl(.017, .52, (gx + math.cos(a) * .045, -.72, gz + math.sin(a) * .045), axis="Y", seg=8))
+    P.add("AccentGunBarrel", L.cyl(.02, .53, (gx, -.72, gz), axis="Y", seg=8))
+    P.add("AccentGunBarrel", [s.lathe([(.05, 0), (.075, 0), (.075, .04), (.05, .04)], seg=16, axis="-Y", loc=(gx, -.94, gz))])  # muzzle ring
     for sx, leg in ((-1, "AccentLeg0"), (1, "AccentLeg1")):
         x = sx * hx
         P.add(leg, L.ball(.1, (x, 0, hz)))

@@ -113,6 +113,8 @@ namespace Stealth.Level
         [Tooltip("The office's glass sliding door (server rooms, labs, control rooms: DoorKind.Slide).")]
         [SerializeField] internal GameObject AutoDoor;
         [SerializeField] internal GameObject RoomLight;
+        [Tooltip("The basement's ceiling lamp: a bare bulb on a cord (LevelLayout.InBasement), the same RoomLight.")]
+        [SerializeField] internal GameObject BasementLight;
         [Tooltip("A small panel of a suspended ceiling's grid (CeilingGrid): the room lamp's little brother, 0.6 m.")]
         [SerializeField] internal GameObject Troffer;
         [Tooltip("The grid's other fixtures (CeilingFixture): the fluorescent louvre, the round disc, the bare batten.")]

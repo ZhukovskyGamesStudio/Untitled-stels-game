@@ -13,11 +13,12 @@ ribbed rubber floor, the pleated vinyl seats, the chrome grab pole catching the 
 Here the engine's place under the bonnet is the shredder's (van_shredder.py: a twin-shaft shredder with its gearbox and
 motor; a radiator in front of it, the battery and the washer bottle beside it): in the cab the driver's seat, the gear console with its
 lever and the handbrake, and a double passenger seat by the door; a moulded dash with a gauge cowl (the pickup's printed
-dials) on a plinth over the column, a centre stack with the radio's DIN pocket, a glovebox; a shelf across behind the cab
-ending at a grab pole by the sliding door; behind it the floor is free (the bed), then two forward-facing rows
-(doubles along the driver's side, a single on the door side past the sliding door) up to Linus's cushion in the driver's
-side's back corner; the rear wheels' housings rise out of the floor by the walls, the workbench stands along the door
-side's wall over its housing.
+dials) on a plinth over the column, a centre stack with the radio's DIN pocket, a glovebox; a grab pole by the sliding
+door; behind the cab two forward-facing rows of doubles along the driver's side — the first across from the sliding
+door, the second behind it against the wall — and a single on the door side in line with the second; behind them the
+stack of the team's crates (van_upgrades.py) and Linus's cushion in the driver's side's back corner; the rear wheels'
+housings rise out of the floor by the walls, the workbench stands along the door side's wall over its housing, across
+from the crates. Things lie loose on the floor where they are let go (Car.FloorAreas, VanBuilder.FloorPlan).
 
 Everything is laid out square and then given the body's roundness by one function (form(), form_all()): the outside
 bends together — the sheet, its glass, seals, trims and doors —, the linings inside follow the walls' lean only. The
@@ -45,11 +46,11 @@ pickup's (car.py) so the same game code drives it:
   saloon row by row from the front, each row from the driver's side; cushion tops z 0.98
   steering wheel hub STEER_HUB facing the driver, the pickup's rim and column tilt (CarLook.RimRadius, SteeringAxis);
   the gauge cowl's dials POD
-  the bed: the floor, its grid x -0.715 .. 0.605, y -0.82 .. 0.06 and on down the aisle x -0.055 .. 0.605 to y 0.72
-  (VanBuilder); the rear housings x +-(0.71 .. 0.97), y 0.775 .. 1.725, top z 0.85
+  the floor: its top FLOOR_Z, things lie on it loose (VanBuilder.FloorPlan); the rear housings x +-(0.71 .. 0.97),
+  y 0.775 .. 1.725, top z 0.85; the crates' stack x -0.70 .. -0.14, y 1.28 .. 1.86 (van_upgrades.CRATE_X/Y)
   the workbench: worktop z 1.20, x 0.668 .. 0.965, y 1.25 .. 2.60; Linus's cushion x -0.94 .. -0.02, y 1.92 .. 2.64,
   pressed to his underside, his lowest point at LINUS_Z (Car.Den over its middle)
-  the shelf: board top z 1.215, x -0.95 .. 0.63, y -0.44 .. -0.16, its end on the grab pole (x 0.655, y -0.30)
+  the grab pole by the sliding door: x 0.655, y -0.30
   the radio's DIN pocket: the pickup's (car.cab_dash) moved by RADIO_SHIFT; the dash top over the glovebox PANIC
   the bonnet (DoorBonnet) hinged at (0, -1.965, 1.128) about x; the shredder's mouth (0, -2.40, 0.93), the drums
   AccentHopperGrinder (the back one) and AccentHopperGrinder2 at (0, -2.40 +- 0.0825, 0.775) spinning about x
@@ -101,21 +102,21 @@ REAR_POST = 0.90              # the rear doors meet the corner posts here
 CAB_Y = -0.95                 # the cab's seats
 DRIVER_X = -0.49
 CUSHION_Z = 0.98            # (0.43 over the floor: the eyes at 1.76, 0.16 under the windscreen's top; a body seated as the game seats it: the thighs a little into the cushion, the soles on the floor)
-# (x, y, width): the driver, the cab's double seat (window, middle), the saloon's rows (doubles on the driver's side,
-# a single on the door side once past the sliding door's opening)
-ROWS_Y = (0.81, 1.55)        # the second row's backs end by Linus's cushion; before the first the loot's floor
+# (x, y, width): the driver, the cab's double seat (window, middle), the saloon's rows (doubles on the driver's side —
+# the first across from the sliding door, the second behind it against the wall — and a single on the door side in line
+# with the second; the user, 2026-12-18)
+ROWS_Y = (0.07, 0.81)        # the second row's backs end before the crates' stack
 # (two seated bodies need 0.5 m between their middles, shoulders and elbows clear; a passenger's feet are 0.09 m either
 # side, HumanMath.KneesIn: the cab's window seat as near its door as the wheel's tub lets its feet, the gear console
-# between the driver and the double seat; the second row's window seat stands inboard, its feet off the rear housing)
+# between the driver and the double seat; the second row's window seat stands on the rear housing's frame)
 SEATS = ([(DRIVER_X, CAB_Y, 0.48), (0.60, CAB_Y, 0.46), (0.115, CAB_Y, 0.46)]
          + [(-0.70, ROWS_Y[0], 0.46), (-0.21, ROWS_Y[0], 0.44)]
-         + [(-0.54, ROWS_Y[1], 0.46), (-0.04, ROWS_Y[1], 0.46), (0.75, ROWS_Y[0], 0.42)])
+         + [(-0.70, ROWS_Y[1], 0.46), (-0.21, ROWS_Y[1], 0.44), (0.75, ROWS_Y[1], 0.42)])
 WELL_Z = 0.43                # the step's top inside the sliding door
 HOUSING_X, HOUSING_TOP = 0.71, 0.85       # the wheels' housings inside: their inner face, their top
 HOUSING_OUT = IN_X - 0.02                  # their outer face, into the walls' lining
 ARCH_IN = 0.45                             # the housings' arch inside (round the wheel's axle)
-SHELF_Y, SHELF_Z, SHELF_X = (-0.44, -0.16), 1.215, (-0.950, 0.63)   # (its board under the window's sill, on the wall's lining)
-POLE = Vector((0.655, -0.30, 0))           # the grab pole by the sliding door, the shelf's end on it (clear of the floor's grid)
+POLE = Vector((0.655, -0.30, 0))           # the grab pole by the sliding door
 BENCH_Y, BENCH_X, BENCH_Z = (1.25, 2.60), (0.668, 0.965), 1.20
 CUSHION_X, CUSHION_Y = (-0.94, -0.02), (1.92, 2.64)
 LID_FRONT = (-2.755, 0.95)           # the bonnet's underside runs from here to the hinge
@@ -917,8 +918,7 @@ def cab_carpet():
 
 def cab_floor():
     """CabFloor (rubber): the ribbed floor from the toe board to the rear doors, stepping down into a well at the sliding
-    door, the ribbed mats in the footwells, the gear lever's bellows boot, the handbrake's grip, the shelf's mat, the
-    rear bumper's step."""
+    door, the ribbed mats in the footwells, the gear lever's bellows boot, the handbrake's grip, the rear bumper's step."""
     y0, y1 = TOE_Y - 0.01, TAIL_Y - SKIN - 0.004
     floor = s.rbox((2 * IN_X + 0.008, y1 - y0, 0.05), (0, (y0 + y1) / 2, FLOOR_Z - 0.025), r=0.005, seg=1)
     floor = s.boolean(floor, s.rbox((0.30, SLIDE[1] - SLIDE[0] - 0.02, 0.2), (IN_X - 0.13, sum(SLIDE) / 2, FLOOR_Z), r=0.0, seg=1))
@@ -953,11 +953,11 @@ def cab_floor():
 
 
 def cab_steel():
-    """CabSteel: the gear lever, the handbrake's lever, the saloon seats' frames, the shelf's frame."""
+    """CabSteel: the gear lever, the handbrake's lever, the saloon seats' frames."""
     lever = (GEAR_KNOB - GEAR_ROOT).normalized()
     parts = [s.tube([GEAR_ROOT, GEAR_ROOT + lever * 0.16 + Vector((0, -0.012, 0)), GEAR_KNOB - lever * 0.02], 0.0095, res=2, segments_per=5),
              s.tube([BRAKE_ROOT + Vector((0, -0.01, 0.012)), BRAKE_ROOT + Vector((0, 0.10, 0.04))], 0.010, res=1, smooth=False)]
-    return parts + seat_frames() + shelf_frame()
+    return parts + seat_frames()
 
 
 def cab_chrome():
@@ -1006,7 +1006,7 @@ def cab_liner():
 
 def cab_panel():
     """CabPanel: the walls' linings below the windows (the cab's behind the doors, the saloon's) with the window sills
-    over them, the posts' trims between the windows, the cant rails' trims over them, the shelf's lip."""
+    over them, the posts' trims between the windows, the cant rails' trims over them."""
     parts = []
     end = TAIL_Y - 0.145                   # (the rear corner posts)
     spans = {-1: [(B_PILLAR[0], end)], 1: [(B_PILLAR[0], SLIDE[0] - 0.005), (SLIDE[1] + 0.02, end)]}
@@ -1170,31 +1170,6 @@ def seat_frames():
 
 # --------------------------------------------------------------------------- the saloon's fittings
 
-def shelf_frame():
-    """The shelf's steel frame (in CabSteel): rails along the board's edges, two brackets on the driver's wall's lining
-    under the window's sill, its door-side end clamped to the grab pole."""
-    (y0, y1), (x0, x1) = SHELF_Y, SHELF_X
-    z = SHELF_Z - 0.022
-    parts = [s.rbox((x1 - x0, 0.025, 0.03), ((x0 + x1) / 2, y0 + 0.0125, z - 0.015), r=0.004, seg=1),
-             s.rbox((x1 - x0, 0.025, 0.03), ((x0 + x1) / 2, y1 - 0.0125, z - 0.015), r=0.004, seg=1)]
-    for y in (y0 + 0.04, y1 - 0.04):
-        parts.append(s.rbox((0.012, 0.04, 0.24), (x0 + 0.002, y, z - 0.12), r=0.003, seg=1))
-        parts.append(s.tube([Vector((x0 + 0.004, y, z - 0.22)), Vector((x0 + 0.24, y, z - 0.022))], 0.009, res=1, smooth=False))
-    parts.append(s.rbox((0.03, y1 - y0, 0.04), (x1 - 0.012, (y0 + y1) / 2, z - 0.012), r=0.006, seg=1))
-    parts.append(s.rcyl(0.026, 0.07, (POLE.x, POLE.y, z - 0.01), seg=14, r=0.005, bevel_seg=1))
-    return parts
-
-
-def shelf_board():
-    """CabWood: the shelf's plywood board and its lip on the saloon's edge; CabFloor: a rubber mat on it (its top the
-    shelf's top, SHELF_Z: the grid lies there)."""
-    (y0, y1), (x0, x1) = SHELF_Y, SHELF_X
-    wood = [s.rbox((x1 - x0, y1 - y0, 0.018), ((x0 + x1) / 2, (y0 + y1) / 2, SHELF_Z - 0.013), r=0.003, seg=1),
-            s.rbox((x1 - x0, 0.018, 0.05), ((x0 + x1) / 2, y1 - 0.009, SHELF_Z + 0.012), r=0.004, seg=1)]
-    mat = s.rbox((x1 - x0 - 0.02, y1 - y0 - 0.04, 0.006), ((x0 + x1) / 2, (y0 + y1) / 2 - 0.006, SHELF_Z - 0.003), r=0.002, seg=1)
-    return wood, [mat]
-
-
 def bench():
     """The workbench along the door side's wall over its wheel housing: a steel cabinet (CabPaint) sitting on the
     housing at the front and on the floor behind it, a drawer column at its rear end and two doors, an oak worktop
@@ -1327,16 +1302,15 @@ def dome_bezel():
 def build():
     s.clear_scene()
     shred, bay = shredder()
-    board_wood, board_mat = shelf_board()
     bench_wood, bench_paint, bench_steel, bench_pulls, bench_trays = bench()
     objs = [s.part("Body", nose() + sides() + pillars() + roof()), s.part("Accent", accent()),
             # (the bay's floor narrows with the nose: form() bends Dark, not what stands on it)
             s.part("Dark", dark() + bay[:1]), s.part("DarkBay", bay[1:]), s.part("DarkCab", cab_dark()), s.part("Glass", glass()), s.part("Seat", seats()),
             s.part("EyeHead", head_lights()), s.part("EyeTail", tail_lights()), s.part("EyeDome", dome_light()),
             s.part("DarkDome", dome_bezel()), s.part("CabDash", cab_dash()), s.part("CabCarpet", cab_carpet()),
-            s.part("CabFloor", cab_floor() + board_mat), s.part("CabSteel", cab_steel() + exhaust() + steps_steel() + bench_steel),
+            s.part("CabFloor", cab_floor()), s.part("CabSteel", cab_steel() + exhaust() + steps_steel() + bench_steel),
             s.part("CabChrome", cab_chrome() + bench_pulls), s.part("CabChromeFront", head_chrome()), s.part("CabLiner", cab_liner()),
-            s.part("CabPanel", cab_panel() + bench_trays), s.part("CabWood", board_wood + bench_wood),
+            s.part("CabPanel", cab_panel() + bench_trays), s.part("CabWood", bench_wood),
             s.part("CabPaint", bench_paint), s.part("CabCushion", cushion()), s.part("CabAmber", amber()),
             s.part("CabPlate", plates()), s.part("EyeTell", tell_tale()), s.part("DarkSpare", spare())]
     for name, side, y in (("WheelFL", -1, FRONT_Y), ("WheelFR", 1, FRONT_Y), ("WheelRL", -1, REAR_Y), ("WheelRR", 1, REAR_Y)):

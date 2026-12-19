@@ -335,14 +335,18 @@ namespace Stealth.Enemies
             float dist = dir.magnitude;
             if (dist < 1e-3f) return 1f;
             int n = Physics.RaycastNonAlloc(from, dir / dist, s_SoundHits, dist, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            float t = 1f;
+            int m = 0;
             for (int i = 0; i < n; i++)
             {
                 var material = MaterialOf(s_SoundHits[i].collider);
-                if (material.HasValue && (furniture || material.Value != SoundMaterial.Furniture)) t *= settings.Transmission(material.Value);
+                if (!material.HasValue || !furniture && material.Value == SoundMaterial.Furniture) continue;
+                s_LayerAt[m] = s_SoundHits[i].distance;
+                s_LayerThrough[m++] = settings.Transmission(material.Value);
             }
-            return t;
+            return SensorMath.Layers(s_LayerAt, s_LayerThrough, m); // (the colliders of one wall are one wall)
         }
+
+        static readonly float[] s_LayerAt = new float[24], s_LayerThrough = new float[24];
 
         /// <summary>What a collider is made of for sound; null = does not muffle (players, robots, loot).</summary>
         static SoundMaterial? MaterialOf(Collider c)

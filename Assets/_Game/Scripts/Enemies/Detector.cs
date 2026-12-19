@@ -65,6 +65,12 @@ namespace Stealth.Enemies
         static readonly List<Detector> s_All = new();
         public static readonly Registry<Detector> All = new(s_All);
 
+        /// <summary>
+        /// A foot of this robot or device came down on the surface (the end of its step: <see cref="ProceduralLegs"/>, a
+        /// tripod's leg <see cref="TripodRig"/>), on every peer: the sound director plays the step there.
+        /// </summary>
+        public static readonly Signal<Detector, Vector3> FootDown = new();
+
         /// <summary>A robot carrying a thing of this shape (the first found), or null.</summary>
         public static Detector Carrying(byte shape)
         {
@@ -160,6 +166,16 @@ namespace Stealth.Enemies
 
         /// <summary>Every peer: a one-shot effect announced by the server.</summary>
         public void ReceivePulse(byte effect) => OnPulse(effect);
+
+        /// <summary>
+        /// Where it senses now, for the contour drawn along the floor and walls on every peer (<see cref="FieldContours"/>):
+        /// false — nothing to draw (no eyes, switched off).
+        /// </summary>
+        public virtual bool Field(out FieldView field)
+        {
+            field = default;
+            return false;
+        }
 
         protected virtual void OnSpawned() { }
         protected virtual void OnDespawned() { }

@@ -195,6 +195,8 @@ start.class.2,Связист,Radio operator
 start.class.3,Картограф,Cartographer
 # the car's workbench (InventoryUI.Bench)
 use.bench,верстак,workbench
+use.crates,ящики,crates
+crates.title,Ящики,Crates
 bench.title,Верстак,Workbench
 bench.combine,Соединить,Combine
 bench.unknown,Результат неизвестен,Result unknown
@@ -215,7 +217,7 @@ upgrade.title,АВТОВЕРСТАК,CAR UPGRADES
 upgrade.engine,Двигатель,Engine
 upgrade.engine.what,Уменьшает расход топлива,Uses less fuel
 upgrade.engine.status,экономия топлива,fuel saved
-upgrade.trunk.status,полок,shelves
+upgrade.trunk.status,ящиков,crates
 upgrade.kennel.status,рюкзак,backpack
 upgrade.radio.status,кассета,cassette
 upgrade.trunk,Багажник,Cargo bed

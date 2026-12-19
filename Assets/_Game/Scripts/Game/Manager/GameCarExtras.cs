@@ -96,7 +96,7 @@ namespace Stealth.Game
             if (was >= 0 && !inv.GiveServer(ItemCatalog.Cassette, (byte)was))
             {
                 var bed = TheCar.Bed;
-                if (bed == null || !m_Game.Sewer.DropOnCarServer(ItemCatalog.Cassette, (byte)was, bed.position + bed.forward * 0.5f))
+                if (bed == null || !m_Game.Sewer.DropOnCarServer(ItemCatalog.Cassette, (byte)was, bed.position, player.transform.eulerAngles.y))
                     m_Game.SpawnItemServer(ItemCatalog.Cassette, (byte)was,
                         bed != null ? bed.position - bed.forward * 0.6f + Vector3.up * 0.3f : player.transform.position + Vector3.up * 0.3f, 0f);
             }

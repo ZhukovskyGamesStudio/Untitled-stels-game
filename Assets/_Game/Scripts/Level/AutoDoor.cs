@@ -62,16 +62,37 @@ namespace Stealth.Level
             {
                 if (door == null || (door.transform.position - origin).sqrMagnitude > (length + 3f) * (length + 3f)) continue;
                 door.m_LeafMeshes ??= door.LeafMeshes();
-                foreach (var f in door.m_LeafMeshes)
-                {
-                    if (f == null || f.sharedMesh == null) continue;
-                    var t = f.transform;
-                    var o = t.InverseTransformPoint(origin);
-                    var end = t.InverseTransformPoint(origin + dir * length);
-                    if (RayBox(o, end - o, f.sharedMesh.bounds, out float k)) length *= k;
-                }
+                foreach (var f in door.m_LeafMeshes) length = ClipBy(f, origin, dir, length);
             }
             return length;
+        }
+
+        /// <summary>The leaves of the doors within <paramref name="range"/> of <paramref name="origin"/>: for many beams from one place (<see cref="Clip(List{MeshFilter}, Vector3, Vector3, float)"/>).</summary>
+        public static void LeavesNear(Vector3 origin, float range, List<MeshFilter> into)
+        {
+            into.Clear();
+            foreach (var door in All)
+            {
+                if (door == null || (door.transform.position - origin).sqrMagnitude > (range + 3f) * (range + 3f)) continue;
+                door.m_LeafMeshes ??= door.LeafMeshes();
+                foreach (var f in door.m_LeafMeshes) if (f != null && f.sharedMesh != null) into.Add(f);
+            }
+        }
+
+        /// <summary><see cref="Clip(Vector3, Vector3, float)"/> by the leaves gathered once with <see cref="LeavesNear"/>.</summary>
+        public static float Clip(List<MeshFilter> leaves, Vector3 origin, Vector3 dir, float length)
+        {
+            foreach (var f in leaves) length = ClipBy(f, origin, dir, length);
+            return length;
+        }
+
+        static float ClipBy(MeshFilter f, Vector3 origin, Vector3 dir, float length)
+        {
+            if (f == null || f.sharedMesh == null) return length;
+            var t = f.transform;
+            var o = t.InverseTransformPoint(origin);
+            var end = t.InverseTransformPoint(origin + dir * length);
+            return RayBox(o, end - o, f.sharedMesh.bounds, out float k) ? length * k : length;
         }
 
         /// <summary>The meshes of the leaves (hinged) or panels (sliding): what stands in the doorway.</summary>

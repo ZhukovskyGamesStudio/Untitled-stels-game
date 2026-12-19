@@ -205,6 +205,29 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheBasementHasPlainDoorsAndNoneOfTheFloorsAboveDressing()
+        {
+            foreach (var l in Blocks())
+            {
+                string name = $"{l.Seed}/{l.LevelIndex}";
+                var basement = l.Rooms.Where(l.InBasement).ToList();
+                Assert.IsNotEmpty(basement, $"{name}: a block has its basement");
+                foreach (var p in l.Props)
+                {
+                    var room = l.Plan.RoomAt(p.Position + Vector3.up * 0.3f);
+                    if (l.InBasement(room)) Assert.IsTrue(PropBelonging.InBasement(p.Kind), $"{name}: no {p.Kind} down in the basement ({room.Type} {room.Id})");
+                }
+                for (int i = 0; i < l.AutoDoors.Count; i++)
+                {
+                    if (i == l.VaultDoor || i == l.StorageDoor || i == l.BoothDoor) continue; // (their own doors wherever they are)
+                    var d = DoorRules.DoorwayAt(l, l.AutoDoors[i].position);
+                    if (d.RoomA < 0 || d.RoomB < 0 || !l.InBasement(l.Plan.Rooms[d.RoomA]) || !l.InBasement(l.Plan.Rooms[d.RoomB])) continue;
+                    Assert.AreEqual(DoorKind.Wood, DoorRules.Of(l, i).Kind, $"{name}: an old plain door between basement rooms, not a steel one");
+                }
+            }
+        }
+
+        [Test]
         public void TheFlatsAreFurnishedAsHomes()
         {
             Assert.AreEqual(HouseKind.Apartments, HouseKinds.Of(12, 2), "the fixture of the builder's and the navmesh's tests is a block");

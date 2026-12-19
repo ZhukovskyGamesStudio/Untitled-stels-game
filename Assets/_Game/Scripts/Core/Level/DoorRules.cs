@@ -107,6 +107,7 @@ namespace Stealth.Level
             var a = l.Plan.Rooms[d.RoomA];
             var b = l.Plan.Rooms[d.RoomB];
             bool Either(System.Func<PlanRoom, bool> f) => f(a) || f(b);
+            if (l.InBasement(a) && l.InBasement(b)) return DoorKind.Wood; // (the basement's: an old plain door, not the steel ones upstairs)
             if (Either(r => r.Type is RoomType.Utility)) return DoorKind.Steel;
             return HouseRules.Of(l).InnerDoor(l, d, a, b);
         }

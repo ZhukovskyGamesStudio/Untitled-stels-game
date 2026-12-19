@@ -48,7 +48,7 @@ namespace Stealth.Enemies
         /// <summary>Server: the brain decided to attack — the windup starts on every peer (without one: the attack acts now).</summary>
         internal void BeginAttackServer(IIntruder target)
         {
-            if (AttackTarget != null || target == null) return;
+            if (AttackTarget != null || Bursting || target == null) return;
             var (kind, windup) = AttackFor(target);
             var from = m_Robot.Muzzle != null ? m_Robot.Muzzle.position : m_Robot.Feet + Vector3.up * 1.1f;
             var at = Perception.AimPoint(target, 0.6f);
@@ -73,6 +73,11 @@ namespace Stealth.Enemies
         /// <summary>Server, every frame after the brain: the windup runs — it stands, follows its target until the aim stops, then acts.</summary>
         internal void UpdateAttackServer(float now, float dt)
         {
+            if (Bursting)
+            {
+                UpdateBurstServer(now);
+                return;
+            }
             if (AttackTarget == null)
             {
                 if (now < AttackStandUntil) m_Robot.Agent.isStopped = true;
@@ -94,14 +99,76 @@ namespace Stealth.Enemies
             if (t < m_AttackWindup) return;
             AttackTarget = null;
             AttackStandUntil = now + TelegraphRules.StandAfter;
-            m_Robot.Roles.AttackServer(target, m_AttackAim);
+            if (m_AttackKind == AttackKind.Shoot && m_Robot.Traits.BurstTime > 0f && target is PlayerController) BeginBurstServer(now);
+            else m_Robot.Roles.AttackServer(target, m_AttackAim);
         }
 
-        /// <summary>Server: switched off (or the game stopped) in the middle of a windup — nothing lands.</summary>
+        /// <summary>Server: switched off (or the game stopped) in the middle of a windup or a burst — nothing more lands.</summary>
         internal void CancelAttackServer()
         {
             AttackTarget = null;
             AttackStandUntil = 0f;
+            m_BurstStart = -1f;
+        }
+
+        // the burst of a rotary gun (MinigunRules): when it began, where it goes, its rounds
+        float m_BurstStart = -1f;
+
+        Vector3 m_BurstAim;
+
+        int m_BurstSeed, m_BurstFired, m_BurstTotal;
+
+        /// <summary>Server: its gun is firing a burst (it stands, and starts nothing else).</summary>
+        internal bool Bursting => m_BurstStart >= 0f;
+
+        /// <summary>A player's body for a round: a capsule this wide over their feet, this far short of their height's ends, metres.</summary>
+        const float BodyRadius = 0.3f, BodyInset = 0.15f;
+
+        /// <summary>Server: the windup is over — the burst into the point the aim stopped on begins (every peer shows it: <see cref="RobotController.PulseBurst"/>).</summary>
+        void BeginBurstServer(float now)
+        {
+            m_BurstStart = now;
+            m_BurstAim = m_AttackAim;
+            m_BurstSeed = RobotGun.SeedOf(m_Robot.NetId, m_AttackAim);
+            m_BurstFired = 0;
+            m_BurstTotal = MinigunRules.ShotsBy(m_Robot.Traits.BurstTime - 1e-4f, m_Robot.Traits.BurstRate);
+            m_Robot.SetAnchor(m_AttackAim);
+            m_Robot.Pulse(RobotController.PulseBurst);
+        }
+
+        /// <summary>Server, every frame of a burst: the rounds due by now fly; the last one sent, it goes to a dock to reload.</summary>
+        void UpdateBurstServer(float now)
+        {
+            m_Robot.Agent.isStopped = true;
+            var traits = m_Robot.Traits;
+            int due = Mathf.Min(MinigunRules.ShotsBy(now - m_BurstStart, traits.BurstRate), m_BurstTotal);
+            for (; m_BurstFired < due; m_BurstFired++) RoundServer(m_BurstFired);
+            if (m_BurstFired < m_BurstTotal || now - m_BurstStart < traits.BurstTime) return;
+            m_BurstStart = -1f;
+            AttackStandUntil = now + TelegraphRules.StandAfter;
+            // its ammunition spent: off to a charging dock to reload, blind and deaf to players on the way (RobotBrain.Spend)
+            m_Robot.Brain.Spend(m_Robot.Roles.ChargeSpotServer(), now);
+        }
+
+        /// <summary>Server: one round of the burst — the first player's body it passes through (no wall before it) is hit.</summary>
+        void RoundServer(int shot)
+        {
+            var from = m_Robot.Muzzle != null ? m_Robot.Muzzle.position : m_Robot.Feet + Vector3.up * 1.1f;
+            var to = MinigunRules.PointOf(from, m_BurstAim, m_BurstSeed, shot, m_Robot.Traits.BurstSpread);
+            PlayerController first = null;
+            float nearest = float.MaxValue;
+            foreach (var p in PlayerController.All)
+            {
+                if (p == null || p.IsDown) continue;
+                var feet = p.Position;
+                if (!MinigunRules.Hits(from, to, m_Robot.Traits.AttackRange, feet + Vector3.up * (BodyRadius + BodyInset),
+                        feet + Vector3.up * Mathf.Max(p.Height - BodyRadius - BodyInset, BodyRadius + BodyInset), BodyRadius, out var at)) continue;
+                float d = (at - from).sqrMagnitude;
+                if (d >= nearest || Perception.WallBetween(from, at)) continue;
+                nearest = d;
+                first = p;
+            }
+            if (first != null) first.HitServer(m_Robot.transform.position, m_Robot.Cause);
         }
 
         float m_ShownAt = -1f;
@@ -126,9 +193,17 @@ namespace Stealth.Enemies
         /// <summary>The flash of a shot stays this long, seconds.</summary>
         const float ShotFlash = 0.08f;
 
-        /// <summary>Every peer: the pulse that starts a windup. True if the effect was that.</summary>
+        /// <summary>Every peer: the pulse that starts a windup or a gun's burst. True if the effect was that.</summary>
         internal bool OnAttackPulse(byte effect)
         {
+            if (effect == RobotController.PulseBurst)
+            {
+                var aim = m_Robot.HasAnchor ? m_Robot.Anchor : m_ShownAim;
+                var traits = m_Robot.Traits;
+                if (m_Robot.Gun != null) m_Robot.Gun.Burst(aim, traits.BurstTime, traits.BurstRate, traits.BurstSpread, RobotGun.SeedOf(m_Robot.NetId, aim));
+                m_ShownAt = -1f;
+                return true;
+            }
             if (effect != RobotController.PulseReady && effect != RobotController.PulseReadyFoe) return false;
             bool atRobot = effect == RobotController.PulseReadyFoe;
             var kind = RescueRules.Blow(atRobot, m_Robot.Traits.Attack);
@@ -140,6 +215,7 @@ namespace Stealth.Enemies
             m_ShownAim = m_Robot.Muzzle != null ? m_Robot.Muzzle.position + m_Robot.Muzzle.forward * m_Robot.Traits.AttackRange : m_Robot.Position;
             var anim = m_Robot.GetComponent<RobotAnimator>();
             if (anim != null) anim.Telegraph(kind, windup, atRobot);
+            if (kind == AttackKind.Shoot && m_Robot.Gun != null) m_Robot.Gun.Ready(windup); // (its laser sight comes on, the barrels spin up)
             if (m_Robot.Tripod != null) m_Robot.Tripod.Strike(windup / TripodGait.StrikeHit); // (the boom comes down as the windup ends)
             var bank = Audio.Sfx.Bank;
             // a rising servo for what is drawn back; the faster the windup, the higher
@@ -197,7 +273,18 @@ namespace Stealth.Enemies
                 if (strike != null) Audio.Sfx.At(strike, m_Robot.Position, 0.9f, Audio.Sfx.Group.Robots);
                 else if (TelegraphRules.Melee(kind)) Audio.Sfx.At(Audio.Sfx.Bank?.NetThrow, m_Robot.Position, 0.9f, Audio.Sfx.Group.Robots); // a whoosh
             }
-            if (m_Robot.Tracer != null && kind == AttackKind.Shoot && t < windup)
+            if (m_Robot.Gun != null && kind == AttackKind.Shoot && t < windup)
+            {
+                // the arm itself aims: its laser runs along the bore onto the player, then onto the spot the aim stopped on
+                if (TelegraphRules.Follows(t, windup))
+                {
+                    var seen = m_Robot.FocusClient != Detector.Nobody ? PlayerController.Find(m_Robot.FocusClient) : null;
+                    if (seen != null) m_ShownAim = Perception.AimPoint(seen, 0.6f);
+                }
+                else if (m_Robot.HasAnchor) m_ShownAim = m_Robot.Anchor;
+                m_Robot.Gun.AimAt(m_ShownAim);
+            }
+            else if (m_Robot.Tracer != null && kind == AttackKind.Shoot && t < windup)
             {
                 if (m_TracerWidth < 0f) m_TracerWidth = m_Robot.Tracer.widthMultiplier;
                 bool follows = TelegraphRules.Follows(t, windup);

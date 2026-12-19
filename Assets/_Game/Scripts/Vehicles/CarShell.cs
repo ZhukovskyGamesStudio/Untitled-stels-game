@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Stealth.Vehicles
 {
     /// <summary>
-    /// The van's body as something to walk into: its floor, walls, roof, seats and workbench as boxes with the saloon left
+    /// The van's body as something to walk into: its floor, walls, roof, seats, workbench and crates as boxes with the saloon left
     /// hollow, the sliding door's and the rear doors' openings closed while those doors are shut, and a ramp up over the
     /// steps at each while it is open (a crouched body cannot step up under the doorway's edge, PlayerMotor.StepFor). A
     /// player standing inside is carried with the moving car (<see cref="Car.CarryAt"/>). The chassis box the car pushes
@@ -19,6 +19,8 @@ namespace Stealth.Vehicles
         [Tooltip("The same at the rear doors.")]
         [SerializeField] internal BoxCollider RearShut;
         [SerializeField] internal BoxCollider RearRamp;
+        [Tooltip("The stack's crates from the bottom, one box each (among Boxes): solid while that crate is fitted (ShowCrates).")]
+        [SerializeField] internal BoxCollider[] Crates = System.Array.Empty<BoxCollider>();
         [Tooltip("The hollow one walks in, the car's space: from the cab seats' backs to the rear doors, the floor to the headliner.")]
         [SerializeField] internal Bounds Saloon;
 
@@ -43,6 +45,13 @@ namespace Stealth.Vehicles
             {
                 if (box != null && box.enabled != on) box.enabled = on;
             }
+        }
+
+        /// <summary>The bottom <paramref name="count"/> crates solid (as many as stand there: <see cref="CarCrates.CountAt"/>).</summary>
+        public void ShowCrates(int count)
+        {
+            for (int i = 0; i < Crates.Length; i++)
+                if (Crates[i] != null && Crates[i].enabled != i < count) Crates[i].enabled = i < count;
         }
 
         /// <summary>To the other side with the model (<see cref="CarLook.Mirror(Transform)"/>): a box is the same box turned over, only its place and tilt change.</summary>

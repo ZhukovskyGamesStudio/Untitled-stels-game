@@ -173,10 +173,9 @@ namespace Stealth.Player
             if (!ServerReach.Within(transform.position, position, ReachDistance))
                 position = transform.position + transform.forward * 0.8f;
             var e = Backpack.Entries[index];
-            if (InRun && Sewer.OverCarBed(position, out var spot))
+            if (InRun && Sewer.DropOnCarServer(e.Shape, e.Color, position, yaw))
             {
-                // onto the car's bed, on the free cells nearest to the spot; a full bed takes nothing (it stays in the backpack)
-                if (!Cargo.TryPut(e.Shape, e.Color, spot, out _)) return;
+                // onto the car's floor where it was let go (it rides along there)
                 Backpack.Entries.RemoveAt(index);
                 Backpack.Changed();
                 return;

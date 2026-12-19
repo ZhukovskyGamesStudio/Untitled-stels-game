@@ -26,6 +26,9 @@ namespace Stealth.UI
         /// <summary>The banner line's queue (<see cref="GameHUD.ShowBanner"/>).</summary>
         public BannerQueue Banners => m_Banners;
 
+        /// <summary>The drug's veil fades over its spell's last seconds.</summary>
+        const float DrugFade = 4f;
+
         internal HudOverlays(GameHUD hud)
         {
             m_Hud = hud;
@@ -42,7 +45,28 @@ namespace Stealth.UI
             if (arcAlpha > 0f && me.Camera != null)
             {
                 var cam = me.Camera.transform;
-                m_Hud.HitArc.Set(UiMath.ScreenAngle(cam.position, cam.forward, cam.position + m_Hud.Hit.Direction), 120f, UiPalette.Danger.A(arcAlpha));
+                m_Hud.HitArc.Set(UiMath.ScreenAngle(cam.position, cam.forward, cam.position + m_Hud.Hit.Direction), 70f, 60f, 4f, UiPalette.Danger.A(arcAlpha));
+            }
+
+            // Deaf from a shriek, drugged by the nurse, limping after a fall: a soft veil at the edges says the body is not itself
+            if (m_Hud.AilmentVignette != null)
+            {
+                double t = Session.ServerTime;
+                bool shown = !down && me.Watching == null;
+                float deaf = shown ? me.Deafness : 0f;
+                float drug = 0f;
+                if (shown)
+                    foreach (var until in new[] { me.MuddledUntil, me.DizzyUntil, me.BackwardsUntil, me.HauntedUntil, me.ColoursUntil })
+                        drug = Mathf.Max(drug, UiMath.Lasting(t, until, DrugFade));
+                float limp = shown ? me.Loadout.Limp : 0f;
+                var veil = UiMath.AilmentVeil(deaf, drug, limp, now);
+                Ui.Show(m_Hud.AilmentVignette, veil.a > 0.005f);
+                if (veil.a > 0.005f)
+                {
+                    m_Hud.AilmentVignette.color = veil;
+                    // the drug makes the edges swim a little
+                    m_Hud.AilmentVignette.rectTransform.localScale = Vector3.one * (1f + 0.025f * drug * Mathf.Sin(now * 0.7f));
+                }
             }
 
             // The coffee: running, streaks rush past the edges of the view (the motor widens the view too)

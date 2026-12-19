@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Stealth.Game::Stealth.Configs.AudioConfig
   Mix:
     Music: 0.35
-    Ambience: 0.3
-    Alarm: 0.6
+    Ambience: 0.22
+    Alarm: 0.45
     Ui: 0.5
     Footsteps: 0.6
     Robots: 0.8

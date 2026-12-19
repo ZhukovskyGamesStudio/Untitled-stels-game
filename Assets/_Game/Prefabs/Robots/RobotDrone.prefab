@@ -790,6 +790,7 @@ MonoBehaviour:
   PatchPrefab: {fileID: 0}
   Tracer: {fileID: 0}
   Muzzle: {fileID: 0}
+  Gun: {fileID: 0}
   Tripod: {fileID: 0}
 --- !u!114 &3503240472036645033
 MonoBehaviour:
@@ -914,6 +915,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Audio.LoopSound
   Source: {fileID: 4723927823903398943}
+  FullSpeed: 2.5
 --- !u!1 &4215234304336068322
 GameObject:
   m_ObjectHideFlags: 0

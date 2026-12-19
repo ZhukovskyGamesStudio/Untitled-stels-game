@@ -116,6 +116,8 @@ def at(x, offset, total):
 
 
 def norm(x, peak=0.9):
+    if peak is None:
+        return x
     m = np.max(np.abs(x))
     return x if m < 1e-9 else x * (peak / m)
 
@@ -266,51 +268,81 @@ def ui_open():
     return fade(z)
 
 
+def mallet(f, dur, seed, soft=1.0):
+    """A struck wooden bar over a resonator tube, as a real marimba sounds: a tuned bar's partials (1, 3.99, 10.65 — the
+    upper ones die fast, each a little off and beating), the tube holding the fundamental, the felt's short thud at the
+    strike. Its own seeded stream (the sounds after it keep theirs). The play of 2026-12-17: the chimes of plain sines
+    stood out of everything else in the game as synthetic."""
+    r = np.random.default_rng(seed)
+    n = int(dur * SR)
+    t = t_axis(dur)
+    out = np.zeros(n)
+    for ratio, amp, decay in ((1.0, 1.0, 2.2), (3.99, 0.32 * soft, 9.0), (10.65, 0.07 * soft, 24.0)):
+        detune = 1.0 + r.uniform(-0.0015, 0.0015)
+        out += amp * np.sin(2 * np.pi * f * ratio * detune * t + r.uniform(0, 6.28)) * np.exp(-t * decay * (0.8 + f / 2000))
+    tube = 0.35 * np.sin(2 * np.pi * f * t) * np.exp(-t * 1.4) * (1 - np.exp(-t * 40))
+    felt = lowpass(r.standard_normal(int(0.012 * SR)), 1600) * np.hanning(int(0.012 * SR)) * 0.5 * soft
+    out = out + tube
+    out[:len(felt)] += felt
+    out *= np.minimum(1.0, t / 0.0015)
+    return out
+
+
+def small_room(x, seed, t60=0.45, wet=0.18):
+    """A small, soft room round a sound: an exponentially dying noise tail, dulled (its own stream)."""
+    r = np.random.default_rng(seed)
+    n = int(t60 * SR)
+    ir = lowpass(r.standard_normal(n), 3000) * np.exp(-np.arange(n) / SR * 6.9 / t60)
+    tail = signal.fftconvolve(x, ir)[:len(x) + n]
+    tail /= np.abs(tail).max() + 1e-9
+    return mix(np.concatenate([x, np.zeros(n)]), tail * wet * np.abs(x).max())
+
+
 def banner():
-    d = 0.8
-    a = sine(784, 0.6) * env(int(0.6 * SR), 0.005, 0.4) * 0.5
-    b = sine(1046.5, 0.6) * env(int(0.6 * SR), 0.005, 0.45) * 0.5
-    return fade(mix(at(a, 0, d), at(b, 0.12, d)))
+    """A banner (news for the team): two soft wooden notes up a fourth."""
+    d = 1.1
+    a = mallet(784.0, 0.9, 0xBA1, soft=0.7) * 0.5
+    b = mallet(1046.5, 0.9, 0xBA2, soft=0.7) * 0.5
+    return fade(small_room(mix(at(a, 0, d), at(b, 0.11, d)), 0xBA3), 0.001, 0.05)
 
 
 def fail():
-    d = 1.6
+    """The run lost: four low wooden notes falling, the last let ring in the room (was a sawtooth fanfare)."""
+    d = 2.2
     out = silence(d)
-    for k, f in enumerate([392, 370, 349, 262]):
-        tone = (saw(f, 0.5) * 0.3 + sine(f / 2, 0.5) * 0.4) * env(int(0.5 * SR), 0.01, 0.35 if k < 3 else 0.9, curve=2)
-        out = mix(out, at(lowpass(tone, 1800), k * 0.28, d))
-    return fade(out)
+    for k, f in enumerate([392.0, 370.0, 349.2, 261.6]):
+        out = mix(out, at(mallet(f / 2, 1.6 if k == 3 else 0.7, 0xFA0 + k, soft=0.5) * 0.45, k * 0.28, d))
+    return fade(small_room(out, 0xFA9, t60=0.6, wet=0.22), 0.001, 0.1)
 
 
 def level_done():
-    d = 1.4
+    """A house left behind: a wooden run up the major chord, the last note let ring."""
+    d = 1.8
     out = silence(d)
-    for k, f in enumerate([523, 659, 784, 1046.5]):
-        tone = (sine(f, 0.6) + 0.3 * sine(2 * f, 0.6)) * env(int(0.6 * SR), 0.005, 0.5)
-        out = mix(out, at(tone * 0.4, k * 0.1, d))
-    return fade(out)
+    for k, f in enumerate([523.3, 659.3, 784.0, 1046.5]):
+        out = mix(out, at(mallet(f, 1.4 if k == 3 else 0.8, 0x1D0 + k) * 0.4, k * 0.1, d))
+    return fade(small_room(out, 0x1D9), 0.001, 0.08)
 
 
 def camp_level():
     """A building of the camp grew (heard on coming back to the camp): a warm, wooden arpeggio up a major chord over a
     soft low pad — homely, slower and lower than level_done's bright run."""
-    d = 2.0
+    d = 2.2
     out = silence(d)
     for k, f in enumerate([392.0, 493.9, 587.3, 784.0]):
-        n = 1.3
-        body = sine(f, n) + 0.45 * sine(2 * f, n) * env(int(n * SR), 0.002, 0.25) + 0.15 * sine(3.01 * f, n) * env(int(n * SR), 0.002, 0.12)
-        tone = lowpass(body, 3200) * env(int(n * SR), 0.004, 0.9, curve=3.5)
-        out = mix(out, at(tone * 0.32, k * 0.14, d))
-    pad = (sine(196.0, 1.8) + 0.5 * sine(293.7, 1.8)) * env(int(1.8 * SR), 0.25, 1.1, curve=2.5)
-    return fade(mix(out, at(lowpass(pad, 900) * 0.16, 0.0, d)))
+        out = mix(out, at(mallet(f, 1.6, 0xCA0 + k, soft=0.6) * 0.32, k * 0.14, d))
+    # the low notes of the chord under it, struck softly together (a bar each, not a pad)
+    low = mix(mallet(196.0, 2.0, 0xCA8, soft=0.3), mallet(293.7, 2.0, 0xCA9, soft=0.3) * 0.6)
+    return fade(small_room(mix(out, at(low * 0.18, 0.0, d)), 0xCAF), 0.001, 0.1)
 
 
 def ping():
-    """A teammate pings a spot: two bright, short tones going up."""
-    d = 0.45
-    a = (sine(1318.5, 0.2) + 0.25 * sine(2637, 0.2)) * env(int(0.2 * SR), 0.002, 0.16, curve=5)
-    b = (sine(1760, 0.3) + 0.25 * sine(3520, 0.3)) * env(int(0.3 * SR), 0.002, 0.26, curve=5)
-    return fade(mix(at(a * 0.6, 0, d), at(b * 0.6, 0.09, d)))
+    """A teammate pings a spot: two quick, bright wooden notes going up (a struck bar, not a sine: the sound pass of
+    2026-12-18)."""
+    d = 0.6
+    a = mallet(1318.5, 0.45, 0x9E1, soft=0.8)
+    b = mallet(1760.0, 0.5, 0x9E2, soft=0.8)
+    return fade(mix(at(a * 0.5, 0, d), at(b * 0.5, 0.09, d)), 0.001, 0.03)
 
 
 def mark():
@@ -431,6 +463,31 @@ def laser_hum(length):
         hum = np.sin(2 * np.pi * 120 * t) * 0.5 + np.sin(2 * np.pi * 240 * t) * 0.25 + np.sin(2 * np.pi * 360 * t) * 0.1
         sizzle = highpass(noise(d), 4000) * (rng.uniform(0, 1, len(t)) > 0.995) * 1.5
         return hum * (0.85 + 0.15 * np.sin(2 * np.pi * 3 * t)) + sizzle * 0.2
+    return loop(render, length)
+
+
+def robot_wheels(length):
+    """Loop: a robot's wheels rolling on a hard floor, heard only while it moves — quiet on purpose: a soft rubber rumble
+    turning with the wheel, the faint grit under it and a bearing's tick once a turn; no motor, no tone to catch the ear."""
+    r = np.random.default_rng(4711)   # its own stream: nothing above or below shifts
+
+    def render(L):
+        d = L + 0.2
+        n = int(d * SR)
+        t = t_axis(d)
+        turn = 2.5                                         # turns a second (a loop of 2 s holds five)
+        white = r.standard_normal(n)
+        rumble = lowpass(np.cumsum(white) * 0.02, 260) + lowpass(white, 380) * 0.35
+        rumble *= 0.75 + 0.25 * np.sin(2 * np.pi * turn * t) ** 2
+        grit = bandpass(white, 1800, 5200) * (r.uniform(0, 1, n) > 0.9965) * 2.2
+        grit = lowpass(grit, 5000)
+        tick = np.zeros(n)
+        for k in range(int(d * turn) + 1):
+            i = int(k / turn * SR)
+            m = int(0.012 * SR)
+            if i + m < n:
+                tick[i:i + m] += bandpass(r.standard_normal(m), 900, 2600) * env(m, 0.0005, 0.008) * 0.35
+        return rumble * 0.9 + grit * 0.25 + tick
     return loop(render, length)
 
 
@@ -830,13 +887,14 @@ def midi(n):
     return 440.0 * 2 ** ((n - 69) / 12)
 
 
-def pad(notes, dur, bright=1200, detune=0.006, attack=0.4, release=0.5):
+def pad(notes, dur, bright=1200, detune=0.006, attack=0.4, release=0.5, gen=None):
+    gen = gen or rng
     t = t_axis(dur)
     out = np.zeros(len(t))
     for n in notes:
         f = midi(n)
         for d in (-detune, 0, detune):
-            out += signal.sawtooth(2 * np.pi * f * (1 + d) * t + rng.uniform(0, 6.28))
+            out += signal.sawtooth(2 * np.pi * f * (1 + d) * t + gen.uniform(0, 6.28))
     out = lowpass(out / (3 * len(notes)), bright)
     return out * env(len(t), min(attack, dur / 4), dur, sustain=0.9, release=min(release, dur / 3), curve=0.5)
 
@@ -925,6 +983,293 @@ def music_chase():
             out = mix(out, at(stab, start + 1.5 * beat, L + 1), at(stab, start + 3.0 * beat, L + 1))
         return out
     return loop(render, L)
+
+
+# The long music of the sound pass of 2026-12-18 (the play of 2026-12-17: «the music is too loopy» — the bed went round
+# every 34 s, the chase every 14.5 s). Each piece has its own seeded stream: the sounds made before keep theirs.
+
+def _brown(gen, dur):
+    b = np.cumsum(gen.normal(0, 1, int(dur * SR)))
+    b = signal.lfilter([1, -1], [1, -0.995], b)
+    return b / (np.max(np.abs(b)) + 1e-9)
+
+
+def music_explore_long():
+    """The bed while sneaking, ~3 minutes before it comes round: dark chords in D minor drifting into each other, each held
+    7–11 s in an order drawn once (never the same two running), the filter breathing on its own slow cycles, and now and
+    then a far, low wooden note somewhere in the building. Still under 500 Hz: it sits under the steps and the robots."""
+    r = np.random.default_rng(0xE7A1)
+    pool = [[38, 45, 50, 53], [38, 45, 50, 52], [36, 43, 48, 52], [34, 41, 46, 50], [41, 45, 48, 53], [33, 40, 45, 48],
+            [36, 43, 46, 51], [38, 43, 50, 55], [31, 38, 46, 50], [40, 45, 48, 55]]
+    segs, total, last = [], 0.0, -1
+    while total < 175.0:
+        k = int(r.integers(len(pool)))
+        if k == last:
+            continue
+        last = k
+        dur = float(r.uniform(7.0, 11.0))
+        segs.append((pool[k], dur, float(r.uniform(340, 520)), float(r.uniform(0.42, 0.55))))
+        total += dur
+    L = total
+    notes = []
+    t = float(r.uniform(9, 16))
+    while t < L - 5:
+        notes.append((t, int(r.choice([45, 50, 53, 55, 57, 48])), int(r.integers(1 << 30)), float(r.uniform(0.08, 0.14))))
+        t += float(r.uniform(13, 28))
+
+    def render(L):
+        T = L + 7
+        out = silence(T)
+        start = 0.0
+        for ch, dur, bright, gain in segs:
+            out = mix(out, at(pad(ch, dur + 5.0, bright, 0.003, attack=3.5, release=4.0, gen=r) * gain, start, T))
+            start += dur
+        for at_s, n, seed, gain in notes:
+            out = mix(out, at(lowpass(mallet(midi(n), 4.5, seed, soft=0.25), 650) * gain, at_s, T))
+        tt = np.arange(len(out)) / SR
+        breath = 0.82 + 0.1 * np.sin(2 * np.pi * 3 * tt / L) + 0.08 * np.sin(2 * np.pi * 7 * tt / L + 1.3)
+        air = lowpass(_brown(r, len(out) / SR), 160)[:len(out)] * 0.12
+        return lowpass(out, 520) * breath + air
+    return loop(render, L)
+
+
+def music_chase_long():
+    """Alarms and chases, 48 bars at 132 BPM (~87 s) in sections, not one bar pattern: an intro of bass and hats, a full
+    groove, a second progression with off-beat stabs and toms, a breakdown that rises back, the groove again higher —
+    each section ends on a fill."""
+    r = np.random.default_rng(0xC4A5)
+    bpm = 132
+    beat = 60 / bpm
+    bar = 4 * beat
+    sections = [("intro", [45, 45, 45, 45]), ("a", [45, 45, 41, 43, 45, 45, 41, 43]), ("b", [41, 43, 45, 40, 41, 43, 48, 47]),
+                ("a", [45, 45, 41, 43, 45, 48, 47, 43]), ("break", [45, 45, 45, 45]), ("a2", [45, 45, 41, 43, 45, 48, 47, 43]),
+                ("b", [41, 43, 45, 40, 41, 43, 48, 47])]
+    bars = [(name, root, i == len(roots) - 1) for name, roots in sections for i, root in enumerate(roots)]
+    L = len(bars) * bar
+
+    def hat_(dur=0.06):
+        return highpass(r.uniform(-1, 1, int(dur * SR)), 7000) * env(int(dur * SR), 0.001, dur * 0.5, curve=5)
+
+    def snare():
+        d = 0.18
+        return mix(bandpass(r.uniform(-1, 1, int(d * SR)), 1200, 6000) * env(int(d * SR), 0.001, 0.12, curve=4) * 0.7,
+                   sine(190, d) * env(int(d * SR), 0.001, 0.06) * 0.5)
+
+    def tom(f):
+        d = 0.3
+        return sweep(f, f * 0.55, d) * env(int(d * SR), 0.001, 0.22, curve=3)
+
+    def render(L):
+        T = L + 1.5
+        out = silence(T)
+        for b, (name, root, last) in enumerate(bars):
+            s = b * bar
+            parts = []
+            # the bass: straight eighths, a syncopated figure in b, half notes in the breakdown
+            if name == "break":
+                for k in range(2):
+                    parts.append((bass(root - 12 if k else root, beat * 2) * 0.45, s + k * 2 * beat))
+            else:
+                figure = [0, 0, 12, 0, 0, 7, 0, 12] if name == "b" else [0, 0, 0, 12, 0, 0, 0, 12]
+                for k in range(8):
+                    if name == "b" and k in (1, 5):
+                        continue
+                    parts.append((bass(root + figure[k], beat / 2) * 0.4, s + k * beat / 2))
+            if name in ("a", "b", "a2"):
+                for k in range(4):
+                    parts.append((kick() * 0.5, s + k * beat))
+                parts += [(snare() * 0.35, s + beat), (snare() * 0.35, s + 3 * beat)]
+            elif name == "intro":
+                parts.append((kick() * 0.4, s))
+            if name != "break":
+                for k in range(8):
+                    parts.append((hat_() * (0.12 if k % 2 else 0.06) * float(r.uniform(0.85, 1.15)), s + k * beat / 2 + beat / 4))
+            third = 15
+            if name in ("a", "a2"):
+                up = 12 if name == "a" else 24
+                stab = pad([root + up, root + up + third, root + up + 7], beat * 0.5, 2500, 0.01, gen=r) * 0.3
+                parts += [(stab, s + 1.5 * beat), (stab, s + 3.0 * beat)]
+            elif name == "b":
+                stab = pad([root + 12, root + 15, root + 19, root + 22], beat * 0.4, 2200, 0.012, gen=r) * 0.26
+                parts += [(stab, s + 0.5 * beat), (stab, s + 2.5 * beat), (stab, s + 3.5 * beat)]
+            if name == "break" and b == next(i for i, x in enumerate(bars) if x[0] == "break") + 2:
+                rise = highpass(r.uniform(-1, 1, int(2 * bar * SR)), 1500) * np.linspace(0, 1, int(2 * bar * SR)) ** 2 * 0.25
+                parts.append((bandpass(rise, 1500, 9000), s))
+            if last:  # a fill closing the section: the last beat's toms (a roll of snares before the groove comes back)
+                if name == "break":
+                    parts += [(snare() * (0.15 + 0.05 * k), s + 3 * beat + k * beat / 4) for k in range(4)]
+                else:
+                    parts += [(tom(f) * 0.4, s + 3 * beat + k * beat / 4) for k, f in enumerate((220, 180, 150, 120))]
+            for x, at_s in parts:
+                out = mix(out, at(x, at_s, T))
+        return out
+    return loop(render, L)
+
+
+def music_menu_long():
+    """The menu, 16 bars at 96 BPM (~40 s): the old Am – F – C – G walk, then a second half through Dm – F – Am – E with
+    the arpeggio turned round, the bass moving more."""
+    r = np.random.default_rng(0x3E9)
+    bpm = 96
+    beat = 60 / bpm
+    chords = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]] * 2 + [[50, 53, 57], [53, 57, 60], [57, 60, 64], [52, 56, 59]] * 2
+    L = len(chords) * 4 * beat
+
+    def render(L):
+        out = silence(L + 2)
+        for b, ch in enumerate(chords):
+            start = b * 4 * beat
+            second = b >= 8
+            out = mix(out, at(pad(ch, 4 * beat + 0.5, 1300 if not second else 1100, gen=r) * 0.6, start, L + 2))
+            out = mix(out, at(bass(ch[0] - 12, 2 * beat) * 0.35, start, L + 2))
+            out = mix(out, at(bass(ch[0] - 12 + (7 if second else 0), 2 * beat) * 0.3, start + 2 * beat, L + 2))
+            arp = [ch[0] + 12, ch[1] + 12, ch[2] + 12, ch[1] + 12] if not second else [ch[2] + 12, ch[1] + 12, ch[0] + 12, ch[1] + 24]
+            for k in range(8):
+                if second and k == 7 and b % 2:
+                    continue
+                out = mix(out, at(pluck(arp[k % 4], 0.45) * 0.17 * float(r.uniform(0.85, 1.1)), start + k * beat / 2, L + 2))
+        return out
+    return loop(render, L)
+
+
+# --------------------------------------------------------------------------- devices noticing someone
+
+# The sound pass of 2026-12-18 (the play of 2026-12-17: every device noticed with the same robot blip, and too loud):
+# each device kind its own short cue, made of what it is — the camera's servo and lens, the motion sensor's snake heads,
+# the lidar's sweep, the plate's relay, the turret's cocking, the vacuum's fan, the spider's mouthparts, the relay's radio.
+# Each with its own seeded stream.
+
+def _n(gen, dur):
+    return gen.uniform(-1, 1, int(dur * SR))
+
+
+def to_level(x, db=-14.0, cap=0.98):
+    """Equally loud by ear, not by peak: its loudest fifth of 50 ms windows at `db` dBFS (no peak past `cap` — a click
+    stays a little under, its edge makes it sound as loud). The devices' cues are played at one volume
+    (AudioRules.NoticeVolume): one device must not shout over another."""
+    n = int(0.05 * SR)
+    e = np.sort(np.sqrt(np.convolve(x ** 2, np.ones(n) / n, "valid")))[::-1]
+    rms = e[:max(1, len(e) // 5)].mean() + 1e-9
+    g = min(10 ** (db / 20) / rms, cap / (np.abs(x).max() + 1e-9))
+    return x * g
+
+
+def notice_camera():
+    """A camera turning to someone: a small servo's whir and the lens racking focus, two ticks."""
+    r = np.random.default_rng(0xCA11)
+    d = 0.42
+    t = t_axis(0.26)
+    f = 700 + 500 * (t / 0.26) ** 0.6
+    whir = lowpass(signal.sawtooth(2 * np.pi * np.cumsum(f) / SR), 3000) * (0.7 + 0.3 * np.sin(2 * np.pi * 90 * t))
+    whir = whir * env(len(t), 0.02, 0.26, sustain=0.8, release=0.04) * 0.35 + bandpass(_n(r, 0.26), 2000, 6000) * 0.05
+    tick = bandpass(_n(r, 0.012), 3000, 9000) * env(int(0.012 * SR), 0.0005, 0.006, curve=5)
+    return fade(mix(at(whir, 0, d), at(tick, 0.27, d), at(tick * 0.7, 0.34, d)))
+
+
+def notice_motion():
+    """The motion sensor's heads rearing: a dry hiss through teeth with a rattle in it, a low knock of the hub."""
+    r = np.random.default_rng(0x5A4E)
+    d = 0.55
+    t = t_axis(0.48)
+    hiss = bandpass(_n(r, 0.48), 2800, 8500) * env(len(t), 0.03, 0.45, sustain=0.6, release=0.12, curve=2)
+    rattle = 0.65 + 0.35 * np.sign(np.sin(2 * np.pi * 28 * t))
+    knock = lowpass(_n(r, 0.05), 400) * env(int(0.05 * SR), 0.001, 0.03) * 0.8 + sine(95, 0.05) * env(int(0.05 * SR), 0.001, 0.04) * 0.5
+    return fade(mix(at(knock, 0, d), at(hiss * rattle * 0.55, 0.02, d)))
+
+
+def motion_beep():
+    """The motion sensor watching a motion, ticking faster as it fills: a short rattle of its scales, not a beep."""
+    r = np.random.default_rng(0x5A4F)
+    d = 0.08
+    t = t_axis(d)
+    return fade(bandpass(_n(r, d), 2500, 7000) * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 55 * t))) * env(len(t), 0.002, 0.07, curve=3))
+
+
+def notice_lidar():
+    """The lidar post locking its line on someone: two quick rising sweeps of its laser, glassy."""
+    r = np.random.default_rng(0x11DA)
+    d = 0.45
+    def chirp(dur, f0, f1):
+        x = sweep(f0, f1, dur) + 0.3 * sweep(f0 * 2.01, f1 * 2.01, dur)
+        return bandpass(x, 300, 6000) * env(int(dur * SR), 0.004, dur * 0.8, curve=2)
+    shimmer = bandpass(_n(r, 0.3), 5000, 11000) * env(int(0.3 * SR), 0.01, 0.25) * 0.06
+    return fade(mix(at(chirp(0.16, 500, 2400) * 0.45, 0, d), at(chirp(0.12, 900, 3200) * 0.35, 0.19, d), at(shimmer, 0.05, d)))
+
+
+def notice_plate():
+    """A pressure plate's relay pulling in under a foot: a clack, a smaller one, a little ring of its steel."""
+    r = np.random.default_rng(0x91A7)
+    d = 0.35
+    def clack(lo, hi, g):
+        return bandpass(_n(r, 0.02), lo, hi) * env(int(0.02 * SR), 0.0005, 0.01, curve=5) * g
+    ring = sine(2350, 0.25) * env(int(0.25 * SR), 0.001, 0.15, curve=4) * 0.12
+    return fade(mix(at(clack(800, 5000, 1.0), 0, d), at(ring, 0, d), at(clack(1500, 7000, 0.6), 0.07, d)))
+
+
+def notice_turret():
+    """A turret swinging round and cocking: a low gear whine, then the ratchet of the breech."""
+    r = np.random.default_rng(0x7022)
+    d = 0.6
+    t = t_axis(0.32)
+    f = 180 + 160 * t / 0.32
+    whine = lowpass(signal.sawtooth(2 * np.pi * np.cumsum(f) / SR) * (0.75 + 0.25 * np.sin(2 * np.pi * 60 * t)), 1600)
+    whine *= env(len(t), 0.02, 0.32, sustain=0.8, release=0.05) * 0.4
+    click = lambda g: bandpass(_n(r, 0.015), 1500, 7000) * env(int(0.015 * SR), 0.0005, 0.008, curve=5) * g
+    cock = mix(at(click(0.8), 0, 0.2), at(click(0.6), 0.05, 0.2), at(lowpass(_n(r, 0.06), 900) * env(int(0.06 * SR), 0.001, 0.04) * 0.9, 0.11, 0.2))
+    return fade(mix(at(whine, 0, d), at(cock, 0.34, d)))
+
+
+def notice_vacuum():
+    """The ceiling vacuum's fan spinning up as it turns its fan of light: a whoosh rising through its blades."""
+    r = np.random.default_rng(0x7AC0)
+    d = 0.7
+    t = t_axis(0.62)
+    blades = 0.55 + 0.45 * np.sin(2 * np.pi * np.cumsum(18 + 70 * (t / 0.62)) / SR)
+    air = _n(r, 0.62)
+    lo = lowpass(air, 500) * 0.6
+    hi = bandpass(air, 900, 3500) * (t / 0.62) * 0.5
+    return fade(at(mix(lo, hi) * blades * env(len(t), 0.12, 0.62, sustain=0.9, release=0.15, curve=1.5), 0, d))
+
+
+def notice_spider():
+    """The spider stirring on its wall: a fast chitter of its mouthparts."""
+    r = np.random.default_rng(0x5B1D)
+    d = 0.42
+    out = silence(d)
+    t0 = 0.0
+    while t0 < 0.34:
+        c = bandpass(_n(r, 0.006), 2500 + r.uniform(0, 2500), 9000) * env(int(0.006 * SR), 0.0003, 0.004, curve=5)
+        out = mix(out, at(c * r.uniform(0.5, 1.0), t0, d))
+        t0 += r.uniform(0.014, 0.03)
+    return fade(out)
+
+
+def notice_relay():
+    """The relay's loudspeaker waking: a burst of radio noise, the squelch closing on a short carrier."""
+    r = np.random.default_rng(0x8E1A)
+    d = 0.38
+    burst = bandpass(_n(r, 0.22), 900, 4200) * env(int(0.22 * SR), 0.003, 0.2, sustain=0.8, release=0.03) * 0.5
+    carrier = sine(1150, 0.09) * env(int(0.09 * SR), 0.002, 0.08, sustain=0.6) * 0.25
+    return fade(mix(at(burst, 0, d), at(carrier, 0.23, d)))
+
+
+def smother_static(length=4.0):
+    """Deep in a thumper's field: a soft interference — a band of hiss that breathes slowly, a faint crackle now and
+    then, nothing sharp (the user 2026-12-18: «static, that you were smothered, not annoying»). Seamless loop."""
+    r = np.random.default_rng(0x5707)
+
+    def render(L):
+        n = int((L + 0.5) * SR)
+        t = np.arange(n) / SR
+        hiss = bandpass(r.standard_normal(n), 400, 2600) * (0.75 + 0.25 * np.sin(2 * np.pi * t / L * 3 + 0.7))
+        hiss *= 0.85 + 0.15 * np.sin(2 * np.pi * t / L * 7)
+        crackle = np.zeros(n)
+        for at_s in r.uniform(0, L, int(L * 6)):
+            i = int(at_s * SR)
+            k = min(int(0.004 * SR), n - i)
+            crackle[i:i + k] += r.uniform(-1, 1, k) * np.hanning(k) * r.uniform(0.2, 0.6)
+        return lowpass(hiss * 0.5 + bandpass(crackle, 800, 4000) * 0.35, 3200)
+    return loop(render, length)
 
 
 # --------------------------------------------------------------------------- main
@@ -1167,7 +1512,7 @@ def main():
     write(P("UI", "fail"), fail(), 0.8)
     write(P("UI", "level_done"), level_done(), 0.8)
     write(P("UI", "camp_level"), camp_level(), 0.75)
-    write(P("UI", "ping"), ping(), 0.6)
+    write(P("UI", "ping"), ping(), 0.9)
     write(P("UI", "mark"), mark(), 0.6)
 
     write(P("Robots", "robot_suspicious"), robot_suspicious())
@@ -1187,9 +1532,9 @@ def main():
     write(P("Environment", "gas_wind"), gas_wind(12.0), 0.7)
     write(P("Environment", "hand_dryer"), hand_dryer(), 0.8)
 
-    write(P("Music", "music_menu"), music_menu(), 0.8)
-    write(P("Music", "music_explore"), music_explore(), 0.5)
-    write(P("Music", "music_chase"), music_chase(), 0.8)
+    music_menu()      # rendered, not written: the long pieces at the end replace them; the noise stream stays the same
+    music_explore()
+    music_chase()
 
     # Added later: keep them last so the seeded noise of everything above stays the same.
     write(P("Robots", "seismic_thump"), seismic_thump(), 0.9)
@@ -1237,6 +1582,16 @@ def main():
     write(P("Robots", "lock_clack"), lock_clack(), 0.75)
     write(P("Robots", "gun_shot"), gun_shot(), 0.9)
     write(P("Robots", "lure_call"), lure_call(), 0.8)
+    # The sound pass of 2026-12-18: each with its own seeded stream.
+    write(P("Robots", "robot_wheels"), robot_wheels(2.0), 0.3)   # (quiet: at 0.55 a sweeper 4 m off was a guard's steps' equal)
+    write(P("Music", "music_menu"), music_menu_long(), 0.8)
+    write(P("Music", "music_explore"), music_explore_long(), 0.5)
+    write(P("Music", "music_chase"), music_chase_long(), 0.8)
+    for name, fn in (("camera", notice_camera), ("motion", notice_motion), ("lidar", notice_lidar), ("plate", notice_plate),
+                     ("turret", notice_turret), ("vacuum", notice_vacuum), ("spider", notice_spider), ("relay", notice_relay)):
+        write(P("Robots", f"notice_{name}"), to_level(fn()), None)
+    write(P("Robots", "motion_beep"), to_level(motion_beep(), -12.0), None)
+    write(P("Robots", "smother_static"), smother_static(), 0.7)
 
 
 if __name__ == "__main__":

@@ -48,6 +48,7 @@ namespace Stealth.EditorTools
             AddHauntFeatures();
             AddWorldTextFeature();
             AddGasFeature();
+            AddFieldFeature();
             AddBounceFeature();
 #if URP_SCREEN_SPACE_REFLECTION
             ReflectionsBuilder.AddReflectionFeature();
@@ -504,6 +505,25 @@ namespace Stealth.EditorTools
         }
 
         const string GasMaterialPath = StylesDir + "/GasFog.mat";
+
+        /// <summary>
+        /// The detectors' fields over the view (Art/Shaders/FieldContour.shader, fed by FieldContours on the level root): a
+        /// full-screen pass after the gas and before post-processing, reading depth.
+        /// </summary>
+        static void AddFieldFeature()
+        {
+            const string path = StylesDir + "/FieldContour.mat";
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/FieldContour.shader");
+            if (shader == null) { Debug.LogWarning("[Builder] field contour shader not found"); return; }
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(shader) { name = "FieldContour" };
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else if (mat.shader != shader) { mat.shader = shader; EditorUtility.SetDirty(mat); }
+            AddFullScreenFeature("FieldContours", mat, ScriptableRenderPassInput.Depth, FullScreenPassRendererFeature.InjectionPoint.BeforeRenderingPostProcessing);
+        }
 
         const string SkyDir = Root + "/Art/Textures/Sky";
 

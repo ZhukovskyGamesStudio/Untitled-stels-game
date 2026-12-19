@@ -42,15 +42,22 @@ namespace Stealth.Audio
 
         // Levels measured on the clips (loudest 20 % of 50 ms windows): the "?"/"!" stingers are ~-4 dB, the robot
         // voices ~-15 dB, steps ~-14 dB. The stingers are played lower so the voice phrase is what you hear.
-        /// <summary>Volume of the "?", "!" and "lost" stingers of devices.</summary>
+        /// <summary>Volume of the "!" stinger of devices (an alarm raised: it must be heard over the rest).</summary>
         public const float StingerVolume = 0.35f;
+        /// <summary>
+        /// Volume of a device's own «noticing» cue (SoundBank.Notice). The cues are made equally loud by ear (-14 dBFS in
+        /// their loudest fifth, generate_sounds.py to_level), so one volume for all: ~-18 dB at the source, between a
+        /// camera's beep (-16) and the robots' steps (-20). The play of 2026-12-17: the old common «?» blip was -16 dB and
+        /// the same for every device.
+        /// </summary>
+        public const float NoticeVolume = 0.6f;
+        /// <summary>Volume of the «lost» stinger: news of nothing to do, played under the rest (the sound pass of 2026-12-18).</summary>
+        public const float LostVolume = 0.22f;
         /// <summary>Volume of the power-down of a hacked robot / device.</summary>
         public const float HackedVolume = 0.45f;
         /// <summary>Volume of a camera's beeping while it notices someone.</summary>
         public const float CameraBeepVolume = 0.5f;
 
-        /// <summary>A motion sensor beeps like a camera, lower, so the two are told apart by ear.</summary>
-        public const float MotionBeepPitch = 0.75f;
 
         /// <summary>
         /// The camp's chime (a building grew): in the camp, when the board has more «new» stickers than a moment ago — on
@@ -72,16 +79,35 @@ namespace Stealth.Audio
             Stealth.Level.RobotKind.Thumper => RobotStepSound.Stomp,
             Stealth.Level.RobotKind.Spider => RobotStepSound.Spider,
             Stealth.Level.RobotKind.Repairman or Stealth.Level.RobotKind.Mimic or Stealth.Level.RobotKind.Worker or Stealth.Level.RobotKind.Warden
-                or Stealth.Level.RobotKind.Smoker or Stealth.Level.RobotKind.Polluter => RobotStepSound.Light,
+                or Stealth.Level.RobotKind.Smoker or Stealth.Level.RobotKind.Polluter or Stealth.Level.RobotKind.Listener => RobotStepSound.Light,
             _ => RobotStepSound.Walker,
         };
+
+        /// <summary>
+        /// Each walking kind's own step: the pitch its family's takes play at (the play of 2026-12-17: one robot's steps
+        /// could not be told from another's) — the tripod's thin tubes tap high, the gunner's weight lands low, the maniac
+        /// a quick sharp heel; a little random spread on top of it (<see cref="StepSpread"/>).
+        /// </summary>
+        public static float StepPitch(Stealth.Level.RobotKind kind) => kind switch
+        {
+            Stealth.Level.RobotKind.Listener => 1.45f,
+            Stealth.Level.RobotKind.Repairman => 1.2f,
+            Stealth.Level.RobotKind.Mimic => 0.82f,
+            Stealth.Level.RobotKind.Gunner => 0.8f,
+            Stealth.Level.RobotKind.Maniac => 1.12f,
+            Stealth.Level.RobotKind.Thumper => 0.9f,
+            _ => 1f,
+        };
+
+        /// <summary>A step's pitch varies this much either side of its kind's (no two steps the same).</summary>
+        public const float StepSpread = 0.05f;
 
         /// <summary>How loud a robot's step is played: the heavier and the more dangerous, the louder.</summary>
         public static float StepVolume(RobotStepSound step) => step switch
         {
             RobotStepSound.Stomp => 0.85f,
             RobotStepSound.Heavy => 0.75f,
-            RobotStepSound.Guard => 0.6f,
+            RobotStepSound.Guard => 0.7f, // (0.6 hid under a hum and a sweeper 4 m off — mix_report.py)
             RobotStepSound.Light => 0.42f,
             RobotStepSound.Spider => 0.35f,
             _ => 0.6f,
@@ -104,13 +130,24 @@ namespace Stealth.Audio
 
         /// <summary>Seconds between footsteps at <paramref name="speed"/> m/s; infinity when standing.</summary>
         public static float StepInterval(float speed, float stepLength) =>
-            speed < 0.6f ? float.PositiveInfinity : Mathf.Clamp(stepLength / speed, 0.18f, 0.9f);
+            speed < StepMinSpeed ? float.PositiveInfinity : Mathf.Clamp(stepLength / speed, 0.18f, 0.9f);
+
+        /// <summary>Slower than this (m/s) a body is shifting on the spot: its feet are not heard.</summary>
+        public const float StepMinSpeed = 0.6f;
 
         public static float StepVolume(float speed, bool crouching, AudioMix mix) =>
             crouching ? mix.CrouchStep : speed >= mix.RunSpeed ? mix.RunStep : mix.WalkStep;
 
-        /// <summary>A step's loudness for what it lands on: the squelch of the wet sewer floor is quieter (<see cref="AudioMix.WetStep"/>).</summary>
-        public static float SurfaceVolume(StepSurface surface, AudioMix mix) => surface == StepSurface.Wet ? mix.WetStep : 1f;
+        /// <summary>
+        /// A step's loudness for what it lands on: the squelch of water (<see cref="AudioMix.WetStep"/>) and the ring of
+        /// metal — a grating, a duct (<see cref="AudioMix.MetalStep"/>) — are quieter than the rest.
+        /// </summary>
+        public static float SurfaceVolume(StepSurface surface, AudioMix mix) => surface switch
+        {
+            StepSurface.Wet => mix.WetStep,
+            StepSurface.Metal => mix.MetalStep,
+            _ => 1f,
+        };
 
         /// <summary>0 calm, 1 suspicious / investigating, 2 chasing / alarmed.</summary>
         public static int AlertLevel(float awareness, bool investigating, bool chasing) =>

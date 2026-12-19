@@ -53,7 +53,8 @@ namespace Stealth.Level
             int k = 0;
             foreach (var p in spots)
             {
-                var go = Place(Art.RoomLight, $"Light_{r.Id}_{k}", new Vector3(p.x, ceiling, p.y), Quaternion.identity);
+                var fixture = Layout.InBasement(r) && Art.BasementLight != null ? Art.BasementLight : Art.RoomLight; // (the basement: bare bulbs)
+                var go = Place(fixture, $"Light_{r.Id}_{k}", new Vector3(p.x, ceiling, p.y), Quaternion.identity);
                 var lamp = go.GetComponent<RoomLight>();
                 lamp.Init(color, intensity * boost, r.Flicker, r.Id * 3.7f + k * 1.9f, r.Id, dead || (r.Dark && !Layout.DarkRoomsDim), litColor, litIntensity * boost); // a dim room's lamps are on: its switch puts them out
                 // (more lamps than one per 70 m²: the fill counts them as that many, it stands for the light the floor gets)

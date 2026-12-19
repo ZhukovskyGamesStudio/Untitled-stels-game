@@ -36,6 +36,8 @@ namespace Stealth.Audio
         [SerializeField] internal AudioSource[] Voices;
         [Tooltip("The haunted ears (UpdateHaunt): the voice that is not there, the ringing hiss, the murmur — past the ears' muffle.")]
         [SerializeField] internal AudioSource HauntVoice, HauntRing, HauntCrowd;
+        [Tooltip("The soft interference heard while a thumper smothers the player (2D, past the ears' muffle).")]
+        [SerializeField] internal AudioSource SmotherStatic;
 
         /// <summary>One-shots played so far (autopilot checks).</summary>
         public int Played { get; private set; }
@@ -62,14 +64,20 @@ namespace Stealth.Audio
         float m_BannerMuteUntil;
         bool m_WasCursor;
 
-        class Walker { public Vector3 Pos; public bool InCar; public float NextStep; public float Climb; public bool Climbing; public readonly AirState Air = new(); public bool Downed; public float NextGas; public double CoughCheckedAt = double.NaN; }
+        class Walker
+        {
+            public Vector3 Pos; public bool InCar; public float NextStep; public float Climb; public bool Climbing; public readonly AirState Air = new(); public bool Downed; public float NextGas; public double CoughCheckedAt = double.NaN;
+            // its speed and whether it walks on the floor now (its body's feet are heard: OnRigStep), when a foot was last heard
+            public float Speed; public bool Walking; public float RigStep = float.NegativeInfinity;
+        }
+        readonly Dictionary<Stealth.Player.HumanRig, PlayerController> m_RigOf = new();
         float m_NextHostage;
         int m_HostageSaid, m_HostageLast = -1;
         class Watched
         {
-            public int Level; public bool Hacked; public float Cooldown; public Vector3 Pos; public float NextStep;
+            public int Level; public bool Hacked; public float Cooldown;
             public RobotState Robot; public float VoiceFree; public AudioClip Queued; public float QueuedAt; public LineWeight QueuedWeight; public bool QueuedHeld; public float NextBeep;
-            public bool Legs; public int FootFrame = -1;
+            public int FootFrame = -1;
             // a robot with lines of its own (RobotLineSet): what it did last frame, its next murmur, its last take of each line
             public RobotDoing Doing; public RobotLine Aside; public float NextAside; public int[] LastTake;
             // the source its line is playing on and the line (a voice taken by another sound since is let go)
@@ -117,7 +125,7 @@ namespace Stealth.Audio
                 HauntVoice.maxDistance = 20f;
                 HauntVoice.dopplerLevel = 0f;
             }
-            foreach (var s in new[] { HauntRing, HauntCrowd }) if (s != null) s.spatialBlend = 0f;
+            foreach (var s in new[] { HauntRing, HauntCrowd, SmotherStatic }) if (s != null) s.spatialBlend = 0f;
             // the alarm sounds in the world: on what raised it, or from the nearest speaker of its floor (UpdateAlarmSound)
             AlarmSource.spatialBlend = 1f;
             AlarmSource.rolloffMode = AudioRolloffMode.Linear;
@@ -131,13 +139,15 @@ namespace Stealth.Audio
             Loop(AmbienceOutside, Bank.GasWind);
             Loop(AlarmSource, Bank.Alarm);
             GameManager.BannerShown.Listen(OnBanner);
-            ProceduralLegs.FootDown.Listen(OnFootDown);
+            Detector.FootDown.Listen(OnFootDown);
+            Stealth.Player.HumanRig.FootDown.Listen(OnRigStep);
         }
 
         void OnDestroy()
         {
             GameManager.BannerShown.Unlisten(OnBanner);
-            ProceduralLegs.FootDown.Unlisten(OnFootDown);
+            Detector.FootDown.Unlisten(OnFootDown);
+            Stealth.Player.HumanRig.FootDown.Unlisten(OnRigStep);
             if (Instance == this) Instance = null;
         }
 
@@ -205,7 +215,7 @@ namespace Stealth.Audio
         /// (1 on the same floor; slabs between them swallow most of it). Robots above or below you are muffled, not loud.
         /// </summary>
         public float Muffle(Vector3 position) =>
-            m_InHouse ? AudioRules.FloorFactor(m_Listener.y, position.y, m_Mix.ThroughFloor) : 1f;
+            m_InHouse ? AudioRules.FloorFactor(m_Listener.y, position.y, m_Mix.ThroughFloor) * SoundMufflers.Source(position) : 1f;
 
         float GroupVolume(Sfx.Group g) => g switch
         {
@@ -219,8 +229,12 @@ namespace Stealth.Audio
 
         void Update()
         {
-            AudioListener.volume = DevFlags.Mute ? 0f : GameSettings.MasterVolume;
             var me = LocalPlayer;
+            // deafened by a banshee: nothing of the game for a while, then it comes back (UpdateHaunt dulls it as it does)
+            m_Hearing = me != null && InRun ? AilmentRules.Hearing(Session.ServerTime, me.DeafUntil, Tuning.Player.Ailments) : 1f;
+            // standing in a thumper's field: next to nothing comes through (Muffle quietens what is made in one, for ears outside)
+            m_Smothered = Mathf.MoveTowards(m_Smothered, me != null && InRun ? SoundMufflers.Depth(ListenerPosition(me)) : 0f, Time.deltaTime * 3f);
+            AudioListener.volume = DevFlags.Mute ? 0f : GameSettings.MasterVolume * m_Hearing * Mathf.Lerp(1f, Tuning.Perception.Hearing.MuffleField, m_Smothered);
             var gm = View;
             bool inGame = me != null && InRun && ActiveLevel.Layout != null;
             m_InHouse = inGame && View.Phase == RunPhase.Playing;
@@ -250,7 +264,7 @@ namespace Stealth.Audio
 
         // ------------------------------------------------------------------ the haunted ears
 
-        float m_NextHaunt;
+        float m_NextHaunt, m_Hearing = 1f, m_Smothered;
         HauntKind m_LastHaunt = HauntKind.Breath;
         AudioLowPassFilter m_Muffled;
 
@@ -268,9 +282,16 @@ namespace Stealth.Audio
             m_Muffled = muffle;
             if (muffle != null)
             {
-                muffle.enabled = strength > 0f;
-                muffle.cutoffFrequency = HauntRules.Cutoff(strength, s);
+                // the haunt's dull world, or hearing coming back after a shriek: the duller of the two
+                muffle.enabled = strength > 0f || m_Hearing < 1f || m_Smothered > 0f;
+                float field = Mathf.Exp(Mathf.Lerp(Mathf.Log(HauntRules.Clear), Mathf.Log(SmotheredCutoff), m_Smothered)); // (a thumper's field)
+                muffle.cutoffFrequency = Mathf.Min(Mathf.Min(HauntRules.Cutoff(strength, s), AilmentRules.HearingCutoff(m_Hearing, s)), field);
             }
+            // smothered by a thumper: a soft interference over the dulled world, so the player knows why it went quiet (the
+            // user 2026-12-18: «a sound of static, that you were smothered — not annoying»). The listener is turned down in
+            // the field, so the source is turned up by as much: heard at its own level, never past the listener's.
+            float down = Mathf.Lerp(1f, Tuning.Perception.Hearing.MuffleField, m_Smothered);
+            Hold(SmotherStatic, Bank.SmotherStatic, m_Hearing <= 0f ? 0f : Mathf.Clamp01(m_Smothered * m_Mix.SmotherStatic / Mathf.Max(0.01f, down)));
             float master = m_Mix.Robots;
             Hold(HauntRing, Bank.HauntRing, strength * s.HauntRing * master);
             Hold(HauntCrowd, Bank.HauntCrowd, strength * s.HauntCrowd * master);
@@ -296,6 +317,9 @@ namespace Stealth.Audio
             HauntVoice.volume = Mathf.Clamp01(s.HauntVoice * master);
             HauntVoice.Play();
         }
+
+        /// <summary>The low-pass at the ears deep in a thumper's field, Hz: what little comes through is a dull thud.</summary>
+        const float SmotheredCutoff = 250f;
 
         /// <summary>A loop at this loudness: started when it is first wanted, stopped when not.</summary>
         static void Hold(AudioSource source, AudioClip clip, float volume)
@@ -326,7 +350,7 @@ namespace Stealth.Audio
                 m_Music = next;
             }
             // Only the change of track fades; the volume from the settings applies immediately.
-            float target = m_Mix.Music * GameSettings.MusicVolume * (track == MusicTrack.Explore ? m_Mix.ExploreMusic : 1f);
+            float target = m_Mix.Music * GameSettings.MusicVolume * (track == MusicTrack.Explore ? m_Mix.ExploreMusic : track == MusicTrack.Chase ? m_Mix.ChaseMusic : 1f);
             if (Game.UiFocus.Splash) target = 0f; // the studio's splash has its own sound
             float step = Time.unscaledDeltaTime / Mathf.Max(0.05f, m_Mix.Crossfade);
             m_WeightA = Mathf.MoveTowards(m_WeightA, m_Music == MusicA ? 1f : 0f, step);
@@ -483,7 +507,7 @@ namespace Stealth.Audio
 
         void OnBanner(string text)
         {
-            if (Time.time >= m_BannerMuteUntil) Sfx.Ui(Bank.Banner, 0.8f);
+            if (Time.time >= m_BannerMuteUntil) Sfx.Ui(Bank.Banner, 0.5f); // (news, not a warning: under the steps of a robot near — mix_report.py)
         }
 
         /// <summary>Footsteps, jumps, landings, knockouts and revives of every player, from their replicated motion.</summary>
@@ -507,7 +531,8 @@ namespace Stealth.Audio
                 float vy = delta.y / dt;
                 delta.y = 0f;
                 float speed = delta.magnitude / dt;
-                float volume = p == me ? 0.8f : 1f; // your own steps a touch quieter
+                float volume = p == me ? m_Mix.OwnSteps : 1f; // your own steps quieter than the others'
+
 
                 if (p.Downed != w.Downed)
                 {
@@ -553,6 +578,10 @@ namespace Stealth.Audio
                             0.95f + 0.1f * ((Time.frameCount + hands + 1) % 3) / 2f);
                 }
                 else w.Climbing = false;
+                w.Speed = speed;
+                w.Walking = false;
+                var rig = p.BodyView.Rig;
+                if (rig != null) m_RigOf[rig] = p;
                 if (p.SeatIndex >= 0 || p.Pose == Stealth.Player.BodyPose.Ladder) { w.NextStep = Time.time + 0.3f; continue; }
                 switch (w.Air.Step(vy, dt, Time.time))
                 {
@@ -565,15 +594,42 @@ namespace Stealth.Audio
                         break;
                 }
                 if (w.Air.Airborne) continue;
+                w.Walking = true;
 
+                // the body's own feet are heard while its take is played (OnRigStep); a body out of sight is not
+                // animated (its animator culls), and then the steps go by its speed
                 float interval = AudioRules.StepInterval(speed, m_Mix.StepLength);
                 if (float.IsInfinity(interval)) { w.NextStep = Mathf.Max(w.NextStep, Time.time + 0.12f); continue; }
+                if (Time.time - w.RigStep < Mathf.Max(RigStepsHold, interval * 1.6f)) { w.NextStep = Time.time + interval * 0.5f; continue; }
                 if (Time.time < w.NextStep) continue;
                 w.NextStep = Time.time + interval;
-                var surface = StepSurfaces.At(pos);
-                Sfx.At(SoundBank.Any(Bank.Steps(surface)), pos, volume * AudioRules.StepVolume(speed, p.Crouching, m_Mix) * AudioRules.SurfaceVolume(surface, m_Mix), Sfx.Group.Footsteps, Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Range(0.92f, 1.08f));
+                PlayerStep(p, pos, speed, volume);
             }
             Prune(m_Players, PlayerController.All);
+            if (m_RigOf.Count > PlayerController.All.Count * 2) m_RigOf.Clear(); // (rigs of players gone or of looks swapped)
+        }
+
+        /// <summary>The feet of a body seen walking are heard by its take's own steps; this long without one, by its speed (seconds).</summary>
+        const float RigStepsHold = 0.9f;
+
+        /// <summary>One step of a player: the surface under it, as loud as its pace.</summary>
+        void PlayerStep(PlayerController p, Vector3 at, float speed, float volume)
+        {
+            var surface = StepSurfaces.At(at);
+            Sfx.At(SoundBank.Any(Bank.Steps(surface)), at, volume * AudioRules.StepVolume(speed, p.Crouching, m_Mix) * AudioRules.SurfaceVolume(surface, m_Mix),
+                Sfx.Group.Footsteps, Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Range(0.92f, 1.08f));
+        }
+
+        /// <summary>
+        /// A foot of a player's body came down in its walking take (<see cref="Stealth.Player.HumanRig.FootDown"/>): the step
+        /// is heard right then, where that foot is — not standing, seated, on a ladder or in the air.
+        /// </summary>
+        void OnRigStep(Stealth.Player.HumanRig rig, Vector3 foot)
+        {
+            if (!m_RigOf.TryGetValue(rig, out var p) || p == null || !m_Players.TryGetValue(p, out var w)) return;
+            if (!w.Walking || p.Downed || w.Speed < AudioRules.StepMinSpeed) return;
+            w.RigStep = Time.time;
+            PlayerStep(p, foot, w.Speed, p == LocalPlayer ? 0.8f : 1f);
         }
 
         /// <summary>The hostage calls to this player while it sees the cage close by (every peer for its own player).</summary>
@@ -606,7 +662,6 @@ namespace Stealth.Audio
         /// <summary>Robots and devices: beeps when they notice / lose someone, a glitch when hacked, steps of legged robots.</summary>
         void UpdateDetectors()
         {
-            float dt = Mathf.Max(Time.deltaTime, 1e-4f);
             var beeper = InRun && View.AlarmActive ? LoudestBeeper() : null;
             foreach (var d in Detector.All)
             {
@@ -615,9 +670,8 @@ namespace Stealth.Audio
                 {
                     m_Detectors[d] = new Watched
                     {
-                        Level = level, Hacked = d.IsHacked, Pos = d.transform.position,
+                        Level = level, Hacked = d.IsHacked,
                         Robot = d is RobotController rc ? rc.State : RobotState.Patrol,
-                        Legs = d.GetComponentInChildren<ProceduralLegs>(true) != null,
                         // (what she is doing when first seen is the «was» of her first line: a client that joins during a
                         // chase hears no «Chase» for a chase it never saw begin)
                         Doing = d is RobotController seen
@@ -633,65 +687,61 @@ namespace Stealth.Audio
                 var cue = AudioRules.Cue(w.Level, level);
                 if (cue != AlertCue.None) w.Level = level;
                 if (cue == AlertCue.Alert && (robot != null || d is MotionSensor)) cue = AlertCue.None; // they say it instead
+                // (the siren already says it: a device's «!» under it only hid the robots' steps — mix_report.py)
+                if (cue == AlertCue.Alert && beeper != null) cue = AlertCue.None;
                 if (robot != null) UpdateVoice(robot, w);
-                if (Beeps(d) && (beeper == null || beeper == d)) UpdateCameraBeep(d, w, d is MotionSensor ? AudioRules.MotionBeepPitch : 1f);
+                if (Beeps(d) && (beeper == null || beeper == d)) UpdateCameraBeep(d, w, d is MotionSensor ? Bank.MotionBeep : Bank.CameraBeep);
                 if (cue != AlertCue.None && Time.time >= w.Cooldown)
                 {
                     Stinger(d, cue);
                     w.Cooldown = Time.time + 1.2f;
                 }
-
-                // Robots with walking legs sound each foot as it lands (OnFootDown); the rest step on a timer.
-                if (!w.Legs && d is RobotController r && r.Profile != null && r.Traits.CanUseStairs && r.Traits.HoverHeight <= 0f)
-                {
-                    var pos = r.transform.position;
-                    var delta = pos - w.Pos;
-                    w.Pos = pos;
-                    delta.y = 0f;
-                    float speed = delta.magnitude / dt;
-                    float interval = AudioRules.StepInterval(speed, m_Mix.StepLength * 1.2f);
-                    if (!float.IsInfinity(interval) && Time.time >= w.NextStep && speed < 15f)
-                    {
-                        w.NextStep = Time.time + interval;
-                        PlayStep(r, pos, 0.9f, 1.1f);
-                    }
-                }
             }
             Prune(m_Detectors, Detector.All);
         }
 
-        /// <summary>A foot of a walking robot touched the surface: one step sound per robot per frame (a group lands together).</summary>
-        void OnFootDown(ProceduralLegs legs, Vector3 foot)
+        /// <summary>
+        /// A foot of a walking robot (or a tripod's leg) touched the surface: every foot it puts down is heard, one sound
+        /// per robot per frame (a group landing together). Robots on wheels or in the air have no steps: their wheels
+        /// or rotor are heard while they move (<see cref="LoopSound"/>).
+        /// </summary>
+        void OnFootDown(Detector d, Vector3 foot)
         {
-            var d = legs.Detector;
             if (d == null || !m_InHouse || !m_Detectors.TryGetValue(d, out var w)) return;
             if (w.FootFrame == Time.frameCount) return;
             w.FootFrame = Time.frameCount;
-            PlayStep(d, foot, 0.92f, 1.08f);
+            PlayStep(d, foot);
         }
 
         /// <summary>
         /// One step of a robot: the takes of its sound set's step family (a robot made of parts), else of its kind's
         /// (AudioRules.StepOf); the common robot step if that family has none.
         /// </summary>
-        void PlayStep(Detector robot, Vector3 at, float pitchLow, float pitchHigh)
+        void PlayStep(Detector robot, Vector3 at)
         {
             var own = robot is RobotController rc ? rc.Sounds : null;
             var step = own != null ? own.Steps : AudioRules.StepOf(robot.Kind);
             var clip = SoundBank.Any(Bank.RobotSteps(step));
             if (clip == null) { clip = Bank.RobotStep; step = RobotStepSound.Walker; }
-            Sfx.At(clip, at, AudioRules.StepVolume(step), Sfx.Group.Robots, Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Range(pitchLow, pitchHigh));
+            float pitch = AudioRules.StepPitch(robot.Kind) * Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Range(1f - AudioRules.StepSpread, 1f + AudioRules.StepSpread);
+            Sfx.At(clip, at, AudioRules.StepVolume(step), Sfx.Group.Robots, pitch);
         }
 
-        /// <summary>A detector's stinger — one for all that notice, lose or find somebody in the same moment.</summary>
+        /// <summary>
+        /// A detector's stinger — one for all that notice, lose or find somebody in the same moment. A device notices with
+        /// its own sound (<see cref="SoundBank.Notice"/>), a robot with the common «?»; the «!» is the same for all.
+        /// </summary>
         void Stinger(Detector d, AlertCue cue)
         {
-            var clip = cue == AlertCue.Alert ? Bank.Alert : cue == AlertCue.Suspicious ? Bank.Suspicious : Bank.Lost;
+            var own = cue == AlertCue.Suspicious && d is SecurityDevice ? Bank.Notice(d.Kind) : null;
+            var clip = cue == AlertCue.Alert ? Bank.Alert : cue == AlertCue.Suspicious ? own ?? Bank.Suspicious : Bank.Lost;
+            float volume = cue == AlertCue.Alert ? AudioRules.StingerVolume : cue == AlertCue.Lost ? AudioRules.LostVolume
+                : own != null ? AudioRules.NoticeVolume : AudioRules.StingerVolume;
             var weight = cue == AlertCue.Alert ? LineWeight.Warning : LineWeight.News;
-            float heard = Heard(AudioRules.StingerVolume, d.Position);
+            float heard = Heard(volume, d.Position);
             if (!m_Stingers.MayStart(Time.time, d, clip, heard, weight)) return;
             m_Stingers.Start(Time.time, d, clip, StingerGap, heard, weight);
-            Sfx.At(clip, d.Position, AudioRules.StingerVolume);
+            Sfx.At(clip, d.Position, volume);
         }
 
         static bool Beeps(Detector d) => d is SecurityCamera or MotionSensor;
@@ -716,15 +766,15 @@ namespace Stealth.Audio
         float Heard(float volume, Vector3 at) =>
             AudioRules.Heard(Loudness(volume, Sfx.Group.Robots, at), Vector3.Distance(m_Listener, at), m_Mix.MinDistance, m_Mix.MaxDistance);
 
-        /// <summary>A camera or a motion sensor that is noticing someone beeps faster and faster until it raises the alarm (the sensor lower).</summary>
-        void UpdateCameraBeep(Detector camera, Watched w, float pitch)
+        /// <summary>A camera or a motion sensor that is noticing someone beeps faster and faster until it raises the alarm (the sensor rattles).</summary>
+        void UpdateCameraBeep(Detector camera, Watched w, AudioClip beep)
         {
             float a = BeepAwareness(camera);
             float interval = AudioRules.CameraBeepInterval(a);
             if (float.IsInfinity(interval)) { w.NextBeep = 0f; return; }
             if (Time.time < w.NextBeep) return;
             if (w.NextBeep > 0f || a > 0.05f)
-                Sfx.At(Bank.CameraBeep, camera.Position, AudioRules.CameraBeepVolume, Sfx.Group.Robots, pitch * AudioRules.CameraBeepPitch(a));
+                Sfx.At(beep, camera.Position, AudioRules.CameraBeepVolume, Sfx.Group.Robots, AudioRules.CameraBeepPitch(a));
             w.NextBeep = Time.time + interval;
         }
 

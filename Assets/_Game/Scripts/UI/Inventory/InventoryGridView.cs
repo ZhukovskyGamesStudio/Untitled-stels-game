@@ -61,15 +61,13 @@ namespace Stealth.UI
             bool board = InventoryUI.Board != null && InventoryUI.Board.Visible && m_Ui.m_StashItems != null;
             if (board) DrawStashItems();
             m_Ui.BenchView.DrawBench(me, inv);
-            m_Ui.ShelfView.DrawShelf(me);
-            m_Ui.BedView.DrawBed(me);
+            m_Ui.CratesView.DrawCrates(me);
 
             m_Ui.m_Highlights.Begin();
             m_Ui.m_GhostBlocks.Begin();
             m_Ui.m_GhostIcons.Begin();
             m_Ui.BenchView.BenchHighlightPool?.Begin();
-            m_Ui.ShelfView.BeginShelfHighlights();
-            m_Ui.BedHighlightPool?.Begin();
+            m_Ui.CratesView.BeginHighlights();
             if (board) m_Ui.m_StashHighlights.Begin();
             bool dragging = m_Ui.Source != InventoryUI.DragSource.None;
             string hint = null;
@@ -90,12 +88,7 @@ namespace Stealth.UI
                     int ignore = m_Ui.Source == InventoryUI.DragSource.Bench ? InventoryBenchView.BenchStash.IndexOf(m_Ui.DragBenched) : -1;
                     m_Ui.BenchView.HighlightBench(target, InventoryBenchView.BenchStash.CanPlace(m_Ui.DragShape, m_Ui.DragRot, target.x, target.y, ignore));
                 }
-                else if (over is InventoryUI.Target.Shelf or InventoryUI.Target.Bed)
-                {
-                    int gridRot = m_Ui.BedView.InWorldGrid(me, over, cell, out var gridGrab);
-                    if (over == InventoryUI.Target.Shelf) m_Ui.ShelfView.HighlightShelf(cell - gridGrab, gridRot);
-                    else m_Ui.BedView.HighlightBed(cell - gridGrab, gridRot);
-                }
+                else if (over == InventoryUI.Target.Crate) m_Ui.CratesView.HighlightCrate(target);
                 else if (over == InventoryUI.Target.Stash && board)
                 {
                     int ignore = m_Ui.Source == InventoryUI.DragSource.Stash ? InventoryUI.Stash.IndexOf(m_Ui.m_DragStashed) : -1;
@@ -115,8 +108,7 @@ namespace Stealth.UI
             m_Ui.m_GhostBlocks.End();
             m_Ui.m_GhostIcons.End();
             m_Ui.BenchView.BenchHighlightPool?.End();
-            m_Ui.ShelfView.EndShelfHighlights();
-            m_Ui.BedHighlightPool?.End();
+            m_Ui.CratesView.EndHighlights();
             if (board)
             {
                 m_Ui.m_StashHighlights.End();
@@ -241,8 +233,7 @@ namespace Stealth.UI
             if (m_Ui.BodyPanel != null) m_Ui.BodyPanel.alpha = 0f;
             m_Ui.m_Highlights.Begin(); m_Ui.m_Highlights.End();
             m_Ui.BenchView.HideBench();
-            m_Ui.ShelfView.HideShelf();
-            m_Ui.BedView.HideBed();
+            m_Ui.CratesView.HideCrates();
             Ui.Show(m_Ui.Tooltip, false);
         }
 

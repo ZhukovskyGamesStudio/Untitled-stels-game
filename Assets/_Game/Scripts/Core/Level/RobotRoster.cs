@@ -12,7 +12,7 @@ namespace Stealth.Level
         Spider = 3,             // crawls on walls, ambushes from above
         Vacuum = 4,             // rides the ceiling, scans the floor with a laser line
         Turret = 5,             // stationary, aims and shoots
-        Thumper = 6,            // tracks, feels footsteps through the floor (seismic)
+        Thumper = 6,            // tracks, blind: smothers sound round it and hears what it smothers
         Worker = 9,             // harmless, but snitches (alarm)
         Lidar = 11,             // floor pole, spinning laser line at knee height
         MotionSensor = 12,      // wall PIR: notices fast movement
@@ -29,7 +29,7 @@ namespace Stealth.Level
         Gunner = 24,            // red: the guard with a gun, shoots from afar; comes late on the house's clock
         Driller = 25,           // red: breaks doors open for good
         Exterminator = 26,      // red: sprays laughing gas round itself
-        Banshee = 27,           // red renegade: blind, hunts by ear, stuns with a shriek
+        Banshee = 27,           // red renegade: blind, hunts by ear, deafens with a shriek
         Maniac = 28,            // red renegade: stalks one player, carries them to its lair
         Polluter = 29,          // green: a broken floor washer — senses nothing, rolls about and leaves puddles of sticky goo
     }

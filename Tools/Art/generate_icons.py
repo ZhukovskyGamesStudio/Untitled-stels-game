@@ -310,16 +310,15 @@ def status_lungs(g):
         g.ellipse((x - r, y - r, x + r, y + r))
 
 
-def status_stun(g):
-    """Stunned: three stars over a circling orbit."""
-    g.arc((0.10, 0.36, 0.90, 0.80), 0, 360, 0.05)
-    for cx, cy, s in ((0.22, 0.46, 0.15), (0.58, 0.30, 0.19), (0.80, 0.66, 0.14)):
-        pts = []
-        for i in range(10):
-            r = s if i % 2 == 0 else s * 0.42
-            t = math.pi / 5 * i - math.pi / 2
-            pts.append((cx + r * math.cos(t), cy + r * math.sin(t)))
-        g.poly(pts)
+def status_deaf(g):
+    """Deafened: an ear struck out."""
+    g.arc((0.24, 0.06, 0.76, 0.58), 170, 380, 0.09)                # the rim over the top
+    g.line([(0.74, 0.40), (0.62, 0.58), (0.56, 0.78), (0.44, 0.90), (0.34, 0.84)], 0.09)   # down to the lobe
+    g.arc((0.38, 0.20, 0.62, 0.46), 180, 380, 0.07)                # the inner fold
+    g.line([(0.60, 0.38), (0.50, 0.50), (0.52, 0.60)], 0.07)
+    for d in (-1, 1):                                              # a gap on either side of the stroke (dark wins over white)
+        g.line([(0.10 + 0.045 * d, 0.18 - 0.053 * d), (0.90 + 0.045 * d, 0.86 - 0.053 * d)], 0.05, on="d")
+    g.line([(0.10, 0.18), (0.90, 0.86)], 0.08)
 
 
 def status_net(g):
@@ -401,7 +400,7 @@ def status_colours(g):
         g.poly(pts)
 
 
-STATUS = {"status_legs": status_legs, "status_lungs": status_lungs, "status_stunned": status_stun, "status_netted": status_net,
+STATUS = {"status_legs": status_legs, "status_lungs": status_lungs, "status_deaf": status_deaf, "status_netted": status_net,
           "status_coffee": status_coffee, "status_espresso": status_espresso, "status_gas": status_gas, "status_muddle": status_muddle,
           "status_dizzy": status_dizzy, "status_backwards": status_backwards, "status_haunted": status_haunted, "status_colours": status_colours}
 

@@ -10,6 +10,17 @@ namespace Stealth.Tests
     public class LegTests
     {
         [Test]
+        public void LegsStepFasterWhenTheBodyOutrunsThem()
+        {
+            // the thumper: 0.5 m legs, a 0.22 s step, chasing at 3 m/s — its feet lagged a metre behind it
+            Assert.AreEqual(0.22f, LegMath.StepTimeAt(0.22f, 0.5f, 0.5f), 1e-5f, "walking slowly: the set step");
+            float quick = LegMath.StepTimeAt(0.22f, 0.5f, 2.5f);
+            Assert.Less(quick, 0.22f);
+            Assert.LessOrEqual(2.5f * 2f * quick, LegMath.CycleReach * 0.5f + 1e-4f, "in one cycle the body goes no further than the legs reach");
+            Assert.GreaterOrEqual(LegMath.StepTimeAt(0.22f, 0.5f, 100f), LegMath.MinStepTime, "never a blur");
+        }
+
+        [Test]
         public void TheKneeKeepsBothBonesAndBendsTheRightWay()
         {
             var hip = new Vector3(0f, 0.9f, 0f);

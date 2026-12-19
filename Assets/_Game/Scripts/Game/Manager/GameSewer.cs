@@ -178,16 +178,31 @@ namespace Stealth.Game
         }
 
         /// <summary>
-        /// Server: Linus is back in the trunk — what his backpack holds goes into the bed, where the team can reach it at the
-        /// car (sent back with N he used to curl up with it all still on his back — play of P47, 2026-12-05), the biggest
-        /// first; what finds no room in the bed stays in his backpack.
+        /// Server: Linus is back in the trunk — what his backpack holds goes onto the car's floor by his den, where the team
+        /// can reach it at the car (sent back with N he used to curl up with it all still on his back — play of P47, 2026-12-05).
         /// </summary>
         public void StorageBotHomeServer()
         {
             if (m_Game.Stash.Items.Count == 0) return;
-            var order = m_Game.Stash.Items.OrderByDescending(e => ItemCatalog.Cells(e.Shape)).ToList();
-            foreach (var e in order)
-                if (m_Game.Cargo.TryPut(e.Shape, e.Color, null, out _)) m_Game.Stash.Take(e);
+            var things = m_Game.Stash.Items.ToList();
+            PutOnCarServer(things.Select(e => (e.Shape, e.Color)), StorageBot.TrunkSpot() ?? (TheCar != null ? TheCar.transform.position : Vector3.zero));
+            foreach (var e in things) m_Game.Stash.Take(e);
+        }
+
+        /// <summary>
+        /// Server: things onto the car's floor, the biggest first, each at the clear spot nearest to <paramref name="near"/>
+        /// (a world point) — all of them: the floor has no end.
+        /// </summary>
+        public void PutOnCarServer(IEnumerable<(byte shape, byte color)> things, Vector3 near)
+        {
+            var car = TheCar;
+            var spot = Vector2.zero;
+            if (car != null && car.Bed != null)
+            {
+                var local = car.Bed.InverseTransformPoint(near);
+                spot = new Vector2(local.x * 100f, local.z * 100f);
+            }
+            m_Game.Cargo.PutAll(things, spot, car != null ? car.Floor : null);
         }
 
         /// <summary>
@@ -278,7 +293,7 @@ namespace Stealth.Game
             m_Chewed.Clear();
         }
 
-        /// <summary>Whether a point is over the car's bed (where a thing dropped would lie in it), and the spot there (bed cm).</summary>
+        /// <summary>Whether a point is over the car's floor (where a thing dropped would lie on it), and the spot there (the floor's frame, cm).</summary>
         public bool OverCarBed(Vector3 at, out Vector2 spot)
         {
             spot = default;
@@ -287,11 +302,15 @@ namespace Stealth.Game
         }
 
         /// <summary>
-        /// Server: a thing dropped over the car's bed lies there, on the free cells nearest to the spot. False if it was not
-        /// over the bed or the bed has no room for it (the caller keeps it).
+        /// Server: a thing dropped over the car's floor lies there, at the clear spot nearest to where it was let go, turned
+        /// to <paramref name="yaw"/> (a world heading). False if it was not over the floor (the caller keeps it).
         /// </summary>
-        public bool DropOnCarServer(byte shape, byte color, Vector3 at) =>
-            OverCarBed(at, out var spot) && m_Game.Cargo.TryPut(shape, color, spot, out _);
+        public bool DropOnCarServer(byte shape, byte color, Vector3 at, float yaw)
+        {
+            if (!OverCarBed(at, out var spot)) return false;
+            m_Game.Cargo.Put(shape, color, spot, TheCar.FloorYaw(yaw), TheCar.Floor);
+            return true;
+        }
 
         /// <summary>
         /// Server, in the sewer: the car standing in an open tunnel chooses it — with fuel for the drive a short countdown

@@ -180,8 +180,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 5841560657744032046}
   m_AABB:
-    m_Center: {x: 0.0024059238, y: 0.40206313, z: -0.18013081}
-    m_Extent: {x: 0.03236747, y: 0.0840697, z: 0.04507631}
+    m_Center: {x: 0.0024059238, y: 0.41311678, z: -0.18013081}
+    m_Extent: {x: 0.03236747, y: 0.09512332, z: 0.045076303}
   m_DirtyAABB: 0
 --- !u!1 &545643574901719552
 GameObject:
@@ -1151,8 +1151,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 5841560657744032046}
   m_AABB:
-    m_Center: {x: -0.0075258613, y: 0.44046277, z: -0.15530635}
-    m_Extent: {x: 0.45165968, y: 0.4719591, z: 0.34210682}
+    m_Center: {x: -0.0005813688, y: 0.4237361, z: -0.14520729}
+    m_Extent: {x: 0.4322409, y: 0.4886858, z: 0.33186644}
   m_DirtyAABB: 0
 --- !u!1 &2269070384168148287
 GameObject:
@@ -1804,8 +1804,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 5841560657744032046}
   m_AABB:
-    m_Center: {x: -0.010459468, y: 0.6158225, z: -0.21211205}
-    m_Extent: {x: 0.38306117, y: 0.36204737, z: 0.26435494}
+    m_Center: {x: -0.007651612, y: 0.63948673, z: -0.19644721}
+    m_Extent: {x: 0.35738367, y: 0.35529262, z: 0.24869011}
   m_DirtyAABB: 0
 --- !u!1 &3701194091382461302
 GameObject:
@@ -3235,8 +3235,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 5841560657744032046}
   m_AABB:
-    m_Center: {x: 0.014987037, y: -0.28351358, z: -0.20974073}
-    m_Extent: {x: 0.28432107, y: 0.4845998, z: 0.40727523}
+    m_Center: {x: 0.014498949, y: -0.28904775, z: -0.18378435}
+    m_Extent: {x: 0.2784199, y: 0.47906563, z: 0.39956343}
   m_DirtyAABB: 0
 --- !u!1 &7638546768195916485
 GameObject:
@@ -3942,6 +3942,6 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 5841560657744032046}
   m_AABB:
-    m_Center: {x: -0.010459468, y: 0.6158225, z: -0.21211205}
-    m_Extent: {x: 0.38306117, y: 0.36204737, z: 0.26435494}
+    m_Center: {x: -0.007651612, y: 0.63948673, z: -0.19644721}
+    m_Extent: {x: 0.35738367, y: 0.35529262, z: 0.24869011}
   m_DirtyAABB: 0

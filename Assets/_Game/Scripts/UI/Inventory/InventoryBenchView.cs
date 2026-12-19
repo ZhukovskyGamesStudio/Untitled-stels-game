@@ -14,7 +14,8 @@ namespace Stealth.UI
     /// The inventory and the car's workbench (<see cref="PlayerController.AtBench"/>): its 4 x 4 grid above the backpack,
     /// «combine» right of it with what will come of it over the button — the result's picture and name if the team has
     /// made these things into it this run (<see cref="BenchRules.KnownResult"/>), «result unknown» if not — and an (i)
-    /// that tells the rules on hover. Things go on and off the bench by drag as between the backpack and the stash.
+    /// that tells the rules on hover. Things go on and off the bench by drag as between the backpack and the stash, and
+    /// straight from the car's crates (<see cref="InventoryCratesView"/>, open over it).
     /// </summary>
     public sealed class InventoryBenchView
     {
@@ -103,6 +104,7 @@ namespace Stealth.UI
             bool placed = true;
             if (m_Ui.Source == InventoryUI.DragSource.Inventory && bench.CanPlace(m_Ui.DragShape, rot, x, y)) inv.Bench.RequestBench(m_Ui.DragIndex, x, y, rot);
             else if (m_Ui.Source == InventoryUI.DragSource.Bench && bench.CanPlace(m_Ui.DragShape, rot, x, y, bench.IndexOf(m_Ui.DragBenched))) inv.Bench.RequestBenchMove(m_Ui.DragBenched, x, y, rot);
+            else if (m_Ui.Source == InventoryUI.DragSource.Crate && bench.CanPlace(m_Ui.DragShape, rot, x, y)) { m_Ui.CratesView.CrateToBench(inv, x, y, rot); return; }
             else placed = false;
             if (placed) Sfx.Ui(Sfx.Bank?.Stash, 0.8f, Sfx.Group.Items);
         }

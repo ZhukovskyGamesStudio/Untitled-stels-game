@@ -14,6 +14,8 @@ namespace Stealth.Enemies
         [SerializeField] internal float EndRadius = 4f;
         [SerializeField] internal float Height = 0.3f;
         [SerializeField] internal float Width = 0.06f;
+        /// <summary>The ring keeps its centre on this while it runs (a thumper's rings drawn in to it as it walks); none — it stays where it began.</summary>
+        internal Transform Follow;
 
         LineRenderer m_Line;
         float m_T;
@@ -26,6 +28,7 @@ namespace Stealth.Enemies
         void Update()
         {
             m_T += Time.deltaTime;
+            if (Follow != null) transform.position = Follow.position;
             float r = RadiusAt(m_T, Duration, StartRadius, EndRadius);
             int n = m_Line.positionCount;
             for (int i = 0; i < n; i++)

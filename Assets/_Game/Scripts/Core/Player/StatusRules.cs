@@ -8,14 +8,14 @@ namespace Stealth.Player
     /// </summary>
     public enum Condition : byte
     {
-        Legs, Lungs, Stunned, Netted, Gas, Coffee, Espresso, TiredArms, Muddle, Dizzy, Backwards, Haunted, Colours,
+        Legs, Lungs, Deaf, Netted, Gas, Coffee, Espresso, TiredArms, Muddle, Dizzy, Backwards, Haunted, Colours,
     }
 
     /// <summary>What a player is in, as plain values (the component fills it in from the replicated state).</summary>
     public struct ConditionState
     {
         public Trauma Traumas;
-        public bool Stunned, Netted, Gas, Coffee, Espresso, TiredArms, Muddle, Dizzy, Backwards, Haunted, Colours;
+        public bool Deaf, Netted, Gas, Coffee, Espresso, TiredArms, Muddle, Dizzy, Backwards, Haunted, Colours;
     }
 
     /// <summary>The HUD's status row: which conditions show, in the row's order (traumas first: they do not wear off).</summary>
@@ -34,7 +34,7 @@ namespace Stealth.Player
             if (downed) return;
             if (TraumaRules.Has(s.Traumas, Trauma.Legs)) into.Add(Condition.Legs);
             if (TraumaRules.Has(s.Traumas, Trauma.Lungs)) into.Add(Condition.Lungs);
-            if (s.Stunned) into.Add(Condition.Stunned);
+            if (s.Deaf) into.Add(Condition.Deaf);
             if (s.Netted) into.Add(Condition.Netted);
             if (s.Gas) into.Add(Condition.Gas);
             if (s.Coffee) into.Add(Condition.Coffee);

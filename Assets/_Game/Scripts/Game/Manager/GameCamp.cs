@@ -185,8 +185,8 @@ namespace Stealth.Game
             foreach (var c in m_Game.Cargo.Items) if (c.Shape == ItemCatalog.Reactor) return true;
             foreach (var stash in new[] { m_Game.Stash, m_Game.Bench })
                 foreach (var e in stash.Items) if (e.Shape == ItemCatalog.Reactor) return true;
-            foreach (var shelf in m_Game.Shelves)
-                foreach (var e in shelf.Items) if (e.Shape == ItemCatalog.Reactor) return true;
+            foreach (var crate in m_Game.Crates)
+                foreach (var e in crate.Items) if (e.Shape == ItemCatalog.Reactor) return true;
             return false;
         }
 

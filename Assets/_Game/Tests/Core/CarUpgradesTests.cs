@@ -126,38 +126,25 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void EachTrunkLevelDoublesTheShelves()
+        public void EachTrunkLevelStacksOneMoreCrate()
         {
-            Assert.AreEqual(new[] { 0, 1, 2, 4 }, Enumerable.Range(0, CarUpgrades.MaxLevelled + 1).Select(CarShelves.CountAt).ToArray(),
-                "no trunk: none, then 1, 2, 4");
-            Assert.IsFalse(CarShelves.Fitted(0, 0), "no trunk: no shelves");
-            Assert.IsTrue(CarShelves.Fitted(0, 1));
-            Assert.IsFalse(CarShelves.Fitted(1, 1), "level 1: the low shelf only");
-            Assert.IsTrue(CarShelves.Fitted(1, 2));
-            Assert.IsFalse(CarShelves.Fitted(2, 2));
-            Assert.IsTrue(CarShelves.Fitted(3, 3));
-            Assert.IsFalse(CarShelves.Fitted(4, 3));
-            Assert.AreEqual(CarShelves.CountAt(CarUpgrades.MaxLevelled), CarShelves.Count);
-            // a car with a shelf of its own (the van): that one always, the trunk's after it, four in all
-            Assert.IsTrue(CarShelves.Fitted(0, 0, 1), "the van's own shelf with no trunk");
-            Assert.IsFalse(CarShelves.Fitted(1, 0, 1));
-            Assert.IsTrue(CarShelves.Fitted(1, 1, 1), "level 1: one more");
-            Assert.IsFalse(CarShelves.Fitted(2, 1, 1));
-            Assert.IsTrue(CarShelves.Fitted(2, 2, 1) && !CarShelves.Fitted(3, 2, 1), "level 2: two more");
-            Assert.IsTrue(CarShelves.Fitted(3, 3, 1) && !CarShelves.Fitted(4, 3, 1), "level 3: all four, no more");
-            // the grid fits the board it lies on (1.36 x 0.27 m, the things in their own size)
-            Assert.LessOrEqual(CarShelves.GridSize.x, 1.36f);
-            Assert.LessOrEqual(CarShelves.GridSize.y, 0.27f - 0.018f, "clear of the lip");
+            Assert.AreEqual(new[] { 1, 2, 3, 4 }, Enumerable.Range(0, CarUpgrades.MaxLevelled + 1).Select(CarCrates.CountAt).ToArray(),
+                "one crate with no trunk, one more per level");
+            Assert.AreEqual(CarCrates.Count, CarCrates.CountAt(CarUpgrades.MaxLevelled), "the last level has them all");
+            Assert.IsTrue(CarCrates.Fitted(0, 0), "the first is always there");
+            Assert.IsFalse(CarCrates.Fitted(1, 0));
+            Assert.IsTrue(CarCrates.Fitted(1, 1) && !CarCrates.Fitted(2, 1));
+            Assert.IsTrue(CarCrates.Fitted(3, 3) && !CarCrates.Fitted(4, 3) && !CarCrates.Fitted(-1, 3));
 
-            var shelf = new Stealth.Game.TeamStash(CarShelves.Columns, CarShelves.Rows);
-            Assert.IsTrue(shelf.Add(ItemCatalog.Flashlight, 0, 0, 0, 1), "a flashlight lies along the board");
-            Assert.IsFalse(shelf.FindSpot(ItemCatalog.Book, out _, out _, out _), "a 2 x 2 book does not fit a one-cell-deep shelf");
-            foreach (var e in shelf.Items)
-            {
-                var (position, _, _) = CarShelves.Place(e);
-                Assert.That(position.x, Is.InRange(0f, CarShelves.GridSize.x), "on the board along");
-                Assert.That(-position.z, Is.InRange(0f, CarShelves.GridSize.y), "on the board across");
-            }
+            // a crate is a grid as the workbench's: a 2 x 2 book goes in
+            var crate = new TeamStash(CarCrates.Columns, CarCrates.Rows);
+            Assert.IsTrue(crate.FindSpot(ItemCatalog.Book, out _, out _, out _));
+
+            // a move between the car's grids is one number both ways, the bench among them
+            for (int from = 0; from <= CarCrates.Bench; from++)
+                for (int to = 0; to <= CarCrates.Bench; to++)
+                    Assert.AreEqual((from, to), CarCrates.Unpair(CarCrates.Pair(from, to)));
+            Assert.GreaterOrEqual(CarCrates.Bench, CarCrates.Count, "no crate is the bench");
         }
     }
 }
