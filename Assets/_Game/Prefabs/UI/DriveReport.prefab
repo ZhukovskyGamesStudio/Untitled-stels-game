@@ -2341,9 +2341,7 @@ MonoBehaviour:
   - {fileID: 4804856198306683651}
   - {fileID: 860915057452893809}
   - {fileID: 6305370135368301696}
-  Windscreen: {x: 0, y: 1.515, z: 0.52}
-  Lean: 38.66
-  Tilt: 19.33
+  TiltShare: 0.5
   Gap: 0.05
   Height: 0.68
 --- !u!1 &7273322901861146568

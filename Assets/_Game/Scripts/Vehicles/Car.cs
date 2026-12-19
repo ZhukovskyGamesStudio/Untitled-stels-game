@@ -35,6 +35,8 @@ namespace Stealth.Vehicles
         public Transform Body;
         [Tooltip("The painted model under Body (mirrored for a left-hand car, CarLook).")]
         [SerializeField] internal Transform Model;
+        [Tooltip("The middle of the windscreen's outer face, +Z out along the glass's normal, +Y up its slope (the drive's report stands before it).")]
+        public Transform Windscreen;
         [Tooltip("The model is built with its wheel on the left (the van); off — on the right (the pickup). Mirrored when the settings want the other side.")]
         [SerializeField] internal bool LeftHandModel;
         [Tooltip("Front left, front right, rear left, rear right (each pivoted at its centre).")]

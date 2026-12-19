@@ -37,17 +37,12 @@ namespace Stealth.UI
         {
             if (m_Hud.DriveReportPrefab == null) return;
             var car = TheCar;
-            bool on = car != null && gm.DriveUntil > 0 && gm.LastTitles.Count > 0 && gm.LastTitlesAt >= 0f && Time.time - gm.LastTitlesAt < 240f;
+            bool on = car != null && car.Windscreen != null && gm.DriveUntil > 0 && gm.LastTitles.Count > 0 && gm.LastTitlesAt >= 0f && Time.time - gm.LastTitlesAt < 240f;
             if (!on && m_Report == null) return;
             if (m_Report == null) m_Report = Object.Instantiate(m_Hud.DriveReportPrefab);
             Ui.Show(m_Report.Panel, on);
             if (!on) return;
-            // before the windscreen from outside, its lower edge a few centimetres off the glass: read through it from every seat (with the body: it sways on the road)
-            var body = car.Body != null ? car.Body : car.transform;
-            var (at, turn) = DriveReportView.Pose(m_Report.Windscreen, m_Report.Lean, m_Report.Tilt, m_Report.Gap, m_Report.Height);
-            m_Report.transform.SetPositionAndRotation(body.TransformPoint(at), body.rotation * turn);
-            var sheet = (RectTransform)m_Report.transform;
-            if (sheet.rect.height > 0f) sheet.localScale = Vector3.one * (m_Report.Height / sheet.rect.height);
+            m_Report.PlaceBefore(car); // (from outside, its lower edge a few centimetres off the glass: read through it from the cab)
             var rows = m_Report.Rows;
             if (rows == null) return;
             Ui.Set(m_Report.Header, Loc.F("stats.header", gm.LastTitlesHouse), UiPalette.Etch);

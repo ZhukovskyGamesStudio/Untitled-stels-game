@@ -657,6 +657,14 @@ namespace Stealth.EditorTools
             glass.DisableKeyword("_SPECULARHIGHLIGHTS_OFF");
         }
 
+        /// <summary>The car's windscreen for what stands before it (Car.Windscreen): the middle of its outer face, how far it leans back from upright, degrees.</summary>
+        internal static Transform Windscreen(GameObject body, Vector3 middle, float lean)
+        {
+            var glass = Child(body.transform, "Windscreen", middle).transform;
+            glass.localRotation = Quaternion.Euler(-lean, 0f, 0f);
+            return glass;
+        }
+
         /// <summary>The car model's parts their materials by name; the paint is <paramref name="body"/> (the pickup's orange, the van's green).</summary>
         internal static void PaintCar(GameObject model, string body = "CarBody")
         {
@@ -955,6 +963,7 @@ namespace Stealth.EditorTools
             PaintCar(model);
             car.Body = body.transform;
             car.Model = model.transform;
+            car.Windscreen = Windscreen(body, new Vector3(0f, 1.519f, 0.526f), 38.66f); // (car.py glass(): its outer face)
             car.Wheels = new[] { "AccentWheelFL", "AccentWheelFR", "AccentWheelRL", "AccentWheelRR" }.Select(n => Find(model, n)).ToArray();
             car.Steering = Find(model, "AccentSteering");
             car.Grinder = Find(model, "AccentHopperGrinder");

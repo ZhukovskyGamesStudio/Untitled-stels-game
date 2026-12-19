@@ -76,6 +76,7 @@ The car's steering wheel turns toward the turn, `CarSettings.SteeringRatio` time
 - **The tunnel signs darken by light**: the world canvas is drawn unlit — `RouteSignView.Update` twice a second puts a dark sheet
   `Shade` in front of the sign by its illumination (`Perception.Illumination`, thresholds `DarkLevel/LitLevel`, `DarkShade` 0.82).
 - **The house results on the drive — in the world, shared**: the prefab `UI/DriveReport` (`DriveReportView`, a world canvas of height `Height` 0.68 m) stands outside
-  in front of the windshield: the bottom edge `Gap` 5 cm from the glass, the tilt `Tilt` 19° — half that of the glass (with the tilt of the glass the sheet looked
-  as if lying, a request of the user), the top farther from the glass (`Windscreen`/`Lean` — from `Tools/Blender/car.py` glass(), the pose is the pure `DriveReportView.Pose`,
-  in the axes of `Car.Body`), it is placed and filled by `HudDriveReport.ShowHouseStats`; this panel is not in the HUD.
+  in front of the car's own windshield: the bottom edge `Gap` 5 cm from the glass, the lean `TiltShare` half that of the glass (with the
+  lean of the glass the sheet looked as if lying, a request of the user), the top farther from the glass. Where the glass is the car's prefab says —
+  `Car.Windscreen`, the middle of its outer face, +Z out (`SewerBuilder.Windscreen`, from `car.py`/`van.py` glass()): a new or reshaped car sets it
+  (`DriveReportTests` holds both cars); the pose is the pure `DriveReportView.Pose`, in the axes of `Car.Body` (`PlaceBefore`); pictures — `VAN=1 REPORT=1` for `CarCabPictures`; it is placed and filled by `HudDriveReport.ShowHouseStats`; this panel is not in the HUD.

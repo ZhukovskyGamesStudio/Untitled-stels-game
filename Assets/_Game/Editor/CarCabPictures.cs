@@ -10,7 +10,8 @@ namespace Stealth.EditorTools
     /// Pictures of the pickup's cab as the seated players see it, for a look without the game (Tools/Blender/car.py
     /// interior()): the car prefab in an empty dark scene lit by its own dome light and beams, a dim ambient as underground,
     /// the camera at a sitter's eyes → Logs/carcab/NN_&lt;view&gt;.png. TAG=&lt;name&gt; prefixes the files (before / after).
-    /// VAN=1 takes the minibus (Tools/Blender/van.py) instead, with views from outside lit by a sun; OPEN=1 opens its doors.
+    /// VAN=1 takes the minibus (Tools/Blender/van.py) instead, with views from outside lit by a sun; OPEN=1 opens its doors; REPORT=1 puts the drive's
+    /// report before the windscreen.
     /// Run from the menu Stealth → Car Cab Pictures, or in batch (with graphics, not -nographics):
     /// <c>Unity -batchmode -projectPath . -executeMethod Stealth.EditorTools.CarCabPictures.Batch -logFile Logs/carcab.log</c>.
     /// </summary>
@@ -72,6 +73,13 @@ namespace Stealth.EditorTools
             car.ApplySides(GameConfig.Load().Run.Car);
             if (System.Environment.GetEnvironmentVariable("OPEN") == "1")
                 foreach (var door in car.GetComponentsInChildren<Vehicles.CarOpening>(true)) door.Pose(1f);
+            UI.DriveReportView report = null;
+            if (System.Environment.GetEnvironmentVariable("REPORT") == "1")
+            {
+                report = Object.Instantiate(AssetDatabase.LoadAssetAtPath<UI.DriveReportView>("Assets/_Game/Prefabs/UI/DriveReport.prefab"));
+                report.Panel.SetActive(true);
+                report.PlaceBefore(car);
+            }
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.intensity = 1.2f;
@@ -108,6 +116,7 @@ namespace Stealth.EditorTools
             cam.targetTexture = null;
             Object.DestroyImmediate(rt);
             Object.DestroyImmediate(tex);
+            if (report != null) Object.DestroyImmediate(report.gameObject);
             Object.DestroyImmediate(car.gameObject);
         }
 

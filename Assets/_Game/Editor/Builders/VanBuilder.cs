@@ -252,6 +252,7 @@ namespace Stealth.EditorTools
             SewerBuilder.PaintCar(model, "VanBody");
             car.Body = body.transform;
             car.Model = model.transform;
+            car.Windscreen = SewerBuilder.Windscreen(body, new Vector3(0f, 1.54f, 1.752f), 34.63f); // (van.py glass() after form(): the outer face, bowed forward in the middle)
             car.LeftHandModel = true; // (van.py to_left_hand)
             car.Wheels = new[] { "AccentWheelFL", "AccentWheelFR", "AccentWheelRL", "AccentWheelRR" }.Select(n => Find(model, n)).ToArray();
             foreach (var w in car.Wheels) Ride(model, w, "CabRim" + w.name.Substring(6), "DarkRim" + w.name.Substring(6)); // (AccentWheelFL: CabRimWheelFL)
