@@ -154,9 +154,6 @@ namespace Stealth.Tests
             foreach (int shape in new[] { (int)ItemCatalog.Book, ItemCatalog.Radio + 9 })
                 Assert.IsTrue(Visuals.Models[shape].GetComponentsInChildren<MeshRenderer>(true).Any(r => r.name.StartsWith("Body") && r.sharedMaterial.GetTexture("_BaseMap") != null),
                     Visuals.Models[shape].name);
-            foreach (var prop in new[] { "SideTable" }) // (the magazine rack's magazines and the reading table's books are spots now: PropSpots)
-                Assert.IsTrue(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{prop}.prefab").GetComponentsInChildren<MeshRenderer>(true)
-                    .Any(r => r.sharedMaterial.name == "Printed"), prop);
             var board = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Props/NoticeBoard.prefab").GetComponentsInChildren<MeshRenderer>(true).First(r => r.name.StartsWith("Accent"));
             Assert.AreEqual("Sheets", board.sharedMaterial.name);
             Assert.IsNotNull(board.sharedMaterial.GetTexture("_BaseMap"));

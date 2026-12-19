@@ -89,6 +89,7 @@ namespace Stealth.Game
                 case UseKind.Cage: m_Game.Objective.FreeHostageServer(player, index); break;
                 case UseKind.HandDryer: RunDryerServer(player, index, thing.Point); break;
                 case UseKind.LightSwitch: if (thing is LightSwitch s) SwitchLightsServer(s.Room); break;
+                case UseKind.Lamp: SwitchServer(OpenKeys.Lamp(index)); break;
                 case UseKind.ExitButton: if (thing is ExitButton b) m_Game.Locks.EscapeStorageServer(player, b.Door); break;
                 case UseKind.LiftCall: m_Game.Lifts.LiftServer(player, LiftRules.LiftOf(index), LiftRules.FloorOf(index), false); break;
                 case UseKind.LiftFloor: m_Game.Lifts.LiftServer(player, LiftRules.LiftOf(index), LiftRules.FloorOf(index), true); break;
@@ -188,8 +189,14 @@ namespace Stealth.Game
         /// <summary>Server: a room's ceiling lights go off (or on, in a room that started dark) for everyone.</summary>
         public void SwitchLightsServer(int room)
         {
-            if (m_Game.Phase != RunPhase.Playing || room < 0) return;
-            if (!m_Game.OpenedKeys.Remove(OpenKeys.Lights(room))) m_Game.OpenedKeys.Add(OpenKeys.Lights(room));
+            if (room >= 0) SwitchServer(OpenKeys.Lights(room));
+        }
+
+        /// <summary>Server: a light (a room's, a lamp's on a table) goes over to its other state for everyone.</summary>
+        void SwitchServer(int key)
+        {
+            if (m_Game.Phase != RunPhase.Playing) return;
+            if (!m_Game.OpenedKeys.Remove(key)) m_Game.OpenedKeys.Add(key);
             m_Game.OpenedVersion++;
         }
 

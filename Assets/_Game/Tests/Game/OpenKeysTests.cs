@@ -25,6 +25,7 @@ namespace Stealth.Tests
                 Add(OpenKeys.Crate(i), "crate " + i);
                 Add(OpenKeys.Dryer(i), "dryer " + i);
                 Add(OpenKeys.Lights(i), "lights " + i);
+                Add(OpenKeys.Lamp(i), "lamp " + i);
                 Add(OpenKeys.Crawl(i), "crawl " + i);
                 Add(OpenKeys.Vent(i), "vent " + i);
                 Add(OpenKeys.Console(i), "console " + i);

@@ -3,7 +3,7 @@ namespace Stealth
     /// <summary>What a key of the house's replicated state (<see cref="IWorldState.IsOpened"/>) is about.</summary>
     public enum OpenKind : byte
     {
-        Door = 1, Safe, Terminal, Storage, Crate, Med, Dryer, Console, Cage, Escape, HackSlot, Lights, Shaft, Vent, Crawl, Gate, Stage, Ajar, Hole, DoorSwung, Wall, Showroom, Zoo, Padlock, Stall, Overload, Power, Ward,
+        Door = 1, Safe, Terminal, Storage, Crate, Med, Dryer, Console, Cage, Escape, HackSlot, Lights, Shaft, Vent, Crawl, Gate, Stage, Ajar, Hole, DoorSwung, Wall, Showroom, Zoo, Padlock, Stall, Overload, Power, Ward, Lamp,
     }
 
     /// <summary>The stages of a house's main job kept with the opened things (<see cref="OpenKind.Stage"/>).</summary>
@@ -60,6 +60,8 @@ namespace Stealth
         public static int Dryer(int prop) => Of(OpenKind.Dryer, prop);
         /// <summary>A room whose lights a player switched (from how the house started).</summary>
         public static int Lights(int room) => Of(OpenKind.Lights, room);
+        /// <summary>A lamp on a piece of furniture a player switched off (prop index; a house starts with them all burning).</summary>
+        public static int Lamp(int prop) => Of(OpenKind.Lamp, prop);
         /// <summary>A crawl way (a vent in a wall) whose grille the team took off (doorway index).</summary>
         public static int Crawl(int doorway) => Of(OpenKind.Crawl, doorway);
         /// <summary>A shut vent grate whose lid was taken off with a screwdriver (by the grate's index).</summary>

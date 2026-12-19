@@ -9,7 +9,7 @@ namespace Stealth.Level
     /// </summary>
     public class ShadeGlow : MonoBehaviour
     {
-        static readonly int AtId = Shader.PropertyToID("_InnerAt"), SpanId = Shader.PropertyToID("_InnerSpan");
+        static readonly int AtId = Shader.PropertyToID("_InnerAt"), SpanId = Shader.PropertyToID("_InnerSpan"), EmissionId = Shader.PropertyToID("_EmissionColor");
 
         [Tooltip("The shade: the parts that glow by the bulb.")]
         [SerializeField] internal Renderer[] Shades = new Renderer[0];
@@ -19,6 +19,15 @@ namespace Stealth.Level
         [Range(0f, 2f)] [SerializeField] internal float UpShare;
 
         MaterialPropertyBlock m_Block;
+        bool m_Lit = true, m_Switched;
+
+        /// <summary>The bulb in it goes on or off: without it the shade is plain cloth, lit by the room alone.</summary>
+        public void Switch(bool on)
+        {
+            m_Lit = on;
+            m_Switched = true;
+            Apply();
+        }
 
         void OnEnable()
         {
@@ -65,6 +74,8 @@ namespace Stealth.Level
                 shade.GetPropertyBlock(m_Block);
                 m_Block.SetVector(AtId, new Vector4(at.x, at.y, at.z, near));
                 m_Block.SetFloat(SpanId, Mathf.Max(far - near, 0.01f));
+                // (a block cannot forget one value: once switched, the glow is written there both ways)
+                if (m_Switched && shade.sharedMaterial != null) m_Block.SetColor(EmissionId, m_Lit ? shade.sharedMaterial.GetColor(EmissionId) : Color.black);
                 shade.SetPropertyBlock(m_Block);
             }
         }

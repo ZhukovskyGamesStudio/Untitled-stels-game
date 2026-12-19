@@ -94,7 +94,7 @@ namespace Stealth.EditorTools
             (PropKind.SanitaryBin, "sanitary_bin", "Metal", "PropAccent", "PropAccent", "PropScreen"),
             (PropKind.SectionalSofa, "sectional_sofa", "Fabric", "PropAccent", "BeanBag", "PropScreen"),
             (PropKind.EggChair, "egg_chair", "PropBody", "Metal", "Fabric", "PropScreen"),
-            (PropKind.SideTable, "side_table", "Wood", "Metal", "Printed", "LampShade"),
+            (PropKind.SideTable, "side_table", "Wood", "Metal", "Metal", "LampShade"),
             (PropKind.MagazineRack, "magazine_rack", "Wood", "Metal", "Printed", "PropScreen"),
             (PropKind.AreaRug, "area_rug", "Felt", "Fabric", "Fabric", "PropScreen"),
             (PropKind.CorridorBench, "corridor_bench", "Fabric", "Metal", "Wood", "PropScreen"),
@@ -385,6 +385,7 @@ namespace Stealth.EditorTools
                     if (kind == PropKind.ShoeRack) FillerBuilder.ShoeRackSpots(go);             // the real boots on top (nothing grey on the tiers)
                     // (no garments on the hall's hooks: they looked like things to take)
                     if (FurnitureLamps.TryGetValue(kind, out var lamp)) FurnitureLamp(go, lamp);
+                    if (kind == PropKind.SideTable) SwitchedLamp(go);
                     if (WorkLights.TryGetValue(kind, out var work)) WorkLightOn(go, work);
                     return go;
                 });
@@ -645,6 +646,14 @@ namespace Stealth.EditorTools
         {
             foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
                 if (r.gameObject.name.StartsWith("Trim")) r.sharedMaterial = M(trim);
+        }
+
+        /// <summary>The lamp of the piece is switched with E (TableLamp): its light and the glow of its shade.</summary>
+        static void SwitchedLamp(GameObject go)
+        {
+            var lamp = go.AddComponent<TableLamp>();
+            lamp.Glow = go.GetComponent<GlowLamp>();
+            lamp.Shade = go.GetComponent<ShadeGlow>();
         }
 
         /// <summary>The dryer: E switches it on (HandDryer), its roar is a 3D sound heard down the corridor, the LED lights.</summary>

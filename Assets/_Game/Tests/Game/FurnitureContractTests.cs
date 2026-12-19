@@ -116,6 +116,37 @@ namespace Stealth.Tests
             }
         }
 
+        /// <summary>The lamp table's book was part of its model and could not be taken (2026-12-19): the real one fits there, beside the lamp and whole on the top.</summary>
+        [Test]
+        public void ARealBookLiesOnTheLampTable()
+        {
+            var prefab = TestAssets.LevelArt.Prop(PropKind.SideTable);
+            Assert.IsFalse(prefab.GetComponentsInChildren<Renderer>(true).Any(r => r.name.StartsWith("Trim")), "the model has a book of its own");
+            var spots = prefab.GetComponent<PropSpots>();
+            Assert.IsNotNull(spots, "no place for a book");
+            Assert.AreEqual(new[] { "book" }, spots.Items);
+            var size = ItemCatalog.ModelSize(ItemCatalog.Book);
+            var go = Object.Instantiate(prefab, new Vector3(0f, 500f, 0f), Quaternion.identity);
+            try
+            {
+                Physics.SyncTransforms();
+                foreach (float turn in new[] { -6f, 0f, 6f }) // (as far as PropDressing turns a thing that lies flat)
+                {
+                    var (rot, offset) = PropDressing.Pose(SpotPose.Flat, 0f, spots.Yaws[0] + turn, size);
+                    var at = go.transform.TransformPoint(spots.Points[0] + offset + Vector3.up * 0.004f);
+                    var hits = Physics.OverlapBox(at + Vector3.up * size.y / 2f, size / 2f * 0.98f, rot).Where(c => c.transform.IsChildOf(go.transform)).ToArray();
+                    Assert.IsEmpty(hits, $"turned {turn}: the book would lie in {string.Join(", ", hits.Select(h => h.name))}");
+                    foreach (int sx in new[] { -1, 1 })
+                        foreach (int sz in new[] { -1, 1 })
+                        {
+                            var corner = at + rot * new Vector3(sx * size.x / 2f, 0.01f, sz * size.z / 2f);
+                            Assert.IsTrue(Physics.Raycast(corner, Vector3.down, out var top, 0.03f) && top.collider.transform.IsChildOf(go.transform), $"turned {turn}: a corner hangs over the edge");
+                        }
+                }
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
         [Test]
         public void PartNamesSayHowTheyMove()
         {

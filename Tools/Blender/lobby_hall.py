@@ -16,7 +16,8 @@ Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of the
 footprint (Furnisher.Foot; Unity mirrors X). Wall pieces (post boxes, the rail) keep their real height with the back
 flush with the footprint's back (+Y). Object names are material roles: Body, Accent…, Trim… (the prefab's trim
-material: the turnstile's glass, the post boxes' steel, the side table's printed book), Eye (glows). Nothing here opens.
+material: the turnstile's glass, the post boxes' steel), Loose… (the side table's book: the game takes it off and now and
+then lays a real one there — PropSpots), Eye (glows). Nothing here opens.
 
 hall_hooks is the bare rail (the game hangs its garments, AssetBuilder.Variants.HookGarments): its hooks' cradles are
 hall_hooks_bare's (Tools/Blender/variants_contract.json, holder hall_hooks_bare — five lower hooks, cradle at Unity
@@ -28,12 +29,11 @@ import sys
 
 import bmesh
 
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import generate_models as g  # noqa: E402  (out_dir from the first argument after --)
 import meshfix  # noqa: E402
-import printed  # noqa: E402
 import shapebake  # noqa: E402
 import shapes as s  # noqa: E402
 from bathrooms import prism as plate_yz  # noqa: E402  (a plate of any outline in the YZ plane)
@@ -48,7 +48,7 @@ DEG = math.pi / 180
 
 
 def export(filename, parts, soft=()):
-    """The parts (name → shapes) as objects (with any already in the scene: the printed book), meshfix (it stands on the
+    """The parts (name → shapes) as objects (with any already in the scene), meshfix (it stands on the
     floor), the bounding box (Blender and Unity terms) and triangles printed, then the FBX into <root>/Props/.
     soft: smooth castings (glazed ceramic, glass) — plain smooth normals split only at 60° creases."""
     import bpy
@@ -323,11 +323,12 @@ def model_hall_hooks():
 # --------------------------------------------------------------------------- the side table
 
 def model_side_table():
-    """Round lamp table 0.5 across, top at 0.55 (the footprint and the top as before: Furnisher's find lies on its front
-    half at 0.555; the lamp's light hangs over the shade, GlowLamp). How it is made: a 24 mm veneered top with its edge
+    """Round lamp table 0.5 across, top at 0.55 (the footprint and the top as before; the lamp's light hangs over the
+    shade, GlowLamp, and E switches it, TableLamp). How it is made: a 24 mm veneered top with its edge
     undercut to a thin rim, a ring apron under it, three solid oak legs tapering 36 → 22 mm and splaying out to brass
     ferrules, a round lower shelf they pass through at 0.2; on the top, at the back, a glazed ceramic table lamp
-    (a round-bellied base, a brass stem) under a fabric drum shade (it glows), a paperback beside it.
+    (a round-bellied base, a brass stem) under a fabric drum shade (it glows). The front of the top is a
+    book's place (LooseBook0: the game takes it off, a real book lies there now and then — PropSpots).
 
     What reads at 3–5 m: the glowing shade over the round top, the dark-edged top over the thin legs splaying to the
     floor, the second disc low down, the bright ferrules."""
@@ -353,18 +354,8 @@ def model_side_table():
                                     (0.0, 0.81)], seg=12, loc=(lx, ly, 0)))
     P["Eye"].append(s.lathe([(0.0, 0.79), (0.112, 0.79), (0.114, 0.794), (0.096, 0.946), (0.092, 0.95), (0.0, 0.95)],
                             seg=32, loc=(lx, ly, 0)))
-    # the paperback lying on the top beside the lamp, its spine to the left (the printed atlas)
-    bc = Vector((-0.12, 0.06, 0.5605))
-    turn_a = 24 * DEG
-    book = s.rbox((0.125, 0.185, 0.022), tuple(bc), r=0.004, seg=1, rot=(0, 0, turn_a))
-    turn = Matrix.Rotation(-turn_a, 3, "Z")
-
-    def cover(n, c, co):
-        p = turn @ (co - bc)
-        if n.z > 0.7:
-            return printed.cell_uv(printed.BOOK, p.x / 0.125 + 0.5, p.y / 0.185 + 0.5)
-        return printed.cell_uv(printed.CLOTH if (turn @ n).x < -0.5 or n.z < -0.5 else printed.PAPER, p.x + 0.5, p.y + 0.5)
-    printed.paint(s.part("Trim", [book]), cover)
+    # the place of a book: a slab of the real one's size (ItemCatalog.ModelSize), clear of the lamp's foot, whole on the top
+    P["LooseBook0"] = [s.rbox((0.24, 0.17, 0.042), (-0.02, -0.085, 0.571), r=0.004, seg=1)]
     shapebake.detail("side_table", [], waves=0.0)
     return export("side_table", P, soft=("AccentLampBase",))
 

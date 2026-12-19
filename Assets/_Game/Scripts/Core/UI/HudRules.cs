@@ -318,7 +318,7 @@ namespace Stealth.UI
             Level.UseKind.Overload => ReticleIcon.Terminal, // (a charging room's overload terminal: used at a terminal like the others)
             Level.UseKind.Cage => ReticleIcon.Key,
             Level.UseKind.HandDryer => ReticleIcon.Hand,
-            Level.UseKind.LightSwitch => ReticleIcon.Hand,
+            Level.UseKind.LightSwitch or Level.UseKind.Lamp => ReticleIcon.Hand,
             Level.UseKind.ExitButton => ReticleIcon.Hand,
             Level.UseKind.PetBot => ReticleIcon.Hand,
             Level.UseKind.LiftCall or Level.UseKind.LiftFloor => ReticleIcon.Hand,

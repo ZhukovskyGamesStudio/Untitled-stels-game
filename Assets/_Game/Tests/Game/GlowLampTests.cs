@@ -184,6 +184,41 @@ namespace Stealth.Tests
             }
         }
 
+        /// <summary>E at a lamp table's lamp (<see cref="TableLamp"/>): out, nothing of it is left — not its light, not its glow, not what robots count.</summary>
+        [Test]
+        public void ATablesLampIsSwitchedOffAndOnAgain()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Props/SideTable.prefab");
+            var go = Object.Instantiate(prefab, new Vector3(0f, 500f, 0f), Quaternion.Euler(0f, 70f, 0f));
+            try
+            {
+                var lamp = go.GetComponent<TableLamp>();
+                Assert.IsNotNull(lamp, "its lamp cannot be switched");
+                Assert.AreEqual(UseKind.Lamp, lamp.Kind);
+                Assert.AreEqual(0f, lamp.HoldTime, "one press");
+                Assert.IsNotNull(lamp.Glow);
+                Assert.IsNotNull(lamp.Shade);
+                var shade = lamp.Glow.Bulbs[0];
+                Assert.IsTrue(shade.bounds.Contains(lamp.Point), "the hand goes to the shade");
+                Assert.IsTrue(lamp.On, "a house starts with it lit");
+                var block = new MaterialPropertyBlock();
+                int emission = Shader.PropertyToID("_EmissionColor");
+                Color own = shade.sharedMaterial.GetColor(emission);
+                foreach (bool on in new[] { true, false, true })
+                {
+                    lamp.Show(on);
+                    Assert.AreEqual(on, lamp.Glow.Lamp.gameObject.activeInHierarchy, $"on {on}: the light robots count");
+                    Assert.AreEqual(on, lamp.Glow.Picture.gameObject.activeInHierarchy, $"on {on}: the light the eye sees");
+                    lamp.Glow.Apply(); // (the style's models changed: it stays as it was switched)
+                    lamp.Shade.Apply();
+                    Assert.AreEqual(on, lamp.Glow.Picture.gameObject.activeInHierarchy, $"on {on}: after the style changed");
+                    shade.GetPropertyBlock(block);
+                    Assert.AreEqual(on ? own.maxColorComponent : 0f, block.GetColor(emission).maxColorComponent, 0.01f, $"on {on}: the shade's glow");
+                }
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
         [Test]
         public void FurnitureWithALampOfItsOwnLightsWhatIsUnderIt()
         {

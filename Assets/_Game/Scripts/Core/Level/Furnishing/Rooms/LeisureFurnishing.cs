@@ -69,8 +69,7 @@ namespace Stealth.Level
             {   // the sectional against the wall, a lamp table at its end
                 s.Add(PropKind.SectionalSofa, s.P(-0.3f, PropFootprints.BackOf(PropKind.SectionalSofa)), s.Face);
                 s.Add(PropKind.SideTable, s.P(1.2f, PropFootprints.BackOf(PropKind.SideTable)), s.Face);
-                s.Item(s.P(1.2f, PropFootprints.BackOf(PropKind.SideTable) + 0.1f, 0.555f));
-                return 3.0f;
+                return 3.0f; // (no loot spot: the top beside the lamp is a book's, a real one now and then — PropSpots, PropDressing)
             }
             if (roll < 47) return s.Single(PropKind.ArcadeMachine, 0.8f);
             if (roll < 53) return s.Single(PropKind.Plant, 0.75f);                  // no vending machines

@@ -19,6 +19,16 @@ namespace Stealth.Level
         [Tooltip("The light the eye sees, in the shade itself (a table lamp). With it the lamp above is the game's only: robots count it, nothing draws it.")]
         [SerializeField] internal Light Picture;
 
+        /// <summary>Whether it burns (a table's lamp can be switched off: <see cref="TableLamp"/>).</summary>
+        public bool Lit { get; private set; } = true;
+
+        /// <summary>Switches its lights: the one the eye sees and the one robots count together.</summary>
+        public void Switch(bool on)
+        {
+            Lit = on;
+            Apply();
+        }
+
         void OnEnable()
         {
             VisualStyles.GeometryChanged.Listen(Apply);
@@ -40,7 +50,7 @@ namespace Stealth.Level
         /// <summary>Where the light hangs over what glows (pure).</summary>
         public static Vector3 Above(Bounds bulbs, float lift) => new(bulbs.center.x, bulbs.max.y + lift, bulbs.center.z);
 
-        /// <summary>Hangs the light over what glows now; nothing glows (a style's model without the lamp) — no light.</summary>
+        /// <summary>Hangs the light over what glows now; nothing glows (a style's model without the lamp) or it is switched off — no light.</summary>
         public void Apply()
         {
             if (Lamp == null) return;
@@ -54,8 +64,9 @@ namespace Stealth.Level
                     else box = b.bounds;
                     any = true;
                 }
-            if (Lamp.gameObject.activeSelf != any) Lamp.gameObject.SetActive(any);
-            if (Picture != null && Picture.gameObject.activeSelf != any) Picture.gameObject.SetActive(any);
+            bool burns = any && Lit;
+            if (Lamp.gameObject.activeSelf != burns) Lamp.gameObject.SetActive(burns);
+            if (Picture != null && Picture.gameObject.activeSelf != burns) Picture.gameObject.SetActive(burns);
             if (!any) return;
             if (Picture != null) Picture.transform.SetPositionAndRotation(box.center, Quaternion.LookRotation(Vector3.down, Vector3.forward));
             Lamp.transform.SetPositionAndRotation(Above(box, Lift), Quaternion.LookRotation(Vector3.down, Vector3.forward));
