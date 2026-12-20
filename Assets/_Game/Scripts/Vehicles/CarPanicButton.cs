@@ -19,7 +19,7 @@ namespace Stealth.Vehicles
         [SerializeField] internal Car Car;
 
         public override UseKind Kind => UseKind.CarPanic;
-        public override bool FromSeat => true;
+        public override bool WorksFrom(bool seat) => seat;
         public override float Reach => 1.5f;
         public override float AimRadius => 0.14f;
         public override Vector3 Point => transform.position;

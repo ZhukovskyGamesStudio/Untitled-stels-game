@@ -16,7 +16,7 @@ namespace Stealth.Vehicles
         [SerializeField] internal int Seat;
 
         public override UseKind Kind => UseKind.CarSeat;   // (the server's seat toggle: pressed on one's own seat, one gets out)
-        public override bool FromSeat => true;
+        public override bool WorksFrom(bool seat) => seat;
         public override float Reach => 1.6f;
         public override float AimRadius => 0.32f;
         public override Transform ReachRoot => Car != null ? Car.transform : transform;

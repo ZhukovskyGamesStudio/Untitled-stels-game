@@ -421,7 +421,7 @@ namespace Stealth.Player
             Motor.Tick(input, !menu && !Downed && !cracking, Downed, Head, Camera, Time.deltaTime);
             UnityEngine.Profiling.Profiler.BeginSample("PC.DuctSeat");
             Placement.IntoDuctIfJumping();
-            UseActions.UpdateSeat(menu);
+            UseActions.UpdateSeat();
             UpdateCarSpot();
             UnityEngine.Profiling.Profiler.EndSample();
             // seated, the body is put on its seat again now that the player is (UpdateBody ran before the seat moved

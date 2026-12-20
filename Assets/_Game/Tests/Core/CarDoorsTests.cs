@@ -9,6 +9,14 @@ namespace Stealth.Tests
         static readonly int[] SeatDoors = { CarDoors.Driver, CarDoors.Passenger, CarDoors.Slide };
 
         [Test]
+        public void OneMovesOverWithinTheCabOrWithinTheSaloon()
+        {
+            Assert.IsTrue(CarDoors.CanMove(CarDoors.Driver, CarDoors.Passenger) && CarDoors.CanMove(CarDoors.Passenger, CarDoors.Driver), "the cab's three seats");
+            Assert.IsTrue(CarDoors.CanMove(CarDoors.Passenger, CarDoors.Passenger) && CarDoors.CanMove(CarDoors.Slide, CarDoors.Slide));
+            Assert.IsFalse(CarDoors.CanMove(CarDoors.Driver, CarDoors.Slide) || CarDoors.CanMove(CarDoors.Slide, CarDoors.Passenger), "a wall between the cab and the saloon");
+        }
+
+        [Test]
         public void ASeatIsTakenThroughItsOpenDoorAndTheCabDoorShutsBehind()
         {
             byte doors = 0;

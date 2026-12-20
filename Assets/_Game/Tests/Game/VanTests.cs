@@ -488,6 +488,76 @@ namespace Stealth.Tests
             finally { Object.DestroyImmediate(van.gameObject); }
         }
 
+        /// <summary>
+        /// Sitting, one looks at a free seat beside and it is the one offered; eyes on the road or over the row ahead — none
+        /// (E gets out); a taken one, and one behind the cab's wall — none. Both cars, the wheel on either side.
+        /// </summary>
+        [TestCase(VanPath, true)]
+        [TestCase(VanPath, false)]
+        [TestCase("Assets/_Game/Prefabs/Vehicles/Car.prefab", true)]
+        public void OneMovesOverToTheSeatLookedAt(string path, bool leftHand)
+        {
+            var car = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Car>(path));
+            try
+            {
+                car.ApplySides(new CarSettings { LeftHandDrive = leftHand });
+                car.transform.rotation = Quaternion.Euler(0f, 40f, 0f);
+                var t = car.transform;
+                int moves = 0;
+                for (int from = 0; from < car.SeatCount; from++)
+                    foreach (float up in new[] { 0.65f, 0.75f, 0.85f }) // (short and tall)
+                    {
+                        var eye = car.Seats[from].position + t.up * up + t.forward * 0.1f;
+                        foreach (float pitch in new[] { 0f, 6f, 15f })
+                            foreach (float yaw in new[] { -20f, 0f, 20f })
+                                Assert.AreEqual(-1, car.SeatBeside(from, new Stealth.Player.Aim(eye, t.rotation * Quaternion.Euler(pitch, yaw, 0f) * Vector3.forward)), $"from {from}, eyes {up} up, looking ahead {pitch}° down, {yaw}° aside");
+                        for (int to = 0; to < car.SeatCount; to++)
+                        {
+                            var aim = new Stealth.Player.Aim(eye, car.Seats[to].position + t.up * 0.2f - eye);
+                            if (to == from) continue;
+                            bool cab = car.HasDoors ? from < 3 == to < 3 : from < 2 == to < 2;
+                            if (!cab) { Assert.AreNotEqual(to, car.SeatBeside(from, aim), $"{from} → {to}: through the wall"); continue; }
+                            Assert.AreEqual(to, car.SeatBeside(from, aim), $"{from} → {to}, eyes {up} up");
+                            moves++;
+                        }
+                    }
+                Assert.Greater(moves, 10);
+                car.ApplySeats(Enumerable.Range(0, car.SeatCount).Select(i => i == 1 ? 7ul : Car.Nobody).ToArray());
+                var from0 = car.Seats[0].position + t.up * 0.75f;
+                Assert.AreNotEqual(1, car.SeatBeside(0, new Stealth.Player.Aim(from0, car.Seats[1].position + t.up * 0.2f - from0)), "a taken seat is nothing to E");
+            }
+            finally { Object.DestroyImmediate(car.gameObject); }
+        }
+
+        /// <summary>The server moves one over at once, through shut doors, and only within the cab or within the saloon.</summary>
+        [Test]
+        public void TheServerMovesOneOverInsideTheCar()
+        {
+            var van = Object.Instantiate(AssetDatabase.LoadAssetAtPath<Car>(VanPath));
+            var player = Object.Instantiate(TestAssets.Player);
+            try
+            {
+                var who = player.GetComponent<Stealth.Player.PlayerController>();
+                ulong id = who.ClientId;
+                van.SitServer(who, 0);
+                Assert.AreEqual(-1, van.SeatOf(id), "all doors shut: not from outside");
+                van.SetDoorServer(CarDoors.Driver, true);
+                van.SitServer(who, 0);
+                Assert.AreEqual(0, van.SeatOf(id));
+                Assert.AreEqual(0, van.DoorsOpen, "the door shut behind");
+                van.SitServer(who, 2);
+                Assert.AreEqual(2, van.SeatOf(id), "moved over");
+                Assert.AreEqual(1, van.Occupants.Count(o => o == id), "…off the first seat");
+                Assert.AreEqual(0, van.DoorsOpen, "…no door touched");
+                van.SetDoorServer(CarDoors.Slide, true);
+                van.SitServer(who, 4);
+                Assert.AreEqual(2, van.SeatOf(id), "not through the wall into the saloon");
+                van.SitServer(who, 2);
+                Assert.AreEqual(-1, van.SeatOf(id), "one's own seat: out");
+            }
+            finally { Object.DestroyImmediate(player); Object.DestroyImmediate(van.gameObject); }
+        }
+
         /// <summary>Each door opens away from the van — with the wheel on the left (the model mirrored) and on the right.</summary>
         [TestCase(true)]
         [TestCase(false)]

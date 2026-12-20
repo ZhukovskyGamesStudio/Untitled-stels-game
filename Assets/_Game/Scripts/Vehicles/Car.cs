@@ -299,9 +299,20 @@ namespace Stealth.Vehicles
         /// <summary>One can sit down on this seat now: its door is open (a car with no doors: always).</summary>
         public bool CanSit(int seat) => !HasDoors || CarDoors.CanSit(m_DoorsOpen, DoorOf(seat));
 
-        /// <summary>The same for this player: standing in the saloon, its seats are free to take whatever its door does — and only they, the cab is behind a wall.</summary>
-        public bool CanSit(int seat, PlayerController player) =>
-            player != null && player.InCar ? DoorOf(seat) == CarDoors.Slide : CanSit(seat);
+        /// <summary>
+        /// The same for this player: standing in the saloon, its seats are free to take whatever its door does — and only they,
+        /// the cab is behind a wall; sitting, the seats one can move over to (<see cref="CanMove"/>).
+        /// </summary>
+        public bool CanSit(int seat, PlayerController player)
+        {
+            if (player == null) return CanSit(seat);
+            int now = SeatOf(player.ClientId);
+            return now >= 0 ? CanMove(now, seat) : player.InCar ? DoorOf(seat) == CarDoors.Slide : CanSit(seat);
+        }
+
+        /// <summary>One sitting on the first seat can move over to the second without getting out: in the same cab, saloon (<see cref="CarDoors.CanMove"/>) or, on a car with no doors, bed.</summary>
+        public bool CanMove(int from, int to) =>
+            from != to && (HasDoors ? CarDoors.CanMove(DoorOf(from), DoorOf(to)) : from < 2 == to < 2);
 
         // ------------------------------------------------------------------ walking inside
 
@@ -357,6 +368,34 @@ namespace Stealth.Vehicles
             return best;
         }
 
+        /// <summary>
+        /// The free seat one sitting on <paramref name="from"/> looks at and can move over to (<see cref="CanMove"/>): the one the
+        /// view passes nearest to; −1 none. The cushion and the low of its back must be looked at, not the cab round it as from
+        /// outside: the eyes sit right beside it, and over the row ahead they look at the road.
+        /// </summary>
+        public int SeatBeside(int from, Aim view)
+        {
+            int best = -1;
+            float bestMiss = float.PositiveInfinity;
+            for (int i = 0; i < SeatCount; i++)
+            {
+                if (Seats[i] == null || OccupantOf(i) != Nobody || !CanMove(from, i)) continue;
+                var point = Seats[i].position + Vector3.up * BesideUp;
+                float miss = view.Miss(point, point);
+                bool row = Mathf.Abs(Seats[from].InverseTransformPoint(Seats[i].position).z) < 0.4f;
+                if (miss > (row ? BesideRadius : AheadRadius) || miss >= bestMiss) continue;
+                best = i;
+                bestMiss = miss;
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// What of a seat is looked at from another: this far round a point this high over its cushion, metres — less of one
+        /// in another row (it is right under the eyes on the road).
+        /// </summary>
+        const float BesideRadius = 0.3f, AheadRadius = 0.2f, BesideUp = 0.25f;
+
         /// <summary>Client: the doors as the server has them.</summary>
         public void ApplyDoors(byte open) => Doored(open);
 
@@ -404,7 +443,7 @@ namespace Stealth.Vehicles
             for (int i = 0; i < occupied.Length; i++) occupied[i] = i < seats.Count ? seats[i] : Nobody;
         }
 
-        /// <summary>Server: a player gets in (onto a free seat) or out (pressing on their own seat).</summary>
+        /// <summary>Server: a player gets in (onto a free seat), moves over to another (<see cref="CanMove"/>) or gets out (pressing on their own seat).</summary>
         public void SitServer(PlayerController player, int seat, bool anyDoor = false)
         {
             if (player == null || seat < 0 || seat >= SeatCount) return;
