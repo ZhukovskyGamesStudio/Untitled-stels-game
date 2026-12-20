@@ -84,6 +84,7 @@ namespace Stealth.Enemies
         void Update()
         {
             if (!IsSpawned) return;
+            FollowTheEye();
             TickLocal();
             if (!IsServer) return;
             UpdateHackServer();

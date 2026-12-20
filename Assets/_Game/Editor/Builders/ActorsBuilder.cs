@@ -358,10 +358,6 @@ namespace Stealth.EditorTools
             Robot(RobotKind.Vacuum, RobotPrefabs + "/RobotVacuum.prefab", () => Device<CeilingVacuum>("RobotVacuum", "robot_vacuum", "VacuumBody", true, true, (root, v) =>
             {
                 v.Profile = ConfigBuilder.Profile<VacuumProfile>("RobotVacuum", p => p.ForgetRate = 0.6f);
-                v.FanARenderer = LaserFan(root, "LaserFanA");
-                v.FanBRenderer = LaserFan(root, "LaserFanB");
-                v.FanA = v.FanARenderer.transform;
-                v.FanB = v.FanBRenderer.transform;
             }));
             Robot(RobotKind.Lidar, SensorPrefabs + "/SensorLidar.prefab", () => Device<LidarScanner>("SensorLidar", "sensor_lidar", "TurretBody", false, false, (root, l) =>
             {
@@ -379,10 +375,7 @@ namespace Stealth.EditorTools
                 var rig = root.AddComponent<MotionSensorRig>();
                 rig.Heads = MotionSensorHeads(root);
                 rig.Necks = MotionSensorNecks(root, rig.Heads);
-                // its status light shines down from under the hub (above it, it would be in the ceiling slab)
                 var b = LocalBounds(root);
-                body.StatusLight.transform.localPosition = new Vector3(0f, b.min.y - 0.05f, 0f);
-                body.StatusLight.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                 body.Point.localPosition = new Vector3(0f, b.min.y, 0f); // (the HUD's marks point at its heads, not into the ceiling)
                 // all but the eyes, which glow on their own: one skinned mesh over the same pivots (forty neck segments and four heads
                 // in up to three materials each were some 136 draws in every pass)
@@ -401,10 +394,8 @@ namespace Stealth.EditorTools
             {
                 p.Profile = ConfigBuilder.Profile<PressurePlateProfile>("SensorPlate", c => { c.ForgetRate = 0.4f; c.HalfSize = 0.55f; });
                 Object.DestroyImmediate(root.GetComponent<BoxCollider>()); // flush with the floor
-                // A steel slab with a glowing border in the status colour and a small pool of light: seen by anyone who
+                // A steel slab with a glowing border in the status colour: seen by anyone who
                 // watches where they walk (it lies in a doorway — jump over it or hack it).
-                p.Status.Light.range = 1.4f;
-                p.Status.Light.intensity = 0.8f;
                 foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }));
             Robot(RobotKind.Camera, SensorPrefabs + "/SecurityCamera.prefab", BuildSecurityCamera);
@@ -902,8 +893,6 @@ namespace Stealth.EditorTools
             root.AddComponent<DetectorNet>();
             rc.Point = eye.transform;
             rc.Eye = eye.transform;
-            rc.Status.Renderers = Parts(model, "Eye");
-            rc.Status.Light = StatusLight(root.transform, eyePos + new Vector3(0, 0.05f, 0.15f), 3.5f, 2.5f, 35f);
             rc.RadioRipplePrefab = ripple;
             rc.StompRipplePrefab = s_StompRipple;
             // All the numbers live in a profile next to the prefab (tuned by hand, never overwritten).
@@ -912,6 +901,9 @@ namespace Stealth.EditorTools
                 config(p.Senses, p.Traits, p.Animation);
                 p.Traits.Windup = WindupFor(name, p.Traits.Attack);
             });
+            // (a blind robot lights nothing round it, only its own lamps glow; a seeing one's light is its zone — FieldBeam)
+            if (rc.Profile.Senses.HasEyes)
+                rc.Status.Light = StatusLight(root.transform, eyePos + new Vector3(0, 0.05f, 0.15f), 3.5f, 2.5f, 35f);
             var motor = MotorFor(name, rc.Profile.Traits.HoverHeight > 0f);
             if (motor.Clip != null) AudioBuilder.AddLoop(root, motor.Clip, motor.Pitch, motor.FullSpeed);
             // what glows says what it senses (StatusLights, SecurityPalette.Glow): the model's own lens, the part named
@@ -967,14 +959,13 @@ namespace Stealth.EditorTools
             root.AddComponent<DetectorNet>();
             device.Point = eye.transform;
             device.Status.Renderers = Parts(model, "Eye");
-            device.Status.Light = StatusLight(root.transform, b.center + Vector3.up * (b.extents.y + 0.1f), 3f, 2f, 90f);
             config(root, device);
             return root;
         }
 
         /// <summary>
         /// A device's body (<see cref="DeviceBody"/>, the root of a body prefab): the model painted, its pivots baked, the HUD's
-        /// point at its middle, its lenses (parts named Eye…) and its status light above it; <paramref name="extra"/> adds what
+        /// point at its middle, its lenses (parts named Eye…); no light: a device shows itself by its lamps (a lamp over the turret threw its ragged shadow round it); <paramref name="extra"/> adds what
         /// this model has of its own (the motion sensor's heads and necks). Nothing of how it behaves: that is the definition's.
         /// </summary>
         internal static GameObject DeviceBodyRoot(string name, string file, string bodyMat, Action<DeviceBody> extra = null)
@@ -991,7 +982,6 @@ namespace Stealth.EditorTools
             body.Model = model.transform;
             body.Point = Child(root.transform, "EyePoint", b.center).transform;
             body.Lens = Parts(model, "Eye");
-            body.StatusLight = StatusLight(root.transform, b.center + Vector3.up * (b.extents.y + 0.1f), 3f, 2f, 90f);
             extra?.Invoke(body);
             return root;
         }
@@ -1160,35 +1150,6 @@ namespace Stealth.EditorTools
             return necks;
         }
 
-        const string LaserFanMeshPath = Root + "/Art/Models/FX/LaserHalfFan.asset";
-
-        /// <summary>
-        /// Half of a laser fan: a right triangle with the apex at the origin, straight down 1 m and out 1 m along +X on the
-        /// floor (scaled to the room each frame), drawn double-sided with the additive laser sheet material.
-        /// </summary>
-        static MeshRenderer LaserFan(GameObject root, string name)
-        {
-            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(LaserFanMeshPath);
-            if (mesh == null)
-            {
-                EnsureFolder(Root + "/Art/Models/FX");
-                mesh = new Mesh { name = "LaserHalfFan" };
-                mesh.vertices = new[] { Vector3.zero, new Vector3(0f, -1f, 0f), new Vector3(1f, -1f, 0f) };
-                mesh.uv = new[] { new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(1f, 0f) };
-                mesh.triangles = new[] { 0, 2, 1 };
-                mesh.RecalculateNormals();
-                mesh.RecalculateBounds();
-                AssetDatabase.CreateAsset(mesh, LaserFanMeshPath);
-            }
-            var go = Child(root.transform, name);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = M("LaserSheet");
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.receiveShadows = false;
-            return r;
-        }
-
         static LineRenderer Beam(GameObject root, string name, float width)
         {
             var lr = Child(root.transform, name).AddComponent<LineRenderer>();
@@ -1223,8 +1184,7 @@ namespace Stealth.EditorTools
             sc.Pivot = pivot.transform;
             sc.Spot = spot;
             sc.Profile = ConfigBuilder.Profile<CameraProfile>("SecurityCamera", p => p.AlarmRadius = 35f);
-            sc.Status.Renderers = Parts(model, "Eye");
-            sc.Status.Emission = 3f;
+            sc.Status.Renderers = Parts(root, "Eye"); // (the lens has moved from the model to the pivot by now)
             return root;
         }
 

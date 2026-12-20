@@ -205,7 +205,7 @@ namespace Stealth.Tests
             Assert.AreEqual(definition.Faction, m.Faction, "its faction");
             Assert.AreSame(body.Model, go.GetComponent<RobotAnimator>().Model);
             Assert.AreSame(body.Point, m.Point);
-            Assert.AreSame(body.StatusLight, m.Status.Light);
+            Assert.IsNull(m.Status.Light, "its zone shows where it looks: no light of its own");
             CollectionAssert.AreEqual(body.Lens, m.Status.Renderers, "its eyes glow in its phase's colour");
             Assert.AreEqual(4, body.Lens.Length, "an eye per head");
 

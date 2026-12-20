@@ -28,6 +28,9 @@ namespace Stealth.Tests
         {
             "Car.Crates",                   // only the van has a stack of crates: the pickup's open at its workbench
             "SecurityCamera.Status.Light",  // the spot light shows the camera's status instead
+            "SentryTurret.Status.Light", "MotionSensor.Status.Light", "LidarScanner.Status.Light", "CeilingVacuum.Status.Light",
+            "SpiderBot.Status.Light", "PressurePlate.Status.Light", "LureRelay.Status.Light", // a device shows itself by its lamps (FieldBeamTests)
+            "RobotController.Status.Light", // a blind robot shines none (FieldBeamTests: every seeing one has its light)
             "SafeKey.Safe",                 // only a safe's keys: the conspiracy hatch's locks are not safes (SafeKey.Pad is set by its keypad)
             "GlowLamp.Picture",             // only a lamp with one shade has the eye's light in it
             "RoomLight.Halo",               // a ceiling grid's panel has no glow on the ceiling round it

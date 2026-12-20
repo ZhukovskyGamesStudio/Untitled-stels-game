@@ -102,6 +102,7 @@ namespace Stealth.Tests
             }
             Assert.AreEqual(0.5f, FieldShape.ConeUv(Vector3.down, tan, Vector3.down).x, 1e-5f, "the axis is the grid's middle");
             for (int k = 0; k < 48; k++) Assert.AreEqual((k + 0.5f) / 48f, FieldShape.FloorU(FieldShape.FloorCell(48, k)), 1e-4f, "round the ring");
+            for (int k = 0; k < 48; k++) Assert.AreEqual((k + 0.5f) / 48f, FieldShape.WedgeU(Vector3.right, 50f, FieldShape.WedgeCell(Vector3.right, 50f, 48, k)), 1e-4f, "across a wedge");
             // a lens 3 m up looking straight down, a 60° opening: its rim meets the floor √3 m out
             var lens = new Vector3(0f, 3f, 0f);
             float rim = 3f * Mathf.Tan(30f * Mathf.Deg2Rad);
@@ -111,6 +112,28 @@ namespace Stealth.Tests
             Assert.Less(FieldShape.Inside(lens, Vector3.down, 30f, 2f, Vector3.zero), 0f, "outside past its reach");
             Assert.IsTrue(FieldShape.Round(360f));
             Assert.IsFalse(FieldShape.Round(100f));
+        }
+
+        [Test]
+        public void ARoomsCornerIsNoHoleInAZoneAndAWallHidesWhatIsBehindIt()
+        {
+            // a lens 1.2 m up, a wall 5 m ahead: one ray meets the floor 4 m out, its neighbour the wall
+            var lens = new Vector3(0f, 1.2f, 0f);
+            Vector4 Ray(Vector3 at, Vector3 normal) => FieldShape.Met((at - lens).normalized, (at - lens).magnitude, normal);
+            var floor = Ray(new Vector3(0f, 0f, 4f), Vector3.up);
+            var wall = Ray(new Vector3(0f, 0.3f, 5f), Vector3.back);
+            foreach (var p in new[] { new Vector3(0f, 0f, 4.98f), new Vector3(0f, 0.02f, 5f), new Vector3(0.2f, 0f, 4.5f) })
+            {
+                Assert.AreEqual(1f, FieldShape.Seen(floor, p - lens), $"{p}: by the floor's ray");
+                Assert.AreEqual(1f, FieldShape.Seen(wall, p - lens), $"{p}: by the wall's ray");
+            }
+            Assert.AreEqual(0f, FieldShape.Seen(wall, new Vector3(0f, 1f, 5.4f) - lens), "behind the wall");
+            Assert.AreEqual(0f, FieldShape.Seen(floor, new Vector3(0f, -0.4f, 4f) - lens), "under the floor");
+            // a normal handed over the wrong way round is turned to the lens; a length alone is a plane across the ray
+            Assert.AreEqual(wall, Ray(new Vector3(0f, 0.3f, 5f), Vector3.forward));
+            var only = FieldShape.Met(Vector3.forward, 3f, Vector3.zero);
+            Assert.AreEqual(1f, FieldShape.Seen(only, Vector3.forward * 2.9f));
+            Assert.AreEqual(0f, FieldShape.Seen(only, Vector3.forward * 3.5f));
         }
 
         [Test]

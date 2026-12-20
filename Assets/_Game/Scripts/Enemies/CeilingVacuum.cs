@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Stealth.Level;
 using Stealth.Player;
 using UnityEngine;
@@ -8,9 +7,10 @@ namespace Stealth.Enemies
 {
     /// <summary>
     /// Robot vacuum riding the ceiling of its room upside down, bouncing off the walls. It projects a rotating laser fan
-    /// down to the floor — a vertical sheet of light from the robot's lens, each of its rays stopping at the first thing it
-    /// meets (a wall, a desk, the floor), so the sheet takes the shape of what it shines on and never passes a wall. Touching the
-    /// sheet with any part of the body raises an alarm (it is not a tripwire: jumping does not help). It never attacks.
+    /// down to the floor — a thin flat pyramid of light from the robot's lens, seen where it falls: a red strip over the floor, the
+    /// walls and the furniture (<see cref="Field"/>; the user 2026-12-19: a sheet hanging in the air was a solid wall). Each of its
+    /// rays stops at the first thing it meets and never passes a wall. Touching the light with any part of the
+    /// body raises an alarm (it is not a tripwire: jumping does not help). It never attacks.
     /// Keep out of its reach, slip past while it turns away, or hack it.
     /// </summary>
     public class CeilingVacuum : SecurityDevice
@@ -23,20 +23,14 @@ namespace Stealth.Enemies
         [Tooltip("Tuning (VacuumProfile) — a separate asset next to the prefab.")]
         [SerializeField] internal VacuumProfile Profile;
         protected override DeviceProfile Device => Profile;
-        [Tooltip("The two halves of the laser fan (their meshes are rebuilt every frame from the rays: apex at the origin, local +X along the scan, +Y up).")]
-        [SerializeField] internal Transform FanA, FanB;
-        [SerializeField] internal Renderer FanARenderer, FanBRenderer;
 
         /// <summary>The fan starts this far under the robot's centre (its lens).</summary>
         const float LensDrop = 0.12f;
 
-        readonly Vector2[] m_HalfA = new Vector2[ScanLine.FanRays], m_HalfB = new Vector2[ScanLine.FanRays];
-        Vector3 m_RayApex, m_RayDir = Vector3.forward;
-        Mesh m_MeshA, m_MeshB;
+        /// <summary>Where the rays of either half stopped this frame (<see cref="ScanLine.FanRay"/>).</summary>
+        internal readonly Vector2[] HalfA = new Vector2[ScanLine.FanRays], HalfB = new Vector2[ScanLine.FanRays];
+        Vector3 m_RayApex, m_RayDir;
         static readonly RaycastHit[] s_Hits = new RaycastHit[64]; // a ray across a furnished room meets dozens of part colliders; a short buffer can drop the nearest
-        static readonly List<Vector3> s_Verts = new();
-        static readonly List<Vector2> s_Uvs = new();
-        static readonly List<int> s_Tris = new();
 
         Vector3 m_Min, m_Max, m_Dir;
         float m_FloorY;
@@ -91,65 +85,29 @@ namespace Stealth.Enemies
         // From the shared clock so every peer agrees; the server's check uses the same rays.
         protected override void TickLocal() => Sweep(ScanDir);
 
-        /// <summary>The fan along <paramref name="dir"/> this frame: its rays cast, both halves of the sheet drawn.</summary>
+        /// <summary>The fan along <paramref name="dir"/> this frame: its rays cast.</summary>
         public void Sweep(Vector3 dir)
         {
             var apex = Apex;
-            CastHalf(apex, dir, m_HalfA);
-            CastHalf(apex, -dir, m_HalfB);
+            CastHalf(apex, dir, HalfA);
+            CastHalf(apex, -dir, HalfB);
             m_RayApex = apex;
             m_RayDir = dir;
-            bool on = !IsHacked;
-            PlaceFan(FanA, FanARenderer, ref m_MeshA, apex, dir, m_HalfA, on);
-            PlaceFan(FanB, FanBRenderer, ref m_MeshB, apex, -dir, m_HalfB, on);
         }
 
-        /// <summary>One half of the sheet of light: a fan of triangles from the lens through the rays' ends.</summary>
-        void PlaceFan(Transform fan, Renderer r, ref Mesh mesh, Vector3 apex, Vector3 dir, Vector2[] half, bool on)
+        /// <summary>Its light as it lies on the room, from where this frame's rays were cast: what is lit is what catches.</summary>
+        public override bool Field(out FieldView field)
         {
-            if (fan == null) return;
-            if (r != null && r.enabled != on) r.enabled = on;
-            if (!on) return;
-            if (mesh == null && fan.TryGetComponent<MeshFilter>(out var mf))
-            {
-                mesh = new Mesh { name = "LaserFan" };
-                mesh.MarkDynamic();
-                mf.sharedMesh = mesh;
-            }
-            if (mesh == null) return;
-            // local +X along the scan, +Y up: forward = cross(dir, up) makes right = dir; no scale, the mesh is in metres
-            fan.SetPositionAndRotation(apex, Quaternion.LookRotation(Vector3.Cross(dir, Vector3.up), Vector3.up));
-            var parent = fan.parent != null ? fan.parent.lossyScale : Vector3.one;
-            fan.localScale = new Vector3(1f / Mathf.Max(1e-4f, Mathf.Abs(parent.x)), 1f / Mathf.Max(1e-4f, Mathf.Abs(parent.y)), 1f / Mathf.Max(1e-4f, Mathf.Abs(parent.z)));
-            float span = Mathf.Max(0.1f, apex.y - m_FloorY), reach = Mathf.Max(0.1f, Profile.HalfLength);
-            s_Verts.Clear();
-            s_Uvs.Clear();
-            s_Tris.Clear();
-            s_Verts.Add(Vector3.zero);
-            s_Uvs.Add(new Vector2(0f, 1f));
-            for (int i = 0; i < half.Length; i++)
-            {
-                s_Verts.Add(new Vector3(half[i].x, half[i].y, 0f));
-                s_Uvs.Add(new Vector2(half[i].x / reach, 1f + half[i].y / span)); // as the old triangle: v 1 at the lens, 0 on the floor
-                if (i > 0) { s_Tris.Add(0); s_Tris.Add(i + 1); s_Tris.Add(i); }
-            }
-            mesh.Clear();
-            mesh.SetVertices(s_Verts);
-            mesh.SetUVs(0, s_Uvs);
-            mesh.SetTriangles(s_Tris, 0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-        }
-
-        void OnDestroy()
-        {
-            if (m_MeshA != null) Destroy(m_MeshA);
-            if (m_MeshB != null) Destroy(m_MeshB);
+            field = default;
+            if (IsHacked || Profile == null || m_RayDir.sqrMagnitude < 0.5f) return false;
+            float span = Mathf.Max(0.1f, m_RayApex.y - m_FloorY), reach = Profile.HalfLength;
+            field = FieldView.Wedge(m_RayApex, m_RayDir, 2f * Mathf.Atan2(reach, span) * Mathf.Rad2Deg,
+                Mathf.Sqrt(span * span + reach * reach) + 0.05f, Profile.Thickness * 0.5f / span, SecurityPalette.Laser);
+            return true;
         }
 
         /// <summary>
-        /// Bounces the body around the ceiling and spins it. The two halves of the light are its children: they are put back
-        /// where this frame's rays were cast, so the half cut by a wall stays on the wall's side.
+        /// Bounces the body around the ceiling and spins it.
         /// </summary>
         public void Drift(float dt)
         {
@@ -159,9 +117,6 @@ namespace Stealth.Enemies
             p.y = CeilingY;
             m_Yaw = Mathf.Repeat(m_Yaw + 40f * dt, 360f);
             transform.SetPositionAndRotation(p, Quaternion.Euler(180f, m_Yaw, 0f));
-            if (m_RayDir.sqrMagnitude < 0.5f) return;
-            if (FanA != null) FanA.SetPositionAndRotation(m_RayApex, Quaternion.LookRotation(Vector3.Cross(m_RayDir, Vector3.up), Vector3.up));
-            if (FanB != null) FanB.SetPositionAndRotation(m_RayApex, Quaternion.LookRotation(Vector3.Cross(-m_RayDir, Vector3.up), Vector3.up));
         }
 
         protected override void TickServer()
@@ -172,18 +127,9 @@ namespace Stealth.Enemies
             foreach (var pl in PlayerController.All)
             {
                 if (pl.IsDown || LevelLayout.FloorOf(pl.Position.y) != LevelLayout.FloorOf(m_FloorY + 0.1f)) continue;
-                if (ScanLine.FanTouches(m_RayApex, m_RayDir, m_HalfA, m_HalfB, pl.Position, pl.Height)) { Trip(pl); return; }
+                if (ScanLine.FanTouches(m_RayApex, m_RayDir, HalfA, HalfB, pl.Position, pl.Height)) { Trip(pl); return; }
             }
             Forget();
-        }
-
-        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics()
-        {
-            s_Verts.Clear();
-            s_Uvs.Clear();
-            s_Tris.Clear();
         }
     }
 }

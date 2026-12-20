@@ -32,9 +32,7 @@ namespace Stealth.Enemies
         {
             m_Phase = NetId % 11 * 0.73f;
             if (Spot == null) return;
-            Spot.range = Profile.ViewDistance;
-            Spot.spotAngle = Profile.ViewAngle;
-            Spot.innerSpotAngle = Profile.ViewAngle * 0.7f;
+            FieldBeam.Shape(Spot, FieldView.Cone(Spot.transform.position, Spot.transform.forward, Profile.ViewAngle, Profile.ViewDistance, SecurityPalette.Calm));
         }
 
         /// <summary>Yaw of the sweep at a moment of the shared clock (pure).</summary>
@@ -124,7 +122,7 @@ namespace Stealth.Enemies
         {
             if (Spot == null) return;
             Spot.color = Status.Current;
-            Spot.intensity = Alert == 2 && !IsHacked ? 6f : IsHacked ? 0f : 3f;
+            Spot.intensity = Alert == 2 && !IsHacked ? 1.1f : IsHacked ? 0f : 0.4f;
         }
 
         /// <summary>Its view: the cone from the lens, blue like the camera (the user 2026-12-17).</summary>
@@ -133,7 +131,7 @@ namespace Stealth.Enemies
             field = default;
             if (IsHacked || Pivot == null || Profile == null) return false;
             var eye = Point != null ? Point.position : Pivot.position + Pivot.forward * 0.5f;
-            field = FieldView.Cone(eye, Pivot.forward, Profile.ViewAngle, Profile.ViewDistance, SecurityPalette.Calm);
+            field = FieldView.Cone(eye, Pivot.forward, Profile.ViewAngle, Profile.ViewDistance, AtEase ? SecurityPalette.Calm : StatusColor);
             return true;
         }
 

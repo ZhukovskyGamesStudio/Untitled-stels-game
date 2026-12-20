@@ -1,9 +1,11 @@
-// The detectors' fields over the view (Stealth.Enemies.FieldContours feeds it; the user 2026-12-18: «the contour as smooth as
-// can be, the zone itself barely, barely seen»). A full-screen pass before post-processing: every pixel's surface is found
+// The detectors' fields over the view (Stealth.Enemies.FieldContours feeds it; the user 2026-12-18: «the zone
+// barely, barely seen», 2026-12-19: no line round it). A full-screen pass before post-processing: every pixel's surface is found
 // from the depth, and for each field near the camera it is asked how far inside the field it lies (FieldShape.Inside: a
-// cone from a lens, or the thumper's cylinder on the floor) and whether the field's lens sees it — a small map of ray lengths
-// the CPU casts (FieldShape.ConeCell / FloorCell), read bilinear. A thin line where that distance is 0 (anti-aliased by its
-// own screen-space slope, so it is smooth at any distance), a faint fill inside.
+// cone from a lens, or the thumper's cylinder on the floor) and whether the field's lens sees it — a small map of what the
+// CPU's rays met (FieldShape.ConeCell / FloorCell), read bilinear: for a cone the plane each ray met (a point in front of it
+// or on it is seen: lengths alone left dark holes along every corner of a room), for a floor field the rays' lengths. A faint fill inside, its edge
+// anti-aliased by the distance's own screen-space slope, so it is smooth at any distance. A third shape, the ceiling vacuum's
+// wedge (FieldShape.InsideWedge): a thin flat pyramid straight down — its light, a strip over what it falls on.
 Shader "Stealth/FieldContour"
 {
     SubShader
@@ -29,11 +31,11 @@ Shader "Stealth/FieldContour"
             float _FieldCount;
             float4 _FieldPos[MAX_FIELDS];     // the lens (feet) now, w: range
             float4 _FieldDir[MAX_FIELDS];     // the axis now, w: half the opening, radians
-            float4 _FieldColor[MAX_FIELDS];   // rgb, a: 0 a cone, 1 a floor field
-            float4 _FieldMapPos[MAX_FIELDS];  // the lens when its map was cast, w: tan of half the opening then
+            float4 _FieldColor[MAX_FIELDS];   // rgb, a: 0 a cone, 1 a floor field, 2 a wedge
+            float4 _FieldMapPos[MAX_FIELDS];  // the lens when its map was cast, w: tan of half the opening then (a wedge: its half thickness a metre off)
             float4 _FieldMapDir[MAX_FIELDS];  // the axis then, w: where its map starts in _FieldMaps
-            float4 _FieldLook;                // x: the line's alpha, y: the fill's, z: colour dim, w: the cone grid's size
-            StructuredBuffer<float> _FieldMaps;
+            float4 _FieldLook;                // x: the fill's alpha, y: colour dim, z: a wedge's alpha, w: the cone grid's size
+            StructuredBuffer<float4> _FieldMaps; // a cone's: the plane the ray met (its normal, its offset from the lens); a floor field's: w — the ray's length
 
             #define RING_OF(res) ((res) * 2.0)
 
@@ -43,11 +45,22 @@ Shader "Stealth/FieldContour"
                 up = cross(side, axis);
             }
 
+            // how far inside a wedge (FieldShape.InsideWedge)
+            float InsideWedge(int i, float3 p)
+            {
+                float3 to = p - _FieldPos[i].xyz, along = _FieldDir[i].xyz;
+                float x = dot(to, along), across = abs(to.x * along.z - to.z * along.x);
+                float dist = length(float2(x, to.y));
+                float ends = dist * sin(clamp(_FieldDir[i].w - atan2(abs(x), -to.y), -1.5707, 1.5707));
+                return min(dist * _FieldMapPos[i].w - across, min(ends, _FieldPos[i].w - dist));
+            }
+
             // how far inside the field, metres (FieldShape.Inside; a floor field: inside its circle, cut by its ring map)
             float Inside(int i, float3 p, float reach)
             {
                 float3 apex = _FieldPos[i].xyz;
                 float range = _FieldPos[i].w;
+                if (_FieldColor[i].a > 1.5) return InsideWedge(i, p);
                 if (_FieldColor[i].a > 0.5)
                 {
                     float2 to = p.xz - apex.xz;
@@ -60,9 +73,10 @@ Shader "Stealth/FieldContour"
                 return min(side, range - dist);
             }
 
-            float Map(int at) { return _FieldMaps[at]; }
+            // in front of the plane a ray met, or on it, 0..1 (FieldShape.Seen)
+            float Before(int at, float3 to) { float4 m = _FieldMaps[at]; return saturate((dot(m.xyz, to) - m.w + 0.16) / 0.08); }
 
-            // a cone: is the point seen from the lens, 0..1 (the bilinear ray length against its distance)
+            // a cone: is the point seen from the lens, 0..1 (of the four rays round it)
             float SeenInCone(int i, float3 p)
             {
                 float res = _FieldLook.w;
@@ -80,10 +94,21 @@ Shader "Stealth/FieldContour"
                 int2 c0 = (int2)floor(t);
                 int2 c1 = min(c0 + 1, (int)res - 1);
                 float2 f = t - c0;
-                float h00 = Map(start + c0.y * (int)res + c0.x), h10 = Map(start + c0.y * (int)res + c1.x);
-                float h01 = Map(start + c1.y * (int)res + c0.x), h11 = Map(start + c1.y * (int)res + c1.x);
-                float hit = lerp(lerp(h00, h10, f.x), lerp(h01, h11, f.x), f.y);
-                return saturate((hit * 1.03 + 0.25 - dist) / 0.2);
+                float h00 = Before(start + c0.y * (int)res + c0.x, to), h10 = Before(start + c0.y * (int)res + c1.x, to);
+                float h01 = Before(start + c1.y * (int)res + c0.x, to), h11 = Before(start + c1.y * (int)res + c1.x, to);
+                return lerp(lerp(h00, h10, f.x), lerp(h01, h11, f.x), f.y);
+            }
+
+            // a wedge: is the point lit from the lens, 0..1 (of the two rays beside it: FieldShape.WedgeU)
+            float SeenInWedge(int i, float3 p)
+            {
+                float rays = RING_OF(_FieldLook.w);
+                int start = (int)_FieldMapDir[i].w;
+                float3 to = p - _FieldMapPos[i].xyz;
+                float u = atan2(dot(to, _FieldMapDir[i].xyz), -to.y) / _FieldDir[i].w * 0.5 + 0.5;
+                float t = clamp(u * rays - 0.5, 0.0, rays - 1.0);
+                int a = (int)floor(t), b = min(a + 1, (int)rays - 1);
+                return lerp(Before(start + a, to), Before(start + b, to), t - a);
             }
 
             // a floor field: how far its flat ray reaches towards the point (walls stop it)
@@ -98,7 +123,7 @@ Shader "Stealth/FieldContour"
                 float k0 = floor(t);
                 float f = t - k0;
                 int a = (int)(k0 < 0 ? ring - 1 : k0), b = (int)(k0 + 1 >= ring ? 0 : k0 + 1);
-                return lerp(Map(start + a), Map(start + b), f);
+                return lerp(_FieldMaps[start + a].w, _FieldMaps[start + b].w, f);
             }
 
             half4 Frag(Varyings input) : SV_Target
@@ -115,9 +140,11 @@ Shader "Stealth/FieldContour"
                     if (raw >= 1.0 - 1e-6) return half4(col, 1);
                 #endif
                 float3 p = ComputeWorldSpacePosition(uv, raw, UNITY_MATRIX_I_VP);
-                // the surface's step to the next pixel either way: the line's width and its anti-aliasing come from how fast
+                // the surface's step to the next pixel either way: the edge's anti-aliasing comes from how fast
                 // the distance changes across the screen (taken once, outside the loop: no derivatives in varying flow)
                 float3 dx = ddx(p), dy = ddy(p);
+                float3 facing = normalize(cross(dx, dy) + 1e-9);
+                if (dot(facing, _WorldSpaceCameraPos - p) < 0) facing = -facing;
                 float3 total = 0;
                 float alpha = 0;
                 for (int i = 0; i < MAX_FIELDS; i++)
@@ -125,7 +152,8 @@ Shader "Stealth/FieldContour"
                     if (i >= count) break;
                     float range = _FieldPos[i].w;
                     float3 apex = _FieldPos[i].xyz;
-                    bool floorField = _FieldColor[i].a > 0.5;
+                    bool wedge = _FieldColor[i].a > 1.5;
+                    bool floorField = !wedge && _FieldColor[i].a > 0.5;
                     if (floorField)
                     {
                         // the thumper's field is drawn on the floor round its feet only
@@ -136,14 +164,14 @@ Shader "Stealth/FieldContour"
                     float reach = floorField ? RingReach(i, p) : range;
                     float s = Inside(i, p, reach);
                     float sx = Inside(i, p + dx, reach) - s, sy = Inside(i, p + dy, reach) - s;
-                    float fw = clamp(abs(sx) + abs(sy), 1e-5, 0.08);
-                    float seen = floorField ? 1.0 : SeenInCone(i, p);
+                    // (a wedge is a thin strip: soft at its sides, and far off — fainter, not broken into dots)
+                    float fw = wedge ? clamp(abs(sx) + abs(sy), 0.02, 0.2) : clamp(abs(sx) + abs(sy), 1e-5, 0.08);
+                    float seen = floorField ? 1.0 : wedge ? SeenInWedge(i, p) : SeenInCone(i, p);
                     if (seen <= 0.0) continue;
-                    float half_ = clamp(0.9 * fw, 0.01, 0.05);
-                    float line_ = saturate((half_ - abs(s)) / fw + 0.5);
-                    float fill = saturate(s / fw + 0.5);
-                    float a = saturate(line_ * _FieldLook.x + fill * _FieldLook.y) * seen;
-                    total += _FieldColor[i].rgb * _FieldLook.z * a;
+                    float a = saturate(s / fw + 0.5) * (wedge ? _FieldLook.z : _FieldLook.x) * seen;
+                    // light falls on what is turned to the lens: not on the far side of a leg or a box
+                    if (wedge) a *= saturate(dot(facing, normalize(apex - p)) * 3.0);
+                    total += _FieldColor[i].rgb * _FieldLook.y * a;
                     alpha += a;
                 }
                 if (alpha <= 0.0) return half4(col, 1);

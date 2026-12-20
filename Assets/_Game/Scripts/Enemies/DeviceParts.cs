@@ -42,7 +42,6 @@ namespace Stealth.Enemies
             var device = GetComponent<SecurityDevice>();
             device.UseParts(Definition, m_Body);
             device.Point = m_Body.Point;
-            device.Status.Light = m_Body.StatusLight;
             device.Status.Renderers = m_Body.Lens;
             device.Status.Ears = m_Body.Lamps;
             device.Status.Dark = new Renderer[0];

@@ -196,7 +196,7 @@ namespace Stealth.Tests
         [Test, Category("Assets")] // (scans the built assets: runs when an asset changed)
         public void MaterialsEitherTakeLightOrReallyGlow()
         {
-            var unlitAllowed = new HashSet<string> { "Laser", "LaserSheet", "LaserCore", "LaserGlow", "GunLaser", "GunDot", "GunFlash", "LampGlow", "Radio", "Stomp", "Window", "Tracer", "FireFlame", "FireSpark" }; // (fire: additive, HDR — it blooms)
+            var unlitAllowed = new HashSet<string> { "Laser", "LaserCore", "LaserGlow", "GunLaser", "GunDot", "GunFlash", "LampGlow", "Radio", "Stomp", "Window", "Tracer", "FireFlame", "FireSpark" }; // (fire: additive, HDR — it blooms)
             foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets/_Game/Art/Materials" }))
             {
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));

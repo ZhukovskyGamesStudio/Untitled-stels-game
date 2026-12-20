@@ -41,9 +41,10 @@ namespace Stealth.Level
         /// <summary>
         /// Kept aside for small lights (a single low or medium map: robots' and cameras' status spots, desk lamps) beyond
         /// <see cref="Budget"/>: the room lamps would take it all, and a robot's spot past the fourth lamp went dark while
-        /// robots still read its light. One face each — cheap to render.
+        /// robots still read its light. One face each — cheap to render. Eight beams of seeing robots (<see cref="Stealth.Enemies.FieldBeam"/>,
+        /// a medium map each since 2026-12-19).
         /// </summary>
-        public const float SmallBudget = 1f;
+        public const float SmallBudget = 2f;
 
         /// <summary>A light this cheap or cheaper draws from <see cref="SmallBudget"/> first.</summary>
         public const float SmallCost = 0.25f;
@@ -96,10 +97,11 @@ namespace Stealth.Level
         static float CostOf(Light l) =>
             l.type != LightType.Point && l.TryGetComponent<UniversalAdditionalLightData>(out var data) && !data.usePipelineSettings
             && data.additionalLightsShadowResolutionTier == UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierHigh ? 1f
-            : Cost(l.type == LightType.Spot && l.spotAngle >= WideSpot ? LightType.Point : l.type, l.range);
+            : Cost(l.type == LightType.Spot && l.spotAngle > WideSpot ? LightType.Point : l.type, l.range);
 
         /// <summary>
-        /// A spot this wide (degrees: the room lamp shining down, IlluminationSettings.RoomLampCone) costs as a point light:
+        /// A spot wider than this (degrees: the room lamp shining down, IlluminationSettings.RoomLampCone; the widest eye's
+        /// beam, 120, is a plain spot) costs as a point light:
         /// the shadow work is per caster its views see, not per map, and one wide view sees about as much as a point
         /// light's six together (2026-12-01, bench: counted by their one map each, ~30 lamps took shadows — 20–30 thousand
         /// casters, frames 19–28 ms against the point lamps' 12–15).

@@ -386,11 +386,12 @@ MonoBehaviour:
   Kind: 14
   Point: {fileID: 8793697746802421401}
   Status:
-    Renderers: []
+    Renderers:
+    - {fileID: 4841653164222626902}
     Ears: []
     Dark: []
     Light: {fileID: 0}
-    Emission: 3
+    Emission: 2.5
   Profile: {fileID: 11400000, guid: 2fec7295162245b4c98feca8c9deebb8, type: 2}
   Pivot: {fileID: 9152465153165779444}
   Spot: {fileID: 46206698371269477}

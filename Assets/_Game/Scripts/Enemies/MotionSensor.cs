@@ -67,12 +67,12 @@ namespace Stealth.Enemies
 
         Vector3 Eye => transform.position + Vector3.down * EyeDrop;
 
-        /// <summary>Its view: the cone straight down from the heads, violet like the sensor at rest (the user 2026-12-17).</summary>
+        /// <summary>Its view: the cone straight down from the heads, in its phase's colour — violet at rest. It has no light of its own: no spot is as wide, and a narrower one lay on the floor as a zone that was not there.</summary>
         public override bool Field(out FieldView field)
         {
             field = default;
             if (IsHacked || Profile == null) return false;
-            field = FieldView.Cone(Eye, Vector3.down, Profile.ViewDown, Profile.Range, SecurityPalette.Motion);
+            field = FieldView.Cone(Eye, Vector3.down, Profile.ViewDown, Profile.Range, StatusColor);
             return true;
         }
         public override bool IsScanning => !IsHacked && Phase == MotionPhase.Scanning;
@@ -251,7 +251,10 @@ namespace Stealth.Enemies
 
         // ------------------------------------------------------------------ every peer: the heads and the voice
 
-        protected override void TickLocal()
+        protected override void TickLocal() => TurnHeads(Time.deltaTime);
+
+        /// <summary>The heads and necks this much later, and the line for a new phase (the stand's pictures take their own step).</summary>
+        internal void TurnHeads(float dt)
         {
             var phase = Phase;
             if (phase != m_Shown)
@@ -265,8 +268,8 @@ namespace Stealth.Enemies
             float t = Session.ServerTimeF + NetId % 7 * 0.9f;
             float sway = Mathf.Sin(t * Mathf.PI * 2f / Mathf.Max(0.5f, Profile.RestSwayPeriod)) * Profile.RestSway;
             float twitch = phase == MotionPhase.Scanning ? Mathf.Sin(t * Mathf.PI * 2f * ScanTwitchRate) * ScanTwitch : 0f;
-            float step = Profile.TurnSpeed * Time.deltaTime;
-            float reach = Profile.HeadReach * 4f * Time.deltaTime; // (a head leans over in about a quarter of a second)
+            float step = Profile.TurnSpeed * dt;
+            float reach = Profile.HeadReach * 4f * dt; // (a head leans over in about a quarter of a second)
             for (int i = 0; i < Heads.Length; i++)
             {
                 var head = Heads[i];

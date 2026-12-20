@@ -9,9 +9,10 @@ namespace Stealth.Enemies
     /// <summary>
     /// What the detectors near the camera sense, drawn over the view on every peer (on the level's root; the user 2026-12-17/18):
     /// a camera's or a seeing robot's view in blue, a motion sensor's in violet, a thumper's smothering circle on the floor in
-    /// yellow — a thin smooth line where the field meets the floor and the walls and a barely seen fill inside it.
+    /// yellow — a barely seen tint on every surface inside the field, with no line round it. The ceiling vacuum's wedge is its light
+    /// itself: a red strip, plain to see.
     /// The drawing is the full-screen pass <c>Art/Shaders/FieldContour.shader</c> (<see cref="FieldShape"/>); this feeds it the
-    /// nearest <see cref="MaxFields"/> fields every frame: their pose now, and for each a small map of how far its lens sees
+    /// nearest <see cref="MaxFields"/> fields every frame: their pose now, and for each a small map of what its lens sees
     /// along a grid of rays (a cone) or a ring of flat rays (a floor field), cast as one batch of physics queries on the
     /// worker threads and read the next frame. A thumper also gets rings drawn in to it.
     /// </summary>
@@ -20,7 +21,7 @@ namespace Stealth.Enemies
         /// <summary>At most this many fields at once (the shader's arrays).</summary>
         public const int MaxFields = 16;
 
-        /// <summary>A cone's map is Res × Res rays; a floor field's ring 2 × Res.</summary>
+        /// <summary>A cone's map is Res × Res rays; a floor field's ring and a wedge's fan 2 × Res.</summary>
         public const int Res = 24;
 
         const int Stride = Res * Res;
@@ -29,10 +30,13 @@ namespace Stealth.Enemies
         const float Near = 30f, Storey = 2.6f;
 
         /// <summary>
-        /// Dim and see-through (the user 2026-12-18: «too bright»; «the zone barely, barely seen»): the line's and the fill's
-        /// alpha over what is behind them, and the colour's dim.
+        /// Dim and see-through (the user 2026-12-18: «too bright»; 2026-12-19: some seven times dimmer still, and no contour): the
+        /// tint's alpha over what is behind it, and the colour's dim. Measured on the screen: Tools/field_shots.sh.
         /// </summary>
-        const float LineAlpha = 0.32f, FillAlpha = 0.035f, Dim = 0.8f;
+        const float FillAlpha = 0.0095f, Dim = 0.8f;
+
+        /// <summary>A wedge is a light, not a hint: how much of what it falls on it covers, and how bright it is (with <see cref="Dim"/>; past some 0.5 the tonemapper turns red orange).</summary>
+        const float WedgeAlpha = 0.7f, WedgeGlow = 0.45f;
 
         /// <summary>A floor field's rays run this high over the feet: over the skirting, under a desk's top.</summary>
         const float RayHeight = 0.35f;
@@ -50,7 +54,7 @@ namespace Stealth.Enemies
         }
 
         readonly Slot[] m_Slots = new Slot[MaxFields];
-        readonly float[] m_Maps = new float[MaxFields * Stride];
+        readonly Vector4[] m_Maps = new Vector4[MaxFields * Stride];
         readonly List<(Detector d, FieldView f, float far)> m_Near = new();
         readonly Dictionary<Collider, bool> m_Bodies = new();
         readonly Dictionary<Detector, float> m_NextRing = new();
@@ -72,9 +76,8 @@ namespace Stealth.Enemies
         {
             m_Commands = new NativeArray<RaycastCommand>(MaxFields * Stride, Allocator.Persistent);
             m_Hits = new NativeArray<RaycastHit>(MaxFields * Stride, Allocator.Persistent);
-            m_Buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, m_Maps.Length, sizeof(float)) { name = "FieldMaps" };
+            m_Buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, m_Maps.Length, sizeof(float) * 4) { name = "FieldMaps" };
             Shader.SetGlobalBuffer(MapsId, m_Buffer);
-            Shader.SetGlobalVector(LookId, new Vector4(LineAlpha, FillAlpha, Dim, Res));
             Shader.SetGlobalFloat(CountId, 0f);
         }
 
@@ -115,7 +118,8 @@ namespace Stealth.Enemies
                 if (far > Near * Near) continue;
                 m_Near.Add((d, f, far));
             }
-            m_Near.Sort((a, b) => a.far.CompareTo(b.far));
+            // (a wedge is the trap itself, not a hint at one: never left out for a nearer zone)
+            m_Near.Sort((a, b) => a.f.Kind == b.f.Kind || a.f.Kind != FieldKind.Wedge && b.f.Kind != FieldKind.Wedge ? a.far.CompareTo(b.far) : a.f.Kind == FieldKind.Wedge ? -1 : 1);
             if (m_Near.Count > MaxFields) m_Near.RemoveRange(MaxFields, m_Near.Count - MaxFields);
         }
 
@@ -147,17 +151,21 @@ namespace Stealth.Enemies
         /// <summary>The shader's arrays: every near field whose map is ready, its pose now and its map's.</summary>
         void Publish()
         {
+            // (the same on the screen whatever the eye is used to: a dark room's picture is brightened by up to 1.8 stops, and the
+            // zone with it was 3.5 times as bright there as in a lit one)
+            Shader.SetGlobalVector(LookId, new Vector4(FillAlpha, Dim * Mathf.Pow(2f, -VisualStyles.EyeLift), WedgeAlpha, Res));
             int n = 0;
             foreach (var (d, f, _) in m_Near)
             {
                 int s = SlotOf(d);
                 if (s < 0 || !m_Slots[s].Ready) continue;
                 var c = m_Slots[s].Cast;
-                bool floor = f.Kind == FieldKind.Floor;
+                bool wedge = f.Kind == FieldKind.Wedge;
+                float glow = wedge ? WedgeGlow : 1f;
                 m_Pos[n] = new Vector4(f.From.x, f.From.y, f.From.z, f.Range);
                 m_Dir[n] = new Vector4(f.Forward.x, f.Forward.y, f.Forward.z, f.Angle * 0.5f * Mathf.Deg2Rad);
-                m_Color[n] = new Vector4(f.Color.r, f.Color.g, f.Color.b, floor ? 1f : 0f);
-                m_MapPos[n] = new Vector4(c.From.x, c.From.y, c.From.z, TanHalf(c));
+                m_Color[n] = new Vector4(f.Color.r * glow, f.Color.g * glow, f.Color.b * glow, (float)f.Kind);
+                m_MapPos[n] = new Vector4(c.From.x, c.From.y, c.From.z, wedge ? f.Thin : TanHalf(c));
                 m_MapDir[n] = new Vector4(c.Forward.x, c.Forward.y, c.Forward.z, s * Stride);
                 n++;
             }
@@ -191,6 +199,10 @@ namespace Stealth.Enemies
                     for (int j = 0; j < Res; j++)
                     for (int i = 0; i < Res; i++)
                         m_Commands[k++] = new RaycastCommand(f.From, FieldShape.ConeCell(axis, tan, Res, i, j), query, f.Range);
+                }
+                else if (f.Kind == FieldKind.Wedge)
+                {
+                    for (int i = 0; i < Res * 2; i++) m_Commands[k++] = new RaycastCommand(f.From, FieldShape.WedgeCell(f.Forward, f.Angle * 0.5f, Res * 2, i), query, f.Range);
                 }
                 else
                 {
@@ -228,9 +240,13 @@ namespace Stealth.Enemies
                     var command = m_Commands[first + i];
                     var hit = m_Hits[first + i];
                     float length = f.Range;
+                    var normal = Vector3.zero;
                     var c = hit.collider;
-                    if (c != null) length = ClassifyBody(c) ? Perception.BeamLength(command.from, command.direction, f.Range, self) : hit.distance;
-                    m_Maps[start + i] = AutoDoor.Clip(m_Leaves, command.from, command.direction, length);
+                    if (c != null && ClassifyBody(c)) length = Perception.BeamLength(command.from, command.direction, f.Range, self);
+                    else if (c != null) { length = hit.distance; normal = hit.normal; }
+                    float clipped = AutoDoor.Clip(m_Leaves, command.from, command.direction, length);
+                    if (clipped < length) normal = Vector3.zero; // (a door's leaf stopped it first)
+                    m_Maps[start + i] = f.Kind == FieldKind.Floor ? new Vector4(0f, 0f, 0f, clipped) : FieldShape.Met(command.direction, clipped, normal);
                 }
                 slot.Ready = true;
                 any = true;

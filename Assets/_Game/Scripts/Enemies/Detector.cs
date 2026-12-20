@@ -168,7 +168,7 @@ namespace Stealth.Enemies
         public void ReceivePulse(byte effect) => OnPulse(effect);
 
         /// <summary>
-        /// Where it senses now, for the contour drawn along the floor and walls on every peer (<see cref="FieldContours"/>):
+        /// Where it senses now, for the zone drawn over the floor and walls on every peer (<see cref="FieldContours"/>):
         /// false — nothing to draw (no eyes, switched off).
         /// </summary>
         public virtual bool Field(out FieldView field)
@@ -376,11 +376,15 @@ namespace Stealth.Enemies
         protected internal void RefreshStatus()
         {
             var colour = IsHacked ? SecurityPalette.Hacked : StatusColor;
+            FollowTheEye();
             Status.Apply(colour, !IsHacked && AtEase, GlowEyes, GlowEars);
             if (!GlowEyes && !GlowEars && StateLine > 0f) Status.Line(colour, IsHacked ? 0f : StateLine);
             ShowPower();
             OnStatusChanged();
         }
+
+        /// <summary>Every frame: its lamps keep their colour as the player's eye gets used to the dark (<see cref="StatusLights.Follow"/>).</summary>
+        protected void FollowTheEye() => Status.Follow(Level.VisualStyles.EyeLift);
 
         Audio.LoopSound[] m_Loops;
 

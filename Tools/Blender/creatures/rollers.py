@@ -308,8 +308,8 @@ def carapace_ring(a, rx=.64, ry=.5, n=2.6, cy=.03):
 
 
 def thumper(L):
-    """A crab, 1.4 m wide: a low carapace with a raised rim, a notched front edge, spines on the flanks and a front
-    plate carrying two eye stalks; four bent walking legs a side, their knees above the shell; two great claws pressing
+    """A crab, 1.4 m wide: a low carapace with a raised rim, a notched front edge, spines on the flanks and a bare
+    front plate (blind: no eyes); four bent walking legs a side, their knees above the shell; two great claws pressing
     the glowing seismic pads onto the floor in front.
     Contract: legs within x ±0.69, y ±0.7; pads (Eye) on the floor at (±0.3, -0.85); probes at (±0.53, -0.8, 0)."""
     P = Parts()
@@ -330,13 +330,10 @@ def thumper(L):
         p = carapace_ring(a) + V((0, 0, rz + .01))
         d = V((math.cos(a), math.sin(a), 0)).normalized()
         if abs(p.x) < .14:
-            continue                                                                           # the eye plate sits there
+            continue                                                                           # the front plate sits there
         P.add("Accent", L.cone(p - d * .03, p + d * .09 + V((0, 0, .01)), .04, seg=6))
-    # the front plate with the eye stalks and the mouth under it
+    # the front plate and the mouth under it; no eyes: it is blind (the user 2026-12-19), it feels with the pads
     P.add("Accent", L.box((.3, .12, .1), (0, -.5, rz + .03), r=.03))
-    for sx in (-1, 1):
-        P.add("Body", L.tentacle([(sx * .08, -.5, rz + .06), (sx * .1, -.54, .78), (sx * .13, -.56, .9)], .032, .024, res=1))
-        P.add("Eye", L.ball(.05, (sx * .13, -.565, .93)))
     P.add("Eye", L.box((.22, .04, .05), (0, -.47, .5), r=.015))                                 # mouth slit
     for sx in (-1, 1):
         P.add("Accent", L.box((.08, .05, .1), (sx * .07, -.47, .44), r=.02))                   # mouth plates

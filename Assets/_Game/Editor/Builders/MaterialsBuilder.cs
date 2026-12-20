@@ -94,6 +94,22 @@ namespace Stealth.EditorTools
             EditorUtility.SetDirty(mat);
         }
 
+        /// <summary>The colour of every laser: as red as the picture can show it (Stealth/Beam says how bright that is).</summary>
+        internal static Color LaserRed(float brightness, float alpha) => new(brightness, 0f, 0.02f * brightness, alpha);
+
+        /// <summary>A laser's material (Stealth/Beam); <paramref name="solid"/>: a thread or a lens, not a haze or a sheet.</summary>
+        internal static Material Beam(Material mat, string sprite = null, bool solid = false)
+        {
+            mat.shader = AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/Beam.shader");
+            if (sprite != null) mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{SpritesDir}/{sprite}.png"));
+            mat.SetFloat("_ZWrite", solid ? 1f : 0f);
+            mat.SetFloat("_Cull", (float)(solid ? UnityEngine.Rendering.CullMode.Back : UnityEngine.Rendering.CullMode.Off));
+            mat.renderQueue = -1; // (the shader's: transparent)
+            mat.shaderKeywords = System.Array.Empty<string>();
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
         /// <summary>
         /// Real glass on URP Lit (2026-12-13). Clear float glass has no colour of its own: what one sees on it is the room it
         /// mirrors — about 4 % head-on per face, rising towards a mirror at grazing angles — and what lies behind it,
@@ -415,8 +431,7 @@ namespace Stealth.EditorTools
             Mat(player, "PlayerAccent", new Color(0.9f, 0.78f, 0.65f));
             Mat(player, "PlayerGlasses", new Color(0.05f, 0.05f, 0.06f), smoothness: 0.9f);
 
-            Mat(fx, "Laser", new Color(1f, 0.1f, 0.05f), unlit: true);
-            Additive(Mat(fx, "LaserSheet", new Color(1f, 0.12f, 0.06f, 0.28f), unlit: true));
+            Beam(Mat(fx, "Laser", LaserRed(0.4f, 1f), unlit: true), solid: true);
             // every prop's glass (cabinet doors, the shower, display cases, fume hoods) and the stairs' balustrades: thicker
             // than a window, so a little greener and a little more taken from the view (the colour was a blue film)
             Glass(Mat(props, "StairGlass", new Color(0.72f, 0.86f, 0.95f, 0.22f), smoothness: 0.92f), new Color(0.11f, 0.14f, 0.13f), 0.12f);
@@ -527,9 +542,9 @@ namespace Stealth.EditorTools
                 return m;
             }
             Soft(Mat("Environment", "LampGlow", Color.white, unlit: true), "SoftGlow");
-            // a laser: a deep red line bright enough to bloom, and the red haze round it
-            Mat("FX", "LaserCore", new Color(1.9f, 0.05f, 0.02f), unlit: true);
-            Soft(Mat("FX", "LaserGlow", new Color(1.25f, 0.07f, 0.03f, 0.9f), unlit: true), "BeamGlow");
+            // a laser: a red thread, and the deeper red haze round it
+            Beam(Mat("FX", "LaserCore", LaserRed(0.48f, 1f), unlit: true), solid: true);
+            Beam(Mat("FX", "LaserGlow", LaserRed(0.32f, 0.7f), unlit: true), "BeamGlow");
             // furniture screens with nothing to show (Level.ScreenLooks; pictures: Tools/Art/generate_screens.py): dark glass
             // switched off, static (dim: decor), cracked glass
             Mat("Props", "ScreenOff", new Color(0.02f, 0.022f, 0.026f), smoothness: 0.9f);

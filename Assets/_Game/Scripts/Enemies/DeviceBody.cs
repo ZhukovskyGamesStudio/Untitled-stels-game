@@ -21,6 +21,5 @@ namespace Stealth.Enemies
         [SerializeField] internal Renderer[] Lens = new Renderer[0];
         [Tooltip("The model's other glowing parts that go with its hearing (yellow, or dark on a deaf device).")]
         [SerializeField] internal Renderer[] Lamps = new Renderer[0];
-        [SerializeField] internal Light StatusLight;
     }
 }

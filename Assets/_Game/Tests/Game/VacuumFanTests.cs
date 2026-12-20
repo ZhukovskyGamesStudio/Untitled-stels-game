@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using Stealth.Enemies;
@@ -6,7 +7,7 @@ using UnityEngine;
 
 namespace Stealth.Tests
 {
-    /// <summary>The ceiling vacuum's sheet of light, built from the real prefab: each half stops at the wall on its own side.</summary>
+    /// <summary>The ceiling vacuum's fan of light on the real prefab: each half stops at the wall on its own side, and its light is drawn from the same rays.</summary>
     public class VacuumFanTests
     {
         GameObject m_Robot, m_Wall;
@@ -16,13 +17,6 @@ namespace Stealth.Tests
         {
             if (m_Robot != null) Object.DestroyImmediate(m_Robot);
             if (m_Wall != null) Object.DestroyImmediate(m_Wall);
-        }
-
-        static float FarthestAlong(MeshFilter mf, Vector3 origin, Vector3 dir)
-        {
-            float best = float.MinValue;
-            foreach (var v in mf.sharedMesh.vertices) best = Mathf.Max(best, Vector3.Dot(mf.transform.TransformPoint(v) - origin, dir));
-            return best;
         }
 
         readonly System.Collections.Generic.List<GameObject> m_Clutter = new();
@@ -63,11 +57,19 @@ namespace Stealth.Tests
             Physics.SyncTransforms();
             vacuum.Sweep(dir);
             vacuum.Drift(0.02f); // the server's step after the rays: the body moves and spins under its light
-            var apex = vacuum.FanA.position;
-            float a = FarthestAlong(vacuum.FanA.GetComponent<MeshFilter>(), apex, dir);
-            float b = FarthestAlong(vacuum.FanB.GetComponent<MeshFilter>(), apex, -dir);
+            float a = vacuum.HalfA.Max(p => p.x), b = vacuum.HalfB.Max(p => p.x);
             Assert.That(a, Is.LessThanOrEqualTo(1.0f + 0.02f), $"yaw {yaw}: the A half passes the wall on its side ({a:0.00} m)");
             Assert.That(b, Is.GreaterThan(vacuum.Profile.HalfLength - 0.05f), $"yaw {yaw}: the B half is cut though nothing is there ({b:0.00} m)");
+            // the light lies where the rays went, also after the body has moved on: thin, as long as the fan, red
+            Assert.IsTrue(vacuum.Field(out var light));
+            Assert.AreEqual(FieldKind.Wedge, light.Kind);
+            float In(Vector3 at) => FieldShape.InsideWedge(light.From, light.Forward, light.Angle * 0.5f, light.Range, light.Thin, at);
+            var across = Vector3.Cross(dir, Vector3.up);
+            var floor = new Vector3(light.From.x, 0f, light.From.z);
+            Assert.AreEqual(vacuum.Profile.Thickness * 0.5f, In(floor), 1e-3f, "under the lens: half the strip's thickness");
+            Assert.Less(In(floor + across * vacuum.Profile.Thickness * 0.6f), 0f, "a step aside is out of it");
+            Assert.Greater(In(floor - dir * (vacuum.Profile.HalfLength - 0.1f)), 0f, "lit to the fan's end");
+            Assert.Less(In(floor - dir * (vacuum.Profile.HalfLength + 0.1f)), 0f, "and no farther");
         }
     }
 }

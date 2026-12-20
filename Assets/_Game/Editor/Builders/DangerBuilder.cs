@@ -103,8 +103,8 @@ namespace Stealth.EditorTools
             Mat(fx, "Tracer", new Color(1.6f, 1.3f, 0.5f), unlit: true);
             // the gunner's laser sight: a thin, half-seen red line (a pointer, not a beam weapon), its spot where it ends,
             // the rounds' streaks and the muzzle's flash (RobotGun)
-            Additive(Mat(fx, "GunLaser", new Color(1.5f, 0.06f, 0.03f, 0.4f), unlit: true));
-            SoftAdditive(Mat(fx, "GunDot", new Color(2.2f, 0.12f, 0.06f, 0.9f), unlit: true), "SoftGlow");
+            Beam(Mat(fx, "GunLaser", LaserRed(0.34f, 0.5f), unlit: true));
+            Beam(Mat(fx, "GunDot", LaserRed(0.5f, 0.95f), unlit: true), "SoftGlow");
             SoftAdditive(Mat(fx, "GunFlash", new Color(2.4f, 1.6f, 0.7f, 1f), unlit: true), "SoftGlow");
         }
 

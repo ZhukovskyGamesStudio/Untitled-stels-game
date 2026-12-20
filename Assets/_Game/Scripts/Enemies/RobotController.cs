@@ -216,7 +216,12 @@ namespace Stealth.Enemies
             Items.SpawnItemServer(shape, color, at + Vector3.up * 0.02f, transform.eulerAngles.y);
         }
 
-        protected override void OnStatusChanged() => ShowCargo();
+        protected override void OnStatusChanged()
+        {
+            ShowCargo();
+            // its light is its zone: shone only while it sees (a blind robot has none)
+            if (GlowEyes && Profile != null && Status.Light != null) FieldBeam.Shine(Status.Light, Field(out var field) && field.Kind == FieldKind.Cone, EyeCone);
+        }
 
         // the carried thing's own model (a real item or a tool), under the cargo slot; null: the tinted piece shows
         GameObject m_CargoModel;
@@ -382,6 +387,7 @@ namespace Stealth.Enemies
         void Update()
         {
             Telegraph.ShowAttack();
+            FollowTheEye();
             if (!IsServer || m_Brain == null || !Agent.isOnNavMesh) return;
             UpdateChargeRateServer(Time.time); // (even hacked or frozen: its battery follows the dial all along)
             FollowAwarenessServer(Time.time);
@@ -487,7 +493,7 @@ namespace Stealth.Enemies
             float range = Senses.ViewDistance * (p.IsCrouching ? v.CrouchRangeFactor : 1f);
             if (distance > range) return false;
             var forward = Senses.EyePitch > 0f ? Perception.PitchedForward(transform, Senses.EyePitch) : transform.forward;
-            // A cone from the lens, as its contour shows it (the user 2026-12-18: «it sees with its sensor, not its legs»);
+            // A cone from the lens, as its zone shows it (the user 2026-12-18: «it sees with its sensor, not its legs»);
             // close by the peripheral distance still senses below and above it.
             var to = aim - eye;
             float half = Senses.ViewAngle / 2f;
@@ -527,7 +533,7 @@ namespace Stealth.Enemies
 
         /// <summary>
         /// Its field, drawn along the floor on every peer: the thumper's muffling cylinder in yellow; a robot with eyes its view in
-        /// blue — a sector on its floor (it looks round flat), a cone from a flyer's pitched lens. None while off or asleep on its dock.
+        /// blue — the cone from its lens, which its light fills (<see cref="FieldBeam"/>). None while off or asleep on its dock.
         /// </summary>
         public override bool Field(out FieldView field)
         {
@@ -536,14 +542,17 @@ namespace Stealth.Enemies
             float muffle = SoundMufflers.RadiusOf(this);
             if (muffle > 0f)
             {
-                field = FieldView.Floor(transform.position, transform.forward, 360f, muffle, SecurityPalette.Hearing);
+                field = FieldView.Floor(transform.position, transform.forward, 360f, muffle, AtEase ? SecurityPalette.Hearing : StatusColor);
                 return true;
             }
             if (!Senses.HasEyes) return false;
-            var forward = Senses.EyePitch > 0f ? Perception.PitchedForward(transform, Senses.EyePitch) : transform.forward;
-            field = FieldView.Cone(EyePosition, forward, Senses.ViewAngle, Senses.ViewDistance, SecurityPalette.Calm);
+            field = EyeCone;
             return true;
         }
+
+        /// <summary>The cone its eyes look through, seeing now or not, in the colour its light shines in (a blue zone under a red light was a dirty mix).</summary>
+        FieldView EyeCone => FieldView.Cone(EyePosition, Senses.EyePitch > 0f ? Perception.PitchedForward(transform, Senses.EyePitch) : transform.forward,
+            Senses.ViewAngle, Senses.ViewDistance, StatusColor);
 
         /// <summary>A noise this loud (its radius, metres: a walking step) is swallowed by a thumper's field at full loudness; a crouched step a third of it.</summary>
         const float SmotheredStep = 6f;
