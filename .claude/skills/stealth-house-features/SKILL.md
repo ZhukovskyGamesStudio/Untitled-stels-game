@@ -27,7 +27,7 @@ the contents `GameManager.CrateContents`, key `OpenKeys.Crate`). Tools are speci
 (`LootShapes` = 8; `Diamond`, `Key`, `Stun`, `Speaker`, `CageKey`; they burn into fuel at the price of gray; the keys, the cage key (1×2) and the stunner
 work only from the hand — `PlayerInventory.Holds/TakeHeldServer`; the keys are real models, like the shovel, `ItemCatalog.KeyScale`): a thrown speaker (`WorldItem.PlayServer`, replicated by
 `WorldItemNet`) calls the nearest robot (`GameManager.Features.UpdateLures`), which switches it off; the stunner — `GameAction.Gadget` (X) →
-`GadgetServer` (all detectors are hacked for `StunDuration`). Any target of the hands is an `Interactable`, a safe, a terminal, a door lock — `IReachTarget`, one common search `ReachSearch.Nearest`;
+`GadgetServer` (all detectors are hacked for `StunDuration`). Any target of the hands is an `Interactable`, a safe, a terminal, a door lock — `IReachTarget`, one common search `ReachSearch.Nearest`: one cast of the look against the zones (`AimShape`, put into the prefabs by `AimZonesBuilder` over the thing's `AimSpan`);
 the requests on E — one `IPlayerLink.SendUse(UseKind, index)` (the lock — `UseKind.DoorLock`, the safe — `Safe`, a furniture door/drawer — `StoragePart`, the index `OpenKeys.StoragePart`);
 everything that opens (doors, the shaft lid, a grille, a crate, gates, cabinet doors) moves by `OpenTween` (the first frame — without animation and sound), the door sound — `DoorSounds`.
 The basement shaft ladder (getting on and off, passing through each other, the lid while someone is in the shaft) — `stealth-sewer-car`, "The shaft ladder".

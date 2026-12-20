@@ -15,7 +15,17 @@ namespace Stealth.UI
     /// </summary>
     public sealed class InventoryGridView
     {
+        // what it takes from the run (null with no game)
+        static IRunView View => Run.View;
+
         readonly InventoryUI m_Ui;
+        DrawnFrom<(PlayerInventory of, int version, int dragged, int recipes, int language, bool icons)> m_Things;
+        DrawnFrom<(TeamStash of, int version, int dragged, int recipes, int language)> m_Stashed;
+        DrawnFrom<(PlayerInventory of, int version, int language)> m_Value;
+        DrawnFrom<bool> m_Grid;
+
+        /// <summary>The recipes the team has made (a blueprint shows what it makes once it is known), −1 with no run.</summary>
+        internal static int Recipes => View != null ? View.KnownRecipes : -1;
 
         internal InventoryGridView(InventoryUI owner)
         {
@@ -32,29 +42,20 @@ namespace Stealth.UI
             Ui.Alpha(m_Ui.HeaderBackground, alpha);
             bool header = m_Ui.m_Expand > 0.5f || inv.Items.Count > 0;
             Ui.Show(m_Ui.Header, header);
-            if (header) SetIfChanged(m_Ui.ValueLabel, Loc.F("common.points", inv.Backpack.TotalValue));
+            if (header && m_Value.Renew((inv, inv.Version, Loc.Version))) SetIfChanged(m_Ui.ValueLabel, Loc.F("common.points", inv.Backpack.TotalValue));
             // the grid shows only while something is dragged: otherwise it is just the backpack with its things in it
-            float cellAlpha = m_Ui.Source != InventoryUI.DragSource.None ? 0.16f : 0f;
-            foreach (var c in m_Ui.Cells) Ui.Alpha(c, cellAlpha);
-
-            m_Ui.m_Items.Begin();
-            m_Ui.m_Icons.Begin();
-            for (int i = 0; i < inv.Items.Count; i++)
+            bool grid = m_Ui.Source != InventoryUI.DragSource.None;
+            if (m_Grid.Renew(grid))
             {
-                if (m_Ui.Source == InventoryUI.DragSource.Inventory && i == m_Ui.DragIndex) continue;
-                var e = inv.Items[i];
-                if (InventorySlotsView.InSlot(e)) continue; // the hand, the quick slots, the body's slots: drawn in their slots
-                AddShape(m_Ui.m_Items, m_Ui.m_Icons, new Vector2Int(InventoryUI.UiColumn(e.X), e.Y), e.Shape, e.Color, e.Rot, 1f);
+                ShowCells(m_Ui.Cells, grid);
+                ShowCells(m_Ui.BeltCells, grid); // (the pockets under these and the next show the grid)
+                ShowCells(m_Ui.BenchCells, grid);
+                ShowCells(m_Ui.CrateCells, grid);
             }
-            m_Ui.m_Items.End();
-            if (m_Ui.BeltPanel != null)
-            {
-                bool belt = inv.Backpack.HasBelt;
-                if (m_Ui.BeltPanel.activeSelf != belt) m_Ui.BeltPanel.SetActive(belt);
-                if (belt) foreach (var c in m_Ui.BeltCells) Ui.Alpha(c, m_Ui.Source != InventoryUI.DragSource.None ? 0.16f : 0f); // (the pockets under them show the grid)
-            }
-            m_Ui.m_Icons.EndOnTop(); // (the pictures over the cells)
-            m_Ui.SlotsView.Draw(me, inv);
+            int held = m_Ui.Source == InventoryUI.DragSource.Inventory ? m_Ui.DragIndex : -1;
+            bool renew = m_Things.Renew((inv, inv.Version, held, Recipes, Loc.Version, InventoryUI.HasIcons));
+            if (renew) DrawThings(inv, held);
+            m_Ui.SlotsView.Draw(me, inv, renew);
             m_Ui.SlotsView.UpdateKeys();
             DrawBody(me);
 
@@ -140,6 +141,28 @@ namespace Stealth.UI
             rt.anchoredPosition = pos;
         }
 
+        static void ShowCells(Image[] cells, bool on)
+        {
+            if (cells != null) foreach (var c in cells) Ui.Alpha(c, on ? 0.16f : 0f);
+        }
+
+        /// <summary>The backpack's and the belt's things on their cells, all but the <paramref name="dragged"/> one.</summary>
+        void DrawThings(PlayerInventory inv, int dragged)
+        {
+            m_Ui.m_Items.Begin();
+            m_Ui.m_Icons.Begin();
+            for (int i = 0; i < inv.Items.Count; i++)
+            {
+                if (i == dragged) continue;
+                var e = inv.Items[i];
+                if (InventorySlotsView.InSlot(e)) continue; // the hand, the quick slots, the body's slots: drawn in their slots
+                AddShape(m_Ui.m_Items, m_Ui.m_Icons, new Vector2Int(InventoryUI.UiColumn(e.X), e.Y), e.Shape, e.Color, e.Rot, 1f);
+            }
+            m_Ui.m_Items.End();
+            Ui.Show(m_Ui.BeltPanel, inv.Backpack.HasBelt);
+            m_Ui.m_Icons.EndOnTop(); // (the pictures over the cells)
+        }
+
         /// <summary>The body panel: shown while the inventory is open, its marks where the body is hurt.</summary>
         void DrawBody(PlayerController me)
         {
@@ -152,13 +175,15 @@ namespace Stealth.UI
         internal void DrawStashItems()
         {
             var stash = InventoryUI.Stash;
+            int dragged = stash != null && m_Ui.Source == InventoryUI.DragSource.Stash ? stash.IndexOf(m_Ui.m_DragStashed) : -1;
+            if (!m_Stashed.Renew((stash, stash != null ? stash.Version : -1, dragged, Recipes, Loc.Version))) return;
             m_Ui.m_StashItems.Begin();
             m_Ui.m_StashIcons.Begin();
             if (stash != null)
                 for (int i = 0; i < stash.Items.Count; i++)
                 {
+                    if (i == dragged) continue;
                     var e = stash.Items[i];
-                    if (m_Ui.Source == InventoryUI.DragSource.Stash && e.Equals(m_Ui.m_DragStashed)) continue;
                     AddShape(m_Ui.m_StashItems, m_Ui.m_StashIcons, new Vector2Int(e.X, e.Y), e.Shape, e.Color, e.Rot, 1f);
                 }
             m_Ui.m_StashItems.End();
@@ -223,6 +248,7 @@ namespace Stealth.UI
 
         internal void HideDynamic()
         {
+            m_Things.Forget();
             m_Ui.m_Items.Begin(); m_Ui.m_Items.End();
             m_Ui.m_Icons.Begin(); m_Ui.m_Icons.End();
             m_Ui.m_GhostBlocks.Begin(); m_Ui.m_GhostBlocks.End();

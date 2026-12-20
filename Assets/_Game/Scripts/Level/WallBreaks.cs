@@ -108,9 +108,9 @@ namespace Stealth.Level
         /// <summary>Whether the wall's line from <paramref name="at"/> is already open there (a doorway, a made breach): nothing to break.</summary>
         public static bool OpenAt(HousePlan plan, int wall, float at)
         {
-            foreach (var o in plan.Openings)
+            foreach (int i in plan.Openings.In(wall))
             {
-                if (o.Wall != wall) continue;
+                var o = plan.Openings[i];
                 if (o.Kind == EdgeType.Open) return true;
                 if (o.Kind is EdgeType.Door or EdgeType.Breach && Mathf.Abs(o.At - at) < o.Width / 2f) return true;
             }

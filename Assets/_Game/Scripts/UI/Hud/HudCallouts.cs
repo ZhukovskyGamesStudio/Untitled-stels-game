@@ -39,28 +39,30 @@ namespace Stealth.UI
             m_Callouts.Begin();
             var cam = me.Camera;
             var size = m_Hud.Size;
-            foreach (var d in Detector.All)
+            Detector.ShowMarks();
+            foreach (var d in Detector.Marked)
             {
-                bool marked = d.IsMarked && !d.IsHacked;
-                d.ShowThroughWalls(marked);
-                if (!marked || cam == null) continue;
+                if (d.IsHacked || cam == null) continue;
                 var top = d.Position + Vector3.up * 0.7f;
                 float left = d.MarkedUntil - Session.ServerTimeF;
                 var red = UiPalette.Danger.A(left < 2f ? 0.5f + 0.5f * Mathf.Sin(now * 14f) : 1f);
                 Callout(cam, size, top, red, Loc.F("hud.metres", Vector3.Distance(me.transform.position, d.Position)), false, 0f);
             }
             // marked things: lit through walls (their layer) and a yellow-green marker over each
-            s_ThingMarks.Clear();
+            if (m_ShownPings != (Pings, Pings.Version)) // (a mark came or went)
+            {
+                m_ShownPings = (Pings, Pings.Version);
+                s_ThingMarks.Clear();
+                foreach (var p in Pings.Active) if (p.Kind == PingKind.Thing) s_ThingMarks.Add(p.Position);
+                MarkedThings.Show(s_ThingMarks);
+            }
             foreach (var p in Pings.Active)
             {
-                if (p.Kind != PingKind.Thing) continue;
-                s_ThingMarks.Add(p.Position);
-                if (cam == null) continue;
+                if (p.Kind != PingKind.Thing || cam == null) continue;
                 float left = p.Until - now;
                 var green = UiPalette.MarkYellow.A(left < 2f ? 0.5f + 0.5f * Mathf.Sin(now * 14f) : 1f);
                 Callout(cam, size, p.Position + Vector3.up * 0.35f, green, Loc.F("hud.metres", Vector3.Distance(me.transform.position, p.Position)), p.Age(now) < 0.6f, p.Age(now));
             }
-            MarkedThings.Show(s_ThingMarks);
             if (cam != null)
                 foreach (var p in Pings.Active)
                 {
@@ -75,6 +77,7 @@ namespace Stealth.UI
         }
 
         static readonly List<Vector3> s_ThingMarks = new();
+        (PingBoard board, int version) m_ShownPings;
 
         void Callout(Camera cam, Vector2 size, Vector3 world, Color color, string label, bool ring, float age)
         {

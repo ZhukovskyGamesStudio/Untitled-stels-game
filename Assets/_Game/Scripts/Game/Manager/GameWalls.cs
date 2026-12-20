@@ -44,8 +44,7 @@ namespace Stealth.Game
         /// <summary>The breaches made in this house: the wall and where on it.</summary>
         IEnumerable<(int wall, float at)> WallBreaksMade()
         {
-            foreach (int key in m_Game.OpenedKeys)
-                if (OpenKeys.KindOf(key) == OpenKind.Wall) yield return OpenKeys.WallBreakOf(key);
+            foreach (int key in m_Game.OpenedKeys.Of(OpenKind.Wall)) yield return OpenKeys.WallBreakOf(key);
         }
 
         /// <summary>Server: a driller breaks through a wall here, if the rule lets it (<see cref="WallBreaks.CanBreak"/>). True if it did.</summary>
@@ -56,7 +55,6 @@ namespace Stealth.Game
             at = WallBreaks.Snap(at);
             if (!WallBreaks.CanBreak(layout, wall, at, WallBreaksMade())) return false;
             if (!m_Game.OpenedKeys.Add(OpenKeys.WallBreak(wall, at))) return false;
-            m_Game.OpenedVersion++;
             var w = layout.Plan.Walls[wall];
             var p = w.At(at);
             NoiseSystem.EmitServer(new Vector3(p.x, LevelLayout.FloorY(w.Floor), p.y), 16f);
@@ -71,11 +69,11 @@ namespace Stealth.Game
             if (h.NavRebake != null && !h.NavRebake.MoveNext()) h.NavRebake = null;
             var root = ActiveLevel.Root;
             var layout = ActiveLevel.Layout;
-            if (!ActiveLevel.Ready || root == null || layout == null || layout.Seed != m_Game.Level.Seed || m_Game.OpenedVersion == h.Seen) return;
-            h.Seen = m_Game.OpenedVersion;
+            if (!ActiveLevel.Ready || root == null || layout == null || layout.Seed != m_Game.Level.Seed || m_Game.OpenedKeys.VersionOf(OpenKind.Wall) == h.Seen) return;
+            h.Seen = m_Game.OpenedKeys.VersionOf(OpenKind.Wall);
             var fresh = new List<int>();
-            foreach (int key in m_Game.OpenedKeys)
-                if (OpenKeys.KindOf(key) == OpenKind.Wall && !h.Cut.Contains(key)) fresh.Add(key);
+            foreach (int key in m_Game.OpenedKeys.Of(OpenKind.Wall))
+                if (!h.Cut.Contains(key)) fresh.Add(key);
             if (fresh.Count == 0) return;
             fresh.Sort();
             foreach (int key in fresh)

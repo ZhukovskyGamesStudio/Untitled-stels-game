@@ -706,15 +706,7 @@ namespace Stealth.Player
         public bool CanBeFreed => Downed && CaptiveRules.CanFree(Captive);
 
         /// <summary>The robot carrying this player on this peer, or null.</summary>
-        public Detector Captor
-        {
-            get
-            {
-                if (Captive != CaptiveKind.Carried) return null;
-                foreach (var d in Detector.All) if (d != null && d.NetId == CaptorId) return d;
-                return null;
-            }
-        }
+        public Detector Captor => Captive == CaptiveKind.Carried ? Detector.Find(CaptorId) : null;
 
         /// <summary>The robot dragging this player on this peer, or null.</summary>
         public RobotController Dragger => Captor as RobotController;

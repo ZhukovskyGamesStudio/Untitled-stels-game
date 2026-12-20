@@ -199,9 +199,8 @@ namespace Stealth.Game
         /// <summary>The row of the next column the team voted for (-1 = not decided).</summary>
         public int ChosenLane { get; internal set; } = -1;
         /// <summary>Hacked doors and cracked safes of this house (<see cref="OpenKeys"/>).</summary>
-        internal readonly HashSet<int> OpenedKeys = new();
-        public IReadOnlyCollection<int> Opened => OpenedKeys;
-        public int OpenedVersion { get; internal set; }
+        internal readonly KeySet OpenedKeys = new();
+        public IKeySet Opened => OpenedKeys;
         internal SewerLocation SewerSite;
 
         /// <summary>Server: loot hidden behind a drawer / locker door (<see cref="OpenKeys.Storage"/> → shape, colour) until it is opened.</summary>
@@ -228,6 +227,10 @@ namespace Stealth.Game
         /// <summary>A player standing here can use the stash of a hatch (the entry or the exit of the house).</summary>
         public bool CanTradeAt(Vector3 position) => Sewer.StashAt(position) != null;
         float m_NextReveal;
+        /// <summary>Where each player's eyes last looked round the map from, in which house, with how many openings in its walls.</summary>
+        readonly Dictionary<PlayerController, (ExplorationMap map, Vector3 eye, int openings)> m_LookedFrom = new();
+        /// <summary>Eyes that moved less than this see no more of the map than they did, metres (a tile is half a metre).</summary>
+        const float LookAgainAfter = 0.05f;
         /// <summary>The stash in the house's entry hatch: what came up from the car (it stays in the house unless carried to the exit).</summary>
         public TeamStash Stash { get; } = new();
         public RunState Run => m_Run;
@@ -349,10 +352,8 @@ namespace Stealth.Game
         /// <summary>Where the alarm's siren is now: on what raised it (a robot moves on), else where it was raised.</summary>
         public Vector3 AlarmSourceNow()
         {
-            if (AlarmBy != 0)
-                foreach (var d in Detector.All)
-                    if (d != null && d.NetId == AlarmBy) return d.transform.position;
-            return AlarmAt;
+            var raiser = AlarmBy != 0 ? Detector.Find(AlarmBy) : null;
+            return raiser != null ? raiser.transform.position : AlarmAt;
         }
 
         /// <summary>Any banner on this peer (the HUD shows it, the sound director answers it).</summary>
@@ -414,8 +415,10 @@ namespace Stealth.Game
         {
             OpenedKeys.Clear();
             foreach (var k in keys) OpenedKeys.Add(k);
-            OpenedVersion++;
         }
+
+        /// <summary>Client: the server opened or shut one thing.</summary>
+        public void ApplyOpened(int key, bool open) => OpenedKeys.Set(key, open);
 
         internal void EnsureRoute(int runSeed)
         {
@@ -667,6 +670,9 @@ namespace Stealth.Game
                 if (!IsServerSide && p != LocalPlayer) continue;
                 var eye = p.Camera != null && p.IsOwner ? p.Camera.transform.position : p.transform.position + Vector3.up * p.Height * 0.9f;
                 if (eye.y < LevelLayout.Underground) continue; // down in the basement or the sewer: the house's floor is not seen through
+                int openings = map.Layout.Plan?.Openings.Count ?? 0; // (a wall broken through is one more)
+                if (m_LookedFrom.TryGetValue(p, out var last) && last.map == map && last.openings == openings && (last.eye - eye).sqrMagnitude < LookAgainAfter * LookAgainAfter) continue;
+                m_LookedFrom[p] = (map, eye, openings);
                 map.RevealAround(eye, radius, Tuning.Player.Team.OutsideRevealRadius);
             }
         }

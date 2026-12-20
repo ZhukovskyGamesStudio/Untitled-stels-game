@@ -138,9 +138,7 @@ namespace Stealth.Enemies
             m_Around.Clear();
             for (int i = 0; i < layout.Doorways.Count; i++)
                 if (About(layout.Doorways[i].Position, feet)) m_Around.Add(i);
-            m_DoorsAround.Clear();
-            foreach (var d in AutoDoor.All)
-                if (d != null && About(d.transform.position, feet)) m_DoorsAround.Add(d);
+            ReachSearch.Near(feet, Near + GatherStep, m_DoorsAround);
         }
 
         static bool About(Vector3 at, Vector3 feet) =>

@@ -16,9 +16,6 @@ namespace Stealth.Level
         [Tooltip("The grille: swings down on its hinge while the grate is open.")]
         [SerializeField] internal Transform Lid;
 
-        static readonly List<VentGrate> s_Grates = new();
-        public static readonly Registry<VentGrate> Grates = new(s_Grates);
-
         public override UseKind Kind => UseKind.VentGrate;
         /// <summary>Under the ceiling: reached from the floor below (the screwdriver) and from the duct above.</summary>
         public override Vector3 Point => transform.position + Vector3.down * 0.6f;
@@ -31,7 +28,6 @@ namespace Stealth.Level
         /// <summary>Its lid was screwed shut when the house was built.</summary>
         public bool Closed { get; private set; }
 
-
         /// <summary>Open: never shut, or its lid taken off with a screwdriver.</summary>
         public bool Open => !Closed || World.IsOpened(Key);
 
@@ -42,17 +38,10 @@ namespace Stealth.Level
 
         void Awake() => m_Floor = GetComponent<Collider>();
 
-        protected override void OnEnable()
-        {
-            base.OnEnable();
-            s_Grates.Add(this);
-        }
-
         protected override void OnDisable()
         {
             base.OnDisable();
             m_Lid?.Stop();
-            s_Grates.Remove(this);
         }
 
         public void Setup(int index, int room, bool closed = false)
@@ -84,10 +73,14 @@ namespace Stealth.Level
             return Mathf.Abs(d.x) <= half && Mathf.Abs(d.y) <= half;
         }
 
+        static readonly List<VentGrate> s_Over = new();
+
         /// <summary>The open grate a crouched, rising body at <paramref name="feet"/> gets into the duct through, or null.</summary>
         public static VentGrate Under(Vector3 feet, bool crouched, bool rising)
         {
-            foreach (var g in Grates)
+            if (!crouched || !rising) return null;
+            ReachSearch.Near(feet, 1f, s_Over);
+            foreach (var g in s_Over)
                 if (g.Open && IntoDuct(feet, g.transform.position, crouched, rising)) return g;
             return null;
         }
@@ -120,7 +113,7 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            s_Grates.Clear();
+            s_Over.Clear();
         }
     }
 }

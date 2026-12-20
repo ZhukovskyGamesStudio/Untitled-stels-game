@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using UnityEngine;
 using static Stealth.Level.LevelMetrics;
 
@@ -162,6 +163,68 @@ namespace Stealth.Level
         public StreetDoor Street { get; init; }
     }
 
+    /// <summary>
+    /// The openings of a plan in the order they were cut, and which of them are in each wall: whoever asks about a wall gets
+    /// that wall's, not the house's (kept as they are put in: nothing is worked out by a reader, readers may be on any thread).
+    /// </summary>
+    public sealed class PlanOpenings : Collection<PlanOpening>
+    {
+        static readonly IReadOnlyList<int> s_None = new int[0];
+        readonly List<PlanOpening> m_List;
+        readonly List<List<int>> m_In = new();
+
+        public PlanOpenings() : this(new List<PlanOpening>()) { }
+        PlanOpenings(List<PlanOpening> list) : base(list) => m_List = list;
+
+        /// <summary>The numbers of the openings in a wall, in the order they were cut.</summary>
+        public IReadOnlyList<int> In(int wall) => wall >= 0 && wall < m_In.Count && m_In[wall] != null ? m_In[wall] : s_None;
+
+        public void AddRange(IEnumerable<PlanOpening> openings)
+        {
+            foreach (var o in openings) Add(o);
+        }
+
+        public new List<PlanOpening>.Enumerator GetEnumerator() => m_List.GetEnumerator();
+
+        void Note(int i)
+        {
+            int wall = m_List[i].Wall;
+            while (m_In.Count <= wall) m_In.Add(null);
+            (m_In[wall] ??= new List<int>()).Add(i);
+        }
+
+        void NoteAll()
+        {
+            m_In.Clear();
+            for (int i = 0; i < m_List.Count; i++) Note(i);
+        }
+
+        protected override void InsertItem(int index, PlanOpening item)
+        {
+            base.InsertItem(index, item);
+            if (index == m_List.Count - 1) Note(index); else NoteAll();
+        }
+
+        protected override void SetItem(int index, PlanOpening item)
+        {
+            bool same = m_List[index].Wall == item.Wall;
+            base.SetItem(index, item);
+            if (!same) NoteAll();
+        }
+
+        protected override void RemoveItem(int index)
+        {
+            base.RemoveItem(index);
+            NoteAll();
+        }
+
+        protected override void ClearItems()
+        {
+            base.ClearItems();
+            m_In.Clear();
+        }
+    }
+
     /// <summary>What a door onto the street is for: a hospital's main entrance and its emergency entrance have a canopy of their own (<see cref="EntrancePorch"/>).</summary>
     public enum StreetDoor { Plain, Main, Emergency }
 
@@ -195,7 +258,7 @@ namespace Stealth.Level
         readonly int[] m_Id;
         public readonly List<PlanRoom> Rooms = new();
         public readonly List<PlanWall> Walls = new();
-        public readonly List<PlanOpening> Openings = new();
+        public readonly PlanOpenings Openings = new();
 
         /// <summary>
         /// The street's floor: 0, or 1 over the apartment block's basement (a real block's technical underground, where its
@@ -418,7 +481,7 @@ namespace Stealth.Level
         public List<PlanOpening> OpeningsOf(int wall)
         {
             var list = new List<PlanOpening>();
-            foreach (var o in Openings) if (o.Wall == wall) list.Add(o);
+            foreach (int i in Openings.In(wall)) list.Add(Openings[i]);
             list.Sort((p, q) => p.At.CompareTo(q.At));
             return list;
         }
@@ -426,8 +489,7 @@ namespace Stealth.Level
         /// <summary>The same openings as their numbers in <see cref="Openings"/> (a doorway's number is its opening's).</summary>
         public List<int> OpeningIndicesOf(int wall)
         {
-            var list = new List<int>();
-            for (int i = 0; i < Openings.Count; i++) if (Openings[i].Wall == wall) list.Add(i);
+            var list = new List<int>(Openings.In(wall));
             list.Sort((p, q) => Openings[p].At.CompareTo(Openings[q].At));
             return list;
         }
@@ -438,9 +500,9 @@ namespace Stealth.Level
             var w = Walls[wall];
             if (w.Railing || w.Shaped) return false;
             if (at - width / 2f < margin || at + width / 2f > w.Length - margin) return false;
-            foreach (var o in Openings)
+            foreach (int i in Openings.In(wall))
             {
-                if (o.Wall != wall) continue;
+                var o = Openings[i];
                 if (o.Kind == EdgeType.Open) return false;
                 if (Mathf.Abs(o.At - at) < (o.Width + width) / 2f + margin) return false;
             }
@@ -516,9 +578,11 @@ namespace Stealth.Level
 
         bool ThroughOpening(int wall, float t)
         {
-            foreach (var o in Openings)
+            var own = Openings.In(wall);
+            for (int i = 0; i < own.Count; i++) // (for every ray of a look that meets a wall)
             {
-                if (o.Wall != wall || o.Kind == EdgeType.Illusion) continue; // an illusion looks like a wall: nothing is seen through it
+                var o = Openings[own[i]];
+                if (o.Kind == EdgeType.Illusion) continue; // an illusion looks like a wall: nothing is seen through it
                 if (o.Kind == EdgeType.Open) return true;
                 if (Mathf.Abs(t - o.At) <= ClearWidth(o.Width) / 2f) return true;
             }

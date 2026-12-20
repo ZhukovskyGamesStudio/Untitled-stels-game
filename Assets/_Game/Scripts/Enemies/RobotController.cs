@@ -51,6 +51,13 @@ namespace Stealth.Enemies
 
         static readonly List<RobotController> s_Robots = new();
         public static readonly Registry<RobotController> Robots = new(s_Robots);
+        static readonly List<RobotController> s_Workers = new(), s_Mufflers = new(), s_Feuding = new();
+        /// <summary>Those that carry loot about (<see cref="RobotTraits.MovesLoot"/>).</summary>
+        internal static readonly Registry<RobotController> Workers = new(s_Workers);
+        /// <summary>Those that smother the sound round them (<see cref="SoundMufflers"/>).</summary>
+        internal static readonly Registry<RobotController> Mufflers = new(s_Mufflers);
+        /// <summary>The renegades at odds with the servants (<see cref="RobotFeud"/>).</summary>
+        internal static readonly Registry<RobotController> Feuding = new(s_Feuding);
 
         [Tooltip("How this kind senses, moves and is animated (Robot<Kind>Config next to the prefab).")]
         [SerializeField] internal RobotProfile Profile;
@@ -123,6 +130,9 @@ namespace Stealth.Enemies
         protected override void OnSpawned()
         {
             s_Robots.Add(this);
+            if (Traits.MovesLoot) s_Workers.Add(this);
+            if (Senses.MuffleRadius > 0f) s_Mufflers.Add(this);
+            if (Traits.FightsServants) s_Feuding.Add(this);
             Agent = GetComponent<NavMeshAgent>();
             if (!IsServer) return;
 
@@ -162,6 +172,9 @@ namespace Stealth.Enemies
         protected override void OnDespawned()
         {
             s_Robots.Remove(this);
+            s_Workers.Remove(this);
+            s_Mufflers.Remove(this);
+            s_Feuding.Remove(this);
             if (IsServer) { NoiseSystem.OnNoise.Unlisten(OnNoise); NoiseSystem.OnSiren.Unlisten(OnSiren); }
         }
 
@@ -367,7 +380,7 @@ namespace Stealth.Enemies
         {
             if (now < m_NextRateLook || !m_Brain.Docked) return;
             m_NextRateLook = now + 0.5f;
-            m_Brain.SetChargeRate(ChargePower.RateAt(ActiveLevel.Layout, m_Brain.DockSpot, World.IsOpened), now);
+            m_Brain.SetChargeRate(ChargePower.RateAt(ActiveLevel.Layout, m_Brain.DockSpot, World.State.Opened), now);
         }
 
         void Update()
@@ -939,6 +952,9 @@ namespace Stealth.Enemies
         static void ResetStatics()
         {
             s_Robots.Clear();
+            s_Workers.Clear();
+            s_Mufflers.Clear();
+            s_Feuding.Clear();
         }
     }
 }

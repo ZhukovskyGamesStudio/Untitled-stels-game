@@ -86,7 +86,7 @@ namespace Stealth.UI
             bool sees = me.Camera != null && !me.Downed;
             var cam = sees ? me.Camera.transform : null;
             var at = me.transform.position;
-            foreach (var d in Detector.All)
+            foreach (var d in Detector.Stirred)
             {
                 if (!sees) break;
                 float a = UiMath.ArcAwareness(d.AwarenessOf(me.ClientId), d.IsScanning);
@@ -106,7 +106,7 @@ namespace Stealth.UI
             foreach (var pair in m_Shown)
             {
                 var s = pair.Value;
-                bool live = sees && pair.Key != null && Detector.All.Contains(pair.Key)
+                bool live = sees && pair.Key != null && pair.Key.IsSpawned
                     && UiMath.ArcAwareness(pair.Key.AwarenessOf(me.ClientId), pair.Key.IsScanning) >= DetectionArcMin;
                 if (!live) s.Alpha = Mathf.MoveTowards(s.Alpha, 0f, ArcFade * dt);
                 if (s.Alpha <= 0f) { m_Gone.Add(pair.Key); continue; }
@@ -135,7 +135,7 @@ namespace Stealth.UI
                 var camPos = cam.transform.position;
                 var size = m_Hud.Size;
                 float now = Time.time;
-                foreach (var d in Detector.All)
+                foreach (var d in Detector.Stirred)
                 {
                     float mine = d.IsHacked ? 0f : d.AwarenessOf(me.ClientId);
                     bool bar = UiMath.ShowSuspicionBar(mine, d.IsChasing, d.IsScanning);

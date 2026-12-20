@@ -23,13 +23,9 @@ namespace Stealth.Items
         public static readonly Registry<Storage> All = new(s_All);
 
         /// <summary>The storage furniture with this index in the house, or null (none, or a negative index).</summary>
-        public static Storage ByIndex(int index)
-        {
-            if (index < 0) return null;
-            foreach (var x in s_All)
-                if (x != null && x.Index == index) return x;
-            return null;
-        }
+        public static Storage ByIndex(int index) => s_ByIndex.Of(index);
+
+        static readonly Numbered<Storage> s_ByIndex = new();
 
         [Tooltip("Every door is a compartment of its own (staff lockers): all hinged on the right, handle on the left, no pairs opening from the middle — but a bank of just two opens from the middle like a cupboard (each door stands at its own outer side, neither before the other's compartment)")]
         [SerializeField] internal bool Individual;
@@ -97,12 +93,14 @@ namespace Stealth.Items
         void OnEnable()
         {
             s_All.Add(this);
+            s_ByIndex.Put(Index, this);
             Look();
         }
 
         void OnDisable()
         {
             s_All.Remove(this);
+            s_ByIndex.Drop(Index, this);
             m_Watch?.Stop();
             m_Moving?.Stop();
         }
@@ -129,7 +127,9 @@ namespace Stealth.Items
         /// <summary>Placed in a house: remembers where its parts sit closed (furniture never moves afterwards).</summary>
         public void Configure(int index)
         {
+            s_ByIndex.Drop(Index, this);
             Index = index;
+            if (isActiveAndEnabled) s_ByIndex.Put(Index, this);
             BindParts();
             var body = WorldBounds(transform);
             var fwd = transform.forward;
@@ -354,6 +354,7 @@ namespace Stealth.Items
         static void ResetStatics()
         {
             s_All.Clear();
+            s_ByIndex.Clear();
         }
     }
 }

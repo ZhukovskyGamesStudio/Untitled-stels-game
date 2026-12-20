@@ -84,7 +84,7 @@ namespace Stealth.Player
         {
             if (!m_Player.Espresso || m_Player.Downed || m_Player.SeatIndex >= 0 || !m_Player.IsSprinting || Time.time < m_RamSentAt + 0.3f) return;
             var me = m_Player.transform.position;
-            foreach (var d in Detector.All)
+            foreach (var d in Detector.Around(me + Vector3.up, Crafted.RamReach + 1f))
             {
                 if (d is not RobotController || d.IsHacked) continue;
                 var v = d.transform.position - me;

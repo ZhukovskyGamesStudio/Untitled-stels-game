@@ -177,11 +177,9 @@ namespace Stealth.Level
                 // one, the vault's bolts drawn at the door
                 var bank = Audio.Sfx.Bank;
                 Audio.Sfx.At(bank == null ? null : bank.ConsoleSolved, Point, 1f, Audio.Sfx.Group.Items);
-                bool all = true;
-                foreach (var other in All) if (other is VaultConsole console && !console.Solved) all = false;
-                if (all)
-                    foreach (var door in AutoDoor.All)
-                        if (door.Vault) Audio.Sfx.At(bank == null ? null : bank.VaultUnlocked, door.transform.position + Vector3.up * 1.2f, 1f, Audio.Sfx.Group.Items);
+                var door = AutoDoor.VaultDoor;
+                if (door != null && ActiveLevel.Layout != null && World.State.VaultSolved >= ActiveLevel.Layout.VaultConsoles.Count)
+                    Audio.Sfx.At(bank == null ? null : bank.VaultUnlocked, door.transform.position + Vector3.up * 1.2f, 1f, Audio.Sfx.Group.Items);
             }
             m_Shown = state;
             m_Block ??= new MaterialPropertyBlock();

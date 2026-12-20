@@ -17,10 +17,10 @@ namespace Stealth.Level
     public class LiveMirror : MonoBehaviour
     {
         /// <summary>
-        /// The mirrors of the house (the parts dressed with a mirror's picture, <see cref="LevelBuilder"/>): the glass, a
-        /// point on its room's side (its room's middle: which side is the glass) and its room (−1: none).
+        /// The mirrors of each room of the house (the parts dressed with a mirror's picture, <see cref="LevelBuilder"/>): the
+        /// glass and a point on its room's side (its room's middle: which side is the glass). A mirror of no room is never live.
         /// </summary>
-        static readonly List<(Renderer glass, Vector3 front, int room)> s_Mirrors = new();
+        static readonly Dictionary<int, List<(Renderer glass, Vector3 front)>> s_InRoom = new();
         static readonly List<Renderer> s_Glass = new();
 
         /// <summary>
@@ -59,7 +59,7 @@ namespace Stealth.Level
         /// <summary>Forgets the last house's mirrors (a new house is built).</summary>
         public static void Clear()
         {
-            s_Mirrors.Clear();
+            s_InRoom.Clear();
             s_Glass.Clear();
         }
 
@@ -70,8 +70,10 @@ namespace Stealth.Level
         public static void Add(Renderer glass, Vector3 front, int room)
         {
             if (glass == null) return;
-            s_Mirrors.Add((glass, front, room));
             s_Glass.Add(glass);
+            if (room < 0) return;
+            if (!s_InRoom.TryGetValue(room, out var there)) s_InRoom[room] = there = new List<(Renderer, Vector3)>();
+            there.Add((glass, front));
         }
 
         void Awake()
@@ -107,13 +109,14 @@ namespace Stealth.Level
             var eye = SceneQuery.ViewCamera();
             if (eye == null || Mirror == null || View == null || Target == null || m_ViewRenderer == null) { Show(null, default, null); return; }
             var at = eye.transform.position;
+            // (only its own room's: another's is behind a wall)
+            if (s_InRoom.Count == 0 || !s_InRoom.TryGetValue(ActiveLevel.Layout?.RoomAt(at)?.Id ?? -1, out var here)) { Show(null, default, null); return; }
             m_Faces.Clear();
             m_Live.Clear();
-            int room = s_Mirrors.Count > 0 ? ActiveLevel.Layout?.RoomAt(at)?.Id ?? -1 : -1;
-            foreach (var (r, front, its) in s_Mirrors)
+            foreach (var (r, front) in here)
             {
-                // (another room's: behind a wall; hidden: a scan stands in for the piece, or the piece is gone)
-                if (its < 0 || its != room || r == null || !r.enabled || !r.gameObject.activeInHierarchy || !r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
+                // (hidden: a scan stands in for the piece, or the piece is gone)
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || !r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
                 // (the glass side is the room's: from the eye, an eye behind the mirror would turn it round)
                 m_Faces.Add(MirrorMath.FaceOf(mf.sharedMesh.bounds, r.transform.localToWorldMatrix, front));
                 m_Live.Add(r);

@@ -71,6 +71,7 @@ namespace Stealth
         public static int CageOpen(int prop) => Of(OpenKind.Cage, prop);
         /// <summary>One of the team's hack slots taken (oldest first), by a robot / device of this kind (<see cref="Stealth.Level.RobotKind"/>).</summary>
         public static int HackSlot(int slot, int kind = 0) => Of(OpenKind.HackSlot, slot * HackKinds + kind);
+        public static (int slot, int kind) HackSlotOf(int key) => (IndexOf(key) / HackKinds, IndexOf(key) % HackKinds);
         /// <summary>Kinds a hack slot's key can tell apart.</summary>
         public const int HackKinds = 64;
         /// <summary>The lid over the shaft to the basement is open.</summary>

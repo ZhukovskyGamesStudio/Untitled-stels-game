@@ -127,6 +127,17 @@ namespace Stealth.UI
         public WorldItem Hover => m_Hover;
 
         internal static PlayerController Me => LocalPlayer;
+        /// <summary>The things' pictures are at hand (they come with a game).</summary>
+        internal static bool HasIcons
+        {
+            get
+            {
+                if (s_Visuals == null && InRun && Items.ItemPrefab != null)
+                    s_Visuals = Items.ItemPrefab.GetComponent<WorldItem>().Visuals;
+                return s_Visuals != null;
+            }
+        }
+
         internal static StashBoard Board => TheStashBoard;
         /// <summary>The stash of the hatch the local player is at (the entry's or the exit's), null elsewhere.</summary>
         internal static TeamStash Stash => InRun && LocalPlayer != null
@@ -447,8 +458,10 @@ namespace Stealth.UI
             const float aim = 0.22f;
             Enemies.RobotController best = null;
             float bestMiss = float.MaxValue;
-            foreach (var robot in Enemies.RobotController.Robots)
+            int n = Physics.SphereCastNonAlloc(ray, aim, s_Met, PlayerInventory.ReachDistance + 0.5f, LevelMetrics.RobotsMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
             {
+                var robot = s_Met[i].collider.GetComponentInParent<Enemies.RobotController>();
                 if (robot == null || !robot.GivesCargo) continue;
                 var v = robot.CargoPoint - ray.origin;
                 float along = Vector3.Dot(v, ray.direction);
@@ -473,14 +486,12 @@ namespace Stealth.UI
             if (car == null || (car.transform.position - me.transform.position).magnitude > InventoryCarBed.CarReach) return null;
             Vehicles.CargoPiece best = null;
             float bestMiss = float.MaxValue;
-            foreach (var piece in car.Pieces)
+            var look = new Aim(ray.origin, ray.direction);
+            foreach (var zone in ReachSearch.Under(look))
             {
-                if (piece == null || !piece.gameObject.activeInHierarchy) continue;
-                var v = piece.Point - ray.origin;
-                float along = Vector3.Dot(v, ray.direction);
-                if (along <= 0f || along > piece.Reach + 0.8f) continue;
-                float miss = (v - ray.direction * along).magnitude;
-                if (miss < piece.AimRadius && miss < bestMiss) { best = piece; bestMiss = miss; }
+                if (zone.Of is not Vehicles.CargoPiece piece || (piece.Point - ray.origin).sqrMagnitude > Mathf.Pow(piece.Reach + 0.8f, 2f)) continue;
+                float miss = look.Miss(piece.Point, piece.Point);
+                if (miss < bestMiss) { best = piece; bestMiss = miss; }
             }
             return best;
         }
@@ -494,13 +505,16 @@ namespace Stealth.UI
             PlayerController.HoldCursor = false;
         }
 
+        static readonly RaycastHit[] s_Met = new RaycastHit[64];
+
         static WorldItem RaycastWorldItem(PlayerController me, Ray ray)
         {
-            var hits = Physics.RaycastAll(ray, PlayerInventory.ReachDistance, LevelMetrics.SightMask, QueryTriggerInteraction.Collide);
             WorldItem best = null;
             float bestDist = float.MaxValue, wallDist = float.MaxValue;
-            foreach (var h in hits)
+            int n = Physics.RaycastNonAlloc(ray, s_Met, PlayerInventory.ReachDistance, LevelMetrics.SightMask & ~LevelMetrics.AimMask, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < n; i++)
             {
+                var h = s_Met[i];
                 var item = h.collider.GetComponentInParent<WorldItem>();
                 if (item != null)
                 {
@@ -513,12 +527,14 @@ namespace Stealth.UI
             }
             if (best != null && bestDist <= wallDist + 0.05f) return best;
 
-            // A near miss: the item closest to the ray within a few centimetres (small things among the clutter on desks).
+            // A near miss: the item closest to the ray within a few centimetres (small things among the clutter on desks) — the same look, thicker.
             WorldItem near = null;
-            float nearMiss = AimAssist;
-            foreach (var item in WorldItem.All)
+            float nearMiss = float.MaxValue;
+            n = Physics.SphereCastNonAlloc(ray, AimAssist, s_Met, PlayerInventory.ReachDistance, LevelMetrics.LooseMask, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < n; i++)
             {
-                if (item.Taking || item.Collider == null) continue;
+                var item = s_Met[i].collider.GetComponentInParent<WorldItem>();
+                if (item == null || item.Taking || item.Collider == null) continue;
                 var bounds = item.Collider.bounds;
                 var v = bounds.center - ray.origin;
                 float along = Vector3.Dot(v, ray.direction);
@@ -550,9 +566,7 @@ namespace Stealth.UI
         /// <summary>The backpack picture of a shape (the item prefab's visuals), null if it has none.</summary>
         internal static Sprite IconOf(int shape)
         {
-            if (s_Visuals == null && InRun && Items.ItemPrefab != null)
-                s_Visuals = Items.ItemPrefab.GetComponent<WorldItem>().Visuals;
-            var icons = s_Visuals != null ? s_Visuals.Icons : null;
+            var icons = HasIcons ? s_Visuals.Icons : null;
             return icons != null && shape < icons.Length ? icons[shape] : null;
         }
 

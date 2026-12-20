@@ -174,11 +174,13 @@ namespace Stealth.Level
                 if (Exit) HingeAgainstWall();
                 StopAtWalls();
             }
+            float was = m_Open.Value;
             var move = m_Open.Step(open, Time.deltaTime, SwingTime);
             if (move == OpenMove.StartedOpening) Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.HatchOpen : null, transform.position, 0.8f, Audio.Sfx.Group.Items);
             else if (move == OpenMove.StartedShutting) DoorSounds.Play(DoorSound.Heavy, transform.position, false);
             Lid.localRotation = m_LidBase * Quaternion.Euler(m_Open.Smooth * m_OpenAngle, 0f, 0f);
             if (LidCollider != null) LidCollider.enabled = m_Open.Value < 0.1f;
+            if (m_Open.Value != was) FitAim();
             if (Link != null && Link.activated != open) Link.activated = open;
         }
     }

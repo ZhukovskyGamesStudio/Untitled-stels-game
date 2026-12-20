@@ -45,7 +45,8 @@ namespace Stealth.Tests
             Assert.IsEmpty(wrong, "a player's, a robot's, a device's and a lying thing's colliders are on their own layers, nothing else is");
 
             static int LayerOf(Collider c) =>
-                c.GetComponentInParent<PlayerController>(true) != null ? LevelMetrics.PlayerLayer
+                c.GetComponent<AimShape>() != null ? LevelMetrics.AimLayer
+                : c.GetComponentInParent<PlayerController>(true) != null ? LevelMetrics.PlayerLayer
                 : c.GetComponentInParent<Detector>(true) != null ? LevelMetrics.RobotLayer
                 : c.GetComponentInParent<WorldItem>(true) != null ? LevelMetrics.LooseLayer
                 : (1 << c.gameObject.layer & LevelMetrics.MovingMask) != 0 ? 0 : c.gameObject.layer;

@@ -137,7 +137,7 @@ namespace Stealth.Player
         }
 
         readonly HoldProgress<Interactable> m_UseHeld = new();
-        HandsReach m_Reach;
+        System.Func<Interactable, bool> m_Takes;
 
         internal bool UseWaitRelease;
 
@@ -146,7 +146,8 @@ namespace Stealth.Player
         {
             bool busy = m_Player.ReviveTarget != null || m_Player.HackTarget != null || m_Player.DoorTarget != null || m_Player.SafeTarget != null || m_Player.TerminalTarget != null || m_Player.StorageTarget != null
                         || m_Player.Cracking != null || m_Player.AtConsole != null || m_Player.CursorMode || m_Player.SeatIndex >= 2 || m_Player.AtUpgrades || m_Player.AtCamp != null; // (seats 0–1: their door, the button; the rest get out with E anywhere)
-            m_Player.UseTarget = busy ? null : (m_Reach ??= new HandsReach(m_Player)).Nearest(m_Player.Hands, m_Player.View);
+            m_Player.UseTarget = busy ? null : ReachSearch.Nearest(m_Player.transform.position, m_Player.Hands, float.PositiveInfinity, m_Player.View,
+                m_Takes ??= i => i.FromSeat == (m_Player.SeatIndex >= 0) && i.Usable(m_Player));
             bool available = false;
             m_Player.UsePrompt = m_Player.UseTarget != null ? m_Player.UseTarget.Prompt(m_Player, out available) : null;
             m_Player.UseAvailable = m_Player.UseTarget != null && available;

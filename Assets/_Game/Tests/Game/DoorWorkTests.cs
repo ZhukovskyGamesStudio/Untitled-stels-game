@@ -213,7 +213,7 @@ namespace Stealth.Tests
             var drone = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Robots/RobotDrone.prefab").GetComponent<RobotController>();
             Assert.Greater(drone.Traits.HoverHeight, 1.6f, "what made doors miss it");
             var go = Object.Instantiate(drone.gameObject, new Vector3(5f, drone.Traits.HoverHeight, 5f), Quaternion.identity);
-            try { Assert.IsTrue(AutoDoor.ShouldOpen(new Vector3(5.5f, 0f, 5f), new[] { go.GetComponent<RobotController>().Feet })); }
+            try { Assert.IsTrue(AutoDoor.Near(new Vector3(5.5f, 0f, 5f), go.GetComponent<RobotController>().Feet)); }
             finally { Object.DestroyImmediate(go); }
         }
     }

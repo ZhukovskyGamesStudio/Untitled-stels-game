@@ -161,9 +161,16 @@ Never a mask of your own (`~0`, `~(1 << 2)`, `Physics.DefaultRaycastLayers`): sa
   are `KeySignal`s: a room's switch is heard by that room's lamps, a drawer by its cupboard, by nobody else — no «something changed, all look»); a part of a
   door derives from `DoorPart` (told by its door). What then moves for a while does it with `WhileMoving` (`Wake()`; its step runs a frame at a
   time until it returns false; `Stop()` in OnDisable). An `Update` is for what really changes every frame — hundreds of doors,
-  drawers and items asking «did anything happen?» are the frame's scripts. `ToldNotAskedTests`. What must look every frame (what is
-  under the crosshair, which doorway a robot nears) looks only at what stands about it, gathered anew after a step (`HandsReach`, `RobotDoorways`), never at
-  the whole house.
+  drawers and items asking «did anything happen?» are the frame's scripts. `ToldNotAskedTests`.
+- **A list is walked only when every one in it is needed** (2026-12-20, the user: «why go through all the house's things, if a raycast will do?»). Before a loop over a registry, take the direct way:
+  - *what is under the crosshair* — one cast against the aim zones (`AimShape`, layer `AimLayer`; `ReachSearch.Nearest<T>`). A thing worked at by hand is an `IReachTarget`; the asset builder
+    (`AimZonesBuilder`) puts a zone over its `AimSpan` into the prefab, one whose span changes calls `FitAim` (`AimZoneTests`);
+  - *what is near a point* — the physics: `Detector.Around`, `WorldItem.Around`, `ReachSearch.Near<T>` (doors, grates: whatever has a zone), then measure by the transform;
+  - *which one has this number* — `Numbered<T>` behind the keeper's named lookup (`AutoDoor.ByIndex`, `Interactable.Find(kind, index)`, `Detector.Find(netId)`);
+  - *what the players opened* — the keys of that kind, `World.State.Opened.Of(OpenKind.Vent)`;
+  - *what changed* — the one who changed says so (`Detector.Stirred`/`Marked`, `KeySet.Changed`, a view's `DrawnFrom`), and a replicated list hands on the changed entry, not itself whole;
+  - *a wall's openings* — `HousePlan.Openings.In(wall)`.
+  A walk is right where all are the answer: a sum over the house, the nearest of all, what is drawn now, 1–4 players. Reset a shared result buffer in `ResetStatics`; read it at once. `WholeListWalkTests` keeps the list of such places.
 - **The scene is searched only by `SceneQuery`** (`Level/SceneQuery.cs`: every renderer, the global volume, the view
   camera). Everyone else holds references (fields, registries, `ActiveLevel`). `FindObjectsByType`, `GameObject.Find`, `Camera.main`
   elsewhere fail `SceneIsSearchedOnlyBySceneQuery` (the autopilot aside).

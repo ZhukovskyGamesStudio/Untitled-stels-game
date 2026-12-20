@@ -651,9 +651,14 @@ namespace Stealth.Items
 
         /// <summary>
         /// Cells of a shape — mirrored if <see cref="MirrorBit"/> is set, then rotated clockwise (<paramref name="rot"/> &amp; 3)
-        /// times — normalized to start at (0,0).
+        /// times — normalized to start at (0,0). Laid out once for each way a shape lies: read it, never change it.
         /// </summary>
-        public static Vector2Int[] RotatedCells(int shape, int rot)
+        public static Vector2Int[] RotatedCells(int shape, int rot) =>
+            (s_Cells[shape] ??= new Vector2Int[2 * MirrorBit][])[rot & (2 * MirrorBit - 1)] ??= CellsOf(shape, rot);
+
+        static readonly Vector2Int[][][] s_Cells = new Vector2Int[Shapes.Length][][];
+
+        static Vector2Int[] CellsOf(int shape, int rot)
         {
             var src = Shapes[shape].Cells;
             var cells = new Vector2Int[src.Length];

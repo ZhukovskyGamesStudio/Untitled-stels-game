@@ -29,6 +29,7 @@ namespace Stealth.UI
 
         UiPool<InventoryBlockView>[] m_Items;
         UiPool<Image>[] m_Icons, m_Highlights;
+        DrawnFrom<(TeamStash of, int version, int dragged, int recipes, int language)>[] m_Things;
 
         /// <summary>The thing dragged out of a crate, and its crate.</summary>
         internal InventoryEntry DragCrated;
@@ -48,6 +49,7 @@ namespace Stealth.UI
             if (items == null || items.Length == 0) return;
             int n = items.Length;
             m_Items = new UiPool<InventoryBlockView>[n];
+            m_Things = new DrawnFrom<(TeamStash of, int version, int dragged, int recipes, int language)>[n];
             m_Icons = new UiPool<Image>[n];
             m_Highlights = new UiPool<Image>[n];
             for (int i = 0; i < n; i++)
@@ -181,25 +183,29 @@ namespace Stealth.UI
                 y = bench.anchoredPosition.y + bench.rect.height + OverBench;
             }
             if (!Mathf.Approximately(panel.anchoredPosition.y, y)) panel.anchoredPosition = new Vector2(panel.anchoredPosition.x, y);
-            bool dragging = m_Ui.Source != InventoryUI.DragSource.None;
             for (int n = 0; n < Shown; n++)
             {
                 var crate = CrateOf(n);
                 var box = m_Ui.CrateBoxes != null && n < m_Ui.CrateBoxes.Length ? m_Ui.CrateBoxes[n] : null;
                 if (box != null && box.activeSelf != (crate != null)) box.SetActive(crate != null);
-                m_Items[n].Begin();
-                m_Icons[n].Begin();
-                if (crate != null)
-                    for (int i = 0; i < crate.Items.Count; i++)
-                    {
-                        var e = crate.Items[i];
-                        if (m_Ui.Source == InventoryUI.DragSource.Crate && DragCrate == n && e.Equals(DragCrated)) continue;
-                        InventoryGridView.AddShape(m_Items[n], m_Icons[n], new Vector2Int(e.X, e.Y), e.Shape, e.Color, e.Rot, 1f);
-                    }
-                m_Items[n].End();
-                m_Icons[n].EndOnTop();
+                int dragged = crate != null && m_Ui.Source == InventoryUI.DragSource.Crate && DragCrate == n ? crate.IndexOf(DragCrated) : -1;
+                if (m_Things[n].Renew((crate, crate != null ? crate.Version : -1, dragged, InventoryGridView.Recipes, Loc.Version))) DrawThings(n, crate, dragged);
             }
-            if (m_Ui.CrateCells != null) foreach (var c in m_Ui.CrateCells) Ui.Alpha(c, dragging ? 0.16f : 0f); // (the pockets under them show the grid)
+        }
+
+        void DrawThings(int n, TeamStash crate, int dragged)
+        {
+            m_Items[n].Begin();
+            m_Icons[n].Begin();
+            if (crate != null)
+                for (int i = 0; i < crate.Items.Count; i++)
+                {
+                    if (i == dragged) continue;
+                    var e = crate.Items[i];
+                    InventoryGridView.AddShape(m_Items[n], m_Icons[n], new Vector2Int(e.X, e.Y), e.Shape, e.Color, e.Rot, 1f);
+                }
+            m_Items[n].End();
+            m_Icons[n].EndOnTop();
         }
 
         internal void HideCrates()

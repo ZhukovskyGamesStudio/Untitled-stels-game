@@ -18,13 +18,9 @@ namespace Stealth.Items
         public static readonly Registry<SafeBox> All = new(s_All);
 
         /// <summary>The safe with this index in the house, or null (none, or a negative index).</summary>
-        public static SafeBox ByIndex(int index)
-        {
-            if (index < 0) return null;
-            foreach (var x in s_All)
-                if (x != null && x.Index == index) return x;
-            return null;
-        }
+        public static SafeBox ByIndex(int index) => s_ByIndex.Of(index);
+
+        static readonly Numbered<SafeBox> s_ByIndex = new();
 
         /// <summary>Stand this close to start cracking.</summary>
         public const float Reach = 1.8f;
@@ -62,12 +58,14 @@ namespace Stealth.Items
         void OnEnable()
         {
             s_All.Add(this);
+            s_ByIndex.Put(Index, this);
             Look(); // (switched on again: whatever changed meanwhile)
         }
 
         void OnDisable()
         {
             s_All.Remove(this);
+            s_ByIndex.Drop(Index, this);
             m_Watch?.Stop();
             m_Moving?.Stop();
         }
@@ -88,7 +86,9 @@ namespace Stealth.Items
 
         public void Configure(int index, int houseSeed)
         {
+            s_ByIndex.Drop(Index, this);
             Index = index;
+            if (isActiveAndEnabled) s_ByIndex.Put(Index, this);
             Seed = LevelRandom.Mix(houseSeed, Salt.SafeCode, index);
             Look(); // (a property block now also keeps the keypad out of the merged furniture: it changes colour)
             BindDial();
@@ -232,14 +232,6 @@ namespace Stealth.Items
             return true;
         }
 
-        /// <summary>The safe with this index in the house's props, or null.</summary>
-        public static SafeBox Find(int index)
-        {
-            if (index < 0) return null;
-            foreach (var s in All) if (s.Index == index) return s;
-            return null;
-        }
-
         void Show(bool open)
         {
             int state = open ? 1 : 0;
@@ -255,7 +247,7 @@ namespace Stealth.Items
 
         /// <summary>The closed safe a player can crack from here (same floor), or null.</summary>
         public static SafeBox ClosedNear(Vector3 player, Vector3 hands, float reach = Reach, Player.Aim? aim = null)
-            => ReachSearch.Nearest(All, player, hands, reach, aim);
+            => ReachSearch.Nearest<SafeBox>(player, hands, reach, aim);
 
         bool IReachTarget.CanReach(Vector3 player) => Index >= 0 && !Opened && !HasCode; // (a code safe: its keys are pressed, SafeKey)
         (Vector3, Vector3, float) IReachTarget.AimSpan => (transform.position + Vector3.up * 0.15f, transform.position + Vector3.up * 0.9f, 0.45f);
@@ -283,6 +275,7 @@ namespace Stealth.Items
         static void ResetStatics()
         {
             s_All.Clear();
+            s_ByIndex.Clear();
         }
     }
 }

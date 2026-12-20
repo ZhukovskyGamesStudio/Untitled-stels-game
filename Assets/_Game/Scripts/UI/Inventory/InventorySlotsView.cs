@@ -14,6 +14,7 @@ namespace Stealth.UI
     public sealed class InventorySlotsView
     {
         readonly InventoryUI m_Ui;
+        DrawnFrom<(int keys, int language)> m_Keys;
 
         internal InventorySlotsView(InventoryUI owner)
         {
@@ -50,32 +51,38 @@ namespace Stealth.UI
         /// <summary>Whether a thing is drawn in a slot rather than on a grid.</summary>
         internal static bool InSlot(InventoryEntry e) => Backpack.InHand(e) || Backpack.InQuick(e) || Backpack.WornIn(e) != WearSlot.None;
 
-        internal void Draw(PlayerController me, PlayerInventory inv)
+        /// <summary>The slots' things, when they are to be drawn anew (<paramref name="renew"/>), and the tint of the slot something is dragged over.</summary>
+        internal void Draw(PlayerController me, PlayerInventory inv, bool renew)
         {
             bool dragging = m_Ui.Source != InventoryUI.DragSource.None;
             bool over = dragging && m_Ui.MouseTarget(me, out _) == InventoryUI.Target.Slot;
             foreach (var s in m_Ui.Slots)
             {
                 if (s?.Blocks == null) continue;
-                s.Blocks.Begin();
-                s.Icons.Begin();
-                int idx = inv.Backpack.IndexIn(s.X);
-                if (idx >= 0 && !(m_Ui.Source == InventoryUI.DragSource.Inventory && idx == m_Ui.DragIndex))
-                {
-                    // the thing upright in the slot, centred, scaled down to fit
-                    var e = inv.Items[idx];
-                    var size = ItemCatalog.Size(ItemCatalog.Shapes[e.Shape].Cells);
-                    float k = Mathf.Min(1f, s.Fit / (Mathf.Max(size.x, size.y) * InventoryUI.Cell));
-                    s.Items.localScale = Vector3.one * k;
-                    s.Items.anchoredPosition = new Vector2(-size.x * InventoryUI.Cell * k / 2f, size.y * InventoryUI.Cell * k / 2f);
-                    InventoryGridView.AddShape(s.Blocks, s.Icons, Vector2Int.zero, e.Shape, e.Color, 0, 1f);
-                }
-                s.Blocks.End();
-                s.Icons.EndOnTop();
+                if (renew) DrawThing(s, inv);
                 if (s.Background == null) continue;
                 var tint = over && m_Ui.OverSlot == s.X ? (m_Ui.Drops.SlotTakes(inv, s.X) ? UiPalette.Ready : UiPalette.Alert) : s.Own;
                 s.Background.color = tint;
             }
+        }
+
+        void DrawThing(ItemSlot s, PlayerInventory inv)
+        {
+            s.Blocks.Begin();
+            s.Icons.Begin();
+            int idx = inv.Backpack.IndexIn(s.X);
+            if (idx >= 0 && !(m_Ui.Source == InventoryUI.DragSource.Inventory && idx == m_Ui.DragIndex))
+            {
+                // the thing upright in the slot, centred, scaled down to fit
+                var e = inv.Items[idx];
+                var size = ItemCatalog.Size(ItemCatalog.Shapes[e.Shape].Cells);
+                float k = Mathf.Min(1f, s.Fit / (Mathf.Max(size.x, size.y) * InventoryUI.Cell));
+                s.Items.localScale = Vector3.one * k;
+                s.Items.anchoredPosition = new Vector2(-size.x * InventoryUI.Cell * k / 2f, size.y * InventoryUI.Cell * k / 2f);
+                InventoryGridView.AddShape(s.Blocks, s.Icons, Vector2Int.zero, e.Shape, e.Color, 0, 1f);
+            }
+            s.Blocks.End();
+            s.Icons.EndOnTop();
         }
 
         internal void Hide()
@@ -91,6 +98,7 @@ namespace Stealth.UI
         /// <summary>The quick slots' captions: the keys bound to them now (rebindable in the Controls tab).</summary>
         internal void UpdateKeys()
         {
+            if (!m_Keys.Renew((Controls.Version, Loc.Version))) return;
             foreach (var s in m_Ui.Slots)
             {
                 if (s?.Label == null) continue;

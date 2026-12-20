@@ -38,6 +38,8 @@ namespace Stealth.Vehicles
 
         void Awake() => Index = Seat;
 
+        void Start() => FitAim(); // (the car has taken its side by now: the handle is beside the seat where it is)
+
         public override bool Usable(PlayerController player) => Car != null && player != null && Car.SeatOf(player.ClientId) == Seat;
 
         public override string Prompt(PlayerController player, out bool available)

@@ -17,6 +17,38 @@ namespace Stealth.Items
         /// <summary>Server: the lure speakers switched on (their music may not have begun yet).</summary>
         public static readonly Registry<WorldItem> Speaking = new(s_Speaking);
 
+        static readonly List<WorldItem> s_Sensors = new();
+        /// <summary>The robot sensors lying about (<see cref="Game.GameCrafting.UpdateRoboSensorsServer"/>).</summary>
+        internal static readonly Registry<WorldItem> Sensors = new(s_Sensors);
+
+        /// <summary>It is another thing now, or back in the world: among the sensors if it is one.</summary>
+        void Enrol()
+        {
+            s_Sensors.Remove(this);
+            if (Shape == ItemCatalog.RoboSensor && isActiveAndEnabled) s_Sensors.Add(this);
+        }
+
+        static readonly List<WorldItem> s_About = new();
+        static Collider[] s_Met = new Collider[64];
+
+        /// <summary>
+        /// The things lying within <paramref name="radius"/> of a point, in no order: asked of the physics, not of every
+        /// thing in the house (one being taken is not met). Shared: read it at once; measure by the transform.
+        /// </summary>
+        internal static List<WorldItem> Around(Vector3 at, float radius)
+        {
+            s_About.Clear();
+            int n;
+            while ((n = Physics.OverlapSphereNonAlloc(at, radius, s_Met, Level.LevelMetrics.LooseMask, QueryTriggerInteraction.Collide)) == s_Met.Length)
+                s_Met = new Collider[n * 2]; // (as many as it holds: some may be missing)
+            for (int i = 0; i < n; i++)
+            {
+                var item = s_Met[i].GetComponentInParent<WorldItem>();
+                if (item != null && !s_About.Contains(item)) s_About.Add(item);
+            }
+            return s_About;
+        }
+
         /// <summary>A thing of this shape lying in the world (the first found), or null.</summary>
         public static WorldItem FirstOf(byte shape)
         {
@@ -89,6 +121,7 @@ namespace Stealth.Items
         void OnEnable()
         {
             s_All.Add(this);
+            Enrol();
             Wake();
         }
 
@@ -96,6 +129,7 @@ namespace Stealth.Items
         {
             s_All.Remove(this);
             s_Speaking.Remove(this);
+            s_Sensors.Remove(this);
             m_Busy?.Stop();
         }
 
@@ -107,6 +141,7 @@ namespace Stealth.Items
         {
             Shape = shape;
             Color = color;
+            Enrol();
             Apply();
         }
 
@@ -283,6 +318,9 @@ namespace Stealth.Items
         {
             s_All.Clear();
             s_Speaking.Clear();
+            s_Sensors.Clear();
+            s_About.Clear();
+            s_Met = new Collider[64];
             s_Parts.Clear();
         }
     }

@@ -81,6 +81,12 @@ namespace Stealth.Level
         /// collider's own object, never a renderer's.
         /// </summary>
         public const int PlayersPassLayer = 15;
+        /// <summary>
+        /// The zones the crosshair is looked for in (<c>AimShape</c>, triggers): nothing collides with them, and only the look
+        /// for what the hands are at asks for them.
+        /// </summary>
+        public const int AimLayer = 16;
+        public const int AimMask = 1 << AimLayer;
         /// <summary>The players' bodies.</summary>
         public const int PlayersMask = 1 << PlayerLayer;
         /// <summary>The robots' and devices' bodies (a hacked one's is a trigger).</summary>

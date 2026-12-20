@@ -48,6 +48,7 @@ namespace Stealth.Player
         }
 
         internal readonly List<Detector> TerminalList = new();
+        int m_ListedAt = -1;
 
         internal int TerminalAt;
 
@@ -146,7 +147,11 @@ namespace Stealth.Player
                 TerminalList.Clear();
                 return;
             }
-            SecurityTerminal.Targets(t.Kind, t.transform.position, TerminalList);
+            if (TerminalList.Count == 0 || m_ListedAt != Detector.Comings) // (the same robots and devices: the same list)
+            {
+                m_ListedAt = Detector.Comings;
+                SecurityTerminal.Targets(t.Kind, t.transform.position, TerminalList);
+            }
             if (TerminalList.Count == 0) { m_Player.TerminalView = null; return; }
             float wheel = Controls.Wheel;
             int shown = TerminalAt;
@@ -320,6 +325,9 @@ namespace Stealth.Player
         /// <summary>The <typeparamref name="T"/> under the crosshair within <see cref="InteractionSettings.LookReach"/>, or null.</summary>
         T Aimed<T>() where T : Component => LookTarget.At<T>(m_Player.Camera.transform, m_Player.transform, m_Player.Interaction.LookReach, m_Player.Interaction.LookRadius);
 
+        /// <summary>The robots and devices a hand could reach from here (a ceiling's too): the middle of a standing player, the reach up to a device on the ceiling.</summary>
+        System.Collections.Generic.List<Detector> InHands() => Detector.Around(m_Player.transform.position + Vector3.up * ReachSearch.Middle, m_Player.HackReach + 1.5f);
+
         /// <summary>The robot / device to hack: the one looked at (or, for the autopilot, the nearest in reach).</summary>
         internal Detector FindHackTarget()
         {
@@ -331,7 +339,7 @@ namespace Stealth.Player
                 Detector bestLook = null;
                 float bestAngle = m_Player.Interaction.LookAngle;
                 var eye = m_Player.Camera.transform;
-                foreach (var d in Detector.All)
+                foreach (var d in InHands())
                 {
                     if (!d.CanBeHackedFrom(m_Player.transform.position, m_Player.HackReach)) continue;
                     float angle = Vector3.Angle(eye.forward, d.Position - eye.position);
@@ -341,7 +349,7 @@ namespace Stealth.Player
             }
             Detector best = null;
             float bestDist = float.MaxValue;
-            foreach (var d in Detector.All)
+            foreach (var d in InHands())
             {
                 if (!d.CanBeHackedFrom(m_Player.transform.position, m_Player.HackReach) || (m_Player.View.HasValue && !m_Player.View.Value.At(d.transform.position + Vector3.up * 0.1f, d.Position, 0.45f)) ||
                     !d.ReachableFrom(m_Player.Hands)) continue;

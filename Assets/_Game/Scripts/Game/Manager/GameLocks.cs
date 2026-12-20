@@ -36,13 +36,12 @@ namespace Stealth.Game
                     && ServerReach.WithinFlat(at, t.transform.position, SecurityTerminal.Reach) && Mathf.Abs(t.transform.position.y - at.y) < 2f);
                 if (terminal == null) return; // (from inside: the exit button, EscapeStorageServer)
                 if (!m_Game.OpenedKeys.Add(OpenKeys.Door(door))) return; // (open already: nothing done)
-                m_Game.OpenedVersion++;
                 m_Game.Stats.NoteServer(player, StatKind.Locks);
                 m_Game.Danger.ComputerUsedServer(GameDanger.TerminalKey(terminal.Index)); // (unlocked from a computer: the house notices)
                 return;
             }
             if (!byHand) return;
-            if (m_Game.OpenedKeys.Add(OpenKeys.Door(door))) { m_Game.OpenedVersion++; m_Game.Stats.NoteServer(player, StatKind.Locks); }
+            if (m_Game.OpenedKeys.Add(OpenKeys.Door(door))) m_Game.Stats.NoteServer(player, StatKind.Locks);
         }
 
         /// <summary>Server: the exit button inside the storage room — the door opens for now, so who is in gets out; it locks again behind them (<see cref="UpdateStorageDoor"/>).</summary>
@@ -52,7 +51,7 @@ namespace Stealth.Game
             var d = AutoDoor.ByIndex(door);
             if (d == null || !d.Storage || !AutoDoor.IsInside(d.transform.position, d.Inward, player.transform.position)) return;
             m_EscapeSeen = Time.time;
-            if (m_Game.OpenedKeys.Add(OpenKeys.Escape(door))) m_Game.OpenedVersion++;
+            m_Game.OpenedKeys.Add(OpenKeys.Escape(door));
         }
 
         /// <summary>Server: last time a player was in the storage room or at its door while it was held open from inside.</summary>
@@ -75,7 +74,6 @@ namespace Stealth.Game
                 }
             if (Time.time - m_EscapeSeen < EscapeLinger) return;
             m_Game.OpenedKeys.Remove(OpenKeys.Escape(d.Index));
-            m_Game.OpenedVersion++;
         }
 
         /// <summary>
@@ -101,7 +99,6 @@ namespace Stealth.Game
                     if (m_Game.OpenedKeys.Remove(OpenKeys.Storage(prop, other)) && !StowServer(storage, other)) m_Game.OpenedKeys.Add(OpenKeys.Ajar(prop, other));
             }
             else if (storage.IsDrawer(part) && !StowServer(storage, part)) m_Game.OpenedKeys.Add(OpenKeys.Ajar(prop, part));
-            m_Game.OpenedVersion++;
             if (!open || !m_Game.Hidden.Remove(key, out var loot)) return;
             var (pos, rot) = storage.LootPose(part, loot.shape);
             var item = Session.Spawn(m_Game.ItemPrefab, pos, rot, go => go.GetComponent<WorldItem>().SetLook(loot.shape, loot.color));
@@ -118,9 +115,9 @@ namespace Stealth.Game
             int key = OpenKeys.Storage(storage.Index, part);
             if (m_Game.Hidden.ContainsKey(key)) return true;
             var inside = storage.OpenInside(part);
-            foreach (var item in WorldItem.All)
+            foreach (var item in WorldItem.Around(inside.center, inside.extents.magnitude))
             {
-                if (item == null || item.Taking || !inside.Contains(item.transform.position)) continue;
+                if (item.Taking || !inside.Contains(item.transform.position)) continue;
                 m_Game.Hidden[key] = (item.Shape, item.Color);
                 Session.Despawn(item.gameObject);
                 return true;
@@ -146,7 +143,6 @@ namespace Stealth.Game
         {
             int safe = box.Index;
             if (!m_Game.OpenedKeys.Add(OpenKeys.Safe(safe))) return;
-            m_Game.OpenedVersion++;
             // the valuable end of the loot table, worth several loose things (Items.SafeLoot); its own stream of the house's seed.
             // No banner: what is inside is the reward, found by whoever opens the door.
             var rng = new System.Random(LevelRandom.Mix(m_Game.Level.Seed, Salt.SafeLoot, safe));

@@ -51,14 +51,15 @@ namespace Stealth.Enemies
         const float EyeDrop = 0.25f;
         /// <summary>The anchor is sent again once what it looks at moved this far, metres.</summary>
         const float AnchorStep = 0.2f;
+        /// <summary>It knows where the robots this much beyond its range stand too, metres: one that comes into range has a speed already.</summary>
+        const float AroundMargin = 2f;
         /// <summary>A hacked head hangs this far down, degrees.</summary>
         const float HackedPitch = 75f;
         /// <summary>While it scans the heads twitch side to side by this much, degrees, this often a second.</summary>
         const float ScanTwitch = 4f, ScanTwitchRate = 7f;
 
         MotionWatch m_Watch;
-        readonly Dictionary<Detector, Vector3> m_Last = new();
-        readonly List<Detector> m_Gone = new();
+        Dictionary<Detector, Vector3> m_Last = new(), m_Now = new(); // where those near it stood a tick ago, and stand now
         Quaternion[] m_RestLook;
         Vector3[] m_HeadRest;
         /// <summary>Each neck segment at rest: where it sat, and the rest curve's point and direction at its place.</summary>
@@ -201,12 +202,13 @@ namespace Stealth.Enemies
         MotionSighting? MovingRobot(Vector3 eye, float now, float dt, VibrationSettings vibration, VisionSettings vision)
         {
             MotionSighting? best = null;
-            foreach (var d in Detector.All)
+            m_Now.Clear();
+            foreach (var d in Around(eye, Profile.Range + AroundMargin))
             {
-                if (d == null || d == this || d is MotionSensor) continue;
+                if (d == this || d is MotionSensor) continue;
                 var pos = d.transform.position;
                 bool known = m_Last.TryGetValue(d, out var last);
-                m_Last[d] = pos;
+                m_Now[d] = pos;
                 if (!known || dt <= 0f || d.IsHacked || m_Watch.Trusts(d.NetId, now)) continue;
                 var step = pos - last;
                 step.y = 0f;
@@ -220,12 +222,7 @@ namespace Stealth.Enemies
                 if (rate > 0f && (best == null || rate > best.Value.Rate))
                     best = new MotionSighting { Id = d.NetId, Player = false, At = aim, Rate = rate };
             }
-            if (m_Last.Count > Detector.All.Count)
-            {
-                m_Gone.Clear();
-                foreach (var d in m_Last.Keys) if (d == null || !Detector.All.Contains(d)) m_Gone.Add(d);
-                foreach (var d in m_Gone) m_Last.Remove(d);
-            }
+            (m_Last, m_Now) = (m_Now, m_Last);
             return best;
         }
 
@@ -240,15 +237,12 @@ namespace Stealth.Enemies
                 at = Perception.AimPoint(p, 0.6f);
                 return true;
             }
-            foreach (var d in Detector.All)
-            {
-                if (d == null || d.NetId != m_Watch.Source) continue;
-                var aim = d.Position;
-                if ((aim - eye).sqrMagnitude > Profile.Range * Profile.Range || Perception.WallBetween(eye, aim, Perception.SightMask)) return false;
-                at = aim;
-                return true;
-            }
-            return false;
+            var robot = Find(m_Watch.Source);
+            if (robot == null) return false;
+            var aim = robot.Position;
+            if ((aim - eye).sqrMagnitude > Profile.Range * Profile.Range || Perception.WallBetween(eye, aim, Perception.SightMask)) return false;
+            at = aim;
+            return true;
         }
 
         // ------------------------------------------------------------------ every peer: the heads and the voice

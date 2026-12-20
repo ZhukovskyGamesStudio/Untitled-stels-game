@@ -349,7 +349,7 @@ namespace Stealth.Audio
 
         static bool InDanger(PlayerController me)
         {
-            foreach (var d in Detector.All)
+            foreach (var d in Detector.Stirred)
                 if (!d.IsHacked && d.FocusClient == me.ClientId && (d.IsChasing || d.Awareness >= 0.999f)) return true;
             return false;
         }
@@ -398,7 +398,7 @@ namespace Stealth.Audio
             }
 
             // the loudest here, and how loud the one sounding is (gone — another alarm, another floor — it counts as silent)
-            var raiser = gm.AlarmBy != 0 ? AlarmRaiser(gm.AlarmBy) : null;
+            var raiser = gm.AlarmBy != 0 ? Detector.Find(gm.AlarmBy) : null;
             var at = raiser != null ? raiser.transform.position : gm.AlarmAt;
             (SirenFrom from, ulong id) best = (SirenFrom.Raiser, gm.AlarmBy);
             float loudest = SirenHeard(at), sounding = -1f;
@@ -445,18 +445,6 @@ namespace Stealth.Audio
         {
             s.transform.position = at;
             s.volume = Mathf.Clamp01(volume * Muffle(at));
-        }
-
-        Detector m_Raiser;
-
-        /// <summary>The detector that raised the alarm (by its network id; kept until another one does).</summary>
-        Detector AlarmRaiser(ulong id)
-        {
-            if (m_Raiser != null && m_Raiser.NetId == id) return m_Raiser;
-            m_Raiser = null;
-            foreach (var d in Detector.All)
-                if (d != null && d.NetId == id) { m_Raiser = d; break; }
-            return m_Raiser;
         }
 
         void UpdateRun(IRunView gm)
@@ -613,25 +601,22 @@ namespace Stealth.Audio
             if (me == null || Bank.HostageVoice == null || Bank.HostageVoice.Length == 0) return;
             // the hostage sees a player who came up to the cage — not one looking at it through a camera from a terminal
             if (me.UsingTerminal != null || me.Watching != null || me.Downed) return;
-            foreach (var i in Interactable.All)
-            {
-                if (i is not Cage cage || cage.Freed || cage.Hostage == null || !cage.Hostage.activeInHierarchy) continue;
-                var head = cage.transform.position + Vector3.up * 1.0f;
-                var eye = me.Head != null ? me.Head.position : me.transform.position + Vector3.up * 1.6f; // the body's eyes, wherever the camera is
-                float dist = Vector3.Distance(eye, head);
-                bool sight = dist <= PeopleSounds.HostageReach && Stealth.Enemies.Perception.ReachClear(eye, head, cage.transform);
-                if (!PeopleSounds.HostageSpeaks(dist, sight, Time.time, m_NextHostage)) continue;
-                var rng = Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio);
-                bool keyHeld = InRun && View.ObjectiveStage.KeyHeld;
-                int line = Mathf.Clamp(PeopleSounds.HostageLine(m_HostageSaid, m_HostageLast, keyHeld, rng.Next(1000)), 0, Bank.HostageVoice.Length - 1);
-                var clip = Bank.HostageVoice[line];
-                if (clip == null) continue;
-                Sfx.At(clip, head + Vector3.up * 0.3f, 1f, Sfx.Group.Items, cage.VoicePitch);
-                m_HostageSaid++;
-                m_HostageLast = line;
-                m_NextHostage = Time.time + clip.length / Mathf.Max(0.5f, cage.VoicePitch) + rng.Range(6f, 11f);
-                return;
-            }
+            var layout = Stealth.Level.ActiveLevel.Layout;
+            if (layout == null || Interactable.Find(UseKind.Cage, layout.Cage) is not Cage cage || cage.Freed || cage.Hostage == null || !cage.Hostage.activeInHierarchy) return;
+            var head = cage.transform.position + Vector3.up * 1.0f;
+            var eye = me.Head != null ? me.Head.position : me.transform.position + Vector3.up * 1.6f; // the body's eyes, wherever the camera is
+            float dist = Vector3.Distance(eye, head);
+            bool sight = dist <= PeopleSounds.HostageReach && Stealth.Enemies.Perception.ReachClear(eye, head, cage.transform);
+            if (!PeopleSounds.HostageSpeaks(dist, sight, Time.time, m_NextHostage)) return;
+            var rng = Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio);
+            bool keyHeld = InRun && View.ObjectiveStage.KeyHeld;
+            int line = Mathf.Clamp(PeopleSounds.HostageLine(m_HostageSaid, m_HostageLast, keyHeld, rng.Next(1000)), 0, Bank.HostageVoice.Length - 1);
+            var clip = Bank.HostageVoice[line];
+            if (clip == null) return;
+            Sfx.At(clip, head + Vector3.up * 0.3f, 1f, Sfx.Group.Items, cage.VoicePitch);
+            m_HostageSaid++;
+            m_HostageLast = line;
+            m_NextHostage = Time.time + clip.length / Mathf.Max(0.5f, cage.VoicePitch) + rng.Range(6f, 11f);
         }
 
         /// <summary>Robots and devices: beeps when they notice / lose someone, a glitch when hacked, steps of legged robots.</summary>
@@ -726,7 +711,7 @@ namespace Stealth.Audio
         {
             Detector best = null;
             float loudest = -1f;
-            foreach (var d in Detector.All)
+            foreach (var d in Detector.Stirred)
             {
                 if (!Beeps(d) || float.IsInfinity(AudioRules.CameraBeepInterval(BeepAwareness(d)))) continue;
                 float heard = Heard(AudioRules.CameraBeepVolume, d.Position);
@@ -882,7 +867,7 @@ namespace Stealth.Audio
         static bool Drags(RobotController robot)
         {
             foreach (var p in PlayerController.All)
-                if (p != null && p.Captive == CaptiveKind.Carried && p.Dragger == robot) return true;
+                if (p != null && p.Captive == CaptiveKind.Carried && p.CaptorId == robot.NetId) return true;
             return false;
         }
 

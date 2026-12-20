@@ -267,9 +267,8 @@ namespace Stealth.Player
         {
             if (m_Player.IsOwner) return m_Player.HackTarget is Enemies.Detector;
             float reach = m_Player.HackReach + 0.6f;
-            foreach (var d in Enemies.Detector.All)
+            foreach (var d in Enemies.Detector.Around(m_Player.transform.position + Vector3.up * Level.ReachSearch.Middle, reach + 1f))
             {
-                if (d == null) continue;
                 var to = d.transform.position - m_Player.transform.position;
                 float vertical = Mathf.Abs(to.y);
                 to.y = 0f;

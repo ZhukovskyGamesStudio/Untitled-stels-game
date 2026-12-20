@@ -97,7 +97,6 @@ namespace Stealth.Game
             m_Game.OpenedKeys.Clear();
             m_Game.Hacks.Hacked.Clear();
             m_Game.CodeSafes.ClearSafeEntries();
-            m_Game.OpenedVersion++;
             // a new house: the lift stands open on the street's floor (it never goes down into the apartment block's basement)
             for (int i = 0; i < LiftRules.Most; i++) m_Game.SetLift(i, LiftState.ParkedAt(ActiveLevel.Layout != null ? ActiveLevel.Layout.Ground : 0));
             m_Game.LeaveAt = 0;
@@ -140,7 +139,6 @@ namespace Stealth.Game
             m_Game.Hacks.Hacked.Clear();
             m_Game.CodeSafes.ClearSafeEntries();
             m_Game.Reconnects.ForgetLeavers();
-            m_Game.OpenedVersion++;
             m_Game.LeaveAt = 0;
             m_Game.GoAt = 0;
             m_Game.ChosenLane = -1;
@@ -154,7 +152,6 @@ namespace Stealth.Game
             m_Game.Arrivals.CancelArrival();
             m_Game.DriveUntil = 0;
             m_Game.OpenedKeys.Add(OpenKeys.Gate); // the start of the run: no gate to open
-            m_Game.OpenedVersion++;
             foreach (var p in PlayerController.All)
             {
                 // left lying in the house: back with the team, but whatever they carried stayed there

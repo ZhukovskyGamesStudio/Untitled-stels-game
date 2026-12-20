@@ -39,10 +39,9 @@ namespace Stealth.Tests
         public void AutoDoorOpensOnlyForNearbyAgentsOnTheSameFloor()
         {
             var door = new Vector3(10, 0, 5);
-            Assert.IsFalse(AutoDoor.ShouldOpen(door, new Vector3[0]));
-            Assert.IsTrue(AutoDoor.ShouldOpen(door, new[] { new Vector3(11.5f, 0, 5) }));
-            Assert.IsFalse(AutoDoor.ShouldOpen(door, new[] { new Vector3(14f, 0, 5) }), "too far");
-            Assert.IsFalse(AutoDoor.ShouldOpen(door, new[] { new Vector3(10.5f, 3.5f, 5) }), "a floor above");
+            Assert.IsTrue(AutoDoor.Near(door, new Vector3(11.5f, 0, 5)));
+            Assert.IsFalse(AutoDoor.Near(door, new Vector3(14f, 0, 5)), "too far");
+            Assert.IsFalse(AutoDoor.Near(door, new Vector3(10.5f, 3.5f, 5)), "a floor above");
         }
 
         [Test]

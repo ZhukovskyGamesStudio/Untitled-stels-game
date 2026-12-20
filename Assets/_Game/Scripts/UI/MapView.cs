@@ -66,6 +66,8 @@ namespace Stealth.UI
         float m_NextDraw;
         float m_Fit = 1f;
         Vector2 m_Extent; // the shown floor's size in metres (labels keep inside it)
+        readonly Dictionary<Vector2, (int side, int row)> m_LabelAt = new(); // where the fixed marks' labels went on the drawn floor
+        int m_LabelLoc = -1;
         readonly List<Rect> m_Walls = new(); // the drawn floor's walls and doors in map pixels (a label of a fixed mark keeps off them)
 
         /// <summary>The floor shown; -1 = the player's floor (the big map can browse others).</summary>
@@ -159,7 +161,7 @@ namespace Stealth.UI
                     Icon(at, floor, floor, me2, scale, radius, turn, UiPalette.Etch, null, IconShape.Glyph, 0.8f, 0f, up ? StairsUp : StairsDown, still: true);
             if (WholeHouse) HouseIcons(layout, floor, me2, scale, radius, turn);
             else if (Upgraded) UpgradedIcons(gm, layout, floor, me2, scale, radius, turn);
-            foreach (var d in Detector.All)
+            foreach (var d in Detector.Marked)
             {
                 if (!d.IsMarked || WholeHouse) continue;
                 Icon(Flat(d.Position), LevelLayout.FloorOf(d.transform.position.y), floor, me2, scale, radius, turn, Marked,
@@ -267,6 +269,7 @@ namespace Stealth.UI
         {
             MapSketch.Build(map, floor, ActiveLevel.Shell?.Props, m_Rects);
             InkOf(m_Rects, scale, m_Walls);
+            m_LabelAt.Clear();
             m_Images.Begin();
             foreach (var r in m_Rects)
             {
@@ -320,7 +323,16 @@ namespace Stealth.UI
             // a label by the building's edge leans inwards (a corner's "way out" was cut by the outer wall); the label of a
             // mark that stands still also keeps off the walls' ink (the wall under a hatch's mark ran through its words) —
             // a moving mark's label stays under it: it would jump from side to side as its robot walks
-            PlaceLabel(icon, FollowPlayer ? (0, -1) : LabelPlace(pos * scale, m_Extent * scale, icon.Label.preferredWidth * size / 2f, size, still ? m_Walls : null));
+            PlaceLabel(icon, FollowPlayer ? (0, -1) : still ? StillPlace(icon, pos, scale, size) : LabelPlace(pos * scale, m_Extent * scale, icon.Label.preferredWidth * size / 2f, size));
+        }
+
+        /// <summary>The place of a fixed mark's label: looked for once for the floor as drawn and the words as they are.</summary>
+        (int side, int row) StillPlace(MapIconView icon, Vector2 pos, float scale, float size)
+        {
+            if (m_LabelLoc != Loc.Version) { m_LabelLoc = Loc.Version; m_LabelAt.Clear(); }
+            if (!m_LabelAt.TryGetValue(pos, out var place))
+                m_LabelAt[pos] = place = LabelPlace(pos * scale, m_Extent * scale, icon.Label.preferredWidth * size / 2f, size, m_Walls);
+            return place;
         }
 
         /// <summary>Puts an icon's label where <see cref="LabelPlace"/> said (the editor's picture of the map does the same).</summary>

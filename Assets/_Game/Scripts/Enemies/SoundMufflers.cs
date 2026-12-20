@@ -22,9 +22,9 @@ namespace Stealth.Enemies
         public static float Through(Vector3 source, Vector3 ears, Detector except = null)
         {
             float t = 1f;
-            foreach (var d in Detector.All)
+            foreach (var robot in RobotController.Mufflers)
             {
-                if (d == except || d is not RobotController robot) continue;
+                if (robot == except) continue;
                 float radius = RadiusOf(robot);
                 if (radius > 0f) t *= MuffleRules.Through(source, ears, robot.transform.position, radius, Tuning.Perception.Hearing.MuffleField);
             }
@@ -35,9 +35,8 @@ namespace Stealth.Enemies
         public static float Source(Vector3 source)
         {
             float t = 1f;
-            foreach (var d in Detector.All)
+            foreach (var robot in RobotController.Mufflers)
             {
-                if (d is not RobotController robot) continue;
                 float radius = RadiusOf(robot);
                 if (radius > 0f && MuffleRules.Inside(source, robot.transform.position, radius)) t *= Tuning.Perception.Hearing.MuffleField;
             }
@@ -48,8 +47,8 @@ namespace Stealth.Enemies
         public static float Depth(Vector3 ears)
         {
             float deepest = 0f;
-            foreach (var d in Detector.All)
-                if (d is RobotController robot) deepest = Mathf.Max(deepest, MuffleRules.Depth(ears, robot.transform.position, RadiusOf(robot)));
+            foreach (var robot in RobotController.Mufflers)
+                deepest = Mathf.Max(deepest, MuffleRules.Depth(ears, robot.transform.position, RadiusOf(robot)));
             return deepest;
         }
     }

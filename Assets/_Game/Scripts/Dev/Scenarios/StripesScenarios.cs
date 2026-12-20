@@ -129,7 +129,7 @@ namespace Stealth.Dev
             var lamps = RoomLight.All.Where(r => r != null && r.Output.maxColorComponent > 0.01f).ToList();
             VentGrate grate = null;
             RoomLight lamp = null;
-            foreach (var g in VentGrate.Grates)
+            foreach (var g in Interactable.All.OfType<VentGrate>())
             {
                 if (g == null || !g.Open || g.Lid == null) continue;
                 lamp = lamps.Where(r => Mathf.Abs(r.transform.position.y - g.transform.position.y) < 1f && Flat(r.transform.position - g.transform.position).magnitude is > 0.8f and < 3f).OrderBy(r => (r.transform.position - g.transform.position).sqrMagnitude).FirstOrDefault();

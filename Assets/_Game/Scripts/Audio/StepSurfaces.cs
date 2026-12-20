@@ -30,9 +30,18 @@ namespace Stealth.Audio
         /// <summary>The surface a material is (pure, by its name); bare or unknown: concrete.</summary>
         public static StepSurface OfMaterial(string material)
         {
-            if (!string.IsNullOrEmpty(material))
-                foreach (var (part, surface) in Words)
-                    if (material.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0) return surface;
+            if (string.IsNullOrEmpty(material)) return StepSurface.Concrete;
+            if (!s_Known.TryGetValue(material, out var surface)) s_Known[material] = surface = ByWords(material);
+            return surface;
+        }
+
+        // survives Play: what a name says never changes
+        static readonly System.Collections.Generic.Dictionary<string, StepSurface> s_Known = new();
+
+        static StepSurface ByWords(string material)
+        {
+            foreach (var (part, surface) in Words)
+                if (material.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0) return surface;
             return StepSurface.Concrete;
         }
 

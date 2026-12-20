@@ -69,12 +69,88 @@ namespace Stealth.Enemies
         /// </summary>
         public static readonly Signal<Detector, Vector3> FootDown = new();
 
+        static readonly List<Detector> s_Stirred = new(), s_Marked = new();
+        /// <summary>Those that notice, look for or chase somebody now (every peer): what the screen and the sound tell of them is asked of these only.</summary>
+        public static readonly Registry<Detector> Stirred = new(s_Stirred);
+        /// <summary>Those marked for the team (<see cref="IsMarked"/>).</summary>
+        public static readonly Registry<Detector> Marked = new(s_Marked);
+        bool m_InStirred, m_InMarked;
+
+        /// <summary>Its state is another: sent on (the server), and it is among the stirred and the marked as it is now.</summary>
+        void Told()
+        {
+            Changed?.Invoke();
+            Enlist();
+        }
+
+        void Enlist()
+        {
+            Keep(s_Stirred, ref m_InStirred, Awareness > 0f || IsInvestigating || IsChasing || IsScanning);
+            if (IsMarked) Keep(s_Marked, ref m_InMarked, true); // (it leaves as its time runs out: ShowMarks)
+        }
+
+        void Keep(List<Detector> among, ref bool there, bool on)
+        {
+            on &= IsSpawned;
+            if (on == there) return;
+            there = on;
+            if (on) among.Add(this);
+            else among.Remove(this);
+        }
+
+        /// <summary>Every frame, every peer: the marked ones are drawn through walls; one whose mark has run out no longer is.</summary>
+        public static void ShowMarks()
+        {
+            for (int i = s_Marked.Count - 1; i >= 0; i--) // (backwards: one that is done leaves the list)
+            {
+                var d = s_Marked[i];
+                d.ShowThroughWalls(d.IsMarked && !d.IsHacked);
+                if (!d.IsMarked) d.Keep(s_Marked, ref d.m_InMarked, false);
+            }
+        }
+
+        static readonly Dictionary<ulong, Detector> s_ById = new();
+        static readonly int[] s_OfKind = new int[RobotRoster.KindCount];
+
+        /// <summary>The robot or device of this network id on this peer, or null.</summary>
+        public static Detector Find(ulong netId) => s_ById.TryGetValue(netId, out var d) && d != null ? d : null;
+
+        /// <summary>How many of this kind there are (hacked ones too).</summary>
+        internal static int CountOf(RobotKind kind) => s_OfKind[(int)kind];
+
+        /// <summary>Counts the robots and devices that came or went: the same number — the same ones are there.</summary>
+        internal static int Comings { get; private set; }
+
         /// <summary>A robot carrying a thing of this shape (the first found), or null.</summary>
         public static Detector Carrying(byte shape)
         {
             foreach (var x in s_All)
                 if (x != null && x.Cargo >= 0 && DecodeCargo(x.Cargo).shape == shape) return x;
             return null;
+        }
+
+        static readonly List<Detector> s_Around = new();
+        static Collider[] s_Met = new Collider[256];
+
+        /// <summary>
+        /// The robots and devices whose body (or, of a device without one, whose <see cref="Level.AimShape"/>) comes within
+        /// <paramref name="radius"/> of a point, switched off ones too, in no order: what is near anything is asked of the
+        /// physics, not of every one in the house. Shared: read it at once. A body is where the physics last had it (up to
+        /// a fixed step ago): ask a little wider and measure by the transform.
+        /// </summary>
+        public static List<Detector> Around(Vector3 at, float radius)
+        {
+            s_Around.Clear();
+            const int Mask = Level.LevelMetrics.RobotsMask | Level.LevelMetrics.AimMask;
+            int n;
+            while ((n = Physics.OverlapSphereNonAlloc(at, radius, s_Met, Mask, QueryTriggerInteraction.Collide)) == s_Met.Length)
+                s_Met = new Collider[n * 2]; // (as many as it holds: some may be missing)
+            for (int i = 0; i < n; i++)
+            {
+                var d = s_Met[i].TryGetComponent<Level.AimShape>(out var zone) ? zone.Of as Detector : s_Met[i].GetComponentInParent<Detector>();
+                if (d != null && d.isActiveAndEnabled && !s_Around.Contains(d)) s_Around.Add(d);
+            }
+            return s_Around;
         }
 
         /// <summary>One-shot effects shown on every peer (see <see cref="Pulse"/>).</summary>
@@ -144,6 +220,11 @@ namespace Stealth.Enemies
             IsServer = isServer;
             IsSpawned = true;
             s_All.Add(this);
+            s_ById[netId] = this;
+            m_CountedAs = Kind;
+            s_OfKind[(int)m_CountedAs]++;
+            Comings++;
+            Enlist();
             OnSpawned();
             RefreshStatus();
             VisualStyles.Dress(gameObject);
@@ -153,9 +234,15 @@ namespace Stealth.Enemies
         /// <summary>The light it shines (a seeing robot's, a camera's), or null.</summary>
         internal virtual Light Beam => Status.Light;
 
+        RobotKind m_CountedAs;
+
         public void Despawned()
         {
-            s_All.Remove(this);
+            if (s_All.Remove(this)) s_OfKind[(int)m_CountedAs]--;
+            if (s_ById.TryGetValue(NetId, out var its) && ReferenceEquals(its, this)) s_ById.Remove(NetId);
+            Comings++;
+            Keep(s_Stirred, ref m_InStirred, false);
+            Keep(s_Marked, ref m_InMarked, false);
             IsSpawned = false;
             m_Link = null;
             OnDespawned();
@@ -166,6 +253,7 @@ namespace Stealth.Enemies
         {
             if (s.Equals(m_State)) return;
             m_State = s;
+            Enlist();
             RefreshStatus();
         }
 
@@ -199,7 +287,7 @@ namespace Stealth.Enemies
         {
             if (m_State.Mode == mode) return;
             m_State.Mode = mode;
-            Changed?.Invoke();
+            Told();
             RefreshStatus();
         }
 
@@ -207,7 +295,7 @@ namespace Stealth.Enemies
         {
             if (m_State.Variant == variant) return;
             m_State.Variant = variant;
-            Changed?.Invoke();
+            Told();
             RefreshStatus();
         }
 
@@ -215,7 +303,7 @@ namespace Stealth.Enemies
         {
             if (m_State.Target == target) return;
             m_State.Target = target;
-            Changed?.Invoke();
+            Told();
         }
 
         // ------------------------------------------------------------------ marked for the team
@@ -229,13 +317,13 @@ namespace Stealth.Enemies
         {
             if (serverTime <= m_State.MarkedUntil) return;
             m_State.MarkedUntil = serverTime;
-            Changed?.Invoke();
+            Told();
         }
 
         bool m_Xray;
 
         /// <summary>Every peer: the models are drawn through walls while marked (<see cref="XrayPasses"/>).</summary>
-        public void ShowThroughWalls(bool on)
+        void ShowThroughWalls(bool on)
         {
             if (on == m_Xray) return;
             m_Xray = on;
@@ -255,7 +343,7 @@ namespace Stealth.Enemies
         {
             if (m_State.Aim == aim) return;
             m_State.Aim = aim;
-            Changed?.Invoke();
+            Told();
         }
 
         /// <summary>No anchor (a kind without one, or not yet sent).</summary>
@@ -269,7 +357,7 @@ namespace Stealth.Enemies
         {
             if (m_State.Anchor == anchor) return;
             m_State.Anchor = anchor;
-            Changed?.Invoke();
+            Told();
         }
 
         /// <summary>The battery's charge left before it goes off to charge, 0..1 (every peer; 1 for a kind that never does).</summary>
@@ -281,7 +369,7 @@ namespace Stealth.Enemies
             byte packed = BatteryRules.Pack(share);
             if (m_State.Charge == packed) return;
             m_State.Charge = packed;
-            Changed?.Invoke();
+            Told();
         }
 
         public static short EncodeCargo(byte shape, byte color) => (short)(shape * 16 + color);
@@ -291,7 +379,7 @@ namespace Stealth.Enemies
         {
             if (m_State.Cargo == cargo) return;
             m_State.Cargo = cargo;
-            Changed?.Invoke();
+            Told();
             RefreshStatus();
         }
 
@@ -308,7 +396,7 @@ namespace Stealth.Enemies
             float until = seconds > 0f ? Time.time + seconds : float.PositiveInfinity;
             m_HackedUntil = m_State.Hacked ? Mathf.Max(m_HackedUntil, until) : until;
             m_State.Hacked = true;
-            Changed?.Invoke();
+            Told();
             ReportAwarenessServer(0f, null);
             OnHackedServer();
             RefreshStatus();
@@ -331,7 +419,7 @@ namespace Stealth.Enemies
             if (m_State.Hacked && Time.time >= m_HackedUntil)
             {
                 m_State.Hacked = false;
-                Changed?.Invoke();
+                Told();
                 RefreshStatus();
             }
             return m_State.Hacked;
@@ -355,7 +443,7 @@ namespace Stealth.Enemies
             if (b == old && f == m_State.Focus) return;
             m_State.Awareness = b;
             m_State.Focus = f;
-            Changed?.Invoke();
+            Told();
         }
 
         // ------------------------------------------------------------------ status lights
@@ -410,6 +498,13 @@ namespace Stealth.Enemies
         static void ResetStatics()
         {
             s_All.Clear();
+            s_ById.Clear();
+            s_Stirred.Clear();
+            s_Marked.Clear();
+            s_Met = new Collider[256];
+            Array.Clear(s_OfKind, 0, s_OfKind.Length);
+            Comings = default;
+            s_Around.Clear();
         }
     }
 }

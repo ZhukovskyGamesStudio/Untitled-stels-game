@@ -430,7 +430,7 @@ namespace Stealth.EditorTools
             var surface = root.AddComponent<NavMeshSurface>();
             surface.collectObjects = CollectObjects.Children;
             surface.useGeometry = UnityEngine.AI.NavMeshCollectGeometry.PhysicsColliders;
-            surface.layerMask = ~(1 << LevelMetrics.CeilingLayer);
+            surface.layerMask = ~(1 << LevelMetrics.CeilingLayer | LevelMetrics.AimMask);
             return root;
         }
 

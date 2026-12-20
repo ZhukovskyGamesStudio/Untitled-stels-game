@@ -182,9 +182,9 @@ namespace Stealth.Player
             if (m_Player.IsOwner)
                 return (m_Player.UseTarget != null && m_Player.UseTarget.Kind is Level.UseKind.VentGrille or Level.UseKind.VentGrate && m_Player.UseProgress > 0f)
                        || (m_Player.Unscrewing && m_Player.HackTarget != null);
-            foreach (var i in Level.Interactable.All)
+            foreach (var zone in Level.ReachSearch.Round(m_Player.transform.position))
             {
-                if (i == null || i.Kind is not (Level.UseKind.VentGrille or Level.UseKind.VentGrate)) continue;
+                if (zone.Of is not (Level.VentGrille or Level.VentGrate) || zone.Of is not Level.Interactable i) continue;
                 var to = i.Point - m_Player.transform.position;
                 if (to.magnitude <= i.Reach + 1f && (new Vector2(to.x, to.z).sqrMagnitude < 0.25f || Vector3.Dot(new Vector3(to.x, 0f, to.z).normalized, m_Player.transform.forward) > 0.2f)) return true;
             }

@@ -355,10 +355,12 @@ namespace Stealth.Level
         static readonly Dictionary<Mesh, PropReplacement>[] s_Props = NewMaps2();
         /// <summary>Models of the current style itself (its furniture), over the family's.</summary>
         static readonly Dictionary<Mesh, Mesh> s_StyleMeshes = new();
+        static readonly HashSet<Mesh> s_OwnMeshes = new(); // (what they are swapped for)
         static VisualStyle s_StyleMeshesOf;
         static bool s_StyleMeshesLoaded;
         /// <summary>Models replaced as a whole: their root, the replacement and the renderers hidden for it.</summary>
-        static readonly List<(Transform root, GameObject replacement, List<Renderer> hidden)> s_Replaced = new();
+        static readonly List<(GameObject replacement, List<Renderer> hidden)> s_Replaced = new();
+        static readonly HashSet<Transform> s_ReplacedRoots = new();
 
         static Dictionary<T, T>[] NewMaps<T>()
         {
@@ -378,7 +380,7 @@ namespace Stealth.Level
         public static readonly Signal GeometryChanged = new();
 
         /// <summary>A mesh of the current style's own models (its bestiary), not the base model or a family's version of it.</summary>
-        public static bool IsOwnStyleMesh(Mesh m) => m != null && s_StyleMeshes.ContainsValue(m);
+        public static bool IsOwnStyleMesh(Mesh m) => m != null && s_OwnMeshes.Contains(m);
 
         /// <summary>A copy of a mesh made for the house (<see cref="ScreenFaces"/>): a style swaps it as it would the mesh itself.</summary>
         public static void KnowCopy(Mesh copy, Mesh of)
@@ -548,6 +550,7 @@ namespace Stealth.Level
             s_StyleMeshesLoaded = true;
             s_StyleMeshesOf = s_Current;
             s_StyleMeshes.Clear();
+            s_OwnMeshes.Clear();
             if (Config == null || s_Current == null) return;
             foreach (var set in Config.StyleModels ?? new StyleMeshes[0])
             {
@@ -555,6 +558,7 @@ namespace Stealth.Level
                 for (int i = 0; i < set.From.Length && i < set.To.Length; i++)
                     if (set.From[i] != null && set.To[i] != null) s_StyleMeshes[set.From[i]] = set.To[i];
             }
+            s_OwnMeshes.UnionWith(s_StyleMeshes.Values);
         }
 
         /// <summary>
@@ -681,7 +685,7 @@ namespace Stealth.Level
         {
             if (root == null || !Application.isPlaying || s_Building) return;
             if (root.GetComponentInParent<Items.Storage>() != null) return; // opening furniture keeps its own moving parts
-            foreach (var (r0, _, _) in s_Replaced) if (r0 == root) return;
+            if (s_ReplacedRoots.Contains(root)) return;
             var prefab = Config != null ? Config.PrefabOf(prop) : null; // (loaded with the house that places it)
             if (prefab == null) return;
             var hidden = new List<Renderer>();
@@ -709,17 +713,19 @@ namespace Stealth.Level
             go.transform.localPosition = prop.Position;
             go.transform.localRotation = Quaternion.identity;
             go.transform.localScale = prop.Scale;
-            s_Replaced.Add((root, go, hidden));
+            s_Replaced.Add((go, hidden));
+            s_ReplacedRoots.Add(root);
         }
 
         static void UndoReplacements()
         {
-            foreach (var (_, go, hidden) in s_Replaced)
+            foreach (var (go, hidden) in s_Replaced)
             {
                 if (go != null) Object.Destroy(go);
                 foreach (var r in hidden) if (r != null) r.enabled = true;
             }
             s_Replaced.Clear();
+            s_ReplacedRoots.Clear();
         }
 
         // ------------------------------------------------------------------ post-processing
@@ -1002,7 +1008,9 @@ namespace Stealth.Level
             s_StyleMeshes.Clear();
             s_StyleMeshesOf = default;
             s_StyleMeshesLoaded = default;
+            s_OwnMeshes.Clear();
             s_Replaced.Clear();
+            s_ReplacedRoots.Clear();
             s_Building = default;
             s_Gone.Clear();
             s_Underground = default;

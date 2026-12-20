@@ -55,7 +55,11 @@ namespace Stealth.Vehicles
             m_Renderer = GetComponent<Renderer>();
         }
 
-        void Start() => ReadRest();
+        void Start()
+        {
+            ReadRest();
+            FitAim(); // (it rides on the door from here)
+        }
 
         /// <summary>
         /// The shut pose and the way it opens, in its parent's space: a hinge turns about the car's up so that the door's

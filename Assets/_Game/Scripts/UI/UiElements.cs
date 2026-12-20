@@ -54,6 +54,28 @@ namespace Stealth.UI
         }
     }
 
+    /// <summary>
+    /// What a picture was last drawn from (a version, a language, what is being dragged): it is drawn again only when that is
+    /// another.
+    /// </summary>
+    public struct DrawnFrom<T> where T : struct, System.IEquatable<T>
+    {
+        T m_Of;
+        bool m_Drawn;
+
+        /// <summary>True when it was drawn from something else so far (from now on — from this).</summary>
+        public bool Renew(T of)
+        {
+            if (m_Drawn && m_Of.Equals(of)) return false;
+            m_Drawn = true;
+            m_Of = of;
+            return true;
+        }
+
+        /// <summary>The picture was taken away: it is drawn anew whatever it is of.</summary>
+        public void Forget() => m_Drawn = false;
+    }
+
     /// <summary>Small helpers to drive pre-built UI elements.</summary>
     public static class Ui
     {

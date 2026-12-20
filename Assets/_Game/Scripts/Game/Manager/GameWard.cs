@@ -43,8 +43,7 @@ namespace Stealth.Game
         int WardVisit()
         {
             int visit = -1;
-            foreach (int key in m_Game.OpenedKeys)
-                if (OpenKeys.KindOf(key) == OpenKind.Ward) visit = Mathf.Max(visit, OpenKeys.IndexOf(key));
+            foreach (int key in m_Game.OpenedKeys.Of(OpenKind.Ward)) visit = Mathf.Max(visit, OpenKeys.IndexOf(key));
             return visit;
         }
 
@@ -55,7 +54,6 @@ namespace Stealth.Game
             TheCar?.ClearSeatsServer();
             foreach (var p in PlayerController.All) p.Callouts.LeaveHatchServer();
             m_Game.OpenedKeys.Add(OpenKeys.Ward(WardVisit() + 1));
-            m_Game.OpenedVersion++;
         }
 
         /// <summary>Every peer, every frame: the ward built once its key is here; the local player sent there on each new visit; the server puts the nurse in.</summary>
@@ -70,9 +68,9 @@ namespace Stealth.Game
             }
             var root = ActiveLevel.Root;
             var layout = ActiveLevel.Layout;
-            if (!ActiveLevel.Ready || root == null || layout == null || layout.Seed != m_Game.Level.Seed || m_Game.OpenedVersion == h.Seen) return;
+            if (!ActiveLevel.Ready || root == null || layout == null || layout.Seed != m_Game.Level.Seed || m_Game.OpenedKeys.VersionOf(OpenKind.Ward) == h.Seen) return;
             bool first = h.Seen < 0; // the keys as this peer first sees them with this house (a reconnect: no trip)
-            h.Seen = m_Game.OpenedVersion;
+            h.Seen = m_Game.OpenedKeys.VersionOf(OpenKind.Ward);
             int visit = WardVisit();
             if (first) h.Visit = visit;
             if (visit < 0) return;

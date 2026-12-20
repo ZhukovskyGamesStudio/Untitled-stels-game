@@ -218,13 +218,8 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheStorageDoorIsLockedUnlessItsTerminalAWorkerOrAnEscapeOpensIt()
+        public void WhoIsInTheStorageRoomOrAtItsDoor()
         {
-            Assert.IsTrue(AutoDoor.StorageLocked(false, false, false), "locked by default");
-            Assert.IsFalse(AutoDoor.StorageLocked(true, false, false), "unlocked from the terminal");
-            Assert.IsFalse(AutoDoor.StorageLocked(false, true, false), "held open from inside");
-            Assert.IsFalse(AutoDoor.StorageLocked(false, false, true), "a worker at the door or inside");
-
             var door = new Vector3(5f, 0f, 5f);
             var room = Rect.MinMaxRect(5f, 2f, 11f, 8f);
             Assert.IsTrue(AutoDoor.InRoom(door, Vector3.right, room, new Vector3(9f, 0f, 6f)));

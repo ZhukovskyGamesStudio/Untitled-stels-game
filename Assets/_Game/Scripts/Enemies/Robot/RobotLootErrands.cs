@@ -180,9 +180,9 @@ namespace Stealth.Enemies
             var layout = ActiveLevel.Layout;
             s_Candidates.Clear();
             s_CandidateSpots.Clear();
-            foreach (var w in WorldItem.All)
+            foreach (var w in WorldItem.Around(m_Robot.transform.position, m_Robot.Traits.LootSeekRadius + CargoMotion.LiftMax))
             {
-                if (w == null || w.Taking || !LootErrands.CanTake(w.Shape)) continue;
+                if (w.Taking || !LootErrands.CanTake(w.Shape)) continue;
                 var at = w.transform.position;
                 if (InRun && View.CanTradeAt(at)) continue; // the team's stash at the hatches is not the house's loot
                 if (layout != null && layout.StorageRoom >= 0 && layout.Plan.RoomAt(at + Vector3.up * 0.3f)?.Id == layout.StorageRoom) continue; // stored already
@@ -318,8 +318,8 @@ namespace Stealth.Enemies
 
         static bool DropTakenAt(Vector3 spot)
         {
-            foreach (var w in WorldItem.All)
-                if (w != null && (w.transform.position - spot).sqrMagnitude < DropTaken * DropTaken) return true;
+            foreach (var w in WorldItem.Around(spot, DropTaken))
+                if ((w.transform.position - spot).sqrMagnitude < DropTaken * DropTaken) return true;
             return false;
         }
 

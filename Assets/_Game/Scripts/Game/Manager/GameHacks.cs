@@ -34,10 +34,18 @@ namespace Stealth.Game
         /// <summary>The kind (<see cref="RobotKind"/>) in the team's <paramref name="slot"/>-th hack slot, oldest first — the next to wake — or -1 (every peer).</summary>
         public int HackedKind(int slot)
         {
-            for (int k = 0; k < RobotRoster.KindCount; k++)
-                if (m_Game.IsOpened(OpenKeys.HackSlot(slot, k))) return k;
-            return -1;
+            int version = m_Game.OpenedKeys.VersionOf(OpenKind.HackSlot);
+            if (m_SlotsSeen != version)
+            {
+                m_SlotsSeen = version;
+                m_SlotKinds.Clear();
+                foreach (int key in m_Game.OpenedKeys.Of(OpenKind.HackSlot)) { var (s, kind) = OpenKeys.HackSlotOf(key); m_SlotKinds[s] = kind; }
+            }
+            return m_SlotKinds.TryGetValue(slot, out int k) ? k : -1;
         }
+
+        readonly Dictionary<int, int> m_SlotKinds = new(); // (the HUD asks every frame)
+        int m_SlotsSeen = -1;
 
         /// <summary>Server: the team switches a robot / device off (for good, within the limit: over it the first one wakes).</summary>
         public void TeamHackServer(Detector target)
@@ -75,16 +83,9 @@ namespace Stealth.Game
 
         internal void SyncHackSlots()
         {
-            bool changed = false;
-            for (int i = 0; i < 8; i++)
-                for (int k = 0; k < RobotRoster.KindCount; k++)
-                {
-                    bool on = i < Hacked.Count && (int)Hacked[i].Kind == k, was = m_Game.OpenedKeys.Contains(OpenKeys.HackSlot(i, k));
-                    if (on == was) continue;
-                    if (on) m_Game.OpenedKeys.Add(OpenKeys.HackSlot(i, k)); else m_Game.OpenedKeys.Remove(OpenKeys.HackSlot(i, k));
-                    changed = true;
-                }
-            if (changed) m_Game.OpenedVersion++;
+            foreach (int key in new List<int>(m_Game.OpenedKeys.Of(OpenKind.HackSlot)))
+                if (OpenKeys.HackSlotOf(key) is var (slot, kind) && (slot >= Hacked.Count || (int)Hacked[slot].Kind != kind)) m_Game.OpenedKeys.Remove(key);
+            for (int i = 0; i < Hacked.Count; i++) m_Game.OpenedKeys.Add(OpenKeys.HackSlot(i, (int)Hacked[i].Kind));
         }
 
         /// <summary>Server: a player at a hacking terminal hacks a robot / device anywhere in the house (a charge is spent).</summary>
@@ -98,7 +99,6 @@ namespace Stealth.Game
             int uses = m_Game.TerminalUses(terminal);
             if (uses >= Tuning.Player.Interaction.TerminalHacks) return;
             m_Game.OpenedKeys.Add(OpenKeys.Terminal(terminal, uses));
-            m_Game.OpenedVersion++;
             TeamHackServer(target);
             m_Game.Danger.RaiseDangerServer(DangerEvent.Hack); // (by hand it is counted with the player's stats)
         }

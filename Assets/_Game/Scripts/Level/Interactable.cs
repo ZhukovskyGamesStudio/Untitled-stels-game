@@ -8,7 +8,7 @@ namespace Stealth.Level
     /// Something in the world a player uses with E — press, or hold for <see cref="HoldTime"/>: a crate to search, the
     /// med table, the workbench, a key lock, the sewer gate's lever, a seat of the car, its engine hopper. Built on every
     /// peer (with the level, the sewer or the car); <see cref="Index"/> tells the server which one. The player finds the
-    /// nearest one in reach (<see cref="HandsReach"/>), the HUD shows <see cref="Prompt"/>, the request goes through
+    /// one under the crosshair (<see cref="ReachSearch"/>), the HUD shows <see cref="Prompt"/>, the request goes through
     /// <see cref="IPlayerLink.SendUse"/> and the server checks it again.
     /// </summary>
     public abstract class Interactable : MonoBehaviour, IReachTarget
@@ -16,17 +16,32 @@ namespace Stealth.Level
         static readonly List<Interactable> s_All = new();
         public static readonly Registry<Interactable> All = new(s_All);
 
-        /// <summary>The usable thing of this kind with this index in the house, or null.</summary>
-        public static Interactable Find(UseKind kind, int index)
+        static readonly Numbered<Interactable>[] s_ByKind = NewNumbers();
+
+        static Numbered<Interactable>[] NewNumbers()
         {
-            foreach (var x in s_All)
-                if (x != null && x.Kind == kind && x.Index == index) return x;
-            return null;
+            var all = new Numbered<Interactable>[System.Enum.GetValues(typeof(UseKind)).Length];
+            for (int i = 0; i < all.Length; i++) all[i] = new Numbered<Interactable>();
+            return all;
         }
+
+        /// <summary>The usable thing of this kind with this index in the house, or null.</summary>
+        public static Interactable Find(UseKind kind, int index) => (int)kind < s_ByKind.Length ? s_ByKind[(int)kind].Of(index) : null;
 
         public abstract UseKind Kind { get; }
         /// <summary>Which one of its kind (prop index in the layout, door index, seat number…); -1 = not set up yet.</summary>
-        public int Index { get; protected set; } = -1;
+        public int Index
+        {
+            get => m_Index;
+            protected set
+            {
+                if (value == m_Index) return;
+                s_ByKind[(int)Kind].Drop(m_Index, this);
+                m_Index = value;
+                if (isActiveAndEnabled) s_ByKind[(int)Kind].Put(m_Index, this);
+            }
+        }
+        int m_Index = -1;
         /// <summary>Seconds E is held to use it (0 = a press).</summary>
         public virtual float HoldTime => 0f;
         /// <summary>Horizontal reach from the player, metres.</summary>
@@ -37,6 +52,14 @@ namespace Stealth.Level
         public virtual float AimRadius => 0.45f;
         /// <summary>The span the crosshair must pass near (its point, unless the thing is bigger than that).</summary>
         protected virtual (Vector3 from, Vector3 to, float radius) Span { get { var p = Point; return (p, p, AimRadius); } }
+        [Tooltip("The zone of that span the look from the eyes meets (put here by the asset builder).")]
+        [SerializeField] internal AimShape AimZone;
+
+        /// <summary>Its zone over its span as it is now: once set up, and by itself whenever the span changes otherwise than by riding along.</summary>
+        internal void FitAim()
+        {
+            if (AimZone != null) AimZone.Fit(Span);
+        }
         /// <summary>Colliders under this do not stand between the hands and <see cref="Point"/> (the thing's own body: a car's cab).</summary>
         public virtual Transform ReachRoot => transform;
 
@@ -52,24 +75,22 @@ namespace Stealth.Level
         public void Configure(int index)
         {
             Index = index;
+            FitAim();
             OnConfigured();
         }
 
         protected virtual void OnConfigured() { }
 
-        /// <summary>Counts every one that came into the world or left it (<see cref="All"/> is another set now).</summary>
-        public static int Changes { get; private set; }
-
         protected virtual void OnEnable()
         {
             s_All.Add(this);
-            Changes++;
+            s_ByKind[(int)Kind].Put(m_Index, this);
         }
 
         protected virtual void OnDisable()
         {
             s_All.Remove(this);
-            Changes++;
+            s_ByKind[(int)Kind].Drop(m_Index, this);
         }
 
         bool IReachTarget.CanReach(Vector3 player) => Index >= 0 && isActiveAndEnabled;
@@ -84,7 +105,7 @@ namespace Stealth.Level
         static void ResetStatics()
         {
             s_All.Clear();
-            Changes = default;
+            foreach (var kind in s_ByKind) kind.Clear();
         }
     }
 }

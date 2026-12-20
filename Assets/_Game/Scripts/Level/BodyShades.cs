@@ -57,10 +57,10 @@ namespace Stealth.Level
                     if (p.Downed) Add(layout, eye, p, t.position + Vector3.up * r - t.forward * 0.6f, t.position + Vector3.up * r + t.forward * 0.6f, r, t.position);
                     else Add(layout, eye, p, t.position + Vector3.up * r, t.position + Vector3.up * (p.Height - r), r, t.position);
                 }
-                foreach (var d in Detector.All)
+                foreach (var d in RobotController.Robots)
                 {
                     // (what moves over the floor: a camera, a spider on the wall, a vacuum under the ceiling have no shade there worth a place)
-                    if (d is not RobotController || (d.transform.position - eye).sqrMagnitude > Reach * Reach || !d.TryGetComponent<CapsuleCollider>(out var c)) continue;
+                    if ((d.transform.position - eye).sqrMagnitude > Reach * Reach || !d.TryGetComponent<CapsuleCollider>(out var c)) continue;
                     var t = d.transform;
                     float half = Mathf.Max(c.height * 0.5f - c.radius, 0f);
                     var middle = t.TransformPoint(c.center);

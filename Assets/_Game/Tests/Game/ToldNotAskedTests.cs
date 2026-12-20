@@ -14,15 +14,10 @@ namespace Stealth.Tests
     {
         sealed class FakeHouse : IWorldState
         {
-            readonly HashSet<int> m_Open = new();
-            public void Switch(int key)
-            {
-                if (!m_Open.Remove(key)) m_Open.Add(key);
-                OpenedVersion++;
-            }
+            readonly KeySet m_Open = new();
+            public void Switch(int key) => m_Open.Flip(key);
             public bool IsOpened(int key) => m_Open.Contains(key);
-            public IReadOnlyCollection<int> Opened => m_Open;
-            public int OpenedVersion { get; private set; }
+            public IKeySet Opened => m_Open;
             public int VaultSolved => 0;
             public int TerminalCharges(int terminal) => 0;
             public LiftState LiftAt(int lift) => default;

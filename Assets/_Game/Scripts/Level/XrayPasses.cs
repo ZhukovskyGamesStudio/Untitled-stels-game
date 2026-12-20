@@ -60,16 +60,20 @@ namespace Stealth.Level
         /// <summary><paramref name="owner"/> is seen only in view again.</summary>
         public static void Hide(Object owner) => Show(owner, XrayLook.None, null);
 
-        /// <summary>Whether anyone wears this look (owners destroyed since are dropped: their renderers went with them).</summary>
-        public static bool InUse(XrayLook look)
+        /// <summary>Whether anyone wears this look.</summary>
+        public static bool InUse(XrayLook look) => (Worn() & MaskOf(look)) != 0;
+
+        /// <summary>The bits of the looks worn now (owners destroyed since are dropped: their renderers went with them).</summary>
+        static uint Worn()
         {
+            if (s_Owners.Count == 0) return 0u;
             s_Gone.Clear();
-            bool used = false;
+            uint worn = 0u;
             foreach (var (owner, shown) in s_Owners)
                 if (owner == null) s_Gone.Add(owner);
-                else if (shown.look == look) used = true;
+                else worn |= MaskOf(shown.look);
             foreach (var o in s_Gone) s_Owners.Remove(o);
-            return used;
+            return worn;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -87,11 +91,10 @@ namespace Stealth.Level
         {
             if (!Application.isPlaying || Application.isEditor || DevFlags.PinnedPasses) return;
             if (!s_Looked) Find();
-            bool reflection = camera.cameraType == CameraType.Reflection || LiveMirror.Films(camera);
+            uint worn = camera.cameraType == CameraType.Reflection || LiveMirror.Films(camera) ? 0u : Worn();
             foreach (var (feature, mask) in s_Passes)
             {
-                bool on = false;
-                for (var l = XrayLook.Thing; !reflection && !on && l <= XrayLook.Marked; l++) on = (mask & MaskOf(l)) != 0 && InUse(l);
+                bool on = (mask & worn) != 0;
                 if (feature.isActive != on) feature.SetActive(on);
             }
         }

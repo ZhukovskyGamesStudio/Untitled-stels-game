@@ -58,7 +58,6 @@ namespace Stealth.Level
             s_Stands.Remove(this);
         }
 
-        /// <summary>The stand of <paramref name="building"/>, or null.</summary>
         /// <summary>
         /// A stand of <paramref name="building"/> within reach of <paramref name="position"/> (flat, its reach and a little more),
         /// or null. (By the place, not the first of its kind: another camp's stand, still standing, failed every pick here.)
@@ -72,12 +71,6 @@ namespace Stealth.Level
 
         /// <summary>How much farther than its reach a player may stand and still pick at a stand (the sheet stays open that far), metres.</summary>
         public const float PickSlack = 0.6f;
-
-        public static CampStand Of(CampBuilding building)
-        {
-            foreach (var s in Stands) if (s != null && s.Building == building) return s;
-            return null;
-        }
 
         /// <summary>What builds <paramref name="building"/>'s first level, as the board says it: «Исследуйте 1 дом».</summary>
         public static string GoalLine(CampBuilding building)

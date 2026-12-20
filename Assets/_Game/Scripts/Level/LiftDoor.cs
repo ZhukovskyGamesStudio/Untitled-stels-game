@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Stealth.Level
@@ -11,8 +10,10 @@ namespace Stealth.Level
     /// </summary>
     public class LiftDoor : MonoBehaviour
     {
-        static readonly List<LiftDoor> s_All = new();
-        public static readonly Registry<LiftDoor> All = new(s_All);
+        static readonly Numbered<LiftDoor> s_ByLanding = new();
+
+        /// <summary>The doors of a lift on one floor, or null.</summary>
+        internal static LiftDoor On(int lift, int floor) => floor >= 0 ? s_ByLanding.Of(LiftRules.Key(lift, floor)) : null;
 
         [SerializeField] internal Transform PanelA, PanelB;
         [Tooltip("The panels' colliders, on the panels themselves (DoorLeaf).")]
@@ -53,13 +54,12 @@ namespace Stealth.Level
 
         void OnEnable()
         {
-            s_All.Add(this);
             Look();
         }
 
         void OnDisable()
         {
-            s_All.Remove(this);
+            if (Floor >= 0) s_ByLanding.Drop(LiftRules.Key(Lift, Floor), this);
             m_Watch?.Stop();
             m_Trip?.Stop();
         }
@@ -71,6 +71,7 @@ namespace Stealth.Level
         void Look()
         {
             if (Floor < 0) return;
+            s_ByLanding.Put(LiftRules.Key(Lift, Floor), this);
             (m_Watch ??= new KeyWatch(this, Follow, World.LiftChanged)).Set(Lift);
             Follow();
         }
@@ -111,7 +112,7 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            s_All.Clear();
+            s_ByLanding.Clear();
         }
     }
 }

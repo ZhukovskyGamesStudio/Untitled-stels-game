@@ -31,11 +31,15 @@ namespace Stealth.Level
 
         readonly Dictionary<int, GameObject> m_Cells = new();
 
+        (int lo, int hi)? m_Round; // the segments asked for last
+
         /// <summary>Keep the tunnel round local x (the car's, in this tunnel's frame).</summary>
         public void Follow(float x)
         {
             int lo = Mathf.Max(From, Mathf.FloorToInt((x - Behind) / SewerPlan.SegmentLength));
             int hi = Mathf.Min(To, Mathf.FloorToInt((x + Ahead) / SewerPlan.SegmentLength));
+            if (m_Round == (lo, hi)) return; // (the car is still in the same segment)
+            m_Round = (lo, hi);
             var gone = new List<int>();
             foreach (var k in m_Cells.Keys) if (k < lo - 2 || k > hi + 2) gone.Add(k);
             foreach (int k in gone) { Destroy(m_Cells[k]); m_Cells.Remove(k); }
@@ -49,6 +53,7 @@ namespace Stealth.Level
         {
             foreach (var go in m_Cells.Values) Destroy(go);
             m_Cells.Clear();
+            m_Round = null;
             if (HideWhileFollowing != null) HideWhileFollowing.SetActive(true);
         }
 

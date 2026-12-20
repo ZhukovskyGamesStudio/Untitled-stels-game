@@ -83,7 +83,6 @@ namespace Stealth.Game
             if (m_Game.Phase != RunPhase.Playing || l == null || l.Objective != ObjectiveKind.Vault || console < 0 || console >= l.VaultConsoles.Count
                 || m_Game.IsOpened(OpenKeys.Console(console))) return;
             m_Game.OpenedKeys.Add(OpenKeys.Console(console));
-            m_Game.OpenedVersion++;
             m_Game.Danger.ComputerUsedServer(GameDanger.ConsoleKey(console)); // (a computer: the house notices)
             int solved = m_Game.VaultSolved;
             if (solved < l.VaultConsoles.Count)
@@ -92,7 +91,6 @@ namespace Stealth.Game
                 return;
             }
             m_Game.OpenedKeys.Add(OpenKeys.Door(l.VaultDoor));
-            m_Game.OpenedVersion++;
             m_Game.Banner(Loc.Pack("banner.vault_unlocked"));
         }
 
@@ -104,7 +102,6 @@ namespace Stealth.Game
                 || !m_Game.IsOpened(OpenKeys.Door(door)) || m_Game.IsOpened(OpenKeys.Stage(JobStage.VaultOpen))) return;
             m_Game.OpenedKeys.Add(OpenKeys.Stage(JobStage.VaultOpen));
             m_Game.Danger.RaiseDangerServer(DangerEvent.Vault);
-            m_Game.OpenedVersion++;
         }
 
         /// <summary>
@@ -159,8 +156,7 @@ namespace Stealth.Game
         void SetStage(int key, bool on)
         {
             if (on == m_Game.IsOpened(key)) return;
-            if (on) m_Game.OpenedKeys.Add(key); else m_Game.OpenedKeys.Remove(key);
-            m_Game.OpenedVersion++;
+            m_Game.OpenedKeys.Set(key, on);
         }
 
         /// <summary>
@@ -182,7 +178,6 @@ namespace Stealth.Game
             }
             SetStage(OpenKeys.Stage(JobStage.CageFound), true);
             m_Game.OpenedKeys.Add(OpenKeys.CageOpen(prop));
-            m_Game.OpenedVersion++;
             m_Game.Camp.PersonRescued();
             var cage = Interactable.Find(UseKind.Cage, prop);
             var at = cage != null ? cage.transform.position + cage.transform.forward * (HouseFeatures.CageSize / 2f + 0.5f) : l.Props[prop].Position;

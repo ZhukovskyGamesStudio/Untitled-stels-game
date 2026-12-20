@@ -122,6 +122,14 @@ namespace Stealth.UI
         /// </summary>
         public static Color EtchOf(Color team)
         {
+            if (!s_Etched.TryGetValue(team, out var etched)) s_Etched[team] = etched = Lifted(team);
+            return etched;
+        }
+
+        static readonly System.Collections.Generic.Dictionary<Color, Color> s_Etched = new(); // (the few team colours)
+
+        static Color Lifted(Color team)
+        {
             for (float t = 0f; t < 1f; t += 0.05f)
             {
                 var c = Color.Lerp(team, Etch, t).A(1f);

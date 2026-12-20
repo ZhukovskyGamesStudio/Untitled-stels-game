@@ -140,7 +140,6 @@ namespace Stealth.Game
                 if (c.GetComponentInParent<PlayerController>() == null && c.GetComponentInParent<WorldItem>() == null && c.attachedRigidbody == null)
                     return false;
             m_Game.OpenedKeys.Add(OpenKeys.Hole(floor, cells.x, cells.y));
-            m_Game.OpenedVersion++;
             NoiseSystem.EmitServer(point, Tuning.Items.Crafted.HoleNoise);
             return true;
         }
@@ -149,9 +148,8 @@ namespace Stealth.Game
         IEnumerable<(int floor, RectInt cells)> HolesMade()
         {
             int n = Mathf.Max(1, Mathf.RoundToInt(Tuning.Items.Crafted.HoleSize / HousePlan.Res));
-            foreach (int key in m_Game.OpenedKeys)
+            foreach (int key in m_Game.OpenedKeys.Of(OpenKind.Hole))
             {
-                if (OpenKeys.KindOf(key) != OpenKind.Hole) continue;
                 var (f, x, z) = OpenKeys.HoleOf(key);
                 yield return (f, new RectInt(x, z, n, n));
             }
@@ -175,8 +173,8 @@ namespace Stealth.Game
             var h = m_House.Value;
             var layout = ActiveLevel.Layout;
             // (the keys are this house's only once it is the house being played: on the drive the old house's are still there)
-            if (!ActiveLevel.Ready || ActiveLevel.Root == null || layout == null || layout.Seed != m_Game.Level.Seed || m_Game.OpenedVersion == h.Seen) return;
-            h.Seen = m_Game.OpenedVersion;
+            if (!ActiveLevel.Ready || ActiveLevel.Root == null || layout == null || layout.Seed != m_Game.Level.Seed || m_Game.OpenedKeys.VersionOf(OpenKind.Hole) == h.Seen) return;
+            h.Seen = m_Game.OpenedKeys.VersionOf(OpenKind.Hole);
             bool cut = false;
             foreach (var (f, cells) in HolesMade())
             {
@@ -189,7 +187,9 @@ namespace Stealth.Game
 
         float m_SensorsAt;
 
-        readonly Dictionary<Detector, Vector3> m_SeenAt = new();
+        Dictionary<Detector, Vector3> m_SeenAt = new(), m_SeenNow = new(); // where the robots round the sensors stood last time, and stand now
+        /// <summary>A sensor knows where the robots this much beyond its range stand too, metres: one that comes into range has a speed already.</summary>
+        const float SensorMargin = 3f;
 
         /// <summary>
         /// Server, a few times a second: every robot sensor lying on a floor marks the moving robots it sees — as a press of
@@ -197,28 +197,23 @@ namespace Stealth.Game
         /// </summary>
         internal void UpdateRoboSensorsServer()
         {
+            if (WorldItem.Sensors.Count == 0) { m_SeenAt.Clear(); return; }
             if (Time.time < m_SensorsAt) return;
             float dt = Time.time - m_SensorsAt + 0.25f;
             m_SensorsAt = Time.time + 0.25f;
             var s = Tuning.Items.Crafted;
             var team = Tuning.Player.Team;
-            var robots = new List<(Detector d, float speed)>();
-            if (m_SeenAt.Count > Detector.All.Count + 8)
-                foreach (var gone in m_SeenAt.Keys.Where(k => k == null).ToList()) m_SeenAt.Remove(gone);
-            foreach (var d in Detector.All)
+            m_SeenNow.Clear();
+            foreach (var item in WorldItem.Sensors)
             {
-                if (d is not RobotController || d.IsHacked) continue;
-                var at = d.transform.position;
-                float speed = m_SeenAt.TryGetValue(d, out var was) ? (at - was).magnitude / Mathf.Max(0.05f, dt) : 0f;
-                m_SeenAt[d] = at;
-                robots.Add((d, speed));
-            }
-            foreach (var item in WorldItem.All)
-            {
-                if (item.Shape != ItemCatalog.RoboSensor || item.Taking || (item.Body != null && !item.Body.IsSleeping() && item.Body.linearVelocity.sqrMagnitude > 0.01f)) continue;
+                if (item.Taking || (item.Body != null && !item.Body.IsSleeping() && item.Body.linearVelocity.sqrMagnitude > 0.01f)) continue;
                 var eye = item.transform.position + Vector3.up * 0.15f;
-                foreach (var (d, speed) in robots)
+                foreach (var d in Detector.Around(eye, s.SensorRange + SensorMargin))
                 {
+                    if (d is not RobotController || d.IsHacked) continue;
+                    var at = d.transform.position;
+                    float speed = m_SeenAt.TryGetValue(d, out var was) ? (at - was).magnitude / Mathf.Max(0.05f, dt) : 0f;
+                    m_SeenNow[d] = at;
                     var target = d.Position;
                     if (d.IsMarked || !CraftedRules.SensorSees(target - eye, item.transform.forward, speed, s)) continue;
                     if (Physics.Linecast(eye, target, out var hit, LevelMetrics.SightMask, QueryTriggerInteraction.Ignore)
@@ -227,6 +222,7 @@ namespace Stealth.Game
                     m_Game.Link.BroadcastPing(ulong.MaxValue, PingKind.Enemy, target, d.NetId);
                 }
             }
+            (m_SeenAt, m_SeenNow) = (m_SeenNow, m_SeenAt);
         }
 
         /// <summary>
