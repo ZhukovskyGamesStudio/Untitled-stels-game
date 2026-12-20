@@ -184,14 +184,14 @@ namespace Stealth.Level
             foreach (var r in l.Plan.Rooms)
             {
                 float pref = HouseRules.Of(l).ChargingPreference(l, r);
-                if (pref <= 0f || r.Area < s.MinArea || r.Levels != 1 || (pass < 2 && l.ZoneOf(r.Id) != zone)) continue;
+                if (pref <= 0f || r.Area < s.MinArea || r.Levels != 1 || r.Landmark != Landmark.None || (pass < 2 && l.ZoneOf(r.Id) != zone)) continue;
                 // the apartment block's floors above the ground are one typical floor: the robots take a room down below
                 if (!HouseRules.Of(l).ChargingRoomOn(l, r)) continue;
                 if (r.Id == l.LobbyRoom || r.Id == l.VaultRoom || r.Id == l.HiddenRoom || r.Id == l.StorageRoom || l.IsChargingRoom(r.Id)) continue;
                 if (l.ExitRoom == r.Id) continue;
                 bool onStairs = false;
                 foreach (var st in l.Stairs) onStairs |= st.Room == r.Id || st.RoomAbove == r.Id;
-                if (onStairs || HasCage(l, r) || HasClimb(l, r)) continue;
+                if (onStairs || l.HoldsCage(r.Id) || HasClimb(l, r)) continue;
                 if (pass == 0 && r.Floor == 0 && Vector3.Distance(r.Center, l.HatchPosition) < AwayFromHatch) continue;
                 float aspect = Mathf.Max(r.Bounds.width, r.Bounds.height) / Mathf.Max(0.5f, Mathf.Min(r.Bounds.width, r.Bounds.height));
                 if (aspect > 3.2f) continue; // a strip of a room: no place for the docks and a way past them
@@ -217,13 +217,6 @@ namespace Stealth.Level
         {
             foreach (var p in l.Props)
                 if (l.IsClimbPiece(p.Position) && l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == r.Id) return true;
-            return false;
-        }
-
-        static bool HasCage(LevelLayout l, PlanRoom r)
-        {
-            foreach (var p in l.Props)
-                if (p.Kind == PropKind.Cage && l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == r.Id) return true;
             return false;
         }
 

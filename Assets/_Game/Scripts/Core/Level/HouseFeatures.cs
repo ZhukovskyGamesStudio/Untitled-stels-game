@@ -164,7 +164,7 @@ namespace Stealth.Level
             var candidates = new List<PlanRoom>();
             foreach (var r in plan.Rooms)
             {
-                if (r.Id == l.LobbyRoom || r.Levels > 1 || RoomTraits.Circulation(r.Type) || r.Type == RoomType.Storage) continue;
+                if (r.Id == l.LobbyRoom || r.Levels > 1 || RoomTraits.Circulation(r.Type) || r.Type == RoomType.Storage || r.Landmark != Landmark.None) continue;
                 if (r.Area < s.HiddenRoomMinArea || r.Area > s.HiddenRoomMaxArea || HasStair(l, r.Id)) continue;
                 bool enclosed = true;
                 int walls = 0;
@@ -381,7 +381,7 @@ namespace Stealth.Level
         }
 
         internal static bool Plain(LevelLayout l, PlanRoom r) =>
-            r.Id != l.LobbyRoom && r.Id != l.SealedRoom && r.Id != l.HiddenRoom && r.Id != ExitRoomId(l) && r.Levels == 1 &&
+            r.Id != l.LobbyRoom && r.Id != l.SealedRoom && r.Id != l.HiddenRoom && r.Id != ExitRoomId(l) && r.Levels == 1 && r.Landmark == Landmark.None &&
             !RoomTraits.Circulation(r.Type) && !RoomTraits.FloorTaken(r.Type) && !HasStair(l, r.Id);
 
         /// <summary>

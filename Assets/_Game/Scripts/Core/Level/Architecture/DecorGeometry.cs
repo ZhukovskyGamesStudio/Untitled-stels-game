@@ -146,12 +146,24 @@ namespace Stealth.Level
             return parts;
         }
 
-        /// <summary>Along-wall spans of the windows on this face (only outer walls have windows).</summary>
+        /// <summary>
+        /// Along-wall spans of the holes in this face: its windows (only outer walls have them) and every opening of the wall
+        /// it is a face of (a doorway, an inner window, a crawl way: a full-height face may run past one).
+        /// </summary>
         internal static List<(float, float)> WindowHoles(WallFace f, LevelShell shell)
         {
             var holes = new List<(float, float)>();
-            if (!f.Exterior) return holes;
             var dir = f.Along;
+            foreach (var o in shell.Openings)
+            {
+                if (o.Floor != f.Floor || Mathf.Abs(Vector3.Dot(o.Along, f.Normal)) > 0.1f) continue;
+                var d = new Vector3(o.Center.x - f.A.x, 0f, o.Center.z - f.A.z);
+                if (Mathf.Abs(Vector3.Dot(d, f.Normal)) > 0.3f) continue; // (the opening's centre line, half a wall behind the face)
+                float u = Vector3.Dot(d, dir);
+                if (u < -o.Width / 2f || u > f.Length + o.Width / 2f) continue;
+                holes.Add((u - o.Width / 2f, u + o.Width / 2f));
+            }
+            if (!f.Exterior) { holes.Sort((a, b) => a.Item1.CompareTo(b.Item1)); return holes; }
             foreach (var (pos, _) in shell.Windows)
             {
                 if (LevelLayout.FloorOf(pos.y - LevelMetrics.WindowCenterY) != f.Floor) continue;

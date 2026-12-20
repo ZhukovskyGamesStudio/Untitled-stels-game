@@ -268,6 +268,7 @@ namespace Stealth.Level
                 if (CalmRoom(room)) { i--; continue; } // (the room is used up: the loop still ends)
                 var (c, inward) = PatrolPlan.CornerOf(l, room, rng, 0.45f);
                 if (room.Floor == 0 && Vector3.Distance(c, l.HatchPosition) < HatchPlacer.HatchUnwatched) continue; // not over the team's heads
+                if (l.Plan.RoomAt(c + Vector3.up * 0.3f) != room) continue; // (a corner of a room of two rectangles in the next room)
                 var pos = c + Vector3.up * (WallHeight - 0.3f);
                 l.CameraSpots.Add(new Pose(pos, Quaternion.LookRotation(inward)));
             }

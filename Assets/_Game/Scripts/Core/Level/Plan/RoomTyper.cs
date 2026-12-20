@@ -101,7 +101,7 @@ namespace Stealth.Level
                 foreach (var r in regions)
                 {
                     if (!r.Court || r.Cells.Count == 0) continue;
-                    int levels = Mathf.Min(3, c.Floors);
+                    int levels = c.Spine != null ? c.Floors : Mathf.Min(3, c.Floors); // (a hospital's light court: up to the roof)
                     bool ok = levels > 1;
                     for (int up = 1; up < levels && ok; up++)
                     {

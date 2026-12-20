@@ -486,6 +486,13 @@ namespace Stealth.Level
         public readonly List<Pose> ChargingDocks = new();
         /// <summary>The room is one of the charging rooms.</summary>
         public bool IsChargingRoom(int room) => room >= 0 && ChargingRooms.Contains(room);
+        /// <summary>The hostage's cage stands in the room (the main job's: never a dead room, always guarded).</summary>
+        public bool HoldsCage(int room)
+        {
+            foreach (var p in Props)
+                if (p.Kind == PropKind.Cage && RoomAt(p.Position + Vector3.up * 0.3f)?.Id == room) return true;
+            return false;
+        }
         /// <summary>The charging room a dock (one of <see cref="ChargingDocks"/>) stands in, −1 none.</summary>
         public int RoomOfDock(Pose dock) => RoomAt(dock.position + Vector3.up * 0.3f)?.Id ?? -1;
         /// <summary>Each overload terminal (its prop in <see cref="Terminals"/>) → the charging room whose docks it burns.</summary>

@@ -24,6 +24,8 @@ namespace Stealth.Level
             var ground = c.Blocks;
             // a hospital's spine: one main corridor every floor shares (Docs/HospitalWayfinding.md, A2)
             if (c.B.Hospital && ground.Scheme == BlockScheme.Streets) c.Spine = HospitalSpine.Plan(c);
+            // and its light court beside the spine's trunk, the same on every floor (Docs/HospitalWayfinding.md, D2)
+            if (HospitalCourt.Plan(c) is RectInt court) ground.Courts.Add(court);
             ground.Floors = new BlockPlan[c.Floors];
             ground.Floors[0] = ground;
             PlanFloor(c, ground, -1, c.Rng(0xB10C));
@@ -72,6 +74,7 @@ namespace Stealth.Level
             {
                 Reserve(c.Lobby);
                 bp.LobbyBlock = 0;
+                bp.Lobby = true;
                 // (a hospital: only the halls that stand here; the other plans were drawn with the upper floors' halls kept too)
                 foreach (var h in c.Halls) if (h.floor == 0 || !c.B.Hospital) Reserve(h.hall);
             }
@@ -87,6 +90,19 @@ namespace Stealth.Level
                 Reserve(core.Landing);
                 foreach (var p in core.Shafts.allPositionsWithin) bp.In[p.x / M, p.y / M] = false;
             }
+            // a hospital's light court: a block nothing cuts and no corridor crosses (the court scheme lays its own, Lay)
+            if (c.Spine != null)
+                foreach (var q in bp.Courts)
+                {
+                    bool free = true;
+                    for (int x = q.xMin; x < q.xMax && free; x++)
+                        for (int z = q.yMin; z < q.yMax && free; z++) free = bp.In[x, z] && bp.Block[x, z] < 0;
+                    if (!free) continue;
+                    int id = bp.Reserved.Count;
+                    bp.Reserved.Add(true);
+                    for (int x = q.xMin; x < q.xMax; x++)
+                        for (int z = q.yMin; z < q.yMax; z++) bp.Block[x, z] = id;
+                }
             // the scheme's own parts first: a racetrack's core, the courts, the front of house, the halves of a mirrored plan
             int lo = 8, hi = bp.Station ? 16 : 15;
             if (bp.Scheme >= BlockScheme.Racetrack) Lay(c, bp, rng, ref lo, ref hi);

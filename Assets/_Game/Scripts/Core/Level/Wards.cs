@@ -80,7 +80,9 @@ namespace Stealth.Level
             int want = Count(s, l.LevelIndex);
             foreach (var room in ranked)
             {
-                bool must = room.Id == l.VaultRoom || Worth(l, room, -1) >= 800f || IsCageRoom(l, room);
+                // a dead room is the renegades' (DangerZones.Untouched): no trap, device or camera of the house's, whatever lies there
+                if (DangerZones.Untouched(l.ZoneOf(room.Id))) continue;
+                bool must = room.Id == l.VaultRoom || Worth(l, room, -1) >= 800f || l.HoldsCage(room.Id);
                 if (guarded.Count >= want && !must) break;
                 if (!must && DangerZones.Rank(l.ZoneOf(room.Id)) == 0) continue; // the green rooms stay all but free of traps
                 // by the team's way in nothing hostile starts (the vault and the hostage are never there)
@@ -125,7 +127,8 @@ namespace Stealth.Level
                 float fromHatch = room.Floor == 0 ? Vector3.Distance(corner, l.HatchPosition) : float.MaxValue;
                 bool near = fromHatch <= CameraNearHatch;
                 if (near) { } // the team's way in: no watcher there (the trap at the door does it)
-                else if (fromHatch <= NearHatch || rng.NextDouble() < s.CameraChance) // (a camera may hang closer than a sensor)
+                // (a camera may hang closer than a sensor; never from a corner in the next room — a room of two rectangles)
+                else if ((fromHatch <= NearHatch || rng.NextDouble() < s.CameraChance) && l.Plan.SpaceAt(room.Floor, new Vector2(corner.x, corner.z)) == room.Id) // (the corner's y is 0 on every floor)
                     l.CameraSpots.Add(new Pose(corner + Vector3.up * (y + LevelMetrics.WallHeight - 0.3f), Quaternion.LookRotation(look)));
                 else if (MotionSensorSpot.In(l, room) is Vector3 ceiling) // a motion sensor in the middle of the ceiling, clear of the lamps
                     l.RobotSpawns.Add(new RobotSpawn { Kind = RobotKind.MotionSensor, Floor = room.Floor, Position = ceiling, Rotation = Quaternion.identity });
@@ -134,13 +137,6 @@ namespace Stealth.Level
             }
             l.WardedRooms.AddRange(guarded);
             return guarded;
-        }
-
-        static bool IsCageRoom(LevelLayout l, PlanRoom room)
-        {
-            foreach (var p in l.Props)
-                if (p.Kind == PropKind.Cage && l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == room.Id) return true;
-            return false;
         }
 
         /// <summary>The room's main way in (a door, an open passage or a breach) and the direction into the room.</summary>

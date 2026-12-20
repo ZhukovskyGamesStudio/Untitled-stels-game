@@ -47,6 +47,11 @@ namespace Stealth.Level
         internal static void TypeHospital(PlanContext c, int f, List<PlanRegion> regions, System.Random rng, HashSet<PlanRegion> onCorridor, HashSet<PlanRegion> nearCorridor)
         {
             var rooms = Typeable(regions);
+            // the light court's garden (HospitalCourt): the ground floor's landmark, the floors above look down into it
+            bool court = false;
+            if (f == 0)
+                foreach (var r in regions)
+                    if (r.Piece == RegionPiece.Atrium && r.Cells.Count > 0) { r.Type = RoomType.Lounge; r.Typed = true; r.Landmark = Landmark.Court; court = true; }
             bool top = f == c.Floors - 1 && f > 0;
             var core = HallCentres(c, f);
             // the departments: a part of the floor each (none without a spine)
@@ -120,7 +125,7 @@ namespace Stealth.Level
                     Claim(r, HospitalUnit.Theatres);
                 }
             // the floor's landmark next: before the departments take every room along the main corridor
-            if (units.Length > 0) PickLandmark(c, f, regions, rooms, core);
+            if (units.Length > 0 && !court) PickLandmark(c, f, regions, rooms, core);
             Take(RoomType.Restroom, f == 0 ? 2 : 1, HospitalUnit.None, r => Size(r, 8f, 26f) + NearCore(r) - Facade(c, r));
             if (f == 0) Take(RoomType.Kitchen, 1, HospitalUnit.Services, r => Size(r, 24f, 50f) + NearCore(r) * 0.3f);
             // the outpatients by the entrance (HBN 12: entrance → reception and waiting in the lobby → the clinics off it)
@@ -144,11 +149,11 @@ namespace Stealth.Level
                 Take(RoomType.Imaging, profile.Imaging, HospitalUnit.Diagnostics, r => Size(r, 22f, 70f) + Door(r) + (Thin(r) < 9 || !Square(r) ? float.MinValue : Thin(r) < 13 ? -50f : 0f) - Facade(c, r) + AreaOf(r) * 0.2f);
                 // the pharmacy after the imaging rooms (their scanners want the square rooms), a room of its own size so every
                 // piece of its layout fits (ClinicRooms.PharmacyLayoutOf): one door off a corridor, no windows
-                // (LevelGeometry.WindowCuts), near the core; 30–90 m², the bigger the better up to ~55 (shelves on the walls, a
+                // (LevelGeometry.WindowCuts), near the core; 36–90 m² (a smaller one has no room for the stock layout's table and its four steel shelves), the bigger the better up to ~55 (shelves on the walls, a
                 // counter, rows of shelving or islands in the middle with walks round them), 4.5 m across at least; where the
                 // floor has none, the biggest of 20–50 m² (shelves and one piece)
                 bool pharmacy = false;
-                Take(RoomType.Pharmacy, 1, HospitalUnit.Outpatients, r => Size(r, 30f, 90f) + Door(r) + (Thin(r) < 9 ? float.MinValue : 0f) - Facade(c, r) * 2f
+                Take(RoomType.Pharmacy, 1, HospitalUnit.Outpatients, r => Size(r, 36f, 90f) + Door(r) + (Thin(r) < 9 ? float.MinValue : 0f) - Facade(c, r) * 2f
                     + Mathf.Min(AreaOf(r), 55f) * 0.3f - Mathf.Min(FromLobby(r), 30f) * 0.2f);
                 foreach (var r in rooms) pharmacy |= r.Typed && r.Type == RoomType.Pharmacy;
                 if (!pharmacy)
@@ -511,7 +516,7 @@ namespace Stealth.Level
                 la.Add(b);
                 lb.Add(a);
             }
-            bool Way(PlanRegion r) => r.Type == RoomType.Corridor || r.Fixed;
+            bool Way(PlanRegion r) => r.Type == RoomType.Corridor || r.Fixed && !r.Court; // (a light court's garden is no way)
             for (int round = 0; round < 40; round++)
             {
                 var reached = new HashSet<int>();

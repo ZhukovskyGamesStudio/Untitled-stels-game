@@ -57,4 +57,16 @@ Order: A1, A2, then B, C, D, E. Every part is gated on the hospital and draws no
   (`FloorDoorways.OnLandmark`). `LandmarkFurnishing`: the café's counter with the coffee machine (and its fridge), round
   tables with chairs, plants; the waiting hall's television with a row of seats, rows back to back or a round bench
   planter in the middle, plants, a water cooler. 30 hospitals: 97% of the floors have one, 98% of them open and furnished.
-  The plan pictures show them (café brown, waiting hall gold). Next: D2, the light court.
+  The plan pictures show them (café brown, waiting hall gold).
+- D2 — built (2026-12-20), not yet played: the light court (`HospitalCourt`). Six hospitals in ten (by the house) try for
+  one: a rectangle 8–12 m along a straight run of the spine's trunk and 6–10 m deep, just past the main way's band, clear
+  of the lobby, every floor's stair halls and the lifts by a metre, with 4 m of rooms behind it — where no such place is,
+  against the facade. It is a block of its own on every floor (`BlockPlan.Courts`, reserved in `BlockPlanner.PlanFloor`:
+  nothing cuts it, no corridor crosses it), its ground-floor room `Fixed` (no scrap joins it) and open up to the roof
+  (`RoomTyper.Atriums`: a hospital's court all its floors); the ground floor's landmark (`Landmark.Court`, then no café or
+  waiting hall there), open to its corridor, a garden (`LandmarkFurnishing`: round benches round planters, planters
+  between benches, planter walls, benches, a sculpture); every floor above looks down into it over a gallery along the
+  main corridor. 40 hospitals: 18 have one, every one to the roof, with its galleries. Landmarks are kept out of the
+  charging and storage rooms, the hidden room and the features' rooms, and out of the zones' furniture swap (they stay
+  what they are). The garden is no way: a room beside it still opens onto a corridor (`ReachCorridors`, `KeepReachable`). Not done: signs whose way runs through a stair hall read as "the lane ends" to `Wayfinding.Follow`
+  (91% reached with courts, 95% without; the test holds 90%).

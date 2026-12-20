@@ -85,6 +85,7 @@ namespace Stealth.Level
                 {
                     if (f.Room != room.Id || f.Y0 > 0.001f || f.Length < 1.2f) continue;
                     var rot = Quaternion.LookRotation(-f.Normal);
+                    var holes = WindowHoles(f, shell); // (the face under an inner window or a crawl way stands on the floor too)
                     int n = Count(rng, f.Length * RuinWallDensity);
                     for (int i = 0; i < n; i++)
                     {
@@ -93,6 +94,7 @@ namespace Stealth.Level
                         float u = rng.Range(s / 2f + 0.1f, f.Length - s / 2f - 0.1f);
                         // the leaks of a flooded room run down from the ceiling, the rest sit low where the damp climbs
                         float yc = flooded ? LevelMetrics.WallHeight - 0.05f - h / 2f : rng.Range(h / 2f, Mathf.Max(h / 2f, 1.4f));
+                        if (Inside(holes, u, s / 2f)) continue;
                         list.Add(new DecorPiece
                         {
                             Kind = DecorKind.WallDecal, Ruin = true, Variant = flooded ? -1 : rng.Next(16), Rotation = rot,

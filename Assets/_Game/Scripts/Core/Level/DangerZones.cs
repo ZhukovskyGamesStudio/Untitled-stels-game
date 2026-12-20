@@ -284,7 +284,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// The dead parts: a few rooms that hang together, far from the core, off the way out, of no use to anyone (not the
-        /// entry, the exit, the main job, the storage, the charging, the control or the hidden room), out of the way (dead
+        /// entry, the exit, the main job (the vault, the hostage's cage), the storage, the charging, the control or the hidden room), out of the way (dead
         /// ends first). A part on the ground floor is flooded by chance, the rest ruined.
         /// </summary>
         static void DeadParts(LevelLayout l, DangerSettings s, RoomGraph graph, HashSet<int> safe, HashSet<int> calm, int[] fromCore, float total)
@@ -298,7 +298,7 @@ namespace Stealth.Level
                 var r = l.Plan.Rooms[i];
                 return l.Zones[i] != DangerZone.Red && !safe.Contains(i) && !calm.Contains(i) && !RoomTraits.Circulation(r.Type)
                     && r.Type is not (RoomType.Utility or RoomType.ChargingStation or RoomType.ControlRoom)
-                    && i != l.EntryRoom && i != l.ExitRoom && i != l.VaultRoom && i != l.StorageRoom && !l.IsChargingRoom(i) && i != l.HiddenRoom;
+                    && i != l.EntryRoom && i != l.ExitRoom && i != l.VaultRoom && !l.HoldsCage(i) && i != l.StorageRoom && !l.IsChargingRoom(i) && i != l.HiddenRoom;
             }
             int farthest = 1;
             foreach (int f in fromCore) farthest = Mathf.Max(farthest, f);

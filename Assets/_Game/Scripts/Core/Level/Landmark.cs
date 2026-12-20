@@ -11,5 +11,7 @@ namespace Stealth.Level
         WaitingHall,
         /// <summary>A café: its counter with the coffee machine, round tables and chairs.</summary>
         Cafe,
+        /// <summary>The light court's garden (<see cref="HospitalCourt"/>): planters and benches, open to the sky over the galleries of the floors above.</summary>
+        Court,
     }
 }

@@ -191,13 +191,53 @@ namespace Stealth.Tests
                         && plan.Rooms[d.RoomA == room.Id ? d.RoomB : d.RoomA].Type == RoomType.Corridor)) open++;
                     var kinds = l.Props.Where(p => plan.RoomAt(p.Position + Vector3.up * 0.3f) == room).Select(p => p.Kind).ToList();
                     // (its main piece: a narrow café may have no room for a table)
-                    if (kinds.Contains(room.Landmark == Landmark.Cafe ? PropKind.CoffeeMachine : PropKind.WaitingSeats)) furnished++;
+                    if (room.Landmark switch
+                    {
+                        Landmark.Cafe => kinds.Contains(PropKind.CoffeeMachine),
+                        Landmark.Court => kinds.Contains(PropKind.PlanterLarge) || kinds.Contains(PropKind.RoundBenchPlanter) || kinds.Contains(PropKind.PlanterDivider),
+                        _ => kinds.Contains(PropKind.WaitingSeats),
+                    }) furnished++;
                 }
             }
             Assert.GreaterOrEqual(with, floors * 0.85f, $"floors with a landmark: {with} of {floors}");
             Assert.GreaterOrEqual(open, with * 0.9f, $"landmarks open to a corridor: {open} of {with}");
             Assert.GreaterOrEqual(furnished, with * 0.85f, $"landmarks furnished as what they are: {furnished} of {with}");
             Assert.That(cafes, Is.InRange(1, with - 1), "cafés and waiting halls both");
+        }
+
+        [Test]
+        public void ALightCourtRisesToTheRoofBesideTheMainCorridor()
+        {
+            int courts = 0;
+            foreach (var l in Houses())
+            {
+                var plan = l.Plan;
+                var court = l.Rooms.FirstOrDefault(r => r.Landmark == Landmark.Court);
+                if (court == null) continue;
+                courts++;
+                Assert.AreEqual(plan.Ground, court.Floor, $"{Name(l)}: the court's garden is on the ground floor");
+                Assert.AreEqual(plan.Floors - court.Floor, court.Levels, $"{Name(l)}: the court open up to the roof");
+                Assert.IsTrue(l.Doorways.Any(d => d.Kind == EdgeType.Open && (d.RoomA == court.Id || d.RoomB == court.Id)), $"{Name(l)}: the garden open to its corridor");
+                // every floor above looks down into it from a corridor (a gallery of 4 m at least)
+                for (int f = court.Floor + 1; f < plan.Floors; f++)
+                {
+                    int gallery = 0;
+                    for (int x = 0; x < plan.NX; x++)
+                        for (int z = 0; z < plan.NZ; z++)
+                        {
+                            if (plan.KindAt(f, x, z) != CellKind.Void || plan.IdAt(f, x, z) != court.Id) continue;
+                            bool by = false;
+                            foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                            {
+                                int X = x + dx, Z = z + dz;
+                                by |= X >= 0 && Z >= 0 && X < plan.NX && Z < plan.NZ && plan.KindAt(f, X, Z) == CellKind.Room && plan.Rooms[plan.IdAt(f, X, Z)].Type == RoomType.Corridor;
+                            }
+                            if (by) gallery++;
+                        }
+                    Assert.GreaterOrEqual(gallery, 8, $"{Name(l)} floor {f}: a gallery over the court");
+                }
+            }
+            Assert.Greater(courts, 0, "some hospitals have a light court");
         }
 
         [Test]

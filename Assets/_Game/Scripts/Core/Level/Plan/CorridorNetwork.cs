@@ -513,8 +513,19 @@ namespace Stealth.Level
             {
                 bool isMain = main.Contains(p) && main.Contains(q) || m_MainEdges.Contains(Key(p, q));
                 int size = isMain ? MainCells : LaneCells;
+                // (a hospital: an edge along the lobby has its band wholly on the free side — the cells it lost to the lobby left
+                // a strip too thin to stay a corridor, and the lobby lost its way onto the main corridor; along the other reserved
+                // blocks the shift cost too many plans, its band squeezing the rooms behind it)
+                var shift = Vector2Int.zero;
+                if (m_B.Spine != null && m_B.Lobby)
+                {
+                    var (lo, hi) = Sides(p, q);
+                    bool loTaken = lo >= 0 && lo == m_B.LobbyBlock, hiTaken = hi >= 0 && hi == m_B.LobbyBlock; // (no lobby: −1)
+                    int by = loTaken && !hiTaken ? M : hiTaken && !loTaken ? -(size - M) : 0;
+                    shift = p.y == q.y ? new Vector2Int(0, by) : new Vector2Int(by, 0);
+                }
                 // a 2 / 3 m square at every point of the edge (two points a metre apart: the squares join into a band)
-                foreach (var pt in new[] { p, q }) Mark(pt.x * M - 2, pt.y * M - 2, size, isMain);
+                foreach (var pt in new[] { p, q }) Mark(pt.x * M - 2 + shift.x, pt.y * M - 2 + shift.y, size, isMain);
             }
             // a hall at some crossings: waiting areas, the nurse station's lobby, a lift lobby
             float hallChance = m_B.Scheme switch { BlockScheme.Streets => 0.15f, BlockScheme.Hub => 0.08f, BlockScheme.Racetrack => 0.06f, BlockScheme.Axis => 0.25f, _ => 0f };

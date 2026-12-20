@@ -33,7 +33,8 @@ namespace Stealth.Level
         internal bool[,] In;          // [x, z] metre cell inside the building
         public int[,] Block;        // [x, z] metre cell -> block (−1 outside)
         public readonly List<bool> Reserved = new(); // the lobby's and the stair halls' blocks: never cut, never crossed
-        internal int LobbyBlock = -1;
+        internal int LobbyBlock = -1;   // the lobby's block (an upper floor: the first stair hall's, where its corridors start)
+        internal bool Lobby;            // the block is the lobby itself (the ground floor's plan)
         internal HospitalSpine Spine;  // a hospital's main corridor: no block is cut across it (BlockPlanner.Cut)
         public bool[,] Corridor;    // [x, z] plan cell
         internal bool[,] Main;        // [x, z] plan cell of the main way (3 m)

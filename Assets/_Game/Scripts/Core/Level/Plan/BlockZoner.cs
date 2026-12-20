@@ -47,7 +47,7 @@ namespace Stealth.Level
             BlockRoomTypes.KeepReachable(regions, borders);
             FitRects(regions);
             RoomTyper.AssignTypes(c, f, regions);
-            RoomTyper.Atriums(c, f, regions, owner); // (an office's: the hospital and the station have none)
+            RoomTyper.Atriums(c, f, regions, owner); // (an office's court and atria; a hospital's light court)
             RoomTyper.Commit(c, f, regions, owner);
         }
 
@@ -120,6 +120,8 @@ namespace Stealth.Level
                             Cluster = cl,
                             Piece = piece,
                             Court = piece == RegionPiece.Atrium,
+                            // (a hospital's light court: nothing joins it or is joined to it — the floors above leave its cells open)
+                            Fixed = piece == RegionPiece.Atrium && hospital,
                         };
                         ClaimIn(regions, owner, reg, r, mine);
                     }
@@ -167,7 +169,7 @@ namespace Stealth.Level
         /// </summary>
         static void ReachCorridors(List<PlanRegion> regions, int[,] owner, int nx, int nz)
         {
-            bool Way(PlanRegion r) => r.Type == RoomType.Corridor || r.Fixed;
+            bool Way(PlanRegion r) => r.Type == RoomType.Corridor || r.Fixed && !r.Court; // (a light court's garden is no way)
             for (int pass = 0; pass < 3; pass++)
             {
                 var borders = RegionGrid.Borders(owner, nx, nz);
