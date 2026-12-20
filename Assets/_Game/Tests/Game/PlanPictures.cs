@@ -65,7 +65,7 @@ namespace Stealth.Tests
 
         /// <summary>
         /// Logs/plans/hospital_&lt;seed&gt;_&lt;house&gt;.png — the first hospitals of the seeds; and hospital_…_units.png, the rooms
-        /// coloured by their department (<see cref="UnitColor"/>).
+        /// coloured by their department (<see cref="UnitColor"/>), the corridors by their band, the signs (black: a bar and a tick towards the reader) and the floor numbers (magenta).
         /// </summary>
         [Test, Explicit("writes pictures")]
         public void WriteHospitalPlans()
@@ -250,6 +250,7 @@ namespace Stealth.Tests
                     for (float k = -width / 2f; k <= width / 2f; k += 0.5f / Px) Put(f, p.x + n.x * k, p.y + n.y * k, c);
                 }
             }
+            var ways = units ? Wayfinding.Of(l) : null;
             for (int f = 0; f < plan.Floors; f++)
                 for (int x = 0; x < plan.NX; x++)
                     for (int z = 0; z < plan.NZ; z++)
@@ -261,6 +262,9 @@ namespace Stealth.Tests
                             var r = plan.Rooms[plan.IdAt(f, x, z)];
                             c = TypeColor(r.Type) * (r.Dark ? 0.6f : 1f);
                             if (units) c = r.Unit == HospitalUnit.None ? TypeColor(r.Type) : UnitColor(r.Unit);
+                            // a corridor: the colour of its band (paler than the department's rooms)
+                            var band = ways != null && r.Type == RoomType.Corridor ? ways.UnitAt(f, HousePlan.CellCenter(x, z)) : HospitalUnit.None;
+                            if (band != HospitalUnit.None) c = Color.Lerp(UnitColor(band), Color.white, 0.55f);
                             if (zones)
                             {
                                 c = ZoneColor(l, r.Id);
@@ -294,6 +298,23 @@ namespace Stealth.Tests
                     }
                     float half = o.Kind == EdgeType.Open ? w.Length / 2f : LevelMetrics.ClearWidth(o.Width) / 2f;
                     Line(w.Floor, w.At(Mathf.Max(0f, o.At - half)), w.At(Mathf.Min(w.Length, o.At + half)), color, 0.5f);
+                }
+            }
+            if (ways != null)
+            {
+                // a hanging sign: a black bar across its lane, a tick towards whoever reads it; a floor number: a magenta square
+                foreach (var p in ways.Posts)
+                {
+                    var at = new Vector2(p.Position.x, p.Position.z);
+                    var face = new Vector2(p.Facing.x, p.Facing.z);
+                    var across = new Vector2(-face.y, face.x) * Wayfinding.PostHalfWidth;
+                    Line(p.Floor, at - across, at + across, Color.black, 0.3f);
+                    Line(p.Floor, at, at + face * 0.7f, Color.black, 0.2f);
+                }
+                foreach (var q in ways.Plates)
+                {
+                    var at = new Vector2(q.Position.x, q.Position.z);
+                    Line(q.Floor, at - new Vector2(0.35f, 0f), at + new Vector2(0.35f, 0f), new Color(0.9f, 0.1f, 0.8f), 0.7f);
                 }
             }
             foreach (var s in l.Stairs)

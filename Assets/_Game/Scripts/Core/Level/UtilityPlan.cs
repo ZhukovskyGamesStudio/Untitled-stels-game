@@ -155,6 +155,18 @@ namespace Stealth.Level
                         float off = alongX ? s.Center.z - r.yMin : s.Center.x - r.xMin, at = alongX ? s.Center.x : s.Center.z;
                         if (Mathf.Abs(off) < 0.3f) cuts.Add((at - s.HalfWidth - 0.3f, at + s.HalfWidth + 0.3f));
                     }
+                    // and a hospital's signs hung across the corridor (Wayfinding)
+                    if (Wayfinding.Of(l) is { } ways)
+                        foreach (var p in ways.Posts)
+                        {
+                            if (p.Floor != room.Floor) continue;
+                            var width = new Vector3(-p.Facing.z, 0f, p.Facing.x) * Wayfinding.PostHalfWidth;
+                            var a0 = p.Position - width;
+                            var a1 = p.Position + width;
+                            var foot = Rect.MinMaxRect(Mathf.Min(a0.x, a1.x) - 0.05f, Mathf.Min(a0.z, a1.z) - 0.05f, Mathf.Max(a0.x, a1.x) + 0.05f, Mathf.Max(a0.z, a1.z) + 0.05f);
+                            if (!foot.Overlaps(line)) continue;
+                            cuts.Add(alongX ? (foot.xMin - 0.3f, foot.xMax + 0.3f) : (foot.yMin - 0.3f, foot.yMax + 0.3f));
+                        }
                     // and so do the grates in the ceiling (a duct along under a grate hid the way up)
                     foreach (var g in CeilingDecor.GratesOf(l, room))
                     {

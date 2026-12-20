@@ -122,7 +122,8 @@ namespace Stealth.Tests
         {
             // a hall in the middle, and hardly a loop of corridor
             Assert.GreaterOrEqual(Of(HouseKind.Abandoned).Count(l => LayoutSignature.WidestCorridor(l) >= 5f), Each - 2, Table());
-            Assert.Less(Mean(HouseKind.Abandoned, LayoutSignature.Islands), Mean(HouseKind.Hospital, LayoutSignature.Islands), Table());
+            // (an absolute bound: since the hospital runs one spine it has hardly a loop either, nothing to compare with)
+            Assert.LessOrEqual(Mean(HouseKind.Abandoned, LayoutSignature.Islands), 0.25f, Table());
         }
     }
 }

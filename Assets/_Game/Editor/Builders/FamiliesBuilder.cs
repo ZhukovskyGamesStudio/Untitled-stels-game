@@ -227,6 +227,7 @@ namespace Stealth.EditorTools
             SurfacesBuilder.WallPaint("Real_Plaster2", "D6CEBF", 0.05f);
             SurfacesBuilder.WallPaint("Paint_White", "DEE0DD", 0.1f);
             SurfacesBuilder.WallPaint("Paint_Band", "9A9582", 0.8f);
+            WayfindingBuilder.BuildPaints(); // (a hospital's departments' bands)
             // (rooms of one kind are not all one beige: a sage and a slate-blue wall among them, RealisticRoomLooks)
             SurfacesBuilder.WallPaint("Paint_Sage", "ABB7A1", 0.1f);
             SurfacesBuilder.WallPaint("Paint_Slate", "9DABB9", 0.1f);

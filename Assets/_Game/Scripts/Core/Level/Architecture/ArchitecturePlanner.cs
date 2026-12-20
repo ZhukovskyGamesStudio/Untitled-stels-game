@@ -19,9 +19,15 @@ namespace Stealth.Level
             var list = new List<DecorPiece>();
             if (shell == null || g == null) return list;
             var switches = layout != null ? UtilityPlan.SwitchSpots(layout, shell) : null;
+            var ways = Wayfinding.Of(layout);
             foreach (var face in shell.Walls)
                 if (WallFaceDecor.InVault(face, layout)) WallFaceDecor.PlanVaultFace(list, face);
-                else WallFaceDecor.PlanFace(list, face, shell, g, DecorLooks.LookOf(face, layout, g), switches, DecorLooks.CeilingOver(face, layout, g), WallFaceDecor.CoveOf(DecorLooks.RoomOf(face, layout), layout, g), layout != null && layout.InBasement(DecorLooks.RoomOf(face, layout)));
+                else
+                {
+                    var room = DecorLooks.RoomOf(face, layout);
+                    WallFaceDecor.PlanFace(list, face, shell, g, DecorLooks.LookOf(face, layout, g), switches, DecorLooks.CeilingOver(face, layout, g), WallFaceDecor.CoveOf(room, layout, g),
+                        layout != null && layout.InBasement(room), ways?.BandOf(face, room));
+                }
             WallFaceDecor.PlanPosts(list, shell, g, layout);
             foreach (var o in shell.Openings) OpeningDecor.PlanOpening(list, o, g, layout);
             if (g.Wall != null || (g.RoomLooks != null && g.RoomLooks.Length > 0))

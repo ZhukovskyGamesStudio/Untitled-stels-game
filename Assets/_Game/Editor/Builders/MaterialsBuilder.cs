@@ -517,6 +517,14 @@ namespace Stealth.EditorTools
                 float inside = Mathf.Min(edge - v, v - notch) * 40f;
                 return Mathf.Clamp01(inside);
             });
+            // A sign's arrow pointing up (+v): a shaft and a head (WaySign turns it left or right).
+            Sprite("WayArrow", 64, 64, (u, v) =>
+            {
+                float x = Mathf.Abs(u - 0.5f) * 2f; // 0 centre .. 1 edge
+                float head = Mathf.Min(v - 0.5f, (0.96f - v) - x * 0.46f) * 50f; // the triangle: base at v = 0.5 (the whole width), tip at the top
+                float shaft = Mathf.Min(Mathf.Min(0.27f - x, v - 0.06f), 0.56f - v) * 50f;
+                return Mathf.Clamp01(Mathf.Max(head, shaft));
+            });
             // A laser beam's glow, across the beam (v): brightest on its line, gone at the sheet's edges; along it (u) even,
             // fading out just at the ends.
             Sprite("BeamGlow", 16, 64, (u, v) =>

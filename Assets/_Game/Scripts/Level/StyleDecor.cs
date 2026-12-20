@@ -225,6 +225,8 @@ namespace Stealth.Level
         static readonly Dictionary<GameObject, bool> s_Mergeable = new();
         /// <summary>The kit of the last rebuild (its vault finishes).</summary>
         static StyleKit s_Kit;
+        /// <summary>Metres one repeat of a department band's paint covers.</summary>
+        const float UnitBandTile = 2f;
         static MaterialPropertyBlock s_Block;
         static readonly int BaseMapSt = Shader.PropertyToID("_BaseMap_ST");
 
@@ -307,6 +309,8 @@ namespace Stealth.Level
                 DecorKind.FloorFinish when p.Threshold => (s_Kit != null && s_Kit.Threshold != null ? s_Kit.Threshold : g.Trim, 1f),
                 DecorKind.FloorFinish when p.Vault && s_Kit != null && s_Kit.VaultFloor != null => (s_Kit.VaultFloor, s_Kit.VaultFloorTile),
                 DecorKind.WallFinish when p.Vault && s_Kit != null && s_Kit.VaultWall != null => (s_Kit.VaultWall, s_Kit.VaultWallTile),
+                DecorKind.WallFinish when p.Unit != HospitalUnit.None && s_Kit != null && s_Kit.UnitBands != null && (int)p.Unit < s_Kit.UnitBands.Length
+                    && s_Kit.UnitBands[(int)p.Unit] != null => (s_Kit.UnitBands[(int)p.Unit], UnitBandTile),
                 DecorKind.WallFinish when p.Variant > 0 => WallOf(p.Variant, g),
                 DecorKind.CeilingFinish when p.Variant > 0 && g.RoomLooks != null && p.Variant <= g.RoomLooks.Length
                     => (g.RoomLooks[p.Variant - 1].Ceiling, g.RoomLooks[p.Variant - 1].CeilingTile),

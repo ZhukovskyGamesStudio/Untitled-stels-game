@@ -138,6 +138,7 @@ namespace Stealth.Tests
         public void TheRoomsAreFurnishedAsAHospital()
         {
             int scanners = 0, rooms = 0, counters = 0, withCounter = 0, theatres = 0, tables = 0;
+            var bare = new List<string>();
             foreach (var l in GeneralHospitals())
             {
                 string name = $"{l.Seed}/{l.LevelIndex}";
@@ -152,6 +153,7 @@ namespace Stealth.Tests
                     var kinds = In(r).ToList();
                     theatres++;
                     if (kinds.Contains(PropKind.SurgicalTable) && kinds.Contains(PropKind.SurgicalLights)) tables++;
+                    else bare.Add($"{name} floor {r.Floor} {r.Bounds.width:0.0}×{r.Bounds.height:0.0} m: {string.Join(", ", kinds.Distinct())}");
                 }
                 // (walls 0.3 m thick and the rule that no piece cuts a room in two leave a narrow imaging room without its machine now and then)
                 var imaging = l.Rooms.Where(r => r.Type == RoomType.Imaging).ToList();
@@ -159,7 +161,7 @@ namespace Stealth.Tests
                 scanners += imaging.Count(r => In(r).Any(k => k is PropKind.CtScanner or PropKind.XrayMachine));
                 Assert.IsTrue(l.Props.Any(p => p.Kind == PropKind.WaitingSeats), $"{name}: waiting seats");
             }
-            Assert.GreaterOrEqual(tables, theatres * 0.7f, $"theatres with their table and lamps: {tables} of {theatres}");
+            Assert.GreaterOrEqual(tables, theatres * 0.7f, $"theatres with their table and lamps: {tables} of {theatres}; without:\n{string.Join("\n", bare)}");
             Assert.GreaterOrEqual(withCounter, counters * 0.7f, $"the stations' counters: {withCounter} of {counters}");
             Assert.GreaterOrEqual(scanners, rooms * 0.6f, $"scanners in the imaging rooms ({scanners} of {rooms})");
         }

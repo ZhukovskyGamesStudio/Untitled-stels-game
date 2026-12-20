@@ -19,3 +19,17 @@ house.name_starts,Рога;Вектор;Гипер;Мега;Техно;Кибе�
 house.name_ends,Софт;Системс;Лаб;Групп;Плюс;Интеграция;Консалтинг;Логистик;Девелопмент;Холдинг;Решения;Сервис;Технологии;Трейд;Капитал;Инвест;Дата;Сеть;Нова,Soft;Systems;Lab;Group;Plus;Integration;Consulting;Logistics;Development;Holding;Solutions;Service;Tech;Trade;Capital;Invest;Data;Net;Nova
 # The conspiracy theorist's flat (TheoristFlat): the stamp on his folders
 prop.secret,СЕКРЕТНО,TOP SECRET
+# A hospital's signs (Wayfinding): departments (way.<HospitalUnit>), stairs, the way out, the floor
+way.outpatients,Поликлиника,Outpatients
+way.diagnostics,Диагностика,Diagnostics
+way.services,Хозяйственный блок,Services
+way.emergency,Приёмный покой,Emergency
+way.ward,Палаты,Wards
+way.intensivecare,Реанимация,Intensive care
+way.theatres,Операционный блок,Operating theatres
+way.labs,Лаборатории,Laboratories
+way.admin,Администрация,Administration
+way.stairs,Лестница,Stairs
+way.exit,Выход,Exit
+way.floor_n,{0} этаж,Floor {0}
+way.floor,этаж,floor

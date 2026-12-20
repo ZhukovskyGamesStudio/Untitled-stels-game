@@ -2203,6 +2203,8 @@ MonoBehaviour:
   LiveMirror: {fileID: 7445876714736774027, guid: f394e13056f08d34dbeb8a8ae0593071, type: 3}
   Window: {fileID: 4495771386970161459, guid: 967f1d0b7a2b1c94a83916401c9e616b, type: 3}
   ExitSign: {fileID: 2646149919273994552, guid: d1da7179ff9da3546ba2242ecb0387f1, type: 3}
+  WaySign: {fileID: 5330788499500974889, guid: 57515115ccb73b54e935dd1f2672d216, type: 3}
+  FloorSign: {fileID: 5574906210694915867, guid: addcdc4ff928b844dbac9d0223dcaa55, type: 3}
   Sewer: {fileID: 4469693803175683064, guid: e36693b2723d52c419f9938675cad691, type: 3}
   Desk: {fileID: 7789335388280679964, guid: a76557ddeaba5244692596793aaaeb0f, type: 3}
   Chair: {fileID: 5625417435751476966, guid: aa6cac0fd562453499c88d7ba64cc021, type: 3}

@@ -237,9 +237,12 @@ namespace Stealth.Level
         const float SuiteReach = 12f;
 
         /// <summary>A room a theatre fits: a plain one 5.5 m across on a corridor.</summary>
+        /// <summary>The smallest theatre, m² (the table, its lamps and the staff round it: real ones are 36–55 m²).</summary>
+        const float TheatreLeast = 38f;
+
         static bool Theatre(PlanRegion r, HashSet<PlanRegion> nearCorridor) =>
             r.Cells.Count > 0 && r.Type != RoomType.Corridor && !r.Fixed && BlockRoomTypes.Square(r) && BlockRoomTypes.Thin(r) >= 11
-            && BlockRoomTypes.AreaOf(r) >= 26f && BlockRoomTypes.AreaOf(r) <= 80f && nearCorridor.Contains(r);
+            && BlockRoomTypes.AreaOf(r) >= TheatreLeast && BlockRoomTypes.AreaOf(r) <= 80f && nearCorridor.Contains(r);
 
         static float Apart(PlanRegion a, PlanRegion b) => (RegionGrid.BoundsOf(a.Cells).center - RegionGrid.BoundsOf(b.Cells).center).magnitude / M;
 

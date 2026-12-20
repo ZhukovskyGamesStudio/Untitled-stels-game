@@ -40,6 +40,8 @@ namespace Stealth.Level
         public bool Ruin { get; init; }
         /// <summary>A floor finish that is standing water over a flooded dead room (<see cref="StyleKit.Flood"/>).</summary>
         public bool Flood { get; init; }
+        /// <summary>A wall finish that is a hospital corridor's band in its department's colour (<see cref="StyleKit.UnitBands"/>, <see cref="Wayfinding"/>).</summary>
+        public HospitalUnit Unit { get; init; }
         // (Variant of a wall finish: 0 the style's wall, 1 + 2k the k-th room look's wall, 2 + 2k its lower band; of a ceiling
         // finish: 0 the style's, k + 1 the k-th room look's ceiling)
 

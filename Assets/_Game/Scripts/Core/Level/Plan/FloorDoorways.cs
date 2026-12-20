@@ -53,6 +53,7 @@ namespace Stealth.Level
         {
             if (m_Rooms.Count == 0) return;
             Connect();
+            if (m_C.Spine != null) JoinCirculation();
             SecondDoors();
             Loops();
         }
@@ -129,6 +130,10 @@ namespace Stealth.Level
                 float w = IsStorage(plan, kv.Key) ? (OwnDoor(plan, kv.Key) ? -0.5f : -1f) : (circulation ? 10f : 0f) + (float)m_Rng.NextDouble();
                 if (Touches(plan, kv.Key, RoomType.FlatHall)) w += 5f; // a flat's rooms open off its hallway, not through each other
                 if (BlockRoomTypes.SameCluster(plan, kv.Key)) w += 5f; // a cluster's rooms off its hall
+                // a hospital's corridors, lobby and stairwells join one another before any room joins them: else a corridor
+                // reached first through a clinic never got its own way from the lobby — the main corridor off the entrance
+                // only through an examination room (Docs/HospitalWayfinding.md, C)
+                if (m_C.Spine != null && IsCirculation(plan, a) && IsCirculation(plan, bb)) w += 10f;
                 m_Order.Add((kv.Key, w));
             }
             m_Order.Sort((p, q) => q.weight.CompareTo(p.weight));
@@ -186,6 +191,32 @@ namespace Stealth.Level
                     plan.Openings.Add(new PlanOpening { Wall = wi, Kind = EdgeType.Open, At = w.Length / 2f, Width = w.Length });
                     Join(key);
                     break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// A hospital: its corridors, its lobby and its stairwells one network wherever they meet — a wall between two of them
+        /// gets a doorway even when a room already joins them (from the entrance along the corridors, never through a
+        /// clinic; Docs/HospitalWayfinding.md, C).
+        /// </summary>
+        void JoinCirculation()
+        {
+            var plan = m_Plan;
+            var group = new Dictionary<int, int>();
+            int Find(int r) { while (group[r] != r) r = group[r] = group[group[r]]; return r; }
+            foreach (int r in m_Rooms) if (IsCirculation(plan, r)) group[r] = r;
+            foreach (var (a, b) in m_Done)
+                if (group.ContainsKey(a) && group.ContainsKey(b)) group[Find(a)] = Find(b);
+            foreach (var (key, _) in m_Order)
+            {
+                var (a, b) = key;
+                if (!group.ContainsKey(a) || !group.ContainsKey(b) || Find(a) == Find(b)) continue;
+                if (!BlockRoomTypes.ClusterAllows(plan, key)) continue; // a suite's own hall opens only into its suite
+                if (TryOpen(key, EdgeType.Door) || TryOpen(key, EdgeType.Door, 0.45f) || TryOpen(key, EdgeType.Open))
+                {
+                    m_Done.Add(key);
+                    group[Find(a)] = Find(b);
                 }
             }
         }

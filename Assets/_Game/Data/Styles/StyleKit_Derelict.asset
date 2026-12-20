@@ -78,3 +78,14 @@ MonoBehaviour:
   - {fileID: 2654880816699595258, guid: 242f5ae90cf00fc45b1d006582a3ee86, type: 3}
   - {fileID: 380672693145305628, guid: f43a57b9502a6b84391cbaff1f286d35, type: 3}
   - {fileID: 659017391455903923, guid: c6fc739bcc23cf1408b66dc08ec7ef35, type: 3}
+  UnitBands:
+  - {fileID: 0}
+  - {fileID: 2100000, guid: 9a3afba30be84b04880a98315d8ebb0d, type: 2}
+  - {fileID: 2100000, guid: f999adbba3989dd49adfc0647b28fede, type: 2}
+  - {fileID: 2100000, guid: f49fded4e2d44d2488a36b45c72f8ebd, type: 2}
+  - {fileID: 2100000, guid: 37ca8dd6f8fff38478ac6b8d77258d5a, type: 2}
+  - {fileID: 2100000, guid: 62c73612f4d15a646bd9fa8cfc2e5673, type: 2}
+  - {fileID: 2100000, guid: 0d451ca8367ab744b8a19e5c08d8a928, type: 2}
+  - {fileID: 2100000, guid: ad72722c1dd6f164e9c47e458783ea51, type: 2}
+  - {fileID: 2100000, guid: d850d098fce1eb84d87a3ab20914e3d9, type: 2}
+  - {fileID: 2100000, guid: c77bdea72388df041a41bf61340b82ca, type: 2}

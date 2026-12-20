@@ -54,7 +54,7 @@ namespace Stealth.Level
         public static int Renderers => s_Batches.Count;
 
         /// <summary>Names of the house's pieces (children of the level root, <see cref="LevelBuilder"/>) that never change once built.</summary>
-        static readonly string[] ShellNames = { "Wall", "Floor", "Slab", "Deck", "CeilingBoard", "Roof", "Fence", "OutsideGround", "Window", "VentFrame", "SqueezeFrame", "ExitSign", "Light_", "ElectricPanel", "Breach", "Hole" };
+        static readonly string[] ShellNames = { "Wall", "Floor", "Slab", "Deck", "CeilingBoard", "Roof", "Fence", "OutsideGround", "Window", "VentFrame", "SqueezeFrame", "ExitSign", "WaySign", "StairNumber", "Light_", "ElectricPanel", "Breach", "Hole" };
 
         /// <summary>The floor slabs and the roof: merged in groups of their own (this added to the storey of the key).</summary>
         const int SlabGroup = 1000;

@@ -30,6 +30,8 @@ namespace Stealth.Configs
         [SerializeField] internal Material Flood;
         [Tooltip("What hangs on walls for the look of it, indexed by Level.WallThing (framed prints, signs, a thermostat, a grille)")]
         [SerializeField] internal GameObject[] Things = new GameObject[0];
+        [Tooltip("A hospital corridor's band in each department's colour, indexed by Level.HospitalUnit (None: unused)")]
+        [SerializeField] internal Material[] UnitBands = new Material[0];
     }
 
     /// <summary>Models made for one style only (its own guard robot): they win over the family's version.</summary>

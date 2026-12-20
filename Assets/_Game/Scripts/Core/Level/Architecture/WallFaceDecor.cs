@@ -93,7 +93,8 @@ namespace Stealth.Level
             return k > 0 ? k : 0;
         }
 
-        internal static void PlanFace(List<DecorPiece> list, WallFace f, LevelShell shell, StyleGeometry g, int lookIndex = -1, List<SwitchSpot> switches = null, Material ceiling = null, int cove = 0, bool bare = false)
+        internal static void PlanFace(List<DecorPiece> list, WallFace f, LevelShell shell, StyleGeometry g, int lookIndex = -1, List<SwitchSpot> switches = null, Material ceiling = null, int cove = 0, bool bare = false,
+            System.Func<float, HospitalUnit> band = null)
         {
             var look = lookIndex >= 0 ? g.RoomLooks[lookIndex] : default;
             bool plain = lookIndex >= 0 && look.Plain, tiled = lookIndex >= 0 && look.Lower != null;
@@ -187,12 +188,19 @@ namespace Stealth.Level
             // the room's own walls: the lower band, then the wall above it (the room's finish, or the style's)
             int upper = look.Wall != null ? 1 + 2 * lookIndex : g.Wall != null ? 0 : -1;
             float split = tiled ? look.LowerHeight : f.Y0;
-            if (tiled && f.Y0 < split) PlanWallFinish(list, f, u0, u1, holes, false, f.Y0, Mathf.Min(f.Y1, split), 2 + 2 * lookIndex);
+            if (tiled && f.Y0 < split)
+            {
+                // a hospital corridor's band: stretch by stretch the colour of the department its rooms belong to (Wayfinding)
+                if (band != null)
+                    foreach (var (a, b, unit) in Wayfinding.Runs(band, u0, u1))
+                        PlanWallFinish(list, f, a, b, holes, false, f.Y0, Mathf.Min(f.Y1, split), 2 + 2 * lookIndex, unit);
+                else PlanWallFinish(list, f, u0, u1, holes, false, f.Y0, Mathf.Min(f.Y1, split), 2 + 2 * lookIndex);
+            }
             if (upper >= 0 && f.Y1 > split) PlanWallFinish(list, f, u0, u1, holes, false, Mathf.Max(f.Y0, split), f.Y1, upper);
         }
 
         internal static void PlanWallFinish(List<DecorPiece> list, WallFace f, float u0, float u1, List<(float a, float b)> holes, bool vault = false,
-            float yLo = float.NaN, float yHi = float.NaN, int variant = 0)
+            float yLo = float.NaN, float yHi = float.NaN, int variant = 0, HospitalUnit unit = HospitalUnit.None)
         {
             if (float.IsNaN(yLo)) yLo = f.Y0;
             if (float.IsNaN(yHi)) yHi = f.Y1;
@@ -210,7 +218,7 @@ namespace Stealth.Level
                 float worldU = Vector3.Dot(c, right) - (b - a) / 2f;
                 list.Add(new DecorPiece
                 {
-                    Kind = DecorKind.WallFinish, Position = c, Rotation = Quaternion.LookRotation(-f.Normal), Vault = vault, Variant = variant,
+                    Kind = DecorKind.WallFinish, Position = c, Rotation = Quaternion.LookRotation(-f.Normal), Vault = vault, Variant = variant, Unit = unit,
                     Scale = new Vector3(b - a, y1 - y0, 1f), Surface = new Vector4(b - a, y1 - y0, worldU, y0),
                 });
             }

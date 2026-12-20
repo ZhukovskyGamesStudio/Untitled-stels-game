@@ -18,6 +18,7 @@ namespace Stealth.Level
         readonly PropPlacer m_Props;
         readonly BasementBuilder m_Basement;
         readonly CityBuilder m_City;
+        readonly WaySignPlacer m_Ways;
 
         /// <summary>Surfaces recorded while building.</summary>
         public LevelShell Shell => m_Site.Shell;
@@ -36,6 +37,7 @@ namespace Stealth.Level
             m_Props = new PropPlacer(m_Site);
             m_Basement = new BasementBuilder(m_Site);
             m_City = new CityBuilder(m_Site);
+            m_Ways = new WaySignPlacer(m_Site);
         }
 
         /// <summary>The level's root while it is being built (and after).</summary>
@@ -88,6 +90,7 @@ namespace Stealth.Level
             FrameBudget.Step = "house: doors, consoles, facade";
             m_Doors.PlaceDoors();
             m_Walls.BuildFacade();
+            m_Ways.PlaceSigns(); // (a hospital's: hung at the forks, the floor numbers in the stairwells)
             yield return true;
             // static batching a piece at a time (the whole house in one call was the drive's longest frame, ~0.5 s)
             if (Application.isPlaying)

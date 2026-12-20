@@ -322,6 +322,7 @@ namespace Stealth.EditorTools
                 });
             }
             kit.Things = BuildWallThings();
+            kit.UnitBands = WayfindingBuilder.Bands(); // (a hospital corridor's band in its department's colour)
             kit.Finish = Prefab($"{KitPrefabsDir}/Finish.prefab", () =>
             {
                 var go = new GameObject("Finish");
