@@ -15,7 +15,8 @@ namespace Stealth.Level
         public static readonly Registry<LiftDoor> All = new(s_All);
 
         [SerializeField] internal Transform PanelA, PanelB;
-        [SerializeField] internal BoxCollider Blocker;
+        [Tooltip("The panels' colliders, on the panels themselves (DoorLeaf).")]
+        [SerializeField] internal Collider LeafA, LeafB;
         [Tooltip("The call button on the landing beside the doors.")]
         [SerializeField] internal LiftButton Call;
         [Tooltip("Lit while the cab stands at this floor.")]
@@ -66,7 +67,8 @@ namespace Stealth.Level
                 float slide = Width / 2f * Mathf.SmoothStep(0f, 1f, open);
                 if (PanelA != null) PanelA.localPosition = new Vector3(-Width / 4f - slide, PanelA.localPosition.y, PanelA.localPosition.z);
                 if (PanelB != null) PanelB.localPosition = new Vector3(Width / 4f + slide, PanelB.localPosition.y, PanelB.localPosition.z);
-                if (Blocker != null) Blocker.enabled = open < 0.95f;
+                DoorLeaf.SetSolid(LeafA, open < 0.95f);
+                DoorLeaf.SetSolid(LeafB, open < 0.95f);
             }
             var phase = LiftRules.Phase(s, now, FloorTime, DoorTime);
             bool here = LiftRules.StandsAt(s, now, FloorTime, DoorTime) == Floor;

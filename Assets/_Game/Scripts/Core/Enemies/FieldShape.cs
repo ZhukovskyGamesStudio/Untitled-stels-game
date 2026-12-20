@@ -65,6 +65,21 @@ namespace Stealth.Enemies
             return new Vector2(Vector3.Dot(dir, side) / z / tanHalf * 0.5f + 0.5f, Vector3.Dot(dir, up) / z / tanHalf * 0.5f + 0.5f);
         }
 
+        /// <summary>
+        /// A ball the whole field lies in, small for a narrow cone (through its lens and its far rim): what the picture's
+        /// frustum is asked about. The ball round the lens would keep every zone that looks away from the eye.
+        /// </summary>
+        public static void Ball(in FieldView f, out Vector3 middle, out float radius)
+        {
+            float half = f.Kind == FieldKind.Cone ? Mathf.Clamp(f.Angle * 0.5f, 0f, 90f) * Mathf.Deg2Rad : Mathf.PI / 2f;
+            float ahead = half <= Mathf.PI / 4f ? f.Range / (2f * Mathf.Cos(half)) : f.Range * Mathf.Cos(half);
+            radius = half <= Mathf.PI / 4f ? ahead : f.Range * Mathf.Sin(half);
+            middle = f.From + f.Forward.normalized * ahead;
+        }
+
+        /// <summary>The tangent of half a cone's opening: half the side of its map's square, a metre from the lens.</summary>
+        public static float TanHalf(in FieldView f) => Mathf.Tan(Mathf.Clamp(f.Angle * 0.5f, 1f, 80f) * Mathf.Deg2Rad);
+
         /// <summary>The flat ray <paramref name="i"/> of a floor field's ring of <paramref name="res"/>.</summary>
         public static Vector3 FloorCell(int res, int i)
         {

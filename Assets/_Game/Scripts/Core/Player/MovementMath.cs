@@ -29,13 +29,24 @@ namespace Stealth.Player
         /// <summary>Initial vertical speed for a jump of the given height.</summary>
         public static float JumpVelocity(float height, float gravity) => Mathf.Sqrt(2f * Mathf.Abs(gravity) * height);
 
+        /// <summary>The longest step a spring is solved in, seconds.</summary>
+        const float LongestSpringStep = 1f / 50f;
+
         /// <summary>Critically-damped-ish spring step used for camera dips. Returns the new position.</summary>
         public static float SpringStep(float x, ref float velocity, float target, float frequency, float damping, float dt)
         {
+            // (in short steps: in one step a frame of 0.1 s and longer threw a stiff spring ever farther, to NaN — a stall left the
+            // player's head at NaN for good, 2026-12-20)
+            int steps = Mathf.Max(1, Mathf.CeilToInt(dt / LongestSpringStep));
+            dt /= steps;
             float omega = 2f * Mathf.PI * frequency;
-            float accel = omega * omega * (target - x) - 2f * damping * omega * velocity;
-            velocity += accel * dt;
-            return x + velocity * dt;
+            for (int i = 0; i < steps; i++)
+            {
+                float accel = omega * omega * (target - x) - 2f * damping * omega * velocity;
+                velocity += accel * dt;
+                x += velocity * dt;
+            }
+            return x;
         }
 
         /// <summary>Camera shake angles (degrees) for a trauma level 0..1; quadratic falloff feels punchy but short.</summary>

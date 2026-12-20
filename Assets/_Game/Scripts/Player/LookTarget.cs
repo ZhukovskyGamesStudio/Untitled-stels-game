@@ -31,7 +31,7 @@ namespace Stealth.Player
             if (key != s_Cast || !Application.isPlaying) // (tests move things within one "frame")
             {
                 s_Cast = key;
-                int n = Physics.SphereCastNonAlloc(ray, radius, s_Buffer, reach, ~(1 << LevelMetrics.CeilingLayer), QueryTriggerInteraction.Ignore);
+                int n = Physics.SphereCastNonAlloc(ray, radius, s_Buffer, reach, LevelMetrics.SightMask, QueryTriggerInteraction.Ignore);
                 if (n == s_Buffer.Length) s_Buffer = new RaycastHit[n * 2];
                 s_Hits.Clear();
                 for (int i = 0; i < n; i++) s_Hits.Add(s_Buffer[i]);

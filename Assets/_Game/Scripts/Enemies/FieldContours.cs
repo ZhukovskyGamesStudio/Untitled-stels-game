@@ -13,8 +13,11 @@ namespace Stealth.Enemies
     /// itself: a red strip, plain to see.
     /// The drawing is the full-screen pass <c>Art/Shaders/FieldContour.shader</c> (<see cref="FieldShape"/>); this feeds it the
     /// nearest <see cref="MaxFields"/> fields every frame: their pose now, and for each a small map of what its lens sees
-    /// along a grid of rays (a cone) or a ring of flat rays (a floor field), cast as one batch of physics queries on the
-    /// worker threads and read the next frame. A thumper also gets rings drawn in to it.
+    /// along a grid of rays (a cone) or a ring of flat rays (a floor field). Aiming the rays, casting them and writing the maps is
+    /// done by the worker threads, the maps are read the next frame: the main thread only gathers the fields and looks at the
+    /// rays a body stopped — up to 9,216 rays a frame, so nothing here may ask the engine anything per ray (until
+    /// 2026-12-20 each ray asked every door leaf near it for its transform: 57 ms of a frame). A thumper also gets rings
+    /// drawn in to it.
     /// </summary>
     public class FieldContours : MonoBehaviour
     {
@@ -49,20 +52,80 @@ namespace Stealth.Enemies
             public Detector Detector;
             public FieldView Cast;      // its pose when its map was cast
             public bool Casting, Ready;
-            public int First;           // its rays' place in the last batch
+            public int Fan;             // its place among the last batch's fans
             public bool Seen;           // still among the nearest this frame
         }
 
+        /// <summary>One field's rays in the batch: where they and its map lie in the shared arrays.</summary>
+        struct Fan
+        {
+            public FieldView View;
+            public int First, Count, Map;
+        }
+
+        /// <summary>The fans' rays (a fan a step).</summary>
+        struct Aim : IJobParallelFor
+        {
+            [ReadOnly] public NativeArray<Fan> Fans;
+            public QueryParameters Query;
+            public PhysicsScene Scene;
+            [WriteOnly, NativeDisableParallelForRestriction] public NativeArray<RaycastCommand> Commands;
+
+            public void Execute(int n)
+            {
+                var fan = Fans[n];
+                var f = fan.View;
+                var from = f.Kind == FieldKind.Floor ? f.From + Vector3.up * RayHeight : f.From;
+                var axis = f.Forward.normalized;
+                float tan = FieldShape.TanHalf(f);
+                for (int i = 0; i < fan.Count; i++)
+                {
+                    var dir = f.Kind switch
+                    {
+                        FieldKind.Cone => FieldShape.ConeCell(axis, tan, Res, i % Res, i / Res),
+                        FieldKind.Wedge => FieldShape.WedgeCell(f.Forward, f.Angle * 0.5f, Res * 2, i),
+                        _ => FieldShape.FloorCell(Res * 2, i),
+                    };
+                    Commands[fan.First + i] = new RaycastCommand(Scene, from, dir, Query, f.Range);
+                }
+            }
+        }
+
+        /// <summary>The maps of what the rays met (a fan a step). A body counts as a wall here: the main thread looks past it after.</summary>
+        struct Meet : IJobParallelFor
+        {
+            [ReadOnly] public NativeArray<Fan> Fans;
+            [ReadOnly] public NativeArray<RaycastCommand> Commands;
+            [ReadOnly] public NativeArray<RaycastHit> Hits;
+            [WriteOnly, NativeDisableParallelForRestriction] public NativeArray<Vector4> Maps;
+
+            public void Execute(int n)
+            {
+                var fan = Fans[n];
+                for (int i = 0; i < fan.Count; i++)
+                {
+                    var hit = Hits[fan.First + i];
+                    bool met = hit.colliderEntityId != default;
+                    Maps[fan.Map + i] = Cell(fan.View.Kind, Commands[fan.First + i], met ? hit.distance : fan.View.Range, met ? hit.normal : Vector3.zero);
+                }
+            }
+        }
+
+        /// <summary>A map's cell: a ray that went <paramref name="length"/> and met a surface (no <paramref name="normal"/>: only the length is known).</summary>
+        static Vector4 Cell(FieldKind kind, in RaycastCommand ray, float length, Vector3 normal) =>
+            kind == FieldKind.Floor ? new Vector4(0f, 0f, 0f, length) : FieldShape.Met(ray.direction, length, normal);
+
         readonly Slot[] m_Slots = new Slot[MaxFields];
-        readonly Vector4[] m_Maps = new Vector4[MaxFields * Stride];
         readonly List<(Detector d, FieldView f, float far)> m_Near = new();
-        readonly Dictionary<Collider, bool> m_Bodies = new();
+        readonly Dictionary<EntityId, bool> m_Bodies = new();
         readonly Dictionary<Detector, float> m_NextRing = new();
-        readonly List<MeshFilter> m_Leaves = new();
+        readonly Plane[] m_Frustum = new Plane[6];
         readonly Vector4[] m_Pos = new Vector4[MaxFields], m_Dir = new Vector4[MaxFields], m_Color = new Vector4[MaxFields],
             m_MapPos = new Vector4[MaxFields], m_MapDir = new Vector4[MaxFields];
         NativeArray<RaycastCommand> m_Commands;
         NativeArray<RaycastHit> m_Hits;
+        NativeArray<Vector4> m_Maps;
+        NativeArray<Fan> m_Fans;
         JobHandle m_Job;
         bool m_Pending;
         GraphicsBuffer m_Buffer;
@@ -76,6 +139,8 @@ namespace Stealth.Enemies
         {
             m_Commands = new NativeArray<RaycastCommand>(MaxFields * Stride, Allocator.Persistent);
             m_Hits = new NativeArray<RaycastHit>(MaxFields * Stride, Allocator.Persistent);
+            m_Maps = new NativeArray<Vector4>(MaxFields * Stride, Allocator.Persistent);
+            m_Fans = new NativeArray<Fan>(MaxFields, Allocator.Persistent);
             m_Buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, m_Maps.Length, sizeof(float) * 4) { name = "FieldMaps" };
             Shader.SetGlobalBuffer(MapsId, m_Buffer);
             Shader.SetGlobalFloat(CountId, 0f);
@@ -88,6 +153,8 @@ namespace Stealth.Enemies
             Shader.SetGlobalFloat(CountId, 0f);
             if (m_Commands.IsCreated) m_Commands.Dispose();
             if (m_Hits.IsCreated) m_Hits.Dispose();
+            if (m_Maps.IsCreated) m_Maps.Dispose();
+            if (m_Fans.IsCreated) m_Fans.Dispose();
             m_Buffer?.Dispose();
             m_Buffer = null;
             for (int i = 0; i < MaxFields; i++) m_Slots[i] = default;
@@ -101,7 +168,7 @@ namespace Stealth.Enemies
             var eyes = cam.transform.position;
             GatherNear(eyes);
             AssignSlots();
-            Publish();
+            Publish(cam);
             Cast();
             Rings();
         }
@@ -148,9 +215,13 @@ namespace Stealth.Enemies
             return -1;
         }
 
-        /// <summary>The shader's arrays: every near field whose map is ready, its pose now and its map's.</summary>
-        void Publish()
+        /// <summary>
+        /// The shader's arrays: every near field whose map is ready, its pose now and its map's. Only those that may be in the
+        /// picture: every pixel of the screen asks every field given.
+        /// </summary>
+        void Publish(Camera cam)
         {
+            GeometryUtility.CalculateFrustumPlanes(cam, m_Frustum);
             // (the same on the screen whatever the eye is used to: a dark room's picture is brightened by up to 1.8 stops, and the
             // zone with it was 3.5 times as bright there as in a lit one)
             Shader.SetGlobalVector(LookId, new Vector4(FillAlpha, Dim * Mathf.Pow(2f, -VisualStyles.EyeLift), WedgeAlpha, Res));
@@ -159,13 +230,15 @@ namespace Stealth.Enemies
             {
                 int s = SlotOf(d);
                 if (s < 0 || !m_Slots[s].Ready) continue;
+                FieldShape.Ball(f, out var middle, out float radius);
+                if (!GeometryUtility.TestPlanesAABB(m_Frustum, new Bounds(middle, Vector3.one * (radius * 2f + 1f)))) continue; // (and half a metre for the soft edge)
                 var c = m_Slots[s].Cast;
                 bool wedge = f.Kind == FieldKind.Wedge;
                 float glow = wedge ? WedgeGlow : 1f;
                 m_Pos[n] = new Vector4(f.From.x, f.From.y, f.From.z, f.Range);
                 m_Dir[n] = new Vector4(f.Forward.x, f.Forward.y, f.Forward.z, f.Angle * 0.5f * Mathf.Deg2Rad);
                 m_Color[n] = new Vector4(f.Color.r * glow, f.Color.g * glow, f.Color.b * glow, (float)f.Kind);
-                m_MapPos[n] = new Vector4(c.From.x, c.From.y, c.From.z, wedge ? f.Thin : TanHalf(c));
+                m_MapPos[n] = new Vector4(c.From.x, c.From.y, c.From.z, wedge ? f.Thin : FieldShape.TanHalf(c));
                 m_MapDir[n] = new Vector4(c.Forward.x, c.Forward.y, c.Forward.z, s * Stride);
                 n++;
             }
@@ -180,86 +253,70 @@ namespace Stealth.Enemies
             Shader.SetGlobalFloat(CountId, n);
         }
 
-        static float TanHalf(in FieldView f) => Mathf.Tan(Mathf.Clamp(f.Angle * 0.5f, 1f, 80f) * Mathf.Deg2Rad);
-
         /// <summary>One batch of rays for every near field's map, from its pose now; read the next frame.</summary>
         void Cast()
         {
-            int k = 0;
+            int rays = 0, fans = 0;
             foreach (var (d, f, _) in m_Near)
             {
                 int s = SlotOf(d);
                 if (s < 0) continue;
-                var query = new QueryParameters(Perception.SightMask, false, QueryTriggerInteraction.Ignore, false);
-                m_Slots[s].First = k;
-                if (f.Kind == FieldKind.Cone)
-                {
-                    float tan = TanHalf(f);
-                    var axis = f.Forward.normalized;
-                    for (int j = 0; j < Res; j++)
-                    for (int i = 0; i < Res; i++)
-                        m_Commands[k++] = new RaycastCommand(f.From, FieldShape.ConeCell(axis, tan, Res, i, j), query, f.Range);
-                }
-                else if (f.Kind == FieldKind.Wedge)
-                {
-                    for (int i = 0; i < Res * 2; i++) m_Commands[k++] = new RaycastCommand(f.From, FieldShape.WedgeCell(f.Forward, f.Angle * 0.5f, Res * 2, i), query, f.Range);
-                }
-                else
-                {
-                    var from = f.From + Vector3.up * RayHeight;
-                    for (int i = 0; i < Res * 2; i++) m_Commands[k++] = new RaycastCommand(from, FieldShape.FloorCell(Res * 2, i), query, f.Range);
-                }
+                var fan = new Fan { View = f, First = rays, Count = f.Kind == FieldKind.Cone ? Stride : Res * 2, Map = s * Stride };
+                rays += fan.Count;
                 m_Slots[s].Cast = f;
                 m_Slots[s].Casting = true;
+                m_Slots[s].Fan = fans;
+                m_Fans[fans++] = fan;
             }
-            if (k == 0) return;
-            m_Job = RaycastCommand.ScheduleBatch(m_Commands.GetSubArray(0, k), m_Hits.GetSubArray(0, k), 32, default);
+            if (rays == 0) return;
+            var commands = m_Commands.GetSubArray(0, rays);
+            var hits = m_Hits.GetSubArray(0, rays);
+            var aim = new Aim
+            {
+                Fans = m_Fans, Commands = m_Commands, Scene = Physics.defaultPhysicsScene,
+                Query = new QueryParameters(Perception.SightMask, false, QueryTriggerInteraction.Ignore, false),
+            }.Schedule(fans, 1);
+            var cast = RaycastCommand.ScheduleBatch(commands, hits, 32, aim);
+            m_Job = new Meet { Fans = m_Fans, Commands = m_Commands, Hits = m_Hits, Maps = m_Maps }.Schedule(fans, 1, cast);
             JobHandle.ScheduleBatchedJobs();
             m_Pending = true;
         }
 
-        /// <summary>The last batch's hits become the maps: a body (a player, a robot) does not stop a field — cast again past it.</summary>
+        /// <summary>The last batch's maps go to the shader: a body (a player, a robot) does not stop a field — its rays are cast again past it.</summary>
         void ReadCast()
         {
             if (!m_Pending) return;
             m_Job.Complete();
             m_Pending = false;
-            bool any = false;
             for (int s = 0; s < MaxFields; s++)
             {
                 ref var slot = ref m_Slots[s];
                 if (!slot.Casting) continue;
                 slot.Casting = false;
                 if (slot.Detector == null) continue;
-                var f = slot.Cast;
-                int start = s * Stride, first = slot.First, count = f.Kind == FieldKind.Cone ? Stride : Res * 2;
+                var fan = m_Fans[slot.Fan];
                 var self = slot.Detector.transform;
-                AutoDoor.LeavesNear(f.From, f.Range, m_Leaves);
-                for (int i = 0; i < count; i++)
+                for (int i = 0; i < fan.Count; i++)
                 {
-                    var command = m_Commands[first + i];
-                    var hit = m_Hits[first + i];
-                    float length = f.Range;
-                    var normal = Vector3.zero;
-                    var c = hit.collider;
-                    if (c != null && ClassifyBody(c)) length = Perception.BeamLength(command.from, command.direction, f.Range, self);
-                    else if (c != null) { length = hit.distance; normal = hit.normal; }
-                    float clipped = AutoDoor.Clip(m_Leaves, command.from, command.direction, length);
-                    if (clipped < length) normal = Vector3.zero; // (a door's leaf stopped it first)
-                    m_Maps[start + i] = f.Kind == FieldKind.Floor ? new Vector4(0f, 0f, 0f, clipped) : FieldShape.Met(command.direction, clipped, normal);
+                    var hit = m_Hits[fan.First + i];
+                    if (hit.colliderEntityId == default || !ClassifyBody(hit)) continue;
+                    var ray = m_Commands[fan.First + i];
+                    m_Maps[fan.Map + i] = Cell(fan.View.Kind, ray, Perception.BeamLength(ray.from, ray.direction, fan.View.Range, self), Vector3.zero);
                 }
+                m_Buffer.SetData(m_Maps, fan.Map, fan.Map, fan.Count);
                 slot.Ready = true;
-                any = true;
             }
-            if (any) m_Buffer.SetData(m_Maps);
         }
 
-        bool ClassifyBody(Collider c)
+        /// <summary>A player's or a detector's collider; asked of the engine once, then known by its id.</summary>
+        bool ClassifyBody(in RaycastHit hit)
         {
-            if (m_Bodies.TryGetValue(c, out bool body)) return body;
+            var id = hit.colliderEntityId;
+            if (m_Bodies.TryGetValue(id, out bool body)) return body;
             if (m_Bodies.Count > 4096) m_Bodies.Clear();
-            body = c.GetComponentInParent<IIntruder>() != null || c.GetComponentInParent<Detector>() != null;
-            m_Bodies[c] = body;
+            var c = hit.collider;
+            body = c != null && (c.GetComponentInParent<IIntruder>() != null || c.GetComponentInParent<Detector>() != null);
+            m_Bodies[id] = body;
             return body;
         }
 

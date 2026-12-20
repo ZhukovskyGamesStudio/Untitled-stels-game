@@ -40,7 +40,7 @@ namespace Stealth.Game
             var dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
             // not into the wall the player faces (the player's own body and teammates are no walls)
             float wall = -1f;
-            int n = Physics.RaycastNonAlloc(from, dir, s_CheatHits, CheatArgs.Ahead + CheatArgs.WallGap, Perception.SightMask, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(from, dir, s_CheatHits, CheatArgs.Ahead + CheatArgs.WallGap, LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
                 if (s_CheatHits[i].collider.GetComponentInParent<PlayerController>() != null) continue;

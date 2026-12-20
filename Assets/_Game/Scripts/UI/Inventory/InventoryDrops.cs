@@ -210,7 +210,7 @@ namespace Stealth.UI
 
         internal void DropIntoWorld(PlayerController me, PlayerInventory inv, Ray ray, bool stashed = false)
         {
-            const int mask = ~(1 << LevelMetrics.CeilingLayer);
+            const int mask = LevelMetrics.SolidMask;
             float yaw = me.transform.eulerAngles.y;
             var at = me.transform.position + me.transform.forward * 0.8f;
             if (Physics.Raycast(ray, out var hit, PlayerInventory.ReachDistance, mask, QueryTriggerInteraction.Ignore))

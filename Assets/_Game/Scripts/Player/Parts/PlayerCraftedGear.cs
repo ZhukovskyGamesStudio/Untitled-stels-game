@@ -112,7 +112,7 @@ namespace Stealth.Player
             if (inv.Backpack.HoldsExactly(ItemCatalog.RoboSensor))
             {
                 var at = m_Player.transform.position + m_Player.transform.forward * 0.6f + Vector3.up * 0.5f;
-                const int mask = ~(1 << LevelMetrics.CeilingLayer);
+                const int mask = LevelMetrics.SolidMask;
                 if (Physics.Raycast(at, Vector3.down, out var hit, 2f, mask, QueryTriggerInteraction.Ignore)) at = hit.point + Vector3.up * 0.01f;
                 else at = m_Player.transform.position;
                 inv.RequestDrop(inv.Backpack.HandIndex(), at, m_Player.transform.eulerAngles.y);
@@ -125,7 +125,7 @@ namespace Stealth.Player
         bool FloorUnderAim(out Vector3 point)
         {
             point = default;
-            const int mask = ~(1 << LevelMetrics.CeilingLayer);
+            const int mask = LevelMetrics.SolidMask;
             var ray = new Ray(m_Player.Camera.transform.position, m_Player.Camera.transform.forward);
             if (!Physics.Raycast(ray, out var hit, Crafted.HoleReach, mask, QueryTriggerInteraction.Ignore) || hit.normal.y < 0.7f) return false;
             point = hit.point;

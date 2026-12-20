@@ -21,7 +21,7 @@ namespace Stealth.EditorTools
     public static class DoorBuilder
     {
         /// <summary>
-        /// Sliding door: two panels and a blocker collider (enabled only while closed). Ignored by the navmesh:
+        /// Sliding door: two panels, each with its collider (<see cref="DoorLeaf"/>). Ignored by the navmesh:
         /// robots plan through doorways and the door opens when they arrive.
         /// </summary>
         internal static GameObject BuildAutoDoor() => BuildAutoDoor("AutoDoor", LevelMetrics.DoorWidth, "DoorFrameAlu", accent: "DoorSeal");
@@ -61,7 +61,8 @@ namespace Stealth.EditorTools
             }
             door.PanelA = Leaf("PanelA", leafModel, -w / 4f, 0f);
             door.PanelB = Leaf("PanelB", leafModel + "_b", w / 4f, 180f); // its texture shifted: the halves do not mirror
-            door.Blocker = DoorBlocker(root, 0f, 0f, w, h, 0.1f);
+            door.Leaf = LeafCollider(door.PanelA, new Vector3(0f, h / 2f, 0f), new Vector3(w / 2f, h, 0.06f));
+            door.LeafB = LeafCollider(door.PanelB, new Vector3(0f, h / 2f, 0f), new Vector3(w / 2f, h, 0.06f));
             // Lock lamps above the door on both sides: red while locked, green once hacked (hidden on doors without a lock).
             if (!sign)
                 door.LockLamps = OverDoorLamps(root, h);
@@ -122,7 +123,7 @@ namespace Stealth.EditorTools
             if (sign) { door.LockUnits = new GameObject[0]; door.UnitLamps = new Renderer[0]; }
             else LockUnits(door, door.PanelA, root.transform.TransformPoint(new Vector3(-0.165f, KeyLockY, 0.03f)), root.transform.TransformPoint(new Vector3(-0.165f, KeyLockY, -0.03f)));
             root.AddComponent<DoorHandle>().Door = door;
-            Muffles(root, SoundMaterial.Door); // only while closed: the blocker collider is off when open
+            Muffles(root, SoundMaterial.Door); // (only while shut: an open leaf is not in LevelMetrics.SolidMask)
             return root;
         }
 
@@ -443,15 +444,13 @@ namespace Stealth.EditorTools
                 SetLayerRecursive(plate, LevelMetrics.WorldTextLayer);
             }
 
-            // blockers: the whole opening for twin leaves; a door-and-a-half's main and narrow leaves apart
-            float bz = both ? 0f : hingeZ - t / 2f;
-            float seam = -edge + mainW;
-            if (twin) door.Blocker = DoorBlocker(root, 0f, bz, clear, height, 0.1f);
-            else
-            {
-                door.Blocker = DoorBlocker(root, (-clear / 2f + seam) / 2f, bz, seam + clear / 2f, height, 0.1f);
-                door.BlockerB = DoorBlocker(root, (seam + clear / 2f) / 2f, bz, clear / 2f - seam, height, 0.1f);
-            }
+            // the leaves' colliders: the leaf, and out under the lining at its jamb and its head (the frame has no collider: shut,
+            // nothing is seen through a slit round the leaf)
+            float seam = -edge + mainW, under = lining + (both ? t / 2f : 0f);
+            BoxCollider Solid(Transform hinge, float w) =>
+                LeafCollider(hinge, new Vector3((w - under) / 2f, height / 2f, leafZ), new Vector3(w + under, height, t));
+            door.Leaf = Solid(door.Swing, mainW);
+            door.LeafB = Solid(door.SwingB, secondW);
             // the key panel on the main leaf over its handle, on both faces (hinge-local: the free edge at mainW − 0.075)
             float keyX = mainW - 0.15f;
             DoorLocks(root, door, nominal, LevelMetrics.DoorHeight - 0.02f, twin ? 0f : seam, both ? t / 2f : hingeZ, both ? -t / 2f : hingeZ - t,
@@ -461,14 +460,14 @@ namespace Stealth.EditorTools
             LockUnits(door, door.Swing, door.Swing.TransformPoint(new Vector3(keyX, unitY, leafZ + t / 2f)), door.Swing.TransformPoint(new Vector3(keyX, unitY, leafZ - t / 2f)));
             if (bakedModel != null) Object.DestroyImmediate(bakedModel); // (the model's empty holder: its pieces are taken)
             root.AddComponent<DoorHandle>().Door = door;
-            Muffles(root, SoundMaterial.Door); // only while closed: the blockers are off when open
+            Muffles(root, SoundMaterial.Door); // (only while shut: an open leaf is not in LevelMetrics.SolidMask)
             return root;
         }
 
         /// <summary>
         /// The lift's doors on a landing (+Z out onto it): a steel portal lining the doorway with casings on the landing's face,
         /// a lamp over it (lit while the cab is here) between two arrows, two sliding panels that part into the wall, the
-        /// blocker, the call button on a plate beside the portal; a no-walk volume in the doorway keeps robots out of the shaft.
+        /// call button on a plate beside the portal; a no-walk volume in the doorway keeps robots out of the shaft.
         /// </summary>
         internal static GameObject BuildLiftDoor()
         {
@@ -521,7 +520,12 @@ namespace Stealth.EditorTools
             }
             door.PanelA = Panel("PanelA", -clear / 4f);
             door.PanelB = Panel("PanelB", clear / 4f);
-            door.Blocker = DoorBlocker(root, 0f, 0.02f, clear, h, 0.08f);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var panel = side < 0f ? door.PanelA : door.PanelB;
+                var box = LeafCollider(panel, new Vector3(0f, h / 2f, 0f), new Vector3(clear / 2f, h, 0.05f));
+                if (side < 0f) door.LeafA = box; else door.LeafB = box;
+            }
             // the call button on a plate on the landing's face, beside the portal
             float bx = clear / 2f + casing + 0.16f;
             var plate = Model("lift_callplate");
@@ -607,14 +611,18 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// What stops people in a shut doorway (<see cref="AutoDoor.Blocker"/>): a box standing on the floor, centred at
-        /// <paramref name="x"/> along the wall and <paramref name="z"/> across it; the door turns it off while open.
+        /// The collider of one leaf (<see cref="DoorLeaf"/>), a child of what moves it (<paramref name="mover"/>: the hinge, the
+        /// panel): a box the size of the leaf at <paramref name="center"/> in the mover's space, metres. On an object of its own,
+        /// for the shadow cache and the marks move renderers between layers; its scale undoes the mover's (a stretched panel, a
+        /// mirrored hinge), for a box collider takes no negative one.
         /// </summary>
-        internal static BoxCollider DoorBlocker(GameObject root, float x, float z, float width, float height, float depth)
+        internal static BoxCollider LeafCollider(Transform mover, Vector3 center, Vector3 size)
         {
-            var box = root.AddComponent<BoxCollider>();
-            box.center = new Vector3(x, height / 2f, z);
-            box.size = new Vector3(width, height, depth);
+            var s = mover.localScale;
+            var go = Child(mover, "LeafCollider", new Vector3(center.x / Mathf.Abs(s.x), center.y / s.y, center.z / s.z));
+            go.transform.localScale = new Vector3(1f / s.x, 1f / s.y, 1f / s.z);
+            var box = go.AddComponent<BoxCollider>();
+            box.size = size;
             return box;
         }
     }

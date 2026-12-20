@@ -188,7 +188,13 @@ namespace Stealth.EditorTools
             else Debug.LogWarning("[Builder] vault_door has no TrimWheel: run Tools/Blender/rooms2_special.py --only vault_door");
             door.Wheel = wheel.transform;
             root.AddComponent<VaultHandle>().Door = door;
-            door.Blocker = DoorBuilder.DoorBlocker(root, 0f, 0f, w, h, wall + 0.1f);
+            // the disc's collider: a round plate as thick as the disc (its bounds without the wheel), on an object of its own on the hinge
+            var disc = leaf.GetComponentsInChildren<MeshRenderer>().OrderByDescending(r => r.bounds.size.x * r.bounds.size.y).First().bounds;
+            var plate = Child(hinge.transform, "LeafCollider", new Vector3(-VaultDoorOffAxis * grow, VaultBoreCentre * grow, 0f)).AddComponent<MeshCollider>();
+            float at = hinge.transform.position.z;
+            plate.sharedMesh = DiscMesh(1.1f * grow, Mathf.Max(disc.min.z, wall / 2f) - at, disc.max.z - at);
+            plate.convex = true;
+            door.Leaf = plate;
             door.LockLamps = new Renderer[0];
             door.Padlocks = new Transform[0];
             door.LockUnits = new GameObject[0];
@@ -213,6 +219,30 @@ namespace Stealth.EditorTools
 
         /// <summary>The door's disc grown from r 1.10 to 1.232: well over the bore (1.135) and its sleeve (1.15) — shut, it seals.</summary>
         const float VaultDoorScale = 1.12f;
+
+        /// <summary>The vault leaf's collider mesh: a round plate of this radius about the local Z axis, from <paramref name="z0"/> to <paramref name="z1"/>.</summary>
+        static Mesh DiscMesh(float radius, float z0, float z1)
+        {
+            const int seg = 32;
+            var v = new List<Vector3>();
+            var tris = new List<int>();
+            for (int k = 0; k < seg; k++)
+            {
+                float a = 2f * Mathf.PI * k / seg;
+                v.Add(new Vector3(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius, z0));
+                v.Add(new Vector3(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius, z1));
+                int i = 2 * k, j = 2 * ((k + 1) % seg);
+                tris.AddRange(new[] { i, j, i + 1, j, j + 1, i + 1 });
+                if (k > 1) tris.AddRange(new[] { 0, i, i - 2, 1, i - 1, i + 1 });
+            }
+            var disc = new Mesh { name = "vault_leaf_collider" };
+            disc.SetVertices(v);
+            disc.SetTriangles(tris, 0);
+            disc.RecalculateNormals();
+            disc.RecalculateBounds();
+            EnsureFolder(Root + "/Art/Models/Level");
+            return SaveMesh(disc, Root + "/Art/Models/Level/vault_leaf_collider.asset");
+        }
 
         /// <summary>
         /// The wall round a round bore in a rectangular doorway (width × height, bottom centre at the origin): the face
@@ -357,7 +387,10 @@ namespace Stealth.EditorTools
             door.SwingB = Leaf("LeafR", 1f);
             door.SwingAngle = -100f;
             door.SwingTime = 0.55f;
-            door.Blocker = DoorBuilder.DoorBlocker(root, 0f, 0f, clear, height, 0.14f);
+            BoxCollider Solid(Transform hinge, float side) => DoorBuilder.LeafCollider(hinge, // (and out under the lining, as the hinged doors)
+                new Vector3(-side * (leafW - lining) / 2f, height / 2f, 0f), new Vector3(leafW + lining, height, 0.09f));
+            door.Leaf = Solid(door.Swing, -1f);
+            door.LeafB = Solid(door.SwingB, 1f);
             door.LockLamps = new Renderer[0];
             door.Padlocks = new Transform[0];
             door.LockUnits = new GameObject[0];

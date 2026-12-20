@@ -186,7 +186,7 @@ namespace Stealth.Player
                 float far = move.magnitude;
                 if (far < 1e-4f) break;
                 var dir = move / far;
-                int n = Physics.SphereCastNonAlloc(at + Vector3.up * over, radius, dir, s_DragWalls, far + 0.01f, ~(1 << Level.LevelMetrics.CeilingLayer), QueryTriggerInteraction.Ignore);
+                int n = Physics.SphereCastNonAlloc(at + Vector3.up * over, radius, dir, s_DragWalls, far + 0.01f, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
                 float best = float.MaxValue;
                 var normal = Vector3.zero;
                 for (int i = 0; i < n; i++)
@@ -217,7 +217,7 @@ namespace Stealth.Player
         internal float FloorUnder(Vector3 point)
         {
             const float Over = 0.8f, StepUp = 0.4f;
-            int n = Physics.RaycastNonAlloc(point + Vector3.up * Over, Vector3.down, s_DragFloor, Over + 1.5f, ~(1 << Level.LevelMetrics.CeilingLayer), QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(point + Vector3.up * Over, Vector3.down, s_DragFloor, Over + 1.5f, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
             float best = float.NaN;
             var owner = m_Rig.transform.parent != null ? m_Rig.transform.parent.root : m_Rig.transform;
             for (int i = 0; i < n; i++)

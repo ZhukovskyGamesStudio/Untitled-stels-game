@@ -84,7 +84,7 @@ namespace Stealth.Game
             var t = host.transform;
             var chest = t.position + Vector3.up * 1f;
             foreach (var dir in new[] { t.right, -t.right, -t.forward, t.forward })
-                if (!Physics.SphereCast(chest, 0.3f, dir, out _, 1.1f, ~(1 << 2), QueryTriggerInteraction.Ignore))
+                if (!Physics.SphereCast(chest, 0.3f, dir, out _, 1.1f, LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore))
                     return t.position + dir * 0.8f + Vector3.up * 0.05f;
             return t.position + Vector3.up * 0.05f;
         }

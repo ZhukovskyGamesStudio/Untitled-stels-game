@@ -63,7 +63,7 @@ namespace Stealth.Enemies
             if (!float.IsNaN(m_Floor) && Time.time - m_FloorAt < 0.5f && (at - m_FloorFrom).sqrMagnitude < 0.01f) return m_Floor;
             m_FloorAt = Time.time;
             m_FloorFrom = at;
-            int n = Physics.RaycastNonAlloc(at + Vector3.up * 0.5f, Vector3.down, s_Hits, 1.2f, Perception.SightMask, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(at + Vector3.up * 0.5f, Vector3.down, s_Hits, 1.2f, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
             float best = float.MaxValue, y = at.y;
             for (int i = 0; i < n; i++)
             {

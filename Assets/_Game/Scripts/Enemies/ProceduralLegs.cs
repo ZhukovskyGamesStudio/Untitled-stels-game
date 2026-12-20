@@ -138,7 +138,7 @@ namespace Stealth.Enemies
         Vector3 Ground(Vector3 rest, Vector3 up, float length)
         {
             // every layer: a spider on the top floor's ceiling plants its feet on the roof (kept out of vision checks)
-            int n = Physics.RaycastNonAlloc(rest + up * length, -up, s_Hits, length * 2f, Perception.SightMask | (1 << LevelMetrics.CeilingLayer), QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(rest + up * length, -up, s_Hits, length * 2f, LevelMetrics.SolidAndCeilingMask, QueryTriggerInteraction.Ignore);
             float best = float.MaxValue;
             var point = rest;
             for (int i = 0; i < n; i++)

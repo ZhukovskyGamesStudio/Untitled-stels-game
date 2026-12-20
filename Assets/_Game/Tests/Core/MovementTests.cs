@@ -20,6 +20,20 @@ namespace Stealth.Tests
             return (t90, v);
         }
 
+        /// <summary>A stall threw the landing's dip to NaN and the head stayed there for good (2026-12-20).</summary>
+        [Test]
+        public void TheHeadsSpringSettlesHoweverLongTheFrame([Values(1f / 240f, 1f / 60f, 0.1f, 0.16f, 0.33f)] float dt)
+        {
+            float x = 0f, velocity = -4.2f, far = 0f;
+            for (float t = 0f; t < 4f; t += dt)
+            {
+                x = MovementMath.SpringStep(x, ref velocity, 0f, 2.2f, 0.7f, dt);
+                far = Mathf.Max(far, Mathf.Abs(x));
+            }
+            Assert.AreEqual(0f, x, 1e-3f, "it comes to rest");
+            Assert.Less(far, 0.3f, "and never flies off");
+        }
+
         [Test]
         public void ReachesWalkSpeedQuicklyButNotInstantly()
         {

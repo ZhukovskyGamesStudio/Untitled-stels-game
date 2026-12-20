@@ -50,7 +50,7 @@ namespace Stealth.Audio
         /// <summary>What lies under the feet at <paramref name="feet"/>.</summary>
         public static StepSurface At(Vector3 feet)
         {
-            int n = Physics.RaycastNonAlloc(feet + Vector3.up * 0.3f, Vector3.down, s_Hits, 0.9f, ~0, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(feet + Vector3.up * 0.3f, Vector3.down, s_Hits, 0.9f, LevelMetrics.SolidAndCeilingMask, QueryTriggerInteraction.Ignore);
             Collider under = null;
             float nearest = float.MaxValue;
             for (int i = 0; i < n; i++)

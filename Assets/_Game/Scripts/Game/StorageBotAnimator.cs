@@ -110,7 +110,7 @@ namespace Stealth.Game
         float? FloorUnder()
         {
             var from = transform.position + Vector3.up * 0.4f;
-            return Physics.Raycast(from, Vector3.down, out var hit, 0.4f + StorageBotRules.GroundReach + 0.05f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+            return Physics.Raycast(from, Vector3.down, out var hit, 0.4f + StorageBotRules.GroundReach + 0.05f, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore)
                 ? hit.point.y : null;
         }
 

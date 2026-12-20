@@ -496,7 +496,7 @@ namespace Stealth.UI
 
         static WorldItem RaycastWorldItem(PlayerController me, Ray ray)
         {
-            var hits = Physics.RaycastAll(ray, PlayerInventory.ReachDistance, ~(1 << LevelMetrics.CeilingLayer), QueryTriggerInteraction.Collide);
+            var hits = Physics.RaycastAll(ray, PlayerInventory.ReachDistance, LevelMetrics.SightMask, QueryTriggerInteraction.Collide);
             WorldItem best = null;
             float bestDist = float.MaxValue, wallDist = float.MaxValue;
             foreach (var h in hits)
@@ -514,7 +514,6 @@ namespace Stealth.UI
             if (best != null && bestDist <= wallDist + 0.05f) return best;
 
             // A near miss: the item closest to the ray within a few centimetres (small things among the clutter on desks).
-            const int mask = ~(1 << LevelMetrics.CeilingLayer);
             WorldItem near = null;
             float nearMiss = AimAssist;
             foreach (var item in WorldItem.All)
@@ -526,7 +525,7 @@ namespace Stealth.UI
                 if (along <= 0f || along > PlayerInventory.ReachDistance || along > wallDist + 0.3f) continue;
                 float miss = (v - ray.direction * along).magnitude - bounds.extents.magnitude * 0.5f;
                 if (miss >= nearMiss) continue;
-                if (Physics.Linecast(ray.origin, bounds.center, out var block, mask, QueryTriggerInteraction.Ignore) &&
+                if (Physics.Linecast(ray.origin, bounds.center, out var block, LevelMetrics.SightMask, QueryTriggerInteraction.Ignore) &&
                     block.collider.GetComponentInParent<WorldItem>() != item && block.collider.GetComponentInParent<PlayerController>() != me)
                     continue;
                 near = item;

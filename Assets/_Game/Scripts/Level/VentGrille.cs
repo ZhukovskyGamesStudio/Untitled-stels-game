@@ -83,7 +83,7 @@ namespace Stealth.Level
                 var world = transform.TransformPoint(position);
                 var turn = transform.rotation * rotation;
                 // something to stand on under its foot (a high vent's desk may not be there), and no furniture in the way
-                if (!Physics.Raycast(world + Vector3.up * 0.05f, Vector3.down, 0.15f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                if (!Physics.Raycast(world + Vector3.up * 0.05f, Vector3.down, 0.15f, LevelMetrics.SolidAndCeilingMask, QueryTriggerInteraction.Ignore)) continue;
                 if (Blocked(world + turn * box.center, Vector3.Max(box.extents - Vector3.one * Slack, Vector3.one * 0.005f), turn)) continue;
                 t.SetLocalPositionAndRotation(position, rotation);
                 return;
@@ -137,7 +137,7 @@ namespace Stealth.Level
         /// <summary>Whether furniture stands in the box (walls, slabs and doors — <see cref="SoundBlocker"/> — the frame itself, people, robots and loose things do not count).</summary>
         bool Blocked(Vector3 center, Vector3 half, Quaternion turn)
         {
-            int n = Physics.OverlapBoxNonAlloc(center, half, s_Hits, turn, ~0, QueryTriggerInteraction.Ignore);
+            int n = Physics.OverlapBoxNonAlloc(center, half, s_Hits, turn, LevelMetrics.SolidAndCeilingMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
                 var c = s_Hits[i];

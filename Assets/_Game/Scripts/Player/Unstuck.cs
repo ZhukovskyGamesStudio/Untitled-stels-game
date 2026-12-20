@@ -48,7 +48,7 @@ namespace Stealth.Player
         {
             spot = at;
             var from = new Vector3(at.x, floorY + 0.6f, at.z);
-            int n = Physics.RaycastNonAlloc(from, Vector3.down, s_Floor, 1.2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(from, Vector3.down, s_Floor, 1.2f, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
             float best = float.MaxValue;
             bool found = false;
             for (int i = 0; i < n; i++)
@@ -62,7 +62,7 @@ namespace Stealth.Player
             if (!found) return false;
             var bottom = spot + Vector3.up * (radius + 0.08f);
             var top = spot + Vector3.up * Mathf.Max(radius + 0.08f, height - radius);
-            int c = Physics.OverlapCapsuleNonAlloc(bottom, top, radius + 0.03f, s_Hits, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            int c = Physics.OverlapCapsuleNonAlloc(bottom, top, radius + 0.03f, s_Hits, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < c; i++)
                 if (!Mine(s_Hits[i], self)) return false;
             spot += Vector3.up * 0.05f;

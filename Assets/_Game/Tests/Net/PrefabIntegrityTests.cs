@@ -71,7 +71,7 @@ namespace Stealth.Tests
             "AutoDoor.LockedPicture",        // only the storage room's door shows its terminal's picture
             "AutoDoor.OpenPicture",
             "AutoDoor.Barrier",              // only the vault's door keeps robots out by itself
-            "AutoDoor.BlockerB",             // only a door-and-a-half's narrow leaf has a blocker of its own
+            "AutoDoor.LeafB",                // the vault's door is one leaf
             "LiftButton.Cab",                // a call button on a landing is not in the cab
             "AutoDoor.Number",               // only a flat's entry door carries its number
             "PropVariants.Frame",            // only shelves swap their books for a style's own model

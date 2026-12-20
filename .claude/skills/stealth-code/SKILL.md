@@ -63,6 +63,15 @@ How the big components are cut (one pattern for all of them):
   A new prefab: a `Build…()` method in the builder of its subject + a `Prefab(path, Build…)` call + a reference in the field it is instantiated from.
 - One `MonoBehaviour` = one file with the same name. Otherwise the prefab gets a "Missing Script" (`PrefabIntegrityTests` catch it).
 
+## What a ray asks for — `LevelMetrics` masks
+
+Never a mask of your own (`~0`, `~(1 << 2)`, `Physics.DefaultRaycastLayers`): say what the ray is (`ConventionTests.RaysTakeTheirMaskFromLevelMetrics`).
+
+- `LightMask` — light: every layer, the ceilings too.
+- `SightMask` (`Perception.SightMask`) — a look, a beam, the crosshair: everything solid and every door leaf, an open one too.
+- `SolidMask` — a body, a hand, a blow, a sound, a thing put down, the ground under a foot: an open door's leaf is not there.
+- `SolidAndCeilingMask` — the same with the ceilings (`CeilingLayer`: kept out of the navmesh and of sight).
+
 ## Content — not in the scene
 
 - The scene is only a loader (`Boot`): a new "always needed" thing (a screen, a network prefab) goes in a `GameRoot` field (`Data/Game.asset`), not as a scene object and not as a field of a scene component: a direct reference from the scene builds the asset into both the player and the content — two copies, and a style that looks materials up by object will not recognise them.

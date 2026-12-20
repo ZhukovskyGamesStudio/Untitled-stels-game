@@ -163,6 +163,7 @@ Shader "Stealth/FieldContour"
                     else if (distance(p, apex) > range + 0.5) continue;
                     float reach = floorField ? RingReach(i, p) : range;
                     float s = Inside(i, p, reach);
+                    if (s <= -0.1) continue; // (outside by more than the widest soft edge, half of 0.2: nothing to draw, so nothing to ask the map)
                     float sx = Inside(i, p + dx, reach) - s, sy = Inside(i, p + dy, reach) - s;
                     // (a wedge is a thin strip: soft at its sides, and far off — fainter, not broken into dots)
                     float fw = wedge ? clamp(abs(sx) + abs(sy), 0.02, 0.2) : clamp(abs(sx) + abs(sy), 1e-5, 0.08);

@@ -66,7 +66,7 @@ namespace Stealth.Enemies
             for (int k = 0; k < 8; k++)
             {
                 var dir = Quaternion.Euler(0f, k * 45f, 0f) * Vector3.forward;
-                if (!Physics.Raycast(from, dir, out var hit, MountReach, Perception.SightMask, QueryTriggerInteraction.Ignore)) continue;
+                if (!Physics.Raycast(from, dir, out var hit, MountReach, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore)) continue;
                 if (hit.collider.GetComponentInParent<Level.SoundBlocker>() is not { } wall || wall.Material != Level.SoundMaterial.Wall) continue;
                 var size = hit.collider.bounds.size;
                 if (Mathf.Max(size.x, size.z) < 1f) continue; // (a wall, not a door's trim beside it: its side would cut the room)

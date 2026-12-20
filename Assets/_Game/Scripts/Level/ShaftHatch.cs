@@ -102,7 +102,7 @@ namespace Stealth.Level
             foreach (var (dir, turn) in new[] { (Vector3.back, 0f), (Vector3.left, 90f), (Vector3.right, -90f) })
             {
                 var world = transform.TransformDirection(dir);
-                int n = Physics.RaycastNonAlloc(from, world, s_Hits, half + 1.5f, ~0, QueryTriggerInteraction.Ignore);
+                int n = Physics.RaycastNonAlloc(from, world, s_Hits, half + 1.5f, LevelMetrics.SolidAndCeilingMask, QueryTriggerInteraction.Ignore);
                 for (int i = 0; i < n; i++)
                 {
                     if (s_Hits[i].collider.transform.IsChildOf(transform) || s_Hits[i].collider.GetComponentInParent<PlayerController>() != null) continue;
@@ -142,7 +142,7 @@ namespace Stealth.Level
                 Lid.localRotation = m_LidBase * Quaternion.Euler(sign * angle, 0f, 0f);
                 var t = box.transform;
                 var half = Vector3.Max(Vector3.Scale(box.size * 0.5f, t.lossyScale) - Vector3.one * 0.015f, Vector3.one * 0.005f);
-                return Physics.OverlapBoxNonAlloc(t.TransformPoint(box.center), half, s_Overlaps, t.rotation, ~0, QueryTriggerInteraction.Ignore);
+                return Physics.OverlapBoxNonAlloc(t.TransformPoint(box.center), half, s_Overlaps, t.rotation, LevelMetrics.SolidAndCeilingMask, QueryTriggerInteraction.Ignore);
             }
             for (int i = 0, n = Overlap(0f); i < n; i++) touched.Add(s_Overlaps[i]);
             for (float a = step; a <= Mathf.Abs(m_OpenAngle) + 0.01f; a += step)

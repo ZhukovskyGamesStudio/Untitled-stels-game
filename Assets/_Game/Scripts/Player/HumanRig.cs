@@ -1011,7 +1011,7 @@ namespace Stealth.Player
         {
             y = 0f;
             var from = at + Vector3.up * 0.6f;
-            int n = Physics.RaycastNonAlloc(from, Vector3.down, s_Floor, 1.0f, ~(1 << Level.LevelMetrics.CeilingLayer), QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(from, Vector3.down, s_Floor, 1.0f, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
             float best = float.NegativeInfinity;
             var owner = transform.parent != null ? transform.parent.root : transform;
             for (int i = 0; i < n; i++)

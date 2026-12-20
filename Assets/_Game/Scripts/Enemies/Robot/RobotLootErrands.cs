@@ -329,7 +329,7 @@ namespace Stealth.Enemies
             var spot = m_Robot.transform.TransformPoint(CargoMotion.FloorSpot);
             if (!NavMesh.SamplePosition(spot, out var hit, 0.3f, NavMesh.AllAreas)) return false;
             if (NavMesh.Raycast(m_Robot.transform.position, hit.position, out _, NavMesh.AllAreas)) return false;
-            if (Physics.CheckSphere(spot + Vector3.up * 0.25f, 0.18f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return false;
+            if (Physics.CheckSphere(spot + Vector3.up * 0.25f, 0.18f, LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore)) return false;
             return !InRun || !View.CanTradeAt(spot);
         }
 

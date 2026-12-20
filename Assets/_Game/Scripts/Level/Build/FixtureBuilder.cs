@@ -157,7 +157,7 @@ namespace Stealth.Level
                 // spot and reach 40 cm — a top higher than the planned one began inside the piece (not hit), a lower one was
                 // out of reach, and the note hung in the air (play of P46, 2026-12-05)
                 var at = c.Note;
-                int n = Physics.RaycastNonAlloc(c.Note + Vector3.up * NoteSearch, Vector3.down, s_NoteHits, NoteSearch * 2f + 1.2f, ~0, QueryTriggerInteraction.Ignore);
+                int n = Physics.RaycastNonAlloc(c.Note + Vector3.up * NoteSearch, Vector3.down, s_NoteHits, NoteSearch * 2f + 1.2f, LevelMetrics.SolidAndCeilingMask, QueryTriggerInteraction.Ignore);
                 float best = float.PositiveInfinity;
                 for (int i = 0; i < n; i++)
                 {
@@ -212,7 +212,7 @@ namespace Stealth.Level
             {
                 // on the upward-facing surface under the point: a table's top, else the floor
                 float top = LevelLayout.FloorY(LevelLayout.FloorOf(at.y)), best = float.NegativeInfinity;
-                int hits = Physics.RaycastNonAlloc(at + Vector3.up * 0.1f, Vector3.down, s_NoteHits, 2.5f, ~0, QueryTriggerInteraction.Ignore);
+                int hits = Physics.RaycastNonAlloc(at + Vector3.up * 0.1f, Vector3.down, s_NoteHits, 2.5f, LevelMetrics.SolidAndCeilingMask, QueryTriggerInteraction.Ignore);
                 for (int i = 0; i < hits; i++)
                     if (s_NoteHits[i].normal.y > 0.7f && s_NoteHits[i].point.y > best && s_NoteHits[i].point.y < at.y) best = s_NoteHits[i].point.y;
                 if (best > float.NegativeInfinity) top = best;

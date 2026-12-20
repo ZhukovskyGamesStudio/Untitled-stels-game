@@ -49,94 +49,6 @@ namespace Stealth.Level
             return null;
         }
 
-        MeshFilter[] m_LeafMeshes;
-
-        /// <summary>
-        /// How far a thin beam (a robot's floor lidar) goes before a door leaf or panel stops it, as the leaves stand now —
-        /// shut, half open or open (their colliders are off once a door starts opening, the leaves are still there). Pure
-        /// geometry on the leaves' meshes, no physics.
-        /// </summary>
-        public static float Clip(Vector3 origin, Vector3 dir, float length)
-        {
-            foreach (var door in All)
-            {
-                if (door == null || (door.transform.position - origin).sqrMagnitude > (length + 3f) * (length + 3f)) continue;
-                door.m_LeafMeshes ??= door.LeafMeshes();
-                foreach (var f in door.m_LeafMeshes) length = ClipBy(f, origin, dir, length);
-            }
-            return length;
-        }
-
-        /// <summary>The leaves of the doors within <paramref name="range"/> of <paramref name="origin"/>: for many beams from one place (<see cref="Clip(List{MeshFilter}, Vector3, Vector3, float)"/>).</summary>
-        public static void LeavesNear(Vector3 origin, float range, List<MeshFilter> into)
-        {
-            into.Clear();
-            foreach (var door in All)
-            {
-                if (door == null || (door.transform.position - origin).sqrMagnitude > (range + 3f) * (range + 3f)) continue;
-                door.m_LeafMeshes ??= door.LeafMeshes();
-                foreach (var f in door.m_LeafMeshes) if (f != null && f.sharedMesh != null) into.Add(f);
-            }
-        }
-
-        /// <summary><see cref="Clip(Vector3, Vector3, float)"/> by the leaves gathered once with <see cref="LeavesNear"/>.</summary>
-        public static float Clip(List<MeshFilter> leaves, Vector3 origin, Vector3 dir, float length)
-        {
-            foreach (var f in leaves) length = ClipBy(f, origin, dir, length);
-            return length;
-        }
-
-        static float ClipBy(MeshFilter f, Vector3 origin, Vector3 dir, float length)
-        {
-            if (f == null || f.sharedMesh == null) return length;
-            var t = f.transform;
-            var o = t.InverseTransformPoint(origin);
-            var end = t.InverseTransformPoint(origin + dir * length);
-            return RayBox(o, end - o, f.sharedMesh.bounds, out float k) ? length * k : length;
-        }
-
-        /// <summary>The meshes of the leaves (hinged) or panels (sliding): what stands in the doorway.</summary>
-        MeshFilter[] LeafMeshes()
-        {
-            var list = new List<MeshFilter>();
-            foreach (var part in new[] { Swing, SwingB, PanelA, PanelB })
-            {
-                if (part == null) continue;
-                foreach (var f in part.GetComponentsInChildren<MeshFilter>(true))
-                    if (part == PanelA || part == PanelB || HasLeafParent(f.transform, part)) list.Add(f);
-            }
-            return list.ToArray();
-        }
-
-        static bool HasLeafParent(Transform t, Transform stop)
-        {
-            for (; t != null && t != stop; t = t.parent) if (t.name == "Leaf") return true;
-            return false;
-        }
-
-        /// <summary>Segment origin..origin+delta against a box: the fraction along it where it enters (true if it does, 0..1).</summary>
-        static bool RayBox(Vector3 origin, Vector3 delta, Bounds box, out float enter)
-        {
-            float t0 = 0f, t1 = 1f;
-            enter = 1f;
-            for (int a = 0; a < 3; a++)
-            {
-                float o = origin[a], d = delta[a], min = box.min[a], max = box.max[a];
-                if (Mathf.Abs(d) < 1e-7f)
-                {
-                    if (o < min || o > max) return false;
-                    continue;
-                }
-                float ta = (min - o) / d, tb = (max - o) / d;
-                if (ta > tb) (ta, tb) = (tb, ta);
-                t0 = Mathf.Max(t0, ta);
-                t1 = Mathf.Min(t1, tb);
-                if (t0 > t1) return false;
-            }
-            enter = t0;
-            return true;
-        }
-
         [SerializeField] internal Transform PanelA, PanelB;
         [Tooltip("A door on a hinge instead of sliding panels (the vault's round door, the street doors): turns by SwingAngle when open.")]
         [SerializeField] internal Transform Swing;
@@ -146,8 +58,6 @@ namespace Stealth.Level
         [SerializeField] internal bool SecondForRobots;
         [Tooltip("The leaves swing either way, away from whoever comes (the hospital's corridor doors); hinged in the wall's middle.")]
         [SerializeField] internal bool BothWays;
-        [Tooltip("The second leaf's own blocker (a door-and-a-half: it opens apart from the main leaf), or empty.")]
-        [SerializeField] internal BoxCollider BlockerB;
         [Tooltip("What the door sounds like when it opens and shuts.")]
         [SerializeField] internal DoorSound Sound = DoorSound.Slide;
         [Tooltip("A flat's entry door: its number on the plate on the landing's face (set by the level builder), or empty.")]
@@ -171,7 +81,10 @@ namespace Stealth.Level
         [SerializeField] internal Material LampLocked, LampOpen, LampKey, PictureLocked, PictureOpen;
         [Tooltip("Parts that are the wall itself (the corners round the vault's round door): dressed in the style's wall finish by StyleDecor.")]
         [SerializeField] internal MeshRenderer[] WallParts;
-        [SerializeField] internal BoxCollider Blocker;
+        [Tooltip("The collider of the main leaf (or panel A), on the leaf itself: it moves with it (DoorLeaf).")]
+        [SerializeField] internal Collider Leaf;
+        [Tooltip("The collider of the second leaf (or panel B); empty on a door of one leaf (the vault's).")]
+        [SerializeField] internal Collider LeafB;
         [Tooltip("The vault's door: carves its doorway out of the navmesh until a player has opened it (robots do not walk through it), or empty.")]
         [SerializeField] internal UnityEngine.AI.NavMeshObstacle Barrier;
         [SerializeField] internal float Width = LevelMetrics.DoorWidth;
@@ -423,8 +336,8 @@ namespace Stealth.Level
         public float OpenAmount => m_Open.Value;
 
         /// <summary>
-        /// Hangs the leaves on the other jamb (<see cref="DoorSpec.HingeRight"/>): the hinges, the leaves under them, the
-        /// blockers and the padlocks mirror along X. The builder calls it once, right after placing the door.
+        /// Hangs the leaves on the other jamb (<see cref="DoorSpec.HingeRight"/>): the hinges, the leaves under them and
+        /// the padlocks mirror along X. The builder calls it once, right after placing the door.
         /// </summary>
         public void HingeRight()
         {
@@ -439,8 +352,13 @@ namespace Stealth.Level
                 var s = t.localScale;
                 t.localScale = new Vector3(-s.x, s.y, s.z);
             }
-            foreach (var b in new[] { Blocker, BlockerB })
-                if (b != null) b.center = new Vector3(-b.center.x, b.center.y, b.center.z);
+            foreach (var leaf in new[] { Leaf, LeafB })
+            {
+                // (mirrored back inside its mirrored hinge: a box collider takes no negative scale, and is the same either way)
+                if (leaf == null) continue;
+                var s = leaf.transform.localScale;
+                leaf.transform.localScale = new Vector3(-s.x, s.y, s.z);
+            }
             if (Padlocks != null)
                 foreach (var p in Padlocks)
                     if (p != null) p.localPosition = new Vector3(-p.localPosition.x, p.localPosition.y, p.localPosition.z);
@@ -455,12 +373,28 @@ namespace Stealth.Level
         /// <summary>
         /// Turns the hinged leaves: <paramref name="main"/> and <paramref name="second"/> 0 shut .. 1 open, a both-ways door to
         /// <paramref name="way"/> (+1: +Z). A leaf hung on the other jamb (mirrored) turns the other way to open to the same side.
+        /// Each stops people only while it is shut (<see cref="DoorLeaf"/>).
         /// </summary>
         public void ShowSwing(float main, float second, float way = 1f)
         {
             float sign = (m_Mirrored ? -1f : 1f) * (BothWays ? way : 1f);
             Swing.localRotation = Quaternion.Euler(0f, sign * SwingAngle * Mathf.SmoothStep(0f, 1f, main), 0f);
             if (SwingB != null) SwingB.localRotation = Quaternion.Euler(0f, -sign * SwingAngle * Mathf.SmoothStep(0f, 1f, second), 0f);
+            DoorLeaf.SetSolid(Leaf, main < DoorLeaf.SolidUntil);
+            DoorLeaf.SetSolid(LeafB, second < DoorLeaf.SolidUntil);
+        }
+
+        /// <summary>Slides the panels apart: <paramref name="open"/> 0 shut .. 1 open.</summary>
+        public void ShowSlide(float open)
+        {
+            float slide = Width / 4f * open;
+            PanelA.localPosition = new Vector3(-Width / 4f - slide, PanelA.localPosition.y, 0);
+            PanelB.localPosition = new Vector3(Width / 4f + slide, PanelB.localPosition.y, 0);
+            if (Padlocks != null)
+                foreach (var p in Padlocks)
+                    if (p != null) p.localPosition = new Vector3(-slide, p.localPosition.y, p.localPosition.z); // rides on panel A's edge
+            DoorLeaf.SetSolid(Leaf, open < DoorLeaf.SolidUntil);
+            DoorLeaf.SetSolid(LeafB, open < DoorLeaf.SolidUntil);
         }
 
         /// <summary>Which way a both-ways door swings (pure): away from the agent that opens it (+1: to +Z).</summary>
@@ -572,21 +506,12 @@ namespace Stealth.Level
                 m_PosedWay = m_Way;
                 if (Wheel != null) Wheel.localRotation = Quaternion.Euler(0f, 0f, -VaultWheelTurns * 360f * Mathf.SmoothStep(0f, 1f, m_Spin));
                 ShowSwing(m_Open.Value, SecondForRobots ? m_OpenB.Value : m_Open.Value, m_Way);
-                Blocker.enabled = m_Open.Value < 0.15f;
-                if (BlockerB != null) BlockerB.enabled = m_OpenB.Value < 0.15f;
                 if (m_Open.Value != was || m_OpenB.Value != wasB || m_Spin != wasSpin) ShadowRests.Stir(this); // (out of the shadow cache while it moves)
                 return;
             }
             if (m_Posed && m_Open.Value == was) return;
             m_Posed = true;
-            float slide = Width / 4f * m_Open.Value;
-            PanelA.localPosition = new Vector3(-Width / 4f - slide, PanelA.localPosition.y, 0);
-            PanelB.localPosition = new Vector3(Width / 4f + slide, PanelB.localPosition.y, 0);
-            if (Padlocks != null)
-                foreach (var p in Padlocks)
-                    if (p != null) p.localPosition = new Vector3(-slide, p.localPosition.y, p.localPosition.z); // rides on panel A's edge
-            // Solid only while (almost) closed: never trap anyone in the panels.
-            Blocker.enabled = m_Open.Value < 0.15f;
+            ShowSlide(m_Open.Value);
             if (m_Open.Value != was) ShadowRests.Stir(this);
         }
 

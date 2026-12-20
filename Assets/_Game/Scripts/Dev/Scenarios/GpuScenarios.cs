@@ -77,7 +77,7 @@ namespace Stealth.Dev
                     for (float t = 0f; t < phase; t += Time.unscaledDeltaTime) { profile.Sample(); yield return null; }
                     parts.Add(profile.Summary());
                 }
-                Log($"gpu: [{name}] " + string.Join(" | ", parts.Select(s => s.Split(',').Take(3).Aggregate((a, b) => a + "," + b))));
+                Log($"gpu: [{name}] " + string.Join(" | ", parts.Select(s => string.Join(", ", s.Split(", ").Take(3)))));
             }
 
             // the variants: each switches itself on and returns how to switch back

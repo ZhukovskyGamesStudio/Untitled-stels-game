@@ -65,6 +65,19 @@ namespace Stealth.Level
         /// <summary>World-space text (route panels, the stash board): drawn after the style filter, so every style keeps it readable.</summary>
         public const int WorldTextLayer = 9;
         public const int CeilingLayer = 2;    // "Ignore Raycast": kept out of the navmesh and vision checks
+        /// <summary>
+        /// A door's leaf that is not shut (<c>DoorLeaf</c>): bodies go through it (the layer collides with nothing), what looks or
+        /// shines is stopped by it as it stands. Shut, the leaf is on the default layer, solid like a wall.
+        /// </summary>
+        public const int DoorLeafLayer = 3;
+        /// <summary>What stops light: every layer, the ceilings too (the roof casts the moon's shadow).</summary>
+        public const int LightMask = ~0;
+        /// <summary>What stops a look, a beam, the crosshair: everything solid and the door leaves, open ones too.</summary>
+        public const int SightMask = ~(1 << CeilingLayer);
+        /// <summary>What stops a body, a hand, a blow, a sound, a thing put down: everything solid, not an open door's leaf.</summary>
+        public const int SolidMask = ~(1 << CeilingLayer | 1 << DoorLeafLayer);
+        /// <summary><see cref="SolidMask"/> and the ceilings.</summary>
+        public const int SolidAndCeilingMask = ~(1 << DoorLeafLayer);
         public const int StairsArea = 3;      // NavMesh area "Stairs": robots without legs exclude it
         public const int LadderArea = 4;      // NavMesh area "Ladder" (the link up the basement's shaft): only the storage robot takes it
 

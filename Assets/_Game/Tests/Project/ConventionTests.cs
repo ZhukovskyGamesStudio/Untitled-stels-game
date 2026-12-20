@@ -60,6 +60,16 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void RaysTakeTheirMaskFromLevelMetrics()
+        {
+            var own = new Regex(@"~0\s*[,;)]|~\(1 << (?:2\b|[\w.]*CeilingLayer)|DefaultRaycastLayers|Physics\.AllLayers");
+            var breaking = Directory.GetFiles(Scripts, "*.cs", SearchOption.AllDirectories)
+                .Where(f => !f.Replace('\\', '/').Contains("/Dev/") && Path.GetFileName(f) != "LevelMetrics.cs")
+                .Where(f => File.ReadLines(f).Any(l => !l.TrimStart().StartsWith("//") && own.IsMatch(l))).Select(Path.GetFileName).ToArray();
+            Assert.IsEmpty(breaking, "a layer mask of its own: say what the ray is with LevelMetrics.LightMask, SightMask, SolidMask or SolidAndCeilingMask (an open door's leaf stops a look, not a body)");
+        }
+
+        [Test]
         public void TheAutopilotIsInItsOwnNamespace()
         {
             var game = Directory.GetFiles($"{Scripts}/Dev", "*.cs", SearchOption.AllDirectories)

@@ -229,6 +229,9 @@ namespace Stealth.Dev
             if (Arg("-time") is string time) DevFlags.ForcedTime = time == "day" ? 1 : time == "night" ? 0 : -1;
             if (int.TryParse(Arg("-shapeskip"), out int shapeSkip)) DevFlags.ShapeSkip = shapeSkip;
             DevFlags.NoStreaming = Arg("-nostream") != null;
+            // (-smoothing DlssBalanced: the picture's smoothing for this run, by the enum's name or number — nothing is saved.
+            // Written into the registry from outside it may never reach the game: a packaged app's writes stay its own copy)
+            if (Arg("-autotest") != null && System.Enum.TryParse(Arg("-smoothing"), true, out Stealth.Player.Smoothing smoothing)) GameSettings.Smoothing = smoothing;
             DevFlags.PointLamps = Arg("-pointlamps") != null;
             if (Arg("-nogrid") != null) // (no ceiling grid: every house hangs the old lamps — the picture and the frame against the grid's)
                 foreach (HouseKind kind in System.Enum.GetValues(typeof(HouseKind))) Stealth.Configs.Tuning.LevelOf(kind).Building.Ceiling = null;

@@ -384,7 +384,7 @@ namespace Stealth.Player
             }
             var t = m_Player.Flashlight.transform;
             float d = FlashNear;
-            int n = Physics.RaycastNonAlloc(t.position, t.forward, s_FlashHits, FlashNear, ~0, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(t.position, t.forward, s_FlashHits, FlashNear, LevelMetrics.LightMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
                 if (s_FlashHits[i].distance < d && !s_FlashHits[i].collider.transform.IsChildOf(m_Player.transform)) d = s_FlashHits[i].distance;
             m_Player.Flashlight.intensity = m_FlashBase * PlayerRules.FlashlightNear(d, FlashNear);

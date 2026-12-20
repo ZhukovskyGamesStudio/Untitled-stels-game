@@ -213,7 +213,7 @@ namespace Stealth.Enemies
                 var aim = d.Position;
                 var to = aim - eye;
                 float distance = to.magnitude;
-                if (distance > Profile.Range || Vector3.Angle(Vector3.down, to) > Profile.ViewDown / 2f || Perception.WallBetween(eye, aim)) continue;
+                if (distance > Profile.Range || Vector3.Angle(Vector3.down, to) > Profile.ViewDown / 2f || Perception.WallBetween(eye, aim, Perception.SightMask)) continue;
                 float rate = SensorMath.MotionRate(Profile.DetectionRate, speed, distance, Profile.Range, 1f, vibration, vision);
                 if (rate > 0f && (best == null || rate > best.Value.Rate))
                     best = new MotionSighting { Id = d.NetId, Player = false, At = aim, Rate = rate };
@@ -242,7 +242,7 @@ namespace Stealth.Enemies
             {
                 if (d == null || d.NetId != m_Watch.Source) continue;
                 var aim = d.Position;
-                if ((aim - eye).sqrMagnitude > Profile.Range * Profile.Range || Perception.WallBetween(eye, aim)) return false;
+                if ((aim - eye).sqrMagnitude > Profile.Range * Profile.Range || Perception.WallBetween(eye, aim, Perception.SightMask)) return false;
                 at = aim;
                 return true;
             }

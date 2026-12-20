@@ -136,7 +136,7 @@ namespace Stealth.Game
             // nothing standing over it (a desk, a shelf: the hole is in an open bit of floor)
             var r = FloorHoles.Metres(cells);
             var centre = new Vector3(r.center.x, LevelLayout.FloorY(floor) + 0.6f, r.center.y);
-            foreach (var c in Physics.OverlapBox(centre, new Vector3(r.width / 2f - 0.05f, 0.5f, r.height / 2f - 0.05f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
+            foreach (var c in Physics.OverlapBox(centre, new Vector3(r.width / 2f - 0.05f, 0.5f, r.height / 2f - 0.05f), Quaternion.identity, LevelMetrics.SolidAndCeilingMask, QueryTriggerInteraction.Ignore))
                 if (c.GetComponentInParent<PlayerController>() == null && c.GetComponentInParent<WorldItem>() == null && c.attachedRigidbody == null)
                     return false;
             m_Game.OpenedKeys.Add(OpenKeys.Hole(floor, cells.x, cells.y));
@@ -213,7 +213,6 @@ namespace Stealth.Game
                 m_SeenAt[d] = at;
                 robots.Add((d, speed));
             }
-            const int mask = ~(1 << LevelMetrics.CeilingLayer);
             foreach (var item in WorldItem.All)
             {
                 if (item.Shape != ItemCatalog.RoboSensor || item.Taking || (item.Body != null && !item.Body.IsSleeping() && item.Body.linearVelocity.sqrMagnitude > 0.01f)) continue;
@@ -222,7 +221,7 @@ namespace Stealth.Game
                 {
                     var target = d.Position;
                     if (d.IsMarked || !CraftedRules.SensorSees(target - eye, item.transform.forward, speed, s)) continue;
-                    if (Physics.Linecast(eye, target, out var hit, mask, QueryTriggerInteraction.Ignore)
+                    if (Physics.Linecast(eye, target, out var hit, LevelMetrics.SightMask, QueryTriggerInteraction.Ignore)
                         && hit.collider.GetComponentInParent<Detector>() != d && hit.collider.GetComponentInParent<WorldItem>() != item) continue;
                     d.MarkServer(Session.ServerTimeF + team.MarkDuration);
                     m_Game.Link.BroadcastPing(ulong.MaxValue, PingKind.Enemy, target, d.NetId);

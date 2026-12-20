@@ -8,7 +8,7 @@ namespace Stealth.Enemies
     /// <summary>Shared sensor geometry for robots and devices (cones, line of sight, floors, light).</summary>
     public static class Perception
     {
-        public const int SightMask = ~(1 << LevelMetrics.CeilingLayer);
+        public const int SightMask = LevelMetrics.SightMask;
 
         static readonly RaycastHit[] s_ReachHits = new RaycastHit[16];
 
@@ -21,7 +21,7 @@ namespace Stealth.Enemies
             var d = to - from;
             float dist = d.magnitude;
             if (dist < 1e-3f) return true;
-            int n = Physics.RaycastNonAlloc(from, d / dist, s_ReachHits, dist, SightMask, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(from, d / dist, s_ReachHits, dist, LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
                 var t = s_ReachHits[i].collider.transform;
@@ -34,8 +34,7 @@ namespace Stealth.Enemies
 
         /// <summary>
         /// How far a lidar's laser line goes before something solid stops it: the nearest wall, slab, furniture part or
-        /// door leaf (as the leaves stand — their colliders are off while a door moves). Players do not stop it (their feet
-        /// are what it looks for), nor does the device itself. Nearest hit after nearest hit, never a buffer of all hits:
+        /// door leaf as it stands. Players do not stop it (their feet are what it looks for), nor does the device itself. Nearest hit after nearest hit, never a buffer of all hits:
         /// a line past a dozen furniture parts used to drop the wall's hit from a full buffer and run on through the wall.
         /// </summary>
         public static float BeamLength(Vector3 start, Vector3 dir, float range, Transform self)
@@ -53,19 +52,22 @@ namespace Stealth.Enemies
                 travelled += hit.distance + Step;   // on past the body, from just beyond where the line met it
             }
             if (k == MaxPasses) range = Mathf.Min(range, travelled); // (out of passes: end where it got, never run on through a wall)
-            return AutoDoor.Clip(start, dir, range);
+            return range;
         }
 
         /// <summary>How many bodies a laser line may pass before it is cut where it got.</summary>
         const int MaxPasses = 64;
 
-        /// <summary>A wall, a slab or a shut door stands between two points (furniture and bodies do not count).</summary>
-        public static bool WallBetween(Vector3 from, Vector3 to)
+        /// <summary>
+        /// A wall, a slab or a shut door stands between two points (furniture and bodies do not count): a blow, a shot. For a
+        /// look (<see cref="SightMask"/>) an open door's leaf counts too.
+        /// </summary>
+        public static bool WallBetween(Vector3 from, Vector3 to, int mask = LevelMetrics.SolidMask)
         {
             var d = to - from;
             float dist = d.magnitude;
             if (dist < 1e-3f) return false;
-            int n = Physics.RaycastNonAlloc(from, d / dist, s_ReachHits, dist, SightMask, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(from, d / dist, s_ReachHits, dist, mask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
                 var blocker = s_ReachHits[i].collider.GetComponentInParent<Stealth.Level.SoundBlocker>();
@@ -118,8 +120,7 @@ namespace Stealth.Enemies
 
         // ------------------------------------------------------------------ light
 
-        /// <summary>Every layer, the ceiling layer too (the roof must cast the moon's shadow).</summary>
-        const int ShadowMask = ~0;
+        const int ShadowMask = LevelMetrics.LightMask;
         static readonly RaycastHit[] s_ShadowHits = new RaycastHit[16];
         static readonly Dictionary<IIntruder, (int frame, float light)> s_LightCache = new();
 
@@ -334,7 +335,7 @@ namespace Stealth.Enemies
             var dir = to - from;
             float dist = dir.magnitude;
             if (dist < 1e-3f) return 1f;
-            int n = Physics.RaycastNonAlloc(from, dir / dist, s_SoundHits, dist, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(from, dir / dist, s_SoundHits, dist, LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
             int m = 0;
             for (int i = 0; i < n; i++)
             {

@@ -365,7 +365,7 @@ namespace Stealth.Player
                 {
                     var from = middle + dir * (ahead * (cc.radius + 0.05f)) + side * s;
                     // (a ray that starts inside a wall does not see it: only what is over a free spot counts)
-                    if (Level.PassableForPlayers.Raycast(from, Vector3.up, out var hit, up, ~(1 << 2))
+                    if (Level.PassableForPlayers.Raycast(from, Vector3.up, out var hit, up, Level.LevelMetrics.SolidMask)
                         && hit.normal.y < -0.5f && !hit.collider.transform.IsChildOf(cc.transform)) return LowStep;
                 }
             return step;
@@ -379,7 +379,7 @@ namespace Stealth.Player
         {
             const float lift = 0.1f;
             var origin = transform.position + Vector3.up * lift;
-            if (!Level.PassableForPlayers.Raycast(origin, Vector3.down, out var hit, GroundSnapDistance + lift, ~(1 << 2)))
+            if (!Level.PassableForPlayers.Raycast(origin, Vector3.down, out var hit, GroundSnapDistance + lift, Level.LevelMetrics.SolidMask))
                 return false;
             if (Vector3.Angle(hit.normal, Vector3.up) > m_Controller.slopeLimit + 1f) return false;
             float drop = hit.distance - lift;
@@ -415,12 +415,12 @@ namespace Stealth.Player
         {
             // (from the chest: a cast that starts inside the ceiling does not see it)
             float r = m_Controller.radius * 0.9f, chest = 0.9f, toHead = PlayerController.StandHeight - r - chest;
-            return Level.PassableForPlayers.SphereCast(transform.position + Vector3.up * chest, r, Vector3.up, out var hit, toHead + 1f, ~(1 << 2))
+            return Level.PassableForPlayers.SphereCast(transform.position + Vector3.up * chest, r, Vector3.up, out var hit, toHead + 1f, Level.LevelMetrics.SolidMask)
                 ? Mathf.Max(0f, hit.distance - toHead) : 1f;
         }
 
         bool CanStandUp() =>
             !Level.PassableForPlayers.SphereCast(transform.position + Vector3.up * 0.5f, m_Controller.radius * 0.9f, Vector3.up, out _,
-                PlayerController.StandHeight - 0.5f, ~(1 << 2));
+                PlayerController.StandHeight - 0.5f, Level.LevelMetrics.SolidMask);
     }
 }
