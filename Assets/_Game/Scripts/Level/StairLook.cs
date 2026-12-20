@@ -49,7 +49,11 @@ namespace Stealth.Level
             Refresh();
         }
 
-        void LateUpdate()
+        void OnEnable() => VisualStyles.GeometryChanged.Listen(LookAgain);
+        void OnDisable() => VisualStyles.GeometryChanged.Unlisten(LookAgain);
+
+        /// <summary>Another style came on (or the autopilot forces a staircase look): dressed anew if it changes anything.</summary>
+        public void LookAgain()
         {
             if ((int)VisualStyles.Family != m_Family || Game.DevFlags.ForcedStairStyle != m_Forced || VisualStyles.Current != m_Style) Refresh();
         }

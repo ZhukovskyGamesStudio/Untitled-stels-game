@@ -94,6 +94,11 @@ namespace Stealth.UI
         /// <summary>The person turned by a drag over the picture.</summary>
         public void Turn(float pixels) => Spot.Rotate(0f, -pixels * TurnPerPixel, 0f, Space.Self);
 
+        void OnEnable()
+        {
+            foreach (var l in GetComponentsInChildren<Light>(true)) ShadowLights.Meet(l);
+        }
+
         void Update()
         {
             // standing in its Idle: nothing held, nowhere to go

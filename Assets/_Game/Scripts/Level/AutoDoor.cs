@@ -261,6 +261,9 @@ namespace Stealth.Level
             if (!State.Open) OpenedWay = AwayFrom(transform.position, transform.forward, robot);
         }
 
+        /// <summary>Server: shut, and no robot works at it: it stays so until somebody comes (<see cref="StepServer"/> has nothing to do).</summary>
+        public bool Idle => !State.Open && State.Work == 0f && Time.time >= m_RobotUntil;
+
         /// <summary>Server: one frame of the door's word; true when it changed.</summary>
         public bool StepServer(float dt)
         {
@@ -341,6 +344,9 @@ namespace Stealth.Level
         public bool IsOpen => m_Open.Value > 0.5f;
         /// <summary>Shut all the way, both leaves: nothing is seen past it (<see cref="RoomCulling"/>; a door on its way counts as open).</summary>
         public bool Shut => m_Open.Value <= 0f && m_OpenB.Value <= 0f && m_Spin <= 0f;
+        bool m_WasShut = true;
+        /// <summary>Counts every time a door of the house comes to stand <see cref="Shut"/> or starts to open.</summary>
+        public static int ShutChanges { get; private set; }
         /// <summary>The vault's door a player has opened (unlocking alone does not move it).</summary>
         public bool SwungOpen => Vault && World.IsOpened(OpenKeys.Stage(JobStage.VaultOpen));
         public float OpenAmount => m_Open.Value;
@@ -574,6 +580,11 @@ namespace Stealth.Level
                 }
                 if (moved) ShadowRests.Stir(this); // (out of the shadow cache while it moves)
             }
+            if (Shut != m_WasShut)
+            {
+                m_WasShut = !m_WasShut;
+                ShutChanges++;
+            }
             if (told) WordChanged?.Invoke();
             return watches || moved || told; // (once more after its last move: its lock hangs on the shut leaf again)
         }
@@ -646,6 +657,7 @@ namespace Stealth.Level
             s_Agents.Clear();
             s_Players = default;
             s_GatheredFrame = -1;
+            ShutChanges = default;
         }
     }
 }

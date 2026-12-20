@@ -98,6 +98,9 @@ namespace Stealth.Enemies
         public ulong NetId { get; private set; }
 
         public DetectorSnapshot Snapshot => m_State;
+
+        /// <summary>Server: something the other peers see of it has changed (the network twin sends it on).</summary>
+        public event Action Changed;
         public float Awareness => m_State.Awareness / 255f;
         public ulong FocusClient => m_State.Focus;
         public bool IsHacked => m_State.Hacked;
@@ -144,7 +147,11 @@ namespace Stealth.Enemies
             OnSpawned();
             RefreshStatus();
             VisualStyles.Dress(gameObject);
+            ShadowLights.Meet(Beam); // (shaped by now: RefreshStatus)
         }
+
+        /// <summary>The light it shines (a seeing robot's, a camera's), or null.</summary>
+        internal virtual Light Beam => Status.Light;
 
         public void Despawned()
         {
@@ -192,6 +199,7 @@ namespace Stealth.Enemies
         {
             if (m_State.Mode == mode) return;
             m_State.Mode = mode;
+            Changed?.Invoke();
             RefreshStatus();
         }
 
@@ -199,10 +207,16 @@ namespace Stealth.Enemies
         {
             if (m_State.Variant == variant) return;
             m_State.Variant = variant;
+            Changed?.Invoke();
             RefreshStatus();
         }
 
-        protected internal void SetTarget(ulong target) => m_State.Target = target;
+        protected internal void SetTarget(ulong target)
+        {
+            if (m_State.Target == target) return;
+            m_State.Target = target;
+            Changed?.Invoke();
+        }
 
         // ------------------------------------------------------------------ marked for the team
 
@@ -211,7 +225,12 @@ namespace Stealth.Enemies
         public float MarkedUntil => m_State.MarkedUntil;
 
         /// <summary>Server: marked by a player until <paramref name="serverTime"/>.</summary>
-        public void MarkServer(float serverTime) => m_State.MarkedUntil = Mathf.Max(m_State.MarkedUntil, serverTime);
+        public void MarkServer(float serverTime)
+        {
+            if (serverTime <= m_State.MarkedUntil) return;
+            m_State.MarkedUntil = serverTime;
+            Changed?.Invoke();
+        }
 
         bool m_Xray;
 
@@ -234,7 +253,9 @@ namespace Stealth.Enemies
 
         protected internal void SetAim(short aim)
         {
-            if (m_State.Aim != aim) m_State.Aim = aim;
+            if (m_State.Aim == aim) return;
+            m_State.Aim = aim;
+            Changed?.Invoke();
         }
 
         /// <summary>No anchor (a kind without one, or not yet sent).</summary>
@@ -246,7 +267,9 @@ namespace Stealth.Enemies
         /// <summary>Server: the kind's point (a tripod's planted foot).</summary>
         protected internal void SetAnchor(Vector3 anchor)
         {
-            if (m_State.Anchor != anchor) m_State.Anchor = anchor;
+            if (m_State.Anchor == anchor) return;
+            m_State.Anchor = anchor;
+            Changed?.Invoke();
         }
 
         /// <summary>The battery's charge left before it goes off to charge, 0..1 (every peer; 1 for a kind that never does).</summary>
@@ -256,7 +279,9 @@ namespace Stealth.Enemies
         protected internal void SetCharge(float share)
         {
             byte packed = BatteryRules.Pack(share);
-            if (m_State.Charge != packed) m_State.Charge = packed;
+            if (m_State.Charge == packed) return;
+            m_State.Charge = packed;
+            Changed?.Invoke();
         }
 
         public static short EncodeCargo(byte shape, byte color) => (short)(shape * 16 + color);
@@ -266,6 +291,7 @@ namespace Stealth.Enemies
         {
             if (m_State.Cargo == cargo) return;
             m_State.Cargo = cargo;
+            Changed?.Invoke();
             RefreshStatus();
         }
 
@@ -282,6 +308,7 @@ namespace Stealth.Enemies
             float until = seconds > 0f ? Time.time + seconds : float.PositiveInfinity;
             m_HackedUntil = m_State.Hacked ? Mathf.Max(m_HackedUntil, until) : until;
             m_State.Hacked = true;
+            Changed?.Invoke();
             ReportAwarenessServer(0f, null);
             OnHackedServer();
             RefreshStatus();
@@ -304,6 +331,7 @@ namespace Stealth.Enemies
             if (m_State.Hacked && Time.time >= m_HackedUntil)
             {
                 m_State.Hacked = false;
+                Changed?.Invoke();
                 RefreshStatus();
             }
             return m_State.Hacked;
@@ -324,8 +352,10 @@ namespace Stealth.Enemies
             // spotted for sure (the scale just filled up on this player): counted for the house's titles
             if (b == 255 && (old != 255 || f != m_State.Focus) && f != Nobody)
                 Stats?.NoteServer(Player.PlayerController.Find(f), Game.StatKind.Spotted);
+            if (b == old && f == m_State.Focus) return;
             m_State.Awareness = b;
             m_State.Focus = f;
+            Changed?.Invoke();
         }
 
         // ------------------------------------------------------------------ status lights

@@ -112,7 +112,9 @@ namespace Stealth.Level
         {
             s_All.Add(this);
             m_On = true;
-            if (Light != null) Set(Light.intensity);
+            if (Light == null) return;
+            Set(Light.intensity);
+            ShadowLights.Meet(Light);
         }
 
         void OnDisable()

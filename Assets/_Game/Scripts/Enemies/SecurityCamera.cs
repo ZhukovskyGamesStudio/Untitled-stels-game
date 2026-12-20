@@ -21,6 +21,7 @@ namespace Stealth.Enemies
         [Header("Camera")]
         [SerializeField] internal Transform Pivot;
         [SerializeField] internal Light Spot;
+        internal override Light Beam => Spot;
 
         static readonly Color s_Idle = new(0.75f, 0.9f, 1f);
 

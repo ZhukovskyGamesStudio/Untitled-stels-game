@@ -120,12 +120,55 @@ namespace Stealth.Level
             return new Vector2(-local.x, local.y);
         }
 
-        void LateUpdate()
+        KeyWatch m_Watch;
+        WhileMoving m_Worked;
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            Look();
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            m_Watch?.Stop();
+            m_Worked?.Stop();
+        }
+
+        protected override void OnConfigured()
         {
             if (Faces != null)
                 for (int i = 0; i < Faces.Length; i++)
                     if (Faces[i] != null && Faces[i].activeSelf != (i == (int)Game)) Faces[i].SetActive(i == (int)Game);
-            ShowFace();
+            Look();
+        }
+
+        void Look()
+        {
+            if (Index < 0) return;
+            (m_Watch ??= new KeyWatch(this, Follow)).Set(OpenKeys.Console(Index));
+            Follow();
+        }
+
+        /// <summary>Solved or not, as the house's state has it (told when it changes).</summary>
+        void Follow()
+        {
+            ShowSolved();
+            Wake();
+        }
+
+        /// <summary>Its face is shown from the next frame on, until the player at it has left and its parts are at rest.</summary>
+        void Wake() => (m_Worked ??= new WhileMoving(this, ShowFace)).Wake();
+
+        /// <summary>Somebody came to panel <paramref name="index"/>, does something at it or leaves it (<see cref="PlayerController.ConsolePacked"/>).</summary>
+        internal static void Touched(int index)
+        {
+            if (index >= 0 && Find(UseKind.VaultConsole, index) is VaultConsole console) console.Wake();
+        }
+
+        void ShowSolved()
+        {
             int state = Solved ? 1 : 0;
             if (state == m_Shown || Screen == null) return;
             if (m_Shown == 0 && state == 1)
@@ -161,11 +204,12 @@ namespace Stealth.Level
 
         /// <summary>
         /// The face as the player at the panel shows it (anyone's, from the wire), or as it was left; solved — every lamp
-        /// green. Each peer moves the knob, the toggles and the keys itself, and hears a teammate's presses.
+        /// green. Each peer moves the knob, the toggles and the keys itself, and hears a teammate's presses. False once
+        /// nobody is at it and all of it is at rest.
         /// </summary>
-        void ShowFace()
+        bool ShowFace()
         {
-            if (Index < 0) return;
+            if (Index < 0) return false;
             bool dial = Game == VaultGame.Dial;
             PlayerController at = null;
             foreach (var p in PlayerController.All)
@@ -250,6 +294,7 @@ namespace Stealth.Level
                     break;
                 }
             }
+            return now < m_RestAt || !m_FaceKnown;
         }
 
         /// <summary>The row of LEDs: <paramref name="count"/> of them in use, <paramref name="on"/> lit green, red all at once on a wrong press.</summary>

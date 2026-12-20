@@ -78,9 +78,12 @@ namespace Stealth.Level
         }
 
         readonly List<Entry> m_Lights = new();
-        readonly HashSet<Light> m_Known = new();
         readonly List<(float distance, int index)> m_Order = new();
-        float m_NextScan, m_NextSort;
+        readonly HashSet<Light> m_Known = new();
+        readonly List<Light> m_Waiting = new();  // named, not switched on yet
+        int m_Met, m_MetRound = -1;              // how far it has read ShadowLights.All
+        bool m_Gone;                             // a light of the list is no more
+        float m_NextSort;
         bool m_BelowDark;
 
         /// <summary>
@@ -201,6 +204,7 @@ namespace Stealth.Level
 
         void OnEnable()
         {
+            ShadowLights.DropGone();
             UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += BeforeCamera;
             UnityEngine.Rendering.RenderPipelineManager.endCameraRendering += AfterCamera;
         }
@@ -210,9 +214,19 @@ namespace Stealth.Level
             UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= BeforeCamera;
             UnityEngine.Rendering.RenderPipelineManager.endCameraRendering -= AfterCamera;
             Unmute();
-            // (a light that outlives the house — a friend's flashlight, the raccoon's lamp — goes to the next one as it was: whole)
+            // (a light that outlives the house — a friend's flashlight, the raccoon's lamp — goes to the next one as it was:
+            // whole. One this house's budget had just put out went over as it was then, without shadows or lighting nothing,
+            // and the next house took that for its own look)
             foreach (var e in m_Lights)
-                if (e.OwnCasters && e.Light != null && e.Light.cullingMask != 0) e.Light.cullingMask |= 1 << ShadowCache.Layer;
+            {
+                if (e.Light == null) continue;
+                e.Light.shadows = e.Shadows;
+                e.Light.cullingMask = e.OwnCasters ? e.Mask | 1 << ShadowCache.Layer : e.Mask;
+            }
+            m_Lights.Clear();
+            m_Known.Clear();
+            m_Waiting.Clear();
+            m_MetRound = -1;
             m_Probes.Stop();
         }
 
@@ -477,7 +491,6 @@ namespace Stealth.Level
         /// <summary>Right after the level is built: the very first frame must not render every lamp with shadows.</summary>
         public void ApplyNow()
         {
-            m_NextScan = 0f;
             m_NextSort = 0f;
             m_Probes.Restart(); // (every room's picture, taken once now — RoomProbeField.Prime)
             Update();
@@ -500,9 +513,7 @@ namespace Stealth.Level
             UnityEngine.Profiling.Profiler.BeginSample("LB.Fill");
             (m_Fill ??= new RoomGIField()).Tick(Time.time); // (and the soft light its lamps leave in their rooms)
             UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("LB.Scan");
-            if (Time.time >= m_NextScan) Scan();
-            UnityEngine.Profiling.Profiler.EndSample();
+            TakeMet();
             var cam = SceneQuery.ViewCamera();
             if (cam == null) return;
             var eye = cam.transform.position;
@@ -540,6 +551,7 @@ namespace Stealth.Level
                 var light = m_Lights[i].Light;
                 if (light == null || !light.isActiveAndEnabled)
                 {
+                    m_Gone |= light == null;
                     // (a switched-off flashlight takes no share; a lamp out of the sort starts its time in view anew: CanLead)
                     if (m_Lights[i].SeenFrom >= 0f) { var off = m_Lights[i]; off.SeenFrom = -1f; m_Lights[i] = off; }
                     continue;
@@ -712,18 +724,25 @@ namespace Stealth.Level
 
         Light m_OwnFlash;
 
-        /// <summary>Picks up lights that appeared (robots spawn, doors, lamps) — the ones that cast shadows.</summary>
-        void Scan()
+        /// <summary>
+        /// The lights named since the last frame (<see cref="ShadowLights"/>: a robot came, a lamp was built) go on the list
+        /// — as they are once they are switched on: what a light costs is read off it once.
+        /// </summary>
+        void TakeMet()
         {
-            m_NextScan = Time.time + 1f;
-            var known = m_Known; // (kept: a new set a second was garbage for nothing)
-            known.Clear();
-            for (int i = m_Lights.Count - 1; i >= 0; i--)
-                if (m_Lights[i].Light == null) m_Lights.RemoveAt(i);
-                else known.Add(m_Lights[i].Light);
-            foreach (var l in SceneQuery.AllLights())
+            if (m_Gone)
             {
-                if (l.type == LightType.Directional || l.shadows == LightShadows.None || known.Contains(l)) continue;
+                m_Gone = false;
+                m_Lights.RemoveAll(e => e.Light == null);
+            }
+            if (m_MetRound != ShadowLights.Round) (m_MetRound, m_Met) = (ShadowLights.Round, 0);
+            for (; m_Met < ShadowLights.All.Count; m_Met++) m_Waiting.Add(ShadowLights.All[m_Met]);
+            for (int i = m_Waiting.Count - 1; i >= 0; i--)
+            {
+                var l = m_Waiting[i];
+                if (l != null && !l.gameObject.activeInHierarchy) continue;
+                m_Waiting.RemoveAt(i);
+                if (l == null || l.shadows == LightShadows.None || !m_Known.Add(l)) continue;
                 l.TryGetComponent<UniversalAdditionalLightData>(out var data);
                 if (Stealth.Game.DevFlags.SoftShadows > 0 && data != null) data.softShadowQuality = (SoftShadowQuality)Stealth.Game.DevFlags.SoftShadows; // (perf runs)
                 // (room lamps only — a point light, or the wide spot it may be: IlluminationSettings.RoomLampCone; the

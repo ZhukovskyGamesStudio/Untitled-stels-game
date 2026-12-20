@@ -92,6 +92,7 @@ namespace Stealth.Dev
                 b.color = level > 0f ? (tint / level).gamma : Color.white;
                 b.intensity = level * k;
                 b.shadows = shadows ? LightShadows.Soft : LightShadows.None;
+                ShadowLights.Meet(b);
                 made.Add(b.gameObject);
             }
             Debug.Log($"[AUTOTEST ceiling] up lights: {made.Count} (k {k}, range {range}, shadows {shadows})");

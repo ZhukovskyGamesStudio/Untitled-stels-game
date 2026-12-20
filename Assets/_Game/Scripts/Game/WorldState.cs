@@ -48,6 +48,9 @@ namespace Stealth
         /// <summary>A lift (the key: its place in the plan's list) was called, sent or held (<see cref="IWorldState.LiftAt"/>).</summary>
         public static readonly KeySignal LiftChanged = new();
 
+        /// <summary>Something was typed on a code safe's keypad, or it was wiped (the key: the safe's index, <see cref="IWorldState.SafeEntry"/>).</summary>
+        public static readonly KeySignal EntryChanged = new();
+
         static IWorldState s_ToldState;
         static int s_ToldVersion;
         static readonly HashSet<int> s_Told = new();     // the keys open as it was last told

@@ -1,3 +1,4 @@
+using Stealth.Level;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -45,11 +46,33 @@ namespace Stealth.Items
                 for (int i = 0; i < Glyphs.Length; i++)
                     if (Glyphs[i] != null) Glyphs[i].text = CodeLock.Glyph(safe.Alphabet, i).ToString();
             m_Shown = null;
+            Listen();
         }
 
-        void Update()
+        KeyWatch m_Opened, m_Typed;
+        WhileMoving m_Lit;
+
+        void OnEnable() => Listen();
+
+        void OnDisable()
+        {
+            m_Opened?.Stop();
+            m_Typed?.Stop();
+            m_Lit?.Stop();
+        }
+
+        /// <summary>It hears of its own safe from here: something typed on it, its lock opened.</summary>
+        void Listen()
         {
             if (m_Safe == null || m_Safe.Index < 0) return;
+            (m_Opened ??= new KeyWatch(this, Follow)).Set(OpenKeys.Safe(m_Safe.Index));
+            (m_Typed ??= new KeyWatch(this, Follow, World.EntryChanged)).Set(m_Safe.Index);
+            Follow();
+        }
+
+        /// <summary>What has been typed and whether it is open: the sound of what changed since the last time (not the first), then how it looks.</summary>
+        void Follow()
+        {
             var e = World.State.SafeEntry(m_Safe.Index);
             bool open = m_Safe.Opened;
             var at = transform.position;
@@ -75,18 +98,27 @@ namespace Stealth.Items
             m_Started = true;
             m_Seen = e;
             m_WasOpen = open;
+            if (Light()) (m_Lit ??= new WhileMoving(this, Light)).Wake(); // (until the last of its flashes is out)
+        }
 
-            bool wrong = Time.time < m_WrongUntil;
+        /// <summary>Its lamps, rings and screen as they are now; false once nothing on it flashes any more.</summary>
+        bool Light()
+        {
+            var e = m_Seen;
+            bool open = m_WasOpen;
+            bool wrong = Time.time < m_WrongUntil, flashes = wrong;
             // the lamps over the keypad: amber for each symbol typed, red at a wrong try (the safe's own green once open)
             if (!open) m_Safe.ShowEntry(e.Count, wrong);
             ShowScreen(open ? "" : wrong ? "- - -" : CodeLock.Shown(m_Safe.Alphabet, e), wrong);
-            if (Keys == null) return;
+            if (Keys == null) return flashes;
             foreach (var k in Keys)
                 if (k != null && k.Lamp != null && k.Key >= 0 && k.Key < m_LitUntil.Length)
                 {
                     bool lit = Time.time < m_LitUntil[k.Key];
                     if (k.Lamp.enabled != lit) k.Lamp.enabled = lit;
+                    flashes |= lit;
                 }
+            return flashes;
         }
 
         void Flash(int key)

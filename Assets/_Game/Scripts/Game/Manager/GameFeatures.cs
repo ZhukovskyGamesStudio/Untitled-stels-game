@@ -291,9 +291,10 @@ namespace Stealth.Game
             var g = Gadgets;
             bool call = Time.time >= m_NextLureCall;
             if (call) m_NextLureCall = Time.time + 1.5f;
-            foreach (var item in WorldItem.All)
+            for (int i = WorldItem.Speaking.Count - 1; i >= 0; i--) // (backwards: one switched off leaves the list)
             {
-                if (item.Shape != ItemCatalog.Speaker || !item.IsPlaying) continue;
+                var item = WorldItem.Speaking[i];
+                if (item == null || !item.IsPlaying) continue;
                 var at = item.transform.position;
                 RobotController nearest = null;
                 float best = g.LureRange;

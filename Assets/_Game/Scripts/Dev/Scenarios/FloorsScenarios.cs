@@ -33,6 +33,13 @@ namespace Stealth.Dev
     {
         internal FloorsScenarios(DevAutomation owner) : base(owner) { }
 
+        /// <summary>Every staircase of the house in this look (<see cref="StairStyle"/>; −1: the house's own again).</summary>
+        static void ForceStairs(int style)
+        {
+            DevFlags.ForcedStairStyle = style;
+            foreach (var look in Object.FindObjectsByType<StairLook>(FindObjectsSortMode.None)) look.LookAgain();
+        }
+
         /// <summary>Walks a path with the real controller: turns towards the next corner and moves forward.</summary>
         IEnumerator WalkPath(Vector3[] corners, float timeout, bool sprint = false)
         {
@@ -73,11 +80,11 @@ namespace Stealth.Dev
             LookAtFrom(new Pose(wide, Quaternion.LookRotation(Flat(middle - wide))), middle);
             for (int i = 0; i < StairStyles.Count; i++)
             {
-                DevFlags.ForcedStairStyle = i;
+                ForceStairs(i);
                 yield return new WaitForSeconds(0.3f);
                 yield return Shot($"stairs_look_{(StairStyle)i}");
             }
-            DevFlags.ForcedStairStyle = -1;
+            ForceStairs(-1);
             LookAtFrom(new Pose(view, Quaternion.LookRotation(Flat(corner - view))), corner + Vector3.up * 1.5f);
             yield return new WaitForSeconds(0.3f);
 
@@ -597,7 +604,7 @@ namespace Stealth.Dev
             };
             for (int look = 0; look < StairStyles.Count; look++)
             {
-                DevFlags.ForcedStairStyle = look;
+                ForceStairs(look);
                 foreach (var (name, from, to) in views)
                 {
                     RenderSettings.fog = false;
@@ -606,7 +613,7 @@ namespace Stealth.Dev
                     yield return Shot($"{(StairStyle)look}_{name}");
                 }
             }
-            DevFlags.ForcedStairStyle = -1;
+            ForceStairs(-1);
             Log($"stairs: {StairStyles.Count} looks × {views.Length} views (style {VisualStyles.Current?.name})");
             Object.Destroy(stairs);
             Object.Destroy(lamp);

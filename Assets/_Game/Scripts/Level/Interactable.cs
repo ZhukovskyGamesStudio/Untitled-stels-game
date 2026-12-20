@@ -8,7 +8,7 @@ namespace Stealth.Level
     /// Something in the world a player uses with E — press, or hold for <see cref="HoldTime"/>: a crate to search, the
     /// med table, the workbench, a key lock, the sewer gate's lever, a seat of the car, its engine hopper. Built on every
     /// peer (with the level, the sewer or the car); <see cref="Index"/> tells the server which one. The player finds the
-    /// nearest one in reach (<see cref="Near"/>), the HUD shows <see cref="Prompt"/>, the request goes through
+    /// nearest one in reach (<see cref="HandsReach"/>), the HUD shows <see cref="Prompt"/>, the request goes through
     /// <see cref="IPlayerLink.SendUse"/> and the server checks it again.
     /// </summary>
     public abstract class Interactable : MonoBehaviour, IReachTarget
@@ -57,15 +57,20 @@ namespace Stealth.Level
 
         protected virtual void OnConfigured() { }
 
-        protected virtual void OnEnable() => s_All.Add(this);
-        protected virtual void OnDisable() => s_All.Remove(this);
+        /// <summary>Counts every one that came into the world or left it (<see cref="All"/> is another set now).</summary>
+        public static int Changes { get; private set; }
 
-        /// <summary>
-        /// The one in reach of a player (same floor, nothing between the hands and it) and, with <paramref name="aim"/>,
-        /// under the crosshair; nearest first; null if none.
-        /// </summary>
-        public static Interactable Near(PlayerController player, Vector3 hands, Aim? aim = null)
-            => ReachSearch.Nearest(All, player.transform.position, hands, float.PositiveInfinity, aim, i => i.FromSeat == (player.SeatIndex >= 0) && i.Usable(player));
+        protected virtual void OnEnable()
+        {
+            s_All.Add(this);
+            Changes++;
+        }
+
+        protected virtual void OnDisable()
+        {
+            s_All.Remove(this);
+            Changes++;
+        }
 
         bool IReachTarget.CanReach(Vector3 player) => Index >= 0 && isActiveAndEnabled;
         Vector3 IReachTarget.ReachPoint => Point;
@@ -79,6 +84,7 @@ namespace Stealth.Level
         static void ResetStatics()
         {
             s_All.Clear();
+            Changes = default;
         }
     }
 }

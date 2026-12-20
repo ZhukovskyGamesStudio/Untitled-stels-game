@@ -35,7 +35,21 @@ namespace Stealth.Player
 
         float m_PanelPressedAt = -10f;
 
-        internal int ConsoleWire;
+        int m_ConsoleWire;
+
+        /// <summary>The panel this player works and how its face stands (<see cref="VaultConsoleRules"/>): the panel hears of every change.</summary>
+        internal int ConsoleWire
+        {
+            get => m_ConsoleWire;
+            set
+            {
+                if (m_ConsoleWire == value) return;
+                int left = VaultConsoleRules.ConsoleOf(m_ConsoleWire), at = VaultConsoleRules.ConsoleOf(value);
+                m_ConsoleWire = value;
+                VaultConsole.Touched(at);
+                if (left != at) VaultConsole.Touched(left);
+            }
+        }
 
         /// <summary>How far the pointer goes on a panel's face for a pixel of the mouse, metres.</summary>
         const float PointerRate = 0.0007f;

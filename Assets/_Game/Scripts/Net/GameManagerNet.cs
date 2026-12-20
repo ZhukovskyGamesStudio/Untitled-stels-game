@@ -211,6 +211,13 @@ namespace Stealth.Net
             if (IsSpawned && IsServer) PushState();
         }
 
+        /// <summary>The shredder's heap (a method of its own: its starts go as offsets from the heap's earliest, and that one travels into the packing — a piece of garbage every frame while it stood in <see cref="PushState"/>).</summary>
+        void PushShred()
+        {
+            double earliest = m_Game.Shredder.Started;
+            NetSync.SetList(m_Shred, ref m_PushedShred, m_Game.Shredder.Version, m_Game.Shredder.Pile, p => Stealth.Vehicles.Shredder.Pack(p, earliest));
+        }
+
         public void PushState()
         {
             NetSync.Set(m_Level, new NetLevelInfo
@@ -240,9 +247,8 @@ namespace Stealth.Net
             NetSync.Set(m_Errand, m_Game.Errand < 0 ? -1 : m_Game.Errand + 8 * m_Game.ErrandTarget);
             NetSync.Set(m_LastCombine, m_Game.LastCombine);
             NetSync.SetList(m_Cargo, ref m_PushedCargo, m_Game.Cargo.Version, m_Game.Cargo.Items, c => c.Pack());
-            double shredBase = m_Game.Shredder.Started; // the starts go as offsets from the heap's earliest
-            NetSync.Set(m_ShredStart, shredBase);
-            NetSync.SetList(m_Shred, ref m_PushedShred, m_Game.Shredder.Version, m_Game.Shredder.Pile, p => Stealth.Vehicles.Shredder.Pack(p, shredBase));
+            NetSync.Set(m_ShredStart, m_Game.Shredder.Started);
+            if (m_PushedShred != m_Game.Shredder.Version) PushShred();
             NetSync.Set(m_DepartAt, m_Game.DepartAt);
             NetSync.Set(m_DriveFrom, m_Game.DriveFrom);
             NetSync.Set(m_DriveBranch, (sbyte)Mathf.Clamp(m_Game.DriveBranch, -1, 127));

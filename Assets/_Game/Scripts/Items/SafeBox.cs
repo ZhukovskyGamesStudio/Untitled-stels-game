@@ -56,14 +56,41 @@ namespace Stealth.Items
         MaterialPropertyBlock m_Block;
         int m_Shown = -1;
 
-        void OnEnable() => s_All.Add(this);
-        void OnDisable() => s_All.Remove(this);
+        KeyWatch m_Watch;
+        WhileMoving m_Moving;
+
+        void OnEnable()
+        {
+            s_All.Add(this);
+            Look(); // (switched on again: whatever changed meanwhile)
+        }
+
+        void OnDisable()
+        {
+            s_All.Remove(this);
+            m_Watch?.Stop();
+            m_Moving?.Stop();
+        }
+
+        void Look()
+        {
+            if (Index < 0) return;
+            (m_Watch ??= new KeyWatch(this, Follow)).Set(OpenKeys.Safe(Index));
+            Follow();
+        }
+
+        /// <summary>Open or not, as the house's state has it: the keypad's lamp and the digits' (told when it changes).</summary>
+        void Follow()
+        {
+            Show(Opened);
+            ShowDigits(Opened ? -1 : HasCode ? m_Entry : Found);
+        }
 
         public void Configure(int index, int houseSeed)
         {
             Index = index;
             Seed = LevelRandom.Mix(houseSeed, Salt.SafeCode, index);
-            Show(false); // a property block now also keeps the keypad out of the merged furniture: it changes colour
+            Look(); // (a property block now also keeps the keypad out of the merged furniture: it changes colour)
             BindDial();
         }
 
@@ -86,14 +113,21 @@ namespace Stealth.Items
             CodePad.Setup(this);
         }
 
-        void Update()
+        /// <summary>A frame at the dial: it turns on to where it is going, its lamps show the numbers found; false once it stands and nobody is at it.</summary>
+        bool Step()
         {
-            Show(Opened);
-            PoseDial();
-            ShowDigits(Opened ? -1 : Time.frameCount - m_FoundAt <= 1 ? m_Found : 0);
+            bool turns = PoseDial();
+            bool worked = Time.frameCount - m_FoundAt <= 2;
+            ShowDigits(Opened ? -1 : HasCode ? m_Entry : Found);
+            return turns || worked;
         }
 
-        int m_Found, m_FoundAt = -10, m_DigitsShown = -3;
+        void Wake() => (m_Moving ??= new WhileMoving(this, Step)).Wake();
+
+        int m_Found, m_FoundAt = -10, m_Entry, m_DigitsShown = -3;
+
+        /// <summary>The numbers found by the player at the dial now (nobody there: none).</summary>
+        int Found => Time.frameCount - m_FoundAt <= 1 ? m_Found : 0;
         static readonly Color DigitOff = new(0.08f, 0.07f, 0.06f), DigitFound = new(1f, 0.72f, 0.2f);
 
         /// <summary>A player at the dial has found this many numbers (every frame while there; nobody — the lamps go dark).</summary>
@@ -101,10 +135,15 @@ namespace Stealth.Items
         {
             m_Found = found;
             m_FoundAt = Time.frameCount;
+            Wake();
         }
 
-        /// <summary>A code safe's keypad: this many symbols typed (the lamps light amber), or a wrong try (all red) — every frame.</summary>
-        public void ShowEntry(int typed, bool wrong) => ShowFound(wrong ? -2 : typed);
+        /// <summary>A code safe's keypad: this many symbols typed (the lamps light amber), or a wrong try (all red).</summary>
+        public void ShowEntry(int typed, bool wrong)
+        {
+            m_Entry = wrong ? -2 : typed;
+            Follow();
+        }
 
         Transform ICodePad.Root => transform;
 
@@ -140,7 +179,11 @@ namespace Stealth.Items
         public float ShownTurn => m_DialShown;
 
         /// <summary>A player at the dial: it turns to here (a share of a whole turn), smoothly on every peer.</summary>
-        public void TurnDial(float turn) => m_DialTarget = Mathf.Repeat(turn, 1f);
+        public void TurnDial(float turn)
+        {
+            m_DialTarget = Mathf.Repeat(turn, 1f);
+            if (m_DialTarget != m_DialShown) Wake();
+        }
 
         /// <summary>The middle of the knob's face (world): where the hand grips it, what the eyes look at.</summary>
         public Vector3 KnobPoint => m_DialParent != null ? m_DialParent.TransformPoint(m_Pivot) + Outward * 0.035f : transform.position + Vector3.up * 0.64f + transform.forward * 0.45f;
@@ -171,20 +214,22 @@ namespace Stealth.Items
             m_PosedAt = -1f;
         }
 
-        void PoseDial()
+        /// <summary>The dial a frame nearer to its target; false — it stands there.</summary>
+        bool PoseDial()
         {
-            if (m_Dial.Count == 0) return;
+            if (m_Dial.Count == 0) return false;
             float was = m_DialShown;
             // the shorter way round, quickly (a remote player's turns come a tick at a time)
             float d = Mathf.Repeat(m_DialTarget - m_DialShown + 0.5f, 1f) - 0.5f;
             m_DialShown = Mathf.Repeat(m_DialShown + d * Mathf.Min(1f, Time.deltaTime * 20f), 1f);
             if (Mathf.Abs(d) < 1e-4f) m_DialShown = m_DialTarget;
-            if (m_PosedAt >= 0f && Mathf.Approximately(was, m_DialShown)) return;
+            if (m_PosedAt >= 0f && Mathf.Approximately(was, m_DialShown)) return m_DialShown != m_DialTarget;
             m_PosedAt = Time.time;
             // clockwise seen from the front: about the axis pointing out of the door, a turn the other way round
             var turn = Quaternion.AngleAxis(-m_DialShown * 360f, m_Axis);
             foreach (var (t, pos, rot) in m_Dial)
                 if (t != null) t.SetLocalPositionAndRotation(m_Pivot + turn * (pos - m_Pivot), turn * rot);
+            return true;
         }
 
         /// <summary>The safe with this index in the house's props, or null.</summary>

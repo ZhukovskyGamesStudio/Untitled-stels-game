@@ -58,9 +58,10 @@ namespace Stealth.Game
         /// <summary>Server, every frame: a hacked one that woke up (a timed hack ran out, it was despawned) frees its slot.</summary>
         internal void UpdateHacks()
         {
+            if (m_Game.Crafting.Unscrewed.Count > 0) m_Game.Crafting.Unscrewed.RemoveWhere(d => d == null);
             int before = Hacked.Count;
+            if (before == 0) return;
             Hacked.RemoveAll(d => d == null || !d.IsHacked);
-            m_Game.Crafting.Unscrewed.RemoveWhere(d => d == null);
             // the upgraded keyboard left the team (dropped, burned): the slot it gave goes, its robot wakes
             bool woke = false;
             for (int max = m_Game.MaxHacked; Hacked.Count > max; woke = true)

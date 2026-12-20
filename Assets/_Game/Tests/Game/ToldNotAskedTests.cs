@@ -34,6 +34,7 @@ namespace Stealth.Tests
         {
             typeof(StateInteractable), typeof(DoorPart), typeof(AutoDoor), typeof(Storage), typeof(WorldItem), typeof(VaultPanel), typeof(HatchLock),
             typeof(LiftButton), typeof(LiftDoor), typeof(LightSource), typeof(RoomLight),
+            typeof(SafeBox), typeof(SafeKeypad), typeof(VaultConsole), typeof(StairLook),
         };
 
         /// <summary>Hundreds of these stand in a house: one that only waits for a word costs the frame nothing.</summary>

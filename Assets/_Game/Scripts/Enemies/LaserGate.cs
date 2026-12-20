@@ -104,8 +104,11 @@ namespace Stealth.Enemies
             LayoutBeams();
         }
 
+        bool m_Laid, m_Visible; // whether the beams were switched on or off yet, and which
+
         void LayoutBeams()
         {
+            m_Laid = false;
             var heights = Heights;
             for (int i = 0; i < Beams.Length; i++)
             {
@@ -123,9 +126,10 @@ namespace Stealth.Enemies
             var heights = Heights;
             for (int i = 0; i < Beams.Length && i < heights.Length; i++)
             {
-                Beams[i].gameObject.SetActive(visible);
+                if (!m_Laid || visible != m_Visible) Beams[i].gameObject.SetActive(visible);
                 if (Pattern == LaserPattern.Moving) Beams[i].localPosition = new Vector3(0, heights[i], 0);
             }
+            (m_Laid, m_Visible) = (true, visible);
 
             if (!IsServer || !on) return;
             float half = Width / 2f;

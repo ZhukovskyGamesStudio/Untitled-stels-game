@@ -63,15 +63,44 @@ namespace Stealth.Enemies
         /// </summary>
         internal void ReadPath()
         {
-            if (!m_Robot.Agent.hasPath && !m_Robot.Agent.pathPending) m_CornerCount = 0;
-            else if (!NearDoorway()) m_CornerCount = 0;
-            else if (!m_Robot.Agent.pathPending) m_CornerCount = m_Robot.Agent.path.GetCornersNonAlloc(m_Corners);
-            else if (m_CornerCount < 2) // the first steps of a new path, near a doorway: straight to where it goes
+            var agent = m_Robot.Agent;
+            bool pending = agent.pathPending;
+            if (!pending && !agent.hasPath || !NearDoorway())
             {
-                m_Corners[1] = m_Robot.Agent.destination;
-                m_CornerCount = 2;
+                m_CornerCount = 0;
+                m_PathRead = false;
+            }
+            else if (!pending) ReadCorners(agent);
+            else
+            {
+                m_PathRead = false;
+                if (m_CornerCount < 2) // the first steps of a new path, near a doorway: straight to where it goes
+                {
+                    m_Corners[1] = agent.destination;
+                    m_CornerCount = 2;
+                }
             }
             if (m_CornerCount > 0) m_Corners[0] = m_Robot.Feet;
+        }
+
+        /// <summary>A path read this long ago is read again even if it seems the same one (the navmesh under it may have changed), seconds.</summary>
+        const float PathKept = 0.25f;
+
+        bool m_PathRead;
+        Vector3 m_PathNext, m_PathEnd;
+        float m_PathAt;
+
+        /// <summary>
+        /// The corners ahead, off the agent's path — once for the path it walks and each corner it passes: the engine hands
+        /// out the path as a new copy every time it is asked, and asked every frame that was a path a robot a frame for the
+        /// garbage collector.
+        /// </summary>
+        void ReadCorners(NavMeshAgent agent)
+        {
+            Vector3 next = agent.steeringTarget, end = agent.pathEndPosition;
+            if (m_PathRead && next == m_PathNext && end == m_PathEnd && Time.time < m_PathAt + PathKept) return;
+            (m_PathRead, m_PathNext, m_PathEnd, m_PathAt) = (true, next, end, Time.time);
+            m_CornerCount = agent.path.GetCornersNonAlloc(m_Corners);
         }
 
         /// <summary>Server, after the decisions of this frame: may hold the body back.</summary>
@@ -90,13 +119,44 @@ namespace Stealth.Enemies
             UpdateStuck(now, dt, settings);
         }
 
+        /// <summary>How near a doorway or a door is to be looked at, metres, and how far above or below.</summary>
+        const float Near = 4f, NearHeight = 1.6f;
+        /// <summary>How far the robot goes on one gathering of the doorways about it, metres.</summary>
+        const float GatherStep = 1f;
+
+        readonly List<int> m_Around = new();          // the doorways (LevelLayout.Doorways) it may come near within a step
+        readonly List<AutoDoor> m_DoorsAround = new();
+        Vector3 m_GatheredAt;
+        (int doorways, int doors) m_GatheredOf = (-1, -1);
+
+        /// <summary>The doorways and doors about it, gathered anew only after a metre's walk (or when a wall was broken through): a house has hundreds.</summary>
+        void Gather(LevelLayout layout, Vector3 feet)
+        {
+            var of = (layout.Doorways.Count, AutoDoor.All.Count);
+            if (of == m_GatheredOf && (feet - m_GatheredAt).sqrMagnitude < GatherStep * GatherStep) return;
+            (m_GatheredOf, m_GatheredAt) = (of, feet);
+            m_Around.Clear();
+            for (int i = 0; i < layout.Doorways.Count; i++)
+                if (About(layout.Doorways[i].Position, feet)) m_Around.Add(i);
+            m_DoorsAround.Clear();
+            foreach (var d in AutoDoor.All)
+                if (d != null && About(d.transform.position, feet)) m_DoorsAround.Add(d);
+        }
+
+        static bool About(Vector3 at, Vector3 feet) =>
+            Mathf.Abs(at.y - feet.y) <= NearHeight + GatherStep && (at - feet).sqrMagnitude <= (Near + GatherStep) * (Near + GatherStep);
+
         bool NearDoorway()
         {
             var layout = ActiveLevel.Layout;
             if (layout == null) return false;
             var feet = m_Robot.Feet;
-            foreach (var d in layout.Doorways)
-                if (Mathf.Abs(d.Position.y - feet.y) < 1.6f && (d.Position - feet).sqrMagnitude < 16f) return true;
+            Gather(layout, feet);
+            foreach (int i in m_Around)
+            {
+                var at = layout.Doorways[i].Position;
+                if (Mathf.Abs(at.y - feet.y) < NearHeight && (at - feet).sqrMagnitude < Near * Near) return true;
+            }
             return false;
         }
 
@@ -109,10 +169,10 @@ namespace Stealth.Enemies
             var feet = m_Robot.Feet;
             int found = -1, foundWay = 0;
             float nearest = settings.ClaimDistance;
-            for (int i = 0; i < layout.Doorways.Count; i++)
+            foreach (int i in m_Around)
             {
                 var d = layout.Doorways[i];
-                if (d.Exterior || Mathf.Abs(d.Position.y - feet.y) > 1.6f || (d.Position - feet).sqrMagnitude > 16f) continue;
+                if (d.Exterior || Mathf.Abs(d.Position.y - feet.y) > NearHeight || (d.Position - feet).sqrMagnitude > Near * Near) continue;
                 float at = DoorwayMath.Crossing(d.Position, d.Rotation * Vector3.forward, d.Width, m_Corners, count, nearest, out int way);
                 if (at < 0f) continue;
                 nearest = at;
@@ -149,11 +209,12 @@ namespace Stealth.Enemies
             var feet = m_Robot.Feet;
             AutoDoor door = null;
             float nearest = 3.2f;
-            foreach (var d in AutoDoor.All)
+            foreach (var d in m_DoorsAround)
             {
-                if (d == null || d.Spot < 0 || d.Vault || d.Passable || Mathf.Abs(d.transform.position.y - feet.y) > 1.6f) continue;
-                if ((d.transform.position - feet).sqrMagnitude > 16f) continue;
-                float at = DoorwayMath.Crossing(d.transform.position, d.transform.forward, d.Width, m_Corners, count, nearest, out _);
+                if (d == null || d.Spot < 0 || d.Vault || d.Passable) continue;
+                var place = d.transform.position;
+                if (Mathf.Abs(place.y - feet.y) > NearHeight || (place - feet).sqrMagnitude > Near * Near) continue;
+                float at = DoorwayMath.Crossing(place, d.transform.forward, d.Width, m_Corners, count, nearest, out _);
                 if (at < 0f) continue;
                 nearest = at;
                 door = d;

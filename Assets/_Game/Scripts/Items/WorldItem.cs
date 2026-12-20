@@ -13,6 +13,9 @@ namespace Stealth.Items
         // the scene's one-of-a-kind objects it uses (null when there is none)
         static readonly List<WorldItem> s_All = new();
         public static readonly Registry<WorldItem> All = new(s_All);
+        static readonly List<WorldItem> s_Speaking = new();
+        /// <summary>Server: the lure speakers switched on (their music may not have begun yet).</summary>
+        public static readonly Registry<WorldItem> Speaking = new(s_Speaking);
 
         /// <summary>A thing of this shape lying in the world (the first found), or null.</summary>
         public static WorldItem FirstOf(byte shape)
@@ -41,6 +44,7 @@ namespace Stealth.Items
         {
             PlayFrom = from;
             PlayUntil = from + seconds;
+            if (!s_Speaking.Contains(this)) s_Speaking.Add(this);
             PlayingChanged?.Invoke();
             Wake();
         }
@@ -49,6 +53,7 @@ namespace Stealth.Items
         public void StopPlayingServer()
         {
             PlayUntil = PlayFrom = 0;
+            s_Speaking.Remove(this);
             PlayingChanged?.Invoke();
         }
 
@@ -90,6 +95,7 @@ namespace Stealth.Items
         void OnDisable()
         {
             s_All.Remove(this);
+            s_Speaking.Remove(this);
             m_Busy?.Stop();
         }
 
@@ -276,6 +282,7 @@ namespace Stealth.Items
         static void ResetStatics()
         {
             s_All.Clear();
+            s_Speaking.Clear();
             s_Parts.Clear();
         }
     }

@@ -28,7 +28,12 @@ namespace Stealth.Net
         public override void OnNetworkSpawn()
         {
             m_Detector.Spawned(this, NetworkObjectId, IsServer);
-            if (IsServer) { PushState(); return; }
+            if (IsServer)
+            {
+                PushState();
+                m_Detector.Changed += PushState; // (told, not asked: a house has dozens of them, most at rest)
+                return;
+            }
             Pull();
             m_Awareness.OnValueChanged += (_, _) => Pull();
             m_Focus.OnValueChanged += (_, _) => Pull();
@@ -43,11 +48,10 @@ namespace Stealth.Net
             m_Anchor.OnValueChanged += (_, _) => Pull();
         }
 
-        public override void OnNetworkDespawn() => m_Detector.Despawned();
-
-        void LateUpdate()
+        public override void OnNetworkDespawn()
         {
-            if (IsSpawned && IsServer) PushState();
+            m_Detector.Changed -= PushState;
+            m_Detector.Despawned();
         }
 
         public void PushState()

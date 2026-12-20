@@ -96,15 +96,21 @@ namespace Stealth.Audio
             }
             m_Was = p;
             m_HasWas = true;
-            if (Time.time >= m_NextMuffle)
+            var (k, pitch) = AudioRules.MovingLoop(m_On ? m_Speed : 0f, m_FullSpeed);
+            if (k > 0f && Time.time >= m_NextMuffle)
             {
                 m_NextMuffle = Time.time + 0.2f;
                 m_Muffle = Sfx.Muffle(p);
             }
-            var (k, pitch) = AudioRules.MovingLoop(m_On ? m_Speed : 0f, m_FullSpeed);
-            Source.volume = Tuning.Audio.Mix.Loops * m_Muffle * k;
+            // (standing still it is silent, frame after frame: nothing to tell the source)
+            float volume = k > 0f ? Tuning.Audio.Mix.Loops * m_Muffle * k : 0f;
+            if (volume == m_SetVolume && (volume == 0f || pitch == m_SetPitch)) return;
+            (m_SetVolume, m_SetPitch) = (volume, pitch);
+            Source.volume = volume;
             Source.pitch = m_Pitch * pitch;
         }
+
+        float m_SetVolume = -1f, m_SetPitch = -1f; // what the source was last told
 
         /// <summary>How quickly the heard speed follows the real one, seconds.</summary>
         const float SpeedSmoothing = 0.15f;
