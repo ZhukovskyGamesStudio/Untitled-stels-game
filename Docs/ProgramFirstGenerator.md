@@ -1,8 +1,8 @@
 # Program-first generator (design, 2026-12-20)
 
 The user's decision of 2026-12-20: decide what the house holds first and build the building around it, instead of drawing an
-outline and fitting rooms into it. Hospitals first. This document is the design to agree on before any code; nothing in it is
-built yet. Names in it that the code does not have (`HouseBrief`) are proposals.
+outline and fitting rooms into it. Hospitals first. Stage 1, the brief, is built (`HospitalBrief.Of` → `HouseBrief`, nothing
+reads it yet); the later stages are design, and names in them that the code does not have are proposals.
 
 ## The user's decisions (2026-12-20)
 
@@ -53,12 +53,16 @@ are found after the geometry. The costs, from the hospital wayfinding work (`Doc
 | 5. Level | hatches at their claimed rooms, zones from the brief, furniture, guards, doors' kinds, the site round the building | the plans + the brief |
 
 Each stage reads only what the stages before it decided. New rolls take streams of their own: one `Salt` per stream
-(proposed: `BriefVariant`, `BriefRooms`, `BriefFloors`, `BriefDanger`, `MassWings`, `FloorLineup`), so a change in one stage
+(the brief's: `BriefSize`, `BriefDepartments`, `BriefLandmarks`, `BriefDanger`, `BriefClaims`, `BriefCourt`, `BriefDead`; proposed for
+the later stages: `MassWings`, `FloorLineup`), so a change in one stage
 does not shift another's rolls (unlike today, where reserving a court reshuffled the corridors).
 
 ## 1. The brief
 
-`HouseBrief` (pure, Core): everything a hospital is to have, before any geometry. It takes over what is rolled today in pieces.
+`HouseBrief` (pure, Core, `Scripts/Core/Level/Brief`; made by `HospitalBrief.Of(seed, building, danger)`): everything a
+hospital is to have, before any geometry. It takes over what is rolled today in pieces. Its departments (`BriefDepartment`:
+unit, floor, order, zone, core share) hold their rooms (`BriefRoom`: type, smallest, usual and biggest m², `DepthClass`,
+`RoomNeeds`, `BriefClaim`, dead or not).
 
 - **Variant**: `HospitalCharacter` and `ClinicRooms.SpecialtyOf`, by the house seed, as now; and all of `HospitalProfile`'s
   other choices (emergency entrance, lobby front and depth, two pairs of doors, visitor lifts, a bed lift), which
@@ -71,13 +75,19 @@ does not shift another's rolls (unlike today, where reserving a court reshuffled
 - **Size**: small, medium or large (below), which sets the floors, the departments and the room counts.
 - **Floors**: the ground floor holds what the public and the ambulances reach (lobby and reception, outpatients, emergency with
   its own door, imaging, the pharmacy) and the back of the house (morgue, archive, stores, lockers); wards, intensive care,
-  theatres and labs above, by the variant's rules: theatres next to intensive care, emergency next to imaging, the morgue at
-  the back. The number of floors comes from the size.
-- **Order and danger**: the departments ordered by how far they are from the entrance. Danger per department: the entrance
-  departments living (green); N − 1 core (red) departments for a hospital of N floors (two floors: one core, four floors:
-  three, as today's `DangerSettings.HospitalSpread` has), on different floors, one of them holding the main job; the rest
-  workshop (yellow); up to two dead parts of up to three rooms each, at the far end of a department (`DeadParts`,
-  `DeadPartRooms`, `DeadShare`). A core takes 70–80% of its department's floor area: its inner rooms; the rooms where the
+  theatres and labs above, by the variant's rules; the theatres on the top floor. The rest are dealt biggest first to the floor
+  least full for its size, then moved and swapped while that evens the floors (one footprint for all floors; the top one
+  smaller, `TopFloorShare`); the administration, labs, more clinics and a ward may share the ground floor; two wards on one
+  floor, or a ward on the ground floor, cost more. The number of floors comes from the size; every upper floor has at least
+  two departments.
+- **Order and danger**: the departments ordered by how far they are from the entrance: floor by floor, on the ground floor the
+  outpatients first, the back of the house last. Danger per department: the outpatients round the lobby living (green); N − 1
+  core (red) departments for a hospital of N floors (two floors: one core, four floors: three, as today's
+  `DangerSettings.HospitalSpread` has), one on every upper floor (theatres, intensive care, labs, a ward… first), the first of
+  them holding the main job; the rest workshop (yellow); by `DeadChance`, up to two dead parts of up to three unclaimed rooms
+  each, at the far end of the back of the house and of the last workshop department upstairs (`DeadParts`, `DeadPartRooms`,
+  `DeadShare`; `DeadFromHouse` needs the house's number, which the brief does not take yet). With zones off the house is all
+  yellow, but the cores are still chosen: the main job and the robots' rooms are in them. A core takes 70–80% of its department's floor area: its inner rooms; the rooms where the
   department meets its neighbours and the main corridor's mouth stay yellow, so a core is entered through a workshop edge.
   `DangerZones` stays for the other kinds; only the choice moves from rooms to departments.
 - **Claims**: rooms the level needs, named here instead of found later:
@@ -85,7 +95,7 @@ does not shift another's rolls (unlike today, where reserving a court reshuffled
   - the exit room: a wet room on the ground floor, far from the entry, which the crawl ducts can reach (today
     `HatchPlacer.ExitRoom`); the way from the entry to the exit never crosses a core department;
   - the main job (vault or the hostage's cage), the storage room, the robots' control and charging rooms, the hidden room;
-  - the landmark per floor (café, waiting hall, light court).
+  - the landmark per floor (café, waiting hall, light court), in the floor's first department that is no core.
   Later steps read the claims instead of filtering rooms with their own exceptions (`ChargingRooms`, `StorageRooms`,
   `HouseFeatures`, `FurnitureZoner`, `Wards`).
 
@@ -93,14 +103,15 @@ Example (a general hospital, 4 floors, about 5,600 m²):
 
 | Floor | Departments, from the lobby outwards | Danger |
 | --- | --- | --- |
-| 1 (ground) | lobby + reception, outpatients (6 consulting, 2 treatment), pharmacy, imaging (2 X-ray, CT), emergency (own entrance), services at the back (morgue, archive, stores, lockers, the exit room) | green near the lobby, imaging a core, a dead part at the morgue's end |
-| 2 | ward A (12 bedrooms round a nurse station), day room, café | yellow |
-| 3 | intensive care (6 bays), theatres (2 + recovery, scrub, sterile store) | theatres a core with the main job |
-| 4 | ward B, labs, administration | labs a core; a dead part |
+| 1 (ground) | lobby + reception, outpatients (6 consulting, 2 treatment), pharmacy, imaging (2 X-ray, CT), emergency (own entrance), services at the back (morgue, archive, stores, lockers, the exit room) | green near the lobby, a dead part at the morgue's end |
+| 2 | ward A (12 bedrooms round a nurse station), day room, café | the ward a core |
+| 3 | intensive care (6 bays), ward B | intensive care a core |
+| 4 | theatres (2 + recovery, scrub, sterile store), labs, administration | theatres a core with the main job; a dead part |
 
 ### Size
 
-The size is a setting (`LevelConfig`: a weight for each, and a forced size for playtests), rolled per house from the weights;
+The size is a setting (Data/Config/Level → Building → Hospital Brief: `SizeWeights`, and `ForcedSize` for playtests), rolled
+per house from the weights;
 it decides the floors, how many departments and how many rooms in each, and with them the building's perimeter:
 
 | Size | Floors | Departments | About |
@@ -119,7 +130,16 @@ Real sizes (`Docs/HospitalResearch.md`: consulting 13 m², treatment 10–14, a 
 bathroom, a theatre 42–55, a recovery bay 10–12) are too small for our furniture and for players and robots moving through. The
 brief's sizes are the real ones times 1.5 (consulting 20 m², a two-bed bedroom 42 + its 7.5 m² bathroom, a theatre 63–83),
 and each type's minimum is also the smallest room its furnishing fits in (the pharmacy's stock layout needs 36 m²). One table
-of sizes per room type, in the settings (`LevelConfig`), not in code.
+of sizes per room type, in the settings (Hospital Brief → `Rooms`: real smallest, usual and biggest m², the least for its
+furniture, depth class, needs; `RoomScale` 1.5), not in code. The brief's rooms grow or shrink together, between their
+smallest and biggest, to bring the building (rooms plus `CirculationShare` of corridors, cores and walls) into its size's range;
+optional rooms go first when it is too big. A house whose rooms at their usual sizes fall short of its size by more than half a
+department takes the next departments its character wants, before the floors are dealt (so every department gets its floor,
+its zone and its claims). Then each floor's rooms grow or shrink so the full floors are equally full (the lobby counted on the
+ground floor) and the top floor is `TopFloorShare` of one as far as its own rooms reach — smaller still if they cannot, its
+terraces bigger; what that cannot even out gets a department's main room (optional) on the lightest full floor, spread over
+its departments, beds, consulting rooms, labs and offices before stores. The landmarks have sizes of their own (`LandmarkArea` for the café and the
+waiting hall, `CourtArea` for the court: real 24–56 and 36–80 m², as big as today's plans give them).
 
 ## 2. Massing
 
@@ -217,9 +237,12 @@ and every other house kind's own layout.
 Each stage keeps the full test set green; the old hospital path stays until the new one passes the hospital and wayfinding
 tests, then its hospital-only parts go.
 
-1. **The brief** (pure, no geometry): `HouseBrief` from the seed for every hospital variant, with tests (schedules within
-   sizes, floors' totals, order, danger, claims, determinism), compared with what today's generator produces.
-2. **One wing, one floor**: a street wing's plan from a brief, behind a switch; plan pictures.
+1. **The brief** (pure, no geometry) — built: `HouseBrief` from the seed for every hospital variant, with tests
+   (`HouseBriefTests`: sizes, rooms within their sizes and their furniture's, even floors, order, danger, claims,
+   determinism, the variant's counts).
+2. **One wing, one floor** — the plan built: `StreetWing.Plan` lays a floor of the brief out as one street wing (`WingPlan`:
+   the lobby, cores, rooms and spare as rectangles; `StreetWingTests`; pictures `PlanPictures.WriteHospitalWings`). Still to
+   do: the wing turned into a `HousePlan` floor (rooms, walls, doors onto the corridor) behind a switch, so the game can walk it.
 3. **The whole building**: the masses with departments dealt to wings, the shared footprint and its fillers, the cores, risers,
    outer doors, the court, all floors; small, medium and large.
 3b. **The smaller top floor**: a footprint per floor, the roof terraces and their parapets, the builder's roofs.

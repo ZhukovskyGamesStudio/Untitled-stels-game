@@ -66,5 +66,13 @@ namespace Stealth.Level
         public const int CeilingCircuits = 0xCE14;
         public const int CeilingBroken = 0xCE15;
         public const int CeilingFlicker = 0xCE16;
+        // a hospital's brief (HospitalBrief): its size, its departments, which landmark first, the cores, the claimed rooms, the court, the dead parts
+        public const int BriefSize = 0xB81A;
+        public const int BriefDepartments = 0xB81B;
+        public const int BriefLandmarks = 0xB81C;
+        public const int BriefDanger = 0xB81D;
+        public const int BriefClaims = 0xB81E;
+        public const int BriefCourt = 0xB81F;
+        public const int BriefDead = 0xB820;
     }
 }

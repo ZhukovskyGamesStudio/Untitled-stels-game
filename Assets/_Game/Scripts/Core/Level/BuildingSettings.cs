@@ -45,6 +45,8 @@ namespace Stealth.Level
         [SerializeField] internal LightMood Mood = new();
         [Tooltip("The suspended ceiling's grid of small panels and what of it burns at night (offices, the hospital).")]
         public CeilingGridSettings Ceiling = new();
+        [Tooltip("A hospital's brief: its sizes, its rooms' real sizes and the scale the game draws them at (Docs/ProgramFirstGenerator.md).")]
+        [SerializeField] internal HospitalBriefSettings HospitalBrief = new();
 
         [Header("Passages")]
         [Tooltip("Share of the main passages that are open arches instead of doors.")]
