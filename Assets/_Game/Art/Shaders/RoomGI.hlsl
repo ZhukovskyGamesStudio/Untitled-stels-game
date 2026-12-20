@@ -1,17 +1,17 @@
 // The room's solved bounce light (RoomRadiosity.cs, experiment 2026-12-08): every cell of the plan holds, at three heights,
 // the light falling on a surface facing each of the six axes (an ambient cube). A surface reads the cell it is in, asked a
-// little off itself along its normal (as the room fill: a wall's face answers for the room it looks into), blended with its
-// neighbours only where nothing shut stands between (RoomFill's cells: the same shut sides), and between the heights.
+// little off itself along its normal (a wall's face answers for the room it looks into), blended with its
+// neighbours only where nothing shut stands between (LightGrid's cells), and between the heights.
 // Added to the surface's indirect light, so it takes the material's colour and occlusion. Strength: _RoomGIStrength.
 #ifndef STEALTH_ROOM_GI_INCLUDED
 #define STEALTH_ROOM_GI_INCLUDED
 
-StructuredBuffer<uint> _RoomFillCells;  // RoomFill.Pack: two shut sides, open above, the level
+StructuredBuffer<uint> _RoomGICells;  // LightGrid.Cells: two shut sides, open above
 StructuredBuffer<uint> _RoomGIProbes;   // RoomRadiosity.Pack: six per probe (+x, −x, +y, −y, +z, −z)
 StructuredBuffer<uint> _RoomGIDirect;   // the same, only the part that comes straight from the fixtures the room carries
-float4 _RoomFillGrid;    // cells along x, along z, floors, cells per metre
-float4 _RoomFillHeights; // floor to floor, a room's height, the step off the surface, the brightest level
-float4 _RoomFillOrigin;  // the plan's corner in the world (x, z)
+float4 _RoomGIGrid;    // cells along x, along z, floors, cells per metre
+float4 _RoomGIHeights; // floor to floor, a room's height, the step off the surface
+float4 _RoomGIOrigin;  // the plan's corner in the world (x, z)
 float4 _RoomGILayers;    // the three probe heights over a storey's floor, the brightest value
 float _RoomGIStrength;
 
@@ -20,12 +20,12 @@ float _RoomGIStrength;
 
 bool GIInside(int f, int2 c)
 {
-    return f >= 0 && f < (int)_RoomFillGrid.z && c.x >= 0 && c.y >= 0 && c.x < (int)_RoomFillGrid.x && c.y < (int)_RoomFillGrid.y;
+    return f >= 0 && f < (int)_RoomGIGrid.z && c.x >= 0 && c.y >= 0 && c.x < (int)_RoomGIGrid.x && c.y < (int)_RoomGIGrid.y;
 }
 
 uint GICell(int f, int2 c)
 {
-    return _RoomFillCells[(f * (int)_RoomFillGrid.y + c.y) * (int)_RoomFillGrid.x + c.x];
+    return _RoomGICells[(f * (int)_RoomGIGrid.y + c.y) * (int)_RoomGIGrid.x + c.x];
 }
 
 // nothing shut stands between a cell and its neighbour one step along x (or z); cells outside the house have every side shut
@@ -72,16 +72,16 @@ float3 GILayer(int home, int2 to, bool openX, bool openZ, bool openD, float2 t, 
 
 float3 RoomGIRead(float3 p, float3 n, bool direct)
 {
-    if (_RoomGIStrength <= 0.0 || _RoomFillGrid.z < 0.5) return 0;
-    float3 q = p + n * _RoomFillHeights.z;
-    int f = (int)floor(q.y / _RoomFillHeights.x);
+    if (_RoomGIStrength <= 0.0 || _RoomGIGrid.z < 0.5) return 0;
+    float3 q = p + n * _RoomGIHeights.z;
+    int f = (int)floor(q.y / _RoomGIHeights.x);
     // A face standing in a wall (a window's frame, a jamb, a door's lining): asked off itself along its normal it can land
     // on the wall's far side or outside the house — a frame seen from a lit corridor went black. There it reads the side
     // the eye looks from: a seen point has nothing between it and the eye, so a step that way stays where the eye is.
     // (Only the read point moves, before the cell is found once; the direct read, `direct` a constant, has no use for it.)
     if (!direct)
     {
-        float2 g0 = (q.xz - _RoomFillOrigin.xy) * _RoomFillGrid.w;
+        float2 g0 = (q.xz - _RoomGIOrigin.xy) * _RoomGIGrid.w;
         int2 c0 = (int2)floor(g0);
         float2 fr = g0 - c0;
         int2 edge = int2(fr.x < 0.3 ? -1 : (fr.x > 0.7 ? 1 : 0), fr.y < 0.3 ? -1 : (fr.y > 0.7 ? 1 : 0));
@@ -89,14 +89,14 @@ float3 RoomGIRead(float3 p, float3 n, bool direct)
         float2 toEye = _WorldSpaceCameraPos.xz - p.xz;
         float len = length(toEye);
         float2 eyeSide = p.xz + toEye / max(len, 1e-4) * min(len, 0.3);
-        bool moved = inWall && len > 0.05 && GIInside(f, (int2)floor((eyeSide - _RoomFillOrigin.xy) * _RoomFillGrid.w));
+        bool moved = inWall && len > 0.05 && GIInside(f, (int2)floor((eyeSide - _RoomGIOrigin.xy) * _RoomGIGrid.w));
         q.xz = moved ? eyeSide : q.xz;
     }
-    float2 g = (q.xz - _RoomFillOrigin.xy) * _RoomFillGrid.w;
+    float2 g = (q.xz - _RoomGIOrigin.xy) * _RoomGIGrid.w;
     int2 home = (int2)floor(g);
     if (!GIInside(f, home)) return 0;
-    float h = q.y - f * _RoomFillHeights.x;
-    if (h > _RoomFillHeights.y + 0.1 && (GICell(f, home) & 0x20000000u) == 0u) return 0; // (in the slab, unless an atrium goes on up)
+    float h = q.y - f * _RoomGIHeights.x;
+    if (h > _RoomGIHeights.y + 0.1 && (GICell(f, home) & 0x20000000u) == 0u) return 0; // (in the slab, unless an atrium goes on up)
     float2 t = g - home - 0.5;
     int2 s = int2(t.x >= 0 ? 1 : -1, t.y >= 0 ? 1 : -1);
     t = abs(t);
@@ -109,7 +109,7 @@ float3 RoomGIRead(float3 p, float3 n, bool direct)
     // (under the lowest height and over the highest one of the two counts for nothing: it is not read)
     float3 e0 = 0, e1 = 0, sq = n * n;
     int3 side = int3(n.x >= 0 ? 0 : 1, n.y >= 0 ? 2 : 3, n.z >= 0 ? 4 : 5);
-    int row = 6 * (int)_RoomFillGrid.x, storey = row * (int)_RoomFillGrid.y, at = (f * 3 + lo) * storey + home.y * row + home.x * 6;
+    int row = 6 * (int)_RoomGIGrid.x, storey = row * (int)_RoomGIGrid.y, at = (f * 3 + lo) * storey + home.y * row + home.x * 6;
     int2 to = int2(s.x * 6, s.y * row);
     UNITY_BRANCH
     if (k < 1.0) e0 = GILayer(at, to, openX, openZ, openD, t, side, sq, direct);

@@ -92,9 +92,6 @@ namespace Stealth.Player
         [SerializeField] internal AudioLowPassFilter ListenerMuffle;
         [Tooltip("Plays this player's voice chat from the mouth (others hear it; the owner does not).")]
         public Stealth.Audio.VoicePlayback Voice;
-        [SerializeField] internal Transform Model;
-        [SerializeField] internal Transform HeadPivot;
-        [SerializeField] internal Renderer[] BodyRenderers;
 
         public PlayerMotor Motor;
 
@@ -267,7 +264,6 @@ namespace Stealth.Player
             IsServer = isServer;
             IsSpawned = true;
             s_All.Add(this);
-            ApplyColor();
             name = $"Player_{clientId}";
             VisualStyles.Dress(gameObject);
             if (IsOwner)
@@ -284,7 +280,6 @@ namespace Stealth.Player
                 Camera.enabled = true;
                 Camera.clearFlags = CameraClearFlags.SolidColor; // the sky is drawn by the gas pass (GasView), never the engine's skybox
                 Listener.enabled = true;
-                foreach (var r in BodyRenderers) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
                 LocalChanged.Raise(true);
             }
             else
@@ -350,18 +345,6 @@ namespace Stealth.Player
             ViewFov = Camera.fieldOfView;
         }
 
-        /// <summary>Team colour on the small things only, the clothes of the top worn, skin, dark details (PlayerLooks).</summary>
-        internal void ApplyColor()
-        {
-            int slot = PlayerLooks.SlotOf(ClientId);
-            BodyView.LookDepartment = Person;
-            if (Model != null)
-            {
-                VisualStyles.SetVariant(Model.gameObject, (int)BodyView.LookDepartment); // the template person's model in the current style
-                PlayerPaint.Paint(Model, slot, BodyView.Clothes);
-            }
-        }
-
         /// <summary>Server: how fast the player moves (as robots and the noise rules see it), the flashlight's charge, the ailments.</summary>
         void UpdateServer()
         {
@@ -393,7 +376,7 @@ namespace Stealth.Player
             if (IsServer && Time.deltaTime > 0f) UpdateServer();
             UnityEngine.Profiling.Profiler.BeginSample("PC.ViewPoseHeld");
             Hand.UpdateFlashlightView();
-            BodyView.UpdateModelPose();
+            BodyView.UpdateBody();
             Captivity.ShowHeld();
             UnityEngine.Profiling.Profiler.EndSample();
             if (!IsOwner) return;
@@ -441,7 +424,7 @@ namespace Stealth.Player
             UseActions.UpdateSeat(menu);
             UpdateCarSpot();
             UnityEngine.Profiling.Profiler.EndSample();
-            // seated, the body is put on its seat again now that the player is (UpdateModelPose ran before the seat moved
+            // seated, the body is put on its seat again now that the player is (UpdateBody ran before the seat moved
             // the player with the car: the body, and the view held to it, trailed by a frame's drive — the car shook)
             if (SeatIndex >= 0) BodyView.FollowRig();
             Crouching = Motor.IsCrouching;
@@ -556,7 +539,6 @@ namespace Stealth.Player
         {
             Callouts.ShowCalling();
             if (!IsOwner) { CarriedView.HoldInCar(); return; }
-            if (SeatIndex >= 0 || InCar) Motor.RideLate(TheCar); // (the network moves the car after Update)
             if (Camera == null) return;
             if (!ReferenceEquals(UsingTerminal, null) && UsingTerminal == null) Terminals.StopTerminal(); // the house went away
             bool choosing = Choosing, carried = false;
@@ -673,8 +655,8 @@ namespace Stealth.Player
         /// <summary><see cref="Look"/> in its wire form (<see cref="HumanLookRules.Save"/>).</summary>
         public string LookSaved { get; private set; } = HumanLookRules.Save(default);
 
-        /// <summary>What other players see of this one: the style's rigged human if it has one, otherwise the model.</summary>
-        public Transform Visual => BodyView.Rig != null ? BodyView.Rig.transform : Model;
+        /// <summary>What other players see of this one: the style's rigged human (null until it is there).</summary>
+        public Transform Visual => BodyView.Rig != null ? BodyView.Rig.transform : null;
 
         /// <summary>
         /// What the body is busy with (the owner decides and replicates it; <see cref="HumanRig"/> plays a take for it): on a
@@ -684,11 +666,10 @@ namespace Stealth.Player
         public BodyPose Pose { get; internal set; }
 
         /// <summary>
-        /// How high the body's feet are over its ladder's rung zero, metres (HumanRig.ClimbFeet; with no rigged body — the
-        /// climb summed since it took the ladder): the feet and hands on the rungs sound by it (AudioDirector,
+        /// How high the body's feet are over its ladder's rung zero, metres (HumanRig.ClimbFeet): the feet and hands on the rungs sound by it (AudioDirector,
         /// <see cref="ClimbRules.Contacts"/>).
         /// </summary>
-        public float ClimbFeet => BodyView.Rig != null ? BodyView.Rig.ClimbFeet : BodyView.ClimbFeetAt;
+        public float ClimbFeet => BodyView.Rig != null ? BodyView.Rig.ClimbFeet : 0f;
 
         /// <summary>The person's size (the rigged body's scale; 1 without one): how far its limbs reach on a ladder.</summary>
         public float BodySize => BodyView.Rig != null ? BodyView.Rig.transform.lossyScale.y : 1f;
@@ -824,22 +805,16 @@ namespace Stealth.Player
         [Tooltip("A faint light round the eyes, only its owner's (the style sets its strength: StyleWorld.EyeGlow).")]
         [SerializeField] internal Light EyeGlow;
 
-        [Tooltip("The hand holding the flashlight, seen in the first-person view while a flashlight is in the hand slot (owner only).")]
-        [SerializeField] internal GameObject ViewFlashlight;
-
         [Tooltip("The shelter map held open in front of the face while it is in the hand slot (every peer sees it: a thing in the world, not UI).")]
         [SerializeField] internal GameObject HeldMap;
 
-        [Tooltip("Anything else in the hand slot (not the flashlight, not the map: they have their own), shown low in front of the view; every peer sees it. Its parent is the anchor that is shown and hidden.")]
-        [SerializeField] internal MeshFilter HeldThing;
+        [Tooltip("Anything else in the hand slot (not the map: it has its own), shown low in front of the view; every peer sees it. Its parent is the anchor that is shown and hidden.")]
+        [SerializeField] internal Transform HeldThing;
 
-        [Tooltip("The right hand closed round what it holds, in the first-person view (owner only; a child of the held thing's anchor, its fist at the anchor).")]
-        [SerializeField] internal GameObject HeldHand;
-
-        [Tooltip("How the hand holds each thing (Data/HeldGrips, baked by Stealth → Bake Held Grips); none or no grip of a thing: the old fist at the anchor.")]
+        [Tooltip("How the hand holds each thing (Data/HeldGrips, baked by Stealth → Bake Held Grips).")]
         [SerializeField] internal HeldGrips Grips;
 
-        [Tooltip("The items' meshes, colours and models (Data/ItemVisuals).")]
+        [Tooltip("The items' models and pictures (Data/ItemVisuals).")]
         public Items.ItemVisuals Visuals;
 
         /// <summary>The flashlight in the hand shines (server-decided, replicated).</summary>

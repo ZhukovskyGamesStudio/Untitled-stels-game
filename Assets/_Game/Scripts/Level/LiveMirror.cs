@@ -43,7 +43,7 @@ namespace Stealth.Level
 
         static Camera s_Camera;
 
-        /// <summary>Whether <paramref name="camera"/> films the live mirror's reflection (its lamps light without shadows: <see cref="LightBudget"/>).</summary>
+        /// <summary>Whether <paramref name="camera"/> films the live mirror's reflection (its lamps light without shadows: <see cref="LightBudget"/>; nothing is drawn through walls: <see cref="XrayPasses"/>).</summary>
         public static bool Films(Camera camera) => camera != null && camera == s_Camera;
 
         /// <summary>The house's mirrors (dev scenario "mirrors").</summary>
@@ -195,7 +195,6 @@ namespace Stealth.Level
             if (camera != Mirror) return;
             GasFrom(context, true);
             Body(true);
-            XrayPasses.Hold(true); // (the marked are in the reflection as they are: never their outlines through its walls)
         }
 
         void AfterCamera(ScriptableRenderContext context, Camera camera)
@@ -203,7 +202,6 @@ namespace Stealth.Level
             if (camera != Mirror) return;
             GasFrom(context, false);
             Body(false);
-            XrayPasses.Hold(false);
         }
 
         void Body(bool whole)

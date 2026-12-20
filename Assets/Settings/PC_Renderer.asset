@@ -57,10 +57,10 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 4096
+        m_Bits: 4294967295
       RenderingLayerMask:
         serializedVersion: 0
-        m_Bits: 4294967295
+        m_Bits: 2048
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: 516dbbf6346be924aba32aaa815c4f5a, type: 2}
     overrideMaterialPassIndex: 2
@@ -105,10 +105,10 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 256
+        m_Bits: 4294967295
       RenderingLayerMask:
         serializedVersion: 0
-        m_Bits: 4294967295
+        m_Bits: 8192
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: db5f47f0a075d0045b473043ad411a0f, type: 2}
     overrideMaterialPassIndex: 2
@@ -201,10 +201,10 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 1024
+        m_Bits: 4294967295
       RenderingLayerMask:
         serializedVersion: 0
-        m_Bits: 4294967295
+        m_Bits: 1024
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: ae092479c71e46e43b5135bd0caa5509, type: 2}
     overrideMaterialPassIndex: 3
@@ -269,10 +269,10 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 256
+        m_Bits: 4294967295
       RenderingLayerMask:
         serializedVersion: 0
-        m_Bits: 4294967295
+        m_Bits: 8192
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: db5f47f0a075d0045b473043ad411a0f, type: 2}
     overrideMaterialPassIndex: 1
@@ -317,10 +317,10 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 256
+        m_Bits: 4294967295
       RenderingLayerMask:
         serializedVersion: 0
-        m_Bits: 4294967295
+        m_Bits: 8192
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: db5f47f0a075d0045b473043ad411a0f, type: 2}
     overrideMaterialPassIndex: 0
@@ -378,10 +378,10 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 16384
+        m_Bits: 4294967295
       RenderingLayerMask:
         serializedVersion: 0
-        m_Bits: 4294967295
+        m_Bits: 4096
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: c10e5e91b9619e4408154f9c98b0fe5b, type: 2}
     overrideMaterialPassIndex: 2
@@ -426,10 +426,10 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 4096
+        m_Bits: 4294967295
       RenderingLayerMask:
         serializedVersion: 0
-        m_Bits: 4294967295
+        m_Bits: 2048
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: 516dbbf6346be924aba32aaa815c4f5a, type: 2}
     overrideMaterialPassIndex: 3
@@ -557,10 +557,10 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 4096
+        m_Bits: 4294967295
       RenderingLayerMask:
         serializedVersion: 0
-        m_Bits: 4294967295
+        m_Bits: 2048
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: 516dbbf6346be924aba32aaa815c4f5a, type: 2}
     overrideMaterialPassIndex: 0
@@ -605,10 +605,10 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 1024
+        m_Bits: 4294967295
       RenderingLayerMask:
         serializedVersion: 0
-        m_Bits: 4294967295
+        m_Bits: 1024
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: ae092479c71e46e43b5135bd0caa5509, type: 2}
     overrideMaterialPassIndex: 1
@@ -653,10 +653,10 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 256
+        m_Bits: 4294967295
       RenderingLayerMask:
         serializedVersion: 0
-        m_Bits: 4294967295
+        m_Bits: 8192
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: db5f47f0a075d0045b473043ad411a0f, type: 2}
     overrideMaterialPassIndex: 3
@@ -763,10 +763,10 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 4096
+        m_Bits: 4294967295
       RenderingLayerMask:
         serializedVersion: 0
-        m_Bits: 4294967295
+        m_Bits: 2048
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: 516dbbf6346be924aba32aaa815c4f5a, type: 2}
     overrideMaterialPassIndex: 1
@@ -811,10 +811,10 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 16384
+        m_Bits: 4294967295
       RenderingLayerMask:
         serializedVersion: 0
-        m_Bits: 4294967295
+        m_Bits: 4096
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: c10e5e91b9619e4408154f9c98b0fe5b, type: 2}
     overrideMaterialPassIndex: 1
@@ -859,10 +859,10 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 1024
+        m_Bits: 4294967295
       RenderingLayerMask:
         serializedVersion: 0
-        m_Bits: 4294967295
+        m_Bits: 1024
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: ae092479c71e46e43b5135bd0caa5509, type: 2}
     overrideMaterialPassIndex: 2
@@ -955,10 +955,10 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 16384
+        m_Bits: 4294967295
       RenderingLayerMask:
         serializedVersion: 0
-        m_Bits: 4294967295
+        m_Bits: 4096
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: c10e5e91b9619e4408154f9c98b0fe5b, type: 2}
     overrideMaterialPassIndex: 3
@@ -993,7 +993,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b00045f12942b46c698459096c89274e, type: 3}
-  m_Name: ScreenBounce
+  m_Name: ContactShadows
   m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.FullScreenPassRendererFeature
   m_Active: 1
   injectionPoint: 450
@@ -1079,10 +1079,10 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 16384
+        m_Bits: 4294967295
       RenderingLayerMask:
         serializedVersion: 0
-        m_Bits: 4294967295
+        m_Bits: 4096
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: c10e5e91b9619e4408154f9c98b0fe5b, type: 2}
     overrideMaterialPassIndex: 0
@@ -1127,10 +1127,10 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 1024
+        m_Bits: 4294967295
       RenderingLayerMask:
         serializedVersion: 0
-        m_Bits: 4294967295
+        m_Bits: 1024
       PassNames: []
     overrideMaterial: {fileID: 2100000, guid: ae092479c71e46e43b5135bd0caa5509, type: 2}
     overrideMaterialPassIndex: 0

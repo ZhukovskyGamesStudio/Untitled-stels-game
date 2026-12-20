@@ -49,7 +49,7 @@ namespace Stealth.EditorTools
             AddWorldTextFeature();
             AddGasFeature();
             AddFieldFeature();
-            AddBounceFeature();
+            AddContactFeature();
 #if URP_SCREEN_SPACE_REFLECTION
             ReflectionsBuilder.AddReflectionFeature();
 #endif
@@ -96,7 +96,6 @@ namespace Stealth.EditorTools
             config.Building = MaterialsIn("Environment");
             config.Furniture = MaterialsIn("Props");
             config.Robots = MaterialsIn("Robots");
-            config.Players = MaterialsIn("Player");
             config.Loot = MaterialsIn("Items");
             var kits = StyleKitBuilder.BuildStyleKits();
             config.Kit = kits[(int)ModelFamily.None];
@@ -157,17 +156,6 @@ namespace Stealth.EditorTools
                 }
                 if (from.Count > 0) list.Add(new StyleMeshes { Style = style, From = from.ToArray(), To = to.ToArray() });
             }
-            // the players by department (Tools/Blender/players.py → Styles/Players/player__<style>__<department>.fbx)
-            var player = AssetDatabase.LoadAllAssetsAtPath(ModelPath("player")).OfType<Mesh>().ToDictionary(m => m.name, m => m);
-            string[] departments = { "backend", "qa", "sysadmin", "designer" };
-            foreach (var style in styles)
-                for (int d = 0; d < departments.Length; d++)
-                {
-                    var path = $"{ModelsDir}/Styles/Players/player__{style.name}__{departments[d]}.fbx";
-                    var meshes = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>().Where(m => player.ContainsKey(m.name)).OrderBy(m => m.name, System.StringComparer.Ordinal).ToArray();
-                    if (meshes.Length == 0) continue;
-                    list.Add(new StyleMeshes { Style = style, Variant = d, From = meshes.Select(m => player[m.name]).ToArray(), To = meshes });
-                }
             return list.ToArray();
         }
 
@@ -179,29 +167,29 @@ namespace Stealth.EditorTools
         const string XrayMaterialPath = MaterialsDir + "/FX/MarkedXray.mat";
 
         /// <summary>
-        /// Robots marked by a teammate are seen through walls: a RenderObjects pass draws the Marked layer
-        /// (<see cref="Stealth.Enemies.Detector.XrayLayer"/>) again where it is hidden (depth test Greater), as a red glow.
+        /// Robots marked by a teammate are seen through walls: RenderObjects passes draw the renderers
+        /// with the look's rendering layer (<see cref="Stealth.Level.XrayPasses.MaskOf"/>) again where it is hidden (depth test Greater), as a red glow.
         /// </summary>
         static void AddXrayFeature()
         {
-            AddXray(XrayMaterialPath, "MarkedXray", new[] { "MarkedXrayVisible", "MarkedXray", "MarkedXrayOutline", "MarkedXrayFill" }, Stealth.Enemies.Detector.XrayLayer,
+            AddXray(XrayMaterialPath, "MarkedXray", new[] { "MarkedXrayVisible", "MarkedXray", "MarkedXrayOutline", "MarkedXrayFill" }, Stealth.Level.XrayLook.Marked,
                 null, null);
-            // marked things (loot, crates, panels…): the same three passes on their own layer, in yellow-green
+            // marked things (loot, crates, panels…): the same passes in yellow-green
             AddXray(MaterialsDir + "/FX/MarkedThingXray.mat", "MarkedThingXray", new[] { "MarkedThingVisible", "MarkedThing", "MarkedThingOutline", "MarkedThingFill" },
-                Stealth.Level.MarkedThings.XrayLayer, new Color(0.75f, 1f, 0.2f, 0.36f), new Color(0.85f, 1f, 0.35f, 1f));
+                Stealth.Level.XrayLook.Thing, new Color(0.75f, 1f, 0.2f, 0.36f), new Color(0.85f, 1f, 0.35f, 1f));
             // Linus crawling in a duct: the team sees where he is, in pale blue
             AddXray(MaterialsDir + "/FX/MuleXray.mat", "MuleXray", new[] { "MuleXrayVisible", "MuleXray", "MuleXrayOutline", "MuleXrayFill" },
-                Stealth.Game.StorageBotRules.XrayLayer, new Color(0.35f, 0.75f, 1f, 0.34f), new Color(0.55f, 0.88f, 1f, 1f));
+                Stealth.Level.XrayLook.MuleInDuct, new Color(0.35f, 0.75f, 1f, 0.34f), new Color(0.55f, 0.88f, 1f, 1f));
             // Linus on his way to a call (floor or duct): green, so the team sees him coming
             AddXray(MaterialsDir + "/FX/MuleCalledXray.mat", "MuleCalledXray", new[] { "MuleCalledVisible", "MuleCalled", "MuleCalledOutline", "MuleCalledFill" },
-                Stealth.Game.StorageBotRules.CalledLayer, new Color(0.3f, 1f, 0.45f, 0.34f), new Color(0.5f, 1f, 0.6f, 1f));
+                Stealth.Level.XrayLook.MuleCalled, new Color(0.3f, 1f, 0.45f, 0.34f), new Color(0.5f, 1f, 0.6f, 1f));
         }
 
         /// <summary>
-        /// The RenderObjects passes of the x-ray shader (in view, mask, outline, fill) on one layer, in this order in the
+        /// The RenderObjects passes of the x-ray shader (in view, mask, outline, fill) of one look, in this order in the
         /// renderer's list, with their material (colours: null = the shader's).
         /// </summary>
-        static void AddXray(string materialPath, string materialName, string[] names, int layer, Color? fill, Color? edge)
+        static void AddXray(string materialPath, string materialName, string[] names, Stealth.Level.XrayLook look, Color? fill, Color? edge)
         {
             var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(PcRendererPath);
             var shader = Shader.Find("Stealth/MarkedXray");
@@ -240,7 +228,8 @@ namespace Stealth.EditorTools
                 s.passTag = names[pass];
                 s.Event = RenderPassEvent.AfterRenderingTransparents;
                 s.filterSettings.RenderQueueType = RenderQueueType.Opaque;
-                s.filterSettings.LayerMask = 1 << layer;
+                s.filterSettings.LayerMask = ~0;
+                s.filterSettings.RenderingLayerMask = new RenderingLayerMask { value = Stealth.Level.XrayPasses.MaskOf(look) };
                 s.overrideMode = RenderObjects.RenderObjectsSettings.OverrideMaterialMode.Material;
                 s.overrideMaterial = mat;
                 s.overrideMaterialPassIndex = pass;
@@ -486,22 +475,22 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// Bounced light from the screen (Art/Shaders/ScreenBounce.shader): a full-screen pass over the opaque things, before the
-        /// transparent ones and the gas; reads depth and normals. Its strength is the style's (StyleGrade.Bounce).
+        /// Contact shadows from the screen (Art/Shaders/ContactShadows.shader): a full-screen pass over the opaque things, before
+        /// the transparent ones and the gas; reads depth and normals. Its strength is the style's (StyleGrade.Contact).
         /// </summary>
-        static void AddBounceFeature()
+        static void AddContactFeature()
         {
-            const string path = StylesDir + "/ScreenBounce.mat";
-            var shader = AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/ScreenBounce.shader");
-            if (shader == null) { Debug.LogWarning("[Builder] bounce shader not found"); return; }
+            const string path = StylesDir + "/ContactShadows.mat";
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(Root + "/Art/Shaders/ContactShadows.shader");
+            if (shader == null) { Debug.LogWarning("[Builder] contact shadow shader not found"); return; }
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat == null)
             {
-                mat = new Material(shader) { name = "ScreenBounce" };
+                mat = new Material(shader) { name = "ContactShadows" };
                 AssetDatabase.CreateAsset(mat, path);
             }
             else if (mat.shader != shader) { mat.shader = shader; EditorUtility.SetDirty(mat); }
-            AddFullScreenFeature("ScreenBounce", mat, ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal, FullScreenPassRendererFeature.InjectionPoint.BeforeRenderingTransparents);
+            AddFullScreenFeature("ContactShadows", mat, ScriptableRenderPassInput.Depth | ScriptableRenderPassInput.Normal, FullScreenPassRendererFeature.InjectionPoint.BeforeRenderingTransparents);
         }
 
         const string GasMaterialPath = StylesDir + "/GasFog.mat";
@@ -637,21 +626,17 @@ namespace Stealth.EditorTools
                     // (first try: exposure 1.15, contrast +8, fill 0.35 — dark and dim rooms sank to black again; lifted)
                     g.Tonemap = StyleTonemap.AgX; g.Exposure = 1.35f; // (AgX at contrast 1.45, mid-grey 0.16 — the field defaults — chosen over ACES 2026-12-13)
                     g.Contrast = 0f; g.Saturation = -20f;
-                    // the look before it, kept to set the two side by side (Settings → Look)
-                    s.Old.Has = true; s.Old.Tonemap = StyleTonemap.Neutral; s.Old.Exposure = 0.9f; s.Old.Contrast = -4f; s.Old.Saturation = -8f;
-                    s.Old.RoomFill = 0.6f; s.Old.LampPool = 0f; s.Old.Ambient = C(0.10f, 0.103f, 0.108f);
                     // (no green in it: that is the abandoned station's alone, its HouseLook)
                     g.ColorFilter = C(1f, 1f, 1f); g.Temperature = 3f; g.Tint = 0f;
                     g.SplitShadows = C(0.47f, 0.49f, 0.53f); g.SplitHighlights = C(0.55f, 0.52f, 0.47f); g.SplitBalance = 0f; // cool shadows under warm lamps
                     g.BloomIntensity = 0.1f; g.BloomThreshold = 1.2f; g.BloomScatter = 0.6f; // a little glow on what really shines, no halo over the room (0.3 until the lamps' faces got as bright as their light: LightMath.FaceGlow)
                     g.Vignette = 0.2f; g.VignetteColor = C(0f, 0f, 0f);
                     g.ChromaticAberration = 0f; g.FilmGrain = 0.2f; g.Reflections = 1f; g.LensDistortion = 0f; // (no lens defects: they read as a filter over the picture; the grain stays — it dithers the dark gradients)
-                    g.Bounce = 0f; g.BounceReach = 1.6f; // off: unblurred, it drew a grainy halo round every glowing lampshade; the room fill does the soft light
                     g.Contact = 0.8f; // small things are grounded where they touch (ContactShadows)
                     g.Probes = 0.6f; // gloss and metal mirror their room (RoomProbes); matt things do not (RoomProbes.Mirrors)
                     // the room's own lamps fill its shadows with their solved bounce (RoomGI: the finishes' colours, furniture in the
-                    // way, open doorways), not the even fill (RoomFill 0.45 before it: the same grey on every surface of the room)
-                    g.RoomFill = 0f; g.HouseExposure = -0.25f; g.RoomGI = 1f; // (as the light really bounces: at 1.8 with the exposure lowered, lit rooms came out flat - play of 2026-12-10)
+                    // way, open doorways), not an even fill (the same grey on every surface of the room)
+                    g.HouseExposure = -0.25f; g.RoomGI = 1f; // (as the light really bounces: at 1.8 with the exposure lowered, lit rooms came out flat - play of 2026-12-10)
                     // a small fill everywhere (sRGB: about 1 % of white) — a room whose lamps are off is dark, a flashlight's
                     // job; a lit room's fill is its own lamps' (CeilingGlow: they light its ceiling and the tops of its walls)
                     s.World.Ambient = C(0.12f, 0.123f, 0.129f); // (0.10 under the neutral curve; the film curve takes some of it back — still under the guard: a room with its lamps off needs a flashlight)

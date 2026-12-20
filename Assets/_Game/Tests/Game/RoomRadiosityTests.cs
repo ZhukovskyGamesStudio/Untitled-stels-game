@@ -28,7 +28,7 @@ namespace Stealth.Tests
             return plan;
         }
 
-        static uint[] ProbesOf(RoomFill.Grid grid) => new uint[grid.Count * RoomRadiosity.Layers * RoomRadiosity.Axes];
+        static uint[] ProbesOf(LightGrid grid) => new uint[grid.Count * RoomRadiosity.Layers * RoomRadiosity.Axes];
 
         static RoomRadiosity.Lamp LampOver(float x, float z) => new()
         {
@@ -37,14 +37,14 @@ namespace Stealth.Tests
             Range = 8f, Outer = 150f, Inner = 90f,
         };
 
-        static Vector3 Probe(RoomFill.Grid grid, uint[] probes, int layer, int x, int z, int axis) =>
+        static Vector3 Probe(LightGrid grid, uint[] probes, int layer, int x, int z, int axis) =>
             RoomRadiosity.Unpack(probes[RoomRadiosity.ProbeIndex(grid, 0, layer, x, z) * RoomRadiosity.Axes + axis]);
 
         [Test]
         public void TheLampsLightBouncesOntoTheCeilingAndStaysInItsRoom()
         {
             var plan = TwoRooms();
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var rooms = RoomRadiosity.Build(grid, plan.Rooms.Count);
             var probes = new uint[grid.Count * RoomRadiosity.Layers * RoomRadiosity.Axes];
             rooms[0].Solve(new[] { LampOver(2f, 2f) }, null, probes, null);
@@ -65,12 +65,12 @@ namespace Stealth.Tests
                         Assert.AreEqual(Vector3.zero, Probe(grid, probes, layer, x, 3, axis), $"room 1, cell {x}, layer {layer}, axis {axis}");
         }
 
-        /// <summary>The light budget takes panels in and out as the player walks: what each gives the probes is worked out once, at unit colour, and added up (RoomFillField).</summary>
+        /// <summary>The light budget takes panels in and out as the player walks: what each gives the probes is worked out once, at unit colour, and added up (RoomGIField).</summary>
         [Test]
         public void PanelsWorkedOutOneByOneAddUpToAllOfThem()
         {
             var plan = TwoRooms();
-            var room = RoomRadiosity.Build(new RoomFill.Grid(plan), plan.Rooms.Count)[0];
+            var room = RoomRadiosity.Build(new LightGrid(plan), plan.Rooms.Count)[0];
             var lamps = new[] { LampOver(1f, 1f), LampOver(3f, 2.5f) };
             int size = room.ProbeCount * RoomRadiosity.Axes;
             var all = new Vector3[size];
@@ -92,10 +92,10 @@ namespace Stealth.Tests
         public void ARoomsStretchesHoldAllItsProbes()
         {
             var plan = TwoRooms();
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             foreach (var room in RoomRadiosity.Build(grid, plan.Rooms.Count))
             {
-                var spans = RoomFillField.SpansOf(room, grid.NX * grid.NZ);
+                var spans = RoomGIField.SpansOf(room, grid.NX * grid.NZ);
                 Assert.AreEqual(RoomRadiosity.Layers, spans.Length, "one a height");
                 for (int p = 0; p < room.ProbeCount; p++)
                     Assert.IsTrue(spans.Any(s => room.ProbeOf(p) >= s.from && room.ProbeOf(p) < s.from + s.count), $"probe {p}");
@@ -108,7 +108,7 @@ namespace Stealth.Tests
         public void ARoomWithoutLampsIsBlack()
         {
             var plan = TwoRooms();
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var rooms = RoomRadiosity.Build(grid, plan.Rooms.Count);
             var probes = new uint[grid.Count * RoomRadiosity.Layers * RoomRadiosity.Axes];
             for (int i = 0; i < probes.Length; i++) probes[i] = uint.MaxValue; // (it must write its zeros)
@@ -122,7 +122,7 @@ namespace Stealth.Tests
         public void TheMoonThroughAWindowLightsOnlyWhereItsBeamLands()
         {
             var glows = new System.Collections.Generic.List<RoomRadiosity.Glow>();
-            RoomFillField.GlowsOf(new Vector3(0f, LevelMetrics.WindowCenterY, 2f), 90f, glows);
+            RoomGIField.GlowsOf(new Vector3(0f, LevelMetrics.WindowCenterY, 2f), 90f, glows);
             var beam = (Quaternion.Euler(30f, 90f, 0f) * Vector3.forward).normalized; // into the room (+x), 30 degrees down
             float Lit(Vector3 p) { float sum = 0f; foreach (var g in glows) sum += RoomRadiosity.BeamShare(g, beam, p, Vector3.up); return sum; }
             // the window's middle, 1.7 m up, lands 1.7 / tan 30 = 2.9 m in
@@ -138,18 +138,18 @@ namespace Stealth.Tests
         public void AWindowsGlowLightsItsDarkRoomSoftlyAndStaysInIt()
         {
             var plan = TwoRooms();
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var rooms = RoomRadiosity.Build(grid, plan.Rooms.Count);
             var probes = ProbesOf(grid);
             // a window in room 0's outer wall (x = 0), its inner side turned to +x
             var glows = new System.Collections.Generic.List<RoomRadiosity.Glow>();
-            RoomFillField.GlowsOf(new Vector3(0f, LevelMetrics.WindowCenterY, 2f), 90f, glows);
+            RoomGIField.GlowsOf(new Vector3(0f, LevelMetrics.WindowCenterY, 2f), 90f, glows);
             Assert.Greater(glows.Count, 1, "a window is solved in pieces");
             float area = 0f;
             foreach (var g in glows)
             {
                 Assert.Less(Vector3.Distance(g.Normal, Vector3.right), 1e-4f, "it faces into the room");
-                Assert.AreEqual(RoomFillField.GlowInset, g.Position.x, 1e-4f, "a step inside the wall");
+                Assert.AreEqual(RoomGIField.GlowInset, g.Position.x, 1e-4f, "a step inside the wall");
                 area += g.Area;
             }
             Assert.AreEqual(LevelMetrics.WindowWidth * LevelMetrics.WindowHeight, area, 1e-3f);
@@ -174,7 +174,7 @@ namespace Stealth.Tests
         public void AnOpenPassageLetsSomeLightIntoTheRoomBeyond()
         {
             var plan = TwoRooms(passage: true);
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var rooms = RoomRadiosity.Build(grid, plan.Rooms.Count);
             Assert.Greater(rooms[0].LinkCount, 0, "the passage is linked");
             Assert.AreEqual(rooms[0].LinkCount, rooms[1].LinkCount);
@@ -204,7 +204,7 @@ namespace Stealth.Tests
         public void TheSurfacesColourTheBounce()
         {
             var plan = TwoRooms();
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             // a red floor in room 0, the rest as by default
             var things = new RoomRadiosity.Surfaces { Finish = (p, n) => n.y > 0.5f ? new Vector3(0.6f, 0.05f, 0.05f) : (Vector3?)null };
             var rooms = RoomRadiosity.Build(grid, plan.Rooms.Count, things);
@@ -218,7 +218,7 @@ namespace Stealth.Tests
         public void FurnitureShadesWhatIsUnderItAndBehindIt()
         {
             var plan = TwoRooms();
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var bare = RoomRadiosity.Build(grid, plan.Rooms.Count);
             var bareProbes = ProbesOf(grid);
             bare[0].Solve(new[] { LampOver(2f, 2f) }, null, bareProbes, null);
@@ -257,7 +257,7 @@ namespace Stealth.Tests
                     if (x < 4 || z < 4) plan.Set(0, x, z, CellKind.Room, 0);
             plan.Rooms.Add(new PlanRoom { Id = 0, Area = 28f });
             plan.DeriveWalls();
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var rooms = RoomRadiosity.Build(grid, plan.Rooms.Count);
             var probes = ProbesOf(grid);
             // a lamp at the end of the foot: the end of the bar sees nothing of where it shines but by bounces round the corner
@@ -275,14 +275,14 @@ namespace Stealth.Tests
         }
 
         /// <summary>
-        /// What makes a switch instant (RoomFillField keeps each lamp group's solve at unit colour and multiplies): the room
+        /// What makes a switch instant (RoomGIField keeps each lamp group's solve at unit colour and multiplies): the room
         /// under two lamps is the room under each, times its colour, added.
         /// </summary>
         [Test]
         public void ARoomsLightIsTheSumOfItsLampsEachTimesItsColour()
         {
             var plan = TwoRooms();
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var room = RoomRadiosity.Build(grid, plan.Rooms.Count)[0];
             int count = room.ProbeCount * RoomRadiosity.Axes;
             var warm = new Vector3(3.6f, 2.4f, 1.2f);
@@ -322,7 +322,7 @@ namespace Stealth.Tests
         public void LightThroughAPassageAddsUpToo()
         {
             var plan = TwoRooms(passage: true);
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var rooms = RoomRadiosity.Build(grid, plan.Rooms.Count);
             var warm = new Vector3(3.6f, 2.4f, 1.2f);
             RoomRadiosity.Lamp Lit(float x, float z, Vector3 colour) { var l = LampOver(x, z); l.Color = colour; return l; }
@@ -362,7 +362,7 @@ namespace Stealth.Tests
         {
             // a probe that would stand inside a bench stands just over it: what lies on the bench is not lit as the inside of a box
             var plan = TwoRooms();
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var things = new RoomRadiosity.Surfaces
             {
                 Bottom = new float[grid.Count], Top = new float[grid.Count], Albedo = new Vector3[grid.Count],
@@ -387,7 +387,7 @@ namespace Stealth.Tests
         public void ACabinetUpToTheCeilingIsLitAsWhatStandsBeforeIt()
         {
             var plan = TwoRooms();
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var things = new RoomRadiosity.Surfaces
             {
                 Bottom = new float[grid.Count], Top = new float[grid.Count], Albedo = new Vector3[grid.Count],
@@ -425,7 +425,7 @@ namespace Stealth.Tests
         public void AnOpenShadesTopLightsTheCeilingOverTheLampAndLittleBelow()
         {
             var plan = TwoRooms();
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var rooms = RoomRadiosity.Build(grid, plan.Rooms.Count);
             var probes = ProbesOf(grid);
             // a floor lamp's shade in room 0's middle: 0.4 m wide, its top 1.6 m up
@@ -465,7 +465,7 @@ namespace Stealth.Tests
             plan.DeriveWalls();
             int wall = plan.Walls.FindIndex(w => w.Separates(0, 1));
             plan.Openings.Add(new PlanOpening { Wall = wall, Kind = EdgeType.Open, At = plan.Walls[wall].Length / 2f, Width = 2f });
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var things = new RoomRadiosity.Surfaces { Bottom = new float[grid.Count], Top = new float[grid.Count], Albedo = new Vector3[grid.Count] };
             for (int x = 6; x <= 11; x++)
                 for (int z = 4; z <= 7; z++)
@@ -480,7 +480,7 @@ namespace Stealth.Tests
         public void SolvingARoomsLightsTogetherGivesWhatSolvingEachAloneGives()
         {
             var (plan, things) = HallAndRoom();
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var glows = new[] { new RoomRadiosity.Glow { Position = new Vector3(0.3f, 1.5f, 3f), Normal = Vector3.right, Area = 1.5f } };
             var none = new RoomRadiosity.Lamp[0];
             var parts = new[]
@@ -515,7 +515,7 @@ namespace Stealth.Tests
         public void SolvingAgainGivesTheSameLight()
         {
             var (plan, things) = HallAndRoom();
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var room = RoomRadiosity.Build(grid, plan.Rooms.Count, things)[0];
             var lamps = new[] { Unit(9f, 3f) };
             var first = new Vector3[room.ProbeCount * RoomRadiosity.Axes];
@@ -541,7 +541,7 @@ namespace Stealth.Tests
             plan.Rooms.Add(new PlanRoom { Id = 0, Area = 64f });
             plan.Rooms.Add(new PlanRoom { Id = 1, Area = 28f });
             plan.DeriveWalls();
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var things = new RoomRadiosity.Surfaces { Bottom = new float[grid.Count], Top = new float[grid.Count], Albedo = new Vector3[grid.Count] };
             void Box(int f, int x0, int x1, int z0, int z1, float bottom, float top)
             {
@@ -564,7 +564,7 @@ namespace Stealth.Tests
         static (HousePlan plan, RoomRadiosity.Surfaces things) TallInBoth()
         {
             var plan = TwoRooms(true);
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var things = new RoomRadiosity.Surfaces { Bottom = new float[grid.Count], Top = new float[grid.Count], Albedo = new Vector3[grid.Count] };
             foreach (var (x, z) in new[] { (1, 1), (11, 4) })
             {
@@ -579,7 +579,7 @@ namespace Stealth.Tests
         {
             foreach (var (plan, things) in new[] { HallAndRoom(), LAndVoid(), (TwoRooms(true), (RoomRadiosity.Surfaces)null), TallInBoth() })
             {
-                var grid = new RoomFill.Grid(plan);
+                var grid = new LightGrid(plan);
                 Vector3[][] Light(bool slow)
                 {
                     RoomRadiosity.NoRoomTables = slow;

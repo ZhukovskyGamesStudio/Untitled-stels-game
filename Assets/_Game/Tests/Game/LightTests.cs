@@ -51,9 +51,7 @@ namespace Stealth.Tests
             foreach (var l in TestHouses.Sample)
             {
                 Assert.Greater(l.AutoDoors.Count, 0);
-                foreach (var d in l.AutoDoors)
-                    foreach (var laser in l.LaserSpots)
-                        Assert.Greater(Vector3.Distance(d.position, laser.Position), 0.5f);
+                foreach (var laser in l.LaserSpots) CollectionAssert.DoesNotContain(l.AutoDoors, laser.Doorway);
             }
         }
 

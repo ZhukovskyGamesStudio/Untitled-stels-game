@@ -18,12 +18,12 @@ namespace Stealth.Audio
     /// </summary>
     public enum RobotStepSound : byte { Walker, Guard, Heavy, Stomp, Light, Spider }
 
-    /// <summary>What one of the shared world voices is doing as a new sound looks for one: how loud it is to the player, a spoken line or not.</summary>
+    /// <summary>What one of the shared world voices is doing as a new sound looks for one: and how loud it is to the player.</summary>
     public readonly struct VoiceUse
     {
-        public readonly bool Busy, Line;
+        public readonly bool Busy;
         public readonly float Heard;
-        public VoiceUse(bool busy, bool line, float heard) => (Busy, Line, Heard) = (busy, line, heard);
+        public VoiceUse(bool busy, float heard) => (Busy, Heard) = (busy, heard);
     }
 
     /// <summary>Decisions of the sound director (pure, unit tested).</summary>
@@ -211,22 +211,18 @@ namespace Stealth.Audio
 
         /// <summary>
         /// Which shared voice a new sound takes: a free one, the search starting at <paramref name="next"/>; with none free the
-        /// quietest to the player gives way — never a spoken line, which would break off mid-sentence (the steps of a house full
-        /// of robots did that to the motion sensor's). Every one speaking: −1, the sound is left out — but for another
-        /// <paramref name="line"/>, which takes the quietest.
+        /// quietest to the player gives way. (What is spoken does not play on them: every speaker has its own mouth.)
         /// </summary>
-        public static int PickVoice(VoiceUse[] voices, int next, bool line)
+        public static int PickVoice(VoiceUse[] voices, int next)
         {
-            int sound = -1, speech = -1;
+            int quietest = 0;
             for (int i = 0; i < voices.Length; i++)
             {
                 int k = (next + i) % voices.Length;
-                var v = voices[k];
-                if (!v.Busy) return k;
-                if (v.Line) { if (speech < 0 || v.Heard < voices[speech].Heard) speech = k; }
-                else if (sound < 0 || v.Heard < voices[sound].Heard) sound = k;
+                if (!voices[k].Busy) return k;
+                if (i == 0 || voices[k].Heard < voices[quietest].Heard) quietest = k;
             }
-            return sound >= 0 ? sound : line ? speech : -1;
+            return quietest;
         }
 
         /// <summary>

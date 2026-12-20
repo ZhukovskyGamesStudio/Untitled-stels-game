@@ -2,7 +2,7 @@
 // are written into the stencil (bit 4: never filled — its own front parts would otherwise "hide" its back ones and the
 // fill would cover the visible object), then its hidden parts (mask, bits 1–2), then an outline only outside both, then
 // the inside filled exactly once per pixel — overlapping parts never show their seams. Four RenderObjects features on
-// PC_Renderer use passes 0–3 on its layer (Detector.XrayLayer, MarkedThings.XrayLayer), the last three with depth test
+// PC_Renderer use passes 0–3 on its look's rendering layer (XrayPasses), the last three with depth test
 // Greater (only where a wall is in front).
 Shader "Stealth/MarkedXray"
 {

@@ -57,7 +57,7 @@ namespace Stealth.Tests
         [Test]
         public void GlowingThingsReallyGlow()
         {
-            foreach (var name in new[] { "Environment/LampPanel", "Environment/ExitSign", "Props/PropScreen", "Props/LampBulb", "Robots/SensorGlow", "Items/Item_0" })
+            foreach (var name in new[] { "Environment/LampPanel", "Environment/ExitSign", "Props/PropScreen", "Props/LampBulb", "Robots/SensorGlow" })
             {
                 var mat = AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Game/Art/Materials/{name}.mat");
                 Assert.IsTrue(mat.IsKeywordEnabled("_EMISSION"), $"{name}: emission is switched off");

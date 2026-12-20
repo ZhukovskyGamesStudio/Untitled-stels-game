@@ -127,7 +127,7 @@ do the gaps, handles, plinth read.
   `python Tools/Art/lookdev_sheet.py --compare before ours` → `Logs/lookdev/sheets/compare_before_ours.jpg`.
   After the run the editor re-saves `ProjectSettings/QualitySettings.asset`: if the file was clean before the run (`git status`),
   restore it with `git checkout -- ProjectSettings/QualitySettings.asset`; if it had changes of its own — leave it and tell the user.
-- Both lights: `studio` (what the model is worth) and `lamp` (what the game will do; it is harsher than the game's — there is no room fill).
+- Both lights: `studio` (what the model is worth) and `lamp` (what the game will do; it is harsher than the game's — there is no bounced light).
   Additionally: `OPEN=1` (doors and drawers open — the insides, the ends), `TEXHALF=1` (half textures, as in the game by default).
 - Beside it for scale — the scans `sofa_02`, `ArmChair_01`, `drawer_cabinet`: rich ones in the same render.
 - Send the comparison sheets to the user (`SendUserFile` if available; otherwise the file paths).
@@ -194,7 +194,7 @@ and on organic things (upholstery, cushions, carving, plants, boxes); ours win w
   new furniture with doors to its list.
 - The X axis of models is mirrored on import: hinges, handles, an asymmetric `PropFootprints.Foot` are mirrored.
 - `meshfix` pulls hanging parts to the body — doors and what is on them must be in `pinned`, otherwise a handle will "stick" to the body.
-- Trial stands do not repeat the game: there is no screen-space reflected light, contact shadows, TAA or room fill — what is visible
+- Trial stands do not repeat the game: there is no solved bounced light, contact shadows or TAA — what is visible
   only in the game (stripes, a grid) look for in the game.
 - A directional texture (laminate wipe marks, the grain of powder paint) draws stripes under grazing light — that is not the model.
 - The models script also rewrites other people's FBX: roll back **only the changed ones that are not yours** —

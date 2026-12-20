@@ -171,15 +171,5 @@ namespace Stealth.Tests
                 StringAssert.Contains("\"LightMode\" = \"MotionVectors\"", text, $"{shader}: a drawer or a door of this material smears as it moves");
             }
         }
-    
-        [Test]
-        public void TheDefaultStyleRemembersTheLookItHadBefore()
-        {
-            var style = GameConfig.Load().Styles.Default;
-            Assert.IsTrue(style.Old.Has, $"{style.name}: \"old style\" in the settings would change nothing");
-            Assert.AreNotEqual(style.Grade.Tonemap, style.Old.Tonemap);
-            Assert.AreEqual(0f, style.Old.LampPool, "the old lamps lit their rooms evenly");
-            Assert.Greater(style.Old.RoomFill, style.Grade.RoomFill);
-        }
     }
 }

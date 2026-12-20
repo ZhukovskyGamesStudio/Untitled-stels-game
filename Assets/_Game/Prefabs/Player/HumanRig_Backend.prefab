@@ -2946,7 +2946,6 @@ MonoBehaviour:
   AnkleHeight: 0.098225825
   BallHeight: 0.022225782
   HandR: {fileID: 3755336093052257442}
-  FingersR: {fileID: 5858896539491546297}
   Chest: {fileID: 5254942990872179830}
   ChestStanding: {x: -0.0000000010311345, y: 1.2344961, z: -0.013854265}
   Skin: {fileID: 3386036043395056336}

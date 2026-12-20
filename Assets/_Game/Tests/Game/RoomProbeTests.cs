@@ -35,6 +35,7 @@ namespace Stealth.Tests
             Assert.AreEqual(0.5f, RoomProbes.Share(1f, 2f), 1e-4f);
             Assert.AreEqual(1f, RoomProbes.Share(3f, 2f), "never brighter than it was taken");
             Assert.AreEqual(0f, RoomProbes.Share(0f, 0f), "a dark room mirrors nothing: its picture would be of whoever walked through with a flashlight");
+            Assert.AreEqual(RoomProbes.Share(1f, 2f), RoomProbes.Share(0.1f, 0.2f), 1e-4f, "by the change, not by how many lamps the room has");
             Assert.IsFalse(RoomProbes.Stale(2f, 2.02f));
             Assert.IsTrue(RoomProbes.Stale(0f, 2f));
             Assert.IsTrue(RoomProbes.Stale(2f, 0f), "a dark room lit up");
@@ -73,7 +74,7 @@ namespace Stealth.Tests
             Assert.AreEqual(ReflectionProbeRefreshMode.ViaScripting, probe.Probe.refreshMode, "never every frame: a cube picture is six renders of the house");
             Assert.AreEqual(ReflectionProbeTimeSlicingMode.IndividualFaces, probe.Probe.timeSlicingMode);
             Assert.IsTrue(probe.Probe.boxProjection);
-            Assert.AreEqual(0, probe.Probe.cullingMask & LayerMask.GetMask("OwnBody", "Marked", "WorldText"), "the player's own body and the overlays are not mirrored");
+            Assert.AreEqual(0, probe.Probe.cullingMask & LayerMask.GetMask("OwnBody", "WorldText"), "the player's own body and the overlays are not mirrored");
         }
 
         [Test]

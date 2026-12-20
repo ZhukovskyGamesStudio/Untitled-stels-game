@@ -70,12 +70,33 @@ namespace Stealth.Level
         /// shines is stopped by it as it stands. Shut, the leaf is on the default layer, solid like a wall.
         /// </summary>
         public const int DoorLeafLayer = 3;
+        /// <summary>
+        /// Who and what moves about the house, by the layer of its one collider (its renderers may be anywhere): a ray that
+        /// must not meet some of them leaves their layer out, <c>SolidMask &amp; ~PlayersMask</c>, instead of sorting the hits.
+        /// </summary>
+        public const int PlayerLayer = 6, RobotLayer = 7, LooseLayer = 13;
+        /// <summary>
+        /// Solid to everything but a player's body (a desk's monitors, a terminal's, the van's chassis): the layer does not
+        /// collide with <see cref="PlayerLayer"/>, and the body's own probes leave it out (<see cref="BodyMask"/>). Always a
+        /// collider's own object, never a renderer's.
+        /// </summary>
+        public const int PlayersPassLayer = 15;
+        /// <summary>The players' bodies.</summary>
+        public const int PlayersMask = 1 << PlayerLayer;
+        /// <summary>The robots' and devices' bodies (a hacked one's is a trigger).</summary>
+        public const int RobotsMask = 1 << RobotLayer;
+        /// <summary>Things lying about (<c>WorldItem</c>).</summary>
+        public const int LooseMask = 1 << LooseLayer;
+        /// <summary>Everything that is not the house: players, robots, loose things.</summary>
+        public const int MovingMask = PlayersMask | RobotsMask | LooseMask;
         /// <summary>What stops light: every layer, the ceilings too (the roof casts the moon's shadow).</summary>
         public const int LightMask = ~0;
         /// <summary>What stops a look, a beam, the crosshair: everything solid and the door leaves, open ones too.</summary>
         public const int SightMask = ~(1 << CeilingLayer);
         /// <summary>What stops a body, a hand, a blow, a sound, a thing put down: everything solid, not an open door's leaf.</summary>
         public const int SolidMask = ~(1 << CeilingLayer | 1 << DoorLeafLayer);
+        /// <summary>What a player's own body meets: <see cref="SolidMask"/> without what it walks through.</summary>
+        public const int BodyMask = SolidMask & ~(1 << PlayersPassLayer);
         /// <summary><see cref="SolidMask"/> and the ceilings.</summary>
         public const int SolidAndCeilingMask = ~(1 << DoorLeafLayer);
         public const int StairsArea = 3;      // NavMesh area "Stairs": robots without legs exclude it

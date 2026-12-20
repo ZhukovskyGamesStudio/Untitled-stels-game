@@ -61,8 +61,8 @@ namespace Stealth.Level
         /// <summary>Under every high vent, on both sides, an ordinary desk against the wall to climb (<see cref="PiecePlacer.PlaceVentDesks"/>).</summary>
         public void PlaceVentDesks() => m_Site.Placer.PlaceVentDesks();
 
-        /// <summary>Furnishes one room: islands first in big rooms, then the walls, then the corners.</summary>
-        public void FurnishRoom(PlanRoom room) => m_Site.RoomFill.FurnishRoom(room);
+        /// <summary>Furnishes every room, the location's own piece first (<see cref="RoomFurnisher.FurnishRooms"/>).</summary>
+        public void FurnishRooms() => m_Site.RoomFill.FurnishRooms();
 
         /// <summary>The robots' machines and stock in the place of some pieces (<see cref="FurnitureZoner"/>).</summary>
         public void ZoneFurniture() => m_Site.Zoner.ZoneFurniture();

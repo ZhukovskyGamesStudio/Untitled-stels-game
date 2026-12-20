@@ -117,7 +117,6 @@ namespace Stealth.Enemies
 
         readonly Slot[] m_Slots = new Slot[MaxFields];
         readonly List<(Detector d, FieldView f, float far)> m_Near = new();
-        readonly Dictionary<EntityId, bool> m_Bodies = new();
         readonly Dictionary<Detector, float> m_NextRing = new();
         readonly Plane[] m_Frustum = new Plane[6];
         readonly Vector4[] m_Pos = new Vector4[MaxFields], m_Dir = new Vector4[MaxFields], m_Color = new Vector4[MaxFields],
@@ -274,7 +273,7 @@ namespace Stealth.Enemies
             var aim = new Aim
             {
                 Fans = m_Fans, Commands = m_Commands, Scene = Physics.defaultPhysicsScene,
-                Query = new QueryParameters(Perception.SightMask, false, QueryTriggerInteraction.Ignore, false),
+                Query = new QueryParameters(Perception.FieldMask, false, QueryTriggerInteraction.Ignore, false),
             }.Schedule(fans, 1);
             var cast = RaycastCommand.ScheduleBatch(commands, hits, 32, aim);
             m_Job = new Meet { Fans = m_Fans, Commands = m_Commands, Hits = m_Hits, Maps = m_Maps }.Schedule(fans, 1, cast);
@@ -282,7 +281,7 @@ namespace Stealth.Enemies
             m_Pending = true;
         }
 
-        /// <summary>The last batch's maps go to the shader: a body (a player, a robot) does not stop a field — its rays are cast again past it.</summary>
+        /// <summary>The last batch's maps go to the shader: players and robots do not stop a field (its rays leave their layers out).</summary>
         void ReadCast()
         {
             if (!m_Pending) return;
@@ -295,29 +294,9 @@ namespace Stealth.Enemies
                 slot.Casting = false;
                 if (slot.Detector == null) continue;
                 var fan = m_Fans[slot.Fan];
-                var self = slot.Detector.transform;
-                for (int i = 0; i < fan.Count; i++)
-                {
-                    var hit = m_Hits[fan.First + i];
-                    if (hit.colliderEntityId == default || !ClassifyBody(hit)) continue;
-                    var ray = m_Commands[fan.First + i];
-                    m_Maps[fan.Map + i] = Cell(fan.View.Kind, ray, Perception.BeamLength(ray.from, ray.direction, fan.View.Range, self), Vector3.zero);
-                }
                 m_Buffer.SetData(m_Maps, fan.Map, fan.Map, fan.Count);
                 slot.Ready = true;
             }
-        }
-
-        /// <summary>A player's or a detector's collider; asked of the engine once, then known by its id.</summary>
-        bool ClassifyBody(in RaycastHit hit)
-        {
-            var id = hit.colliderEntityId;
-            if (m_Bodies.TryGetValue(id, out bool body)) return body;
-            if (m_Bodies.Count > 4096) m_Bodies.Clear();
-            var c = hit.collider;
-            body = c != null && (c.GetComponentInParent<IIntruder>() != null || c.GetComponentInParent<Detector>() != null);
-            m_Bodies[id] = body;
-            return body;
         }
 
         /// <summary>Rings from a thumper's field's edge drawn in to it: it pulls the sound in.</summary>

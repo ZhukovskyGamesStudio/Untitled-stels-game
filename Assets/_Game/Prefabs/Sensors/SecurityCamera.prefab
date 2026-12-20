@@ -316,7 +316,7 @@ GameObject:
   - component: {fileID: 54701004545588399}
   - component: {fileID: 1630860861971997728}
   - component: {fileID: 9037429204370551866}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: SecurityCamera
   m_TagString: Untagged
   m_Icon: {fileID: 0}

@@ -170,12 +170,12 @@ namespace Stealth.Dev
             // a boarded door from the side the team comes from
             foreach (int i in l.BoardedDoors.Take(1))
             {
-                var d = l.AutoDoors[i]; // (BoardedDoors holds door indices: AutoDoors)
-                var across = d.rotation * Vector3.forward;
-                var side = d.position + across * 2.2f;
-                if (l.Plan.RoomAt(side + Vector3.up * 0.3f)?.Id == l.SealedRoom) side = d.position - across * 2.2f;
-                Log($"basement: boarded door {i} at {d.position}, looked at from room {l.Plan.RoomAt(side + Vector3.up * 0.3f)?.Type}");
-                LookFrom(side, d.position + Vector3.up * 1.1f);
+                var d = l.DoorwayOf(i);
+                var across = d.Rotation * Vector3.forward;
+                var side = d.Position + across * 2.2f;
+                if (l.Plan.RoomAt(side + Vector3.up * 0.3f)?.Id == l.SealedRoom) side = d.Position - across * 2.2f;
+                Log($"basement: boarded door {i} at {d.Position}, looked at from room {l.Plan.RoomAt(side + Vector3.up * 0.3f)?.Type}");
+                LookFrom(side, d.Position + Vector3.up * 1.1f);
                 yield return Settle();
                 yield return Shot("boarded_door");
             }

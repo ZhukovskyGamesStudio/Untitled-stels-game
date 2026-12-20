@@ -42,7 +42,7 @@ namespace Stealth.Level
         int m_Kind = -2, m_Recipes = -1;
         bool m_Used;
         Resident m_Keeper;
-        readonly GameObject[] m_Sheets = new GameObject[2];
+        readonly ItemModel[] m_Sheets = new ItemModel[2];
 
         /// <summary>The sewer's depth (its house's index) this stall is in.</summary>
         public int Depth => m_Depth;
@@ -117,19 +117,12 @@ namespace Stealth.Level
         {
             for (int i = 0; i < m_Sheets.Length; i++)
             {
-                if (m_Sheets[i] != null) { Destroy(m_Sheets[i]); m_Sheets[i] = null; }
-                if (!show || Visuals == null || Visuals.Models == null || ItemCatalog.Blueprint >= Visuals.Models.Length) continue;
-                var model = Visuals.Models[ItemCatalog.Blueprint];
+                m_Sheets[i] ??= new ItemModel();
                 var spot = i < Offers.Length ? Offers[i] : null;
                 int recipe = Offer(i);
-                if (model == null || spot == null || recipe < 0) continue;
-                var go = Instantiate(model, spot.transform);
-                go.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-                foreach (var c in go.GetComponentsInChildren<Collider>()) c.enabled = false;
-                if (go.TryGetComponent(out BlueprintSheet sheet))
-                    sheet.Show(recipe, Visuals.Icons, InRun && BenchRules.IsKnown(View.KnownRecipes, recipe));
-                VisualStyles.Dress(go);
-                m_Sheets[i] = go;
+                if (!show || spot == null || recipe < 0) { m_Sheets[i].Clear(); continue; }
+                if (!m_Sheets[i].Show(spot.transform, Visuals, ItemCatalog.Blueprint, recipe) || m_Sheets[i].Shown == null) continue;
+                foreach (var c in m_Sheets[i].Shown.GetComponentsInChildren<Collider>()) c.enabled = false;
             }
         }
 

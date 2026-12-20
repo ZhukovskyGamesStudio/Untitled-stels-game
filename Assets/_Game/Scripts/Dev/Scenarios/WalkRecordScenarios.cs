@@ -55,8 +55,8 @@ namespace Stealth.Dev
             var l = ActiveLevel.Layout;
             DevFlags.FreezeRobots = true;
             // STANDING=0: the standing lamps' bounce off (the A/B of 2026-12-14)
-            RoomFillField.NoStandingBounce = Environment.GetEnvironmentVariable("STANDING") == "0";
-            Log($"walkrec: standing lamps' bounce {(RoomFillField.NoStandingBounce ? "off" : "on")}");
+            RoomGIField.NoStandingBounce = Environment.GetEnvironmentVariable("STANDING") == "0";
+            Log($"walkrec: standing lamps' bounce {(RoomGIField.NoStandingBounce ? "off" : "on")}");
             foreach (var d in Detector.All)
             {
                 if (d is not RobotController) continue;
@@ -91,8 +91,8 @@ namespace Stealth.Dev
             // and the house's bounce is solved (a hospital's takes ~8 s from the start: the walk of 2026-12-12 recorded its
             // lobby before it — "the lobby stays dark" — and the light came on 2 s into the walk)
             float giBy = Time.time + 40f;
-            while ((!RoomFillField.GIReady || RoomFillField.GIBusy) && Time.time < giBy) yield return null;
-            Log($"walkrec: bounce {(RoomFillField.GIReady && !RoomFillField.GIBusy ? "solved" : "not solved in 40 s")} ({RoomFillField.LastSolveMs:0} ms; {RoomFillField.LastSolveInfo})");
+            while ((!RoomGIField.GIReady || RoomGIField.GIBusy) && Time.time < giBy) yield return null;
+            Log($"walkrec: bounce {(RoomGIField.GIReady && !RoomGIField.GIBusy ? "solved" : "not solved in 40 s")} ({RoomGIField.LastSolveMs:0} ms; {RoomGIField.LastSolveInfo})");
             yield return new WaitForSeconds(0.5f); // (combined on the next look)
             Time.captureFramerate = 30;
             int frames = Mathf.RoundToInt(seconds * 30f);

@@ -132,8 +132,8 @@ namespace Stealth.EditorTools
                 float x = 0f;
                 foreach (int shape in Things)
                 {
-                    if (visuals.Models[shape] == null) continue;
-                    var go = Object.Instantiate(visuals.Models[shape]);
+                    if (visuals.Model(shape) == null) continue;
+                    var go = Object.Instantiate(visuals.Model(shape));
                     if (after) Dress(go, config, style, null, true);
                     foreach (var l in go.GetComponentsInChildren<Light>(true)) l.enabled = false;
                     go.transform.rotation = Quaternion.Euler(0f, shape == ItemCatalog.Book || shape == ItemCatalog.Radio + 9 ? 90f : 20f, 0f);
@@ -170,7 +170,7 @@ namespace Stealth.EditorTools
             var f = house != ModelFamily.None ? house : family;
             var content = config.FamilyOf(f); // (loaded on demand: the editor)
             var meshes = content != null ? content.Meshes : null;
-            var own = config.StyleModels.Where(m => m.Style == style && m.Variant == -1).ToArray();
+            var own = config.StyleModels.Where(m => m.Style == style).ToArray();
             var mats = content != null ? content.Materials : null;
             var wears = content != null ? content.Wear : new WearVariants[0];
             var set = surfaces && look != null ? look.SurfacesFor(family) : null;

@@ -56,7 +56,7 @@ namespace Stealth.EditorTools
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = Color.black;
             // not the view itself, world-space text and the interface; the own body is in (LiveMirror.WholeBody)
-            camera.cullingMask = ~LayerMask.GetMask("TransparentFX", "WorldText", "UI"); // (the marked are in: their outlines are held off, XrayPasses.Hold)
+            camera.cullingMask = ~LayerMask.GetMask("TransparentFX", "WorldText", "UI");
             // a game camera, like the terminal feeds: URP's full-screen features (the room's bounce and fill, the gas) skip
             // reflection cameras, and the mirror showed a darker room than the one it faces; with no shadows of its own
             // (renderShadows off: one shadow atlas a frame), its lamps light without shadows (the shadow cache skips it too)

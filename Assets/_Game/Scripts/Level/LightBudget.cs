@@ -177,7 +177,7 @@ namespace Stealth.Level
 
         bool[] m_Sharp = new bool[0], m_Bare = new bool[0];
         static readonly List<bool> s_Allowed = new(), s_QueueAllowed = new();
-        RoomFillField m_Fill;
+        RoomGIField m_Fill;
         readonly RoomProbeField m_Probes = new();
 
         void OnDestroy()
@@ -499,7 +499,7 @@ namespace Stealth.Level
             LiveScreens.Tick(Time.time); // (the house's screens of static: this runs wherever a house stands)
             UnityEngine.Profiling.Profiler.EndSample();
             UnityEngine.Profiling.Profiler.BeginSample("LB.Fill");
-            (m_Fill ??= new RoomFillField()).Tick(Time.time); // (and the soft light its lamps leave in their rooms)
+            (m_Fill ??= new RoomGIField()).Tick(Time.time); // (and the soft light its lamps leave in their rooms)
             UnityEngine.Profiling.Profiler.EndSample();
             UnityEngine.Profiling.Profiler.BeginSample("LB.Scan");
             if (Time.time >= m_NextScan) Scan();

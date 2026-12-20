@@ -116,7 +116,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// Whether a piece of furniture is drawn into the map: all but lamps (a ceiling fixture would hide its own light; a
-        /// desk lamp is a light of its own). The rule the room's probes read furniture by (RoomFillField.ReadSurfaces).
+        /// desk lamp is a light of its own). The rule the room's probes read furniture by (RoomGIField.ReadSurfaces).
         /// </summary>
         public static bool Shades(GameObject prop)
         {

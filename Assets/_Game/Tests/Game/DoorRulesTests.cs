@@ -30,10 +30,10 @@ namespace Stealth.Tests
 
         static PlanRoom Into(LevelLayout l, int i)
         {
-            var pose = l.AutoDoors[i];
+            var d = l.DoorwayOf(i);
             var spec = l.DoorLooks[i];
-            var z = pose.rotation * Vector3.forward * (spec.Back ? -1f : 1f);
-            return l.RoomAt(pose.position + z * 0.6f + Vector3.up * 0.3f);
+            var z = d.Rotation * Vector3.forward * (spec.Back ? -1f : 1f);
+            return l.RoomAt(d.Position + z * 0.6f + Vector3.up * 0.3f);
         }
 
         [Test]
@@ -71,7 +71,7 @@ namespace Stealth.Tests
                 foreach (var d in l.Doorways)
                 {
                     if (!DoorRules.IsFlatEntry(l, d)) continue;
-                    int i = l.AutoDoors.FindIndex(p => (p.position - d.Position).sqrMagnitude < 0.01f);
+                    int i = l.AutoDoors.IndexOf(l.Doorways.IndexOf(d));
                     Assert.GreaterOrEqual(i, 0, $"{Name(l)}: a flat without its entry door at {d.Position}");
                     Assert.AreEqual(DoorKind.Entry, l.DoorLooks[i].Kind, $"{Name(l)}: {d.Position}");
                     Assert.AreEqual(RoomType.Corridor, Into(l, i)?.Type, $"{Name(l)}: the entry door at {d.Position} opens out onto the landing");
@@ -93,7 +93,7 @@ namespace Stealth.Tests
                     var b = l.Plan.Rooms[d.RoomB];
                     if (a.Type != RoomType.Bathroom && b.Type != RoomType.Bathroom && a.Type != RoomType.Restroom && b.Type != RoomType.Restroom) continue;
                     if (l.RobotSpawns.Count == 0) continue; // a quiet house has no doors at all
-                    int i = l.AutoDoors.FindIndex(p => (p.position - d.Position).sqrMagnitude < 0.01f);
+                    int i = l.AutoDoors.IndexOf(l.Doorways.IndexOf(d));
                     Assert.GreaterOrEqual(i, 0, $"{Name(l)}: a toilet without a door at {d.Position}");
                     if (a.Type != RoomType.Bathroom && b.Type != RoomType.Bathroom) continue;
                     if (!DoorRules.Hinged(l.DoorLooks[i].Kind)) continue; // the vault's own door (a bathroom made the vault)
@@ -112,7 +112,7 @@ namespace Stealth.Tests
                 {
                     var spec = l.DoorLooks[i];
                     if (!DoorRules.Hinged(spec.Kind) || DoorRules.BothWays(spec.Kind) || spec.Kind is DoorKind.Entry) continue;
-                    var d = DoorRules.DoorwayAt(l, l.AutoDoors[i].position);
+                    var d = l.DoorwayOf(i);
                     if (d.RoomA < 0 || d.RoomB < 0) continue;
                     var a = l.Plan.Rooms[d.RoomA];
                     var b = l.Plan.Rooms[d.RoomB];

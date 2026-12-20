@@ -55,7 +55,7 @@ namespace Stealth.Dev
             // robots' lights — off (what is lit in a dark room is then a doorway's light or a leak)
             foreach (var light in Object.FindObjectsByType<Light>())
                 if (light.GetComponentInParent<RoomLight>() == null) light.enabled = false;
-            RoomFillField.Strength = 0f;
+            RoomGIField.GIStrength = 0f;
             foreach (var r in rooms)
             {
                 var mine = Object.FindObjectsByType<RoomLight>().Where(x => x.Room == r.Id).ToList();

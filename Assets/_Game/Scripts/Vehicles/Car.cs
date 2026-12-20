@@ -90,9 +90,7 @@ namespace Stealth.Vehicles
         float m_Spin, m_Distance, m_Grind, m_RemoteSpeed, m_RemoteSteer;
         Vector3 m_LastPos;
         float m_LastYaw;
-        Pose m_Was, m_Now;   // where the car stood the frame before and stands now: who walks in it goes along
-        Pose m_LateWas;      // where it stood in this frame's Update (MovedLate)
-        bool m_MovedLate;
+        Pose m_Was, m_Now;   // where the car stood as this frame began and where its Update put it: who walks in it goes along
         Pose m_DrivePose;
         float m_DriveSpeed;
         bool m_Scripted;
@@ -118,7 +116,7 @@ namespace Stealth.Vehicles
         /// <summary>
         /// The frame what is inside rides in: the body on its springs (no body — the car itself). Its seats, floor, crates,
         /// Linus's den and the hollow one walks in hang under it, so they bounce with it; the players standing in it are
-        /// carried by it (<see cref="CarryAt"/>, <see cref="MovedLate"/>) and shown in it (<see cref="Player.PlayerController.CarSpot"/>).
+        /// carried by it (<see cref="CarryAt"/>) and shown in it (<see cref="Player.PlayerController.CarSpot"/>).
         /// </summary>
         public Transform Frame => Body != null ? Body : transform;
 
@@ -335,19 +333,6 @@ namespace Stealth.Vehicles
         const float CarryMost = 8f;
 
         /// <summary>
-        /// How the car has moved since its Update this frame (a peer that does not drive it: the network puts the car in its
-        /// place between Update and LateUpdate): its own player, sitting or standing in it, goes along before the picture is
-        /// taken — the cab shook about him by the frame's length. False: it has not.
-        /// </summary>
-        public bool MovedLate(out Vector3 pivot, out Vector3 step, out Quaternion turn)
-        {
-            pivot = m_LateWas.position;
-            step = m_Now.position - m_LateWas.position;
-            turn = m_Now.rotation * Quaternion.Inverse(m_LateWas.rotation);
-            return m_MovedLate && step.sqrMagnitude < CarryMost * CarryMost;
-        }
-
-        /// <summary>
         /// Of the seats behind this door the one a player standing at <paramref name="player"/> on the door's side looks at:
         /// in reach, the free ones before the taken, then the one the view passes nearest to; −1 none.
         /// </summary>
@@ -540,8 +525,11 @@ namespace Stealth.Vehicles
         void Update()
         {
             float dt = Time.deltaTime;
+            m_Was = m_Now = FramePose;
             if (dt <= 0f) return;
-            // the drive on to the next house: every peer moves the car by the server's clock (Level.DrivePath), nobody steers it
+            if (!HasAuthority) m_Link?.PlaceCar();
+            // the drive on to the next house: every peer moves the car by the server's clock (Level.DrivePath), nobody steers it,
+            // whatever the network has just said
             bool was = m_Scripted;
             bool scripted = m_Scripted = InRun && Arrivals.Driving(out m_DrivePose, out m_DriveSpeed, out _);
             if (scripted && !was)
@@ -592,19 +580,9 @@ namespace Stealth.Vehicles
             m_LastYaw = transform.eulerAngles.y;
 
             Animate(dt);
-            m_Was = m_Now;
             m_Now = FramePose; // (after the body's bounce: who stands in it bounces with it)
             Sound();
             ShowCargo();
-        }
-
-        /// <summary>On the drive the pose is the clock's on every peer, whatever the network's transform set meanwhile.</summary>
-        void LateUpdate()
-        {
-            if (m_Scripted) transform.SetPositionAndRotation(m_DrivePose.position, m_DrivePose.rotation);
-            m_LateWas = m_Now;
-            m_Now = FramePose; // (what moved late is carried late: the next Update starts from here)
-            m_MovedLate = (m_Now.position - m_LateWas.position).sqrMagnitude > 1e-10f || Quaternion.Angle(m_Now.rotation, m_LateWas.rotation) > 1e-3f;
         }
 
         /// <summary>The driver's peer moves the car: the bicycle model, stopped by walls, kept on the floor.</summary>
@@ -645,17 +623,18 @@ namespace Stealth.Vehicles
             return (pos + rot * local, half);
         }
 
-        /// <summary>Is this collider something the car cannot drive through (not itself, a player or a thing lying around)?</summary>
-        bool Solid(Collider c) =>
-            c != null && !c.isTrigger && !c.transform.IsChildOf(transform)
-            && c.GetComponentInParent<PlayerController>() == null && c.GetComponentInParent<WorldItem>() == null;
+        /// <summary>What the car cannot drive through: not players nor things lying around.</summary>
+        const int DriveMask = Level.LevelMetrics.SolidMask & ~(Level.LevelMetrics.PlayersMask | Level.LevelMetrics.LooseMask);
+
+        /// <summary>Not a part of the car itself.</summary>
+        bool NotOwn(Collider c) => c != null && !c.transform.IsChildOf(transform);
 
         bool Overlaps(Vector3 pos, Quaternion rot)
         {
             if (Hull == null) return false;
             var (center, half) = HullBox(pos, rot);
-            int n = Physics.OverlapBoxNonAlloc(center, half, s_Overlaps, rot, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < n; i++) if (Solid(s_Overlaps[i])) return true;
+            int n = Physics.OverlapBoxNonAlloc(center, half, s_Overlaps, rot, DriveMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++) if (NotOwn(s_Overlaps[i])) return true;
             return false;
         }
 
@@ -672,12 +651,12 @@ namespace Stealth.Vehicles
                 var turn = rot * localRot;
                 var center = at + turn * Vector3.Scale(Chassis.center, t.lossyScale);
                 var half = Vector3.Scale(Chassis.size, t.lossyScale) * 0.5f;
-                int n = Physics.OverlapBoxNonAlloc(center, half, s_Overlaps, turn, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
+                int n = Physics.OverlapBoxNonAlloc(center, half, s_Overlaps, turn, DriveMask, QueryTriggerInteraction.Ignore);
                 bool moved = false;
                 for (int i = 0; i < n; i++)
                 {
                     var c = s_Overlaps[i];
-                    if (!Solid(c)) continue;
+                    if (!NotOwn(c)) continue;
                     if (!Physics.ComputePenetration(Chassis, at, turn, c, c.transform.position, c.transform.rotation, out var away, out float depth)) continue;
                     away.y = 0f;
                     if (away.sqrMagnitude < 1e-6f || depth <= 0f) continue;
@@ -692,13 +671,11 @@ namespace Stealth.Vehicles
         bool Ground(Vector3 at, out float y)
         {
             y = at.y;
-            int n = Physics.RaycastNonAlloc(at + Vector3.up * 1.5f, Vector3.down, s_Hits, 3.5f, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(at + Vector3.up * 1.5f, Vector3.down, s_Hits, 3.5f, DriveMask, QueryTriggerInteraction.Ignore);
             float best = float.MaxValue;
             for (int i = 0; i < n; i++)
             {
-                var c = s_Hits[i].collider;
-                if (c == null || c.transform.IsChildOf(transform) || c.GetComponentInParent<PlayerController>() != null) continue;
-                if (s_Hits[i].distance < best) { best = s_Hits[i].distance; y = s_Hits[i].point.y; }
+                if (NotOwn(s_Hits[i].collider) && s_Hits[i].distance < best) { best = s_Hits[i].distance; y = s_Hits[i].point.y; }
             }
             return best < float.MaxValue;
         }
@@ -712,13 +689,11 @@ namespace Stealth.Vehicles
             var half = Vector3.Scale(Hull.size, Hull.transform.lossyScale) * 0.49f;
             half.y *= 0.7f; // the floor under the wheels is not a wall
             center += Vector3.up * half.y * 0.35f;
-            int n = Physics.BoxCastNonAlloc(center, half, dir, s_Hits, transform.rotation, distance + 0.05f, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
+            int n = Physics.BoxCastNonAlloc(center, half, dir, s_Hits, transform.rotation, distance + 0.05f, DriveMask, QueryTriggerInteraction.Ignore);
             bool hit = false;
             for (int i = 0; i < n; i++)
             {
-                var c = s_Hits[i].collider;
-                if (c == null || c.transform.IsChildOf(transform) || s_Hits[i].distance <= 0f) continue;
-                if (c.GetComponentInParent<PlayerController>() != null || c.GetComponentInParent<WorldItem>() != null) continue;
+                if (!NotOwn(s_Hits[i].collider) || s_Hits[i].distance <= 0f) continue;
                 if (s_Hits[i].distance < free) { free = s_Hits[i].distance; hit = true; }
             }
             return hit;

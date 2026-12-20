@@ -7,7 +7,7 @@ namespace Stealth.Vehicles
     /// hollow, the sliding door's and the rear doors' openings closed while those doors are shut, and a ramp up over the
     /// steps at each while it is open (a crouched body cannot step up under the doorway's edge, PlayerMotor.StepFor). A
     /// player standing inside is carried with the moving car (<see cref="Car.CarryAt"/>). The chassis box the car pushes
-    /// itself out of walls with does not meet the players (PassableForPlayers).
+    /// itself out of walls with does not meet the players (<see cref="Level.LevelMetrics.PlayersPassLayer"/>).
     /// </summary>
     public class CarShell : MonoBehaviour
     {

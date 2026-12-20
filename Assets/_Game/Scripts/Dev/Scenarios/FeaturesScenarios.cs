@@ -94,9 +94,9 @@ namespace Stealth.Dev
 
             foreach (var k in l.KeyDoors.Take(1))
             {
-                var pose = l.AutoDoors[k.Door];
+                var doorway = l.DoorwayOf(k.Door);
                 var door = AutoDoor.ByIndex(k.Door);
-                LookAtFrom(new Pose(pose.position + pose.rotation * Vector3.forward * 2.2f + Vector3.up * 0.05f, Quaternion.identity), pose.position + Vector3.up * 1.2f);
+                LookAtFrom(new Pose(doorway.Position + doorway.Rotation * Vector3.forward * 2.2f + Vector3.up * 0.05f, Quaternion.identity), doorway.Position + Vector3.up * 1.2f);
                 yield return new WaitForSeconds(0.5f);
                 Log($"key door: locked {door?.Locked}, needs key {door?.NeedsKey}, prompt «{Me.UsePrompt}»");
                 yield return Shot("03_key_door");
@@ -108,7 +108,7 @@ namespace Stealth.Dev
                     yield return Shot("04_key");
                 }
                 inv.GiveServer(ItemCatalog.Key, 4);
-                Me.Placement.TeleportOwner(pose.position + pose.rotation * Vector3.forward * 1.2f + Vector3.up * 0.05f, Quaternion.LookRotation(-(pose.rotation * Vector3.forward)));
+                Me.Placement.TeleportOwner(doorway.Position + doorway.Rotation * Vector3.forward * 1.2f + Vector3.up * 0.05f, Quaternion.LookRotation(-(doorway.Rotation * Vector3.forward)));
                 yield return new WaitForSeconds(0.4f);
                 gm.Features.UseServer(Me, UseKind.KeyDoor, k.Door);
                 yield return new WaitForSeconds(0.5f);

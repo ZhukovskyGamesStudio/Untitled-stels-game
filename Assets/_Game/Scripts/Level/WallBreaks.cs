@@ -212,7 +212,7 @@ namespace Stealth.Level
                     if (f.Y1 - top > 0.05f) shell.Walls.Add(Piece(Mathf.Max(lo, gap0), Mathf.Min(hi, gap1), top, f.Y1, false, false));
                 }
                 var centre = a3 + d3 * at;
-                shell.Openings.Add(new WallOpening { Center = centre, Along = d3, Width = width, Height = top, Squeeze = true, Floor = w.Floor });
+                shell.Openings.Add(new WallOpening { Center = centre, Along = d3, Width = width, Height = top, Squeeze = true, Floor = w.Floor, Doorway = l.Doorways.Count }); // (the doorway added below)
                 if (art != null && art.BreachFrame != null)
                 {
                     var frame = Object.Instantiate(art.BreachFrame, centre, Quaternion.LookRotation(new Vector3(-d3.z, 0f, d3.x)), root.transform);

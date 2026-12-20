@@ -177,19 +177,8 @@ namespace Stealth.Items
         /// Where loot hidden behind a part appears: in a drawer — on its bottom where it is pulled out to; in a locker — on
         /// the floor of the compartment behind the door.
         /// </summary>
-        /// <summary>Size of one cell of a loot item, metres (Tools/Blender/generate_models.py ITEM_CELL).</summary>
+        /// <summary>Size of one cell of a loot item, metres.</summary>
         public const float ItemCell = 0.22f;
-
-        /// <summary>
-        /// How an item (its cells; the model is centred on them in X/Z, one cell thick in +Y) is put behind a part so it
-        /// fits (pure). In a drawer it lies flat, its long side along the drawer's width. In a locker it stands on end on
-        /// the compartment floor: the long side up, the short side across the width, the thickness front to back.
-        /// </summary>
-        public static (Vector3 pos, Quaternion rot) LootPose(Vector2Int[] cells, Bounds part, Vector3 forward, float depth, bool drawer, float floorY = 0f)
-        {
-            var size = ItemCatalog.Size(cells);
-            return LootPose(new Vector3(size.x * ItemCell, ItemCell, size.y * ItemCell), part, forward, depth, drawer, floorY);
-        }
 
         /// <summary>
         /// An item of this model size fits behind a part (pure): lying in a drawer — its length across the drawer's width,
@@ -208,7 +197,9 @@ namespace Stealth.Items
         }
 
         /// <summary>
-        /// As above, for a model of this size (x its length, y its thickness, z its width: <see cref="ItemCatalog.ModelSize"/>);
+        /// How an item of this size (x its length, y its thickness, z its width: <see cref="ItemCatalog.ModelSize"/>) is put
+        /// behind a part so it fits (pure). In a drawer it lies flat, its long side along the drawer's width. In a locker it
+        /// stands on end: the long side up, the short side across the width, the thickness front to back;
         /// <paramref name="depth"/> is the compartment's depth behind a door (the item stands on the compartment's floor,
         /// at the bottom of the door, in its middle); in a drawer it lies on the drawer's floor (<see cref="DrawerFloor"/>,
         /// <paramref name="floorY"/>: the floor the furniture stands on).

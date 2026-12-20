@@ -407,58 +407,14 @@ def ink_frame(inset=0.02, width=0.006, step=0.013):
     return bm
 
 
-def hand_left(vg=-0.06):
-    """The left hand pinching the sheet's left edge (u = -W/2) at height vg, in sheet space: four fingers behind the
-    sheet (toward -w), the thumb on the viewer's face, the palm and the ball of the thumb past the edge."""
-    eu = -SHEET_W / 2
-    out = []
-    for k, dv in enumerate((0.036, 0.013, -0.01, -0.033)):
-        v = vg + dv
-        r = 0.0088 - 0.0006 * k
-        pts = []
-        for u in (eu - 0.04, eu - 0.012, eu + 0.012, eu + 0.03 - 0.004 * k):
-            pts.append((u, sheet_w(max(u, eu), v) - THICK / 2 - r + 0.0012 - (0.012 if u < eu - 0.02 else 0.0), v))
-        out.append(s.tube(pts, r, res=2, segments_per=4))
-    pw = sheet_w(eu, vg)
-    out.append(s.rbox((0.045, 0.034, 0.1), (eu - 0.048, pw - 0.012, vg - 0.004), r=0.015, seg=3, rot=(0, 0, -12 * DEG)))
-    r = 0.0105
-    tpts = [(eu - 0.045, pw + 0.008, vg - 0.03), (eu - 0.018, pw + THICK / 2 + r - 0.001, vg - 0.012),
-            (eu + 0.006, sheet_w(eu + 0.006, vg) + THICK / 2 + r - 0.0012, vg + 0.004),
-            (eu + 0.022, sheet_w(eu + 0.022, vg) + THICK / 2 + r - 0.0014, vg + 0.014)]
-    out.append(s.tube(tpts, r, res=2, segments_per=4, radii=[1.25, 1.1, 1.0, 0.9]))
-    out.append(s.ball(0.022, (eu - 0.05, pw - 0.002, vg - 0.04), seg=14, scale=(1.0, 0.9, 1.15)))   # ball of the thumb
-    return out
-
-
 def model_held_map():
     """What the player sees holding the shelter map open in front of them: an unfolded blank sheet 0.62 x 0.46 tilted
     back 20 degrees, its face to the viewer (+Y), with its 3 x 2 fold creases, worn and torn corners (Body, both
-    faces) and a thin dark ink frame inset 2 cm (Trim); two hands pinch its left and right edges a little below the
-    middle (AccentHand), forearms in sleeves (AccentSleeve) go down and back toward the viewer. Origin: the sheet's
-    centre."""
+    faces) and a thin dark ink frame inset 2 cm (Trim). The hands on it are the body's own (Data/HeldGrips). Origin:
+    the sheet's centre."""
     rot = Matrix.Rotation(TILT, 4, "X")
-    paper = transformed([sheet_mesh()], rot)
-    ink = transformed([ink_frame()], rot)
-    hands = transformed(hand_left(), rot)
-    # the forearm and sleeve in view space, from the wrist (just under the palm) down and back to the elbow
-    pw = sheet_w(-SHEET_W / 2, -0.06)
-    inside = rot @ Vector((-SHEET_W / 2 - 0.048, pw - 0.012, -0.06 - 0.02))      # in the palm
-    wrist = rot @ Vector((-SHEET_W / 2 - 0.052, pw - 0.014, -0.06 - 0.075))
-    elbow = Vector((-0.22, wrist.y + 0.24, wrist.z - 0.2))
-    mid = wrist.lerp(elbow, 0.45) + Vector((-0.02, 0, 0))
-    arm = s.tube([inside, wrist, mid, elbow], 0.028, res=4, segments_per=6, radii=[0.9, 1.0, 1.15, 1.3])
-    hands.append(arm)
-    cuff0 = wrist.lerp(elbow, 0.2)
-    sleeve = [s.tube([cuff0, mid, elbow, elbow + (elbow - mid).normalized() * 0.08], 0.046, res=4, segments_per=6,
-                     radii=[1.0, 1.05, 1.12, 1.15]),
-              s.tube([cuff0 - (elbow - cuff0).normalized() * 0.008, cuff0 + (elbow - cuff0).normalized() * 0.03],
-                     0.05, res=3, segments_per=2)]                                                   # the cuff
-    right_hands = [s.mirror_x(b, keep=False)[0] for b in [h.copy() for h in hands]]
-    right_sleeve = [s.mirror_x(b, keep=False)[0] for b in [h.copy() for h in sleeve]]
-    s.part("Body", paper)
-    s.part("Trim", ink)
-    s.part("AccentHand", hands + right_hands)
-    s.part("AccentSleeve", sleeve + right_sleeve)
+    s.part("Body", transformed([sheet_mesh()], rot))
+    s.part("Trim", transformed([ink_frame()], rot))
     return export("held_map", floor=False)
 
 

@@ -100,10 +100,10 @@ namespace Stealth.Dev
                 ("ssr box blur", () => Param(ssr?.roughnessFilter, ScreenSpaceReflectionVolumeSettings.RoughReflectionsQuality.BoxBlur)),
                 ("ssr bilinear upscale", () => Param(ssr?.upscalingMethod, ScreenSpaceReflectionVolumeSettings.UpscalingMethod.Bilinear)),
                 ("ssr off", () => Param(ssr?.mode, ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled)),
-                ("screen bounce off", () => Off(Feature("ScreenBounce"))),
-                ("normals passes off (ssao, ssr, bounce)", () =>
+                ("contact shadows off", () => Off(Feature("ContactShadows"))),
+                ("normals passes off (ssao, ssr, contact)", () =>
                 {
-                    var a = Off(ssao); var b = Off(Feature("ScreenBounce")); var c = Param(ssr?.mode, ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled);
+                    var a = Off(ssao); var b = Off(Feature("ContactShadows")); var c = Param(ssr?.mode, ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled);
                     return () => { a?.Invoke(); b?.Invoke(); c?.Invoke(); };
                 }),
                 ("depth priming forced", () =>

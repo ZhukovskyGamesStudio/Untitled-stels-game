@@ -423,6 +423,15 @@ namespace Stealth.Level
             return list;
         }
 
+        /// <summary>The same openings as their numbers in <see cref="Openings"/> (a doorway's number is its opening's).</summary>
+        public List<int> OpeningIndicesOf(int wall)
+        {
+            var list = new List<int>();
+            for (int i = 0; i < Openings.Count; i++) if (Openings[i].Wall == wall) list.Add(i);
+            list.Sort((p, q) => Openings[p].At.CompareTo(Openings[q].At));
+            return list;
+        }
+
         /// <summary>Can an opening of <paramref name="width"/> sit on a wall at <paramref name="at"/>: clear of its ends and other openings.</summary>
         public bool FreeOn(int wall, float at, float width, float margin = 0.45f)
         {

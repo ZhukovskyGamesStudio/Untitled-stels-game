@@ -186,8 +186,6 @@ namespace Stealth.Level
         public PropKind Kind;
         public Vector3 Position;
         public float RotationY { get; init; }
-        /// <summary>Uniform scale of the model (0 = 1): a point of interest shrinks to the table it stands in for.</summary>
-        public float Scale;
     }
 
     public struct RobotSpawn
@@ -206,9 +204,8 @@ namespace Stealth.Level
     public struct LaserSpot
     {
         public LaserPattern Kind;
-        public Vector3 Position;
-        public Quaternion Rotation;
-        public float Width;
+        /// <summary>The doorway it is in (index in <see cref="LevelLayout.Doorways"/>).</summary>
+        public int Doorway { get; init; }
     }
 
     /// <summary>
@@ -326,22 +323,26 @@ namespace Stealth.Level
         public readonly List<Vector3> PatrolPoints = new();
         public readonly List<Pose> CameraSpots = new();
         public readonly List<LaserSpot> LaserSpots = new();
-        public readonly List<Pose> AutoDoors = new(); // doors in doorways (local X along the wall)
+        /// <summary>The inner doors: each one's doorway (index in <see cref="Doorways"/>); its place, width and rooms are the doorway's (<see cref="DoorwayOf"/>).</summary>
+        public readonly List<int> AutoDoors = new();
+
+        /// <summary>The doorway the door <paramref name="door"/> (index in <see cref="AutoDoors"/>) stands in.</summary>
+        public Doorway DoorwayOf(int door) => Doorways[AutoDoors[door]];
 
         /// <summary>
         /// The door in this doorway (one is put there if it has none), never locked for hacking and with no laser in it:
         /// a door of its own (the vault's, the storage room's, a key door). Its index in <see cref="AutoDoors"/>.
         /// </summary>
-        public int EnsureDoor(Doorway d)
+        public int EnsureDoor(int doorway)
         {
-            int door = AutoDoors.FindIndex(p => (p.position - d.Position).sqrMagnitude < 0.1f);
+            int door = AutoDoors.IndexOf(doorway);
             if (door < 0)
             {
-                AutoDoors.Add(new Pose(d.Position, d.Rotation));
+                AutoDoors.Add(doorway);
                 door = AutoDoors.Count - 1;
             }
             LockedDoors.Remove(door);
-            LaserSpots.RemoveAll(x => (x.Position - d.Position).sqrMagnitude < 1.5f);
+            LaserSpots.RemoveAll(x => x.Doorway == doorway);
             return door;
         }
         /// <summary>Each door's kind, the way it opens and its hinges (<see cref="DoorRules.Plan"/>; parallel to <see cref="AutoDoors"/>).</summary>
@@ -378,26 +379,8 @@ namespace Stealth.Level
         /// <summary>The nominal width of the doorway the auto door <paramref name="i"/> stands in (a flat's bathroom: a narrow one).</summary>
         public float DoorWidthOf(int i)
         {
-            if (i < 0 || i >= AutoDoors.Count) return LevelMetrics.DoorWidth;
-            var at = AutoDoors[i].position;
-            foreach (var d in Doorways)
-                if ((d.Position - at).sqrMagnitude < 0.01f) return d.Width > 0.5f ? d.Width : LevelMetrics.DoorWidth;
-            return LevelMetrics.DoorWidth;
-        }
-
-        /// <summary>The auto door <paramref name="i"/> is a flat's entry door (its hallway onto the apartment block's landing).</summary>
-        public bool FlatEntry(int i)
-        {
-            if (i < 0 || i >= AutoDoors.Count || PlanKind != HouseKind.Apartments) return false;
-            var at = AutoDoors[i].position;
-            foreach (var d in Doorways)
-            {
-                if ((d.Position - at).sqrMagnitude > 0.01f || d.RoomA < 0 || d.RoomB < 0) continue;
-                var a = Plan.Rooms[d.RoomA].Type;
-                var b = Plan.Rooms[d.RoomB].Type;
-                return (a == RoomType.FlatHall && b == RoomType.Corridor) || (b == RoomType.FlatHall && a == RoomType.Corridor);
-            }
-            return false;
+            float width = i >= 0 && i < AutoDoors.Count ? DoorwayOf(i).Width : 0f;
+            return width > 0.5f ? width : LevelMetrics.DoorWidth;
         }
         /// <summary>Steps from the lobby per room id over the building's own ways (<see cref="RoomDepth"/>; −1 not reached).</summary>
         internal int[] RoomSteps;

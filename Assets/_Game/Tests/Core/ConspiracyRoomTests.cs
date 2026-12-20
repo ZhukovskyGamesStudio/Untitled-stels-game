@@ -42,7 +42,7 @@ namespace Stealth.Tests
                 foreach (int b in l.BoardedDoors)
                 {
                     Assert.IsFalse(l.LockedDoors.Contains(b), "no lock to hack on a boarded door");
-                    Assert.IsTrue(doors.Any(d => (d.Position - l.AutoDoors[b].position).sqrMagnitude < 0.1f), "the boarded door is the room's");
+                    Assert.IsTrue(l.DoorwayOf(b).RoomA == room.Id || l.DoorwayOf(b).RoomB == room.Id, "the boarded door is the room's");
                 }
                 Assert.AreEqual(room.Floor + 1, LevelLayout.FloorOf(l.SealedHatch.y + 0.1f), $"{l.Seed}: the hatch upstairs");
                 var hole = l.SealedHole;

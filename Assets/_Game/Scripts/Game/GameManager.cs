@@ -473,9 +473,9 @@ namespace Stealth.Game
             float from = Time.realtimeSinceStartup;
             // (a few frames first: the field sees the furniture and the style that went up in the last steps)
             for (int i = 0; i < 3; i++) yield return null;
-            while (!RoomFillField.LightReady(seed) && Time.realtimeSinceStartup - from < Arrival.LightWait) yield return null;
+            while (!RoomGIField.LightReady(seed) && Time.realtimeSinceStartup - from < Arrival.LightWait) yield return null;
             if (BuiltSeed != seed) yield break; // (another house started meanwhile)
-            if (!RoomFillField.LightReady(seed)) Debug.LogWarning($"[Game] house {seed}: its light is not solved after {Arrival.LightWait:0} s — it shows unlit until it is");
+            if (!RoomGIField.LightReady(seed)) Debug.LogWarning($"[Game] house {seed}: its light is not solved after {Arrival.LightWait:0} s — it shows unlit until it is");
             else if (Debug.isDebugBuild) Debug.Log($"[Game] house {seed}: light solved {Time.realtimeSinceStartup - from:0.0} s after it was built");
             LocalPlayer?.ReportBuilt(seed);
         }

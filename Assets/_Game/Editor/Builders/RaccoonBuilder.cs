@@ -274,17 +274,14 @@ namespace Stealth.EditorTools
                 holder.gameObject.SetActive(false);
                 levels[lv] = holder.gameObject;
             }
-            var pieces = new List<MeshFilter>();
+            var pieces = new List<Transform>();
             var straps = new List<Transform>();
             bool hasStrap = AssetDatabase.LoadAssetAtPath<GameObject>(RaccoonStrapFbx) != null;
             for (int i = 0; i < TeamStash.MaxWidth * TeamStash.MaxHeight; i++)
             {
                 var piece = new GameObject($"Piece{i}");
                 piece.transform.SetParent(loads[0], false);
-                pieces.Add(piece.AddComponent<MeshFilter>());
-                var renderer = piece.AddComponent<MeshRenderer>();
-                renderer.enabled = false;
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                pieces.Add(piece.transform);
                 // the strap round its thing (RaccoonPack.Fit sizes it): unit boxes, their turn dropped (a cube is a cube)
                 if (!hasStrap) { straps.Add(null); continue; }
                 var strap = Model("raccoon_strap");
@@ -315,9 +312,8 @@ namespace Stealth.EditorTools
             pack.StrapFits = new Vector4[ItemCatalog.Shapes.Length];
             for (int shape = 0; vis != null && shape < pack.StrapFits.Length; shape++)
             {
-                var thing = vis.Models != null && shape < vis.Models.Length ? vis.Models[shape] : null;
-                var piece = vis.Meshes != null && shape < vis.Meshes.Length ? vis.Meshes[shape] : null;
-                if (thing != null) pack.StrapFits[shape] = RaccoonPack.StrapFit(thing, RaccoonPack.RestOf(shape, thing, piece));
+                var thing = vis.Model(shape);
+                if (thing != null) pack.StrapFits[shape] = RaccoonPack.StrapFit(thing, RaccoonPack.RestOf(shape, thing));
             }
             return model;
         }

@@ -195,7 +195,7 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void EveryThingWithAModelHasABakedGripOfAnArmAtEase()
+        public void EveryThingHasAModelAndABakedGripOfAnArmAtEase()
         {
             var grips = UnityEditor.AssetDatabase.LoadAssetAtPath<HeldGrips>("Assets/_Game/Data/HeldGrips.asset");
             var visuals = UnityEditor.AssetDatabase.LoadAssetAtPath<Stealth.Items.ItemVisuals>("Assets/_Game/Data/ItemVisuals.asset");
@@ -204,9 +204,9 @@ namespace Stealth.Tests
             for (int shape = 0; shape < grips.ByShape.Length; shape++)
             {
                 string id = Stealth.Items.ItemCatalog.Shapes[shape].Id;
-                bool model = visuals.Models != null && shape < visuals.Models.Length && visuals.Models[shape] != null;
                 var g = grips.Of(shape);
-                if (!model) continue;
+                if (Stealth.Items.ItemCatalog.IsPiece(shape)) continue; // (the old pieces: nobody hands them out, they have no look)
+                Assert.IsNotNull(visuals.Model(shape), $"{id}: no model");
                 Assert.IsNotNull(g, $"{id}: no grip baked (Tools/held_grips.sh)");
                 Assert.LessOrEqual(g.Strain, 1f, $"{id}: the wrist is wrung");
                 // the hand is by the thing, before the eyes, low on the right — not across the view or behind it

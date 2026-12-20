@@ -137,12 +137,10 @@ namespace Stealth.Level
         /// <summary>Whether furniture stands in the box (walls, slabs and doors — <see cref="SoundBlocker"/> — the frame itself, people, robots and loose things do not count).</summary>
         bool Blocked(Vector3 center, Vector3 half, Quaternion turn)
         {
-            int n = Physics.OverlapBoxNonAlloc(center, half, s_Hits, turn, LevelMetrics.SolidAndCeilingMask, QueryTriggerInteraction.Ignore);
+            int n = Physics.OverlapBoxNonAlloc(center, half, s_Hits, turn, LevelMetrics.SolidAndCeilingMask & ~LevelMetrics.MovingMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
-                var c = s_Hits[i];
-                if (c.transform.IsChildOf(transform) || c.attachedRigidbody != null) continue;
-                if (c.GetComponentInParent<SoundBlocker>() != null || c.GetComponentInParent<PlayerController>() != null || c.GetComponentInParent<Enemies.Detector>() != null) continue;
+                if (s_Hits[i].transform.IsChildOf(transform) || s_Hits[i].GetComponentInParent<SoundBlocker>() != null) continue;
                 return true;
             }
             return false;

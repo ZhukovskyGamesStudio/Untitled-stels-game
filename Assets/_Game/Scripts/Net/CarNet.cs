@@ -7,7 +7,7 @@ namespace Stealth.Net
 {
     /// <summary>
     /// Network twin of <see cref="Car"/>: replicates who sits where (and which of the van's doors stand open) and hands the car to its driver — the driver's peer
-    /// owns the NetworkObject and moves it (owner-authoritative NetworkTransform), with no driver it goes back to the
+    /// owns the NetworkObject and moves it (owner-authoritative <see cref="CarTransform"/>), with no driver it goes back to the
     /// server. Carries the horn to everyone.
     /// </summary>
     public class CarNet : NetworkBehaviour, ICarLink, INetSync
@@ -16,11 +16,13 @@ namespace Stealth.Net
         readonly NetworkVariable<byte> m_Doors = new();
         readonly List<ulong> m_Buffer = new();
         Car m_Car;
+        CarTransform m_Transform;
         ulong m_Owner = ulong.MaxValue;
 
         void Awake()
         {
             m_Car = GetComponent<Car>();
+            m_Transform = GetComponent<CarTransform>();
             // as many empty seats as the car has from the start: the spawn's first push writes nothing (a list written
             // before its NetworkObject spawns only warns)
             var empty = new ulong[m_Car.SeatCount];
@@ -72,6 +74,8 @@ namespace Stealth.Net
             m_Car.ApplySeats(m_Buffer);
             m_Car.ApplyDoors(m_Doors.Value);
         }
+
+        public void PlaceCar() => m_Transform.Place();
 
         public void SendHorn() => HornRpc();
 

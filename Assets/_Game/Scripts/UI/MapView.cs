@@ -211,8 +211,8 @@ namespace Stealth.UI
                 Icon(Flat(t.transform.position), floor, floor, me, scale, radius, turn, t.Spent ? HackedColor : TerminalColor, null, IconShape.Diamond, 0.75f, 0f);
             }
             foreach (var g in l.LaserSpots)
-                if (LevelLayout.FloorOf(g.Position.y) == floor)
-                    Icon(Flat(g.Position), floor, floor, me, scale, radius, turn, LaserColor, null, IconShape.Dot, 0.7f, 0f);
+                if (l.Doorways[g.Doorway].Floor == floor)
+                    Icon(Flat(l.Doorways[g.Doorway].Position), floor, floor, me, scale, radius, turn, LaserColor, null, IconShape.Dot, 0.7f, 0f);
             foreach (var d in Detector.All)
             {
                 if (LevelLayout.FloorOf(d.transform.position.y) != floor) continue;

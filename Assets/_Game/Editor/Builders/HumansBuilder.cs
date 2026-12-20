@@ -111,7 +111,6 @@ namespace Stealth.EditorTools
                 rig.ToeL = bones.FirstOrDefault(t => t.name == "toe.L");
                 rig.ToeR = bones.FirstOrDefault(t => t.name == "toe.R");
                 rig.HandR = bones.FirstOrDefault(t => t.name == "hand.R");
-                rig.FingersR = bones.FirstOrDefault(t => t.name == "middle.1.R");
                 rig.Chest = bones.FirstOrDefault(t => t.name == "chest");
                 // the IK callbacks come to the Animator's own object: a relay hands them to the rig
                 model.AddComponent<HumanIK>().Rig = rig;

@@ -132,8 +132,8 @@ namespace Stealth.Tests
             foreach (var style in config.Styles)
             {
                 if (style == null) continue;
-                // a drawn style — no room fill, no reflections of the rooms — keeps clean walls
-                bool drawn = style.Grade.Probes <= 0f && style.Grade.RoomFill <= 0f && style.Grade.RoomGI <= 0f;
+                // a drawn style — no bounced light, no reflections of the rooms — keeps clean walls
+                bool drawn = style.Grade.Probes <= 0f && style.Grade.RoomGI <= 0f;
                 if (drawn) Assert.AreEqual(0f, style.World.FinishWear, $"{style.name}: a drawn style's finishes are clean");
             }
             Assert.Greater(config.Default.World.FinishWear, 0f, $"{config.Default.name}: the game's own look wears its finishes");

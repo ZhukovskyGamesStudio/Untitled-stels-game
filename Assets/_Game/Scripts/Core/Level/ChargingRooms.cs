@@ -198,7 +198,7 @@ namespace Stealth.Level
                 // (big rooms first: many docks)
                 float score = pref * (1f + l.DepthShare(r.Id)) * (1f + 0.2f * (float)rng.NextDouble()) * Mathf.Sqrt(r.Area / 20f);
                 // the last room of its kind in the house only if nothing else will do (the house keeps a server room, a lab:
-                // the point of interest takes the place of their consoles and benches)
+                // the office's programming console stands there first)
                 int same = 0;
                 foreach (var o in l.Plan.Rooms) if (o.Type == r.Type) same++;
                 if (same <= 1) score *= 0.2f;

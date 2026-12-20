@@ -23,10 +23,10 @@ namespace Stealth.Level
         readonly List<PlanRoom> m_Open;
         /// <summary>The dead rooms: the renegades' lairs.</summary>
         readonly List<PlanRoom> m_Dead;
-        /// <summary>Interior doorways: a plate, a laser or a door may go there.</summary>
-        readonly List<LaserSpot> m_Doors = new();
+        /// <summary>Interior doorways (indices in <see cref="LevelLayout.Doorways"/>): a plate, a laser or a door may go there.</summary>
+        readonly List<int> m_Doors = new();
         /// <summary>Doorways between calm rooms: no laser, no plate.</summary>
-        readonly List<Vector3> m_CalmDoors = new();
+        readonly HashSet<int> m_CalmDoors = new();
         /// <summary>Whether a green doorway or room gets a trap after all (own stream).</summary>
         readonly System.Random m_GreenTraps;
 
@@ -174,19 +174,15 @@ namespace Stealth.Level
                 // (the paint booth's: its big door, nothing in the way; a flat's entry, a bathroom…: their doors, below)
                 if (d.Kind == EdgeType.Door && !d.Exterior && i != l.BoothDoorway && !DoorRules.Always(l, d))
                 {
-                    m_Doors.Add(new LaserSpot { Position = d.Position, Rotation = d.Rotation, Width = ClearWidth(DoorWidth) });
+                    m_Doors.Add(i);
                     var side = DangerZones.Of(l, d);
-                    if (DangerZones.Untouched(side) || (side == DangerZone.Green && m_GreenTraps.NextDouble() >= m_S.Danger.GreenTraps)) m_CalmDoors.Add(d.Position);
+                    if (DangerZones.Untouched(side) || (side == DangerZone.Green && m_GreenTraps.NextDouble() >= m_S.Danger.GreenTraps)) m_CalmDoors.Add(i);
                 }
             }
         }
 
         /// <summary>A doorway between green rooms: no laser, no plate (a door it may still have).</summary>
-        bool Calm(Vector3 p)
-        {
-            foreach (var c in m_CalmDoors) if ((c - p).sqrMagnitude < 0.01f) return true;
-            return false;
-        }
+        bool Calm(int doorway) => m_CalmDoors.Contains(doorway);
 
         /// <summary>A room for a device or a camera: a green one only now and then.</summary>
         bool CalmRoom(PlanRoom r) => DangerZones.Untouched(m_L.ZoneOf(r.Id)) || (m_L.ZoneOf(r.Id) == DangerZone.Green && m_GreenTraps.NextDouble() >= m_S.Danger.GreenTraps);
@@ -203,8 +199,9 @@ namespace Stealth.Level
                 var kind = RobotRoster.PickDevice(m_Level, rng, m_S.Roster);
                 if (i < freshDevices.Count) kind = freshDevices[i];
                 // A pressure plate lies across a doorway: whoever goes through jumps over it, hacks it, or trips it.
-                if (kind == RobotKind.PressurePlate && TakeDoorway(m_Doors, rng, hatch, out var doorway, Calm))
+                if (kind == RobotKind.PressurePlate && TakeDoorway(l, m_Doors, rng, out int taken, Calm))
                 {
+                    var doorway = l.Doorways[taken];
                     l.RobotSpawns.Add(new RobotSpawn { Kind = kind, Floor = LevelLayout.FloorOf(doorway.Position.y), Position = doorway.Position, Rotation = doorway.Rotation });
                     continue;
                 }
@@ -264,21 +261,20 @@ namespace Stealth.Level
         }
 
         /// <summary>Lasers across doorways away from the lobby; the calm doorways passed over (they may still get a door).</summary>
-        List<LaserSpot> Lasers()
+        List<int> Lasers()
         {
             var l = m_L;
             var rng = m_Rng;
             int lasers = m_S.LasersFor(l.FloorArea, m_Level, l.Players);
-            var quiet = new List<LaserSpot>(); // green doorways passed over by the lasers: they may still get a door
+            var quiet = new List<int>(); // green doorways passed over by the lasers: they may still get a door
             while (l.LaserSpots.Count < lasers && m_Doors.Count > 0)
             {
                 int idx = rng.Next(m_Doors.Count);
-                var spot = m_Doors[idx];
+                int doorway = m_Doors[idx];
                 m_Doors.RemoveAt(idx);
-                if ((spot.Position - l.HatchPosition).magnitude < HatchPlacer.HatchClear) continue; // keep the lobby doorways free
-                if (Calm(spot.Position)) { quiet.Add(spot); continue; }
-                spot.Kind = (LaserPattern)rng.Next(m_Level >= m_S.MovingLasersFromHouse ? 3 : 2);
-                l.LaserSpots.Add(spot);
+                if ((l.Doorways[doorway].Position - l.HatchPosition).magnitude < HatchPlacer.HatchClear) continue; // keep the lobby doorways free
+                if (Calm(doorway)) { quiet.Add(doorway); continue; }
+                l.LaserSpots.Add(new LaserSpot { Doorway = doorway, Kind = (LaserPattern)rng.Next(m_Level >= m_S.MovingLasersFromHouse ? 3 : 2) });
             }
             return quiet;
         }
@@ -287,12 +283,12 @@ namespace Stealth.Level
         /// Doors in some of the remaining doorways (never together with a laser), more of them in flats and the hospital; a
         /// flat's entry, a bathroom, a toilet, a bedroom and the plant room always have theirs.
         /// </summary>
-        void SlidingDoors(List<LaserSpot> quiet)
+        void SlidingDoors(List<int> quiet)
         {
             var l = m_L;
             m_Doors.AddRange(quiet);
-            foreach (var d in m_Doors)
-                if (m_Rng.NextDouble() < DoorRules.Chance(l, DoorRules.DoorwayAt(l, d.Position), m_B.AutoDoorChance)) l.AutoDoors.Add(new Pose(d.Position, d.Rotation));
+            foreach (int d in m_Doors)
+                if (m_Rng.NextDouble() < DoorRules.Chance(l, l.Doorways[d], m_B.AutoDoorChance)) l.AutoDoors.Add(d);
             OwnDoors(l);
         }
 
@@ -304,9 +300,9 @@ namespace Stealth.Level
             var locks = new System.Random(LevelRandom.Mix(l.Seed, Salt.Locks, 0));
             for (int i = 0; i < l.AutoDoors.Count; i++)
             {
-                bool lobby = (l.AutoDoors[i].position - l.HatchPosition).magnitude < HatchPlacer.HatchClear;
+                var at = l.DoorwayOf(i);
+                bool lobby = (at.Position - l.HatchPosition).magnitude < HatchPlacer.HatchClear;
                 if (locks.NextDouble() >= m_B.LockedDoorChance || lobby || i == l.BoothDoor) continue;
-                var at = DoorRules.DoorwayAt(l, l.AutoDoors[i].position);
                 if (l.IsLiftLobby(at.RoomA) || l.IsLiftLobby(at.RoomB)) continue;
                 l.LockedDoors.Add(i);
             }

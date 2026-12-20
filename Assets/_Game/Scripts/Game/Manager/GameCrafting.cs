@@ -136,7 +136,7 @@ namespace Stealth.Game
             // nothing standing over it (a desk, a shelf: the hole is in an open bit of floor)
             var r = FloorHoles.Metres(cells);
             var centre = new Vector3(r.center.x, LevelLayout.FloorY(floor) + 0.6f, r.center.y);
-            foreach (var c in Physics.OverlapBox(centre, new Vector3(r.width / 2f - 0.05f, 0.5f, r.height / 2f - 0.05f), Quaternion.identity, LevelMetrics.SolidAndCeilingMask, QueryTriggerInteraction.Ignore))
+            foreach (var c in Physics.OverlapBox(centre, new Vector3(r.width / 2f - 0.05f, 0.5f, r.height / 2f - 0.05f), Quaternion.identity, LevelMetrics.SolidAndCeilingMask & ~(LevelMetrics.PlayersMask | LevelMetrics.LooseMask), QueryTriggerInteraction.Ignore))
                 if (c.GetComponentInParent<PlayerController>() == null && c.GetComponentInParent<WorldItem>() == null && c.attachedRigidbody == null)
                     return false;
             m_Game.OpenedKeys.Add(OpenKeys.Hole(floor, cells.x, cells.y));

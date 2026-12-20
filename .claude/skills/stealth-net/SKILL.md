@@ -30,6 +30,7 @@ Session (facade)                       ⇐  NgoSessionBackend, GameNetwork (ISes
   `OnNetworkSpawn` pushes them (NGO runs it before it sends the spawn); nothing is written before `Spawn` — that logs a warning per object.
 - Every `NetworkTransform` sends **unreliable deltas** (`UseUnreliableDeltas`, set by the builders; `PrefabIntegrityTests.EveryNetworkTransformSendsUnreliableDeltas`):
   a lost delta is outdated by the next, while reliable ones queued up behind a lossy client's link until his house was tens of seconds behind (2026-12-18).
+- **The car is placed at the start of its own frame**: `CarTransform` (a `NetworkTransform` whose `OnUpdate` is empty) moves it only when `Car.Update` asks (`ICarLink.PlaceCar`). Netcode's own moment is between Update and LateUpdate, when its riders already sit on their places — the cab shook about them. `CarTransformTests`.
 - Messages go through the interfaces from `Scripts/Game/Session.cs`: `IPlayerLink`, `IInventoryLink`, `IGameLink`, `IDetectorLink`. The twin implements them with RPCs
   and calls the game component's server handlers (`OnReviveRequest`, `PickupServer`…). Without a twin (tests, offline) requests go through `Offline*Link` (`Scripts/Game/OfflineLinks.cs`) straight into the server handlers:
   the code that sends does not tell these cases apart (`Link` instead of `m_Link`). Range on the server is one rule, `ServerReach` (a margin for position lag).

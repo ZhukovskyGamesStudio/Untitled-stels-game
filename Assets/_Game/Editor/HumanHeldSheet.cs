@@ -78,7 +78,7 @@ namespace Stealth.EditorTools
                     if (isMap && (baked == null || baked.Map(false) == null || !grips)) continue;
                     string id = isMap ? "heldmap" : ItemCatalog.Shapes[shape].Id;
                     if (wanted != null && !wanted.Contains(id)) continue;
-                    var model = isMap ? player.HeldMap : visuals.Models != null && shape < visuals.Models.Length ? visuals.Models[shape] : null;
+                    var model = isMap ? player.HeldMap : visuals.Model(shape);
                     if (model == null) continue;
 
                     // a new rig a thing: a rig already drawn this editor frame keeps its first pose
@@ -98,7 +98,7 @@ namespace Stealth.EditorTools
                     rig.Animator.Rebind();
                     var head = new GameObject("Head").transform;
                     head.SetPositionAndRotation(new Vector3(0f, EyeHeight, 0f), Quaternion.Euler(pitch, 0f, 0f));       // (PITCH=30: looking down)
-                    var at = player.HeldThing.transform.parent;
+                    var at = player.HeldThing.parent;
                     var anchor = new GameObject("Anchor").transform;
                     anchor.SetParent(head, false);
                     if (isMap) anchor.SetLocalPositionAndRotation(HeldGripRules.MapFromEyes, Quaternion.identity);
@@ -118,8 +118,6 @@ namespace Stealth.EditorTools
                     {
                         thing.SetActive(true);
                         thing.transform.localPosition = Vector3.zero;
-                        foreach (var r in thing.GetComponentsInChildren<Renderer>(true))
-                            if (r.name.StartsWith("AccentHand") || r.name.StartsWith("AccentSleeve")) Object.DestroyImmediate(r.gameObject);
                         rig.Grip = thing.transform;
                         rig.Hold = baked.Map(false);
                         rig.HoldLeft = baked.Map(true);

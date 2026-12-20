@@ -321,6 +321,7 @@ namespace Stealth.Tests
             var go = new GameObject("Capsule");
             try
             {
+                go.layer = Stealth.Level.LevelMetrics.PlayerLayer;
                 var cc = go.AddComponent<CharacterController>();
                 cc.radius = player.radius;
                 cc.skinWidth = player.skinWidth;
@@ -330,7 +331,6 @@ namespace Stealth.Tests
                 var t = van.transform;
                 go.transform.position = t.TransformPoint(new Vector3(path[0].x, 0.05f, path[0].y));
                 Physics.SyncTransforms();
-                foreach (var p in van.GetComponentsInChildren<Stealth.Level.PassableForPlayers>()) p.LetThrough(cc); // (edit mode enables nothing)
                 foreach (var to in path.Skip(1))
                     for (int i = 0; i < 4f / stride; i++)
                     {

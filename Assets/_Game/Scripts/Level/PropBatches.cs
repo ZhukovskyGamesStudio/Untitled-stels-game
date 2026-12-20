@@ -14,7 +14,8 @@ namespace Stealth.Level
     /// </summary>
     public static class PropBatches
     {
-        static readonly List<Renderer> s_Hidden = new();
+        /// <summary>The originals the merge hid (their batch draws and casts for them).</summary>
+        static readonly HashSet<Renderer> s_Hidden = new();
         static readonly List<GameObject> s_Batches = new();
         static readonly List<Mesh> s_Meshes = new();
 
@@ -28,28 +29,23 @@ namespace Stealth.Level
         /// <summary>Every merged renderer, the rooms' groups among them (<see cref="RoomCulling"/> takes the others by what they stand in).</summary>
         public static IReadOnlyList<GameObject> Batches => s_Batches;
 
-        /// <summary>The merge stands whole (not being made or undone) / grows with every merge made or undone.</summary>
-        public static bool Complete { get; private set; }
+        /// <summary>The merge of the house now standing is whole (not being made or undone) / grows with every merge made or undone.</summary>
+        public static bool Complete => s_Whole.Value;
         public static int Version { get; private set; }
+
+        static readonly Scoped<bool> s_Whole = new(Scope.House);
 
         /// <summary>Renderers drawn merged / merged renderers drawing them.</summary>
         public static int Merged => s_Hidden.Count;
 
-        /// <summary>The originals the merge hid (their batch draws and casts for them).</summary>
-        static readonly HashSet<Renderer> s_HiddenSet = new();
-
         /// <summary>Whether the merge took this renderer's place (it neither draws nor casts itself).</summary>
-        public static bool IsMerged(Renderer r) => s_HiddenSet.Contains(r);
+        public static bool IsMerged(Renderer r) => s_Hidden.Contains(r);
 
-        /// <summary>
-        /// A batch draws and casts for this renderer from now on. Whoever changes what is merged stirs
-        /// <see cref="ShadowRests"/> after (<see cref="ShadowRests.StirAll"/>): a merged part rests there until then.
-        /// </summary>
+        /// <summary>A batch draws and casts for this renderer from now on.</summary>
         internal static void TakePlaceOf(Renderer r)
         {
             r.forceRenderingOff = true;
             s_Hidden.Add(r);
-            s_HiddenSet.Add(r);
         }
         public static int Renderers => s_Batches.Count;
 
@@ -104,8 +100,9 @@ namespace Stealth.Level
         public static void Clear()
         {
             s_Run++;
-            Complete = false;
+            s_Whole.Value = false;
             Version++;
+            ShadowRests.Forget(); // (every part casts for itself, from its own layer, until merged again)
             s_RoomBatches.Clear();
             ShapeMaps.Prune();                                 // (the parts of a house taken down)
             ShadowCache.Prune();
@@ -126,8 +123,6 @@ namespace Stealth.Level
                     else Object.DestroyImmediate(m);
                 }
             s_Hidden.Clear();
-            s_HiddenSet.Clear();
-            ShadowRests.StirAll();
             s_Batches.Clear();
             s_Meshes.Clear();
         }
@@ -154,7 +149,7 @@ namespace Stealth.Level
             var root = levelRoot.transform;
             bool Stale() => run != s_Run || ActiveLevel.Root != levelRoot || root == null;
             var batcher = new MeshBatcher(root.worldToLocalMatrix);
-            var merged = new List<Renderer>();
+            var merged = new HashSet<Renderer>(); // (a set: a wall clock is a prop and, by its name, a piece of the shell — merged once)
             var plan = ActiveLevel.Layout?.Plan;
             foreach (var prop in ActiveLevel.Props)
             {
@@ -173,11 +168,10 @@ namespace Stealth.Level
                     if (r.enabled && !r.forceRenderingOff && !Mergeable(r) && r.name != StillLamps.AnchorName) { hue = 0f; break; }
                 foreach (var r in renderers)
                 {
-                    // things that are used (and can be marked: their layer changes) draw themselves
-                    if (!Mergeable(r) || !MeshBatcher.CanMerge(r, out var mesh)) continue;
+                    // things that are used (and can be marked) draw themselves
+                    if (!Mergeable(r) || !MeshBatcher.CanMerge(r, out var mesh) || !merged.Add(r)) continue;
                     if (room != null) batcher.Add(r, mesh, new Vector3Int(room.Id, room.Floor, RoomGroup), hue);
                     else batcher.Add(r, mesh, MeshBatcher.ChunkOf(r.bounds.center), hue);
-                    merged.Add(r);
                 }
             }
             for (int i = 0; i < root.childCount; i++)
@@ -194,11 +188,10 @@ namespace Stealth.Level
                 bool slab = IsSlabName(piece.name);
                 foreach (var r in piece.GetComponentsInChildren<MeshRenderer>())
                 {
-                    if (!IsShell(r, root) || !MeshBatcher.CanMerge(r, out var mesh)) continue;
+                    if (!IsShell(r, root) || !MeshBatcher.CanMerge(r, out var mesh) || !merged.Add(r)) continue;
                     var chunk = MeshBatcher.ChunkOf(r.bounds.center);
                     if (slab) chunk.y += SlabGroup;
                     batcher.Add(r, mesh, chunk);
-                    merged.Add(r);
                 }
             }
             if (FrameBudget.Over)
@@ -227,8 +220,7 @@ namespace Stealth.Level
                 TakePlaceOf(r);
             }
             Version++;
-            Complete = true;
-            ShadowRests.StirAll(); // (the merged originals no longer cast from the cache: their batches do)
+            s_Whole.Value = true;
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
@@ -239,9 +231,8 @@ namespace Stealth.Level
             s_Batches.Clear();
             s_Meshes.Clear();
             s_RoomBatches.Clear();
-            Complete = default;
+            s_Whole.Value = false;
             Version = default;
-            s_HiddenSet.Clear();
             s_Run = default;
         }
     }

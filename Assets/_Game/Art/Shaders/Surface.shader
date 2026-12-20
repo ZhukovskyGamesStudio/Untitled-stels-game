@@ -1,4 +1,4 @@
-// (lighting includes as of 2026-12-17c: SurfaceLighting.hlsl, RoomGI.hlsl, SurfaceForward.hlsl, SurfaceInput.hlsl — a line to change when only an include did, so that builds see it)
+// (lighting includes as of 2026-12-20: SurfaceLighting.hlsl, RoomGI.hlsl, SurfaceForward.hlsl, SurfaceInput.hlsl — a line to change when only an include did, so that builds see it)
 // What things are made of (AssetBuilder.Surfaces): a tileable PBR surface and its wear — fingerprints, scratches, stains,
 // edges rubbed through, dirt in the corners and at the floor — found from the shape on the screen, nothing baked per model.
 Shader "Stealth/Surface"

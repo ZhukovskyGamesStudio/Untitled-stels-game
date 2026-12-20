@@ -44,7 +44,7 @@ namespace Stealth.Level
             foreach (var r in s_CarHidden)
             {
                 if (r == null) continue;
-                bool off = !Marked(r);
+                bool off = !XrayPasses.Shows(r);
                 if (r.forceRenderingOff != off) r.forceRenderingOff = off;
             }
         }
@@ -350,7 +350,7 @@ namespace Stealth.Level
                 foreach (var t in room.Things)
                 {
                     if (t == null) continue;
-                    bool off = !show && !Marked(t);
+                    bool off = !show && !XrayPasses.Shows(t);
                     if (t.forceRenderingOff != off) t.forceRenderingOff = off;
                 }
             }
@@ -359,7 +359,7 @@ namespace Stealth.Level
                 if (s.Renderer == null) continue;
                 bool show = false;
                 foreach (int id in s.Rooms) show |= s_Rooms[id].Shown;
-                bool off = !show && !Marked(s.Renderer);
+                bool off = !show && !XrayPasses.Shows(s.Renderer);
                 if (s.Renderer.forceRenderingOff != off) s.Renderer.forceRenderingOff = off;
             }
             // the shell and the decor: by the rooms they stand in and the yard they touch
@@ -382,12 +382,6 @@ namespace Stealth.Level
             ApplyCar();
             Hidden = hidden;
             AreasHidden = areasHidden;
-        }
-
-        static bool Marked(Renderer r)
-        {
-            int layer = r.gameObject.layer;
-            return layer == MarkedThings.XrayLayer || layer == Detector.XrayLayer;
         }
 
         static void Show(List<Renderer> list, bool show)

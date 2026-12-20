@@ -57,7 +57,7 @@ namespace Stealth.Dev
                 ("b_desat", () => Recolor(chroma: 0.5f, real: false)),
                 ("c_range", () => Recolor(chroma: 1f, real: true)),
                 ("d_both", () => Recolor(chroma: 0.5f, real: true)),
-                ("e_both_lamps_gi", () => Both(Recolor(chroma: 0.5f, real: true), LampsByKind(), Bounce(0f, 1f))),
+                ("e_both_lamps_gi", () => Both(Recolor(chroma: 0.5f, real: true), LampsByKind(), Bounce(1f))),
                 ("f_floors_035", () => FloorsAt(0.35f)),
             });
         }

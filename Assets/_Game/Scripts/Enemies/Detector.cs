@@ -60,8 +60,6 @@ namespace Stealth.Enemies
         static GameStats Stats => Run.Stats;
 
         public const ulong Nobody = ulong.MaxValue;
-        /// <summary>Layer of a marked detector's models: the renderer draws them through walls (feature "MarkedXray").</summary>
-        public const int XrayLayer = 8;
         static readonly List<Detector> s_All = new();
         public static readonly Registry<Detector> All = new(s_All);
 
@@ -215,40 +213,15 @@ namespace Stealth.Enemies
         /// <summary>Server: marked by a player until <paramref name="serverTime"/>.</summary>
         public void MarkServer(float serverTime) => m_State.MarkedUntil = Mathf.Max(m_State.MarkedUntil, serverTime);
 
-        readonly List<(Renderer renderer, int layer)> m_XrayLayers = new();
         bool m_Xray;
 
-        /// <summary>Every peer: put the models on the x-ray layer while marked (the renderer outlines them through walls).</summary>
+        /// <summary>Every peer: the models are drawn through walls while marked (<see cref="XrayPasses"/>).</summary>
         public void ShowThroughWalls(bool on)
         {
             if (on == m_Xray) return;
             m_Xray = on;
-            Stealth.Level.XrayPasses.Use(this, XrayLayer, on);
-            if (on)
-            {
-                m_XrayLayers.Clear();
-                foreach (var r in GetComponentsInChildren<Renderer>())
-                {
-                    if (!(r is MeshRenderer || r is SkinnedMeshRenderer) || r.gameObject.layer == LevelMetrics.CeilingLayer) continue;
-                    m_XrayLayers.Add((r, r.gameObject.layer));
-                    r.gameObject.layer = XrayLayer;
-                }
-                return;
-            }
-            foreach (var (r, layer) in m_XrayLayers)
-                if (r != null) r.gameObject.layer = layer;
-            m_XrayLayers.Clear();
-        }
-
-        /// <summary>
-        /// Every peer: a thing mark (<see cref="Stealth.Level.MarkedThings"/>) that ends while this robot mark still holds
-        /// <paramref name="r"/> hands over the layer it saved, so the robot mark puts that one back, not the thing's x-ray layer.
-        /// </summary>
-        public bool TakeSavedLayer(Renderer r, int layer)
-        {
-            for (int i = 0; i < m_XrayLayers.Count; i++)
-                if (m_XrayLayers[i].renderer == r) { m_XrayLayers[i] = (r, layer); return true; }
-            return false;
+            if (on) XrayPasses.Show(this, XrayLook.Marked, GetComponentsInChildren<Renderer>());
+            else XrayPasses.Hide(this);
         }
 
         /// <summary>Carried loot (-1 none), see <see cref="EncodeCargo"/>.</summary>

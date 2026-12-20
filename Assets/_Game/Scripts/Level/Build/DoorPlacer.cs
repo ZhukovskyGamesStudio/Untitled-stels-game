@@ -27,24 +27,13 @@ namespace Stealth.Level
             if (go != null && go.TryGetComponent<AutoDoor>(out var door)) door.Spot = Layout.AutoDoors.Count + m_OuterDoors++;
         }
 
-        /// <summary>The doorway (index in <see cref="LevelLayout.Doorways"/>) whose opening is at <paramref name="at"/> on this floor.</summary>
-        internal int DoorwayIndex(Vector3 at)
-        {
-            for (int i = 0; i < Layout.Doorways.Count; i++)
-            {
-                var d = Layout.Doorways[i];
-                if (d.Floor == CurrentFloor && new Vector2(d.Position.x - at.x, d.Position.z - at.z).sqrMagnitude < 0.01f) return i;
-            }
-            return -1;
-        }
-
         /// <summary>
         /// The number of the flat a door opens (its rooms' flat, counted from 1 on the ground floor up, as on a real block's
         /// doors), or empty for any other door.
         /// </summary>
         internal static string FlatNumber(LevelLayout l, int door)
         {
-            var d = DoorRules.DoorwayAt(l, l.AutoDoors[door].position);
+            var d = l.DoorwayOf(door);
             foreach (int id in new[] { d.RoomA, d.RoomB })
                 if (id >= 0 && l.Plan.Rooms[id].Flat >= 0) return (l.Plan.Rooms[id].Flat + 1).ToString();
             return "";
@@ -89,22 +78,7 @@ namespace Stealth.Level
         }
 
         /// <summary>The vault's doorway (<see cref="LevelLayout.VaultDoorway"/>) — wider, for the round bank door.</summary>
-        internal bool IsVaultDoorway(int wall, PlanOpening o)
-        {
-            int v = Layout.VaultDoorway;
-            if (v < 0 || v >= Plan.Openings.Count || Art.VaultDoor == null) return false;
-            var vo = Plan.Openings[v];
-            return vo.Wall == wall && Mathf.Abs(vo.At - o.At) < 0.01f && o.Kind == EdgeType.Door;
-        }
-
-        /// <summary>The paint booth's doorway (<see cref="LevelLayout.BoothDoorway"/>) — a car goes through it.</summary>
-        internal bool IsBoothDoorway(int wall, PlanOpening o)
-        {
-            int v = Layout.BoothDoorway;
-            if (v < 0 || v >= Plan.Openings.Count) return false;
-            var vo = Plan.Openings[v];
-            return vo.Wall == wall && Mathf.Abs(vo.At - o.At) < 0.01f && o.Kind == EdgeType.Door;
-        }
+        internal bool IsVaultDoorway(int doorway) => doorway == Layout.VaultDoorway && Art.VaultDoor != null;
 
         /// <summary>
         /// The layout's doors: their kind, way, hinges and locks (DoorRules), the storage room's exit button, the signs over
@@ -115,10 +89,10 @@ namespace Stealth.Level
             var l = Layout;
             for (int i = 0; i < l.AutoDoors.Count; i++)
             {
-                var d = l.AutoDoors[i];
+                var d = l.DoorwayOf(i);
                 bool vault = i == l.VaultDoor && Art.VaultDoor != null;
-                var rot = d.rotation;
-                if (vault && l.VaultRoom >= 0 && Vector3.Dot(l.Plan.Rooms[l.VaultRoom].Center - d.position, d.rotation * Vector3.forward) < 0f)
+                var rot = d.Rotation;
+                if (vault && l.VaultRoom >= 0 && Vector3.Dot(l.Plan.Rooms[l.VaultRoom].Center - d.Position, d.Rotation * Vector3.forward) < 0f)
                     rot *= Quaternion.Euler(0f, 180f, 0f); // the round door's +Z into the vault
                 // the kind of door (DoorRules: wood between rooms, a flat's padded steel, the hospital's laminate, glass sliding
                 // doors where the tech is…), which way it opens (a hinged door's prefab opens to its +Z) and the hinges' jamb
@@ -126,7 +100,7 @@ namespace Stealth.Level
                 bool hinged = DoorRules.Hinged(spec.Kind);
                 if (hinged && spec.Back) rot *= Quaternion.Euler(0f, 180f, 0f);
                 var prefab = vault ? Art.VaultDoor : Art.Door(spec.Kind, l.DoorWidthOf(i) < LevelMetrics.DoorWidth - 0.01f);
-                var door = Place(prefab, vault ? "VaultDoor" : $"Door{spec.Kind}", d.position, rot).GetComponent<AutoDoor>();
+                var door = Place(prefab, vault ? "VaultDoor" : $"Door{spec.Kind}", d.Position, rot).GetComponent<AutoDoor>();
                 if (door != null)
                 {
                     door.Spot = i;
@@ -140,8 +114,8 @@ namespace Stealth.Level
                     if (storage)
                     {
                         // which way the room is: across the doorway, towards the storage room's middle
-                        var across = d.rotation * Vector3.forward;
-                        var to = l.Plan.Rooms[l.StorageRoom].Center - d.position;
+                        var across = d.Rotation * Vector3.forward;
+                        var to = l.Plan.Rooms[l.StorageRoom].Center - d.Position;
                         inward = Vector3.Dot(to, across) >= 0f ? across : -across;
                         inward.y = 0f;
                         inward.Normalize();
@@ -152,7 +126,7 @@ namespace Stealth.Level
                     // the planks nailed across it, on both sides (their navmesh obstacle keeps the robots' paths off it)
                     if (boarded && Art.Boards != null)
                         foreach (float side in new[] { 0f, 180f })
-                            Place(Art.Boards, "Boards", d.position, d.rotation * Quaternion.Euler(0f, side, 0f));
+                            Place(Art.Boards, "Boards", d.Position, d.Rotation * Quaternion.Euler(0f, side, 0f));
                     if (storage && Art.ExitButton != null)
                     {
                         // the way out for whoever is locked in: a push button on the room's side of the wall, on the side of
@@ -162,14 +136,14 @@ namespace Stealth.Level
                         float side = 1f, best = float.MinValue;
                         foreach (float s in new[] { 1f, -1f })
                         {
-                            var at = ExitButton.Spot(d.position, inward, along, clear, s);
+                            var at = ExitButton.Spot(d.Position, inward, along, clear, s);
                             float score = l.Plan.RoomAt(at + inward * 0.4f)?.Id == l.StorageRoom ? 10f : 0f;
                             float nearest = 3f;
                             foreach (var sw in UtilityPlan.SwitchSpots(l, Shell)) nearest = Mathf.Min(nearest, (sw.Position - at).magnitude);
                             score += nearest;
                             if (score > best) { best = score; side = s; }
                         }
-                        var button = Place(Art.ExitButton, "ExitButton", ExitButton.Spot(d.position, inward, along, clear, side), Quaternion.LookRotation(inward));
+                        var button = Place(Art.ExitButton, "ExitButton", ExitButton.Spot(d.Position, inward, along, clear, side), Quaternion.LookRotation(inward));
                         if (button.TryGetComponent<ExitButton>(out var exit)) exit.Setup(0, i);
                     }
                     if (door.WallParts != null)
@@ -180,17 +154,17 @@ namespace Stealth.Level
                 var over = i == l.VaultDoor ? VaultSign : spec.Kind == DoorKind.Storage ? StorageSign : default;
                 if (over.HalfWidth > 0f)
                 {
-                    over.Center = d.position + Vector3.up * over.Center.y;
-                    over.Along = d.rotation * Vector3.right;
-                    over.Floor = LevelLayout.FloorOf(d.position.y);
+                    over.Center = d.Position + Vector3.up * over.Center.y;
+                    over.Along = d.Rotation * Vector3.right;
+                    over.Floor = LevelLayout.FloorOf(d.Position.y);
                     Shell.Signs.Add(over);
                 }
                 if (i == l.VaultDoor && Art.VaultPanel != null)
                 {
                     // the vault's plate with its three lamps over the doorway, on both faces of the wall
-                    var across = d.rotation * Vector3.forward;
+                    var across = d.Rotation * Vector3.forward;
                     foreach (float side in new[] { 1f, -1f })
-                        Place(Art.VaultPanel, "VaultPanel", d.position + Vector3.up * VaultSign.Center.y + across * (side * (LevelMetrics.WallThickness / 2f + 0.01f)),
+                        Place(Art.VaultPanel, "VaultPanel", d.Position + Vector3.up * VaultSign.Center.y + across * (side * (LevelMetrics.WallThickness / 2f + 0.01f)),
                             Quaternion.LookRotation(across * side));
                 }
             }

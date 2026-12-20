@@ -298,30 +298,38 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void StepsNeverTakeTheVoiceOfALineBeingSaid()
+        public void ASoundTakesAFreeVoiceOrTheQuietestOnes()
         {
-            static VoiceUse Free() => new(false, true, 0f); // (its line is over)
-            static VoiceUse Step(float heard) => new(true, false, heard);
-            static VoiceUse Line(float heard) => new(true, true, heard);
-            Assert.AreEqual(2, AudioRules.PickVoice(new[] { Step(0f), Line(0.5f), Free(), Free() }, 1, false), "the next free one");
-            Assert.AreEqual(0, AudioRules.PickVoice(new[] { Free(), Step(0f), Line(0.5f) }, 1, false), "round the end");
-            Assert.AreEqual(2, AudioRules.PickVoice(new[] { Line(0.1f), Step(0.6f), Step(0.2f) }, 0, false), "none free: the quietest step, not the quieter line");
-            Assert.AreEqual(-1, AudioRules.PickVoice(new[] { Line(0.4f), Line(0.2f) }, 0, false), "only lines: the step is left out");
-            Assert.AreEqual(1, AudioRules.PickVoice(new[] { Line(0.4f), Line(0.2f) }, 0, true), "a line is always said");
+            static VoiceUse Free() => new(false, 0f);
+            static VoiceUse Busy(float heard) => new(true, heard);
+            Assert.AreEqual(2, AudioRules.PickVoice(new[] { Busy(0f), Busy(0.5f), Free(), Free() }, 1), "the next free one");
+            Assert.AreEqual(0, AudioRules.PickVoice(new[] { Free(), Busy(0f), Busy(0.5f) }, 1), "round the end");
+            Assert.AreEqual(2, AudioRules.PickVoice(new[] { Busy(0.3f), Busy(0.6f), Busy(0.2f) }, 0), "none free: the quietest gives way");
+        }
 
-            // a house full of walking robots, a step every 20 ms, 0.9 s each: the sensor's 2.3 s line plays to its end
-            var until = new float[16];
-            var uses = new VoiceUse[until.Length];
-            int next = 0, said = 3;
-            until[said] = 2.3f;
-            for (float t = 0f; t < 2.3f; t += 0.02f)
+        /// <summary>
+        /// What is spoken has a mouth of its own (never a voice the steps of a house full of robots could take mid-sentence):
+        /// every robot and the motion sensor, and an announcement reaches across a hall where talk does not.
+        /// </summary>
+        [Test]
+        public void EveryRobotAndTheMotionSensorSpeakFromTheirOwnMouth()
+        {
+            int robots = 0;
+            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/_Game/Prefabs/Robots", "Assets/_Game/Prefabs/Sensors" }))
             {
-                for (int i = 0; i < uses.Length; i++) uses[i] = new VoiceUse(t < until[i], i == said, i == said ? 0.3f : 0.5f);
-                int k = AudioRules.PickVoice(uses, next, false);
-                Assert.AreNotEqual(said, k, $"cut at {t:0.00} s");
-                until[k] = t + 0.9f;
-                next = (k + 1) % uses.Length;
+                var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                var robot = prefab.GetComponent<RobotController>();
+                var sensor = prefab.GetComponent<MotionSensor>();
+                if (robot == null && sensor == null) continue;
+                var mouth = robot != null ? robot.Mouth : sensor.Mouth;
+                Assert.IsNotNull(mouth, prefab.name);
+                Assert.AreEqual(prefab, mouth.Speaker.gameObject, prefab.name);
+                robots++;
             }
+            Assert.Greater(robots, 12);
+            var s = new RobotVoiceSettings();
+            Assert.Greater(Mathf.Clamp01(s.Gain(10f) * s.Announce), 0.3f, "«Intruder detected» ten metres away");
+            Assert.Less(s.Gain(10f), 0.2f, "the nurse's murmur there");
         }
 
         [Test]

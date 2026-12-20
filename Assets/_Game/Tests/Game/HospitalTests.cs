@@ -732,14 +732,10 @@ namespace Stealth.Tests
                 var p = l.Props[l.PointOfInterest];
                 Assert.AreEqual(PropKind.MedTable, p.Kind);
                 var room = l.Plan.RoomAt(p.Position + Vector3.up * 0.3f);
-                if (room != null && HouseFeatures.Treatment(l, room))
-                {
-                    treated++;
-                    Assert.AreEqual(1f, p.Scale > 0f ? p.Scale : 1f, 1e-3f, $"seed {l.Seed}: the table in a treatment room is not whole");
-                }
+                if (room != null && HouseFeatures.Treatment(l, room)) treated++;
             }
             Assert.Greater(houses, 7);
-            Assert.GreaterOrEqual(treated, houses * 8 / 10, $"the medical table in a treatment room in {treated} of {houses} hospitals");
+            Assert.AreEqual(houses, treated, $"the medical table in a treatment room in {treated} of {houses} hospitals");
         }
 
         [Test]

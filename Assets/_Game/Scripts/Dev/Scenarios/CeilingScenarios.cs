@@ -52,12 +52,9 @@ namespace Stealth.Dev
         /// </summary>
         internal IEnumerator CeilingScenario()
         {
-            float fill = 0f;
-            return Auto.Gi.PictureVariants("ceiling", () => fill = OldFill, 2.5f, new List<(string, Func<Action>)>
+            return Auto.Gi.PictureVariants("ceiling", null, 2.5f, new List<(string, Func<Action>)>
             {
                 ("a_now", () => null),
-                ("b_gi", () => Bounce(0f, 1f)),
-                ("c_gi_fill", () => Bounce(fill, 1f)),
                 ("d_up", () => UpLights(2f, 5f, false)),
                 ("e_up_shadow", () => UpLights(2f, 5f, true)),
                 ("f_up_lamps_floor", () => Both(LampsByKind(), UpLights(2f, 5f, true), FloorsAt(0.35f))),

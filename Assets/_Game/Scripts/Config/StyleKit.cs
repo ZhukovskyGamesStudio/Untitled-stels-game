@@ -32,13 +32,11 @@ namespace Stealth.Configs
         [SerializeField] internal GameObject[] Things = new GameObject[0];
     }
 
-    /// <summary>Models made for one style only (its own guard robot): they win over the family's version.</summary>
+    /// <summary>Models made for one style only (its furniture): they win over the family's version.</summary>
     [Serializable]
     public class StyleMeshes
     {
         [SerializeField] internal VisualStyle Style;
-        [Tooltip("-1 = every object; otherwise only objects registered with this variant (a player's department slot)")]
-        public int Variant = -1;
         public Mesh[] From = new Mesh[0];
         public Mesh[] To = new Mesh[0];
     }

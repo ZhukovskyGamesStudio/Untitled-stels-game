@@ -299,7 +299,7 @@ namespace Stealth.Tests
                     int wall = plan.Walls.FindIndex(w => w.Separates(0, 1));
                     plan.Openings.Add(new PlanOpening { Wall = wall, Kind = EdgeType.Open, At = plan.Walls[wall].Length / 2f, Width = 2f });
                 }
-                var grid = new RoomFill.Grid(plan);
+                var grid = new LightGrid(plan);
                 var rooms = RoomRadiosity.Build(grid, 2);
                 var lamp = new RoomRadiosity.Lamp { Position = new Vector3(3.25f, LevelMetrics.WallHeight - 0.3f, 2.25f), Color = Vector3.one, Range = 7.5f, Fixture = true, Pool = 1f };
                 var local = new Vector3[rooms[1].ProbeCount * RoomRadiosity.Axes];
@@ -327,7 +327,7 @@ namespace Stealth.Tests
                 for (int x = 0; x < 8; x++) plan.Set(0, x, z, CellKind.Room, 0);
             plan.Rooms.Add(new PlanRoom { Id = 0, Area = 16f });
             plan.DeriveWalls();
-            var grid = new RoomFill.Grid(plan);
+            var grid = new LightGrid(plan);
             var room = RoomRadiosity.Build(grid, 1)[0];
             var lamp = new RoomRadiosity.Lamp { Position = new Vector3(2.25f, LevelMetrics.WallHeight - 0.3f, 2.25f), Color = Vector3.one, Range = 7.5f, Fixture = true, Pool = 1f };
             var local = new Vector3[room.ProbeCount * RoomRadiosity.Axes];

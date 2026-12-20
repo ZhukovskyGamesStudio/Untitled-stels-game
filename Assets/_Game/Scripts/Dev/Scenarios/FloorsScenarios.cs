@@ -343,7 +343,7 @@ namespace Stealth.Dev
             foreach (var f in data[0].rendererFeatures)
             {
                 if (f == null || !f.isActive) continue;
-                bool normals = f.name is "ScreenSpaceAmbientOcclusion" or "ScreenBounce" or "ScreenSpaceReflection";
+                bool normals = f.name is "ScreenSpaceAmbientOcclusion" or "ContactShadows" or "ScreenSpaceReflection";
                 if (!(normals && off.Contains("normals")) && !off.Contains("feature:" + f.name)) continue;
                 f.SetActive(false);
                 DevFlags.PinnedPasses = true; // (the smoothing would switch the FXAA pass back on; the camera keeps the player's smoothing)

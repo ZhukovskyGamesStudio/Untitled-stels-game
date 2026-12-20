@@ -52,7 +52,6 @@ namespace Stealth.Enemies
 
         AnimationSettings m_S = new();
         Vector3 m_LastPos, m_Velocity;
-        static readonly RaycastHit[] s_Hits = new RaycastHit[8];
 
         void Awake() => Setup();
 
@@ -134,22 +133,12 @@ namespace Stealth.Enemies
             return false;
         }
 
-        /// <summary>The surface under the foot's rest spot along the robot's −up (its own colliders ignored), or the spot itself.</summary>
+        /// <summary>The surface under the foot's rest spot along the robot's −up (the house's, not a body's), or the spot itself.</summary>
         Vector3 Ground(Vector3 rest, Vector3 up, float length)
         {
             // every layer: a spider on the top floor's ceiling plants its feet on the roof (kept out of vision checks)
-            int n = Physics.RaycastNonAlloc(rest + up * length, -up, s_Hits, length * 2f, LevelMetrics.SolidAndCeilingMask, QueryTriggerInteraction.Ignore);
-            float best = float.MaxValue;
-            var point = rest;
-            for (int i = 0; i < n; i++)
-            {
-                var h = s_Hits[i];
-                // (its own robot's colliders too: on a robot made of parts the legs are the body's, under the robot's capsule)
-                if (h.collider.transform.IsChildOf(Detector != null ? Detector.transform : transform) || h.distance >= best) continue;
-                best = h.distance;
-                point = h.point;
-            }
-            return point;
+            return Physics.Raycast(rest + up * length, -up, out var hit, length * 2f, LevelMetrics.SolidAndCeilingMask & ~LevelMetrics.MovingMask, QueryTriggerInteraction.Ignore)
+                ? hit.point : rest;
         }
 
         void Solve(Leg leg, Vector3 foot)

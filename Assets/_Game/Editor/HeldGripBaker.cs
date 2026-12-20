@@ -30,7 +30,7 @@ namespace Stealth.EditorTools
             for (int shape = 0; shape < grips.Length; shape++)
             {
                 grips[shape] = new HeldGrip();
-                var model = visuals.Models != null && shape < visuals.Models.Length ? visuals.Models[shape] : null;
+                var model = visuals.Model(shape);
                 if (model == null) continue;
                 var log = new System.Text.StringBuilder();
                 grips[shape] = Make(prefab, model, shape, log, out var person);
@@ -111,7 +111,7 @@ namespace Stealth.EditorTools
         /// A person holding the shelter map open in both hands: the right hand's grip made on the sheet's right part (a
         /// flat thing on the fingers, the thumb over it), kept as the hand's place ON the sheet — the sheet itself stays
         /// where the view has it, upright before the eyes — and the left hand's the same mirrored. The sheet is the
-        /// player's HeldMap without its own plain hands.
+        /// player's HeldMap.
         /// </summary>
         public static void MakeMap(GameObject prefab, GameObject heldMap, System.Text.StringBuilder log, out GameObject person, out HeldGrip right, out HeldGrip left)
         {
@@ -121,8 +121,6 @@ namespace Stealth.EditorTools
             sheet.SetActive(true);
             sheet.transform.localPosition = Vector3.zero;
             var turn = sheet.transform.localRotation;
-            foreach (var r in sheet.GetComponentsInChildren<Renderer>(true))
-                if (r.name.StartsWith("AccentHand") || r.name.StartsWith("AccentSleeve")) Object.DestroyImmediate(r.gameObject);
             var g = HeldGripSolver.Solve(rig, anchor, head, sheet.transform, ItemCatalog.ShelterMap, rest, log, GripKind.Plate, MapSize);
             // the hand on the sheet, in the sheet's own frame
             var back = Quaternion.Inverse(g.ThingTurn);

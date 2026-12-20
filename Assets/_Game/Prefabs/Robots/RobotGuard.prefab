@@ -149,7 +149,7 @@ GameObject:
   - component: {fileID: 5165679594316353820}
   - component: {fileID: 7516233088768180543}
   - component: {fileID: 2764306586637922322}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: RobotGuard
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -350,12 +350,12 @@ MonoBehaviour:
   Mouth: {fileID: 2388820429197535194}
   StompRipplePrefab: {fileID: 7436150232482711930, guid: 76ff5a0637d2a964988081b592592b80, type: 3}
   Lidar: {fileID: 0}
-  CargoMesh: {fileID: 0}
-  CargoRenderer: {fileID: 0}
+  CargoSlot: {fileID: 0}
   CargoVisuals: {fileID: 11400000, guid: c6e33e82c46858548a8f75cd4b90f694, type: 2}
   PatchPrefab: {fileID: 0}
   Tracer: {fileID: 0}
   Muzzle: {fileID: 0}
+  Gun: {fileID: 0}
   Tripod: {fileID: 0}
 --- !u!114 &7536912387654985076
 MonoBehaviour:
@@ -480,6 +480,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Audio.LoopSound
   Source: {fileID: 3151083702903553469}
+  FullSpeed: 0
 --- !u!114 &7516233088768180543
 MonoBehaviour:
   m_ObjectHideFlags: 0

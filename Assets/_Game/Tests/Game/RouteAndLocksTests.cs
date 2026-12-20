@@ -220,7 +220,7 @@ namespace Stealth.Tests
                 foreach (int i in l.LockedDoors)
                 {
                     Assert.That(i, Is.InRange(0, l.AutoDoors.Count - 1));
-                    Assert.GreaterOrEqual((l.AutoDoors[i].position - l.HatchPosition).magnitude, 7.5f);
+                    Assert.GreaterOrEqual((l.DoorwayOf(i).Position - l.HatchPosition).magnitude, 7.5f);
                     locked++;
                 }
             }
@@ -252,7 +252,7 @@ namespace Stealth.Tests
                     bool inDoorway = l.Doorways.Any(d => d.Kind == EdgeType.Door && !d.Exterior && (d.Position - r.Position).sqrMagnitude < 0.01f);
                     bool inRoom = l.RoomAt(r.Position) != null;
                     Assert.IsTrue(inDoorway || inRoom, $"seed {seed}: a plate in a doorway (or a walkway when doorways ran out)");
-                    Assert.IsFalse(l.LaserSpots.Any(s => (s.Position - r.Position).sqrMagnitude < 0.01f), "never together with a laser");
+                    Assert.IsFalse(l.LaserSpots.Any(s => (l.Doorways[s.Doorway].Position - r.Position).sqrMagnitude < 0.01f), "never together with a laser");
                 }
             }
             Assert.Greater(plates, 0, "the sample has plates");

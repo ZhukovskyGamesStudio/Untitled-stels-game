@@ -1243,7 +1243,7 @@ GameObject:
   - component: {fileID: 4347774645325710499}
   - component: {fileID: 3611417214334656427}
   - component: {fileID: 1277994428481221924}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: RobotSpider
   m_TagString: Untagged
   m_Icon: {fileID: 0}

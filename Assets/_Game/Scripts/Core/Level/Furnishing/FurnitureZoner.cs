@@ -32,9 +32,9 @@ namespace Stealth.Level
         System.Random ZoneRng => m_ZoneRng ??= new System.Random(LevelRandom.Mix(Layout.Seed, Salt.ZoneFurniture, 0));
 
         /// <summary>
-        /// What is never swapped: the pieces something else is placed on or in later — desks and tables (terminals, the
-        /// point of interest), counters, sofas and big shelves (the point of interest), crates (searched) — and the hospital's
-        /// and the garage's own equipment.
+        /// What is never swapped: the pieces something else is placed on or in later (desks: the terminals; crates: searched),
+        /// the big pieces a room is known by — tables, counters, sofas, big shelves — and the hospital's and the garage's own
+        /// equipment. (The location's own piece is nobody's group: <see cref="WallFurnisher.Station"/>.)
         /// </summary>
         static readonly HashSet<PropKind> Kept = new()
         {
@@ -46,7 +46,7 @@ namespace Stealth.Level
             PropKind.Credenza, PropKind.AvCredenza, PropKind.HallBench, PropKind.TireRack, PropKind.PaintRack, PropKind.StorageRack,
             PropKind.SurgicalTable, PropKind.SurgicalLights, PropKind.CtScanner, PropKind.XrayMachine, PropKind.Fridge, PropKind.AutopsyTable, PropKind.AutopsyTableCovered,
             PropKind.RoundTable, PropKind.NurseStationDesk, PropKind.HospitalBed, PropKind.BedHeadwall, PropKind.WaitingSeats,
-            PropKind.LiftCar, PropKind.LiftEmpty, PropKind.CarParked, PropKind.CarHoodOpen, PropKind.CarOnStands, PropKind.Workbench,
+            PropKind.LiftCar, PropKind.LiftEmpty, PropKind.CarParked, PropKind.CarHoodOpen, PropKind.CarOnStands,
             PropKind.PharmacyCounter, PropKind.PharmacyCounterBow, PropKind.PharmacyShelf, PropKind.PharmacyShelfWood, PropKind.PharmacyGondola,
             PropKind.PharmacySteelShelf, PropKind.PharmacyTable, PropKind.DrugDispenser,
             PropKind.IcuBed, PropKind.IcuBoom, PropKind.Ventilator, PropKind.InfusionPole, PropKind.PatientRecliner, PropKind.IcuWallCounter,
@@ -80,7 +80,7 @@ namespace Stealth.Level
                 int floor = LevelLayout.FloorOf(p.Position.y + 0.1f);
                 // a piece of a group, standing on the floor (not on a top or up on a wall), in someone's way, measured the
                 // same by the walk and by the fit, not a piece something is placed on later
-                if (i >= GroupOf.Count || GroupOf[i] < 0 || p.Scale is > 0f and < 0.999f || Mathf.Abs(p.Position.y - LevelLayout.FloorY(floor)) > 0.05f
+                if (i >= GroupOf.Count || GroupOf[i] < 0 || Mathf.Abs(p.Position.y - LevelLayout.FloorY(floor)) > 0.05f
                     || PropFootprints.OnWall.Contains(p.Kind) || PropFootprints.Hung.Contains(p.Kind) || !PropFootprints.InTheWay(p.Kind) || Kept.Contains(p.Kind) || !PropFootprints.Foot.ContainsKey(p.Kind)
                     || Layout.IsClimbPiece(p.Position)) continue;
                 if (Plan.RoomAt(p.Position + Vector3.up * 0.3f) is not PlanRoom room || !Zoned(room)) continue;

@@ -30,7 +30,6 @@ namespace Stealth.Enemies
         /// <summary>Where the rays of either half stopped this frame (<see cref="ScanLine.FanRay"/>).</summary>
         internal readonly Vector2[] HalfA = new Vector2[ScanLine.FanRays], HalfB = new Vector2[ScanLine.FanRays];
         Vector3 m_RayApex, m_RayDir;
-        static readonly RaycastHit[] s_Hits = new RaycastHit[64]; // a ray across a furnished room meets dozens of part colliders; a short buffer can drop the nearest
 
         Vector3 m_Min, m_Max, m_Dir;
         float m_FloorY;
@@ -61,7 +60,7 @@ namespace Stealth.Enemies
         /// <summary>
         /// Casts the rays of one half of the fan along <paramref name="dir"/> and writes where each stops (fan-plane points,
         /// see <see cref="ScanLine.FanRay"/>): the first wall, piece of furniture or door it meets, else the floor. Players
-        /// do not stop the light (it is drawn over them and catches them).
+        /// and robots do not stop the light (<see cref="Perception.FieldMask"/>, as in its picture).
         /// </summary>
         void CastHalf(Vector3 apex, Vector3 dir, Vector2[] half)
         {
@@ -70,14 +69,7 @@ namespace Stealth.Enemies
             {
                 var r = ScanLine.FanRay(i, half.Length, Profile.HalfLength, span, out float length);
                 var world = dir * r.x + Vector3.up * r.y;
-                float stop = length;
-                int n = Physics.RaycastNonAlloc(apex, world, s_Hits, length, Perception.SightMask, QueryTriggerInteraction.Ignore);
-                for (int k = 0; k < n; k++)
-                {
-                    var h = s_Hits[k];
-                    if (h.distance >= stop || h.collider is CharacterController || h.collider.transform.IsChildOf(transform)) continue;
-                    stop = h.distance;
-                }
+                float stop = Physics.Raycast(apex, world, out var hit, length, Perception.FieldMask, QueryTriggerInteraction.Ignore) ? hit.distance : length;
                 half[i] = r * stop;
             }
         }

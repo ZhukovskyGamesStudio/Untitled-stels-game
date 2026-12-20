@@ -31,7 +31,6 @@ namespace Stealth.Player
         /// <summary>How long one who got up in the saloon is kept by the seat till their own place comes, seconds.</summary>
         const float GetUpWait = 0.5f;
 
-        static readonly RaycastHit[] s_CarryHits = new RaycastHit[8];
 
         /// <summary>
         /// Owner, dragged away by a robot: the view from behind and over the body and the robot that drags it (from the
@@ -47,14 +46,8 @@ namespace Stealth.Player
             var dir = want - pivot;
             float dist = dir.magnitude;
             dir /= Mathf.Max(dist, 1e-4f);
-            int n = Physics.RaycastNonAlloc(pivot, dir, s_CarryHits, dist, Enemies.Perception.SightMask, QueryTriggerInteraction.Ignore);
-            float free = dist;
-            for (int i = 0; i < n; i++)
-            {
-                var h = s_CarryHits[i];
-                if (h.collider.transform.IsChildOf(m_Player.transform) || h.collider.transform.IsChildOf(robot.transform)) continue;
-                free = Mathf.Min(free, Mathf.Max(0.3f, h.distance - 0.2f));
-            }
+            float free = Physics.Raycast(pivot, dir, out var hit, dist, LevelMetrics.SightMask & ~(LevelMetrics.PlayersMask | LevelMetrics.RobotsMask), QueryTriggerInteraction.Ignore)
+                ? Mathf.Max(0.3f, hit.distance - 0.2f) : dist;
             var at = pivot + dir * free;
             m_Player.Camera.transform.SetPositionAndRotation(at, Quaternion.LookRotation(pivot - at, Vector3.up));
         }

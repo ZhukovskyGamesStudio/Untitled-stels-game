@@ -46,12 +46,11 @@ namespace Stealth.Game
                 var p = l.Props[l.PointOfInterest];
                 var rot = Quaternion.Euler(0f, p.RotationY, 0f);
                 int cubes = Mathf.Clamp(GameManager.TeamSize, 1, 4);
-                float scale = p.Scale > 0f ? p.Scale : 1f;
                 for (int i = 0; i < cubes; i++)
                 {
                     // the console's shelf (Tools/Blender/poi.py): four slots in a row along its X
                     var slot = new Vector3((i - 1.5f) * 0.47f, 1.0f, -0.215f);
-                    m_Game.SpawnItemServer(ItemCatalog.Stun, 2, p.Position + rot * (slot * scale), p.RotationY);
+                    m_Game.SpawnItemServer(ItemCatalog.Stun, 2, p.Position + rot * slot, p.RotationY);
                 }
             }
             int value = 0;

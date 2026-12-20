@@ -91,7 +91,7 @@ namespace Stealth.Tests
                 Assert.IsFalse(without.Contains(room.Id), $"seed {l.Seed}: one way in");
                 // its door: an automatic door in that doorway, not a hackable lock, not a key door
                 Assert.That(l.StorageDoor, Is.GreaterThanOrEqualTo(0));
-                Assert.That((l.AutoDoors[l.StorageDoor].position - l.Doorways[l.StorageDoorway].Position).magnitude, Is.LessThan(0.1f));
+                Assert.AreEqual(l.StorageDoorway, l.AutoDoors[l.StorageDoor]);
                 Assert.IsFalse(l.LockedDoors.Contains(l.StorageDoor));
                 foreach (var k in l.KeyDoors) Assert.AreNotEqual(l.StorageDoor, k.Door);
                 // its terminal: a desk turned door terminal, outside the room

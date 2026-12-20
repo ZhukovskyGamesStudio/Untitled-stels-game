@@ -40,7 +40,6 @@ namespace Stealth.Tests
             "RobotController.Tracer",       // only the robot with a gun
             "RobotController.Muzzle",
             "RobotController.Gun",          // only the gunner's arm aims itself
-            "RobotController.Mouth",        // only a robot made of parts (it has lines of its own to say from it)
             "HazardView.Body",              // a puddle has a body, a cloud has particles
             "HazardView.Cloud",
             "GameNetwork.SteamTransport",
@@ -48,8 +47,7 @@ namespace Stealth.Tests
             "CheatPanel.Items.Array.data[4]", "CheatPanel.Items.Array.data[5]", "CheatPanel.Items.Array.data[6]", "CheatPanel.Items.Array.data[7]", // (no buttons for the old tetris pieces)
             "RobotController.Lidar",         // only the sweeper has a floor lidar
             "PropFiller.Frame",              // only a bookcase's filler hides behind a style's own frame
-            "RobotController.CargoMesh",     // only workers carry loot
-            "RobotController.CargoRenderer",
+            "RobotController.CargoSlot",     // only workers carry loot
             "RobotController.CargoVisuals",
             "RobotAnimator.ArmUpper",        // only workers have an arm
             "RobotAnimator.DragUpper",       // only the robots that drag bodies away have that arm
@@ -90,8 +88,7 @@ namespace Stealth.Tests
             "GuardSounds.Charging",          // a shell's voice loops are its sound set's: a robot with none (the nurse) keeps quiet
             "GuardSounds.Patrolling",
             "GuardSounds.Chasing",
-            "RobotBody.CargoMesh",           // a body: only the robots that carry something show it
-            "RobotBody.CargoRenderer",
+            "RobotBody.CargoSlot",           // a body: only the robots that carry something show it
             "BatteryGauge.Robot",            // on a body, given its robot as the robot is put together (RobotParts; checked assembled)
         };
 

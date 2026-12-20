@@ -72,9 +72,9 @@ namespace Stealth.Dev
                 yield return PressKey(Controls.Get(GameAction.Ping).Key);
                 yield return new WaitForSeconds(0.4f);
                 var r = item.GetComponentInChildren<Renderer>();
-                bool lit = r != null && r.gameObject.layer == MarkedThings.XrayLayer;
+                bool lit = r != null && (r.renderingLayerMask & XrayPasses.MaskOf(XrayLook.Thing)) != 0;
                 int pings = GameManager.Instance.Pings.Active.Count(p => p.Kind == PingKind.Thing);
-                Log($"marked {ItemCatalog.Describe(item.Shape, item.Color)}: x-ray layer {lit}, thing pings {pings} -> {(lit && pings > 0 ? "MARKED" : "FAIL")}");
+                Log($"marked {ItemCatalog.Describe(item.Shape, item.Color)}: drawn through walls {lit}, thing pings {pings} -> {(lit && pings > 0 ? "MARKED" : "FAIL")}");
                 yield return Shot("marked_near");
                 LookFrom(behind + Vector3.up * 0.05f, at);
                 yield return new WaitForSeconds(0.4f);

@@ -9,9 +9,12 @@ using UnityEngine;
 
 namespace Stealth.Vehicles
 {
-    /// <summary>The car → network: things everyone must hear.</summary>
+    /// <summary>The car → network: where another peer drives it, things everyone must hear.</summary>
     public interface ICarLink
     {
+        /// <summary>Another peer moves the car: puts it where that peer has it now. Asked by the car, first thing in its frame.</summary>
+        void PlaceCar();
+
         void SendHorn();
     }
 }

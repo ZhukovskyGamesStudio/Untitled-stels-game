@@ -33,8 +33,6 @@ namespace Stealth.EditorTools
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var styles = GameConfig.Load().Styles;
             var humans = styles.PlayerHumans;
-            var baked = AssetDatabase.LoadAssetAtPath<HeldGrips>(HeldGripBaker.Path);
-            var visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>("Assets/_Game/Data/ItemVisuals.asset");
             var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player/Player.prefab").GetComponent<PlayerController>();
             string dir = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "poses", "_own");
             Directory.CreateDirectory(dir);
@@ -108,14 +106,13 @@ namespace Stealth.EditorTools
                     Transform anchor = null;
                     if (holds)
                     {
-                        var at = player.HeldThing.transform.parent;
+                        var at = player.HeldThing.parent;
                         anchor = new GameObject("Anchor").transform;
                         anchor.SetParent(head, false);
                         anchor.SetLocalPositionAndRotation(at.localPosition, at.localRotation);
                     }
                     rig.Eyes = head;
-                    rig.Grip = anchor;
-                    rig.Cupped = shot.Item >= 0 && ItemCatalog.HeldPoseOf(shot.Item).Compact;
+                    if (holds) HeldProp.Give(rig, shot.Item, anchor);
                     rig.Pose(shot.Speed, shot.Crouch, false, shot.Pitch, holding: holds);
                     rig.Settle();
                     rig.Animator.SetFloat("Speed", shot.Speed);
@@ -132,29 +129,6 @@ namespace Stealth.EditorTools
                     {
                         rig.Animator.Update(1f / 30f);
                         rig.AfterAnimation(1f / 30f);
-                    }
-                    if (holds)
-                    {
-                        var model = visuals.Models != null && shot.Item < visuals.Models.Length ? visuals.Models[shot.Item] : null;
-                        if (model != null)
-                        {
-                            var thing = Object.Instantiate(model, anchor, false);
-                            PlayerHand.HeldLocal(shot.Item, PlayerHand.ModelBounds(shot.Item), out var p, out var q, out float s);
-                            thing.transform.localScale = Vector3.one * s;
-                            thing.transform.SetLocalPositionAndRotation(p, q);
-                            // the grip the game holds it by (Data/HeldGrips), the arm brought to it as the game does
-                            var held = baked != null ? baked.Of(shot.Item) : null;
-                            if (held != null)
-                            {
-                                thing.transform.SetLocalPositionAndRotation(held.Thing, held.ThingTurn);
-                                rig.Hold = held;
-                                for (int n = 0; n < 4; n++)
-                                {
-                                    rig.Animator.Update(1f / 30f);
-                                    rig.AfterAnimation(1f / 30f);
-                                }
-                            }
-                        }
                     }
                     // where the body's own eyes are against the view (the camera): how far the body hangs off it
                     var own = rig.EyesNow();

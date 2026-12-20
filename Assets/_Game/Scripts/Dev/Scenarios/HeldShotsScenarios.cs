@@ -72,7 +72,7 @@ namespace Stealth.Dev
                     yield return Shot($"{shape:00}_{id}_turned");
                 }
                 else yield return Shot($"{shape:00}_{id}");
-                Log($"held {id}: hand {inv.Backpack.HandIndex()} model {(Me.HeldThing != null ? Me.HeldThing.transform.childCount : -1)}");
+                Log($"held {id}: hand {inv.Backpack.HandIndex()} model {(Me.HeldThing != null ? Me.HeldThing.childCount : -1)}");
             }
             inv.ClearServer();
         }

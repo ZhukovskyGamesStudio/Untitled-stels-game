@@ -82,8 +82,7 @@ namespace Stealth.Game
             if (!Application.isPlaying) return;
             if (Boot.Root == null) return; // (the menu before the game is in: what follows reaches into the content)
             GameSettings.EnsureLoaded();
-            // the look the player chose: the light of the style before or after its rework, the models' own maps on or off
-            VisualStyles.OldLook = DevFlags.OldLighting;
+            // the models' own maps on or off (a measurement)
             Shader.SetGlobalFloat(ShapesOffId, DevFlags.OldTextures ? 1f : 0f);
             ShapeLibrary.Detail = !DevFlags.OldTextures;
             int skip = ApplyTextures();

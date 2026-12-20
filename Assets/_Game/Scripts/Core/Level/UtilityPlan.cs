@@ -307,7 +307,7 @@ namespace Stealth.Level
                 if (o.Vent || o.Squeeze || o.Vault) continue;
                 var n = new Vector3(-o.Along.z, 0f, o.Along.x);
                 // by the door's handle (DoorRules.HandleWay), not behind the open leaf; without a hinged door: along the wall
-                var handle = DoorRules.HandleWay(l, new Vector3(o.Center.x, LevelLayout.FloorY(o.Floor), o.Center.z));
+                var handle = DoorRules.HandleWay(l, o.Doorway);
                 var way = handle.sqrMagnitude > 0.5f ? handle : o.Along;
                 foreach (float s in new[] { 1f, -1f })
                 {

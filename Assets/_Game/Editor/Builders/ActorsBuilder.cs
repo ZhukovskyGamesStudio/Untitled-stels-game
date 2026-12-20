@@ -84,14 +84,8 @@ namespace Stealth.EditorTools
         {
             var ripple = Prefab(PrefabsDir + "/FX/RadioRipple.prefab", BuildRadioRipple).GetComponent<RadioRipple>();
             s_StompRipple = Prefab(PrefabsDir + "/FX/StompRipple.prefab", BuildStompRipple).GetComponent<RadioRipple>();
-            var visuals = DataAsset<ItemVisuals>(DataDir + "/ItemVisuals.asset", v =>
-            {
-                v.Meshes = ItemCatalog.Shapes.Select(s => FeaturesBuilder.ItemPieceMesh(s.Id)).ToArray();
-            });
-            // One material per configured colour (ItemsConfig can grow).
-            visuals.ColorMaterials = Enumerable.Range(0, ItemCatalog.Colors.Length).Select(i => M($"Item_{i}")).ToArray();
-            EditorUtility.SetDirty(visuals);
-            FeaturesBuilder.FillToolVisuals(visuals);
+            var visuals = DataAsset<ItemVisuals>(DataDir + "/ItemVisuals.asset", _ => { });
+            FeaturesBuilder.FillItemVisuals(visuals);
 
             var a = new Actors
             {
@@ -127,9 +121,7 @@ namespace Stealth.EditorTools
                 // the torso (it starts at 1.5 m over the legs), where a player sneaking up sees it
                 var cargo = Child(body.transform, "Cargo", new Vector3(0.17f, 1.47f, -0.13f));
                 cargo.transform.localRotation = Quaternion.Euler(0f, 0f, 12f);
-                body.CargoMesh = cargo.AddComponent<MeshFilter>();
-                body.CargoRenderer = cargo.AddComponent<MeshRenderer>();
-                body.CargoRenderer.enabled = false;
+                body.CargoSlot = cargo.transform;
                 // The battery on its back (Tools/Blender/guard_battery.py): a flat pack half the back's size with a tall
                 // window; the bar in it shows the charge left before it goes to its dock (BatteryGauge, its robot given by
                 // RobotParts). No writing.
@@ -300,9 +292,7 @@ namespace Stealth.EditorTools
                 }
                 // what it carries: in the bed, in the gripper on the way there and back (RobotAnimator)
                 var cargo = Child(arm.transform, "Cargo", truck ? CargoMotion.BedSpot : new Vector3(0f, 1.4f, 0.15f));
-                rc.CargoMesh = cargo.AddComponent<MeshFilter>();
-                rc.CargoRenderer = cargo.AddComponent<MeshRenderer>();
-                rc.CargoRenderer.enabled = false;
+                rc.CargoSlot = cargo.transform;
                 rc.CargoVisuals = visuals;
                 return go;
             });
@@ -389,7 +379,13 @@ namespace Stealth.EditorTools
             // its lines (Tools/Audio/generate_voices.py --sensor: a clip per line and language): a clip recorded since is added,
             // nothing the set holds is taken away
             AddLines(motion.Sounds, "sensor_motion_");
-            Robot(RobotKind.MotionSensor, SensorPrefabs + "/SensorMotion.prefab", () => DeviceShell<MotionSensor>("SensorMotion", motion, false, false));
+            Robot(RobotKind.MotionSensor, SensorPrefabs + "/SensorMotion.prefab", () =>
+            {
+                var go = DeviceShell<MotionSensor>("SensorMotion", motion, false, false);
+                var sensor = go.GetComponent<MotionSensor>();
+                sensor.Mouth = AudioBuilder.AddRobotMouth(go.transform, sensor);
+                return go;
+            });
             Robot(RobotKind.PressurePlate, SensorPrefabs + "/SensorPlate.prefab", () => Device<PressurePlate>("SensorPlate", "sensor_plate", "LaserPost", false, false, (root, p) =>
             {
                 p.Profile = ConfigBuilder.Profile<PressurePlateProfile>("SensorPlate", c => { c.ForgetRate = 0.4f; c.HalfSize = 0.55f; });
@@ -404,13 +400,11 @@ namespace Stealth.EditorTools
 
         static GameObject BuildWorldItem(ItemVisuals visuals)
         {
-            var root = new GameObject("WorldItem");
+            var root = new GameObject("WorldItem") { layer = LevelMetrics.LooseLayer };
             root.AddComponent<NetworkObject>();
-            var mf = root.AddComponent<MeshFilter>();
-            var mr = root.AddComponent<MeshRenderer>();
             var col = root.AddComponent<BoxCollider>();
             col.isTrigger = true;
-            // real items (the shovel) fall: a solid box and a body, dynamic on the server only (WorldItem.ApplyPhysics);
+            // it falls: a solid box and a body, dynamic on the server only (WorldItem.ApplyPhysics);
             // the server's NetworkTransform shows where it landed on the clients
             var body = root.AddComponent<Rigidbody>();
             body.isKinematic = true;
@@ -418,15 +412,13 @@ namespace Stealth.EditorTools
             body.interpolation = RigidbodyInterpolation.Interpolate;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             var solid = Child(root.transform, "Solid").AddComponent<BoxCollider>();
+            solid.gameObject.layer = LevelMetrics.LooseLayer;
             solid.enabled = false;
             var nt = root.AddComponent<NetworkTransform>();
             nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
             nt.UseUnreliableDeltas = true; // (a lost delta is outdated by the next: reliable ones queued up on a lossy link and the client fell tens of seconds behind)
             nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
             nt.Interpolate = true;
-            mf.sharedMesh = visuals.Meshes[0];
-            mr.sharedMaterial = visuals.ColorMaterials[0];
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // (loot casts none: WorldItem.NoShadows)
             var item = root.AddComponent<WorldItem>();
             root.AddComponent<WorldItemNet>();
             item.Visuals = visuals;
@@ -440,8 +432,6 @@ namespace Stealth.EditorTools
             music.maxDistance = 28f;
             music.dopplerLevel = 0f;
             item.Music = music;
-            item.MeshFilter = mf;
-            item.Renderer = mr;
             item.Collider = col;
             item.Body = body;
             item.Solid = solid;
@@ -450,7 +440,7 @@ namespace Stealth.EditorTools
 
         static GameObject BuildPlayer()
         {
-            var root = new GameObject("Player");
+            var root = new GameObject("Player") { layer = LevelMetrics.PlayerLayer }; // (its body's; the rig and the things in hand keep their own)
             var cc = root.AddComponent<CharacterController>();
             cc.height = PlayerController.StandHeight;
             // as slim as the person drawn (shoulders ~0.5 m): a player stands right up against a crate, a desk or a wall
@@ -466,15 +456,6 @@ namespace Stealth.EditorTools
             nt.SyncRotAngleZ = false;
             nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
 
-            var model = Model("player");
-            model.transform.SetParent(root.transform, false);
-            Paint(model, "PlayerBody", "PlayerAccent", "PlayerGlasses");
-
-            // Head pivot at the neck: teammates see where this player is looking.
-            var headPivot = Child(model.transform, "HeadPivot", new Vector3(0, 1.3f, 0));
-            foreach (var part in model.GetComponentsInChildren<Transform>(true).Where(t => t.name == "AccentHead" || t.name == "EyeGlasses").ToArray())
-                part.SetParent(headPivot.transform, true);
-
             var head = Child(root.transform, "Head", new Vector3(0, 1.6f, 0));
             var cam = head.AddComponent<Camera>();
             SceneBuilder.ConfigureCamera(cam);
@@ -489,23 +470,6 @@ namespace Stealth.EditorTools
             muffle.enabled = false;
             // the flashlight's beam from the head (on only while a charged flashlight in the hand is switched on);
             // robots see a player in it (LightSource), like in any lamp's light
-            // the hand holding the flashlight in the view (Tools/Blender/poi.py view_flashlight; only its owner sees it)
-            Mat("Player", "ViewSleeve", new Color(0.16f, 0.17f, 0.19f), smoothness: 0.2f);
-            var view = Model("view_flashlight");
-            view.name = "ViewFlashlight";
-            view.transform.SetParent(head.transform, false);
-            view.transform.localPosition = new Vector3(0.16f, -0.2f, 0.3f);
-            view.transform.localRotation = Quaternion.Euler(-4f, -6f, 0f);
-            view.transform.localScale = new Vector3(-1f, 1f, 1f); // the import mirrors Blender's X: mirrored back it is the right hand
-            foreach (var r in view.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                string n = r.gameObject.name;
-                r.sharedMaterial = M(n.StartsWith("AccentSleeve") ? "ViewSleeve" : n.StartsWith("AccentTorch") ? "FlashlightBody"
-                    : n.StartsWith("AccentHead") ? "FlashlightMetal" : n.StartsWith("AccentLens") ? "FlashlightLens" : "PlayerAccent");
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                r.receiveShadows = false;
-            }
-            view.SetActive(false);
             // the shelter map held open in front of the face (Tools/Blender/apartments.py held_map): the owner sees it in
             // the view, the others see it in front of the player — a thing in the world, not UI
             FeaturesBuilder.MapMaterials();
@@ -515,35 +479,17 @@ namespace Stealth.EditorTools
             held.transform.localPosition = HeldGripRules.MapFromEyes;
             foreach (var r in held.GetComponentsInChildren<MeshRenderer>(true))
             {
-                string n = r.gameObject.name;
-                r.sharedMaterial = M(n.StartsWith("AccentSleeve") ? "ViewSleeve" : n.StartsWith("AccentHand") ? "PlayerAccent"
-                    : n.StartsWith("Trim") ? "MapInk" : "MapPaper");
+                r.sharedMaterial = M(r.gameObject.name.StartsWith("Trim") ? "MapInk" : "MapPaper");
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 r.receiveShadows = false;
             }
             BuildRouteSheet(held.transform);
             held.SetActive(false);
-            // anything else held in the hand (PlayerController.HeldThing): its mesh or model, sized to the hand, low right in the view
-            // where the flashlight's hand is: the fist's grip on the anchor, pointing ahead (+Z)
+            // anything else held in the hand (PlayerController.HeldThing): its model, sized to the hand, low right in the view,
+            // pointing ahead (+Z)
             var holder = Child(head.transform, "HeldAnchor", HeldGripRules.AnchorFromEyes);
             holder.transform.localRotation = HeldGripRules.AnchorTurn;
             var thing = Child(holder.transform, "HeldThing", Vector3.zero);
-            var thingMesh = thing.AddComponent<MeshFilter>();
-            var thingRenderer = thing.AddComponent<MeshRenderer>();
-            thingRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            thingRenderer.receiveShadows = false;
-            // the right hand closed round it (Tools/Blender/poi.py view_grip; only its owner sees it)
-            var grip = Model("view_grip");
-            grip.name = "HeldHand";
-            grip.transform.SetParent(holder.transform, false);
-            grip.transform.localScale = new Vector3(-1f, 1f, 1f);
-            foreach (var r in grip.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                r.sharedMaterial = M(r.gameObject.name.StartsWith("AccentSleeve") ? "ViewSleeve" : "PlayerAccent");
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                r.receiveShadows = false;
-            }
-            grip.SetActive(false);
             holder.SetActive(false);
             // the beam from the flashlight's lens in the view
             var beam = LevelLightBuilder.Lamp(head.transform, "Flashlight", new Vector3(0.15f, -0.19f, 0.48f), Quaternion.identity, LightType.Spot,
@@ -575,15 +521,10 @@ namespace Stealth.EditorTools
             pc.ListenerMuffle = muffle;
             pc.Flashlight = beam;
             pc.EyeGlow = eyeGlow;
-            pc.ViewFlashlight = view;
             pc.HeldMap = held;
-            pc.HeldThing = thingMesh;
-            pc.HeldHand = grip;
+            pc.HeldThing = thing.transform;
             pc.Visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>(DataDir + "/ItemVisuals.asset");
             pc.Grips = AssetDatabase.LoadAssetAtPath<HeldGrips>(HeldGripBaker.Path);     // (baked apart: Stealth → Bake Held Grips)
-            pc.Model = model.transform;
-            pc.HeadPivot = headPivot.transform;
-            pc.BodyRenderers = model.GetComponentsInChildren<Renderer>(true);
             pc.Voice = AudioBuilder.AddVoice(root.transform);
             pc.Voice.Owner = pc;
             DangerBuilder.AddHeldViews(root);
@@ -592,7 +533,7 @@ namespace Stealth.EditorTools
 
         static GameObject NetworkedRoot(string name, bool moves, bool fullRotation)
         {
-            var root = new GameObject(name);
+            var root = new GameObject(name) { layer = LevelMetrics.RobotLayer };
             root.AddComponent<NetworkObject>();
             if (!moves) return root;
             var nt = root.AddComponent<NetworkTransform>();
@@ -895,6 +836,7 @@ namespace Stealth.EditorTools
             rc.Eye = eye.transform;
             rc.RadioRipplePrefab = ripple;
             rc.StompRipplePrefab = s_StompRipple;
+            rc.Mouth = AudioBuilder.AddRobotMouth(root.transform, rc);
             // All the numbers live in a profile next to the prefab (tuned by hand, never overwritten).
             rc.Profile = ConfigBuilder.Profile<RobotProfile>(name, p =>
             {

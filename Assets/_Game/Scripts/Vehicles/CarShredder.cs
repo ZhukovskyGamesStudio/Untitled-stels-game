@@ -10,7 +10,7 @@ namespace Stealth.Vehicles
     /// The shredder on the car's hood, seen (every peer, by the server's clock: <see cref="Shredder"/>), like a twin-shaft
     /// shredder: the very things thrown in — at their own size — land on a heap in the hopper's mouth, the ones at the bottom
     /// are grabbed by the shafts (up to <see cref="Shredder.Lanes"/> at once): they shudder, tip over and are pulled down
-    /// into the funnel while chips of their colour fly up, and the heap settles down onto the shafts as they free up. A
+    /// into the funnel while chips fly up, and the heap settles down onto the shafts as they free up. A
     /// crunch as the shafts take a thing, a burst of fragments and a gulp when it is gone and its fuel is in the tank; the
     /// shafts spin fast meanwhile (<see cref="Car.Grinding"/>). Each thing goes in smallest face down — its longest side
     /// upright, leaning a little (<see cref="Shredder.FeedTurn"/>, by its box measured off its own model) — and the shafts
@@ -24,10 +24,10 @@ namespace Stealth.Vehicles
 
         [Tooltip("The hopper's mouth: the heap sits on it, the shafts are under it.")]
         [SerializeField] internal Transform Mouth;
-        [Tooltip("A thing's look (the bed's piece prefab: mesh, colour or a tool's own model).")]
+        [Tooltip("A thing's look (the bed's piece prefab: the thing's model).")]
         [SerializeField] internal CargoPiece PiecePrefab;
         public ItemVisuals Visuals;
-        [Tooltip("Chips and fragments flying out of the mouth (emitted by hand, each in the colour of what is torn).")]
+        [Tooltip("Chips and fragments flying out of the mouth (emitted by hand).")]
         [SerializeField] internal ParticleSystem Chips;
         [SerializeField] internal Car Car;
 
@@ -54,7 +54,6 @@ namespace Stealth.Vehicles
             public Quaternion? Turn;     // as it is now shown, eased towards its pose (a waiting thing lies, a taken one stands)
             public Quaternion Lying { get; init; } // how it waits: its longest side level, low in the mouth
             public float LyingHalf { get; init; } // half its height lying
-            public Color Tint { get; init; }
         }
 
         readonly List<Shown> m_Shown = new();
@@ -115,7 +114,7 @@ namespace Stealth.Vehicles
                 t.position = Mouth.TransformPoint(s.Pos) - t.rotation * s.Centre;
             }
 
-            // chips: by hand, in the colour of what is being torn
+            // chips: by hand
             if (Chips != null && chewing > 0)
             {
                 m_ChipDebt += dt * 45f * chewing;
@@ -123,25 +122,15 @@ namespace Stealth.Vehicles
                 while (m_ChipDebt >= 1f)
                 {
                     m_ChipDebt -= 1f;
-                    var s = PickChewing(now);
-                    if (s == null) break;
-                    emit.startColor = Vary(s.Tint);
+                    emit.startColor = Vary(ChipColour);
                     Chips.Emit(emit, 1);
                 }
             }
             else m_ChipDebt = 0f;
         }
 
-        Shown PickChewing(double now)
-        {
-            int n = 0;
-            foreach (var s in m_Shown) if (s.Taken) n++;
-            if (n == 0) return null;
-            int k = (int)(Time.frameCount * 7 + m_ChipDebt * 13) % n;
-            foreach (var s in m_Shown)
-                if (s.Taken && k-- == 0) return s;
-            return null;
-        }
+        /// <summary>The chips' grey: torn plastic and tin.</summary>
+        static readonly Color ChipColour = new(0.55f, 0.55f, 0.53f);
 
         static Color Vary(Color c)
         {
@@ -182,7 +171,6 @@ namespace Stealth.Vehicles
                     Pos = new Vector3(0f, 0.9f + 0.15f * dropped++ + half, 0f),
                     Spin = spin, Centre = box.center, Half = half, Height = 2f * half,
                     Lying = lying, LyingHalf = Shredder.HalfHeight(lying, box.size),
-                    Tint = TintOf(p.Shape, p.Color),
                 });
             }
             for (int i = 0; i < m_Shown.Count; i++)
@@ -191,11 +179,11 @@ namespace Stealth.Vehicles
                 var gone = m_Shown[i];
                 if (gone.Taken)
                 {
-                    // torn up: a burst of fragments of its colour and a gulp
+                    // torn up: a burst of fragments and a gulp
                     if (Chips != null)
                     {
                         var emit = new ParticleSystem.EmitParams();
-                        for (int k = 0; k < 18; k++) { emit.startColor = Vary(gone.Tint); emit.startSize = 0.035f + 0.005f * (k % 9); Chips.Emit(emit, 1); }
+                        for (int k = 0; k < 18; k++) { emit.startColor = Vary(ChipColour); emit.startSize = 0.035f + 0.005f * (k % 9); Chips.Emit(emit, 1); }
                     }
                     Sfx.At(Sfx.Bank?.FuelGulp, Mouth.position, 0.8f, Sfx.Group.Items);
                 }
@@ -206,7 +194,7 @@ namespace Stealth.Vehicles
         }
 
         /// <summary>
-        /// The box of what a piece shows, in its own axes: its tinted mesh, or a tool's own model (the meshes that are drawn).
+        /// The box of what a piece shows, in its own axes (the meshes of its model that are drawn).
         /// The shredder feeds a thing by it (<see cref="Shredder.FeedTurn"/>).
         /// </summary>
         static Bounds LocalBox(CargoPiece piece)
@@ -227,14 +215,6 @@ namespace Stealth.Vehicles
                 }
             }
             return box;
-        }
-
-        /// <summary>The colour its chips fly in: the loot's colour, a tool's grey.</summary>
-        Color TintOf(byte shape, byte color)
-        {
-            bool model = Visuals != null && Visuals.Models != null && shape < Visuals.Models.Length && Visuals.Models[shape] != null;
-            if (model || ItemCatalog.IsTool(shape) || ItemCatalog.Colors.Length == 0) return new Color(0.55f, 0.55f, 0.53f);
-            return ItemCatalog.Colors[Mathf.Clamp(color, 0, ItemCatalog.Colors.Length - 1)].Color;
         }
 
         CargoPiece Take()

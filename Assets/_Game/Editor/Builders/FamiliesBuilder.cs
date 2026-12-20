@@ -411,7 +411,7 @@ namespace Stealth.EditorTools
         internal static MaterialVariants[] BuildMaterialVariants()
         {
             static bool Plain(Material m) => Stealth.Level.MaterialGloss.Plain(m.shader) && !m.IsKeywordEnabled("_EMISSION");
-            var originals = new[] { "Environment", "Props", "Robots", "Player" }.SelectMany(StylesBuilder.MaterialsIn).Where(Plain).ToArray();
+            var originals = new[] { "Environment", "Props", "Robots" }.SelectMany(StylesBuilder.MaterialsIn).Where(Plain).ToArray();
             var items = StylesBuilder.MaterialsIn("Items").Where(m => Plain(m) && SurfacesBuilder.ItemSurfaces.ContainsKey(m.name)).ToArray();
             var sets = new List<MaterialVariants>();
             foreach (ModelFamily f in System.Enum.GetValues(typeof(ModelFamily)))
@@ -519,7 +519,6 @@ namespace Stealth.EditorTools
             bool structure = n is "Wall" or "Floor" or "Ceiling" or "OutsideGround" or "Blinds" or "WindowFrame";
             bool wood = n.Contains("Wood") || n == "DoorFrame" || n == "PingPong";
             bool fabric = n.Contains("Fabric") || n.Contains("BeanBag");
-            bool player = n.StartsWith("Player"); // team colours come on top as a property block: keep them clean
             bool metal = n.Contains("Metal") || n.Contains("Rack") || n.Contains("Stall") || n.Contains("Housing") ||
                          n.Contains("Hatch") || n.Contains("LaserPost") || n.Contains("Accent") || n.Contains("Keypad");
             bool painted = n.EndsWith("Body") || n.Contains("Vending") || n.Contains("Arcade") || n.Contains("Locker") || n == "Door";
@@ -529,7 +528,6 @@ namespace Stealth.EditorTools
             {
                 case ModelFamily.Realistic:
                     if (structure) break;
-                    if (player) { m.SetFloat("_Smoothness", 0.35f); break; }
                     if (wood) SetPbr(m, $"{ExternalTextures}/dark_wood", Color.white);
                     else if (fabric) SetPbr(m, $"{ExternalTextures}/dirty_carpet", Saturate(c, 1f, 1.5f));
                     else if (pot) SetPbr(m, $"{ExternalTextures}/concrete_floor_01", c * 1.3f);
@@ -551,7 +549,6 @@ namespace Stealth.EditorTools
                     // the ground outside: dark mud with gravel and broken concrete (the yard and the land to the horizon)
                     if (n == "OutsideGround") { SetPbr(m, $"{DerelictTextures}/dr_earth", Color.white, 1f, 0.25f); break; }
                     if (structure) break;
-                    if (player) { m.SetFloat("_Smoothness", 0.3f); break; }
                     if (fabric) SetPbr(m, $"{DerelictTextures}/dr_vinyl", Saturate(c, 0.4f, 1.6f), 1f, 2f);
                     else if (pot) SetPbr(m, $"{DerelictTextures}/dr_composite", Color.white, 1f, 2f);
                     else if (metal) SetPbr(m, $"{DerelictTextures}/dr_painted_metal", Saturate(c, 0.3f, 1.8f), 1f, 1.5f);

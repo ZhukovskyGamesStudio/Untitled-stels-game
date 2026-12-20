@@ -124,8 +124,8 @@ namespace Stealth.EditorTools
             // the reflection only, which is blurred and faint; nearer than 15 m is all a room's reflection shows anyway)
             probe.farClipPlane = 15f;
             probe.shadowDistance = 0f;
-            // not the player's own body, the X-ray silhouettes and world-space text
-            probe.cullingMask = ~LayerMask.GetMask("OwnBody", "Marked", "MarkedThing", "WorldText", "UI", "TransparentFX");
+            // not the player's own body and world-space text
+            probe.cullingMask = ~LayerMask.GetMask("OwnBody", "WorldText", "UI", "TransparentFX");
             root.AddComponent<RoomProbe>().Probe = probe;
             return root;
         }

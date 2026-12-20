@@ -45,7 +45,6 @@ namespace Stealth.EditorTools
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var styles = GameConfig.Load().Styles;
             var humans = styles.PlayerHumans;
-            var visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>("Assets/_Game/Data/ItemVisuals.asset");
             var grips = AssetDatabase.LoadAssetAtPath<HeldGrips>(HeldGripBaker.Path);
             string Env(string n, string or) => string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable(n)) ? or : System.Environment.GetEnvironmentVariable(n);
             string who = Env("WHO", "backend");
@@ -118,7 +117,7 @@ namespace Stealth.EditorTools
                         case "sit": pitch = Mathf.Lerp(-30f, 40f, k); break;
                     }
 
-                    var anchor = new GameObject("Anchor").transform;
+                    Transform anchor = null;
                     GameObject thing = null;
                     HeldGrip held = null;
                     if (map)
@@ -126,26 +125,22 @@ namespace Stealth.EditorTools
                         var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player/Player.prefab").GetComponent<PlayerController>();
                         thing = Object.Instantiate(player.HeldMap);
                         thing.SetActive(true);
-                        foreach (var r in thing.GetComponentsInChildren<Renderer>(true))
-                            if (r.name.StartsWith("AccentHand") || r.name.StartsWith("AccentSleeve")) Object.DestroyImmediate(r.gameObject);
-                        Object.DestroyImmediate(anchor.gameObject);
                         anchor = thing.transform;
+                        rig.Held = rig.Grip = anchor;
                         rig.Hold = grips.Map(false);
                         rig.HoldLeft = grips.Map(true);
                         rig.HeldAt = HeldGripRules.MapFromEyes;
                         rig.HeldTurn = thing.transform.localRotation;
                         pitch = Mathf.Lerp(-30f, 40f, k);
                     }
-                    else if (shape >= 0 && visuals.Models[shape] != null)
+                    else if (shape >= 0)
                     {
-                        held = grips.Of(shape);
-                        thing = Object.Instantiate(visuals.Models[shape], anchor, false);
-                        PlayerHand.HeldLocal(shape, PlayerHand.ModelBounds(shape), out var p, out var q, out float s);
-                        thing.transform.localScale = Vector3.one * s;
-                        thing.transform.SetLocalPositionAndRotation(held != null ? held.Thing : p, held != null ? held.ThingTurn : q);
-                        rig.Hold = held;
+                        anchor = HeldProp.Give(rig, shape);
+                        thing = anchor.GetChild(0).gameObject;
+                        held = rig.Hold;
+                        float s = thing.transform.localScale.x;
                         HeldGripRules.Anchor(lowered, out rig.HeldAt, out rig.HeldTurn);
-                        if (motion == "unscrew" && held != null)
+                        if (motion == "unscrew")
                         {
                             var size = ItemCatalog.ModelSize(shape);
                             float end = ItemCatalog.HeldPoseOf(shape).Forward < 0f ? -1f : 1f;
@@ -162,10 +157,7 @@ namespace Stealth.EditorTools
                     }
                     // as another player's body: no eyes of its own to hang from, the thing hung before its head
                     rig.Eyes = null;
-                    rig.Held = anchor;
-                    rig.Grip = anchor;
                     rig.UseClock = clock;
-                    rig.Cupped = shape >= 0 && ItemCatalog.HeldPoseOf(shape).Compact;
                     rig.Pose(speed, false, false, pitch, seated, pose, 0f, holding: true);
                     rig.Settle();
                     for (float t = 0f; t < advance; t += 1f / 30f)

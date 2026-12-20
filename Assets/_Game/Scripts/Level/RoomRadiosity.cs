@@ -12,7 +12,7 @@ namespace Stealth.Level
     /// patches. Every patch has the colour of what is drawn there (<see cref="Surfaces"/>: the finish of the floor, wall or
     /// ceiling, the furniture's paint), so a blue band tints the floor beside it; the furniture hides patches from each
     /// other and from the lamps (under a desk is dark, behind a cabinet the wall gets nothing), and so does the room's own
-    /// shape (an L-shaped room's arms). An open passage (<see cref="RoomFill.Grid.Opens"/>) passes the light that reaches it
+    /// shape (an L-shaped room's arms). An open passage (<see cref="LightGrid.Opens"/>) passes the light that reaches it
     /// into the room on its other side (<see cref="Room.Solve"/>'s through and incoming; doors stop it). From the patches'
     /// light it gathers, at every cell and at three heights, the light falling on a surface facing each of the six axes
     /// (an ambient cube). The surface shader adds that to its indirect light with the material's own colour and occlusion
@@ -92,7 +92,7 @@ namespace Stealth.Level
         /// A sheet that glows by itself with nothing drawing its light: a window at night, the town's light behind it.
         /// Lights what it faces as a patch of the same size and brightness would, and — unlike a lamp, whose direct light
         /// the renderer draws — its direct light is in the probes too. At unit brightness: the colour is multiplied in when
-        /// it is shown (RoomFillField).
+        /// it is shown (RoomGIField).
         /// </summary>
         public struct Glow
         {
@@ -185,7 +185,7 @@ namespace Stealth.Level
         }
 
         /// <summary>The index of a cell of the grid in <see cref="Surfaces"/>' arrays.</summary>
-        public static int CellIndex(RoomFill.Grid grid, int f, int x, int z) => (f * grid.NZ + z) * grid.NX + x;
+        public static int CellIndex(LightGrid grid, int f, int x, int z) => (f * grid.NZ + z) * grid.NX + x;
 
         struct Patch
         {
@@ -198,7 +198,7 @@ namespace Stealth.Level
         /// <summary>What hides one point of a room from another: its own shape (cells that are not the room) and its furniture.</summary>
         internal sealed class Occluders
         {
-            public RoomFill.Grid Grid;
+            public LightGrid Grid;
             public Surfaces Things;
             public int Id;
             /// <summary>The room is not one rectangle on one storey: a ray may leave it through a wall.</summary>
@@ -395,7 +395,7 @@ namespace Stealth.Level
             /// probe at their height: what stands on an open shelf is lit as what stands before the shelf, not as the
             /// inside of a shut box. Called once every probe is in.
             /// </summary>
-            internal void LinkBuried(RoomFill.Grid grid)
+            internal void LinkBuried(LightGrid grid)
             {
                 m_ProbeFrom = new int[m_Probes.Count];
                 var free = new Dictionary<int, int>();
@@ -537,7 +537,7 @@ namespace Stealth.Level
             /// <summary>
             /// The same, unpacked and in the room's own order: probe k's six directions from k × <see cref="Axes"/> of
             /// <paramref name="local"/> (<see cref="ProbeCount"/> × Axes long). Light adds up: solved once for a lamp of
-            /// unit colour, the room's light for any colour of it is that times the colour (RoomFillField).
+            /// unit colour, the room's light for any colour of it is that times the colour (RoomGIField).
             /// <paramref name="glows"/> (may be null): sheets that glow by themselves — their light on the patches and,
             /// drawn by nothing else, straight on the probes too.
             /// <paramref name="beam"/> (not zero): the glows are windows a parallel beam of this direction comes through — only
@@ -815,9 +815,9 @@ namespace Stealth.Level
             /// Adds to <paramref name="local"/> the light that <paramref name="lamps"/> of a room beyond an open passage
             /// put straight on this room's probes (panels nothing draws: <see cref="Direct"/> lights only their own room):
             /// what of it comes through the passage — every wall the straight line crosses must be open
-            /// (<see cref="RoomFill.Grid.Opens"/>) — and past this room's furniture. Same storey only.
+            /// (<see cref="LightGrid.Opens"/>) — and past this room's furniture. Same storey only.
             /// </summary>
-            public bool Spill(RoomFill.Grid grid, IReadOnlyList<Lamp> lamps, Vector3[] local)
+            public bool Spill(LightGrid grid, IReadOnlyList<Lamp> lamps, Vector3[] local)
             {
                 bool any = false;
                 var spill = new Vector3[m_Probes.Count * Axes];
@@ -850,7 +850,7 @@ namespace Stealth.Level
             }
 
             /// <summary>Nothing shut stands on the straight line from a to b on a's storey (pure): every cell side it crosses is open.</summary>
-            public static bool Through(RoomFill.Grid grid, Vector3 a, Vector3 b)
+            public static bool Through(LightGrid grid, Vector3 a, Vector3 b)
             {
                 const float h = LevelMetrics.FloorHeight;
                 int f = Mathf.FloorToInt((a.y - 0.5f) / h);
@@ -916,15 +916,15 @@ namespace Stealth.Level
         }
 
         /// <summary>The probe index of a cell at a height layer (6 uints from index × 6).</summary>
-        public static int ProbeIndex(RoomFill.Grid grid, int f, int layer, int x, int z) => ((f * Layers + layer) * grid.NZ + z) * grid.NX + x;
+        public static int ProbeIndex(LightGrid grid, int f, int layer, int x, int z) => ((f * Layers + layer) * grid.NZ + z) * grid.NX + x;
 
         static Vector3 Grey(float a) => new(a, a, a);
 
         /// <summary>
-        /// Every room's patches and probes, from the fill's grid (the same rooms, the same shut and open sides), coloured and
+        /// Every room's patches and probes, from the light grid (the same rooms, the same shut and open sides), coloured and
         /// furnished by <paramref name="things"/> (null: grey and empty); the passages between rooms linked both ways.
         /// </summary>
-        public static Room[] Build(RoomFill.Grid grid, int rooms, Surfaces things = null)
+        public static Room[] Build(LightGrid grid, int rooms, Surfaces things = null)
         {
             var result = new Room[rooms];
             for (int i = 0; i < rooms; i++) result[i] = new Room();
@@ -1008,7 +1008,7 @@ namespace Stealth.Level
         }
 
         /// <summary>A wall strip on a side of a cell where the next cell is not the room; an open passage is linked to its other side.</summary>
-        static void Side(RoomFill.Grid grid, Room room, int f, int x, int z, int dx, int dz, int id, float y0, float top, Surfaces things,
+        static void Side(LightGrid grid, Room room, int f, int x, int z, int dx, int dz, int id, float y0, float top, Surfaces things,
             Dictionary<(int, int, int, int, int), (int room, int link)> open, Room[] rooms)
         {
             if (grid.RoomAt(f, x + dx, z + dz) == id) return;
@@ -1050,7 +1050,7 @@ namespace Stealth.Level
         }
 
         /// <summary>The free part of a furniture box's side toward the next cell of the room (not against a wall, not against a taller box).</summary>
-        static void FurnitureSide(RoomFill.Grid grid, Room room, int f, int x, int z, int dx, int dz, int id, float y0, float bottom, float top, Vector3 paint, Surfaces things)
+        static void FurnitureSide(LightGrid grid, Room room, int f, int x, int z, int dx, int dz, int id, float y0, float bottom, float top, Vector3 paint, Surfaces things)
         {
             if (grid.RoomAt(f, x + dx, z + dz) != id) return;
             float lo = bottom, hi = top;

@@ -163,7 +163,7 @@ namespace Stealth.Dev
                 }
                 Debug.Log($"[AUTOTEST tweak] {rule}: {count} materials");
             }
-            if (!string.IsNullOrEmpty(Opt("mats"))) { SurfaceAlbedo.Forget(); RoomFillField.RereadSurfaces(); }
+            if (!string.IsNullOrEmpty(Opt("mats"))) { SurfaceAlbedo.Forget(); RoomGIField.RereadSurfaces(); }
         }
 
         /// <summary>Every opaque non-metal's colour black: what is left on the screen is what surfaces mirror — highlights and reflections. The bounce is not solved again.</summary>

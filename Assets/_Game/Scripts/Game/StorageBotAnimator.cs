@@ -11,8 +11,8 @@ namespace Stealth.Game
     /// a grate and the drop out of one played to their end, the reaction to a pat, curled up asleep in the trunk, sat down
     /// where it was called (turning its head to the nearest player within the neck's reach, <see cref="StorageBotRules.HeadTurn"/>);
     /// on the floor its paws are set on the real floor under it (the navmesh lies a little above it, <see cref="StorageBotRules.Ground"/>);
-    /// crawling in a duct it is pressed flat and the team sees it through the ceilings, outlined (its renderers on
-    /// <see cref="StorageBotRules.XrayLayer"/>, drawn by the x-ray passes like a marked robot, in its own colour).
+    /// crawling in a duct it is pressed flat and the team sees it through the ceilings, outlined (<see cref="StorageBotRules.XrayOf"/>:
+    /// drawn by the x-ray passes like a marked robot, in its own colours).
     /// </summary>
     public class StorageBotAnimator : MonoBehaviour
     {
@@ -32,8 +32,7 @@ namespace Stealth.Game
         int m_Pets;
         StorageBotRules.Take m_Take = StorageBotRules.Take.Move;
         Renderer[] m_Renderers;
-        int[] m_Layers;
-        int m_Xray = -1;
+        Stealth.Level.XrayLook m_Xray;
 
         void Awake()
         {
@@ -43,20 +42,14 @@ namespace Stealth.Game
             m_BaseScale = Model.localScale;
             m_BaseLocal = Model.localPosition;
             m_Renderers = Model.GetComponentsInChildren<Renderer>(true);
-            m_Layers = new int[m_Renderers.Length];
-            for (int i = 0; i < m_Renderers.Length; i++) m_Layers[i] = m_Renderers[i].gameObject.layer;
         }
 
-        /// <summary>Outlined through walls and ceilings: green while he comes to a call or runs back to the car, blue while in
-        /// a duct otherwise (or on his way up into one and down out of it), otherwise on his own layers (-1).</summary>
-        void Xray(int layer)
+        /// <summary>Outlined through walls and ceilings, or (<see cref="Stealth.Level.XrayLook.None"/>) seen only in view.</summary>
+        void Xray(Stealth.Level.XrayLook look)
         {
-            if (layer == m_Xray || m_Renderers == null) return;
-            Stealth.Level.XrayPasses.Use(this, m_Xray, false);
-            Stealth.Level.XrayPasses.Use(this, layer, true);
-            m_Xray = layer;
-            for (int i = 0; i < m_Renderers.Length; i++)
-                if (m_Renderers[i] != null) m_Renderers[i].gameObject.layer = layer >= 0 ? layer : m_Layers[i];
+            if (look == m_Xray || m_Renderers == null) return;
+            m_Xray = look;
+            Stealth.Level.XrayPasses.Show(this, look, m_Renderers);
         }
 
         void LateUpdate()

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// Contact shadows of the picture (Art/Shaders/ScreenBounce.shader): a small thing on a desk is too thin for a lamp's
+    /// Contact shadows of the picture (Art/Shaders/ContactShadows.shader): a small thing on a desk is too thin for a lamp's
     /// shadow map and seems to float, so the full-screen pass walks a hand's breadth from every pixel towards the nearest
     /// ceiling lamps over the depth of the screen, and darkens the pixel by the share of the light something stands in
     /// the way of. Hands the pass those lamps. A picture only: robots read the light through <see cref="LightSource"/>.

@@ -20,7 +20,7 @@ import bmesh
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import generate_models as g  # noqa: E402  (out_dir, category(), set_pivot(), ITEM_CELL)
+import generate_models as g  # noqa: E402  (out_dir, category(), set_pivot())
 import meshfix  # noqa: E402
 import printed  # noqa: E402
 import shapebake  # noqa: E402
@@ -112,7 +112,7 @@ def place_on(bms, loc=(0, 0, 0), rot=(0, 0, 0)):
 
 def model_item_diamond():
     """Brilliant-cut gem standing on its culet: 8 pavilion mains, a girdle band, a crown of bezels and stars around an
-    octagonal table. Flat-shaded so every facet catches its own light. One object (the game tints it)."""
+    octagonal table. Flat-shaded so every facet catches its own light."""
     R = 0.1
     z_mid, z_gb, z_gt, z_bez, z_tab = 0.046, 0.095, 0.104, 0.127, 0.153
     bm = bmesh.new()
@@ -146,7 +146,7 @@ def model_item_diamond():
     F(t)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     s.part("Body", [bm], flat=True)
-    return export("item_diamond")
+    return export("item_diamond_model")
 
 
 def key_shape(z0, h):
@@ -666,62 +666,8 @@ def model_item_beltbag_model():
     return export("item_beltbag_model")
 
 
-# --------------------------------------------------------------------------- the first-person hand with the flashlight
-
-def model_view_flashlight():
-    """What the player sees holding the flashlight: a right forearm in a sleeve coming from the bottom right of the view,
-    the hand closed round the flashlight's grip, the light pointing ahead (Blender -Y = the view's forward). Origin at
-    the grip; the lens is 0.19 m ahead of it (PlayerController.Flashlight's beam starts there)."""
-    import math as m
-    r = 0.017
-    # the flashlight along -Y: tail cap at +0.09, the flared head and lens at -0.19
-    torch = [s.rcyl(r, 0.2, (0, 0.0, 0), axis="Y", seg=20, r=0.003),
-             s.rcyl(0.019, 0.02, (0, 0.09, 0), axis="Y", seg=20, r=0.004)]
-    torch += [s.rcyl(0.0185, 0.006, (0, 0.05 - k * 0.016, 0), axis="Y", seg=20, r=0.001) for k in range(3)]
-    s.part("AccentTorch", torch)
-    s.part("AccentHead", [s.rcyl(r, 0.045, (0, -0.1225, 0), axis="Y", seg=24, r=0.002, radius2=0.03),
-                          s.rcyl(0.031, 0.024, (0, -0.157, 0), axis="Y", seg=24, r=0.003)])
-    s.part("AccentLens", [s.rcyl(0.026, 0.004, (0, -0.17, 0), axis="Y", seg=24, r=0.001)])
-    _view_hand()                                               # the right hand closed round the grip (and its sleeve)
-    return export("view_flashlight")
-
-
-def _view_hand(grip=0.017):
-    """The right hand closed round a grip along -Y (its axis through the origin, `grip` m thick) and the forearm in its
-    sleeve going off to the bottom right: Body = skin, AccentSleeve = the sleeve (shared by the flashlight and the grip)."""
-    import math as m
-    # a fist, not a claw: four fingers thick enough to touch each other, curled tight round the grip (the knuckles a
-    # ridge on top, the tips tucked under), the thumb lying across them; the palm a soft block behind
-    fingers = []
-    for k in range(4):
-        y = 0.033 - k * 0.0205
-        rf = 0.0118 - 0.0009 * k
-        rr = grip + rf + 0.001                                   # round the grip, just touching it
-        pts = [(0.034, y, 0.028)] + [(rr * m.cos(a), y, rr * m.sin(a)) for a in [m.radians(d) for d in (25, -30, -90, -150, -200)]]
-        fingers.append(s.tube(pts, rf, res=2, segments_per=4))
-    palm = s.rbox((0.042, 0.092, 0.07), (0.044, 0.0, -0.002), r=0.02, seg=3)
-    thumb = s.tube([(0.038, 0.034, 0.03), (0.022, 0.008, 0.036), (0.004, -0.02, 0.033), (-0.012, -0.03, 0.022)], 0.0125,
-                   res=2, segments_per=4, radii=[1.0, 1.0, 0.92, 0.85])
-    wrist = s.rcyl(0.032, 0.06, (0.05, 0.075, -0.012), axis="Y", seg=20, r=0.01, rot=(m.radians(8), 0, m.radians(-12)))
-    forearm = s.tube([(0.052, 0.09, -0.014), (0.085, 0.22, -0.05), (0.12, 0.38, -0.09)], 0.034, res=5, segments_per=6,
-                     radii=[1.0, 1.15, 1.3])
-    s.part("Body", [*fingers, palm, thumb, wrist, forearm])
-    sleeve = s.tube([(0.095, 0.25, -0.058), (0.13, 0.42, -0.1)], 0.048, res=5, segments_per=4)
-    cuff = s.tube([(0.088, 0.235, -0.054), (0.096, 0.26, -0.06)], 0.05, res=5, segments_per=2)
-    s.part("AccentSleeve", [sleeve, cuff])
-
-
-def model_view_grip():
-    """The hand alone, closed round whatever the hand slot holds (PlayerController.HeldHand): the thing is put in the fist
-    in Unity (ItemCatalog.HeldPoseOf), its grip on the origin, pointing along -Y (the view's forward). A tight fist (a
-    key's bow, a screwdriver's handle): round the flashlight's thickness it read as an empty C."""
-    _view_hand(grip=0.009)
-    return export("view_grip")
-
-
 MODELS = {
-    "view_grip": model_view_grip,
-    "item_diamond": model_item_diamond,
+    "item_diamond_model": model_item_diamond,
     "item_key": model_item_key,
     "item_stun": model_item_stun,
     "lure_speaker": model_lure_speaker,
@@ -736,7 +682,6 @@ MODELS = {
     "item_cans_model": model_item_cans_model,
     "item_screwdriver_model": model_item_screwdriver_model,
     "item_beltbag_model": model_item_beltbag_model,
-    "view_flashlight": model_view_flashlight,
 }
 
 

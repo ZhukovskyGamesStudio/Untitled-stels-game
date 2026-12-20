@@ -121,7 +121,7 @@ namespace Stealth.Dev
                 }
             }
             foreach (var (name, feet, target) in views) Log($"look: view {name} from {feet:0.00} to {target:0.00}");
-            Log($"look: settings — smoothing {GameSettings.Smoothing}, texture size {GameSettings.TextureSize}, old lighting {DevFlags.OldLighting}, old textures {DevFlags.OldTextures}, fov {GameSettings.Fov:0}");
+            Log($"look: settings — smoothing {GameSettings.Smoothing}, texture size {GameSettings.TextureSize}, old textures {DevFlags.OldTextures}, fov {GameSettings.Fov:0}");
             // the room's reflection is a picture taken a while ago (RoomProbes.RefreshEvery): left to itself it is re-taken
             // once somewhere in the run, under whichever variant is on — so every variant takes its own, and waits for it
             IEnumerator FreshProbes()
@@ -156,23 +156,11 @@ namespace Stealth.Dev
         static IEnumerable<(string, System.Func<System.Action>)> LookVariants()
         {
             var style = VisualStyles.Current;
-            float bounce = style != null ? style.Grade.Bounce : 0f, reach = style != null ? style.Grade.BounceReach : 1.6f;
-            System.Action Fill(float k)
-            {
-                float was = RoomFillField.Strength;
-                RoomFillField.Strength = was * k;
-                return () => RoomFillField.Strength = was;
-            }
             System.Action Pool(float pool)
             {
                 float was = LightSource.LampPool;
                 LightSource.LampPool = pool;
                 return () => LightSource.LampPool = was;
-            }
-            System.Action Bounce(float strength)
-            {
-                VisualStyles.Bounce(strength, reach);
-                return () => VisualStyles.Bounce(bounce, reach);
             }
             System.Action Soft()
             {
@@ -435,7 +423,7 @@ namespace Stealth.Dev
                     Retake();
                 };
             }
-            System.Action Clean(float k) => All(() => Gi(k), () => Fill(0f), ProbesFull, NoLampsInProbes)();
+            System.Action Clean(float k) => All(() => Gi(k), ProbesFull, NoLampsInProbes)();
 #if SURFACE_CACHE
             // rounds 13-17, reverted (to try again: the "Surface Cache GI" note in the stealth-styles skill lists what it needs,
             // static batching off and the shader's debug globals among them): URP's Surface Cache GI, on by default once its
@@ -445,9 +433,9 @@ namespace Stealth.Dev
                 var o = p.TryGet<SurfaceCacheGIVolumeOverride>(out var have) ? have : p.Add<SurfaceCacheGIVolumeOverride>(true);
                 o.enabled.Override(on);
             });
-            // round fifteen: why the bounce is weak. Room fill off and our shading in all; "view" shows the light arriving
+            // round fifteen: why the bounce is weak. Our shading in all; "view" shows the light arriving
             // from all round alone (_StealthGiView), "x" multiplies it (_StealthGiScale).
-            System.Action Base(bool on) => All(() => SurfaceCache(on), () => Fill(0f), Ours)();
+            System.Action Base(bool on) => All(() => SurfaceCache(on), Ours)();
             System.Action Small() => Grade(p =>
             {
                 var o = p.TryGet<SurfaceCacheGIVolumeOverride>(out var have) ? have : p.Add<SurfaceCacheGIVolumeOverride>(true);
@@ -575,9 +563,7 @@ namespace Stealth.Dev
             yield return ("3_no_shapes", OldTextures);
             yield return ("4_tex_full", () => TexSize(TextureSize.Full));
             yield return ("5_no_specaa", () => Global("_SpecularAAOff", 1f));
-            yield return ("6_no_bounce", () => Bounce(0f));
             yield return ("7_no_contact", () => Contact(0f));
-            yield return ("8_no_fill", () => Fill(0f));
             // (round eighteen's: Ours, All(Ours, MirrorsAll), All(Ours, RealMetals); ScanColours needs python Tools/Art/lookdev_raw_albedo.py)
 #endif
         }

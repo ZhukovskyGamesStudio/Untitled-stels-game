@@ -420,7 +420,7 @@ namespace Stealth.EditorTools
         /// A talking robot's mouth (<see cref="RobotMouth"/>): a 3D source at its head with a flat rolloff (the line's gain is
         /// the mouth's) and the filters that place it in the house.
         /// </summary>
-        internal static RobotMouth AddRobotMouth(Transform parent, Stealth.Enemies.RobotController robot)
+        internal static RobotMouth AddRobotMouth(Transform parent, Stealth.Enemies.Detector robot)
         {
             var go = Child(parent, "Mouth", new Vector3(0f, 1.6f, 0f));
             var source = go.AddComponent<AudioSource>();

@@ -4,8 +4,7 @@ using UnityEngine;
 namespace Stealth.Configs
 {
     /// <summary>
-    /// Loot colours: name, colour, value and spawn weight (shapes are fixed by the meshes). Edit Data/Config/Items.asset.
-    /// The order of colours matches the item materials (Art/Materials/Items/Item_N) — rebuild assets after adding one.
+    /// Loot's rarities (their colours in the interface, value and spawn weight), safes, tasks and crafting. Edit Data/Config/Items.asset.
     /// </summary>
     [CreateAssetMenu(menuName = "Stealth/Config/Items", fileName = "Items")]
     public class ItemsConfig : ScriptableObject

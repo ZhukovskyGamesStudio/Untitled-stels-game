@@ -48,7 +48,6 @@ namespace Stealth.Audio
         AudioMix m_Mix;
         int m_NextVoice;
         VoiceUse[] m_Uses;  // what each of Voices is doing, gathered for a new sound
-        bool[] m_VoiceLine; // a spoken line went out on it last
         AudioSource m_Music; // the one fading in
         // Crossfade weights (0..1): the settings' volume multiplies them, so a slider acts at once.
         float m_WeightA, m_WeightB, m_Inside, m_Outside, m_Siren;
@@ -80,8 +79,6 @@ namespace Stealth.Audio
             public int FootFrame = -1;
             // a robot with lines of its own (RobotLineSet): what it did last frame, its next murmur, its last take of each line
             public RobotDoing Doing; public RobotLine Aside; public float NextAside; public int[] LastTake;
-            // the source its line is playing on and the line (a voice taken by another sound since is let go)
-            public AudioSource Speaking; public AudioClip Said; public float SaidVolume;
         }
 
         readonly Dictionary<PlayerController, Walker> m_Players = new();
@@ -91,9 +88,6 @@ namespace Stealth.Audio
         VoiceTurns m_Turns, m_Stingers;
         /// <summary>Two detectors' stingers less than this apart are one, seconds.</summary>
         const float StingerGap = 0.5f;
-
-        // which robot's line each voice is playing (a voice taken by any other sound is no one's)
-        readonly Dictionary<AudioSource, Watched> m_Speaker = new();
 
         void Awake()
         {
@@ -161,47 +155,29 @@ namespace Stealth.Audio
 
         // ------------------------------------------------------------------ one-shots
 
-        public void PlayAt(AudioClip clip, Vector3 position, float volume, Sfx.Group group, float pitch) =>
-            PlayAt(clip, position, volume, group, pitch, false, false);
-
-        /// <summary>Unity's own order when more sounds play than it mixes (0 first): speech before steps and motors.</summary>
-        const int LinePriority = 32, SoundPriority = 128;
-
         /// <summary>The volume a one-shot of <paramref name="group"/> plays at from <paramref name="position"/> (its floors' muffling in).</summary>
         float Loudness(float volume, Sfx.Group group, Vector3 position) => Mathf.Clamp01(volume * GroupVolume(group) * Muffle(position));
 
-        /// <summary>
-        /// A one-shot in the world; <paramref name="backwards"/> plays it from its end (a negative pitch from the last sample:
-        /// the clips are decompressed on load, so the source can run them the other way). A spoken <paramref name="line"/> keeps
-        /// its voice to its end; null when there was none for the sound (<see cref="AudioRules.PickVoice"/>).
-        /// </summary>
-        AudioSource PlayAt(AudioClip clip, Vector3 position, float volume, Sfx.Group group, float pitch, bool backwards, bool line)
+        /// <summary>A one-shot in the world, on one of the shared voices (<see cref="AudioRules.PickVoice"/>).</summary>
+        public void PlayAt(AudioClip clip, Vector3 position, float volume, Sfx.Group group, float pitch)
         {
-            if (Voices.Length == 0) return null;
+            if (Voices.Length == 0) return;
             m_Uses ??= new VoiceUse[Voices.Length];
-            m_VoiceLine ??= new bool[Voices.Length];
             for (int i = 0; i < Voices.Length; i++)
             {
                 var v = Voices[i];
                 bool busy = v.isPlaying;
-                float heard = busy ? AudioRules.Heard(v.volume, Vector3.Distance(m_Listener, v.transform.position), v.minDistance, v.maxDistance) : 0f;
-                m_Uses[i] = new VoiceUse(busy, m_VoiceLine[i], heard);
+                m_Uses[i] = new VoiceUse(busy, busy ? AudioRules.Heard(v.volume, Vector3.Distance(m_Listener, v.transform.position), v.minDistance, v.maxDistance) : 0f);
             }
-            int pick = AudioRules.PickVoice(m_Uses, m_NextVoice, line);
-            if (pick < 0) return null; // (every voice is speaking)
+            int pick = AudioRules.PickVoice(m_Uses, m_NextVoice);
             m_NextVoice = (pick + 1) % Voices.Length;
-            m_VoiceLine[pick] = line;
             var voice = Voices[pick];
-            voice.priority = line ? LinePriority : SoundPriority;
-            m_Speaker.Remove(voice);
             voice.transform.position = position;
-            voice.pitch = backwards ? -Mathf.Abs(pitch) : Mathf.Abs(pitch);
+            voice.pitch = pitch;
             voice.clip = clip;
-            voice.timeSamples = backwards ? Mathf.Max(0, clip.samples - 1) : 0;
             voice.volume = Loudness(volume, group, position);
             voice.Play();
             Played++;
-            return voice;
         }
 
         public void PlayFlat(AudioClip clip, float volume, Sfx.Group group)
@@ -250,7 +226,6 @@ namespace Stealth.Audio
             if (!inGame)
             {
                 m_Detectors.Clear();
-                m_Speaker.Clear();
                 m_Turns.Clear();
                 m_Stingers.Clear();
                 m_LastLevel = -1;
@@ -681,7 +656,7 @@ namespace Stealth.Audio
                     continue;
                 }
                 if (d.IsHacked && !w.Hacked) Sfx.At(Bank.Hacked, d.Position, AudioRules.HackedVolume);
-                if (d.IsHacked && !w.Hacked) Hush(d, w); // (powered down mid-word)
+                if (d.IsHacked && !w.Hacked) m_Turns.Stop(Time.time, d); // (powered down mid-word: its mouth falls silent)
                 w.Hacked = d.IsHacked;
                 var robot = d as RobotController;
                 var cue = AudioRules.Cue(w.Level, level);
@@ -781,7 +756,6 @@ namespace Stealth.Audio
         /// <summary>A robot's voice lines; one line at a time per robot (the next one waits for the current to finish).</summary>
         void UpdateVoice(RobotController robot, Watched w)
         {
-            FollowVoice(robot, w);
             var lines = robot.Sounds != null ? robot.Sounds.Lines : null;
             if (lines != null) { UpdateLines(robot, w, lines); return; }
             if (robot.IsHacked)
@@ -807,10 +781,19 @@ namespace Stealth.Audio
             if (clip != null) Queue(w, clip, voice is RobotVoice.Spotted or RobotVoice.Chase ? LineWeight.Warning : LineWeight.News);
             if (w.Queued == null || Time.time < w.VoiceFree) return;
             float pitch = own != null ? own.VoicePitch : AudioRules.VoicePitch(robot.Kind);
-            if (!TakesTurn(robot, w, Heard(1f, robot.Position), pitch)) return;
+            SayQueued(robot, w, pitch, Announcement);
+        }
+
+        /// <summary>How loud a guard's or a device's announcement leaves its mouth (a robot with lines of its own talks: the group's volume alone).</summary>
+        float Announcement => m_Mix.Robots * Tuning.Audio.RobotVoice.Announce;
+
+        /// <summary>The waiting line, once it has its turn, from the robot's own mouth.</summary>
+        void SayQueued(RobotController robot, Watched w, float pitch, float volume)
+        {
+            if (!TakesTurn(robot, w, robot.Mouth.HeardAt(volume), pitch)) return;
             // a player who woke in the nurse's bed hearing voices backwards hears the robots' too
             var me = LocalPlayer;
-            Speak(w, PlayAt(w.Queued, robot.Position, 1f, Sfx.Group.Robots, pitch, me != null && me.HearsBackwards, true), 1f);
+            robot.Mouth.Say(w.Queued, pitch, volume, me != null && me.HearsBackwards);
             VoiceLines++;
             w.VoiceFree = Time.time + w.Queued.length - 0.1f;
             w.Queued = null;
@@ -854,16 +837,7 @@ namespace Stealth.Audio
                 if (takes[k] != null) Queue(w, takes[k], isAside ? LineWeight.Aside : line is RobotLine.Spotted or RobotLine.Chase ? LineWeight.Warning : LineWeight.News);
             }
             if (w.Queued == null || Time.time < w.VoiceFree) return;
-            float heard = robot.Mouth != null ? robot.Mouth.HeardAt(m_Mix.Robots) : Heard(1f, robot.Position);
-            if (!TakesTurn(robot, w, heard, lines.Pitch)) return;
-            var me = LocalPlayer;
-            bool backwards = me != null && me.HearsBackwards;
-            // from its own mouth, placed in the house (walls, room, a real fade); a robot without one — the shared one-shots
-            if (robot.Mouth != null) robot.Mouth.Say(w.Queued, lines.Pitch, m_Mix.Robots, backwards);
-            else Speak(w, PlayAt(w.Queued, robot.Position, 1f, Sfx.Group.Robots, lines.Pitch, backwards, true), 1f);
-            VoiceLines++;
-            w.VoiceFree = Time.time + w.Queued.length - 0.1f;
-            w.Queued = null;
+            SayQueued(robot, w, lines.Pitch, m_Mix.Robots);
         }
 
         static void Queue(Watched w, AudioClip clip, LineWeight weight) => (w.Queued, w.QueuedAt, w.QueuedWeight, w.QueuedHeld) = (clip, Time.time, weight, false);
@@ -890,54 +864,11 @@ namespace Stealth.Audio
         /// A device's line (the motion sensor's): said at once, over anything — the player must hear a scan begin — its own
         /// earlier line cut; the robots wait for it.
         /// </summary>
-        public void SayLine(Detector device, AudioClip clip)
+        public void SayLine(RobotMouth mouth, AudioClip clip)
         {
-            m_Detectors.TryGetValue(device, out var w);
-            if (w != null) Hush(device, w);
-            m_Turns.Start(Time.time, device, clip, clip.length, Heard(1f, device.Position), LineWeight.News);
-            var source = PlayAt(clip, device.Position, 1f, Sfx.Group.Robots, 1f, false, true);
-            if (w != null) Speak(w, source, 1f);
-        }
-
-        /// <summary>Cuts the line it is saying.</summary>
-        void Hush(Detector d, Watched w)
-        {
-            m_Turns.Stop(Time.time, d);
-            if (Saying(w)) w.Speaking.Stop();
-            w.Speaking = null;
-            w.Said = null;
-        }
-
-        /// <summary>The source it spoke on still plays its line (not taken by another sound since).</summary>
-        bool Saying(Watched w) =>
-            w.Speaking != null && w.Speaking.isPlaying && w.Speaking.clip == w.Said && m_Speaker.TryGetValue(w.Speaking, out var speaker) && speaker == w;
-
-        /// <summary>Remembers the source a robot's line went out on, so the line can go where the robot goes.</summary>
-        void Speak(Watched w, AudioSource source, float volume)
-        {
-            if (source != null) m_Speaker[source] = w;
-            w.Speaking = source;
-            w.Said = source != null ? source.clip : null;
-            w.SaidVolume = volume;
-        }
-
-        /// <summary>
-        /// A robot's line keeps coming from its mouth while it moves (a line is seconds long: a nurse in a chase covers
-        /// metres in it, and a line left where it began was heard from behind her), its floors' muffling kept up too.
-        /// </summary>
-        void FollowVoice(RobotController robot, Watched w)
-        {
-            var source = w.Speaking;
-            if (source == null) return;
-            if (!Saying(w))
-            {
-                w.Speaking = null;
-                w.Said = null;
-                return;
-            }
-            var at = robot.Position;
-            source.transform.position = at;
-            source.volume = Loudness(w.SaidVolume, Sfx.Group.Robots, at);
+            m_Turns.Stop(Time.time, mouth.Speaker);
+            m_Turns.Start(Time.time, mouth.Speaker, clip, clip.length, mouth.HeardAt(Announcement), LineWeight.News);
+            mouth.Say(clip, 1f, Announcement, false);
         }
 
         static int[] NoTakes()

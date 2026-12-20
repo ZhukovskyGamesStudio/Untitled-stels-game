@@ -54,19 +54,14 @@ namespace Stealth.Dev
         /// </summary>
         internal IEnumerator RoomExportScenario()
         {
-            const float fill = OldFill;
             return RoomShots("roomexport", true, new (string, Func<Action>)[]
             {
-                ("a_now", () => Bounce(fill, 0f)),
-                ("b_gi_060", () => Both(GIMode(0), Bounce(0f, 0.6f))),
-                ("c_agx_direct", () => Both(NeutralGrade(), Bounce(0f, 0f))),
-                ("d_agx_now", () => Both(NeutralGrade(), Bounce(fill, 0f))),
-                ("e_agx_gi_100", () => Both(NeutralGrade(), GIMode(0), Bounce(0f, 1f))),
+                ("a_now", () => null),
+                ("b_gi_060", () => Both(GIMode(0), Bounce(0.6f))),
+                ("c_agx_direct", () => Both(NeutralGrade(), Bounce(0f))),
+                ("e_agx_gi_100", () => Both(NeutralGrade(), GIMode(0), Bounce(1f))),
             });
         }
-
-        /// <summary>The even room fill the style had before the solved bounce took its place (StyleGrade.RoomFill).</summary>
-        internal const float OldFill = 0.45f;
 
         /// <summary>
         /// What the hospital's finishes are multiplied by to be as they were before 2026-12-08, near white (the floor 0.66,
@@ -77,8 +72,8 @@ namespace Stealth.Dev
 
         /// <summary>
         /// The scenario "value": the path traced room (roomexport) said the picture was flat because the finishes were near
-        /// white, not because light was missing. The same eye: as the game is now (real finishes, the solved bounce); as it
-        /// was (white finishes, the even fill); the old finishes under the solved bounce; now with more contrast; now under
+        /// white, not because light was missing. The same eye: as the game is now (real finishes, the solved bounce); the
+        /// old finishes under the solved bounce; now with more contrast; now under
         /// the neutral curve (the path tracer's neighbour); now a third of a stop down.
         /// </summary>
         internal IEnumerator ValueScenario()
@@ -86,12 +81,11 @@ namespace Stealth.Dev
             return RoomShots("value", false, new (string, Func<Action>)[]
             {
                 ("a_now", () => null),
-                ("b_before", () => Both(Tint(OldFinishes), Bounce(OldFill, 0f))),
                 ("c_white_finishes", () => Tint(OldFinishes)),
                 ("d_contrast_10", () => Contrast(10f)),
                 ("e_agx", () => NeutralGrade()),
                 ("f_exposure_100", () => Exposure(1f)),
-                ("i_gi_x4", () => Bounce(0f, 4f)),
+                ("i_gi_x4", () => Bounce(4f)),
             });
         }
 
@@ -109,12 +103,12 @@ namespace Stealth.Dev
                     m.SetColor("_BaseColor", new Color(g.r, g.g, g.b, c.a));
                 }
             SurfaceAlbedo.Forget();
-            RoomFillField.RereadSurfaces();
+            RoomGIField.RereadSurfaces();
             return () =>
             {
                 foreach (var (m, c) in old) if (m != null) m.SetColor("_BaseColor", c);
                 SurfaceAlbedo.Forget();
-                RoomFillField.RereadSurfaces();
+                RoomGIField.RereadSurfaces();
             };
         }
 
@@ -163,23 +157,23 @@ namespace Stealth.Dev
         {
             var switchLights = typeof(GameManager).GetMethod("SwitchLightsServer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
             void Flip() => switchLights?.Invoke(GameManager.Instance, new object[] { room });
-            int solves = RoomFillField.Solves;
-            Log($"switch: solve {RoomFillField.LastSolveMs:0} ms ({RoomFillField.LastSolveInfo}); solves so far {solves}");
+            int solves = RoomGIField.Solves;
+            Log($"switch: solve {RoomGIField.LastSolveMs:0} ms ({RoomGIField.LastSolveInfo}); solves so far {solves}");
             foreach (string state in new[] { "off", "on" })
             {
                 Flip();
                 yield return new WaitForSeconds(0.25f);
                 yield return Shot($"{state}_quarter_second");
-                Log($"switch: {state}: busy {RoomFillField.GIBusy}, solves since the first shot {RoomFillField.Solves - solves}");
+                Log($"switch: {state}: busy {RoomGIField.GIBusy}, solves since the first shot {RoomGIField.Solves - solves}");
                 yield return new WaitForSeconds(3f);
                 yield return Shot($"{state}_3s");
-                Log($"switch: {state} + 3 s: busy {RoomFillField.GIBusy}, solves since the first shot {RoomFillField.Solves - solves}");
+                Log($"switch: {state} + 3 s: busy {RoomGIField.GIBusy}, solves since the first shot {RoomGIField.Solves - solves}");
             }
         }
 
         /// <summary>
         /// The scenario "tasklight" (2026-12-09): the equipment's working lights (EquipmentLight: bench strips, the lit
-        /// fridge and fume hood) and the windows' night glow (RoomFillField.WindowGlow), each picture without and with
+        /// fridge and fume hood) and the windows' night glow (RoomGIField.WindowGlow), each picture without and with
         /// them, from two corners. First the room lit as the house has it — the ceiling untouched, nothing robots see by
         /// changes; then with its switch off — the dark room the game already has.
         /// </summary>
@@ -197,23 +191,23 @@ namespace Stealth.Dev
             s_Trial = true;
             // (trial switches: moon bounce times, eye adaptation stops, exposure offset stops, solved bounce times)
             float Num(string name, float otherwise) => float.TryParse(Opt(name), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v) ? v : otherwise;
-            RoomFillField.MoonBounce = Num("moonbounce", 1f);
+            RoomGIField.MoonBounce = Num("moonbounce", 1f);
             VisualStyles.EyeAdapt = Num("eyeadapt", VisualStyles.EyeAdapt);
             VisualStyles.ExposureOffset = Num("exposure", 0f);
-            RoomFillField.GIStrength *= Num("gi", 1f);
-            Debug.Log($"[AUTOTEST tasklight] trial moonbounce {RoomFillField.MoonBounce}, eyeadapt {VisualStyles.EyeAdapt}, exposure {VisualStyles.ExposureOffset}, gi {RoomFillField.GIStrength}");
+            RoomGIField.GIStrength *= Num("gi", 1f);
+            Debug.Log($"[AUTOTEST tasklight] trial moonbounce {RoomGIField.MoonBounce}, eyeadapt {VisualStyles.EyeAdapt}, exposure {VisualStyles.ExposureOffset}, gi {RoomGIField.GIStrength}");
         }
 
         /// <summary>The room's dressing — its equipment's lights and its windows' glow — off (and back on by what it returns).</summary>
         internal static Action Dressing(bool on)
         {
             bool wasOff = DevFlags.NoEquipmentLights;
-            var wasGlow = RoomFillField.WindowGlow;
-            var wasScreen = RoomFillField.ScreenGlow;
-            if (!on) RoomFillField.ScreenGlow = Vector3.zero;
+            var wasGlow = RoomGIField.WindowGlow;
+            var wasScreen = RoomGIField.ScreenGlow;
+            if (!on) RoomGIField.ScreenGlow = Vector3.zero;
             DevFlags.NoEquipmentLights = !on;
-            if (!on) RoomFillField.WindowGlow = Vector3.zero;
-            return () => { DevFlags.NoEquipmentLights = wasOff; RoomFillField.WindowGlow = wasGlow; RoomFillField.ScreenGlow = wasScreen; };
+            if (!on) RoomGIField.WindowGlow = Vector3.zero;
+            return () => { DevFlags.NoEquipmentLights = wasOff; RoomGIField.WindowGlow = wasGlow; RoomGIField.ScreenGlow = wasScreen; };
         }
 
         /// <summary>A scenario's option: the argument -name, or the environment variable NAME (Tools/dev.sh run passes no arguments of its own on).</summary>
@@ -235,7 +229,7 @@ namespace Stealth.Dev
                 LookFrom(from, room.Center + Vector3.up * 0.9f);
                 yield return new WaitForSeconds(2f);
                 yield return Shot(name);
-                Log($"tasklight: [{name}] light on me {Stealth.Enemies.Perception.IlluminationOf(Me):0.000}, equipment lights {EquipmentLight.All.Count}, solve: {RoomFillField.LastSolveInfo}");
+                Log($"tasklight: [{name}] light on me {Stealth.Enemies.Perception.IlluminationOf(Me):0.000}, equipment lights {EquipmentLight.All.Count}, solve: {RoomGIField.LastSolveInfo}");
                 if (other != default)
                 {
                     LookFrom(other, room.Center + Vector3.up * 0.9f);
@@ -252,7 +246,7 @@ namespace Stealth.Dev
                 var inside = w.pos + Quaternion.Euler(0f, w.yaw, 0f) * Vector3.forward * (HousePlan.Res * 0.5f);
                 return l.Plan.SpaceAt(Mathf.Clamp(LevelLayout.FloorOf(w.pos.y), 0, l.Plan.Floors - 1), new Vector2(inside.x, inside.z)) == id;
             }).GroupBy(w => Mathf.RoundToInt(w.yaw)).OrderByDescending(g => g.Count()).Select(g => (float)g.Key).ToList();
-            RoomFillField.NoMoonBounce = Opt("nomoonbounce") == "1";
+            RoomGIField.NoMoonBounce = Opt("nomoonbounce") == "1";
             Log($"tasklight: moon {(moon != null ? $"{moon.intensity:0.00} {moon.color} {moon.transform.eulerAngles}" : "none")}, the room's window walls face {string.Join(", ", yaws)}");
             if (moon != null && yaws.Count > 0)
             {
@@ -266,8 +260,8 @@ namespace Stealth.Dev
                 var inv = System.Globalization.CultureInfo.InvariantCulture;
                 var powers = (Opt("streetpowers") ?? "1,2.5").Split(',').Select(x => float.Parse(x, inv)).ToList();
                 float glowTimes = float.TryParse(Opt("streetglow"), System.Globalization.NumberStyles.Float, inv, out float sg) ? sg : 1f;
-                var glow = RoomFillField.WindowGlow;
-                RoomFillField.WindowGlow = glow * glowTimes;
+                var glow = RoomGIField.WindowGlow;
+                RoomGIField.WindowGlow = glow * glowTimes;
                 for (int k = 0; k < powers.Count; k++)
                 {
                     string name = $"{(char)('e' + k)}_dark_street_{Mathf.RoundToInt(powers[k] * 100f)}";
@@ -283,7 +277,7 @@ namespace Stealth.Dev
                         yield return Shot($"{name}_view2");
                     }
                 }
-                RoomFillField.WindowGlow = glow;
+                RoomGIField.WindowGlow = glow;
                 moon.transform.rotation = rotation;
                 moon.color = colour;
                 moon.intensity = intensity;
@@ -355,8 +349,7 @@ namespace Stealth.Dev
                 ("b_occlusion_as_was", () => Both(SsaoParam("Mode", "SSAO"), SsaoParam("Radius", 0.38f), SsaoParam("Intensity", 0.5f), SsaoParam("DirectLightingStrength", 0.32f))),
                 ("c_occlusion_none", () => SsaoParam("Intensity", 0f)),
                 ("d_shadows_fixed_width", NoPcss),
-                ("f_no_bounce", () => Bounce(0f, 0f)),
-                ("g_fill_as_was", () => Bounce(OldFill, 0f)),
+                ("f_no_bounce", () => Bounce(0f)),
             }, null, 3);
         }
 
@@ -510,12 +503,11 @@ namespace Stealth.Dev
             var l = ActiveLevel.Layout;
             if (l == null || l == before) { Log("roomexport: the house did not load"); yield break; }
             Tweaks();
-            var lit = new Color[l.Plan.Rooms.Count];
-            RoomFillField.Sum(l, lit);
+            var lit = RoomGIField.Burning(l);
             // (with -at: a room that holds such a piece, if any of the kind does)
             string at = Opt("at");
             bool Holds(PlanRoom r) => !string.IsNullOrEmpty(at) && l.Props.Any(p => p.Kind.ToString().IndexOf(at, StringComparison.OrdinalIgnoreCase) >= 0 && l.RoomAt(p.Position) == r);
-            var room = l.Rooms.Where(r => want.Contains(r.Type.ToString()) && r.Levels == 1 && r.Id < lit.Length && lit[r.Id].maxColorComponent > 1e-4f)
+            var room = l.Rooms.Where(r => want.Contains(r.Type.ToString()) && r.Levels == 1 && r.Id < lit.Length && lit[r.Id])
                 .OrderByDescending(Holds).ThenByDescending(r => r.Area).FirstOrDefault();
             if (room == null) { Log($"roomexport: no lit room of the kind; the house has {string.Join(", ", l.Rooms.GroupBy(r => r.Type).Select(g => $"{g.Key} x{g.Count()}"))}"); yield break; }
             var from = CornersOf(l, room).Skip(corner).FirstOrDefault();
@@ -534,7 +526,7 @@ namespace Stealth.Dev
             {
                 var undo = on();
                 yield return new WaitForSeconds(3.5f); // (changed surfaces are read a second later, then solved)
-                for (float w = 0f; RoomFillField.GIBusy && w < 40f; w += Time.unscaledDeltaTime) yield return null;
+                for (float w = 0f; RoomGIField.GIBusy && w < 40f; w += Time.unscaledDeltaTime) yield return null;
                 yield return new WaitForSeconds(0.5f);
                 yield return Shot(name);
                 // (the same variant from the room's other corners)

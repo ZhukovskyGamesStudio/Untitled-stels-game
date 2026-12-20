@@ -11,16 +11,16 @@ TagManager:
   - DoorLeaf
   - Water
   - UI
+  - Player
+  - Robot
   - 
-  - 
-  - Marked
   - WorldText
-  - MarkedThing
+  - 
   - OwnBody
-  - MuleXray
   - 
-  - MuleCalled
+  - LooseThing
   - 
+  - PlayersPass
   - 
   - 
   - 

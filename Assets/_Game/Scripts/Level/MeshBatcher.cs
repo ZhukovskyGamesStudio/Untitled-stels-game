@@ -14,8 +14,7 @@ namespace Stealth.Level
 
         public static BatchLook Of(Renderer r) => new()
         {
-            // (a part at rest sits on the shadow cache's layer for now — ShadowRests: its batch takes the layer it has of its own)
-            Layer = r.gameObject.layer == ShadowCache.Layer ? 0 : r.gameObject.layer, Shadows = r.shadowCastingMode, ReceiveShadows = r.receiveShadows, RenderingLayers = r.renderingLayerMask,
+            Layer = r.gameObject.layer, Shadows = r.shadowCastingMode, ReceiveShadows = r.receiveShadows, RenderingLayers = r.renderingLayerMask & ~XrayPasses.AnyMask, // (nor a mark put on it just now)
         };
 
         public bool Equals(BatchLook o) => Layer == o.Layer && Shadows == o.Shadows && ReceiveShadows == o.ReceiveShadows && RenderingLayers == o.RenderingLayers;

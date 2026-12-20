@@ -73,6 +73,9 @@ namespace Stealth.Level
         /// <summary>The location's unique feature as a piece of furniture (<see cref="HouseFeatures.PointOfInterest"/>), or none.</summary>
         public abstract PropKind? PointOfInterest { get; }
 
+        /// <summary>How much the location wants its feature in this room (0: never; <see cref="HouseFeatures.PointOfInterestRooms"/>).</summary>
+        public virtual float PointOfInterestIn(LevelLayout l, PlanRoom r) => 0f;
+
         /// <summary>The robots may take this room for their charging room (<see cref="ChargingRooms"/>).</summary>
         public virtual bool ChargingRoomOn(LevelLayout l, PlanRoom r) => true;
 
@@ -105,6 +108,15 @@ namespace Stealth.Level
         public override Location Location => Location.Office;
         public override PropKind? PointOfInterest => PropKind.Programmer;
 
+        // among the machines first, then where people work; the control room's walls are its consoles'
+        public override float PointOfInterestIn(LevelLayout l, PlanRoom r) => r.Type switch
+        {
+            RoomType.Lab or RoomType.Server => 4f,
+            RoomType.Office or RoomType.OpenSpace or RoomType.CopyRoom => 2f,
+            RoomType.ControlRoom => 0f,
+            _ => RoomTraits.Wet(r.Type) || RoomTraits.Planned(r.Type) ? 0f : 0.5f,
+        };
+
         public override DoorKind InnerDoor(LevelLayout l, Doorway d, PlanRoom a, PlanRoom b)
         {
             // glass sliding doors only where the tech is; steel to storage; double doors to big rooms
@@ -125,6 +137,11 @@ namespace Stealth.Level
         public override Location Location => Location.Hospital;
         public override bool WarmLight => false; // cold and even: a hospital
         public override PropKind? PointOfInterest => PropKind.MedTable;
+
+        // where patients are treated (a dental or an eye clinic's treatment rooms are full of their own chair: its consulting rooms sooner)
+        public override float PointOfInterestIn(LevelLayout l, PlanRoom r) =>
+            !HouseFeatures.Treatment(l, r) ? RoomTraits.Wet(r.Type) || RoomTraits.Planned(r.Type) ? 0f : 0.1f
+            : r.Type == RoomType.Infirmary && ClinicRooms.SpecialtyOf(l.Seed) != HospitalSpecialty.General ? 2f : 4f;
 
         public override void Shape(BuildingSettings s, BuildingSettings b)
         {
@@ -150,6 +167,7 @@ namespace Stealth.Level
     {
         public override Location Location => Location.Garage;
         public override PropKind? PointOfInterest => PropKind.Workbench;
+        public override float PointOfInterestIn(LevelLayout l, PlanRoom r) => r.Type == RoomType.Workshop ? 1f : 0f;
         public override DoorKind? StreetDoor => DoorKind.Steel;
 
         public override void Shape(BuildingSettings s, BuildingSettings b)

@@ -360,7 +360,7 @@ GameObject:
   - component: {fileID: 2970411105131781963}
   - component: {fileID: 3711538422923754124}
   - component: {fileID: 1541420171188733850}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: RobotNurseMicro
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -561,12 +561,12 @@ MonoBehaviour:
   Mouth: {fileID: 5621181647819569794}
   StompRipplePrefab: {fileID: 7436150232482711930, guid: 76ff5a0637d2a964988081b592592b80, type: 3}
   Lidar: {fileID: 0}
-  CargoMesh: {fileID: 0}
-  CargoRenderer: {fileID: 0}
+  CargoSlot: {fileID: 0}
   CargoVisuals: {fileID: 11400000, guid: c6e33e82c46858548a8f75cd4b90f694, type: 2}
   PatchPrefab: {fileID: 0}
   Tracer: {fileID: 0}
   Muzzle: {fileID: 0}
+  Gun: {fileID: 0}
   Tripod: {fileID: 0}
 --- !u!114 &5868652470675300557
 MonoBehaviour:
@@ -691,6 +691,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Audio.LoopSound
   Source: {fileID: 5314134540199288031}
+  FullSpeed: 0
 --- !u!114 &3711538422923754124
 MonoBehaviour:
   m_ObjectHideFlags: 0

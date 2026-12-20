@@ -40,14 +40,12 @@ namespace Stealth.Tests
         [Test]
         public void TheShovelHasAModelAPictureAndPhysics()
         {
-            Assert.IsTrue(ItemCatalog.HasPhysics(ItemCatalog.Shovel), "it falls when dropped");
-            Assert.IsFalse(ItemCatalog.HasPhysics(0), "the tetris pieces stay put");
             var visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>("Assets/_Game/Data/ItemVisuals.asset");
-            Assert.IsNotNull(visuals.Models[ItemCatalog.Shovel], "its own model in the world");
+            Assert.IsNotNull(visuals.Model(ItemCatalog.Shovel), "its own model in the world");
             Assert.IsNotNull(visuals.Icons[ItemCatalog.Shovel], "its picture in the backpack");
             var sprite = visuals.Icons[ItemCatalog.Shovel];
             Assert.AreEqual(0.25f, sprite.rect.width / sprite.rect.height, 0.01f, "the picture covers the 1 x 4 cells");
-            var model = visuals.Models[ItemCatalog.Shovel];
+            var model = visuals.Model(ItemCatalog.Shovel);
             var b = new Bounds();
             bool first = true;
             foreach (var f in model.GetComponentsInChildren<MeshFilter>(true))
@@ -66,7 +64,7 @@ namespace Stealth.Tests
 
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Items/WorldItem.prefab").GetComponent<WorldItem>();
             Assert.IsNotNull(prefab.Body, "a body to fall with");
-            Assert.IsTrue(prefab.Body.isKinematic, "kinematic until a real item is spawned on the server");
+            Assert.IsTrue(prefab.Body.isKinematic, "kinematic until it is spawned on the server");
             Assert.IsNotNull(prefab.Solid, "a solid box to land on");
             Assert.IsFalse(prefab.Solid.isTrigger);
             Assert.IsTrue(prefab.Collider.isTrigger, "the grab box stays a trigger");

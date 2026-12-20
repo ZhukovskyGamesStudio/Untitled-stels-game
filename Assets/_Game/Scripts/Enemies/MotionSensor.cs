@@ -22,6 +22,8 @@ namespace Stealth.Enemies
         [Tooltip("Tuning (MotionSensorProfile): empty on the shell, its definition's (DeviceParts) once put together.")]
         [SerializeField] internal MotionSensorProfile Profile;
         protected override DeviceProfile Device => Profile;
+        [Tooltip("Where its lines come from: a voice of its own at its body, with the house between it and the player.")]
+        [SerializeField] internal Audio.RobotMouth Mouth;
 
         /// <summary>The four head pivots and their necks: the body's (<see cref="MotionSensorRig"/>), once put together.</summary>
         internal Transform[] Heads = new Transform[0];
@@ -304,7 +306,7 @@ namespace Stealth.Enemies
             // (a line not recorded in the game's language: the other language's, rather than silence)
             var clip = sounds.Line(MotionSensorVoice.ClipName(key, Loc.Language))
                 ?? sounds.Line(MotionSensorVoice.ClipName(key, Loc.Language == Language.Ru ? Language.En : Language.Ru));
-            Stealth.Audio.Sfx.Line(this, clip);
+            Stealth.Audio.Sfx.Line(Mouth, clip);
         }
     }
 }

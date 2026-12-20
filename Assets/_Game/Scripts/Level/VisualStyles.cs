@@ -53,17 +53,17 @@ namespace Stealth.Level
             bool on = policy.Up > 0f || policy.Down > 0f;
             // (only where a room's solved light answers: a house still waiting for its solve, a style without the bounce,
             // the street and the sewer do not move the picture)
-            if (on && RoomFillField.GIReady && RoomFillField.RoomLightAt(eye, out float level, out int room, out bool lampsOn))
+            if (on && RoomGIField.GIReady && RoomGIField.RoomLightAt(eye, out float level, out int room, out bool lampsOn))
             {
                 // a room lit by its own lamps is lit as designed (pools and the dark between): only a little brighter
                 policy.Up = EyeExposure.UpFor(lampsOn, policy.Up, EyeLiftLit);
-                s_Want = EyeExposure.Target(level * RoomFillField.GIStrength, policy);
+                s_Want = EyeExposure.Target(level * RoomGIField.GIStrength, policy);
                 s_Unanswered = 0f;
                 if (Debug.isDebugBuild && room != s_EyeRoom && Time.unscaledTime >= s_EyeLogAt)
                 {
                     s_EyeRoom = room;
                     s_EyeLogAt = Time.unscaledTime + 1f; // (a doorway between two rooms: not a line every frame)
-                    Debug.Log($"[Eye] room {room}: level {level * RoomFillField.GIStrength:0.000}, lamps {(lampsOn ? "on" : "off")}, target {s_Want:+0.00;-0.00} stops");
+                    Debug.Log($"[Eye] room {room}: level {level * RoomGIField.GIStrength:0.000}, lamps {(lampsOn ? "on" : "off")}, target {s_Want:+0.00;-0.00} stops");
                 }
             }
             else if ((s_Unanswered += dt) > AdaptHold || !on) s_Want = 0f;
@@ -132,60 +132,6 @@ namespace Stealth.Level
             return w;
         }
 
-        /// <summary>The player asked for the style's light and colour as they were before the rework (<see cref="StyleOldLook"/>). Picture only.</summary>
-        public static bool OldLook
-        {
-            get => s_OldLook;
-            set
-            {
-                if (s_OldLook == value) return;
-                s_OldLook = value;
-                s_HouseWorld = null;
-                s_OldWorld = null;
-                if (!s_Active) return;
-                ApplyVolume(s_Current);
-                ApplyWorld(World);
-            }
-        }
-        static bool s_OldLook;
-        static StyleWorld s_OldWorld;
-        static StyleGrade s_OldGrade;
-        static VisualStyle s_OldOf;
-
-        /// <summary>The style's own air, or as it was before the rework.</summary>
-        static StyleWorld OwnWorld(VisualStyle style)
-        {
-            if (!s_OldLook || style.Old == null || !style.Old.Has) return style.World;
-            if (s_OldWorld == null || s_OldOf != style)
-            {
-                s_OldWorld = style.World.Clone();
-                s_OldWorld.Ambient = style.Old.Ambient;
-                s_OldWorld.LampPool = style.Old.LampPool;
-                s_OldGrade = style.Grade.Clone();
-                s_OldGrade.Tonemap = style.Old.Tonemap;
-                s_OldGrade.Exposure = style.Old.Exposure;
-                s_OldGrade.Contrast = style.Old.Contrast;
-                s_OldGrade.Saturation = style.Old.Saturation;
-                s_OldGrade.RoomFill = style.Old.RoomFill;
-                s_OldGrade.RoomGI = 0f; // (the old look had the even fill only)
-                s_OldGrade.EyeAdapt = 0f;
-                s_OldGrade.EyeStopDown = 0f;
-                s_OldGrade.HouseExposure = 0f;
-                s_OldGrade.PanelLamps = false;
-                s_OldGrade.ScreenGlow = Color.black;
-                s_OldOf = style;
-            }
-            return s_OldWorld;
-        }
-
-        /// <summary>The style's own grade, or as it was before the rework.</summary>
-        static StyleGrade OwnGrade(VisualStyle style)
-        {
-            if (!s_OldLook || style.Old == null || !style.Old.Has) return style.Grade;
-            OwnWorld(style);
-            return s_OldGrade;
-        }
-
         /// <summary>The air of the current style (the defaults when there is none) in the house now standing.</summary>
         public static StyleWorld World
         {
@@ -196,7 +142,7 @@ namespace Stealth.Level
                 var time = Daytime;
                 if (s_HouseWorld == null || s_HouseWorldOf != (s_Current, look, time))
                 {
-                    var own = OwnWorld(s_Current);
+                    var own = s_Current.World;
                     s_HouseWorld = Under(look != null ? look.Air.Over(own) : own, time);
                     s_HouseWorldOf = (s_Current, look, time);
                 }
@@ -406,35 +352,10 @@ namespace Stealth.Level
         /// <summary>Wear levels of a material (family version → its levels); a level's material maps back to the original.</summary>
         static readonly Dictionary<Material, Material[]> s_Wear = new();
         static readonly Dictionary<Mesh, PropReplacement>[] s_Props = NewMaps2();
-        /// <summary>Models of the current style itself (its own guard, the players by department), over the family's; key = variant.</summary>
-        static readonly Dictionary<int, Dictionary<Mesh, Mesh>> s_StyleMeshes = new();
+        /// <summary>Models of the current style itself (its furniture), over the family's.</summary>
+        static readonly Dictionary<Mesh, Mesh> s_StyleMeshes = new();
         static VisualStyle s_StyleMeshesOf;
         static bool s_StyleMeshesLoaded;
-        /// <summary>Objects that take a variant of the style models (players: their slot picks the department).</summary>
-        static readonly Dictionary<Transform, int> s_Variants = new();
-        static readonly List<Transform> s_Dead = new();
-
-        /// <summary>Marks an object (a player model) to take the style models of this variant (its department slot).</summary>
-        public static void SetVariant(GameObject root, int variant)
-        {
-            if (root == null) return;
-            // players come and go (reconnects, a new run): the destroyed ones are forgotten
-            if (s_Variants.Count > 16)
-            {
-                s_Dead.Clear();
-                foreach (var t in s_Variants.Keys) if (t == null) s_Dead.Add(t);
-                foreach (var t in s_Dead) s_Variants.Remove(t);
-            }
-            s_Variants[root.transform] = variant;
-            Dress(root);
-        }
-
-        static int VariantOf(Transform t)
-        {
-            for (; t != null; t = t.parent)
-                if (s_Variants.TryGetValue(t, out var v)) return v;
-            return -1;
-        }
         /// <summary>Models replaced as a whole: their root, the replacement and the renderers hidden for it.</summary>
         static readonly List<(Transform root, GameObject replacement, List<Renderer> hidden)> s_Replaced = new();
 
@@ -456,13 +377,7 @@ namespace Stealth.Level
         public static readonly Signal GeometryChanged = new();
 
         /// <summary>A mesh of the current style's own models (its bestiary), not the base model or a family's version of it.</summary>
-        public static bool IsOwnStyleMesh(Mesh m)
-        {
-            if (m == null) return false;
-            foreach (var map in s_StyleMeshes.Values)
-                if (map.ContainsValue(m)) return true;
-            return false;
-        }
+        public static bool IsOwnStyleMesh(Mesh m) => m != null && s_StyleMeshes.ContainsValue(m);
 
         /// <summary>A copy of a mesh made for the house (<see cref="ScreenFaces"/>): a style swaps it as it would the mesh itself.</summary>
         public static void KnowCopy(Mesh copy, Mesh of)
@@ -635,19 +550,9 @@ namespace Stealth.Level
             foreach (var set in Config.StyleModels ?? new StyleMeshes[0])
             {
                 if (set.Style != s_Current) continue;
-                if (!s_StyleMeshes.TryGetValue(set.Variant, out var map)) s_StyleMeshes[set.Variant] = map = new Dictionary<Mesh, Mesh>();
                 for (int i = 0; i < set.From.Length && i < set.To.Length; i++)
-                    if (set.From[i] != null && set.To[i] != null) map[set.From[i]] = set.To[i];
+                    if (set.From[i] != null && set.To[i] != null) s_StyleMeshes[set.From[i]] = set.To[i];
             }
-        }
-
-        static bool StyleMesh(Mesh original, Transform at, out Mesh mesh)
-        {
-            mesh = null;
-            if (s_StyleMeshes.Count == 0) return false;
-            int v = VariantOf(at);
-            if (v >= 0 && s_StyleMeshes.TryGetValue(v, out var own) && own.TryGetValue(original, out mesh)) return true;
-            return s_StyleMeshes.TryGetValue(-1, out var all) && all.TryGetValue(original, out mesh);
         }
 
         /// <summary>
@@ -724,7 +629,7 @@ namespace Stealth.Level
             {
                 var mesh = mf.sharedMesh;
                 var original = model = s_MeshOriginal.TryGetValue(mesh, out var o) ? o : mesh;
-                var target = !own && StyleMesh(original, r.transform, out var styled) ? styled
+                var target = !own && s_StyleMeshes.TryGetValue(original, out var styled) ? styled
                            : s_MeshVariants[f].TryGetValue(original, out var v) ? v : original;
                 if (target != mesh) mf.sharedMesh = target;
                 if (s_Props[f].TryGetValue(original, out var prop)) Replace(mf.transform.parent, prop);
@@ -829,7 +734,7 @@ namespace Stealth.Level
             if (s_Profile == null) s_Profile = Object.Instantiate(s_BaseProfile);
             s_GradeShare = HouseShare;
             var look = Look;
-            var g = look != null ? look.Grade.Over(OwnGrade(style), s_GradeShare) : OwnGrade(style);
+            var g = look != null ? look.Grade.Over(style.Grade, s_GradeShare) : style.Grade;
             if (look != null) g.Exposure += g.HouseExposure * s_GradeShare; // (g is the house's own copy)
 
             var bloom = Get<Bloom>(s_Profile);
@@ -882,10 +787,8 @@ namespace Stealth.Level
             Get<LensDistortion>(s_Profile).intensity.Override(g.LensDistortion);
 
             Reflect(s_Profile, g.Reflections);
-            Bounce(g.Bounce, g.BounceReach);
-            RoomFillField.Strength = g.RoomFill;
-            RoomFillField.GIStrength = g.RoomGI;
-            RoomFillField.ScreenGlow = new Vector3(g.ScreenGlow.r, g.ScreenGlow.g, g.ScreenGlow.b);
+            RoomGIField.GIStrength = g.RoomGI;
+            RoomGIField.ScreenGlow = new Vector3(g.ScreenGlow.r, g.ScreenGlow.g, g.ScreenGlow.b);
             EyeAdapt = Mathf.Max(0f, g.EyeAdapt);
             EyeLiftLit = Mathf.Max(0f, g.EyeLiftLit);
             Eye = new EyeExposure.Policy
@@ -901,15 +804,7 @@ namespace Stealth.Level
             s_Volume.sharedProfile = s_Profile;
         }
 
-        static readonly int BounceStrengthId = Shader.PropertyToID("_BounceStrength"), BounceReachId = Shader.PropertyToID("_BounceReach"),
-            OwnShadingId = Shader.PropertyToID("_StealthBrdf"), PanelLampsId = Shader.PropertyToID("_StealthArea");
-
-        /// <summary>Bounced light of the picture (Art/Shaders/ScreenBounce.shader, the pass ScreenBounce on the renderer): its strength and reach; 0 — the pass does nothing.</summary>
-        public static void Bounce(float strength, float reach)
-        {
-            Shader.SetGlobalFloat(BounceStrengthId, Mathf.Max(0f, strength));
-            Shader.SetGlobalFloat(BounceReachId, reach > 0f ? reach : 4.5f);
-        }
+        static readonly int OwnShadingId = Shader.PropertyToID("_StealthBrdf"), PanelLampsId = Shader.PropertyToID("_StealthArea");
 
         /// <summary>The strength <see cref="Reflect"/> last set (dev tooling puts it back after a comparison).</summary>
         public static float ReflectionsShown { get; private set; }
@@ -1008,13 +903,12 @@ namespace Stealth.Level
 
         /// <summary>
         /// The light in the sky as the time of the house draws it: its colour, how much brighter than robots count it,
-        /// what the windows give their rooms. No style (or its old look): the game's own light, no glow.
+        /// what the windows give their rooms. No style: the game's own light, no glow.
         /// </summary>
         static void ApplySky(StyleSky sky)
         {
-            bool old = s_OldLook && s_Current != null && s_Current.Old != null && s_Current.Old.Has;
             LightSource.MoonShown = sky != null ? Mathf.Max(0f, sky.SunShown) : 1f;
-            RoomFillField.WindowGlow = sky != null && !old ? new Vector3(sky.WindowGlow.r, sky.WindowGlow.g, sky.WindowGlow.b) : Vector3.zero;
+            RoomGIField.WindowGlow = sky != null ? new Vector3(sky.WindowGlow.r, sky.WindowGlow.g, sky.WindowGlow.b) : Vector3.zero;
             if (sky == null) return;
             foreach (var source in LightSource.All)
             {
@@ -1039,7 +933,6 @@ namespace Stealth.Level
             Recolor(c.Building, p?.Building);
             Recolor(c.Furniture, p?.Furniture);
             // (the robots keep their own colours in every style: Invariant — the spider's palette went with them)
-            Recolor(c.Players, p?.Players);
             Recolor(c.Loot, p?.Loot);
             // the family versions of those materials, and their wear levels: of the families on screen (loaded)
             var style = s_Current != null && s_Current.Geometry != null ? s_Current.Geometry.Family : ModelFamily.None;
@@ -1052,7 +945,6 @@ namespace Stealth.Level
                 if (own == null) continue;
                 Recolor(own.Building, p?.Building);
                 Recolor(own.Furniture, p?.Furniture);
-                Recolor(own.Players, p?.Players);
             }
         }
 
@@ -1098,10 +990,6 @@ namespace Stealth.Level
             s_Originals.Clear();
             s_HouseWorld = default;
             s_HouseWorldOf = default;
-            s_OldLook = default;
-            s_OldWorld = default;
-            s_OldGrade = default;
-            s_OldOf = default;
             s_Family = default;
             s_HouseFamily = default;
             s_HouseLook = default;
@@ -1112,8 +1000,6 @@ namespace Stealth.Level
             s_StyleMeshes.Clear();
             s_StyleMeshesOf = default;
             s_StyleMeshesLoaded = default;
-            s_Variants.Clear();
-            s_Dead.Clear();
             s_Replaced.Clear();
             s_Building = default;
             s_Gone.Clear();

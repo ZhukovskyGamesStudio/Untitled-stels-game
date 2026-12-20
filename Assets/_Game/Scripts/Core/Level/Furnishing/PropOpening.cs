@@ -129,7 +129,7 @@ namespace Stealth.Level
                 floors[i] = LevelLayout.FloorOf(props[i].Position.y + 0.1f);
                 feet[i] = l.KioskTerminals.Contains(i) || l.StorageTerminal == i // a map kiosk or the storage door's access stand in place of a cupboard: a stand, not the desk a terminal usually is
                     ? new Rect(props[i].Position.x - 0.3f, props[i].Position.z - 0.3f, 0.6f, 0.6f)
-                    : Scaled(PropFootprints.FootAt(props[i].Kind, props[i].Position, props[i].RotationY), props[i]);
+                    : PropFootprints.FootAt(props[i].Kind, props[i].Position, props[i].RotationY);
             }
             for (int i = 0; i < props.Count; i++)
             {
@@ -154,14 +154,5 @@ namespace Stealth.Level
         internal static bool BlocksLow(PropKind k) => BlocksOpening(PropKind.Cabinet, k);
 
         internal static bool BlocksHigh(PropKind k) => BlocksOpening(PropKind.WallCabinet, k);
-
-        /// <summary>A prop's footprint with its own scale (a point of interest shrunk to the piece it replaced).</summary>
-        static Rect Scaled(Rect r, PropPlacement p)
-        {
-            float k = p.Scale > 0f ? p.Scale : 1f;
-            if (Mathf.Approximately(k, 1f)) return r;
-            var c = r.center;
-            return new Rect(c.x - r.width * k / 2f, c.y - r.height * k / 2f, r.width * k, r.height * k);
-        }
     }
 }

@@ -79,8 +79,8 @@ namespace Stealth.EditorTools
             string who = System.Environment.GetEnvironmentVariable("WHO");
             if (string.IsNullOrEmpty(who)) who = "backend";
             int shape = System.Array.FindIndex(ItemCatalog.Shapes, s => s.Id == "screwdriver");
-            var model = visuals.Models[shape];
-            var anchorTurn = player.HeldThing.transform.parent.localRotation;
+            var model = visuals.Model(shape);
+            var anchorTurn = player.HeldThing.parent.localRotation;
             var prefab = humans.First(h => h != null && h.name.Replace("HumanRig_", "").ToLowerInvariant() == who);
             var dept = (Department)System.Array.IndexOf(humans, prefab);
             string dir = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "projection");

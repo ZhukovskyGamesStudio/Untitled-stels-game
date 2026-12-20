@@ -126,7 +126,7 @@ namespace Stealth.Level
             // what the light would be drawn with: the lamp's steady light (no flicker or alarm pulse: the list is written
             // a few times a second) under the look's scale — a Light's own intensity is the game's number or the shown
             // one, by whether it is drawn
-            float gain = LightSource.VisualScale * (LightSource.LampPool > 0f ? LightMath.PoolGain(LightSource.LampPool) : 1f) / Mathf.Max(lamp.FillScale, 1e-4f);
+            float gain = LightSource.VisualScale * (LightSource.LampPool > 0f ? LightMath.PoolGain(LightSource.LampPool) : 1f);
             var colour = lamp.Output * gain;
             var bounds = new Rect(box.center.x - 50f, box.center.z - 50f, 100f, 100f);
             if (s_Rooms.TryGetValue(lamp.Room, out var room))

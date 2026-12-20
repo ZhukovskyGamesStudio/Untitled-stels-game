@@ -299,7 +299,7 @@ namespace Stealth.Dev
             if (built != null)
             {
                 float lit = Time.realtimeSinceStartup;
-                while (!RoomFillField.LightReady(built.Seed) && Time.realtimeSinceStartup - lit < Stealth.UI.LoadingRules.LightGiveUp + 5f) yield return null;
+                while (!RoomGIField.LightReady(built.Seed) && Time.realtimeSinceStartup - lit < Stealth.UI.LoadingRules.LightGiveUp + 5f) yield return null;
                 yield return new WaitForSeconds(0.5f); // (the fade's own ease out)
             }
             // a house starts with the team in its entry hatch: the checks start standing next to it (the car scenario climbs out itself)

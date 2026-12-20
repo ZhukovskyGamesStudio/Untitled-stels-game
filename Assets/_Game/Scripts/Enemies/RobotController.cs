@@ -80,15 +80,14 @@ namespace Stealth.Enemies
         [SerializeField] internal Transform Eye;
         [Tooltip("Expanding ring shown on every peer when the robot radios for backup.")]
         [SerializeField] internal RadioRipple RadioRipplePrefab;
-        [Tooltip("Where its spoken lines come from (a robot with lines of its own: walls, rooms, real distance fade); none — the shared one-shots.")]
+        [Tooltip("Where its spoken lines come from (walls, rooms, real distance fade).")]
         [SerializeField] internal Audio.RobotMouth Mouth;
         [Tooltip("Ring running along the floor when a seismic robot stomps.")]
         [SerializeField] internal RadioRipple StompRipplePrefab;
         [Tooltip("Spinning floor lidar (robots with Senses.LidarRange > 0).")]
         [SerializeField] internal RobotLidar Lidar;
-        [Tooltip("Where carried loot shows (workers): a mesh slot on the robot; looks from ItemVisuals.")]
-        [SerializeField] internal MeshFilter CargoMesh;
-        [SerializeField] internal MeshRenderer CargoRenderer;
+        [Tooltip("Where what it carries shows (workers, the cage's key on a guard): the thing's model hangs here.")]
+        [SerializeField] internal Transform CargoSlot;
         [SerializeField] internal ItemVisuals CargoVisuals;
 
         /// <summary>What it is doing (the replicated mode's low bits; the top bit: resting on its dock).</summary>
@@ -223,27 +222,14 @@ namespace Stealth.Enemies
             if (GlowEyes && Profile != null && Status.Light != null) FieldBeam.Shine(Status.Light, Field(out var field) && field.Kind == FieldKind.Cone, EyeCone);
         }
 
-        // the carried thing's own model (a real item or a tool), under the cargo slot; null: the tinted piece shows
-        GameObject m_CargoModel;
+        readonly ItemModel m_CargoModel = new();
 
+        /// <summary>What it carries hangs in its slot, looking as it does on a floor.</summary>
         void ShowCargo()
         {
-            if (CargoRenderer == null) return;
-            bool has = Cargo >= 0 && CargoVisuals != null;
-            var (shape, color) = has ? DecodeCargo(Cargo) : ((byte)0, (byte)0);
-            // the same look as the item lying on the floor (WorldItem): its model if it has one, else the tinted piece
-            var model = has && CargoVisuals.Models != null && shape < CargoVisuals.Models.Length ? CargoVisuals.Models[shape] : null;
-            if (m_CargoModel != null && (model == null || m_CargoModel.name != model.name)) { Destroy(m_CargoModel); m_CargoModel = null; }
-            if (model != null && m_CargoModel == null)
-            {
-                m_CargoModel = Instantiate(model, CargoMesh.transform);
-                m_CargoModel.name = model.name;
-            }
-            CargoRenderer.enabled = has && m_CargoModel == null;
-            if (!has) return;
-            CargoMesh.sharedMesh = CargoVisuals.Meshes[Mathf.Clamp(shape, 0, CargoVisuals.Meshes.Length - 1)];
-            CargoRenderer.sharedMaterial = CargoVisuals.ColorMaterials[Mathf.Clamp(color, 0, CargoVisuals.ColorMaterials.Length - 1)];
-            VisualStyles.Dress(CargoMesh.gameObject);
+            if (CargoSlot == null) return;
+            var (shape, color) = Cargo >= 0 ? DecodeCargo(Cargo) : ((byte)0, (byte)0);
+            m_CargoModel.Show(CargoSlot, CargoVisuals, Cargo >= 0 ? shape : -1, color);
         }
 
         /// <summary>Server: the robot carries this thing (the cage's key on a guard's back); hacked, it drops it.</summary>
@@ -882,7 +868,7 @@ namespace Stealth.Enemies
         }
 
         /// <summary>Where the bed's thing is (world): a player drags it from here.</summary>
-        public Vector3 CargoPoint => CargoMesh != null ? CargoMesh.transform.position : transform.position + Vector3.up * 0.5f;
+        public Vector3 CargoPoint => CargoSlot != null ? CargoSlot.position : transform.position + Vector3.up * 0.5f;
 
         /// <summary>
         /// Server: the thing in the bed leaves it for a player's hands (dragged into a backpack, or taken by E); a worker

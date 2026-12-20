@@ -25,9 +25,9 @@ namespace Stealth.Audio
         }
 
         /// <summary>A device's spoken line (its earlier one is cut; the robots wait for it and the siren drops under it).</summary>
-        public static void Line(Enemies.Detector device, AudioClip clip)
+        public static void Line(RobotMouth mouth, AudioClip clip)
         {
-            if (clip != null && TheAudioDirector != null) TheAudioDirector.SayLine(device, clip);
+            if (clip != null && mouth != null && TheAudioDirector != null) TheAudioDirector.SayLine(mouth, clip);
         }
 
         /// <summary>A one-shot without a position (interface, things that happen to you).</summary>

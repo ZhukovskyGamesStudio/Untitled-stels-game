@@ -214,16 +214,6 @@ namespace Stealth.Player
             return slot is "hair" or "beard" or "head" or "eyes";
         }
 
-        public static Vector3 Grip(Vector3 hand, Vector3 fingers, Vector3 up, float size, bool cupped = false) =>
-            Vector3.Lerp(hand, fingers, cupped ? CupAlong : GripAlong) + up * ((cupped ? CupOverPalm : GripOverPalm) * size);
-
-        /// <summary>
-        /// The fist grips by the knuckles, at the height of the hand. A cupped palm carries its thing over its middle: the
-        /// place of the thing is counted from the top of a fist (PlayerHand.HeldLocal), and the skin of an open palm
-        /// lies that much lower.
-        /// </summary>
-        public const float GripAlong = 0.9f, GripOverPalm = 0f, CupAlong = 0.62f, CupOverPalm = -0.022f;
-
         /// <summary>
         /// Where the wrist goes for the fingers to close round the wheel's rim at <paramref name="rim"/>: the fist lies on the
         /// rim with the hand reaching forward over it (towards the wheel's face, down the column), so the wrist is

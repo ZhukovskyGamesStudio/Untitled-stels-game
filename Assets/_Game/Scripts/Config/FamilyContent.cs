@@ -23,6 +23,5 @@ namespace Stealth.Configs
         [SerializeField] internal Material[] Building = new Material[0];
         [SerializeField] internal Material[] Furniture = new Material[0];
         [SerializeField] internal Material[] Robots = new Material[0];
-        [SerializeField] internal Material[] Players = new Material[0];
     }
 }

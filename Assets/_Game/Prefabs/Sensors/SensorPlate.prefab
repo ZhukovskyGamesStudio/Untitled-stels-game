@@ -348,7 +348,7 @@ GameObject:
   - component: {fileID: 6619727416703517479}
   - component: {fileID: 7984745207015641170}
   - component: {fileID: 5642877970306233910}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: SensorPlate
   m_TagString: Untagged
   m_Icon: {fileID: 0}

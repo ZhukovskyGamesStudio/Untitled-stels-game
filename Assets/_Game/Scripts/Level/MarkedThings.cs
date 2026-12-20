@@ -8,17 +8,15 @@ namespace Stealth.Level
     /// <summary>
     /// Things a player marks for the team (not robots — those are <see cref="Detector.ShowThroughWalls"/>): loot and tools,
     /// crates, safes, terminals, lock panels, the cage, levers, the car's parts. The mark travels as a position (a "thing"
-    /// ping); every peer finds the thing there and puts its renderers on <see cref="XrayLayer"/> while the ping lasts — the
-    /// renderer draws that layer through walls in yellow-green (features "MarkedThing*"), as it draws marked robots in red.
+    /// ping); every peer finds the thing there and draws it through walls while the ping lasts, in yellow-green
+    /// (<see cref="XrayLook.Thing"/>), as marked robots are in red.
     /// </summary>
     public static class MarkedThings
     {
-        /// <summary>Layer of a marked thing's renderers (the renderer outlines it through walls).</summary>
-        public const int XrayLayer = 10;
         /// <summary>A thing is found within this distance of a mark's position.</summary>
         public const float FindRadius = 0.8f;
 
-        static readonly Dictionary<Component, List<(Renderer renderer, int layer)>> s_Marked = new();
+        static readonly HashSet<Component> s_Marked = new();
         static readonly HashSet<Component> s_Wanted = new();
         static readonly List<Component> s_Drop = new();
 
@@ -86,7 +84,7 @@ namespace Stealth.Level
             return best;
         }
 
-        /// <summary>Every frame: exactly the things at these marks are drawn through walls (the rest get their layers back).</summary>
+        /// <summary>Every frame: exactly the things at these marks are drawn through walls (the rest no longer).</summary>
         public static void Show(IEnumerable<Vector3> marks)
         {
             s_Wanted.Clear();
@@ -96,9 +94,9 @@ namespace Stealth.Level
                 if (thing != null) s_Wanted.Add(thing);
             }
             s_Drop.Clear();
-            foreach (var k in s_Marked.Keys) if (k == null || !s_Wanted.Contains(k)) s_Drop.Add(k);
+            foreach (var k in s_Marked) if (k == null || !s_Wanted.Contains(k)) s_Drop.Add(k);
             foreach (var k in s_Drop) Unmark(k);
-            foreach (var t in s_Wanted) if (!s_Marked.ContainsKey(t)) Mark(t);
+            foreach (var t in s_Wanted) if (!s_Marked.Contains(t)) Mark(t);
         }
 
         /// <summary>The renderers that show a thing: its own; a thing with none of its own (a seat of the car) — what it belongs to.</summary>
@@ -111,39 +109,20 @@ namespace Stealth.Level
 
         static void Mark(Component thing)
         {
-            var list = new List<(Renderer, int)>();
-            foreach (var r in RenderersOf(thing))
-            {
-                if (!(r is MeshRenderer || r is SkinnedMeshRenderer) || r.gameObject.layer == LevelMetrics.CeilingLayer || r.gameObject.layer == Detector.XrayLayer
-                    || r.gameObject.layer == Stealth.Game.StorageBotRules.XrayLayer || r.gameObject.layer == Stealth.Game.StorageBotRules.CalledLayer) continue; // (Linus keeps his own see-through layers)
-                list.Add((r, r.gameObject.layer));
-                r.gameObject.layer = XrayLayer;
-            }
-            s_Marked[thing] = list;
+            s_Marked.Add(thing);
+            XrayPasses.Show(thing, XrayLook.Thing, RenderersOf(thing));
             RoomCulling.Remark();
-            XrayPasses.Use(thing, XrayLayer, true);
-            ShadowRests.StirAll(); // (a marked part stays out of the shadow cache's layer)
         }
 
         static void Unmark(Component thing)
         {
-            if (!s_Marked.TryGetValue(thing, out var list)) return;
-            foreach (var (r, layer) in list)
-            {
-                if (r == null) continue;
-                // (a robot marked over the thing mark took the renderer: it gets the original layer back when its mark ends)
-                if (r.gameObject.layer == Detector.XrayLayer && r.GetComponentInParent<Detector>(true) is { } d && d.TakeSavedLayer(r, layer)) continue;
-                r.gameObject.layer = layer;
-            }
-            s_Marked.Remove(thing);
-            XrayPasses.Use(thing, XrayLayer, false);
-            ShadowRests.StirAll(); // (a part that woke while marked gets its own layer back)
+            if (s_Marked.Remove(thing)) XrayPasses.Hide(thing);
         }
 
         /// <summary>A new house: nothing is marked any more (its things are gone with the old one).</summary>
         public static void Clear()
         {
-            foreach (var k in new List<Component>(s_Marked.Keys)) Unmark(k);
+            foreach (var k in new List<Component>(s_Marked)) Unmark(k);
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

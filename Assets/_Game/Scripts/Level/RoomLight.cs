@@ -63,13 +63,13 @@ namespace Stealth.Level
         public int Room => m_Room;
         bool m_Dark;
 
-        /// <summary>Every ceiling lamp that stands in the world (the room fill sums them: RoomFillField).</summary>
+        /// <summary>Every ceiling lamp that stands in the world (RoomGIField finds the burning rooms by them).</summary>
         public static readonly System.Collections.Generic.List<RoomLight> All = new();
         /// <summary>
         /// Lamps of a room with the same value burn alike in every state — as the house starts, switched, under the alarm:
-        /// the room's bounce is solved once for them together (<see cref="RoomFillField"/>).
+        /// the room's bounce is solved once for them together (<see cref="RoomGIField"/>).
         /// </summary>
-        public int Alike => System.HashCode.Combine(m_BaseColor, m_BaseIntensity, m_LitColor, m_LitIntensity, m_Dark, m_FillScale, m_Room);
+        public int Alike => System.HashCode.Combine(m_BaseColor, m_BaseIntensity, m_LitColor, m_LitIntensity, m_Dark, m_Room);
 
         bool m_Panel, m_Carried;
         float m_AlarmShare = 1f;
@@ -78,7 +78,7 @@ namespace Stealth.Level
         public bool IsPanel => m_Panel;
         /// <summary>
         /// A panel never drawn as a light: its Light stays off, robots count it through its <see cref="LightSource"/>, and
-        /// the picture gets its light from the room's solved light (RoomFillField: straight onto the probes, behind the
+        /// the picture gets its light from the room's solved light (RoomGIField: straight onto the probes, behind the
         /// room's walls and furniture, without a shadow map).
         /// </summary>
         public bool Carried => m_Carried;
@@ -187,9 +187,9 @@ namespace Stealth.Level
             m_Steady = false;
         }
 
-        /// <summary>The room of the plan the lamp hangs in and the house it was looked up for (<see cref="RoomFillField.Sum"/>).</summary>
-        [System.NonSerialized] internal int FillRoom;
-        [System.NonSerialized] internal LevelLayout FillOf;
+        /// <summary>The room of the plan the lamp hangs in and the house it was looked up for (<see cref="RoomGIField.Burning"/>).</summary>
+        [System.NonSerialized] internal int Space;
+        [System.NonSerialized] internal LevelLayout SpaceOf;
 
         bool m_Forced;
         /// <summary>
@@ -205,18 +205,12 @@ namespace Stealth.Level
         /// <summary>The lamp looks at its cookies and the style again on its next frame (dev tooling changed them).</summary>
         public void Refresh() => m_Steady = false;
 
-        /// <summary>What of the lamp's light the room's fill counts: 1 / its boost in a tall room (the floor gets what a low room's does).</summary>
-        float m_FillScale = 1f;
-        /// <summary>What of the lamp's light the fill counts (<see cref="Output"/> = the drawn light × this).</summary>
-        public float FillScale => m_FillScale;
-
         /// <summary>
         /// A lamp under the top ceiling of a room several storeys high (<see cref="RoomLighting.TallRoom"/>): it reaches
-        /// <paramref name="extraRange"/> further down; its intensity is already <paramref name="boost"/> times a low room's, which
-        /// the fill (<see cref="Output"/>) does not count; <paramref name="cone"/> — its full angle; <paramref name="fillShare"/> —
-        /// what of a low room's lamp the fill counts it as (a hall hung with more lamps than one per 70 m²).
+        /// <paramref name="extraRange"/> further down (its intensity is already so much a low room's as its floor needs);
+        /// <paramref name="cone"/> — its full angle.
         /// </summary>
-        public void Tall(float extraRange, float boost, float cone = RoomLighting.AtriumCone, float fillShare = 1f)
+        public void Tall(float extraRange, float cone = RoomLighting.AtriumCone)
         {
             if (m_Light != null)
             {
@@ -238,18 +232,6 @@ namespace Stealth.Level
                 // the gallery slabs. Such a lamp gets an anchor of its own once it has hung still (StillLamps); until then it draws the static casters live.
                 m_Light.cullingMask |= 1 << ShadowCache.Layer;
             }
-            m_FillScale = Mathf.Clamp01(fillShare) / Mathf.Max(1f, boost);
-            Output *= m_FillScale;
-        }
-
-        /// <summary>
-        /// A lamp of a room hung with more lamps than one per 70 m² (<see cref="RoomLighting.LampShare"/>): the even fill
-        /// (<see cref="Output"/>) counts it as <paramref name="fillShare"/> of what it is drawn with.
-        /// </summary>
-        public void Share(float fillShare)
-        {
-            m_FillScale = Mathf.Clamp01(fillShare);
-            Output *= m_FillScale;
         }
 
         /// <summary>The size the fixture's shadows take it for (m, as a disc's radius): its two diffusers are 1.16 × 1.2 m together.</summary>
@@ -347,7 +329,7 @@ namespace Stealth.Level
             float ownIntensity = m_Forced ? m_LitIntensity : !switched ? m_BaseIntensity : LightMath.SwitchedOn(m_Dark, true) ? m_LitIntensity : 0f;
             var color = alarm ? Color.Lerp(own, AlarmColor, 0.8f) : own;
             float baseIntensity = alarm ? Mathf.Max(ownIntensity, LightMath.AlarmIntensity * m_AlarmShare) : ownIntensity; // alarm lights even dark rooms
-            Output = color.linear * (baseIntensity * (alarm ? 0.7f : 1f) * m_FillScale);
+            Output = color.linear * (baseIntensity * (alarm ? 0.7f : 1f));
             Apply(color, baseIntensity * k * (alarm ? 0.7f + 0.3f * Mathf.Sin(now * 6f) : 1f));
         }
 

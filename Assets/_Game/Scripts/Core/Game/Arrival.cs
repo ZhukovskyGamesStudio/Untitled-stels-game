@@ -26,7 +26,7 @@ namespace Stealth.Game
         public const float MostPeerWait = 60f + LightWait;
 
         /// <summary>
-        /// The longest a peer waits for its house's bounce light (RoomFillField.LightReady) before it says the house is
+        /// The longest a peer waits for its house's bounce light (RoomGIField.LightReady) before it says the house is
         /// built: the car drives on and a new session stays black meanwhile (a hospital's solve took 12 s, 2026-12-14).
         /// </summary>
         public const float LightWait = 40f;

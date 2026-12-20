@@ -22,39 +22,40 @@ namespace Stealth.Player
                 }
         }
 
-        static readonly Collider[] s_Hits = new Collider[16];
+        /// <summary>What a spot must be clear of: the player and the others do not block one.</summary>
+        const int Room = Level.LevelMetrics.SolidMask & ~Level.LevelMetrics.PlayersMask;
         static readonly RaycastHit[] s_Floor = new RaycastHit[8];
 
         /// <summary>The nearest free standing spot for a capsule of this size, or false if there is none.</summary>
-        public static bool FindSpot(Vector3 feet, float radius, float height, IEnumerable<Vector3> fallback, Transform self, out Vector3 spot)
+        public static bool FindSpot(Vector3 feet, float radius, float height, IEnumerable<Vector3> fallback, out Vector3 spot)
         {
             foreach (var o in Offsets())
-                if (Fits(feet + o, feet.y, radius, height, self, out spot)) return true;
+                if (Fits(feet + o, feet.y, radius, height, out spot)) return true;
             var rest = new List<Vector3>();
             if (fallback != null) rest.AddRange(fallback);
             rest.Sort((a, b) => (a - feet).sqrMagnitude.CompareTo((b - feet).sqrMagnitude));
             foreach (var p in rest)
             {
-                if (Fits(p, p.y, radius, height, self, out spot)) return true;
+                if (Fits(p, p.y, radius, height, out spot)) return true;
                 foreach (var o in Offsets(3, 0.4f, 8))
-                    if (Fits(p + o, p.y, radius, height, self, out spot)) return true;
+                    if (Fits(p + o, p.y, radius, height, out spot)) return true;
             }
             spot = feet;
             return false;
         }
 
         /// <summary>A floor within half a metre of <paramref name="floorY"/> under the point, and room for the capsule on it.</summary>
-        static bool Fits(Vector3 at, float floorY, float radius, float height, Transform self, out Vector3 spot)
+        static bool Fits(Vector3 at, float floorY, float radius, float height, out Vector3 spot)
         {
             spot = at;
             var from = new Vector3(at.x, floorY + 0.6f, at.z);
-            int n = Physics.RaycastNonAlloc(from, Vector3.down, s_Floor, 1.2f, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(from, Vector3.down, s_Floor, 1.2f, Room, QueryTriggerInteraction.Ignore);
             float best = float.MaxValue;
             bool found = false;
             for (int i = 0; i < n; i++)
             {
                 var h = s_Floor[i];
-                if (Mine(h.collider, self) || h.distance >= best || h.normal.y < 0.7f) continue;
+                if (h.distance >= best || h.normal.y < 0.7f) continue;
                 best = h.distance;
                 spot = h.point;
                 found = true;
@@ -62,15 +63,9 @@ namespace Stealth.Player
             if (!found) return false;
             var bottom = spot + Vector3.up * (radius + 0.08f);
             var top = spot + Vector3.up * Mathf.Max(radius + 0.08f, height - radius);
-            int c = Physics.OverlapCapsuleNonAlloc(bottom, top, radius + 0.03f, s_Hits, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < c; i++)
-                if (!Mine(s_Hits[i], self)) return false;
+            if (Physics.CheckCapsule(bottom, top, radius + 0.03f, Room, QueryTriggerInteraction.Ignore)) return false;
             spot += Vector3.up * 0.05f;
             return true;
         }
-
-        /// <summary>The player's own collider and other players do not block a spot.</summary>
-        static bool Mine(Collider c, Transform self) =>
-            c.transform.IsChildOf(self) || c.GetComponentInParent<PlayerController>() != null;
     }
 }

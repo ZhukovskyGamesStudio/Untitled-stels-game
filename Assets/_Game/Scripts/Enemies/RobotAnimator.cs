@@ -346,7 +346,7 @@ namespace Stealth.Enemies
                 }
             }
             // what it carries: in the gripper on the way, in the bed else
-            var cargo = m_Robot != null && m_Robot.CargoMesh != null ? m_Robot.CargoMesh.transform : null;
+            var cargo = m_Robot != null ? m_Robot.CargoSlot : null;
             if (cargo != null && cargo.parent == ArmUpper.parent) cargo.localPosition = CargoMotion.CargoSpot(pose);
             m_Bow = pose.Bow;
             m_Dip = pose.Dip;
