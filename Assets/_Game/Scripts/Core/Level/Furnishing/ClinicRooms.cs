@@ -13,19 +13,25 @@ namespace Stealth.Level
     /// </summary>
     public static class ClinicRooms
     {
-        /// <summary>What a morgue is (pure): by the house's seed and the room, a stream of its own — one in three each.</summary>
-        public static MorgueLayout MorgueLayoutOf(int seed, int room) => (MorgueLayout)new System.Random(LevelRandom.Mix(seed, Salt.Morgue, room)).Next(3);
+        /// <summary>
+        /// What a morgue is (pure): by the house's seed alone (a hospital has one morgue; its room's id moves with every
+        /// change of the plan), a stream of its own — one in three each.
+        /// </summary>
+        public static MorgueLayout MorgueLayoutOf(int seed) => (MorgueLayout)new System.Random(LevelRandom.Mix(seed, Salt.Morgue, 0)).Next(3);
 
         /// <summary>What a hospital's lab is (pure): by the house's seed and the room, a stream of its own — one in three each.</summary>
         public static LabLayout LabLayoutOf(int seed, int room) => (LabLayout)new System.Random(LevelRandom.Mix(seed, Salt.ClinicLab, room)).Next(3);
 
-        /// <summary>What a pharmacy is (pure): by the house's seed and the room, a stream of its own — one in three each.</summary>
-        public static PharmacyLayout PharmacyLayoutOf(int seed, int room) => (PharmacyLayout)new System.Random(LevelRandom.Mix(seed, Salt.Pharmacy, room)).Next(3);
+        /// <summary>
+        /// What a pharmacy is (pure): by the house's seed alone (a hospital has one pharmacy; its room's id moves with every
+        /// change of the plan), a stream of its own — one in three each.
+        /// </summary>
+        public static PharmacyLayout PharmacyLayoutOf(int seed) => (PharmacyLayout)new System.Random(LevelRandom.Mix(seed, Salt.Pharmacy, 0)).Next(3);
 
         /// <summary>A dispensary is the wooden one (bowed counter, shelves over a wooden base: half of them), from the same stream.</summary>
-        public static bool PharmacyWood(int seed, int room)
+        public static bool PharmacyWood(int seed)
         {
-            var rng = new System.Random(LevelRandom.Mix(seed, Salt.Pharmacy, room));
+            var rng = new System.Random(LevelRandom.Mix(seed, Salt.Pharmacy, 0));
             rng.Next(3);
             return rng.Next(2) == 0;
         }

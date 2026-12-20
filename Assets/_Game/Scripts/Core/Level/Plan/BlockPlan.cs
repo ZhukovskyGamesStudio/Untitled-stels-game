@@ -34,6 +34,7 @@ namespace Stealth.Level
         public int[,] Block;        // [x, z] metre cell -> block (−1 outside)
         public readonly List<bool> Reserved = new(); // the lobby's and the stair halls' blocks: never cut, never crossed
         internal int LobbyBlock = -1;
+        internal HospitalSpine Spine;  // a hospital's main corridor: no block is cut across it (BlockPlanner.Cut)
         public bool[,] Corridor;    // [x, z] plan cell
         internal bool[,] Main;        // [x, z] plan cell of the main way (3 m)
         public int Loops;

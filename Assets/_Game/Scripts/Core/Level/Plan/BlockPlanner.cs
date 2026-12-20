@@ -22,6 +22,8 @@ namespace Stealth.Level
         internal static void PlanBlocks(PlanContext c)
         {
             var ground = c.Blocks;
+            // a hospital's spine: one main corridor every floor shares (Docs/HospitalWayfinding.md, A2)
+            if (c.B.Hospital && ground.Scheme == BlockScheme.Streets) c.Spine = HospitalSpine.Plan(c);
             ground.Floors = new BlockPlan[c.Floors];
             ground.Floors[0] = ground;
             PlanFloor(c, ground, -1, c.Rng(0xB10C));
@@ -88,9 +90,12 @@ namespace Stealth.Level
             // the scheme's own parts first: a racetrack's core, the courts, the front of house, the halves of a mirrored plan
             int lo = 8, hi = bp.Station ? 16 : 15;
             if (bp.Scheme >= BlockScheme.Racetrack) Lay(c, bp, rng, ref lo, ref hi);
+            // a hospital's spine: the blocks on either side of it, none across it
+            bp.Spine = c.Spine;
+            if (c.Spine != null) foreach (var side in SpineSides(bp, c.Spine)) CutZone(bp, side, rng, lo, hi);
             // the rest: the biggest rectangles, each cut on its own (so the cut lines do not run through)
             CutZone(bp, null, rng, lo, hi);
-            MergeSlivers(bp);
+            MergeSlivers(bp, c.Spine);
             var net = new CorridorNetwork(bp, rng);
             switch (bp.Scheme)
             {
@@ -134,14 +139,52 @@ namespace Stealth.Level
                     net.Loops(3);
                     break;
                 default:
-                    // (a hospital's lifts: a corridor before every landing, whatever the floor's blocks are)
+                    // (a hospital: its spine first, the main way on every floor; a corridor before every lift landing, whatever
+                    // the floor's blocks are; fewer loops off a spine — the side corridors are the floor's own)
+                    if (c.Spine != null) foreach (var (a, b, main) in c.Spine.Edges) net.Line(a, b, main);
                     foreach (var core in c.LiftCores) { var (from, to) = core.Before; net.Line(from, to, false); }
-                    if (c.LiftCores.Count > 0) net.Join();
+                    if (c.LiftCores.Count > 0 || c.Spine != null) net.Join();
                     net.Grow(c);
-                    net.Loops(4);
+                    net.Loops(c.Spine != null ? SpineLoops : 4);
                     break;
             }
             net.Carve(c);
+        }
+
+        /// <summary>Shortcuts a floor closes off a hospital's spine (its side corridors are the floor's own; four made a maze of it).</summary>
+        const int SpineLoops = 1;
+
+        /// <summary>The free cells of a floor in parts the spine divides (each part a mask: no block is cut across the spine).</summary>
+        static List<bool[,]> SpineSides(BlockPlan bp, HospitalSpine spine)
+        {
+            int W = bp.W, D = bp.D;
+            var part = new int[W, D];
+            var parts = new List<bool[,]>();
+            bool Free(int x, int z) => x >= 0 && z >= 0 && x < W && z < D && bp.In[x, z] && bp.Block[x, z] < 0;
+            for (int x = 0; x < W; x++)
+                for (int z = 0; z < D; z++)
+                {
+                    if (!Free(x, z) || part[x, z] != 0) continue;
+                    var mask = new bool[W, D];
+                    parts.Add(mask);
+                    var queue = new Queue<Vector2Int>();
+                    queue.Enqueue(new Vector2Int(x, z));
+                    part[x, z] = parts.Count;
+                    mask[x, z] = true;
+                    while (queue.Count > 0)
+                    {
+                        var p = queue.Dequeue();
+                        foreach (var d in FloorZoner.Dirs4)
+                        {
+                            var q = p + d;
+                            if (!Free(q.x, q.y) || part[q.x, q.y] != 0 || spine.Cuts(p, q)) continue;
+                            part[q.x, q.y] = parts.Count;
+                            mask[q.x, q.y] = true;
+                            queue.Enqueue(q);
+                        }
+                    }
+                }
+            return parts;
         }
 
         /// <summary>A racetrack's rooms on the facade are this deep, metres: then the ring corridor, then the core.</summary>
@@ -491,6 +534,18 @@ namespace Stealth.Level
 
         static void Cut(BlockPlan bp, RectInt q, System.Random r, int lo, int hi)
         {
+            // (a hospital's spine running inside the rectangle: cut along it first — a branch ends in open floor, so the
+            // parts it divides are seldom apart, and a block across it had its main corridor carved through its middle)
+            if (bp.Spine != null)
+            {
+                var (line, alongZ) = bp.Spine.Inside(q);
+                if (line >= 0)
+                {
+                    if (alongZ) { Cut(bp, new RectInt(q.x, q.y, line - q.x, q.height), r, lo, hi); Cut(bp, new RectInt(line, q.y, q.xMax - line, q.height), r, lo, hi); }
+                    else { Cut(bp, new RectInt(q.x, q.y, q.width, line - q.y), r, lo, hi); Cut(bp, new RectInt(q.x, line, q.width, q.yMax - line), r, lo, hi); }
+                    return;
+                }
+            }
             int lim = r.Next(lo, hi + 1);
             int w = q.width, d = q.height;
             bool done = Mathf.Max(w, d) <= Mathf.Max(lim, 10) || (Mathf.Max(w, d) <= hi && r.NextDouble() < 0.45);
@@ -509,8 +564,8 @@ namespace Stealth.Level
                 for (int z = q.yMin; z < q.yMax; z++) bp.Block[x, z] = id;
         }
 
-        /// <summary>A block thinner than 5 m or smaller than 45 m² joins the neighbour it shares the most with.</summary>
-        static void MergeSlivers(BlockPlan bp)
+        /// <summary>A block thinner than 5 m or smaller than 45 m² joins the neighbour it shares the most with (not across a hospital's spine).</summary>
+        static void MergeSlivers(BlockPlan bp, HospitalSpine spine = null)
         {
             int n = bp.Reserved.Count;
             var cells = new List<Vector2Int>[n];
@@ -529,6 +584,7 @@ namespace Stealth.Level
                         var q = p + dd;
                         if (q.x < 0 || q.y < 0 || q.x >= bp.W || q.y >= bp.D) continue;
                         int j = bp.Block[q.x, q.y];
+                        if (spine != null && spine.Cuts(p, q)) continue;
                         if (j >= 0 && j != i && !bp.Reserved[j]) shared[j] = shared.TryGetValue(j, out var k) ? k + 1 : 1;
                     }
                 int best = -1, most = 0;

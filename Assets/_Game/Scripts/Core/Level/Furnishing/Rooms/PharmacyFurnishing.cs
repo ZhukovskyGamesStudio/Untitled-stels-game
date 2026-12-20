@@ -16,7 +16,7 @@ namespace Stealth.Level
         {
             // by what the pharmacy is (PharmacyLayoutOf): the walls lined with its shelving (white, over a wooden base,
             // or grey steel), the medicine fridge, carts, the stock room's boxes, the automated pharmacy's computer
-            switch (ClinicRooms.PharmacyLayoutOf(Layout.Seed, room.Id))
+            switch (ClinicRooms.PharmacyLayoutOf(Layout.Seed))
             {
                 case PharmacyLayout.Stock:
                     if (!RoomCounts.ContainsKey(PropKind.PharmacyTable)) // (the middle took none in a small room: at a wall, its drawers to the room)
@@ -34,7 +34,7 @@ namespace Stealth.Level
                     break;
                 default:
                 {
-                    var shelf = ClinicRooms.PharmacyWood(Layout.Seed, room.Id) ? PropKind.PharmacyShelfWood : PropKind.PharmacyShelf;
+                    var shelf = ClinicRooms.PharmacyWood(Layout.Seed) ? PropKind.PharmacyShelfWood : PropKind.PharmacyShelf;
                     if (roll < 60)
                     {
                         if (shelf == PropKind.PharmacyShelfWood && Chance(0.4)) s.Item(s.P(R(-0.4f, 0.4f), PropFootprints.BackOf(shelf) + ClinicRooms.WoodShelfLedge, ClinicRooms.WoodShelfTop));

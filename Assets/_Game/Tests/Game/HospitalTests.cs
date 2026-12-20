@@ -185,7 +185,7 @@ namespace Stealth.Tests
                     Assert.AreEqual(0, r.Floor, $"{name}: the morgue is on the ground floor");
                     Assert.AreNotEqual(l.ExitRoom, r.Id, $"{name}: not the way out");
                     var kinds = In(r).ToList();
-                    var layout = ClinicRooms.MorgueLayoutOf(l.Seed, r.Id);
+                    var layout = ClinicRooms.MorgueLayoutOf(l.Seed);
                     layouts.Add(layout);
                     if (r.Area >= 40f) big++;
                     if (kinds.Any(k => k is PropKind.MorgueCooler or PropKind.MorgueCoolerSmall)) fridges++;
@@ -228,7 +228,7 @@ namespace Stealth.Tests
                     Assert.AreEqual(0, r.Floor, $"{name}: the pharmacy is on the ground floor");
                     Assert.AreNotEqual(l.ExitRoom, r.Id, $"{name}: not the way out");
                     var kinds = In(r).ToList();
-                    var layout = ClinicRooms.PharmacyLayoutOf(l.Seed, r.Id);
+                    var layout = ClinicRooms.PharmacyLayoutOf(l.Seed);
                     layouts.Add(layout);
                     if (r.Area >= 30f) big++;
                     bool own = layout switch

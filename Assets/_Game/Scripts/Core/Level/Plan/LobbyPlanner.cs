@@ -131,9 +131,18 @@ namespace Stealth.Level
                 return;
             }
             // the stairs make a core, as in a real building: each next stair hall as close to the one below as the halls allow,
-            // the first one near the lobby (a few valid places drawn, the nearest taken)
+            // the first one near the lobby (a few valid places drawn, the nearest taken); a hospital's core stacks
+            // (Docs/HospitalWayfinding.md, A1): two halls side by side, the same two on every floor
+            int mainFrom = c.Halls.Count;
             for (int f = 0; f < c.Floors - 1; f++)
             {
+                if (c.B.Hospital && Stacked(c, mainFrom, f)) continue;
+                // (a hospital's second hall against the first: the two make the core every floor shares)
+                if (c.B.Hospital && f == 1 && c.Halls.Count > mainFrom)
+                {
+                    var twin = Beside(c, f, c.Halls[c.Halls.Count - 1].hall, null);
+                    if (twin.HasValue) { c.Halls.Add((f, twin.Value.hall, twin.Value.corner)); continue; }
+                }
                 var found = HallPlaces(c, rng, f, 3, 400, CoreCandidates);
                 if (found.Count == 0) continue;
                 var anchor = f == 0 ? c.Lobby.center : c.Halls.Count > 0 ? c.Halls[c.Halls.Count - 1].hall.center : c.Lobby.center;
@@ -158,21 +167,107 @@ namespace Stealth.Level
         static void ExtraHalls(PlanContext c)
         {
             for (int n = 1; n < c.B.HospitalStairs; n++)
+            {
+                // (each further stair stacks too: its first two halls side by side, the floors above in them by turns)
+                int from = c.Halls.Count;
                 for (int f = 0; f < c.Floors - 1; f++)
                 {
+                    if (Stacked(c, from, f)) continue;
+                    float limit = c.B.HospitalStairsApart * new Vector2(c.Plan.NX, c.Plan.NZ).magnitude;
+                    if (f == 1 && c.Halls.Count > from)
+                    {
+                        // (no hall of another stair nearer than the limit)
+                        bool Apart(RectInt r) { for (int k = 0; k < from; k++) if (c.Halls[k].floor == f && (c.Halls[k].hall.center - r.center).magnitude < limit) return false; return true; }
+                        var pair = Beside(c, f, c.Halls[c.Halls.Count - 1].hall, Apart);
+                        if (pair.HasValue) { c.Halls.Add((f, pair.Value.hall, pair.Value.corner)); continue; }
+                    }
                     var rng = c.Rng(Salt.ExtraStairs, 16 * n + f);
                     int pick = -1;
-                    float best = c.B.HospitalStairsApart * new Vector2(c.Plan.NX, c.Plan.NZ).magnitude;
+                    float best = float.MinValue;
+                    bool twin = f == 1 && c.Halls.Count > from;
                     var found = HallPlaces(c, rng, f, 2, 800, 2 * CoreCandidates);
                     for (int i = 0; i < found.Count; i++)
                     {
                         float apart = float.MaxValue;
-                        foreach (var h in c.Halls) if (h.floor == f) apart = Mathf.Min(apart, (h.hall.center - found[i].hall.center).magnitude);
-                        if (apart >= best) { best = apart; pick = i; }
+                        for (int k = 0; k < c.Halls.Count; k++)
+                            if (c.Halls[k].floor == f && k < from) apart = Mathf.Min(apart, (c.Halls[k].hall.center - found[i].hall.center).magnitude);
+                        if (apart < limit) continue;
+                        float score = twin ? -Gap(found[i].hall, c.Halls[c.Halls.Count - 1].hall) * 10f - (found[i].hall.center - c.Halls[c.Halls.Count - 1].hall.center).magnitude : apart;
+                        if (score >= best) { best = score; pick = i; }
                     }
                     if (pick >= 0) c.Halls.Add((f, found[pick].hall, found[pick].corner));
                 }
+            }
         }
+
+        /// <summary>
+        /// A stacked stair (a hospital's): from floor 2 up, the hall the stair two floors down took, if it is free — so a stair
+        /// is two halls side by side, the same two on every floor. Halls of this stair start at <paramref name="from"/>.
+        /// </summary>
+        static bool Stacked(PlanContext c, int from, int f)
+        {
+            if (f < 2) return false;
+            for (int k = from; k < c.Halls.Count; k++)
+            {
+                if (c.Halls[k].floor != f - 2) continue;
+                var h = c.Halls[k];
+                if (HallClash(c, f, h.hall)) return false;
+                c.Halls.Add((f, h.hall, h.corner));
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// A stair hall of the same size flush against <paramref name="next"/>, along one of its sides (the second hall of a
+        /// stacked stair: the two side by side), the one nearest it; its stair in the corner whose walls face the outside.
+        /// None where no side has room.
+        /// </summary>
+        static (RectInt hall, Vector2Int corner)? Beside(PlanContext c, int f, RectInt next, System.Func<RectInt, bool> ok)
+        {
+            (RectInt hall, Vector2Int corner)? best = null;
+            float bestScore = float.MaxValue;
+            int w = next.width, d = next.height;
+            var tries = new List<RectInt>();
+            // each side, sliding along it a metre at a time, flush first; the two share 3 m of wall at the least
+            for (int s = 0; s * M <= Mathf.Max(w, d) - 3 * M; s++)
+                foreach (int sign in new[] { 1, -1 })
+                {
+                    int o = sign * s * M;
+                    if (s * M <= d - 3 * M)
+                    {
+                        tries.Add(new RectInt(next.xMax, next.yMin + o, w, d));
+                        tries.Add(new RectInt(next.xMin - w, next.yMin + o, w, d));
+                    }
+                    if (s * M <= w - 3 * M)
+                    {
+                        tries.Add(new RectInt(next.xMin + o, next.yMax, w, d));
+                        tries.Add(new RectInt(next.xMin + o, next.yMin - d, w, d));
+                    }
+                    if (s == 0) break;
+                }
+            foreach (var r in tries)
+            {
+                if (!Inside(c, r) || Kept(c, r) || HallClash(c, f, r) || Grow(c.Lobby, 2 * M).Overlaps(r) || ok != null && !ok(r)) continue;
+                float score = (r.center - next.center).magnitude;
+                if (score >= bestScore) continue;
+                // the stair into the corner whose walls face the outside, else the one farthest from the other hall
+                var corner = new Vector2Int(1, 1);
+                float bestCorner = float.MinValue;
+                foreach (var cand in new[] { new Vector2Int(-1, -1), new Vector2Int(1, -1), new Vector2Int(-1, 1), new Vector2Int(1, 1) })
+                {
+                    var at = new Vector2(cand.x > 0 ? r.xMax : r.xMin, cand.y > 0 ? r.yMax : r.yMin);
+                    float k = ((SideOutside(c, r, cand.x, 0) ? 1 : 0) + (SideOutside(c, r, 0, cand.y) ? 1 : 0)) * 1000f + (at - next.center).magnitude;
+                    if (k > bestCorner) { bestCorner = k; corner = cand; }
+                }
+                bestScore = score;
+                best = (r, corner);
+            }
+            return best;
+        }
+
+        /// <summary>Metres of plan cells between two rectangles (0: they touch or overlap).</summary>
+        static int Gap(RectInt a, RectInt b) => Mathf.Max(0, Mathf.Max(Mathf.Max(b.xMin - a.xMax, a.xMin - b.xMax), Mathf.Max(b.yMin - a.yMax, a.yMin - b.yMax))) / M;
 
         /// <summary>
         /// Places drawn for a stair hall from floor <paramref name="f"/> to the next, at most <paramref name="wanted"/>: a side

@@ -49,7 +49,7 @@ namespace Stealth.Level
         public static int LookPick(PlanRoom room, LevelLayout layout)
         {
             if (layout == null || room == null) return 0;
-            if (room.Type == RoomType.Pharmacy) return (int)ClinicRooms.PharmacyLayoutOf(layout.Seed, room.Id);
+            if (room.Type == RoomType.Pharmacy) return (int)ClinicRooms.PharmacyLayoutOf(layout.Seed);
             if (room.Type == RoomType.IntensiveCare) return (int)ClinicRooms.IcuLayoutOf(layout.Seed, room);
             if (room.Type == RoomType.Archive) return (int)ClinicRooms.ArchiveLayoutOf(layout.Seed, room.Id);
             // (a hospital's treatment rooms, reception and imaging: the general look, the dental clinic's, the eye clinic's — in that order)

@@ -62,7 +62,7 @@ namespace Stealth.Level
                 // the bank of body fridges against a wall (the big one, or the small one where doors leave less wall; the
                 // cold room a second bank), the suite's counter with its sink, then the free-standing group in the middle
                 // (MorgueLayoutOf: the suite's row of tables, the cold room's row of trolleys, the mixed morgue's table)
-                MorgueKind = ClinicRooms.MorgueLayoutOf(Layout.Seed, room.Id);
+                MorgueKind = ClinicRooms.MorgueLayoutOf(Layout.Seed);
                 if (!Anchor(room, AnchorOption.Biggest, 1, false, 0.8f)) Anchor(room, AnchorOption.Smaller, 1, false, 0.7f);
                 else if (MorgueKind == MorgueLayout.Cold) Anchor(room, AnchorOption.Smaller, 1, false, 0.8f);
                 if (MorgueKind == MorgueLayout.Suite) Anchor(room, AnchorOption.MorgueCounter, 1, false, 0.8f);
@@ -312,8 +312,8 @@ namespace Stealth.Level
         /// </summary>
         void Pharmacy(PlanRoom room)
         {
-            PharmacyKind = ClinicRooms.PharmacyLayoutOf(Layout.Seed, room.Id);
-            PharmacyWood = PharmacyKind == PharmacyLayout.Dispensary && ClinicRooms.PharmacyWood(Layout.Seed, room.Id);
+            PharmacyKind = ClinicRooms.PharmacyLayoutOf(Layout.Seed);
+            PharmacyWood = PharmacyKind == PharmacyLayout.Dispensary && ClinicRooms.PharmacyWood(Layout.Seed);
             if (PharmacyKind == PharmacyLayout.Dispensary)
             {
                 if (!Anchor(room, AnchorOption.PharmacyBack, 3, false, 0.8f)) BareFree(room);

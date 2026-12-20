@@ -31,6 +31,8 @@ namespace Stealth.Level
         internal Vector2Int EmergencyCell, EmergencyOut;
         /// <summary>A hospital's lift lobbies, the same on every floor (<see cref="LiftPlanner"/>).</summary>
         internal readonly List<LiftCore> LiftCores = new();
+        /// <summary>A hospital's main corridor, the same on every floor (<see cref="HospitalSpine"/>; null: none).</summary>
+        internal HospitalSpine Spine;
         internal RectInt? LobbyWant;                      // cells: where the plan wants its lobby (a court's entrance, an axis)
         public readonly List<RectInt> KeepClear = new();     // cells: no lobby or stair hall here (a court and its gallery, an axis)
         public readonly HashSet<int> CourtRooms = new();     // plan rooms: the courts (their galleries are always open)

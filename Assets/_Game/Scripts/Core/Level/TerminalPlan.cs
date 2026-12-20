@@ -77,6 +77,10 @@ namespace Stealth.Level
                 // office desk with a laptop, and the care unit keeps only its own pieces)
                 if (l.Props[i].Kind is PropKind.Desk or PropKind.AdvancedPc && (l.Props[i].Position - l.HatchPosition).magnitude > HatchPlacer.HatchClear && !LampOn(l, i) && !l.IsClimbPiece(l.Props[i].Position)
                     && !(l.Props[i].Kind == PropKind.AdvancedPc && l.Plan.RoomAt(l.Props[i].Position + Vector3.up * 0.3f)?.Type == RoomType.IntensiveCare)) desks.Add(i);
+            // (a doctor's desk, as big: only the camera terminal's last place in its zones, below)
+            var doctors = new List<int>();
+            for (int i = 0; i < l.Props.Count; i++)
+                if (l.Props[i].Kind == PropKind.DoctorDesk && (l.Props[i].Position - l.HatchPosition).magnitude > HatchPlacer.HatchClear && !l.IsClimbPiece(l.Props[i].Position)) doctors.Add(i);
             var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.Terminals, 0));
             var want = new List<TerminalKind>();
             // the hacking terminal first: with a single console in the control room, it is the one there
@@ -111,11 +115,18 @@ namespace Stealth.Level
                 // desks; not the camera terminal: a kiosk's screen shows no feeds, SecurityTerminal), only in a house with zones;
                 // none either: a desk anywhere — or, in a house with no desk left (the apartment block), a map kiosk anywhere
                 var pool = desks.FindAll(Allowed);
-                bool kiosk = false;
+                bool kiosk = false, doctor = false;
                 if (pool.Count == 0 && l.Zones != null && kind != TerminalKind.Cameras)
                 {
                     pool = Spares().FindAll(Allowed);
                     kiosk = pool.Count > 0;
+                }
+                // the camera terminal with no desk in its zones: a doctor's desk there (a hospital's workshop zone is its
+                // consulting rooms and wards: their desks are doctors')
+                if (pool.Count == 0 && l.Zones != null && kind == TerminalKind.Cameras)
+                {
+                    pool = doctors.FindAll(Allowed);
+                    doctor = pool.Count > 0;
                 }
                 if (pool.Count == 0)
                 {
@@ -137,12 +148,12 @@ namespace Stealth.Level
                     // a house too small to spread two map terminals has one (the second stood at the next desk)
                     if (kind == TerminalKind.Map && best < MapTerminalSpread * MapTerminalSpread && l.Terminals.Exists(t => t.kind == TerminalKind.Map)) continue;
                 }
-                (kiosk ? spares : desks).Remove(pick);
+                (kiosk ? spares : doctor ? doctors : desks).Remove(pick);
                 var p = l.Props[pick];
-                // (an advanced workstation's loot lay on its own top: the console's is higher and has its box there)
-                if (p.Kind == PropKind.AdvancedPc)
+                // (an advanced workstation's or a doctor's desk's loot lay on its own top: the console's is higher and has its box there)
+                if (p.Kind is PropKind.AdvancedPc or PropKind.DoctorDesk)
                 {
-                    var top = PropFootprints.FootAt(PropKind.AdvancedPc, p.Position, p.RotationY);
+                    var top = PropFootprints.FootAt(p.Kind, p.Position, p.RotationY);
                     l.ItemSpots.RemoveAll(q => q.y > p.Position.y + 0.5f && q.y < p.Position.y + 1.5f && top.Contains(new Vector2(q.x, q.z)));
                 }
                 p.Kind = PropKind.Terminal;

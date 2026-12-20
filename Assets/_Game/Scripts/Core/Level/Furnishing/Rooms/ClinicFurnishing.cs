@@ -236,7 +236,7 @@ namespace Stealth.Level
         {
             // by what the morgue is (MorgueLayoutOf): the suite's counters and sinks, the cold room's parked trolleys,
             // the old morgue's light box; the steel cabinet, the cart and the dispenser in any
-            switch (ClinicRooms.MorgueLayoutOf(Layout.Seed, room.Id))
+            switch (ClinicRooms.MorgueLayoutOf(Layout.Seed))
             {
                 case MorgueLayout.Suite:
                     if (roll < 30) return s.Single(PropKind.MorgueCounter, PropFootprints.FootprintOf(PropKind.MorgueCounter).width + 0.05f);

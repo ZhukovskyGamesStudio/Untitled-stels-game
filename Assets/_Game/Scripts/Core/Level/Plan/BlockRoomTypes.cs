@@ -88,12 +88,13 @@ namespace Stealth.Level
                 // and the public (no windows: LevelGeometry.WindowCuts); a big room, 40–110 m² and the bigger the better up to
                 // ~75 (two banks of fridges, a row of tables with a walk round each, counters: MorgueLayoutOf), 5 m across at
                 // least; where the floor has no such room, the biggest of 28–64 m² (the fridges and one table)
+                // (on the facade too, if it is the big room: it has no windows, and a hospital's spine leaves the deep rooms by the facade)
                 bool morgue = false;
-                Take(RoomType.Morgue, 1, r => Size(r, 40f, 110f) + Door(r) + (Thin(r) < 10 ? float.MinValue : 0f) - Facade(c, r) * 2f
+                Take(RoomType.Morgue, 1, r => Size(r, 40f, 110f) + Door(r) + (Thin(r) < 10 ? float.MinValue : 0f) - Facade(c, r) * 0.5f
                     + (Square(r) ? 6f : 0f) + Mathf.Min(AreaOf(r), 75f) * 0.3f + Mathf.Min(Near(core, r), 20f) * 0.3f + Mathf.Min(FromLobby(r), 30f) * 0.2f); // (no roll: the floor's stream stays as it was)
                 foreach (var r in rooms) morgue |= r.Typed && r.Type == RoomType.Morgue;
                 if (!morgue)
-                    Take(RoomType.Morgue, 1, r => Size(r, 28f, 64f) + Door(r) + (Thin(r) < 10 ? float.MinValue : 0f) - Facade(c, r) * 2f
+                    Take(RoomType.Morgue, 1, r => Size(r, 28f, 64f) + Door(r) + (Thin(r) < 10 ? float.MinValue : 0f) - Facade(c, r) * 0.5f
                         + Mathf.Min(AreaOf(r), 48f) * 0.25f + Mathf.Min(Near(core, r), 20f) * 0.3f);
                 Take(RoomType.Imaging, profile.Imaging, r => Size(r, 22f, 70f) + Door(r) + (Thin(r) < 9 || !Square(r) ? float.MinValue : Thin(r) < 13 ? -50f : 0f) - Facade(c, r) + AreaOf(r) * 0.2f);
                 // the pharmacy after the imaging rooms (their scanners want the square rooms), a room of its own size so every
@@ -121,7 +122,7 @@ namespace Stealth.Level
                         + Mathf.Min(AreaOf(r), 30f) * 0.25f);
                 Take(RoomType.LockerRoom, 1, r => Size(r, 14f, 45f) - Facade(c, r));
                 // the lab: a big one (its wall pieces round an island with walks on both sides), at least 5 m across if it can
-                Take(RoomType.Lab, 1, r => Size(r, 16f, 75f) + Mathf.Min(AreaOf(r), 64f) * 0.25f + (Thin(r) < 10 ? -8f : Thin(r) >= 12 ? 4f : 0f) + (Square(r) ? 4f : 0f) + (float)rng.NextDouble());
+                Take(RoomType.Lab, 1, r => Size(r, 16f, 95f) + Mathf.Min(AreaOf(r), 90f) * 0.4f + (Thin(r) < 10 ? -20f : Thin(r) >= 12 ? 4f : 0f) + (Square(r) ? 4f : 0f) + (float)rng.NextDouble());
                 // the examination rooms: a clinic of five or six off the corridors nearest the lobby (its waiting), a cluster's
                 // rooms first (a clinic of its own round its hall)
                 float least = clinic ? HospitalRooms.ClinicMin : 12f;
@@ -198,9 +199,9 @@ namespace Stealth.Level
                     - (suite.Count > 0 ? Mathf.Min(Near(suite, r), 40f) * 0.2f : 0f)); // (the theatres' imaging, by them)
                 Take(RoomType.CleanUtility, 1, r => Size(r, 8f, 36f) + Door(r) - Mathf.Min(FromStation(r), 40f) - Facade(c, r) * 0.5f - AreaOf(r) * 0.2f);
                 Take(RoomType.DirtyUtility, 1, r => Size(r, 8f, 36f) + Door(r) - Mathf.Min(FromStation(r), 40f) - Facade(c, r) * 0.5f - AreaOf(r) * 0.2f);
-                Take(RoomType.Kitchen, 1, r => Size(r, 12f, 40f) + OffCorridor(r) - Mathf.Min(FromStation(r), 40f) * 0.5f);
+                Take(RoomType.Kitchen, 1, r => Size(r, 24f, 40f) + OffCorridor(r) - Mathf.Min(FromStation(r), 40f) * 0.5f); // (no smaller: a kitchen's rule, RoomRules)
                 // a teaching hospital's other labs, one a floor
-                if (f < profile.Labs) Take(RoomType.Lab, 1, r => Size(r, 40f, 75f) + OffCorridor(r) + Mathf.Min(AreaOf(r), 64f) * 0.25f + (Thin(r) < 10 ? -8f : 0f) + (Square(r) ? 4f : 0f) - Facade(c, r) * 0.2f);
+                if (f < profile.Labs) Take(RoomType.Lab, 1, r => Size(r, 40f, 95f) + OffCorridor(r) + Mathf.Min(AreaOf(r), 90f) * 0.4f + (Thin(r) < 10 ? -20f : 0f) + (Square(r) ? 4f : 0f) - Facade(c, r) * 0.2f);
                 // the day room on the facade, the treatment rooms by the station
                 Take(RoomType.Lounge, profile.DayRooms, r => Size(r, 20f, 60f) + OffCorridor(r) + Facade(c, r) * 0.3f - Mathf.Min(FromStation(r), 40f) * 0.3f);
                 Take(RoomType.Infirmary, 2, r => Size(r, 12f, clinic ? 48f : 32f) + (clinic && Thin(r) < HospitalRooms.ClinicThin ? float.MinValue : 0f) + OffCorridor(r) - Facade(c, r) - Mathf.Min(FromStation(r), 40f) * 0.3f);
