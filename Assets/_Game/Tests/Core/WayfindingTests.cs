@@ -170,6 +170,37 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void EveryFloorHasALandmarkOpenToItsMainCorridor()
+        {
+            int floors = 0, with = 0, open = 0, furnished = 0, cafes = 0;
+            foreach (var l in Houses())
+            {
+                var plan = l.Plan;
+                if (!plan.Rooms.Any(r => r.Unit != HospitalUnit.None)) continue; // (a clinic: no departments, no landmarks)
+                for (int f = plan.Ground; f < plan.Floors; f++)
+                {
+                    floors++;
+                    var marks = l.Rooms.Where(r => r.Floor == f && r.Landmark != Landmark.None).ToList();
+                    Assert.LessOrEqual(marks.Count, 1, $"{Name(l)} floor {f}: one landmark a floor");
+                    if (marks.Count == 0) continue;
+                    var room = marks[0];
+                    with++;
+                    if (room.Landmark == Landmark.Cafe) cafes++;
+                    Assert.AreEqual(RoomType.Lounge, room.Type, $"{Name(l)} floor {f}: a landmark is a lounge by type");
+                    if (l.Doorways.Any(d => d.Kind == EdgeType.Open && (d.RoomA == room.Id || d.RoomB == room.Id)
+                        && plan.Rooms[d.RoomA == room.Id ? d.RoomB : d.RoomA].Type == RoomType.Corridor)) open++;
+                    var kinds = l.Props.Where(p => plan.RoomAt(p.Position + Vector3.up * 0.3f) == room).Select(p => p.Kind).ToList();
+                    // (its main piece: a narrow café may have no room for a table)
+                    if (kinds.Contains(room.Landmark == Landmark.Cafe ? PropKind.CoffeeMachine : PropKind.WaitingSeats)) furnished++;
+                }
+            }
+            Assert.GreaterOrEqual(with, floors * 0.85f, $"floors with a landmark: {with} of {floors}");
+            Assert.GreaterOrEqual(open, with * 0.9f, $"landmarks open to a corridor: {open} of {with}");
+            Assert.GreaterOrEqual(furnished, with * 0.85f, $"landmarks furnished as what they are: {furnished} of {with}");
+            Assert.That(cafes, Is.InRange(1, with - 1), "cafés and waiting halls both");
+        }
+
+        [Test]
         public void OnlyAHospitalShowsTheWay()
         {
             foreach (var (kind, _, l) in TestHouses.Kinds(1))

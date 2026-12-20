@@ -78,13 +78,13 @@ namespace Stealth.Level
             Anchors.Anchor(room);
             // a hospital's desks are doctors' (no PC: BelongsIn); its terminals want a plain desk in their zone, the workshop
             // (SecuritySettings.*TerminalZones) — a camera terminal has no kiosk to fall back on: the staff lounges there keep one
-            if (room.Type == RoomType.Lounge && Layout.PlanKind == HouseKind.Hospital && Layout.Zones != null && Layout.ZoneOf(room.Id) == DangerZone.Yellow)
+            if (room.Type == RoomType.Lounge && room.Landmark == Landmark.None && Layout.PlanKind == HouseKind.Hospital && Layout.Zones != null && Layout.ZoneOf(room.Id) == DangerZone.Yellow)
                 Anchors.Anchor(room, AnchorOption.StaffDesk, 1, false, 0.8f);
             WallFill.Station(room);
             if (climbLate) Climber.Climb(room);
             IslandFill.Islands(room, islands);
             if (room.Type == RoomType.Meeting) MeetingTable(room);
-            if (room.Type == RoomType.Kitchen && !HasTable) IslandFill.SmallTable(room);
+            if ((room.Type == RoomType.Kitchen || room.Landmark == Landmark.Cafe) && !HasTable) IslandFill.SmallTable(room);
             Signature(room);
             WallFill.Walls(room);
             WallFill.LineArchive(room);

@@ -69,6 +69,17 @@ namespace Stealth.Level
             return Open(plan.Rooms[key.Item1].Type) && Open(plan.Rooms[key.Item2].Type);
         }
 
+        /// <summary>A landmark's open front may be this long, metres (any other open passage: 12).</summary>
+        const float LandmarkFront = 24f;
+
+        /// <summary>A landmark and a corridor: the wall between them stands open.</summary>
+        static bool OnLandmark(HousePlan plan, (int, int) key)
+        {
+            var a = plan.Rooms[key.Item1];
+            var b = plan.Rooms[key.Item2];
+            return a.Landmark != Landmark.None && b.Type == RoomType.Corridor || b.Landmark != Landmark.None && a.Type == RoomType.Corridor;
+        }
+
         int Find(int r) { while (m_GroupOf[r] != r) r = m_GroupOf[r] = m_GroupOf[m_GroupOf[r]]; return r; }
 
         void Join((int, int) key)
@@ -77,7 +88,7 @@ namespace Stealth.Level
             m_GroupOf[Find(key.Item1)] = Find(key.Item2);
         }
 
-        bool TryOpen((int, int) key, EdgeType kind, float tight = -1f)
+        bool TryOpen((int, int) key, EdgeType kind, float tight = -1f, float longest = 12f)
         {
             var plan = m_Plan;
             var walls = new List<int>(m_Pairs[key]);
@@ -91,7 +102,7 @@ namespace Stealth.Level
                 var w = plan.Walls[wi];
                 if (kind == EdgeType.Open)
                 {
-                    if (w.Length > 12f || w.Length < 1.8f || StairHoles.NearStair(m_StairZones, m_Floor, w, 0f, w.Length) || plan.OpeningsOf(wi).Count > 0) continue;
+                    if (w.Length > longest || w.Length < 1.8f || StairHoles.NearStair(m_StairZones, m_Floor, w, 0f, w.Length) || plan.OpeningsOf(wi).Count > 0) continue;
                     plan.Openings.Add(new PlanOpening { Wall = wi, Kind = EdgeType.Open, At = w.Length / 2f, Width = w.Length });
                     return true;
                 }
@@ -157,7 +168,8 @@ namespace Stealth.Level
                     continue;
                 }
                 bool open = m_Rng.NextDouble() < m_B.OpenPassageChance && !IsHall(plan, key) && ApartmentOpenings.FlatAllows(plan, key, EdgeType.Open) && (m_C.Blocks == null || OpenFits(plan, key));
-                if ((open && TryOpen(key, EdgeType.Open)) || TryOpen(key, EdgeType.Door)) Join(key);
+                open |= OnLandmark(plan, key); // a hospital floor's landmark: open to its corridor, the whole wall (Docs/HospitalWayfinding.md, D)
+                if ((open && TryOpen(key, EdgeType.Open, -1f, OnLandmark(plan, key) ? LandmarkFront : 12f)) || TryOpen(key, EdgeType.Door)) Join(key);
             }
             // still apart: a door where a cluster would not have one (a room of it its hall does not reach)
             foreach (var (key, _) in m_Order)
@@ -210,6 +222,8 @@ namespace Stealth.Level
                 if (group.ContainsKey(a) && group.ContainsKey(b)) group[Find(a)] = Find(b);
             foreach (var (key, _) in m_Order)
             {
+                // a landmark open to every corridor along it, whatever joined it first
+                if (OnLandmark(plan, key) && !m_Done.Contains(key) && TryOpen(key, EdgeType.Open, -1f, LandmarkFront)) m_Done.Add(key);
                 var (a, b) = key;
                 if (!group.ContainsKey(a) || !group.ContainsKey(b) || Find(a) == Find(b)) continue;
                 if (!BlockRoomTypes.ClusterAllows(plan, key)) continue; // a suite's own hall opens only into its suite

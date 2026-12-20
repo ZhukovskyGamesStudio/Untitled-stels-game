@@ -3,7 +3,7 @@ namespace Stealth.Level
     /// <summary>Which set of furnishings a room takes, by its type (a hospital's offices and labs have their own).</summary>
     internal sealed class FurnishingBook
     {
-        readonly RoomFurnishing m_Home, m_Passage, m_Office, m_Tech, m_Clinic, m_ClinicLab, m_Pharmacy, m_IntensiveCare, m_Archive, m_UtilityRooms, m_Dental, m_Eye, m_SpecialtyLab, m_SpecialtyImaging, m_DaySurgery, m_Staff, m_Leisure, m_Service;
+        readonly RoomFurnishing m_Home, m_Passage, m_Office, m_Tech, m_Clinic, m_ClinicLab, m_Pharmacy, m_IntensiveCare, m_Archive, m_UtilityRooms, m_Dental, m_Eye, m_SpecialtyLab, m_SpecialtyImaging, m_DaySurgery, m_Staff, m_Leisure, m_Service, m_Landmark;
 
         public FurnishingBook(FurnishSite site)
         {
@@ -25,13 +25,17 @@ namespace Stealth.Level
             m_Staff = new StaffFurnishing(site);
             m_Leisure = new LeisureFurnishing(site);
             m_Service = new ServiceFurnishing(site);
+            m_Landmark = new LandmarkFurnishing(site);
         }
 
         /// <summary>
-        /// The set for a room of <paramref name="type"/> (<paramref name="clinic"/>: in a hospital, which is a <paramref name="specialty"/>:
+        /// The set for a room (a hospital floor's landmark: its own) of <paramref name="type"/> (<paramref name="clinic"/>: in a hospital, which is a <paramref name="specialty"/>:
         /// a dental or eye clinic's treatment rooms, reception, lab, imaging, theatres and wards have their own); null: nothing to put.
         /// </summary>
-        public RoomFurnishing For(RoomType type, bool clinic, HospitalSpecialty specialty) => type switch
+        public RoomFurnishing For(PlanRoom room, bool clinic, HospitalSpecialty specialty) =>
+            room.Landmark != Landmark.None ? m_Landmark : For(room.Type, clinic, specialty);
+
+        RoomFurnishing For(RoomType type, bool clinic, HospitalSpecialty specialty) => type switch
         {
             RoomType.Infirmary or RoomType.Lobby when clinic && specialty == HospitalSpecialty.Dental => m_Dental,
             RoomType.Infirmary or RoomType.Lobby when clinic && specialty == HospitalSpecialty.Eye => m_Eye,

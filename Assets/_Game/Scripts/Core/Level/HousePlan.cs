@@ -54,6 +54,8 @@ namespace Stealth.Level
         internal bool Kept;
         /// <summary>A hospital: the department its part of the floor is (<see cref="HospitalUnit"/>; None elsewhere and in a corridor).</summary>
         public HospitalUnit Unit { get; init; }
+        /// <summary>A hospital: the floor's landmark on its main corridor, open to it (<see cref="Level.Landmark"/>; None elsewhere).</summary>
+        public Landmark Landmark { get; init; }
     }
 
     /// <summary>

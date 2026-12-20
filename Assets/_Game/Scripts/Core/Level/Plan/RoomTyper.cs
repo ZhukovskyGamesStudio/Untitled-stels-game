@@ -197,7 +197,7 @@ namespace Stealth.Level
                 var reg = regions[i];
                 if (reg.Cells.Count == 0) continue;
                 var room = new PlanRoom { Id = plan.Rooms.Count, Floor = f, Type = reg.Type, Shape = reg.Shape, Levels = reg.Levels, Flat = reg.Flat,
-                    Cluster = reg.Cluster, ClusterDoor = reg.Piece is RegionPiece.ClusterHall or RegionPiece.Anteroom, Unit = reg.Unit };
+                    Cluster = reg.Cluster, ClusterDoor = reg.Piece is RegionPiece.ClusterHall or RegionPiece.Anteroom, Unit = reg.Unit, Landmark = reg.Landmark };
                 room.Rects.AddRange(reg.Rects);
                 plan.Rooms.Add(room);
                 if (reg.Court && reg.Levels > 1) c.CourtRooms.Add(room.Id);

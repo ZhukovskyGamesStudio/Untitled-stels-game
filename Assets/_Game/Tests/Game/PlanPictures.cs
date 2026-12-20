@@ -65,7 +65,7 @@ namespace Stealth.Tests
 
         /// <summary>
         /// Logs/plans/hospital_&lt;seed&gt;_&lt;house&gt;.png — the first hospitals of the seeds; and hospital_…_units.png, the rooms
-        /// coloured by their department (<see cref="UnitColor"/>), the corridors by their band, the signs (black: a bar and a tick towards the reader) and the floor numbers (magenta).
+        /// coloured by their department (<see cref="UnitColor"/>), the corridors by their band, the signs (black: a bar and a tick towards the reader), the floor numbers (magenta), each floor's landmark (a café brown, a waiting hall gold).
         /// </summary>
         [Test, Explicit("writes pictures")]
         public void WriteHospitalPlans()
@@ -262,6 +262,8 @@ namespace Stealth.Tests
                             var r = plan.Rooms[plan.IdAt(f, x, z)];
                             c = TypeColor(r.Type) * (r.Dark ? 0.6f : 1f);
                             if (units) c = r.Unit == HospitalUnit.None ? TypeColor(r.Type) : UnitColor(r.Unit);
+                            // a floor's landmark: the café warm brown, the waiting hall gold
+                            if (units && r.Landmark != Landmark.None) c = r.Landmark == Landmark.Cafe ? new Color(0.75f, 0.45f, 0.2f) : new Color(1f, 0.78f, 0.2f);
                             // a corridor: the colour of its band (paler than the department's rooms)
                             var band = ways != null && r.Type == RoomType.Corridor ? ways.UnitAt(f, HousePlan.CellCenter(x, z)) : HospitalUnit.None;
                             if (band != HospitalUnit.None) c = Color.Lerp(UnitColor(band), Color.white, 0.55f);

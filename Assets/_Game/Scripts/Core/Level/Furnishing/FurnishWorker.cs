@@ -60,7 +60,7 @@ namespace Stealth.Level
         protected FurnitureZoner Zoner => Site.Zoner;
 
         /// <summary>What a room of this type holds (its set: <see cref="FurnishingBook"/>); null: nothing.</summary>
-        protected RoomFurnishing FurnishingOf(PlanRoom room) => Site.Furnishings.For(room.Type, Clinic, Specialty);
+        protected RoomFurnishing FurnishingOf(PlanRoom room) => Site.Furnishings.For(room, Clinic, Specialty);
 
         /// <summary>The house is a hospital: its labs and offices take the clinic's furniture.</summary>
         protected bool Clinic => Layout.PlanKind == HouseKind.Hospital;

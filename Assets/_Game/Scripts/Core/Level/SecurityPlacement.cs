@@ -27,6 +27,8 @@ namespace Stealth.Level
         readonly List<LaserSpot> m_Doors = new();
         /// <summary>Doorways between calm rooms: no laser, no plate.</summary>
         readonly List<Vector3> m_CalmDoors = new();
+        /// <summary>Doorways into a dead room: no plate (lying in the doorway it is half in that room).</summary>
+        readonly List<Vector3> m_DeadDoors = new();
         /// <summary>Whether a green doorway or room gets a trap after all (own stream).</summary>
         readonly System.Random m_GreenTraps;
 
@@ -177,6 +179,7 @@ namespace Stealth.Level
                     m_Doors.Add(new LaserSpot { Position = d.Position, Rotation = d.Rotation, Width = ClearWidth(DoorWidth) });
                     var side = DangerZones.Of(l, d);
                     if (DangerZones.Untouched(side) || (side == DangerZone.Green && m_GreenTraps.NextDouble() >= m_S.Danger.GreenTraps)) m_CalmDoors.Add(d.Position);
+                    if (DangerZones.Untouched(l.ZoneOf(d.RoomA)) || d.RoomB >= 0 && DangerZones.Untouched(l.ZoneOf(d.RoomB))) m_DeadDoors.Add(d.Position);
                 }
             }
         }
@@ -186,6 +189,13 @@ namespace Stealth.Level
         {
             foreach (var c in m_CalmDoors) if ((c - p).sqrMagnitude < 0.01f) return true;
             return false;
+        }
+
+        /// <summary>No plate here: a calm doorway, or one into a dead room.</summary>
+        bool NoPlate(Vector3 p)
+        {
+            foreach (var c in m_DeadDoors) if ((c - p).sqrMagnitude < 0.01f) return true;
+            return Calm(p);
         }
 
         /// <summary>A room for a device or a camera: a green one only now and then.</summary>
@@ -203,7 +213,7 @@ namespace Stealth.Level
                 var kind = RobotRoster.PickDevice(m_Level, rng, m_S.Roster);
                 if (i < freshDevices.Count) kind = freshDevices[i];
                 // A pressure plate lies across a doorway: whoever goes through jumps over it, hacks it, or trips it.
-                if (kind == RobotKind.PressurePlate && TakeDoorway(m_Doors, rng, hatch, out var doorway, Calm))
+                if (kind == RobotKind.PressurePlate && TakeDoorway(m_Doors, rng, hatch, out var doorway, NoPlate))
                 {
                     l.RobotSpawns.Add(new RobotSpawn { Kind = kind, Floor = LevelLayout.FloorOf(doorway.Position.y), Position = doorway.Position, Rotation = doorway.Rotation });
                     continue;

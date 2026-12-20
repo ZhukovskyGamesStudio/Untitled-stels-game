@@ -119,6 +119,8 @@ namespace Stealth.Level
                     suite.Add(Mean(r));
                     Claim(r, HospitalUnit.Theatres);
                 }
+            // the floor's landmark next: before the departments take every room along the main corridor
+            if (units.Length > 0) PickLandmark(c, f, regions, rooms, core);
             Take(RoomType.Restroom, f == 0 ? 2 : 1, HospitalUnit.None, r => Size(r, 8f, 26f) + NearCore(r) - Facade(c, r));
             if (f == 0) Take(RoomType.Kitchen, 1, HospitalUnit.Services, r => Size(r, 24f, 50f) + NearCore(r) * 0.3f);
             // the outpatients by the entrance (HBN 12: entrance → reception and waiting in the lobby → the clinics off it)
@@ -280,6 +282,53 @@ namespace Stealth.Level
             }
             foreach (var r in rooms) r.Unit = UnitOf(r);
         }
+
+        /// <summary>A landmark's size, m², its least depth (plan cells), its least wall on the main corridor (plan cells: 4 m).</summary>
+        const float LandmarkMin = 28f, LandmarkMax = 90f;
+        const int LandmarkThin = 8, LandmarkFront = 8;
+
+        /// <summary>
+        /// A hospital floor's landmark (Docs/HospitalWayfinding.md, D): of the rooms left, the one with the longest wall on the
+        /// main corridor (the spine's 3 m way) — at least 4 m of it, a room 28–90 m², 4 m deep and more — nearest the floor's
+        /// stairs; a lounge by type, a café or a waiting hall by turns up the floors (which first, by the house), open to the
+        /// corridor along that wall (<see cref="FloorDoorways"/>).
+        /// </summary>
+        static void PickLandmark(PlanContext c, int f, List<PlanRegion> regions, List<PlanRegion> rooms, List<Vector2> core)
+        {
+            int nx = c.Plan.NX, nz = c.Plan.NZ;
+            // the main corridor's cells (the 3 m way the network carved); a spine with no trunk: any corridor
+            var bp = c.Blocks?.On(f);
+            var main = bp?.Main;
+            bool any = false;
+            if (main != null) foreach (bool m in main) any |= m;
+            if (!any) main = bp?.Corridor;
+            if (main == null || main.GetLength(0) < nx || main.GetLength(1) < nz) return;
+            PlanRegion best = null;
+            float bs = float.MinValue;
+            foreach (var r in rooms)
+            {
+                if (r.Typed || r.Cluster >= 0) continue;
+                float area = AreaOf(r);
+                if (area < LandmarkMin || area > LandmarkMax || Thin(r) < LandmarkThin) continue;
+                int front = 0;
+                foreach (var p in r.Cells)
+                    foreach (var d in Steps)
+                    {
+                        int x = p.x + d.x, z = p.y + d.y;
+                        if (x >= 0 && z >= 0 && x < nx && z < nz && main[x, z]) { front++; break; }
+                    }
+                if (front < LandmarkFront) continue;
+                float s = Mathf.Min(front, 24) * 0.5f - Mathf.Min(Near(core, r), 40f) * 0.3f + (Square(r) ? 2f : 0f);
+                if (s > bs) { bs = s; best = r; }
+            }
+            if (best == null) return;
+            best.Type = RoomType.Lounge;
+            best.Typed = true;
+            bool cafeFirst = c.Rng(Salt.Landmarks).Next(2) == 0;
+            best.Landmark = (f % 2 == 0) == cafeFirst ? Landmark.Cafe : Landmark.WaitingHall;
+        }
+
+        static readonly Vector2Int[] Steps = { Vector2Int.right, Vector2Int.up, Vector2Int.left, Vector2Int.down };
 
         /// <summary>The emergency treatment room, m²: room for a few bays; its outer wall at the least, metres; as far from the lobby as makes it an entrance of its own.</summary>
         const float EmergencyMin = 22f, EmergencyMax = 70f, EmergencyWall = 4f, EmergencyApart = 14f;

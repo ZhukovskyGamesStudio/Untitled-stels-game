@@ -21,7 +21,7 @@ too many rooms shuffled around. The user's decisions: build all five parts below
 | A2 | **The spine**: one main corridor (3 m) drawn once per house — from the lobby to every stair hall, every lift landing and down every wing of the mass, long straights, few turns, kept off the facade — and laid on every floor; each floor cuts its blocks on either side of it (no block across it) and grows its own side corridors from it, with fewer loops | `HospitalSpine` (new), `BlockPlanner.PlanFloor` |
 | B | **Departments**: the floor's parts between the spine's branches are its departments (admissions, imaging, a ward, labs, theatres…); a department's rooms are typed together in its part | `BlockRoomTypes.TypeHospital` |
 | C | **Wayfinding marks**: a colour per department on the corridor's lower band, hanging signs with arrows where corridors meet (departments, stairs, exit; ru + en), a floor number beside every stairwell door; the corridors and the lobby joined straight | `Wayfinding`, `WaySign`, `FloorSign`, `WaySignPlacer`, `FloorDoorways.JoinCirculation` |
-| D | **A landmark per floor** on the spine: a light court, a waiting hall, a café or a chapel — one memorable place seen from the corridor | planner + furnisher |
+| D | **A landmark per floor** on the main corridor, open to it: a café or a waiting hall by turns up the floors (D1); a light court through the floors (D2) | `BlockRoomTypes.PickLandmark`, `LandmarkFurnishing`, `FloorDoorways` |
 | E | **"You are here" boards** at the lift lobbies and stairs: the floor's department plan; reading one marks it on the map | prop + `ExplorationMap` |
 
 Order: A1, A2, then B, C, D, E. Every part is gated on the hospital and draws no roll from another kind's stream
@@ -48,4 +48,13 @@ Order: A1, A2, then B, C, D, E. Every part is gated on the hospital and draws no
     of them; a stairwell whose opening takes its whole short wall has none. The ducts leave a gap where a sign hangs.
   - `FloorDoorways.JoinCirculation`: a hospital's corridors, lobby and stair halls are joined directly wherever they
     share a wall (a door, else an arch), so the lobby opens onto the main corridor (37 of 40; the rest share no wall).
-  - Not done: door frames in the department colour and a floor line along the spine. Next: D.
+  - Not done: door frames in the department colour and a floor line along the spine.
+- D1 — built (2026-12-20), not yet played (the user chose a waiting hall, a café and a light court, each open to the
+  corridor): `PlanRoom.Landmark`. On each floor, right after the theatres and before the departments take their rooms,
+  `PickLandmark` takes the room with the longest wall on the main corridor (the 3 m main way the corridor network carved;
+  at least 4 m of wall, 28–90 m², 4 m deep) nearest the floor's stairs, a lounge by type; a café or a waiting hall by turns
+  up the floors, which first by the house (`Salt.Landmarks`). Its walls onto corridors stand open, the whole wall
+  (`FloorDoorways.OnLandmark`). `LandmarkFurnishing`: the café's counter with the coffee machine (and its fridge), round
+  tables with chairs, plants; the waiting hall's television with a row of seats, rows back to back or a round bench
+  planter in the middle, plants, a water cooler. 30 hospitals: 97% of the floors have one, 98% of them open and furnished.
+  The plan pictures show them (café brown, waiting hall gold). Next: D2, the light court.

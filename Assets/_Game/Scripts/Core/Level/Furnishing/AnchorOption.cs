@@ -51,6 +51,8 @@ namespace Stealth.Level
         public const int Recliners = 0;
         /// <summary>A flat's bathroom: the bath, then the toilet with the basin.</summary>
         public const int Bath = 0, ToiletBasin = 1;
+        /// <summary>A hospital floor's landmark (<see cref="LandmarkFurnishing"/>): the café's counter with its fridge, then without (also standing free); the waiting hall's television and seats, then the seats alone.</summary>
+        public const int LandmarkMain = 0;
         /// <summary>A hospital's staff lounge in the workshop zone: the plain desk a camera terminal needs (TerminalPlan.Place).</summary>
         public const int StaffDesk = 0;
         /// <summary>A morgue: the steel counter with its sink (after the fridges' three options).</summary>

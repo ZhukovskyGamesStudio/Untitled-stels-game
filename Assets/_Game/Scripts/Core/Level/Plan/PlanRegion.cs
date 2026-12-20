@@ -21,5 +21,6 @@ namespace Stealth.Level
         public bool Court { get; init; } // a building round a court: the court (it rises through the floors, galleries round it)
         public RegionPiece Piece { get; set; } // a building of blocks: what part of its block the room is
         public HospitalUnit Unit; // a hospital: the department of its part of the floor (BlockRoomTypes.TypeHospital)
+        public Landmark Landmark; // a hospital: the floor's landmark on its main corridor (BlockRoomTypes.TypeHospital)
     }
 }

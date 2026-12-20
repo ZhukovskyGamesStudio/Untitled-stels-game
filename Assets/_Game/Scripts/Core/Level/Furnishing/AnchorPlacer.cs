@@ -38,6 +38,11 @@ namespace Stealth.Level
                 Anchor(room, AnchorOption.Seats, 2, false);
                 return;
             }
+            if (room.Landmark != Landmark.None)
+            {   // the café's counter, the waiting hall's seats: standing free where doors and the open front leave no wall
+                if (!Anchor(room, AnchorOption.LandmarkMain, 2, false, 0.6f)) FreeAnchor(room, AnchorOption.LandmarkMain + 1);
+                return;
+            }
             if (room.Type == RoomType.Infirmary && Dental) { DentalSurgery(room); return; }
             if (room.Type == RoomType.Infirmary && Eye) { EyeRoom(room); return; }
             if ((Dental || Eye) && room.Type is RoomType.Lab or RoomType.Imaging or RoomType.Ward) { SpecialtyRoom(room); return; }
