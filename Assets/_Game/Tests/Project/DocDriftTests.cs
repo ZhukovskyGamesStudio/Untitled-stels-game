@@ -24,7 +24,7 @@ namespace Stealth.Tests
             "GetVoice", "addon.py", "bx_sculpt.py", "critique.md",
         };
 
-        static readonly string[] Plans = { "Docs/Backlog.md", "Docs/LevelRefinementPlan.md" };
+        static readonly string[] Plans = { "Docs/Backlog.md", "Docs/LevelRefinementPlan.md", "Docs/ProgramFirstGenerator.md" };
         static readonly string[] SkipDirs = { ".git", "Library", "Logs", "Builds", "Temp", "__pycache__", "UserSettings", "worktrees" }; // (.claude/worktrees: other branches' copies)
         static readonly string[] SourceExtensions = { ".cs", ".csv", ".py", ".sh", ".shader", ".hlsl", ".cginc" };
 

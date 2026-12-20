@@ -22,7 +22,7 @@ ENGINE = {
     "SurfaceCacheGIRendererFeature", "SurfaceCacheGIVolumeOverride",
 }
 EXTERNAL = {"GetVoice", "addon.py", "bx_sculpt.py", "critique.md"}  # other people's APIs and files
-PLANS = {"Docs/Backlog.md", "Docs/LevelRefinementPlan.md"}  # name work to come: checked only when asked by name
+PLANS = {"Docs/Backlog.md", "Docs/LevelRefinementPlan.md", "Docs/ProgramFirstGenerator.md"}  # name work to come: checked only when asked by name
 SKIP_DIRS = {".git", "Library", "Logs", "Builds", "Temp", "__pycache__", "worktrees"}
 
 
