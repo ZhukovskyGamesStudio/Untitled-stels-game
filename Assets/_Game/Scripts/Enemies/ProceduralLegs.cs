@@ -88,15 +88,16 @@ namespace Stealth.Enemies
             {
                 if (leg.Hip == null || leg.Knee == null) continue;
                 float length = leg.Upper + leg.Lower;
-                var rest = transform.TransformPoint(leg.RestFoot);
-                var target = Ground(rest, up, length) + lead;
+                // (a planted foot waiting for the other group stays where it is: its ground is not looked for)
+                bool waits = leg.Ready && !teleport && !leg.Stepping && OtherGroupStepping(leg.Group);
+                var target = waits ? leg.Planted : Ground(transform.TransformPoint(leg.RestFoot), up, length) + lead;
                 if (!leg.Ready || teleport)
                 {
                     leg.Planted = target;
                     leg.Stepping = false;
                     leg.Ready = true;
                 }
-                if (!leg.Stepping && LegMath.ShouldStep(leg.Planted, target, length * m_S.StepStride) && !OtherGroupStepping(leg.Group))
+                if (!waits && !leg.Stepping && LegMath.ShouldStep(leg.Planted, target, length * m_S.StepStride) && !OtherGroupStepping(leg.Group))
                 {
                     leg.Stepping = true;
                     leg.StepT = 0f;

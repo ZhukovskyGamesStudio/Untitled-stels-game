@@ -57,10 +57,29 @@ namespace Stealth.Items
                 Pad.gameObject.SetActive(true);
                 Pad.Setup(this);
             }
+            Look();
         }
 
-        void OnEnable() => s_All.Add(this);
-        void OnDisable() => s_All.Remove(this);
+        void OnEnable()
+        {
+            s_All.Add(this);
+            Look();
+        }
+
+        void OnDisable()
+        {
+            s_All.Remove(this);
+            m_Watch?.Stop();
+        }
+
+        Level.KeyWatch m_Watch;
+
+        void Look()
+        {
+            if (Index < 0) return;
+            (m_Watch ??= new Level.KeyWatch(this, Follow)).Set(OpenKeys.Safe(Index));
+            Follow();
+        }
 
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), EmissionId = Shader.PropertyToID("_EmissionColor");
         MaterialPropertyBlock m_Block;
@@ -79,9 +98,9 @@ namespace Stealth.Items
             Lamp.SetPropertyBlock(m_Block);
         }
 
-        void Update()
+        void Follow()
         {
-            if (Index >= 0 && Opened) ShowEntry(0, false);
+            if (Opened) ShowEntry(0, false);
         }
     }
 }

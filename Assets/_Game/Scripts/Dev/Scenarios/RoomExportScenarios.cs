@@ -250,7 +250,7 @@ namespace Stealth.Dev
             Log($"tasklight: moon {(moon != null ? $"{moon.intensity:0.00} {moon.color} {moon.transform.eulerAngles}" : "none")}, the room's window walls face {string.Join(", ", yaws)}");
             if (moon != null && yaws.Count > 0)
             {
-                var (rotation, colour, intensity) = (moon.transform.rotation, moon.color, moon.intensity);
+                var (rotation, colour, intensity) = (moon.transform.rotation, moon.color, LightSource.IntensityOf(moon));
                 float side = float.TryParse(Opt("streetside"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float sd) ? sd : 25f;
                 float pitch = float.TryParse(Opt("streetpitch"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float sp) ? sp : 30f;
                 moon.transform.rotation = Quaternion.Euler(pitch, yaws[0] + side, 0f);
@@ -265,7 +265,7 @@ namespace Stealth.Dev
                 for (int k = 0; k < powers.Count; k++)
                 {
                     string name = $"{(char)('e' + k)}_dark_street_{Mathf.RoundToInt(powers[k] * 100f)}";
-                    moon.intensity = powers[k] / Mathf.Max(0.01f, LightSource.MoonShown); // (the strength drawn)
+                    LightSource.SetIntensity(moon, powers[k] / Mathf.Max(0.01f, LightSource.MoonShown)); // (the strength drawn)
                     LookFrom(from, room.Center + Vector3.up * 0.9f);
                     yield return new WaitForSeconds(2f);
                     yield return Shot(name);
@@ -280,7 +280,7 @@ namespace Stealth.Dev
                 RoomGIField.WindowGlow = glow;
                 moon.transform.rotation = rotation;
                 moon.color = colour;
-                moon.intensity = intensity;
+                LightSource.SetIntensity(moon, intensity);
             }
             switchLights?.Invoke(GameManager.Instance, new object[] { id });
         }

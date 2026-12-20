@@ -190,7 +190,7 @@ namespace Stealth.Dev
                 int n = 0;
                 foreach (var e in EquipmentLight.All)
                     foreach (var l in e.Lights)
-                        if (l != null) { l.intensity *= equip; n++; }
+                        if (l != null) { LightSource.SetIntensity(l, LightSource.IntensityOf(l) * equip); n++; }
                 Debug.Log($"[AUTOTEST tweak] {n} furniture lights x{equip}");
             }
         }

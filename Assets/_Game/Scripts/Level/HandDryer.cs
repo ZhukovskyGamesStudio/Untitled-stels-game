@@ -9,7 +9,7 @@ namespace Stealth.Level
     /// noise, <see cref="Game.GameManager.UseServer"/>). Running or not comes from the game (<see cref="World"/>),
     /// so every peer hears it.
     /// </summary>
-    public class HandDryer : Interactable
+    public class HandDryer : StateInteractable
     {
         [Tooltip("The roar (one shot, played while it runs).")]
         [SerializeField] internal AudioSource Sound;
@@ -25,14 +25,15 @@ namespace Stealth.Level
 
         public override string Prompt(PlayerController player, out bool available)
         {
-            available = !World.IsOpened(OpenKeys.Dryer(Index));
+            available = !World.IsOpened(Key);
             return available ? Loc.T("use.dryer") : null;
         }
 
-        void Update()
+        protected override int Key => OpenKeys.Dryer(Index);
+
+        protected override void Follow()
         {
-            if (Index < 0) return;
-            bool on = World.IsOpened(OpenKeys.Dryer(Index));
+            bool on = World.IsOpened(Key);
             if (on == m_Was) return;
             m_Was = on;
             if (Sound != null)
@@ -40,7 +41,9 @@ namespace Stealth.Level
                 if (on) { Sound.clip = Audio.Sfx.Bank != null ? Audio.Sfx.Bank.HandDryer : Sound.clip; Sound.Play(); }
                 else Sound.Stop();
             }
-            if (Led != null) Led.enabled = on;
+            if (Led == null) return;
+            Led.enabled = on;
+            ShadowRests.StirParts(Led);
         }
     }
 }

@@ -728,8 +728,8 @@ namespace Stealth.Vehicles
             }
             const bool lights = true; // high beams on all the time: the sewer is pitch dark
             if (Headlights == null) return;
-            // (their strength as built, without the style's visual scale: LightSource writes that over the light)
-            m_HeadlightFull ??= System.Array.ConvertAll(Headlights, l => l == null ? 0f : l.TryGetComponent<Stealth.Level.LightSource>(out var source) ? source.RawIntensity : l.intensity);
+            // (their strength as built, without the style's visual scale)
+            m_HeadlightFull ??= System.Array.ConvertAll(Headlights, l => l == null ? 0f : Stealth.Level.LightSource.IntensityOf(l));
             m_HeadlightNow ??= (float[])m_HeadlightFull.Clone();
             m_HeadlightWant ??= (float[])m_HeadlightFull.Clone();
             // what is ahead of the beams, looked at again only when the car has moved or a while has passed (2026-12-03: a
@@ -749,9 +749,9 @@ namespace Stealth.Vehicles
                 // close to a wall the beam dims (CarLook.Headlight): what it shines at is never burnt out
                 if (look) m_HeadlightWant[i] = CarLook.Headlight(m_HeadlightFull[i], AheadOf(l.transform, s.HeadlightReach), s.HeadlightGlare);
                 float want = m_HeadlightWant[i];
-                if (m_HeadlightNow[i] == want) continue; // (settled: LightSource keeps showing what was set last)
+                if (m_HeadlightNow[i] == want) continue; // (settled)
                 m_HeadlightNow[i] = Mathf.Abs(m_HeadlightNow[i] - want) < 1e-4f ? want : Mathf.Lerp(m_HeadlightNow[i], want, 1f - Mathf.Exp(-s.HeadlightEase * dt));
-                l.intensity = m_HeadlightNow[i];
+                Stealth.Level.LightSource.SetIntensity(l, m_HeadlightNow[i]);
             }
         }
 

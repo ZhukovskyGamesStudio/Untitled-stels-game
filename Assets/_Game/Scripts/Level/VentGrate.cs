@@ -11,7 +11,7 @@ namespace Stealth.Level
     /// in (<see cref="IntoDuct"/>) — and drops out by walking into it from the duct. Screwed shut, it is floor in the duct
     /// and ceiling below until a player with a screwdriver in hand takes its lid off (E, the server, for everyone).
     /// </summary>
-    public class VentGrate : Interactable
+    public class VentGrate : StateInteractable
     {
         [Tooltip("The grille: swings down on its hinge while the grate is open.")]
         [SerializeField] internal Transform Lid;
@@ -33,7 +33,7 @@ namespace Stealth.Level
 
 
         /// <summary>Open: never shut, or its lid taken off with a screwdriver.</summary>
-        public bool Open => !Closed || World.IsOpened(OpenKeys.Vent(Index));
+        public bool Open => !Closed || World.IsOpened(Key);
 
         /// <summary>Only a shut grate is used (E with a screwdriver in hand): an open one is climbed through, no key.</summary>
         public override bool Usable(PlayerController player) => !Open;
@@ -51,6 +51,7 @@ namespace Stealth.Level
         protected override void OnDisable()
         {
             base.OnDisable();
+            m_Lid?.Stop();
             s_Grates.Remove(this);
         }
 
@@ -93,21 +94,27 @@ namespace Stealth.Level
 
         OpenTween m_Open;
 
-        void Update()
+        WhileMoving m_Lid;
+
+        protected override int Key => OpenKeys.Vent(Index);
+
+        protected override void Follow()
         {
-            if (Index < 0) return;
             bool open = Open;
             // open: a hole (nothing to stand on); shut: floor in the duct, ceiling below
             if (m_Floor != null && m_Floor.enabled == open) m_Floor.enabled = !open;
-            if (Lid == null) return;
-            if (m_Open.Step(open, Time.deltaTime, 1f / 3f) == OpenMove.StartedOpening) // its lid swings down: every peer hears it
-                Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.GrilleOff : null, transform.position, 0.8f, Audio.Sfx.Group.Items);
-            if (m_Open.Value == m_LidShown) return; // (at rest: no transform write — a moved transform is work for the renderer)
-            m_LidShown = m_Open.Value;
-            Lid.localRotation = Quaternion.Euler(m_Open.Value * 85f, 0f, 0f);
+            if (Lid != null) (m_Lid ??= new WhileMoving(this, StepLid)).Wake();
         }
 
-        float m_LidShown = -1f;
+        /// <summary>One frame of the lid on its way; false once it hangs (or lies) where the state has it.</summary>
+        bool StepLid()
+        {
+            bool open = Open;
+            if (m_Open.Step(open, Time.deltaTime, 1f / 3f) == OpenMove.StartedOpening) // its lid swings down: every peer hears it
+                Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.GrilleOff : null, transform.position, 0.8f, Audio.Sfx.Group.Items);
+            Lid.localRotation = Quaternion.Euler(m_Open.Value * 85f, 0f, 0f);
+            return m_Open.Value != (open ? 1f : 0f);
+        }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

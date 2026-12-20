@@ -41,15 +41,25 @@ namespace Stealth.Items
         {
             PlayFrom = from;
             PlayUntil = from + seconds;
+            PlayingChanged?.Invoke();
+            Wake();
         }
 
         /// <summary>Server: a robot switched it off.</summary>
-        public void StopPlayingServer() => PlayUntil = PlayFrom = 0;
+        public void StopPlayingServer()
+        {
+            PlayUntil = PlayFrom = 0;
+            PlayingChanged?.Invoke();
+        }
+
+        /// <summary>Server: its music was switched on or off (the network twin sends it on).</summary>
+        public event System.Action PlayingChanged;
 
         public void ApplyPlaying(double from, double until)
         {
             PlayFrom = from;
             PlayUntil = until;
+            Wake();
         }
 
         readonly ItemModel m_Model = new();
@@ -71,8 +81,21 @@ namespace Stealth.Items
         /// <summary>Hidden locally while a pickup request is on its way (see <see cref="HideWhileTaking"/>).</summary>
         public bool Taking => m_HiddenUntil >= 0f;
 
-        void OnEnable() => s_All.Add(this);
-        void OnDisable() => s_All.Remove(this);
+        void OnEnable()
+        {
+            s_All.Add(this);
+            Wake();
+        }
+
+        void OnDisable()
+        {
+            s_All.Remove(this);
+            m_Busy?.Stop();
+        }
+
+        Level.WhileMoving m_Busy;
+
+        void Wake() => (m_Busy ??= new Level.WhileMoving(this, Step)).Wake();
 
         public void SetLook(byte shape, byte color)
         {
@@ -91,6 +114,7 @@ namespace Stealth.Items
             if (Collider != null) Collider.enabled = false;
             if (m_Model.Shown != null) m_Model.Shown.SetActive(false);
             ApplyPhysics(hidden: true);
+            Wake();
         }
 
         /// <summary>
@@ -121,6 +145,7 @@ namespace Stealth.Items
             m_RideUntil = Time.time + StorageMath.OpenSeconds * 3f;
             Ride();
             ApplyPhysics(hidden: Taking);
+            Wake();
         }
 
         void Ride()
@@ -134,15 +159,20 @@ namespace Stealth.Items
             ApplyPhysics(hidden: Taking);
         }
 
-        void Update()
+        /// <summary>One frame of an item something happens to: it plays, comes out with its drawer or waits to be taken. Lying still it has none.</summary>
+        bool Step()
         {
-            UpdateMusic();
             Ride();
-            if (m_HiddenUntil < 0f || Time.time < m_HiddenUntil) return;
-            m_HiddenUntil = -1f;
-            if (Collider != null) Collider.enabled = true;
-            if (m_Model.Shown != null) m_Model.Shown.SetActive(true);
-            ApplyPhysics(hidden: false);
+            bool back = Taking && Time.time >= m_HiddenUntil;
+            if (back)
+            {
+                m_HiddenUntil = -1f;
+                if (Collider != null) Collider.enabled = true;
+                if (m_Model.Shown != null) m_Model.Shown.SetActive(true);
+                ApplyPhysics(hidden: false);
+            }
+            UpdateMusic();
+            return back || Taking || m_RidesIn != null || (Shape == ItemCatalog.Speaker && Game.Session.ServerTime < PlayUntil);
         }
 
         bool m_Playing;
@@ -167,9 +197,15 @@ namespace Stealth.Items
             }
             if (Music != null && playing)
                 Music.volume = 0.9f * Stealth.Audio.Sfx.Muffle(transform.position);
+            ShowGlow();
+        }
+
+        /// <summary>Its lamps: a dim light, beating while it plays.</summary>
+        void ShowGlow()
+        {
             if (m_Glow == null) return;
             m_Block ??= new MaterialPropertyBlock();
-            float pulse = playing ? 1.5f + Mathf.Sin(Time.time * 12f) * 1.2f : 0.15f;
+            float pulse = m_Playing ? 1.5f + Mathf.Sin(Time.time * 12f) * 1.2f : 0.15f;
             foreach (var r in m_Glow)
             {
                 r.GetPropertyBlock(m_Block);
@@ -191,6 +227,7 @@ namespace Stealth.Items
                 r.material.EnableKeyword("_EMISSION");
                 r.SetPropertyBlock(m_Block);
             }
+            ShowGlow();
         }
 
         void Apply()
@@ -217,6 +254,7 @@ namespace Stealth.Items
             }
             ApplyPhysics(hidden: Taking);
             NoShadows();
+            Wake(); // (its lamps; a speaker that plays already)
         }
 
         static readonly List<Renderer> s_Parts = new();

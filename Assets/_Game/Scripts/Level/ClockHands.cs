@@ -68,6 +68,7 @@ namespace Stealth.Level
             var turn = Quaternion.AngleAxis(degrees, -transform.forward); // (looking at the dial along −forward: about it is clockwise)
             var pivot = transform.TransformPoint(Pivot);
             t.SetPositionAndRotation(pivot + turn * (rest.pos - pivot), turn * rest.rot);
+            ShadowRests.StirParts(t);
         }
     }
 }

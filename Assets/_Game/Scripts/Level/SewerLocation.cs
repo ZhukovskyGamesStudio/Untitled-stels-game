@@ -349,7 +349,7 @@ namespace Stealth.Level
                 b.transform.localPosition = at; // +X leads into it
                 b.transform.localRotation = mouth.rotation;
                 foreach (var light in b.GetComponentsInChildren<Light>(true))
-                    if (b.MouthLights == null || System.Array.IndexOf(b.MouthLights, light) < 0) light.intensity *= 0.45f; // the way on lies in the dark, its mouth is marked
+                    if (b.MouthLights == null || System.Array.IndexOf(b.MouthLights, light) < 0) LightSource.SetIntensity(light, LightSource.IntensityOf(light) * 0.45f); // the way on lies in the dark, its mouth is marked
                 MonoBehaviour sign = null;
                 GameObject stand = null;
                 if (SignPrefab != null)
@@ -557,7 +557,7 @@ namespace Stealth.Level
             foreach (var light in transform.GetComponentsInChildren<Light>(true))
                 if (light.GetComponentInParent<CampBuildingView>(true) != null || m_CampPieces.Exists(p => light.transform.IsChildOf(p.go.transform)))
                 {
-                    light.intensity *= SewerPlan.CampLightBoost;
+                    LightSource.SetIntensity(light, LightSource.IntensityOf(light) * SewerPlan.CampLightBoost);
                     light.range *= 1.25f;
                 }
             UpdateCamp();

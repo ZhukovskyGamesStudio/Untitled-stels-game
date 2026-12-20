@@ -27,8 +27,8 @@ namespace Stealth.Enemies
         /// <summary>The fan starts this far under the robot's centre (its lens).</summary>
         const float LensDrop = 0.12f;
 
-        /// <summary>Where the rays of either half stopped this frame (<see cref="ScanLine.FanRay"/>).</summary>
-        internal readonly Vector2[] HalfA = new Vector2[ScanLine.FanRays], HalfB = new Vector2[ScanLine.FanRays];
+        /// <summary>Where the rays of either half stopped when last cast (<see cref="Cast"/>).</summary>
+        readonly Vector2[] m_HalfA = new Vector2[ScanLine.FanRays], m_HalfB = new Vector2[ScanLine.FanRays];
         Vector3 m_RayApex, m_RayDir;
 
         Vector3 m_Min, m_Max, m_Dir;
@@ -74,20 +74,28 @@ namespace Stealth.Enemies
             }
         }
 
-        // From the shared clock so every peer agrees; the server's check uses the same rays.
+        // From the shared clock so every peer agrees; the server's check is cast from the same place.
         protected override void TickLocal() => Sweep(ScanDir);
 
-        /// <summary>The fan along <paramref name="dir"/> this frame: its rays cast.</summary>
+        /// <summary>The fan lies along <paramref name="dir"/> this frame, from where the lens is now.</summary>
         public void Sweep(Vector3 dir)
         {
-            var apex = Apex;
-            CastHalf(apex, dir, HalfA);
-            CastHalf(apex, -dir, HalfB);
-            m_RayApex = apex;
+            m_RayApex = Apex;
             m_RayDir = dir;
         }
 
-        /// <summary>Its light as it lies on the room, from where this frame's rays were cast: what is lit is what catches.</summary>
+        /// <summary>
+        /// The rays of this frame's fan, the half <paramref name="ahead"/> (along its direction) or the other one: cast only
+        /// when a player stands in their sheet — the light itself is drawn from the zone's own map (<see cref="Field"/>).
+        /// </summary>
+        internal Vector2[] Cast(bool ahead)
+        {
+            var half = ahead ? m_HalfA : m_HalfB;
+            CastHalf(m_RayApex, ahead ? m_RayDir : -m_RayDir, half);
+            return half;
+        }
+
+        /// <summary>Its light as it lies on the room, from where this frame's rays are cast: what is lit is what catches.</summary>
         public override bool Field(out FieldView field)
         {
             field = default;
@@ -115,11 +123,16 @@ namespace Stealth.Enemies
         {
             Drift(Time.deltaTime);
 
-            // the rays cast this frame by TickLocal (it runs first on every peer, the server too)
+            // this frame's fan as TickLocal laid it (it runs first on every peer, the server too)
+            bool aheadCast = false, behindCast = false;
             foreach (var pl in PlayerController.All)
             {
                 if (pl.IsDown || LevelLayout.FloorOf(pl.Position.y) != LevelLayout.FloorOf(m_FloorY + 0.1f)) continue;
-                if (ScanLine.FanTouches(m_RayApex, m_RayDir, HalfA, HalfB, pl.Position, pl.Height)) { Trip(pl); return; }
+                if (!ScanLine.InFanSheet(m_RayApex, m_RayDir, Profile.HalfLength, pl.Position, out bool ahead)) continue;
+                if (ahead ? !aheadCast : !behindCast) Cast(ahead);
+                if (ahead) aheadCast = true;
+                else behindCast = true;
+                if (ScanLine.FanTouches(m_RayApex, m_RayDir, m_HalfA, m_HalfB, pl.Position, pl.Height)) { Trip(pl); return; }
             }
             Forget();
         }

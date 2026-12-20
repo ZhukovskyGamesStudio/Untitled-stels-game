@@ -147,7 +147,7 @@ namespace Stealth.UI
                 InventoryGridView.AddShape(m_BenchItems, BenchIconPool, new Vector2Int(e.X, e.Y), e.Shape, e.Color, e.Rot, 1f);
             }
             m_BenchItems.End();
-            BenchIconPool.End();
+            BenchIconPool.EndOnTop();
 
             // what the last press of «combine» did, for a moment: made / nothing came of it / one thing broke
             if (gm.LastCombine != m_CombineSeen)
@@ -257,7 +257,6 @@ namespace Stealth.UI
             rt.localRotation = Quaternion.identity;
             rt.sizeDelta = new Vector2(size, size);
             rt.anchoredPosition = topLeft;
-            rt.SetAsLastSibling();
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

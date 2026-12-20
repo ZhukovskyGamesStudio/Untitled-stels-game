@@ -55,7 +55,7 @@ namespace Stealth.Level
         /// <summary>How near its stand a resting robot counts as charging on this dock, metres (docks stand ≥ 1 m apart).</summary>
         const float OnStand = 0.4f;
 
-        float m_Phase;
+        float m_Phase, m_ShownGlow = -1f;
 
         /// <summary>Reads its room's power dial from the house's state; the overflow seen happen sets it on fire (seen at load: just dead).</summary>
         void LookAtPower()
@@ -98,6 +98,8 @@ namespace Stealth.Level
             float rate = m_Dead ? 0f : ChargePower.Rate(m_Level);
             m_Phase += Time.deltaTime * Mathf.Max(0.25f, rate);
             float k = rate <= 0f ? 0f : Mathf.Lerp(Strength(m_Phase, false), Strength(m_Phase, true), m_Charge) * Mathf.Min(1.4f, 0.5f + 0.5f * rate);
+            if (k == m_ShownGlow) return; // (a free dock burns evenly: nothing to write)
+            m_ShownGlow = k;
             for (int i = 0; i < Glow.Length; i++)
             {
                 if (Glow[i] == null) continue;

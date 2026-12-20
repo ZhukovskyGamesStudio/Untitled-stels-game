@@ -169,6 +169,7 @@ namespace Stealth.Level
             if (Monitors == null) return;
             for (int i = 0; i < Monitors.Length; i++)
                 if (Monitors[i] != null && Monitors[i].activeSelf != m_Slots.Contains(i)) Monitors[i].SetActive(m_Slots.Contains(i));
+            ShadowRests.StirParts(this);
         }
 
         /// <summary>
@@ -519,6 +520,7 @@ namespace Stealth.Level
             var turn = Quaternion.AngleAxis(ChargePower.Angle(m_DialShown), m_Axis);
             foreach (var (part, pos, rot) in m_Dial)
                 if (part != null) part.SetLocalPositionAndRotation(m_Pivot + turn * (pos - m_Pivot), turn * rot);
+            ShadowRests.StirParts(this);
         }
 
         void Show()

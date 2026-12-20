@@ -8,7 +8,7 @@ namespace Stealth.Level
     /// A crate to search (prefab Props/Crate, <see cref="LevelLayout.Crates"/>): hold E, the lid opens (on every peer)
     /// and what was inside lies on the floor of the hollow box (<see cref="Game.GameManager.UseServer"/>), to take one by one.
     /// </summary>
-    public class SearchCrate : Interactable
+    public class SearchCrate : StateInteractable
     {
         [Tooltip("The lid: swings open around its local X (the hinge at the back).")]
         [SerializeField] internal Transform Lid;
@@ -27,7 +27,7 @@ namespace Stealth.Level
 
         Quaternion m_Rest;
         OpenTween m_Open;
-        float m_Shown = -1f;
+        WhileMoving m_Moving;
 
         void Awake()
         {
@@ -36,18 +36,32 @@ namespace Stealth.Level
 
         public override string Prompt(PlayerController player, out bool available)
         {
-            available = !World.IsOpened(OpenKeys.Crate(Index));
+            available = !World.IsOpened(Key);
             return available ? Loc.T("use.crate") : Loc.T("use.crate.empty");
         }
 
-        void Update()
+        protected override void OnDisable()
         {
-            if (Lid == null || Index < 0) return;
-            if (m_Open.Step(World.IsOpened(OpenKeys.Crate(Index)), Time.deltaTime, 0.4f) == OpenMove.StartedOpening)
+            base.OnDisable();
+            m_Moving?.Stop();
+        }
+
+        protected override int Key => OpenKeys.Crate(Index);
+
+        protected override void Follow()
+        {
+            if (Lid != null) (m_Moving ??= new WhileMoving(this, StepLid)).Wake();
+        }
+
+        /// <summary>One frame of the lid on its way; false once it is where the state has it.</summary>
+        bool StepLid()
+        {
+            bool open = World.IsOpened(Key);
+            if (m_Open.Step(open, Time.deltaTime, 0.4f) == OpenMove.StartedOpening)
                 Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.CrateSearch : null, Point, 0.8f, Audio.Sfx.Group.Items);
-            if (Mathf.Approximately(m_Open.Value, m_Shown)) return;
-            m_Shown = m_Open.Value;
-            Lid.localRotation = m_Rest * Quaternion.Euler(-105f * m_Shown, 0f, 0f);
+            Lid.localRotation = m_Rest * Quaternion.Euler(-105f * m_Open.Value, 0f, 0f);
+            ShadowRests.StirParts(Lid);
+            return m_Open.Value != (open ? 1f : 0f);
         }
     }
 }

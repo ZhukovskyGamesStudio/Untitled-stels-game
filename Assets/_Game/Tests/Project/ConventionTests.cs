@@ -40,6 +40,17 @@ namespace Stealth.Tests
             Check(AudioDirectorReach, OldAudioDirectorReaders, "Audio/Sfx.cs",
                 "play, read the bank or the muffle through Sfx, not AudioDirector.Instance");
 
+        /// <summary>The lights robots never count (no LightSource on them): the only ones whose Light is written directly.</summary>
+        static readonly string[] UncountedLights =
+        {
+            "Dev/Scenarios/CeilingScenarios.cs", "Dev/Scenarios/LookShotsScenarios.cs", "Enemies/FieldBeam.cs", "Enemies/SecurityCamera.cs", "Level/ElectricFire.cs", "Level/RoomLight.cs", "Level/RoomProbeField.cs", "Player/Parts/PlayerHand.cs",
+        };
+
+        [Test]
+        public void ALightsStrengthIsSetThroughLightSource() =>
+            Check(new Regex(@"\.intensity\s*[*+\-/]?=[^=]"), UncountedLights, "Level/LightSource.cs",
+                "set a light's strength with LightSource.Set / SetIntensity: nothing looks at the lights every frame to draw them with the style's scale");
+
         [Test]
         public void InputGoesThroughControls() =>
             Check(DeviceInput, OldDeviceReaders, "Player/Controls.cs",

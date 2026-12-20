@@ -53,7 +53,7 @@ namespace Stealth.UI
                 if (m_Ui.BeltPanel.activeSelf != belt) m_Ui.BeltPanel.SetActive(belt);
                 if (belt) foreach (var c in m_Ui.BeltCells) Ui.Alpha(c, m_Ui.Source != InventoryUI.DragSource.None ? 0.16f : 0f); // (the pockets under them show the grid)
             }
-            m_Ui.m_Icons.End();
+            m_Ui.m_Icons.EndOnTop(); // (the pictures over the cells)
             m_Ui.SlotsView.Draw(me, inv);
             m_Ui.SlotsView.UpdateKeys();
             DrawBody(me);
@@ -106,7 +106,7 @@ namespace Stealth.UI
             }
             m_Ui.m_Highlights.End();
             m_Ui.m_GhostBlocks.End();
-            m_Ui.m_GhostIcons.End();
+            m_Ui.m_GhostIcons.EndOnTop();
             m_Ui.BenchView.BenchHighlightPool?.End();
             m_Ui.CratesView.EndHighlights();
             if (board)
@@ -162,7 +162,7 @@ namespace Stealth.UI
                     AddShape(m_Ui.m_StashItems, m_Ui.m_StashIcons, new Vector2Int(e.X, e.Y), e.Shape, e.Color, e.Rot, 1f);
                 }
             m_Ui.m_StashItems.End();
-            m_Ui.m_StashIcons.End();
+            m_Ui.m_StashIcons.EndOnTop();
             SetIfChanged(InventoryUI.Board.ValueLabel, Loc.F("stash.title", stash != null ? stash.TotalValue : 0));
         }
 
@@ -204,7 +204,6 @@ namespace Stealth.UI
             rt.anchoredPosition = new Vector2((origin.x + turned.x / 2f) * InventoryUI.Cell, -(origin.y + turned.y / 2f) * InventoryUI.Cell);
             rt.localScale = new Vector3(ItemCatalog.IsMirrored(rot) ? -1f : 1f, 1f, 1f);
             rt.localRotation = Quaternion.Euler(0f, 0f, -90f * (rot & 3)); // a quarter turn clockwise per step (RotatedCells)
-            rt.SetAsLastSibling();                                         // over the cells
             if (shape == ItemCatalog.Blueprint) { InventoryBenchView.DrawBlueprint(icons, origin, color, turned, alpha); return; }
             if (shape != ItemCatalog.Flashlight) return;
             // the flashlight's charge: a thin bar along the bottom of its cells, green when full, red when nearly empty
@@ -220,7 +219,6 @@ namespace Stealth.UI
             float w = turned.x * InventoryUI.Cell - 8f, h = turned.y * InventoryUI.Cell;
             b.sizeDelta = new Vector2(Mathf.Max(2f, w * k), 4f);
             b.anchoredPosition = new Vector2(origin.x * InventoryUI.Cell + 4f, -(origin.y * InventoryUI.Cell + h) + 4f);
-            b.SetAsLastSibling();
         }
 
         internal void HideDynamic()

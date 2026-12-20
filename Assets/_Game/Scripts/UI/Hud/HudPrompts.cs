@@ -29,7 +29,7 @@ namespace Stealth.UI
         UiPool<HintView> m_HintRows;
 
         /// <summary>The hint lines of this frame, joined (logs of the autopilot).</summary>
-        public Prompt CurrentPrompt { get; private set; }
+        public Prompt CurrentPrompt => m_Hints.Count > 0 ? new Prompt(1, "", string.Join(" · ", m_Hints)) : default;
         public Reticle CurrentReticle { get; private set; }
         public IReadOnlyList<Hint> Hints => m_Hints;
 
@@ -46,7 +46,6 @@ namespace Stealth.UI
             CurrentReticle = driveScene ? Reticle.Hidden : ReticleRules.Choose(context);
             HintRules.Collect(context, m_Hints);
             if (driveScene) m_Hints.Clear();
-            CurrentPrompt = m_Hints.Count > 0 ? new Prompt(1, "", string.Join(" · ", m_Hints)) : default;
         }
 
         /// <summary>The reticle: a dot, or the glyph of what E would do (dimmed when it can't now), a ring while holding.</summary>

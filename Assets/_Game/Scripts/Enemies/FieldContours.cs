@@ -52,7 +52,8 @@ namespace Stealth.Enemies
             public Detector Detector;
             public FieldView Cast;      // its pose when its map was cast
             public bool Casting, Ready;
-            public int Fan;             // its place among the last batch's fans
+            public bool Fresh;          // its newest map has not gone to the shader yet
+            public int Count;           // its map's cells
             public bool Seen;           // still among the nearest this frame
         }
 
@@ -117,6 +118,7 @@ namespace Stealth.Enemies
 
         readonly Slot[] m_Slots = new Slot[MaxFields];
         readonly List<(Detector d, FieldView f, float far)> m_Near = new();
+        readonly int[] m_At = new int[MaxFields]; // each near field's slot, in their order (-1: none free)
         readonly Dictionary<Detector, float> m_NextRing = new();
         readonly Plane[] m_Frustum = new Plane[6];
         readonly Vector4[] m_Pos = new Vector4[MaxFields], m_Dir = new Vector4[MaxFields], m_Color = new Vector4[MaxFields],
@@ -193,16 +195,13 @@ namespace Stealth.Enemies
         void AssignSlots()
         {
             for (int s = 0; s < MaxFields; s++) m_Slots[s].Seen = false;
-            foreach (var (d, _, _) in m_Near)
+            for (int i = 0; i < m_Near.Count; i++)
             {
+                var d = m_Near[i].d;
                 int s = SlotOf(d);
-                if (s < 0)
-                {
-                    s = SlotOf(null);
-                    if (s < 0) continue;
-                    m_Slots[s] = new Slot { Detector = d };
-                }
-                m_Slots[s].Seen = true;
+                if (s < 0 && (s = FreeSlot()) >= 0) m_Slots[s] = new Slot { Detector = d };
+                m_At[i] = s;
+                if (s >= 0) m_Slots[s].Seen = true;
             }
             for (int s = 0; s < MaxFields; s++)
                 if (!m_Slots[s].Seen && m_Slots[s].Detector != null) m_Slots[s] = default;
@@ -210,7 +209,14 @@ namespace Stealth.Enemies
 
         int SlotOf(Detector d)
         {
-            for (int s = 0; s < MaxFields; s++) if (m_Slots[s].Detector == d) return s;
+            for (int s = 0; s < MaxFields; s++) if (ReferenceEquals(m_Slots[s].Detector, d)) return s;
+            return -1;
+        }
+
+        /// <summary>A slot nobody has, or whose detector is destroyed.</summary>
+        int FreeSlot()
+        {
+            for (int s = 0; s < MaxFields; s++) if (m_Slots[s].Detector == null) return s;
             return -1;
         }
 
@@ -225,12 +231,19 @@ namespace Stealth.Enemies
             // zone with it was 3.5 times as bright there as in a lit one)
             Shader.SetGlobalVector(LookId, new Vector4(FillAlpha, Dim * Mathf.Pow(2f, -VisualStyles.EyeLift), WedgeAlpha, Res));
             int n = 0;
-            foreach (var (d, f, _) in m_Near)
+            for (int i = 0; i < m_Near.Count; i++)
             {
-                int s = SlotOf(d);
+                var f = m_Near[i].f;
+                int s = m_At[i];
                 if (s < 0 || !m_Slots[s].Ready) continue;
                 FieldShape.Ball(f, out var middle, out float radius);
                 if (!GeometryUtility.TestPlanesAABB(m_Frustum, new Bounds(middle, Vector3.one * (radius * 2f + 1f)))) continue; // (and half a metre for the soft edge)
+                if (m_Slots[s].Fresh)
+                {
+                    // (a zone out of the picture keeps its map here: the shader is given the newest as it comes into view)
+                    m_Buffer.SetData(m_Maps, s * Stride, s * Stride, m_Slots[s].Count);
+                    m_Slots[s].Fresh = false;
+                }
                 var c = m_Slots[s].Cast;
                 bool wedge = f.Kind == FieldKind.Wedge;
                 float glow = wedge ? WedgeGlow : 1f;
@@ -256,15 +269,16 @@ namespace Stealth.Enemies
         void Cast()
         {
             int rays = 0, fans = 0;
-            foreach (var (d, f, _) in m_Near)
+            for (int i = 0; i < m_Near.Count; i++)
             {
-                int s = SlotOf(d);
+                var f = m_Near[i].f;
+                int s = m_At[i];
                 if (s < 0) continue;
                 var fan = new Fan { View = f, First = rays, Count = f.Kind == FieldKind.Cone ? Stride : Res * 2, Map = s * Stride };
                 rays += fan.Count;
                 m_Slots[s].Cast = f;
                 m_Slots[s].Casting = true;
-                m_Slots[s].Fan = fans;
+                m_Slots[s].Count = fan.Count;
                 m_Fans[fans++] = fan;
             }
             if (rays == 0) return;
@@ -281,7 +295,7 @@ namespace Stealth.Enemies
             m_Pending = true;
         }
 
-        /// <summary>The last batch's maps go to the shader: players and robots do not stop a field (its rays leave their layers out).</summary>
+        /// <summary>The last batch's maps are ready for the shader (<see cref="Publish"/>): players and robots do not stop a field (its rays leave their layers out).</summary>
         void ReadCast()
         {
             if (!m_Pending) return;
@@ -293,9 +307,7 @@ namespace Stealth.Enemies
                 if (!slot.Casting) continue;
                 slot.Casting = false;
                 if (slot.Detector == null) continue;
-                var fan = m_Fans[slot.Fan];
-                m_Buffer.SetData(m_Maps, fan.Map, fan.Map, fan.Count);
-                slot.Ready = true;
+                slot.Ready = slot.Fresh = true;
             }
         }
 

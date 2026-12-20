@@ -156,6 +156,12 @@ Never a mask of your own (`~0`, `~(1 << 2)`, `Physics.DefaultRaycastLayers`): sa
   component's OnEnable / OnDisable) — or names the scope it lives in, `Listen(h, Scope.House)`; every listener goes when a new Play
   begins `Scope.App`, so a static event's stale handler cannot survive a Play. `EverySignalListenerLetsGoOrNamesItsScope`.
   A signal needs no SubsystemRegistration reset. Instance events (a brain's `StateChanged`, NGO's `OnValueChanged`) stay events.
+- **Told, not asked** (2026-12-20): a thing that only waits for the house's state has no `Update`. It derives from `StateInteractable`
+  (its `Key` of the state and `Follow()` — set up, and each time that key changes) or follows its keys with a `KeyWatch` (`World.Changed`, `World.LiftChanged`
+  are `KeySignal`s: a room's switch is heard by that room's lamps, a drawer by its cupboard, by nobody else — no «something changed, all look»); a part of a
+  door derives from `DoorPart` (told by its door). What then moves for a while does it with `WhileMoving` (`Wake()`; its step runs a frame at a
+  time until it returns false; `Stop()` in OnDisable). An `Update` is for what really changes every frame — hundreds of doors,
+  drawers and items asking «did anything happen?» are the frame's scripts. `ToldNotAskedTests`.
 - **The scene is searched only by `SceneQuery`** (`Level/SceneQuery.cs`: every renderer, every light, the global volume, the view
   camera). Everyone else holds references (fields, registries, `ActiveLevel`). `FindObjectsByType`, `GameObject.Find`, `Camera.main`
   elsewhere fail `SceneIsSearchedOnlyBySceneQuery` (the autopilot aside).

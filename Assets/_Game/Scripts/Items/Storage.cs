@@ -94,8 +94,18 @@ namespace Stealth.Items
             public Collider[] Colliders { get; init; }
         }
 
-        void OnEnable() => s_All.Add(this);
-        void OnDisable() => s_All.Remove(this);
+        void OnEnable()
+        {
+            s_All.Add(this);
+            Look();
+        }
+
+        void OnDisable()
+        {
+            s_All.Remove(this);
+            m_Watch?.Stop();
+            m_Moving?.Stop();
+        }
 
         void Awake() => BindParts();
 
@@ -143,41 +153,60 @@ namespace Stealth.Items
                 p.Tween = default;
                 p.Ajar = default;
                 p.Posed = false;
-                m_SeenVersion = -1; // (pose it again)
                 // (it moves: never merged into the room's furniture — and no property block, which would take it out of the SRP Batcher)
                 foreach (var r in p.T.GetComponentsInChildren<Renderer>(true)) MeshBatcher.KeepApart(r);
             }
+            Look(); // (posed as the state has it on the next frame)
         }
 
-        IWorldState m_SeenState;
-        int m_SeenVersion = -1;
-        bool m_Moving;
+        WhileMoving m_Moving;
 
-        void Update()
+        void Wake() => (m_Moving ??= new WhileMoving(this, Step)).Wake();
+
+        Level.KeyWatch m_Watch;
+
+        /// <summary>It follows its own drawers and doors in the house's state, and shows them as they are now.</summary>
+        void Look()
         {
             if (Index < 0) return;
-            // nothing opened or shut since, and nothing still on its way: a frame with nothing to do (~190 pieces a house)
-            var state = World.State;
-            int version = state.OpenedVersion;
-            if (!m_Moving && version == m_SeenVersion && state == m_SeenState) return;
-            m_SeenState = state;
-            m_SeenVersion = version;
-            m_Moving = false;
+            var keys = new List<int>();
+            for (int i = 0; i < m_Parts.Count; i++)
+            {
+                keys.Add(OpenKeys.Storage(Index, i));
+                if (m_Parts[i].Motion == PartMotion.Drawer) keys.Add(OpenKeys.Ajar(Index, i));
+            }
+            (m_Watch ??= new Level.KeyWatch(this, Wake)).Set(keys.ToArray());
+            Wake();
+        }
+
+        /// <summary>What the house's state says of a part: open, a drawer left ajar.</summary>
+        (bool open, bool ajar) Word(int part) =>
+            (World.IsOpened(OpenKeys.Storage(Index, part)), m_Parts[part].Motion == PartMotion.Drawer && World.IsOpened(OpenKeys.Ajar(Index, part)));
+
+        static bool Arrived(Part p, bool open, bool ajar) =>
+            p.Posed && p.Tween.Value == (open ? 1f : 0f) && (p.Motion != PartMotion.Drawer || p.Ajar.Value == (ajar ? 1f : 0f));
+
+        /// <summary>One frame of its parts on their way to where the state has them; false once all are there.</summary>
+        bool Step()
+        {
+            bool moving = false;
             for (int i = 0; i < m_Parts.Count; i++)
             {
                 var p = m_Parts[i];
                 float was = p.Tween.Value, wasAjar = p.Ajar.Value;
-                bool open = World.IsOpened(OpenKeys.Storage(Index, i)), ajar = p.Motion == PartMotion.Drawer && World.IsOpened(OpenKeys.Ajar(Index, i));
+                var (open, ajar) = Word(i);
                 var move = p.Tween.Step(open, Time.deltaTime, StorageMath.OpenSeconds);
                 if (move != OpenMove.None) Sound(p, move == OpenMove.StartedOpening);
                 if (p.Motion == PartMotion.Drawer) p.Ajar.Step(ajar, Time.deltaTime, StorageMath.OpenSeconds);
-                // (still on its way to where the state says: not "at an end" — a frame of no time would stop it at the wrong one)
-                if (p.Tween.Value != (open ? 1f : 0f) || (p.Motion == PartMotion.Drawer && p.Ajar.Value != (ajar ? 1f : 0f))) m_Moving = true;
-                if (p.Posed && p.Tween.Value == was && p.Ajar.Value == wasAjar) continue;
-                p.Posed = true;
-                Pose(p, p.Tween.Smooth, p.Ajar.Smooth);
-                ShadowRests.Stir(this); // (out of the shadow cache while it moves)
+                if (!p.Posed || p.Tween.Value != was || p.Ajar.Value != wasAjar)
+                {
+                    p.Posed = true;
+                    Pose(p, p.Tween.Smooth, p.Ajar.Smooth);
+                    ShadowRests.Stir(this); // (out of the shadow cache while it moves)
+                }
+                moving |= !Arrived(p, open, ajar);
             }
+            return moving;
         }
 
         /// <summary>A drawer or a door opening or shutting, wood or steel, heard by everyone near.</summary>

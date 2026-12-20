@@ -41,6 +41,7 @@ namespace Stealth.Level
             Lift = lift;
             Floor = floor;
             if (Call != null) Call.Configure(LiftRules.Key(lift, floor));
+            Look();
         }
 
         /// <summary>A point in the doorway, between the landing and the cab (the doors must not shut on it).</summary>
@@ -50,12 +51,36 @@ namespace Stealth.Level
             return Mathf.Abs(local.y) < 1.2f && Mathf.Abs(local.x) < Width / 2f + 0.15f && local.z > -0.7f && local.z < 0.45f;
         }
 
-        void OnEnable() => s_All.Add(this);
-        void OnDisable() => s_All.Remove(this);
+        void OnEnable()
+        {
+            s_All.Add(this);
+            Look();
+        }
 
-        void Update()
+        void OnDisable()
+        {
+            s_All.Remove(this);
+            m_Watch?.Stop();
+            m_Trip?.Stop();
+        }
+
+        WhileMoving m_Trip;
+
+        KeyWatch m_Watch;
+
+        void Look()
         {
             if (Floor < 0) return;
+            (m_Watch ??= new KeyWatch(this, Follow, World.LiftChanged)).Set(Lift);
+            Follow();
+        }
+
+        /// <summary>Its lift got another word: the doors and lamps follow it through the trip.</summary>
+        void Follow() => (m_Trip ??= new WhileMoving(this, Step)).Wake();
+
+        /// <summary>One frame of a trip; false once the cab stands open at its floor.</summary>
+        bool Step()
+        {
             var s = World.State.LiftAt(Lift);
             double now = World.State.Now;
             float open = LiftRules.DoorOpen(s, Floor, now, FloorTime, DoorTime);
@@ -73,11 +98,13 @@ namespace Stealth.Level
             var phase = LiftRules.Phase(s, now, FloorTime, DoorTime);
             bool here = LiftRules.StandsAt(s, now, FloorTime, DoorTime) == Floor;
             int lamps = (here ? 1 : 0) | (phase == LiftPhase.Riding && s.To > s.From ? 2 : 0) | (phase == LiftPhase.Riding && s.To < s.From ? 4 : 0);
-            if (lamps == m_ShownLamps) return;
+            bool rides = phase != LiftPhase.Open;
+            if (lamps == m_ShownLamps) return rides;
             m_ShownLamps = lamps;
             if (HereLamp != null) HereLamp.enabled = (lamps & 1) != 0;
             if (UpLamp != null) UpLamp.enabled = (lamps & 2) != 0;
             if (DownLamp != null) DownLamp.enabled = (lamps & 4) != 0;
+            return rides;
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

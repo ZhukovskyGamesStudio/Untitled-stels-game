@@ -333,9 +333,9 @@ namespace Stealth.Player
                 var eye = m_Player.Camera.transform;
                 foreach (var d in Detector.All)
                 {
-                    if (!d.CanBeHackedFrom(m_Player.transform.position, m_Player.HackReach) || !d.ReachableFrom(m_Player.Hands)) continue;
+                    if (!d.CanBeHackedFrom(m_Player.transform.position, m_Player.HackReach)) continue;
                     float angle = Vector3.Angle(eye.forward, d.Position - eye.position);
-                    if (angle < bestAngle) { bestLook = d; bestAngle = angle; }
+                    if (angle < bestAngle && d.ReachableFrom(m_Player.Hands)) { bestLook = d; bestAngle = angle; } // (a ray only towards one looked at)
                 }
                 return bestLook;
             }

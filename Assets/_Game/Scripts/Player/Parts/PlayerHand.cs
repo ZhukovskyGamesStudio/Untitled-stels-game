@@ -335,16 +335,15 @@ namespace Stealth.Player
             // close to a surface the lamp dims (no white blown-out spot): the nearest thing in front that is not this player
             if (m_FlashBase < 0f)
             {
-                // the intensity as built, without the style's visual scale (LightSource writes that over the light)
-                var source = m_Player.Flashlight.GetComponent<LightSource>();
-                m_FlashBase = source != null ? source.RawIntensity : m_Player.Flashlight.intensity;
+                // the intensity as built, without the style's visual scale
+                m_FlashBase = LightSource.IntensityOf(m_Player.Flashlight);
             }
             var t = m_Player.Flashlight.transform;
             float d = FlashNear;
             int n = Physics.RaycastNonAlloc(t.position, t.forward, s_FlashHits, FlashNear, LevelMetrics.LightMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
                 if (s_FlashHits[i].distance < d && !s_FlashHits[i].collider.transform.IsChildOf(m_Player.transform)) d = s_FlashHits[i].distance;
-            m_Player.Flashlight.intensity = m_FlashBase * PlayerRules.FlashlightNear(d, FlashNear);
+            LightSource.SetIntensity(m_Player.Flashlight, m_FlashBase * PlayerRules.FlashlightNear(d, FlashNear));
         }
 
         Quaternion? m_HeldMapRot;              // the held map's pose as built (a remote holder's pitch is added to it)

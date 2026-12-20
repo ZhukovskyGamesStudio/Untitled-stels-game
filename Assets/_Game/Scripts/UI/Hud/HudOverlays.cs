@@ -54,10 +54,8 @@ namespace Stealth.UI
                 double t = Session.ServerTime;
                 bool shown = !down && me.Watching == null;
                 float deaf = shown ? me.Deafness : 0f;
-                float drug = 0f;
-                if (shown)
-                    foreach (var until in new[] { me.MuddledUntil, me.DizzyUntil, me.BackwardsUntil, me.HauntedUntil, me.ColoursUntil })
-                        drug = Mathf.Max(drug, UiMath.Lasting(t, until, DrugFade));
+                float Drug(double until) => shown ? UiMath.Lasting(t, until, DrugFade) : 0f;
+                float drug = Mathf.Max(Drug(me.MuddledUntil), Mathf.Max(Drug(me.DizzyUntil), Mathf.Max(Drug(me.BackwardsUntil), Mathf.Max(Drug(me.HauntedUntil), Drug(me.ColoursUntil)))));
                 float limp = shown ? me.Loadout.Limp : 0f;
                 var veil = UiMath.AilmentVeil(deaf, drug, limp, now);
                 Ui.Show(m_Hud.AilmentVignette, veil.a > 0.005f);

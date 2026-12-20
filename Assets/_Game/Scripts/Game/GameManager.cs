@@ -592,6 +592,7 @@ namespace Stealth.Game
 
         void Update()
         {
+            World.Tell(); // what was opened, shut or switched since the last frame
             UnityEngine.Profiling.Profiler.BeginSample("GM.RevealMap");
             Pings.Expire(Time.time);
             RevealMap();
@@ -914,7 +915,12 @@ namespace Stealth.Game
 
         /// <summary>Where a lift goes and since when (server; replicated by the network twin).</summary>
         public LiftState LiftAt(int lift) => m_Lifts[lift];
-        public void SetLift(int lift, LiftState state) => m_Lifts[lift] = state;
+        public void SetLift(int lift, LiftState state)
+        {
+            var was = m_Lifts[lift];
+            m_Lifts[lift] = state;
+            if (was.From != state.From || was.To != state.To || !was.Start.Equals(state.Start)) World.LiftChanged.Raise(lift);
+        }
 
         /// <summary>Where the job stands, for the task list (every peer: from the replicated keys and the layout).</summary>
         public UI.ObjectiveState ObjectiveStage

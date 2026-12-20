@@ -126,7 +126,16 @@ namespace Stealth.Level
         /// <summary>Index in <see cref="LevelLayout.AutoDoors"/> (-1: an outer door).</summary>
         public int Index { get; private set; } = -1;
         /// <summary>Which door of the house this is for players and the server's word (inner doors first, then the outer ones); -1: none.</summary>
-        public int Spot { get; set; } = -1;
+        public int Spot
+        {
+            get => m_Spot;
+            set
+            {
+                m_Spot = value;
+                LookAgain();
+            }
+        }
+        int m_Spot = -1;
         /// <summary>A lock holds it (one it was built with, or a padlock a warden hung on it since: <see cref="HungLock"/>).</summary>
         public bool HasLock => m_BuiltLock || HungLock;
         bool m_BuiltLock;
@@ -220,6 +229,7 @@ namespace Stealth.Level
             Storage = storage;
             Inward = inward;
             m_ShownLock = -1;
+            LookAgain();
         }
 
         /// <summary>The door a player can hack from here (locked, close, same floor), or null.</summary>
@@ -344,6 +354,7 @@ namespace Stealth.Level
             if (m_Mirrored) return;
             m_Mirrored = true;
             m_Posed = false; // (its leaves are posed again)
+            LookAgain();
             foreach (var t in new[] { Swing, SwingB })
             {
                 if (t == null) continue;
@@ -400,8 +411,18 @@ namespace Stealth.Level
         /// <summary>Which way a both-ways door swings (pure): away from the agent that opens it (+1: to +Z).</summary>
         public static float AwayFrom(Vector3 door, Vector3 forward, Vector3 agent) => Vector3.Dot(agent - door, forward) > 0f ? -1f : 1f;
 
-        void OnEnable() => s_All.Add(this);
-        void OnDisable() => s_All.Remove(this);
+        void OnEnable()
+        {
+            s_All.Add(this);
+            LookAgain();
+        }
+
+        void OnDisable()
+        {
+            s_All.Remove(this);
+            m_Watch?.Stop();
+            m_Moving?.Stop();
+        }
 
         /// <summary>Pure rule: open if any agent stands within the radius on the same floor.</summary>
         public static bool ShouldOpen(Vector3 door, IEnumerable<Vector3> agents, float radius = OpenRadius)
@@ -441,20 +462,54 @@ namespace Stealth.Level
         }
 
         bool m_WasLocked;
+        WhileMoving m_Moving;
+        int m_Word = -1; // the state the leaves went by on the last step (Word)
 
-        void Update()
+        /// <summary>Its lock, its spot or who may use it changed: what is used on it (<see cref="DoorPart"/>) looks at it again.</summary>
+        internal event System.Action WordChanged;
+
+        /// <summary>What the house's state says of this door, as one number: locked, with a lock, swung open (which way), the vault's opened.</summary>
+        int Word() => (Locked ? 1 : 0) | (HasLock ? 2 : 0) | (SwungOpen ? 4 : 0)
+            | (m_Spot >= 0 && World.IsOpened(OpenKeys.DoorSwung(m_Spot, true)) ? 8 : 0) | (m_Spot >= 0 && World.IsOpened(OpenKeys.DoorSwung(m_Spot, false)) ? 16 : 0);
+
+        KeyWatch m_Watch;
+
+        /// <summary>It is another door now (placed, configured, switched on): it follows that door's keys, and everything about it is looked at on the next frame.</summary>
+        void LookAgain()
         {
-            Gather();
+            m_Word = -1;
+            var keys = new List<int>();
+            if (Index >= 0) keys.AddRange(new[] { OpenKeys.Door(Index), OpenKeys.Padlock(Index), OpenKeys.Escape(Index) });
+            if (Vault) keys.Add(OpenKeys.Stage(JobStage.VaultOpen));
+            if (m_Spot >= 0) keys.AddRange(new[] { OpenKeys.DoorSwung(m_Spot, true), OpenKeys.DoorSwung(m_Spot, false) });
+            (m_Watch ??= new KeyWatch(this, Wake)).Set(keys.ToArray());
+            Wake();
+        }
+
+        void Wake() => (m_Moving ??= new WhileMoving(this, Step)).Wake();
+
+        /// <summary>
+        /// One frame of the door: its leaves towards the state's word, its lock's look, its sounds. False once it stands as it
+        /// should with nobody to watch for — then nothing is asked until the state changes. It keeps watching who is near
+        /// where that decides something: a door that opens by itself, the storage room's (its workers), a wide one open (its
+        /// narrow leaf is for robots).
+        /// </summary>
+        bool Step()
+        {
             bool locked = Locked;
+            int word = Word();
+            bool told = word != m_Word;
+            m_Word = word;
             // a lock picked or opened from a terminal: its bolt is heard on every peer (not on the first frame: a house built so)
             if (m_WasLocked && !locked && HasLock && !Storage && Time.timeSinceLevelLoad > 1f && Index >= 0)
                 Audio.Sfx.At(Audio.Sfx.Bank == null ? null : Lock == LockKind.Electronic && !NeedsKey ? Audio.Sfx.Bank.UnlockUnit : Audio.Sfx.Bank.Unlock,
                     transform.position + Vector3.up * 1f, 0.8f, Audio.Sfx.Group.Items);
             m_WasLocked = locked;
-            int from = locked ? s_Players : 0; // a locked door ignores players
             ShowLock(locked, Swing == null || m_Open.Value < 0.03f); // a hinged leaf swung open (a robot went through) takes no padlock in the air with it
             var here = transform.position;
             bool automatic = Automatic || Spot < 0, back = false, open;
+            if (automatic || SecondForRobots) Gather();
+            int from = locked ? s_Players : 0; // a locked door ignores players
             if (automatic)
             {
                 open = false;
@@ -463,9 +518,10 @@ namespace Stealth.Level
             else
             {
                 // the server's word
-                back = World.IsOpened(OpenKeys.DoorSwung(Spot, true));
-                open = back || World.IsOpened(OpenKeys.DoorSwung(Spot, false));
+                back = (word & 8) != 0;
+                open = back || (word & 16) != 0;
             }
+            bool watches = automatic || (Storage && HasLock) || (SecondForRobots && open);
             bool openB = open;
             if (SecondForRobots && open)
             {
@@ -492,27 +548,34 @@ namespace Stealth.Level
                 move = m_Open.Step(open, 0f, 1f); // the word only (a house built with it open: snapped open, wheel turned)
                 if (m_Open.Value >= 1f) m_Spin = 1f;
                 VaultStep(open, dt, ref m_Spin, ref m_Open.Value);
+                watches |= m_Spin != (open ? 1f : 0f);
             }
             else move = m_Open.Step(open, dt, Swing != null ? Mathf.Max(0.05f, SwingTime) : SlideTime);
             // a slide sounds as it starts either way; a hinged door's latch as it meets the frame
             if (move == OpenMove.StartedOpening || (move == OpenMove.StartedShutting && Sound == DoorSound.Slide)) DoorSounds.Play(Sound, transform.position + Vector3.up * 1.2f, move == OpenMove.StartedOpening);
             else if (Sound != DoorSound.Slide && was > 0f && m_Open.Value <= 0f) DoorSounds.Play(Sound, transform.position + Vector3.up * 1.2f, false);
+            watches |= m_Open.Value != (open ? 1f : 0f);
             if (Swing != null)
             {
                 m_OpenB.Step(openB, dt, Mathf.Max(0.05f, SwingTime));
-                // at rest as last frame: nothing to write (a written transform is work for the renderer, ~60 doors a house)
-                if (m_Posed && m_Open.Value == was && m_OpenB.Value == wasB && m_Spin == wasSpin && m_Way == m_PosedWay) return;
+                watches |= m_OpenB.Value != (openB ? 1f : 0f);
+            }
+            bool moved = m_Open.Value != was || m_OpenB.Value != wasB || m_Spin != wasSpin;
+            // at rest as last frame: nothing to write (a written transform is work for the renderer)
+            if (!m_Posed || moved || (Swing != null && m_Way != m_PosedWay))
+            {
                 m_Posed = true;
                 m_PosedWay = m_Way;
-                if (Wheel != null) Wheel.localRotation = Quaternion.Euler(0f, 0f, -VaultWheelTurns * 360f * Mathf.SmoothStep(0f, 1f, m_Spin));
-                ShowSwing(m_Open.Value, SecondForRobots ? m_OpenB.Value : m_Open.Value, m_Way);
-                if (m_Open.Value != was || m_OpenB.Value != wasB || m_Spin != wasSpin) ShadowRests.Stir(this); // (out of the shadow cache while it moves)
-                return;
+                if (Swing == null) ShowSlide(m_Open.Value);
+                else
+                {
+                    if (Wheel != null) Wheel.localRotation = Quaternion.Euler(0f, 0f, -VaultWheelTurns * 360f * Mathf.SmoothStep(0f, 1f, m_Spin));
+                    ShowSwing(m_Open.Value, SecondForRobots ? m_OpenB.Value : m_Open.Value, m_Way);
+                }
+                if (moved) ShadowRests.Stir(this); // (out of the shadow cache while it moves)
             }
-            if (m_Posed && m_Open.Value == was) return;
-            m_Posed = true;
-            ShowSlide(m_Open.Value);
-            if (m_Open.Value != was) ShadowRests.Stir(this);
+            if (told) WordChanged?.Invoke();
+            return watches || moved || told; // (once more after its last move: its lock hangs on the shut leaf again)
         }
 
         /// <summary>The lock's look: padlocks while a hackable lock holds the door and its hinged leaf is <paramref name="shut"/>, lamps' colour.</summary>

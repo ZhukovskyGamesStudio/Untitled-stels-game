@@ -50,19 +50,20 @@ namespace Stealth.Level
             {
                 // a slow pulse while shut draws the eye; steady green once open
                 LeverLight.color = open ? new Color(0.35f, 1f, 0.45f) : new Color(1f, 0.25f, 0.15f);
-                LeverLight.intensity = open ? 1.5f : 3f + 1.5f * Mathf.Sin(Time.time * 3f);
+                float shine = open ? 1.5f : 3f + 1.5f * Mathf.Sin(Time.time * 3f);
+                LightSource.SetIntensity(LeverLight, shine);
                 if (LeverBulb != null)
                 {
                     m_BulbTint ??= new MaterialPropertyBlock();
                     var c = LeverLight.color;
                     m_BulbTint.SetColor(BaseColorId, c);
-                    m_BulbTint.SetColor(EmissionId, c * (0.6f + 0.25f * LeverLight.intensity));
+                    m_BulbTint.SetColor(EmissionId, c * (0.6f + 0.25f * shine));
                     LeverBulb.SetPropertyBlock(m_BulbTint);
                 }
             }
             if (HazardLights != null)
                 foreach (var l in HazardLights)
-                    if (l != null) l.intensity = !m_Open.Settled ? 3f * (Mathf.Sin(Time.time * 10f) > 0f ? 1f : 0.1f) : 0f;
+                    if (l != null) LightSource.SetIntensity(l, !m_Open.Settled ? 3f * (Mathf.Sin(Time.time * 10f) > 0f ? 1f : 0.1f) : 0f);
         }
     }
 }

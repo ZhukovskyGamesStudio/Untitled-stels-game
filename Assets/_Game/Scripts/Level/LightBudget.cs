@@ -486,8 +486,7 @@ namespace Stealth.Level
         void Update()
         {
             StepHouse();
-            // the house's ceiling lamps, after the budget and all it steps have read them — the order the engine kept when
-            // each lamp had an Update of its own (RoomLight.StepAll)
+            // the house's ceiling lamps, after the budget and all it steps have read them (RoomLight.StepAll)
             UnityEngine.Profiling.Profiler.BeginSample("LB.Lamps");
             RoomLight.StepAll(Time.time);
             UnityEngine.Profiling.Profiler.EndSample();

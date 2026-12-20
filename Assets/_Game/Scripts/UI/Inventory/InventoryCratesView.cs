@@ -197,7 +197,7 @@ namespace Stealth.UI
                         InventoryGridView.AddShape(m_Items[n], m_Icons[n], new Vector2Int(e.X, e.Y), e.Shape, e.Color, e.Rot, 1f);
                     }
                 m_Items[n].End();
-                m_Icons[n].End();
+                m_Icons[n].EndOnTop();
             }
             if (m_Ui.CrateCells != null) foreach (var c in m_Ui.CrateCells) Ui.Alpha(c, dragging ? 0.16f : 0f); // (the pockets under them show the grid)
         }

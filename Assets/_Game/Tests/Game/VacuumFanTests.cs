@@ -57,7 +57,7 @@ namespace Stealth.Tests
             Physics.SyncTransforms();
             vacuum.Sweep(dir);
             vacuum.Drift(0.02f); // the server's step after the rays: the body moves and spins under its light
-            float a = vacuum.HalfA.Max(p => p.x), b = vacuum.HalfB.Max(p => p.x);
+            float a = vacuum.Cast(ahead: true).Max(p => p.x), b = vacuum.Cast(ahead: false).Max(p => p.x);
             Assert.That(a, Is.LessThanOrEqualTo(1.0f + 0.02f), $"yaw {yaw}: the A half passes the wall on its side ({a:0.00} m)");
             Assert.That(b, Is.GreaterThan(vacuum.Profile.HalfLength - 0.05f), $"yaw {yaw}: the B half is cut though nothing is there ({b:0.00} m)");
             // the light lies where the rays went, also after the body has moved on: thin, as long as the fan, red

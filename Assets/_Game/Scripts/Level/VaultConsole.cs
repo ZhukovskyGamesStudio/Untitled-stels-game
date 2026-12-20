@@ -155,6 +155,10 @@ namespace Stealth.Level
             Screen.SetPropertyBlock(m_Block);
         }
 
+        /// <summary>How long after the player has left the last of its parts still moves (the knob eases to where it was turned), seconds.</summary>
+        const float RestTime = 2f;
+        float m_RestAt = -1f;
+
         /// <summary>
         /// The face as the player at the panel shows it (anyone's, from the wire), or as it was left; solved — every lamp
         /// green. Each peer moves the knob, the toggles and the keys itself, and hears a teammate's presses.
@@ -167,6 +171,9 @@ namespace Stealth.Level
             foreach (var p in PlayerController.All)
                 if (p != null && p.ConsoleIndex == Index) { at = p; break; }
             float now = Time.time;
+            // (its knob, toggles and keys move while somebody works at it, and come to rest right after)
+            if (at != null) m_RestAt = now + RestTime;
+            if (now < m_RestAt) ShadowRests.StirParts(this);
             if (at != null)
             {
                 var face = VaultConsoleRules.Unpack(at.ConsolePacked, dial);

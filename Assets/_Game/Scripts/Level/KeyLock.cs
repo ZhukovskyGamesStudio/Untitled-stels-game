@@ -8,9 +8,8 @@ namespace Stealth.Level
     /// The lock of a key door (on the AutoDoor prefab; active only on doors of <see cref="LevelLayout.KeyDoors"/>): a
     /// player with a key block in the backpack opens it with E, the key is used up (<see cref="Game.GameManager.UseServer"/>).
     /// </summary>
-    public class KeyLock : Interactable
+    public class KeyLock : DoorPart
     {
-        [SerializeField] internal AutoDoor Door;
         [Tooltip("The lock panels beside the frame: shown only on key doors.")]
         [SerializeField] internal GameObject[] Panels;
 
@@ -32,12 +31,11 @@ namespace Stealth.Level
             return available ? Loc.T("use.keydoor") : Carries(player) ? Loc.T("use.keydoor.hand") : Loc.T("use.keydoor.nokey");
         }
 
-        void LateUpdate()
+        protected override void Follow()
         {
-            // the door's index arrives with the level; open doors need no hint
-            int index = Door != null && Door.NeedsKey && !Door.Vault && Door.Locked ? Door.Index : -1;
-            if (Index != index) Index = index;
-            bool show = Door != null && Door.NeedsKey && !Door.Vault; // the vault's door has its panels instead
+            // (open doors need no hint)
+            Index = Door.NeedsKey && !Door.Vault && Door.Locked ? Door.Index : -1;
+            bool show = Door.NeedsKey && !Door.Vault; // the vault's door has its panels instead
             if (Panels != null)
                 foreach (var p in Panels)
                     if (p != null && p.activeSelf != show) p.SetActive(show);

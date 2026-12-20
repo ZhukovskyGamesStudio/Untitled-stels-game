@@ -304,6 +304,7 @@ namespace Stealth.Level
             s_Family = s_HouseFamily = ModelFamily.None;
             s_HouseLook = null;
             foreach (var r in SceneQuery.AllRenderers()) DressRenderer(r);
+            RoomLight.RefreshAll();
             StyleDecor.Clear();
             foreach (var (mat, orig) in s_Originals)
             {
@@ -410,6 +411,7 @@ namespace Stealth.Level
                 if (r != null) DressRenderer(r);
                 if (FrameBudget.Over) yield return true;
             }
+            RoomLight.RefreshAll(); // (a lamp's glow goes over the material its panels wear now)
             GeometryChanged.Raise(); // (furniture dressed in variants picks its own parts or the style's)
             if (!Application.isPlaying) yield break;
             var holder = Config != null ? Config.Batch : null;

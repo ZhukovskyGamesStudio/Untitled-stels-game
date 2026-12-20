@@ -45,11 +45,13 @@ namespace Stealth.UI
 
         /// <summary>
         /// The top-left column slides in from the left while TAB is held or the crosshair is on the car's shredder, and back
-        /// out after (<see cref="TabPanelRules"/>); hidden, it is off the screen's edge and switched off.
+        /// out after (<see cref="TabPanelRules"/>); hidden, it is off the screen's edge and switched off. Whether any of it is
+        /// on the screen: what stands on it (<see cref="ShowQuota"/>, the house's clock) is written only then.
         /// </summary>
-        public void ShowTopLeft(IRunView gm, PlayerController me)
+        public bool ShowTopLeft(IRunView gm, PlayerController me)
         {
-            if (m_Hud.TopLeftColumn == null) return;
+            FollowErrand(gm);
+            if (m_Hud.TopLeftColumn == null) return false;
             if (float.IsNaN(m_TopLeftX)) m_TopLeftX = m_Hud.TopLeftColumn.anchoredPosition.x; // (where the builder put it: out)
             bool open = TabPanelRules.Open(Controls.Held(GameAction.Hands) || DevFlags.ForceHandsMode, GameMenu.IsOpen || CheatPanel.IsOpen,
                 me != null && me.Choosing, gm.DriveUntil > 0, gm.Phase == RunPhase.Failed, me != null && me.UseTarget is Stealth.Vehicles.CarHopper,
@@ -60,6 +62,7 @@ namespace Stealth.UI
             float x = TabPanelRules.X(m_TopLeftShown, hidden, m_TopLeftX);
             if (!Mathf.Approximately(p.x, x)) m_Hud.TopLeftColumn.anchoredPosition = new Vector2(x, p.y);
             Ui.Show(m_Hud.TopLeftColumn, m_TopLeftShown > 0f);
+            return m_TopLeftShown > 0f;
         }
 
         public void ShowQuota(IRunView gm, float now)
@@ -164,6 +167,15 @@ namespace Stealth.UI
             m_TaskRows.End();
         }
 
+        /// <summary>The chief's errand given or done: news, the cards come out with it.</summary>
+        void FollowErrand(IRunView gm)
+        {
+            if (m_Hud.ErrandNote == null || m_Hud.ErrandRow == null || gm.Errand == m_ErrandShown) return;
+            if (gm.Errand >= 0) (m_ErrandDone, m_ErrandShown, m_ErrandShownTarget) = (-1, gm.Errand, gm.ErrandTarget);
+            else (m_ErrandDone, m_ErrandShown) = (m_ErrandShown, -1); // (its target stays for the ticked line)
+            m_NewsUntil = Time.unscaledTime + TabPanelRules.NewsSeconds;
+        }
+
         /// <summary>
         /// The camp chief's errand on its note under the tasks, wherever the team is, until it is done; given or done, the
         /// cards come out by themselves for a moment (done: the line ticked, then gone).
@@ -171,12 +183,6 @@ namespace Stealth.UI
         void ShowErrand(IRunView gm)
         {
             if (m_Hud.ErrandNote == null || m_Hud.ErrandRow == null) return;
-            if (gm.Errand != m_ErrandShown)
-            {
-                if (gm.Errand >= 0) (m_ErrandDone, m_ErrandShown, m_ErrandShownTarget) = (-1, gm.Errand, gm.ErrandTarget);
-                else (m_ErrandDone, m_ErrandShown) = (m_ErrandShown, -1); // (its target stays for the ticked line)
-                m_NewsUntil = Time.unscaledTime + TabPanelRules.NewsSeconds;
-            }
             bool flash = gm.Errand < 0 && m_ErrandDone >= 0 && Time.unscaledTime < m_NewsUntil;
             int building = gm.Errand >= 0 ? gm.Errand : flash ? m_ErrandDone : -1;
             string line = building < 0 ? null

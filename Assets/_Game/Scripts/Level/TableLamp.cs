@@ -9,7 +9,7 @@ namespace Stealth.Level
     /// it as dark as the room is (<see cref="GlowLamp"/>'s <see cref="LightSource"/>) — and its shade stops glowing. The
     /// server keeps which are switched off (<see cref="OpenKeys.Lamp"/>), every peer's lamp follows it.
     /// </summary>
-    public class TableLamp : Interactable
+    public class TableLamp : StateInteractable
     {
         [Tooltip("Its light.")]
         [SerializeField] internal GlowLamp Glow;
@@ -36,7 +36,7 @@ namespace Stealth.Level
         Bounds ShadeBox => Glow != null && Glow.Bulbs.Length > 0 && Glow.Bulbs[0] != null ? Glow.Bulbs[0].bounds : new Bounds(transform.position + Vector3.up * 0.87f, Vector3.zero);
 
         /// <summary>Whether it burns now (a house starts with it lit).</summary>
-        public bool On => LightMath.SwitchedOn(false, World.IsOpened(OpenKeys.Lamp(Index)));
+        public bool On => LightMath.SwitchedOn(false, World.IsOpened(Key));
 
         public override string Prompt(PlayerController player, out bool available)
         {
@@ -44,10 +44,9 @@ namespace Stealth.Level
             return Loc.T(On ? "use.lights_off" : "use.lights_on");
         }
 
-        void Update()
-        {
-            if (Index >= 0) Show(On);
-        }
+        protected override int Key => OpenKeys.Lamp(Index);
+
+        protected override void Follow() => Show(On);
 
         /// <summary>The lamp as the house's state has it; a click when it changes before one's eyes.</summary>
         internal void Show(bool on)

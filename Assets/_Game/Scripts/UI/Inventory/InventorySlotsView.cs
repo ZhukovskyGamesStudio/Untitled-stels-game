@@ -71,7 +71,7 @@ namespace Stealth.UI
                     InventoryGridView.AddShape(s.Blocks, s.Icons, Vector2Int.zero, e.Shape, e.Color, 0, 1f);
                 }
                 s.Blocks.End();
-                s.Icons.End();
+                s.Icons.EndOnTop();
                 if (s.Background == null) continue;
                 var tint = over && m_Ui.OverSlot == s.X ? (m_Ui.Drops.SlotTakes(inv, s.X) ? UiPalette.Ready : UiPalette.Alert) : s.Own;
                 s.Background.color = tint;

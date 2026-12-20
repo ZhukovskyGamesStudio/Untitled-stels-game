@@ -31,9 +31,9 @@ namespace Stealth.Level
             public Quaternion[] Rotation { get; init; }
             public Mesh[] Mesh { get; init; } // (a part re-dressed with another mesh moved too)
             public MeshFilter[] Filters { get; init; }
-            public Transform[] At { get; init; } // (each part's transform and object, kept: asked every frame of a lone part)
+            public Transform[] At { get; init; } // (each part's transform and object, kept)
             public GameObject[] Objects { get; init; }
-            public bool Lone { get; init; } // a single piece of furniture nobody tells about: looked at every frame
+            public bool Lone { get; init; } // a single piece of furniture: looked at every frame until it has settled
             internal bool Holding;
             internal int Moves;           // (a lone part that keeps moving — a clock hand — stops being followed)
             internal bool Stirred;        // its owner says something of it changed: look at its parts
@@ -92,15 +92,17 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// The furniture nobody tells about when it changes (C2): each of its casting parts is followed on its own and looked
-        /// at every frame — still, it casts from the cache like a door; a part that keeps moving (a clock's hands) is dropped
-        /// and casts itself. Parts with mesh LODs (scans) stay live, as the cache would draw their first LOD and the camera another.
+        /// The rest of the furniture (C2): each of its casting parts is followed on its own. It is looked at every frame only
+        /// until it has settled; then it casts from the cache like a door and nobody asks it anything — what moves, shows or
+        /// hides a part of furniture says so (<see cref="StirParts"/>: a crate's lid, a clock's hands, a console's keys). A part
+        /// that keeps moving is dropped and casts itself; people (a hostage) are never followed. Parts with mesh LODs (scans) stay
+        /// live, as the cache would draw their first LOD and the camera another.
         /// </summary>
         static void TrackParts(GameObject prop, float now)
         {
             foreach (var r in prop.GetComponentsInChildren<MeshRenderer>(true))
                 if (Casts(r) && r.GetComponent<MeshFilter>().sharedMesh.lodCount <= 1
-                    && r.GetComponentInParent<AutoDoor>(true) == null && r.GetComponentInParent<Items.Storage>(true) == null)
+                    && r.GetComponentInParent<Player.HumanRig>(true) == null && r.GetComponentInParent<AutoDoor>(true) == null && r.GetComponentInParent<Items.Storage>(true) == null)
                     TrackPart(r, now);
         }
 
@@ -141,6 +143,17 @@ namespace Stealth.Level
             if (owner != null && s_Known.TryGetValue(owner, out var t)) t.Stirred = true;
         }
 
+        static readonly List<MeshRenderer> s_Told = new();
+
+        /// <summary>The same for parts of furniture followed on their own: every one under <paramref name="root"/> (moved, shown, hidden).</summary>
+        public static void StirParts(Component root)
+        {
+            if (root == null || s_Known.Count == 0) return;
+            root.GetComponentsInChildren(true, s_Told);
+            foreach (var r in s_Told) Stir(r);
+            s_Told.Clear();
+        }
+
         /// <summary>Each thing: moved (or a part shown or hidden) — out of the cache; still long enough — into it.</summary>
         public static void Step(float now)
         {
@@ -148,7 +161,7 @@ namespace Stealth.Level
             {
                 var t = s_Things[i];
                 if (t.Owner == null) { Drop(i); continue; }
-                if (t.Stirred || t.Lone)
+                if (t.Stirred || (t.Lone && !t.Holding))
                 {
                     t.Stirred = false;
                     if (Moved(t, out bool shifted))
@@ -261,6 +274,7 @@ namespace Stealth.Level
         {
             s_Things.Clear();
             s_Known.Clear();
+            s_Told.Clear();
             s_Merge = -1;
             Holding = default;
         }

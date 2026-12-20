@@ -39,9 +39,32 @@ namespace Stealth.Level
             return InCab ? Loc.F("use.lift_floor", LevelLayout.FloorNumber(Floor, ActiveLevel.Layout != null ? ActiveLevel.Layout.Ground : 0)) : Loc.T("use.lift_call");
         }
 
-        void Update()
+        protected override void OnEnable()
         {
-            if (Index < 0 || Lamp == null) return;
+            base.OnEnable();
+            Look();
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            m_Watch?.Stop();
+        }
+
+        protected override void OnConfigured() => Look();
+
+        KeyWatch m_Watch;
+
+        void Look()
+        {
+            if (Index < 0) return;
+            (m_Watch ??= new KeyWatch(this, Follow, World.LiftChanged)).Set(LiftRules.LiftOf(Index));
+            Follow();
+        }
+
+        void Follow()
+        {
+            if (Lamp == null) return;
             int lit = State.To == Floor ? 1 : 0;
             if (lit == m_Shown) return;
             if (m_Shown >= 0 && lit == 1) Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.SwitchOn : null, Point, 0.7f, Audio.Sfx.Group.Items);

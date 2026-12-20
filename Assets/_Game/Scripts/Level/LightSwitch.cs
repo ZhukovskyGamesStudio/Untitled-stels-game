@@ -10,7 +10,7 @@ namespace Stealth.Level
     /// (<see cref="RoomLight"/>) and switches follow it. Its rocker is up while the lights are on; a small lamp in it glows
     /// while they are off, so the switch is found in the dark.
     /// </summary>
-    public class LightSwitch : Interactable
+    public class LightSwitch : StateInteractable
     {
         [Tooltip("The rocker: tilted up while the room is lit, down while it is dark.")]
         [SerializeField] internal Transform Rocker;
@@ -37,7 +37,7 @@ namespace Stealth.Level
         }
 
         /// <summary>Whether its room is lit now.</summary>
-        public bool LightsOn => LightMath.SwitchedOn(m_Dark, World.IsOpened(OpenKeys.Lights(Room)));
+        public bool LightsOn => LightMath.SwitchedOn(m_Dark, World.IsOpened(Key));
 
         public override string Prompt(PlayerController player, out bool available)
         {
@@ -45,9 +45,10 @@ namespace Stealth.Level
             return Loc.T(LightsOn ? "use.lights_off" : "use.lights_on");
         }
 
-        void Update()
+        protected override int Key => OpenKeys.Lights(Room);
+
+        protected override void Follow()
         {
-            if (Index < 0) return;
             int on = LightsOn ? 1 : 0;
             if (on == m_Shown) return;
             if (m_Shown >= 0) Audio.Sfx.At(Audio.Sfx.Bank == null ? null : on == 1 ? Audio.Sfx.Bank.SwitchOn : Audio.Sfx.Bank.SwitchOff, Point, 0.8f, Audio.Sfx.Group.Items);

@@ -44,12 +44,12 @@ namespace Stealth.Enemies
         void LateUpdate()
         {
             if (Robot == null || Robot.Profile == null || Senses.LidarRange <= 0f) return;
-            var (start, dir, length) = Beam();
             bool on = !Robot.IsHacked;
-            if (Head != null && on) Head.rotation = Quaternion.LookRotation(dir, Vector3.up); // hacked: the puck stops
+            if (Line != null) Line.enabled = on;
+            if (!on) return; // hacked: the puck stops, no beam
+            var (start, dir, length) = Beam();
+            if (Head != null) Head.rotation = Quaternion.LookRotation(dir, Vector3.up);
             if (Line == null) return;
-            Line.enabled = on;
-            if (!on) return;
             Line.SetPosition(0, start);
             Line.SetPosition(1, start + dir * length);
         }

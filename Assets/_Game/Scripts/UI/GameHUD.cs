@@ -295,14 +295,14 @@ namespace Stealth.UI
             Status.ShowVisibility(me, now);
             UnityEngine.Profiling.Profiler.EndSample();
             UnityEngine.Profiling.Profiler.BeginSample("HUD.QuotaStatusSlots");
-            HouseCard.ShowQuota(gm, now);
+            bool cards = HouseCard.ShowTopLeft(gm, me);
+            if (cards) HouseCard.ShowQuota(gm, now);
             Callouts.ShowHatchMarker(gm, me);
             Status.ShowConditions(gm, me);
             Status.ShowHackSlots(gm, me);
-            HouseCard.ShowTopLeft(gm, me);
             UnityEngine.Profiling.Profiler.EndSample();
             UnityEngine.Profiling.Profiler.BeginSample("HUD.ClockTeamMaps");
-            Clock.ShowHouseClock(gm);
+            if (cards) Clock.ShowHouseClock(gm);
             Overlays.ShowEntryBanner(gm);
             DriveReport.ShowHouseStats(gm);
             Team.ShowTeam(me, now);

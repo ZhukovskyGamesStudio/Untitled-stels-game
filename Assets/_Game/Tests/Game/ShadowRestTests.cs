@@ -108,9 +108,12 @@ namespace Stealth.Tests
             Assert.IsTrue(ShadowCache.StaleSince(version, Vector3.zero, 2f), "the tiles that held it are drawn anew");
         }
 
-        /// <summary>A lone part (nobody tells about it) is looked at every frame; one that moves after it settled, or again and again, casts itself for good.</summary>
+        /// <summary>
+        /// A part of furniture is looked at every frame only until it settles; then only when it is told of, and one that
+        /// moves after it settled, or again and again, casts itself for good.
+        /// </summary>
         [Test]
-        public void ALonePartIsWatchedAndARestlessOneLeftAlone()
+        public void ALonePartIsWatchedUntilItSettlesAndARestlessOneLeftAlone()
         {
             ShadowRests.TrackPart(m_Part, 0f);
             for (int i = 1; i <= 3; i++)
@@ -121,7 +124,10 @@ namespace Stealth.Tests
             Assert.AreEqual(1, ShadowRests.Followed, "a few moves before it settles are forgiven");
             ShadowRests.Step(5f);
             Assert.AreEqual(ShadowCache.Layer, m_Part.gameObject.layer);
-            m_Part.transform.position += Vector3.right; // (nobody stirred it)
+            m_Part.transform.position += Vector3.right; // (nobody said so)
+            ShadowRests.Step(5.05f);
+            Assert.AreEqual(ShadowCache.Layer, m_Part.gameObject.layer, "settled: nobody asks it anything");
+            ShadowRests.StirParts(m_Owner.transform); // (whoever moves furniture says so)
             ShadowRests.Step(5.1f);
             Assert.AreEqual(0, m_Part.gameObject.layer, "its first move takes it out");
             Assert.AreEqual(0, ShadowRests.Followed, "moved after it settled: a clock's hand");

@@ -132,9 +132,28 @@ namespace Stealth.Level
         void OnEnable()
         {
             All.Add(this);
-            m_Steady = false; // (whatever was done to its Light meanwhile — a scenario's hand: it applies its state again)
+            FollowSwitch();
+            Refresh(); // (whatever was done to its Light meanwhile — a scenario's hand: it applies its state again)
         }
-        void OnDisable() => All.Remove(this);
+
+        void OnDisable()
+        {
+            All.Remove(this);
+            m_Watch?.Stop();
+            if (m_Live) s_Live.Remove(this);
+            if (m_Due) s_Due.Remove(this);
+            m_Live = m_Due = false;
+        }
+
+        KeyWatch m_Watch;
+
+        /// <summary>The lamp hears of its own room's switch, and of no other.</summary>
+        void FollowSwitch()
+        {
+            if (m_Room >= 0) (m_Watch ??= new KeyWatch(this, Due)).Set(OpenKeys.Lights(m_Room));
+            else m_Watch?.Stop();
+        }
+
         float m_LastFace = -1f, m_LastSoft = -1f;
         Color m_LastColor;
 
@@ -164,6 +183,8 @@ namespace Stealth.Level
             Seed = seed;
             Output = color.linear * intensity;
             Apply(color, intensity);
+            FollowSwitch();
+            Refresh(); // (its room's switch, the alarm: on the next frame)
         }
 
         /// <summary>
@@ -184,7 +205,7 @@ namespace Stealth.Level
         {
             m_BaseColor = color;
             m_LitColor = lit;
-            m_Steady = false;
+            Refresh();
         }
 
         /// <summary>The room of the plan the lamp hangs in and the house it was looked up for (<see cref="RoomGIField.Burning"/>).</summary>
@@ -199,11 +220,29 @@ namespace Stealth.Level
         public void Force(bool on)
         {
             m_Forced = on;
-            m_Steady = false;
+            Refresh();
         }
 
-        /// <summary>The lamp looks at its cookies and the style again on its next frame (dev tooling changed them).</summary>
-        public void Refresh() => m_Steady = false;
+        /// <summary>The lamp shows its state, its cookies and the style again on its next frame (something of its own changed).</summary>
+        public void Refresh()
+        {
+            m_Steady = false;
+            Due();
+        }
+
+        /// <summary>The lamp is looked at on the next frame.</summary>
+        void Due()
+        {
+            if (m_Due) return;
+            m_Due = true;
+            s_Due.Add(this);
+        }
+
+        /// <summary>The style has dressed the house's renderers: every lamp shows its glow on the materials its panels wear now.</summary>
+        internal static void RefreshAll()
+        {
+            foreach (var lamp in All) if (lamp != null) lamp.Refresh();
+        }
 
         /// <summary>
         /// A lamp under the top ceiling of a room several storeys high (<see cref="RoomLighting.TallRoom"/>): it reaches
@@ -282,47 +321,68 @@ namespace Stealth.Level
             Bias(SpotBias, SpotNormalBias); // (a point light's bias on a spot: shadows float off what casts them)
         }
 
-        /// <summary>How long a steady lamp goes without applying its look again.</summary>
-        const float SteadyRecheck = 1f;
         bool m_Steady;
         (bool, float, float, float) m_SteadyKey;
-        float m_SteadyUntil;
+
+        /// <summary>The lamps that change by the clock: the flickering ones and those pulsing on the alarm's floor.</summary>
+        static readonly System.Collections.Generic.List<RoomLight> s_Live = new();
+        /// <summary>The lamps that have something new to show (<see cref="Due"/>).</summary>
+        static readonly System.Collections.Generic.List<RoomLight> s_Due = new();
+        bool m_Live, m_Due;
+        static (float, float, float) s_Look;
+        static int s_Alarm = NoAlarm;
+        const int NoAlarm = int.MinValue;
 
         /// <summary>
-        /// Every lamp's frame, from one place (the end of <see cref="LightBudget"/>'s Update: wherever a house stands, and
-        /// every fixture is a house's — the budget's root is there before its lamps, so the engine called it first and them
-        /// after, as here). The engine called each lamp's own Update — 682 in a hospital, nearly all steady with nothing to
-        /// do (2026-12-18: 0.35 ms a frame in them and about as much in the calling). What all lamps ask alike — the time,
-        /// the alarm, the style's look — is asked once. A lamp that throws costs itself only, as before.
+        /// The lamps' frame, from one place (the end of <see cref="LightBudget"/>'s Update: wherever a house stands, and every
+        /// fixture is a house's). A lamp burns as it was told until something happens to it, and then it alone is looked at: its
+        /// room's switch, the alarm on its floor, something of its own (<see cref="Refresh"/>); the style's look is every
+        /// lamp's. Besides those only the lamps that change by the clock are stepped — a house has hundreds, and nearly all
+        /// burn steadily. A lamp that throws costs itself only.
         /// </summary>
         internal static void StepAll(float now)
         {
-            bool alarm = InRun && View.AlarmActive;
-            var look = (LightSource.VisualScale * LightMath.PoolGain(LightSource.LampPool), LightSource.CeilingGlow, LightSource.LampPool); // (what a lamp's face and cookie follow)
-            for (int i = All.Count - 1; i >= 0; i--)
+            int alarm = InRun && View.AlarmActive ? View.AlarmFloor : NoAlarm;
+            var look = (scale: LightSource.VisualScale * LightMath.PoolGain(LightSource.LampPool), glow: LightSource.CeilingGlow, pool: LightSource.LampPool); // (what a lamp's face and cookie follow)
+            bool restyled = !look.Equals(s_Look), alarmed = alarm != s_Alarm;
+            if (restyled || alarmed)
+                foreach (var lamp in All)
+                    if (lamp != null && (restyled || lamp.Floor == alarm || lamp.Floor == s_Alarm)) lamp.Due(); // (the floor it left, the floor it came to)
+            s_Look = look;
+            s_Alarm = alarm;
+            foreach (var lamp in s_Live)
+                if (!lamp.m_Due) lamp.TryStep(now, alarm, look);
+            foreach (var lamp in s_Due)
             {
-                var lamp = All[i];
-                try { lamp.Step(now, alarm, look); }
-                catch (System.Exception e) { Debug.LogException(e, lamp); }
+                lamp.m_Due = false;
+                bool live = lamp.TryStep(now, alarm, look);
+                if (live == lamp.m_Live) continue;
+                lamp.m_Live = live;
+                if (live) s_Live.Add(lamp); else s_Live.Remove(lamp);
             }
+            s_Due.Clear();
         }
 
-        void Step(float now, bool alarmNow, (float scale, float glow, float pool) look)
+        bool TryStep(float now, int alarmFloor, (float scale, float glow, float pool) look)
         {
-            if (m_Light == null) return;
+            try { return Step(now, alarmFloor, look); }
+            catch (System.Exception e) { Debug.LogException(e, this); return false; }
+        }
+
+        /// <summary>One frame of the lamp; true — it changes by the clock: step it every frame.</summary>
+        bool Step(float now, int alarmFloor, (float scale, float glow, float pool) look)
+        {
+            if (m_Light == null) return false;
             float k = Flicker ? LightMath.Flicker(now + Seed) : 1f;
-            bool alarm = alarmNow && View.AlarmOnFloor(Floor); // (red only on the alarm's floor)
+            bool alarm = alarmFloor != NoAlarm && Floor == alarmFloor; // (red only on the alarm's floor)
             bool switched = m_Room >= 0 && World.IsOpened(OpenKeys.Lights(m_Room));
-            // A steady lamp (no flicker, no alarm) whose switch and style look are as last frame has nothing to change
-            // (2026-12-02: ~300 lamps rewrote their light every frame). Once in a while it applies anyway, in case the style
-            // dressed its panels in another material since.
+            // a steady lamp whose own switch and the style's look are as they were has nothing to change
             if (!Flicker && !alarm)
             {
                 var key = (switched, look.scale, look.glow, look.pool);
-                if (m_Steady && key == m_SteadyKey && now < m_SteadyUntil) return;
+                if (m_Steady && key == m_SteadyKey) return false;
                 m_Steady = true;
                 m_SteadyKey = key;
-                m_SteadyUntil = now + SteadyRecheck * (1f + Mathf.Repeat(Seed, 1f)); // (spread: not all on one frame)
             }
             else m_Steady = false;
             var own = switched || m_Forced ? m_LitColor : m_BaseColor;
@@ -331,12 +391,14 @@ namespace Stealth.Level
             float baseIntensity = alarm ? Mathf.Max(ownIntensity, LightMath.AlarmIntensity * m_AlarmShare) : ownIntensity; // alarm lights even dark rooms
             Output = color.linear * (baseIntensity * (alarm ? 0.7f : 1f));
             Apply(color, baseIntensity * k * (alarm ? 0.7f + 0.3f * Mathf.Sin(now * 6f) : 1f));
+            return Flicker || alarm;
         }
 
         void Apply(Color color, float intensity)
         {
             m_Light.color = color;
-            m_Light.intensity = intensity;
+            if (m_Source == null) m_Source = m_Light.GetComponent<LightSource>();
+            if (m_Source != null) m_Source.Set(intensity); else m_Light.intensity = intensity;
             m_Light.enabled = !m_Carried && intensity > 0.001f; // (a carried panel's Light only holds its numbers)
             if (Panels == null || Panels.Length == 0) return;
             // The panel glows with the lamp: a shared copy of its material per step of glow (GlowMaterials — a property
@@ -348,7 +410,6 @@ namespace Stealth.Level
             if (cookie != null && m_Light.cookie != cookie) m_Light.cookie = cookie;
             // a pooled lamp looks brighter under itself by what its cookie takes from the sides (the eye's only: robots read
             // the lamp as the game set it)
-            if (m_Source == null) m_Source = m_Light.GetComponent<LightSource>();
             float share = pooled ? LightMath.PoolGain(LightSource.LampPool) : 1f;
             if (m_Source != null) m_Source.VisualShare = share;
             // its face is as bright as the light it gives straight down needs (the same light the picture draws)
@@ -379,6 +440,17 @@ namespace Stealth.Level
             if (Halo.enabled != show) Halo.enabled = show;
             if (!show) return;
             GlowMaterials.Show(Halo, BaseColorId, LightMath.Glow(linear, LightMath.HaloGlow * soft), true);
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            All.Clear();
+            s_Live.Clear();
+            s_Due.Clear();
+            s_Look = default;
+            s_Alarm = NoAlarm;
         }
     }
 }
