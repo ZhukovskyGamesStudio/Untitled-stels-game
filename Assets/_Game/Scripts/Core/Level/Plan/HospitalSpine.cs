@@ -195,7 +195,9 @@ namespace Stealth.Level
                 }
                 goals.RemoveAt(pickGoal);
             }
-            return spine.Edges.Count > 0 ? spine : null;
+            if (spine.Edges.Count == 0) return null;
+            spine.Sectorize(shape.In, W, D, start);
+            return spine;
 
             // the two cells either side of a step
             (Vector2Int, Vector2Int) Sides(Vector2Int a, Vector2Int b)
@@ -204,6 +206,126 @@ namespace Stealth.Level
                 int z = Mathf.Min(a.y, b.y);
                 return (new Vector2Int(a.x - 1, z), new Vector2Int(a.x, z));
             }
+        }
+
+        /// <summary>A department's stretch of the spine at the longest, metres (a longer run is cut in equal parts).</summary>
+        const int StretchMax = 14;
+
+        /// <summary>A part smaller than this, m², joins its neighbour (no department in a corner).</summary>
+        const int SectorMin = 90;
+
+        int[,] m_Sector;
+
+        /// <summary>The floor's parts along the spine (the same on every floor): a department each (<see cref="HospitalUnit"/>).</summary>
+        public int Sectors { get; private set; }
+
+        /// <summary>The part a metre cell belongs to (−1: outside the building or a lift shaft).</summary>
+        public int SectorAt(int mx, int mz) => m_Sector != null && mx >= 0 && mz >= 0 && mx < m_Sector.GetLength(0) && mz < m_Sector.GetLength(1) ? m_Sector[mx, mz] : -1;
+
+        /// <summary>
+        /// The floor's parts (Docs/HospitalWayfinding.md, B): the spine cut into stretches at its forks (and a long run into equal
+        /// stretches of <see cref="StretchMax"/> at the most); every metre cell belongs to its nearest stretch — the rooms on
+        /// both sides of a stretch of corridor are one part; a part under <see cref="SectorMin"/> joins its neighbour.
+        /// </summary>
+        void Sectorize(bool[,] inside, int W, int D, Vector2Int start)
+        {
+            var steps = new List<int>();
+            for (int e = 0; e < Edges.Count; e++) steps.Add(e);
+            var at = new Dictionary<Vector2Int, List<int>>();
+            foreach (int e in steps)
+                foreach (var p in new[] { Edges[e].a, Edges[e].b })
+                {
+                    if (!at.TryGetValue(p, out var l)) at[p] = l = new List<int>();
+                    l.Add(e);
+                }
+            bool Stop(Vector2Int p) => p == start || at[p].Count != 2;
+            var stretch = new Dictionary<int, int>();
+            int next = 0;
+            var stops = new List<Vector2Int>();
+            foreach (var p in at.Keys) if (Stop(p)) stops.Add(p);
+            stops.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
+            void Walk(Vector2Int from, int e)
+            {
+                var run = new List<int>();
+                var p = from;
+                while (true)
+                {
+                    run.Add(e);
+                    stretch[e] = -1;
+                    p = Edges[e].a == p ? Edges[e].b : Edges[e].a;
+                    if (Stop(p)) break;
+                    int on = -1;
+                    foreach (int f in at[p]) if (!stretch.ContainsKey(f)) on = f;
+                    if (on < 0) break;
+                    e = on;
+                }
+                int parts = Mathf.Max(1, Mathf.CeilToInt(run.Count / (float)StretchMax));
+                for (int k = 0; k < run.Count; k++) stretch[run[k]] = next + k * parts / run.Count;
+                next += parts;
+            }
+            foreach (var p in stops)
+                foreach (int e in at[p])
+                    if (!stretch.ContainsKey(e)) Walk(p, e);
+            foreach (int e in steps) if (!stretch.ContainsKey(e)) Walk(Edges[e].a, e);
+
+            // every cell to its nearest stretch (both cells beside a step first)
+            m_Sector = new int[W, D];
+            for (int x = 0; x < W; x++) for (int z = 0; z < D; z++) m_Sector[x, z] = -1;
+            var q = new Queue<Vector2Int>();
+            foreach (int e in steps)
+            {
+                var (a, b, _) = Edges[e];
+                Vector2Int i, j;
+                if (a.y == b.y) { int x = Mathf.Min(a.x, b.x); (i, j) = (new Vector2Int(x, a.y - 1), new Vector2Int(x, a.y)); }
+                else { int z = Mathf.Min(a.y, b.y); (i, j) = (new Vector2Int(a.x - 1, z), new Vector2Int(a.x, z)); }
+                foreach (var c in new[] { i, j })
+                    if (c.x >= 0 && c.y >= 0 && c.x < W && c.y < D && inside[c.x, c.y] && m_Sector[c.x, c.y] < 0) { m_Sector[c.x, c.y] = stretch[e]; q.Enqueue(c); }
+            }
+            while (q.Count > 0)
+            {
+                var c = q.Dequeue();
+                foreach (var s in Steps)
+                {
+                    var n = c + s;
+                    if (n.x < 0 || n.y < 0 || n.x >= W || n.y >= D || !inside[n.x, n.y] || m_Sector[n.x, n.y] >= 0) continue;
+                    m_Sector[n.x, n.y] = m_Sector[c.x, c.y];
+                    q.Enqueue(n);
+                }
+            }
+
+            // the small parts join the neighbour they share the longest border with, the smallest first
+            for (int guard = 0; guard < next; guard++)
+            {
+                var area = new int[next];
+                for (int x = 0; x < W; x++) for (int z = 0; z < D; z++) if (m_Sector[x, z] >= 0) area[m_Sector[x, z]]++;
+                int small = -1;
+                for (int k = 0; k < next; k++) if (area[k] > 0 && area[k] < SectorMin && (small < 0 || area[k] < area[small])) small = k;
+                if (small < 0) break;
+                var border = new int[next];
+                for (int x = 0; x < W; x++)
+                    for (int z = 0; z < D; z++)
+                    {
+                        if (m_Sector[x, z] != small) continue;
+                        foreach (var s in Steps)
+                        {
+                            int nx = x + s.x, nz = z + s.y;
+                            if (nx >= 0 && nz >= 0 && nx < W && nz < D && m_Sector[nx, nz] >= 0 && m_Sector[nx, nz] != small) border[m_Sector[nx, nz]]++;
+                        }
+                    }
+                int into = -1;
+                for (int k = 0; k < next; k++) if (border[k] > 0 && (into < 0 || border[k] > border[into])) into = k;
+                if (into < 0) break;
+                for (int x = 0; x < W; x++) for (int z = 0; z < D; z++) if (m_Sector[x, z] == small) m_Sector[x, z] = into;
+            }
+            // numbered 0.. in the order of the stretches
+            var number = new Dictionary<int, int>();
+            for (int k = 0; k < next; k++)
+                for (int x = 0; x < W && !number.ContainsKey(k); x++)
+                    for (int z = 0; z < D; z++)
+                        if (m_Sector[x, z] == k) { number[k] = number.Count; break; }
+            for (int x = 0; x < W; x++) for (int z = 0; z < D; z++) if (m_Sector[x, z] >= 0) m_Sector[x, z] = number[m_Sector[x, z]];
+            Sectors = number.Count > 1 ? number.Count : 0;
+            if (Sectors == 0) m_Sector = null; // (one part: no departments)
         }
 
         /// <summary>A grid point on a rectangle's outline (plan cells): beside the lobby.</summary>

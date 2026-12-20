@@ -63,7 +63,10 @@ namespace Stealth.Tests
             }
         }
 
-        /// <summary>Logs/plans/hospital_&lt;seed&gt;_&lt;house&gt;.png — the first hospitals of the seeds.</summary>
+        /// <summary>
+        /// Logs/plans/hospital_&lt;seed&gt;_&lt;house&gt;.png — the first hospitals of the seeds; and hospital_…_units.png, the rooms
+        /// coloured by their department (<see cref="UnitColor"/>).
+        /// </summary>
         [Test, Explicit("writes pictures")]
         public void WriteHospitalPlans()
         {
@@ -76,7 +79,9 @@ namespace Stealth.Tests
             {
                 int house = 1 + seed % 4;
                 if (HouseKinds.Of(seed, house) != HouseKind.Hospital) continue;
-                File.WriteAllBytes(Path.Combine(dir, $"hospital_{seed}_{house}.png"), Draw(LevelGenerator.Generate(seed, house, null, null, 1, null)));
+                var l = LevelGenerator.Generate(seed, house, null, null, 1, null);
+                File.WriteAllBytes(Path.Combine(dir, $"hospital_{seed}_{house}.png"), Draw(l));
+                File.WriteAllBytes(Path.Combine(dir, $"hospital_{seed}_{house}_units.png"), Draw(l, true));
                 n++;
             }
         }
@@ -171,6 +176,21 @@ namespace Stealth.Tests
             _ => new Color(0.85f, 0.85f, 0.7f),
         };
 
+        /// <summary>A hospital's departments in the unit pictures: the clinics green, diagnostics violet, services brown, emergency red, wards blue, intensive care pink, theatres teal, labs yellow, administration grey.</summary>
+        static Color UnitColor(HospitalUnit u) => u switch
+        {
+            HospitalUnit.Outpatients => new Color(0.55f, 0.85f, 0.5f),
+            HospitalUnit.Diagnostics => new Color(0.65f, 0.5f, 0.85f),
+            HospitalUnit.Services => new Color(0.7f, 0.55f, 0.4f),
+            HospitalUnit.Emergency => new Color(0.9f, 0.3f, 0.28f),
+            HospitalUnit.Ward => new Color(0.5f, 0.7f, 0.95f),
+            HospitalUnit.IntensiveCare => new Color(0.95f, 0.6f, 0.75f),
+            HospitalUnit.Theatres => new Color(0.3f, 0.75f, 0.7f),
+            HospitalUnit.Labs => new Color(0.95f, 0.85f, 0.35f),
+            HospitalUnit.Admin => new Color(0.6f, 0.6f, 0.6f),
+            _ => new Color(0.9f, 0.9f, 0.88f),
+        };
+
         /// <summary>Danger zone colours of the zone pictures: living green, workshop yellow, core red, dead grey (flooded: blue-grey).</summary>
         static Color ZoneColor(LevelLayout l, int room) => l.ZoneOf(room) switch
         {
@@ -202,7 +222,10 @@ namespace Stealth.Tests
             _ => new[] { "...", "...", "...", "...", "..." },
         };
 
-        public static byte[] Draw(LevelLayout l)
+        public static byte[] Draw(LevelLayout l) => Draw(l, false);
+
+        /// <summary>The plan picture; <c>units</c>: a hospital's rooms coloured by their department, not their type.</summary>
+        public static byte[] Draw(LevelLayout l, bool units)
         {
             var plan = l.Plan;
             bool zones = System.Environment.GetEnvironmentVariable("PLANZONES") == "1";
@@ -237,6 +260,7 @@ namespace Stealth.Tests
                         {
                             var r = plan.Rooms[plan.IdAt(f, x, z)];
                             c = TypeColor(r.Type) * (r.Dark ? 0.6f : 1f);
+                            if (units) c = r.Unit == HospitalUnit.None ? TypeColor(r.Type) : UnitColor(r.Unit);
                             if (zones)
                             {
                                 c = ZoneColor(l, r.Id);

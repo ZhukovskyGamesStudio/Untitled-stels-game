@@ -131,15 +131,19 @@ namespace Stealth.Level
             }
         }
 
-        /// <summary>A piece of a room made a room of its own (its index): doctors' rooms and treatment rooms side by side, not a row of the same.</summary>
+        /// <summary>
+        /// A piece of a room made a room of its own (its index), of the room's department: on a ward or by the theatres doctors'
+        /// rooms and treatment rooms side by side, not a row of the same; an outpatients' clinic stays examination rooms, an
+        /// office part offices (a department reads as one).
+        /// </summary>
         static int Part(List<PlanRegion> regions, int[,] owner, PlanRegion of, List<Vector2Int> cells, System.Random rng)
         {
-            var made = new PlanRegion { Type = of.Type, Shape = of.Shape, Typed = true, Cluster = of.Cluster, Piece = of.Piece };
+            var made = new PlanRegion { Type = of.Type, Shape = of.Shape, Typed = true, Cluster = of.Cluster, Piece = of.Piece, Unit = of.Unit };
             made.Cells.AddRange(cells);
             int id = regions.Count;
             foreach (var p in cells) owner[p.x, p.y] = id;
             regions.Add(made);
-            if (of.Type != RoomType.Ward && rng.Next(2) == 0) made.Type = of.Type == RoomType.Office ? RoomType.Infirmary : RoomType.Office;
+            if (of.Type != RoomType.Ward && of.Unit is HospitalUnit.Ward or HospitalUnit.Theatres or HospitalUnit.None && rng.Next(2) == 0) made.Type = of.Type == RoomType.Office ? RoomType.Infirmary : RoomType.Office;
             return id;
         }
 

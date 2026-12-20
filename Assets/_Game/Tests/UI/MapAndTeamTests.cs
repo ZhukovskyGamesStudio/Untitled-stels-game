@@ -346,6 +346,7 @@ namespace Stealth.Tests
         {
             // the play's case: "way in" and "way out" ran across the black wall lines of the map terminal's plan
             int crossed = 0, marks = 0;
+            var which = new System.Collections.Generic.List<string>();
             foreach (var l in TestHouses.Corpus(12))
             {
                 var map = new ExplorationMap(l);
@@ -364,11 +365,11 @@ namespace Stealth.Tests
                     marks++;
                     // (the ink itself: the list has a pixel and a half of air round every wall)
                     var words = Rect.MinMaxRect(box.xMin + 2f, box.yMin + 2f, box.xMax - 2f, box.yMax - 2f);
-                    if (walls.Any(w => w.Overlaps(words))) crossed++;
+                    if (walls.Any(w => w.Overlaps(words))) { crossed++; which.Add($"{l.Seed}/{l.LevelIndex} {l.PlanKind} at {hatch.x:0},{hatch.z:0}"); }
                 }
             }
             // (a hatch in a closet may have no free side at all: rare)
-            Assert.LessOrEqual(crossed, marks / 10, $"{crossed} of {marks} hatch labels lie across a wall");
+            Assert.LessOrEqual(crossed, marks / 10, $"{crossed} of {marks} hatch labels lie across a wall: {string.Join("; ", which)}");
         }
     }
 }

@@ -29,4 +29,9 @@ Order: A1, A2, then B, C, D, E. Every part is gated on the hospital and draws no
 
 ## Status
 
-- A1, A2 — done (2026-12-20): stacked stair halls, `HospitalSpine` on every floor; the full test set green. Next: B.
+- A1, A2 — done (2026-12-20): stacked stair halls, `HospitalSpine` on every floor; the full test set green.
+- B — done (2026-12-20): the spine cut at its forks into stretches of 14 m at the most, every floor split into the same
+  5–11 parts (a part under 90 m² joins a neighbour); each part of a floor is one `HospitalUnit` — the ground floor's
+  outpatients round the lobby, diagnostics, services (the back of the house), emergency; above the ward, intensive care,
+  the theatres, a teaching hospital's labs; a part nobody took is the administration's offices. 30 hospitals: 78% of the
+  rooms that belong to a department stand in its part. `PlanRoom.Unit` is what C colours and signs. Next: C.

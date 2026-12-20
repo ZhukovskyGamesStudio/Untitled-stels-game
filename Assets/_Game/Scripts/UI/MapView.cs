@@ -328,8 +328,11 @@ namespace Stealth.UI
         {
             var rt = icon.Label.rectTransform;
             float half = rt.sizeDelta.x / 2f;
-            rt.anchoredPosition = new Vector2(place.side * (place.row == 0 ? half + LabelGap : half - LabelLean), place.row * LabelDrop);
-            icon.Label.alignment = place.side > 0 ? TextAnchor.MiddleLeft : place.side < 0 ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter;
+            // (±2: the words centred half a word aside, as LabelBox has them)
+            bool aside = place.side is 2 or -2;
+            float x = aside ? System.Math.Sign(place.side) * icon.Label.preferredWidth / 4f : place.side * (place.row == 0 ? half + LabelGap : half - LabelLean);
+            rt.anchoredPosition = new Vector2(x, place.row * LabelDrop);
+            icon.Label.alignment = aside || place.side == 0 ? TextAnchor.MiddleCenter : place.side > 0 ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight;
         }
 
         // a label about its icon, in the icon's units: its distance under (or over) the icon; how far a label level with
@@ -344,12 +347,14 @@ namespace Stealth.UI
         {
             (0, -1), (0, 1), (1, 0), (-1, 0), (1, -1), (-1, -1), (1, 1), (-1, 1),
             (0, -2), (0, 2), (1, -2), (-1, -2), (1, 2), (-1, 2), (0, -3), (0, 3), (1, -3), (-1, -3), (1, 3), (-1, 3),
+            (2, -1), (-2, -1), (2, 1), (-2, 1), // (a hatch off the middle of a small room: the words fit only half a word aside)
         };
 
         /// <summary>The words' box for a place (map pixels): <paramref name="at"/> the icon, <paramref name="size"/> its scale.</summary>
         public static Rect LabelBox(Vector2 at, (int side, int row) place, float halfWidth, float size = 1f)
         {
             float start = place.side == 0 ? -halfWidth
+                : place.side is 2 or -2 ? (place.side > 0 ? -0.5f : -1.5f) * halfWidth
                 : place.row == 0 ? (place.side > 0 ? LabelGap * size : -LabelGap * size - 2f * halfWidth)
                 : place.side > 0 ? -LabelLean * size : LabelLean * size - 2f * halfWidth;
             return new Rect(at.x + start, at.y + place.row * LabelDrop * size - LabelHalfHeight * size, 2f * halfWidth, 2f * LabelHalfHeight * size);
@@ -357,7 +362,8 @@ namespace Stealth.UI
 
         /// <summary>
         /// Where an icon's label goes (both in map pixels, the floor from 0 to <paramref name="extent"/>): side 0 centred
-        /// on the icon, 1 starting at it to the right, -1 ending at it to the left; row -1 under the icon, 1 over it,
+        /// on the icon, 1 starting at it to the right, -1 ending at it to the left, ±2 centred half a word to the right or the
+        /// left of it; row -1 under the icon, 1 over it,
         /// 0 level with it, ±2 and ±3 a line or two further off. The first of <see cref="LabelPlaces"/> that lies inside the floor drawn and on no wall's ink
         /// (<paramref name="walls"/>, map pixels; none given: only the edge counts); none is free — the one that covers least.
         /// </summary>

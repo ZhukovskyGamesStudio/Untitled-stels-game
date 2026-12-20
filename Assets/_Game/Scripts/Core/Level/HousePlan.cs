@@ -52,6 +52,8 @@ namespace Stealth.Level
         public bool ClusterDoor { get; init; }
         /// <summary>Its type is decided for a reason of its own (the exit hatch's wet room): rule enforcement and zoning leave it.</summary>
         internal bool Kept;
+        /// <summary>A hospital: the department its part of the floor is (<see cref="HospitalUnit"/>; None elsewhere and in a corridor).</summary>
+        public HospitalUnit Unit { get; init; }
     }
 
     /// <summary>

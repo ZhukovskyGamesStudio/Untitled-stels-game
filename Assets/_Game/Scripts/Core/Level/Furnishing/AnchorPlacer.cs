@@ -24,8 +24,9 @@ namespace Stealth.Level
             {
                 // a dental practice's front desk with the staff's chair behind it, its fish tank against a wall; an optician's
                 // front desk and its wall of frames; every hospital's waiting area its rows of seats
-                if (Dental) { Anchor(room, AnchorOption.DentalDesk, 1, false, 0.8f); Anchor(room, AnchorOption.FishTank, 1, false, 0.8f); }
-                if (Eye) { Anchor(room, AnchorOption.OpticalDesk, 1, false, 0.8f); Anchor(room, AnchorOption.FrameWall, 2, false, 0.8f); }
+                // (where doors leave its desk no wall, the desk stands free in the waiting hall)
+                if (Dental) { if (!Anchor(room, AnchorOption.DentalDesk, 1, false, 0.8f)) FreeAnchor(room, AnchorOption.DentalDesk); Anchor(room, AnchorOption.FishTank, 1, false, 0.8f); }
+                if (Eye) { if (!Anchor(room, AnchorOption.OpticalDesk, 1, false, 0.8f)) FreeAnchor(room, AnchorOption.OpticalDesk); Anchor(room, AnchorOption.FrameWall, 2, false, 0.8f); }
                 // a general hospital's: the reception counter across from the street doors, the board that says where what is and
                 // a wheelchair by the way in
                 if (!Dental && !Eye)
@@ -193,6 +194,34 @@ namespace Stealth.Level
                 IslandFill.Island(room, f, batch);
                 if (batch.Pieces.Count > 0 && batch.Pieces.TrueForAll(p => p.Solid) && Placer.TryCommit(room, batch, 0.05f, 0.9f)) return true;
             }
+            return false;
+        }
+
+        /// <summary>
+        /// A wall group stood free in the room (a front desk where doors leave it no wall): built as against a wall whose face
+        /// is a spot of the floor, the spots nearest the room's middle first, each way round, with an aisle round it.
+        /// </summary>
+        bool FreeAnchor(PlanRoom room, int option)
+        {
+            var b = room.Bounds;
+            float y = LevelLayout.FloorY(room.Floor);
+            var spots = new List<Vector3>();
+            for (float x = b.xMin + 1.2f; x < b.xMax - 1.1f; x += 0.5f)
+                for (float z = b.yMin + 1.2f; z < b.yMax - 1.1f; z += 0.5f)
+                    if (Inside.InRoom(room.Floor, room.Id, x, z)) spots.Add(new Vector3(x, y, z));
+            var c = room.Center;
+            spots.Sort((p, q) => (p - c).sqrMagnitude.CompareTo((q - c).sqrMagnitude));
+            var ways = new[] { Vector3.forward, Vector3.right, Vector3.back, Vector3.left };
+            foreach (var s in spots)
+                foreach (var n in ways)
+                {
+                    var u = new Vector3(n.z, 0f, -n.x);
+                    var batch = new PieceBatch();
+                    float width = FurnishingOf(room)?.Anchor(room, new GroupSpot(new WallFrame(s, u, n), batch, Rng), option) ?? 0f;
+                    if (width < 0f) continue; // (no such group at this spot: the next one)
+                    if (width == 0f) return false; // (the group is built round the spot: no shift as along a wall)
+                    if (Placer.TryCommit(room, batch, 0.05f, 0.9f, front: n)) return true;
+                }
             return false;
         }
 
