@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Stealth.Level
 {
-    /// <summary>Tuning of a hospital's street wing (<see cref="StreetWing"/>; the code's defaults until the wing goes into the generator, then a field of <see cref="HospitalBriefSettings"/>).</summary>
+    /// <summary>Tuning of a hospital's building of street wings (<see cref="HospitalBuilding"/>; the code's defaults until the building goes into the generator, then a field of <see cref="HospitalBriefSettings"/>).</summary>
     [System.Serializable]
     public class StreetWingSettings
     {
@@ -14,8 +14,16 @@ namespace Stealth.Level
         [SerializeField] internal float MinRoomWidth = 2.5f;
         [Tooltip("A stair core's length along the wing, m (at its start on the back side, across the corridor from the lobby, and across its far end).")]
         [SerializeField] internal float StairWidth = 4f;
-        [Tooltip("A lift core's length along the wing, m (beside the start's stairs).")]
+        [Tooltip("A lift core's length along the wing, m (the visitors' beside the start's stairs, the beds' at the start of the first wing back).")]
         [SerializeField] internal float LiftWidth = 2.5f;
+        [Tooltip("The longest a wing should be, m: a floor's departments longer than this take another wing back from the street wing (up to three).")]
+        [SerializeField] internal float MaxWingLength = 55f;
+        [Tooltip("Open ground between two wings back from the street wing, m (the light court's width when it lies there).")]
+        [SerializeField] internal float WingGap = 12f;
+        [Tooltip("The shortest a wing back from the street wing is, m.")]
+        [SerializeField] internal float MinWingLength = 20f;
+        [Tooltip("The widest a filler room is along its corridor, m (a longer stretch to spare takes several).")]
+        [SerializeField] internal float FillerWidth = 6f;
 
         /// <summary>A side's depth for rooms of this class, plan cells.</summary>
         internal int Cells(DepthClass depth)

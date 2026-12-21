@@ -87,38 +87,29 @@ namespace Stealth.Tests
         }
 
         /// <summary>
-        /// Logs/plans/wing_&lt;seed&gt;.png — the first hospitals' floors laid out as one street wing each from their brief
-        /// (<see cref="StreetWing"/>; Docs/ProgramFirstGenerator.md, stage 2), the ground floor at the bottom: rooms in their
-        /// department's colour (<see cref="UnitColor"/>) with a strip of their type's (<see cref="TypeColor"/>) along the corridor, a
-        /// core department's rooms framed red, a dead room struck through, the lobby pale yellow, stairs and lift dark, spare grey,
-        /// the corridor white. PLANCOUNT and PLANFROM as for <see cref="WriteHospitalPlans"/>.
+        /// Logs/plans/building_&lt;seed&gt;.png — the first hospitals' buildings laid out from their brief (<see cref="HospitalBuilding"/>;
+        /// Docs/ProgramFirstGenerator.md, stage 3), the floors side by side from the ground floor, the street at the bottom:
+        /// rooms in their department's colour (<see cref="UnitColor"/>) with a strip of their type's (<see cref="TypeColor"/>)
+        /// along the corridor, filler rooms paler, a core department's rooms framed red, a dead room struck through, the lobby
+        /// pale yellow, stairs and lifts dark, the corridors white, niches grey, the court green; the doors to the street as dots
+        /// (the main one green, the emergency one red, the back one blue). PLANCOUNT and PLANFROM as for <see cref="WriteHospitalPlans"/>.
         /// </summary>
         [Test, Explicit("writes pictures")]
-        public void WriteHospitalWings()
+        public void WriteHospitalBuildings()
         {
             string dir = Path.Combine(Application.dataPath, "..", "Logs", "plans");
             Directory.CreateDirectory(dir);
             if (!int.TryParse(System.Environment.GetEnvironmentVariable("PLANCOUNT"), out int count)) count = 4;
             if (!int.TryParse(System.Environment.GetEnvironmentVariable("PLANFROM"), out int from)) from = 1;
             for (int seed = from; seed < from + count; seed++)
-            {
-                var brief = HospitalBrief.Of(seed);
-                var wings = new System.Collections.Generic.List<WingPlan>();
-                for (int f = 0; f < brief.Floors; f++) wings.Add(StreetWing.Plan(brief, f));
-                File.WriteAllBytes(Path.Combine(dir, $"wing_{seed}.png"), Draw(wings));
-            }
+                File.WriteAllBytes(Path.Combine(dir, $"building_{seed}.png"), Draw(HospitalBuilding.Plan(HospitalBrief.Of(seed))));
         }
 
-        /// <summary>A hospital's street wings, one floor above the other (<see cref="WriteHospitalWings"/>).</summary>
-        static byte[] Draw(System.Collections.Generic.List<WingPlan> wings)
+        /// <summary>A hospital's building, its floors side by side (<see cref="WriteHospitalBuildings"/>).</summary>
+        static byte[] Draw(BuildingPlan plan)
         {
             const int P = Px / 2; // pixels per plan cell (half a metre)
-            int width = 0, height = P;
-            foreach (var w in wings)
-            {
-                width = Mathf.Max(width, (w.Length + 4) * P);
-                height += (w.Width + 2) * P;
-            }
+            int fw = (plan.NX + 4) * P, width = fw * plan.Floors.Count, height = (plan.NZ + 4) * P;
             var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
             var px = new Color[width * height];
             for (int i = 0; i < px.Length; i++) px[i] = Color.white;
@@ -134,40 +125,52 @@ namespace Stealth.Tests
                 Box(x0, y0, x0 + t, y1, c);
                 Box(x1 - t, y0, x1, y1, c);
             }
-            int oy = P;
-            foreach (var w in wings) // the ground floor first, at the bottom of the picture
+            for (int f = 0; f < plan.Floors.Count; f++)
             {
-                int ox = 2 * P;
-                Box(ox, oy + w.FrontDepth * P, ox + w.Length * P, oy + (w.FrontDepth + w.CorridorWidth) * P, Color.white);
-                Frame(ox, oy, ox + w.Length * P, oy + w.Width * P, Color.black, 2);
-                foreach (var sp in w.Spaces)
+                int ox = f * fw + 2 * P, oy = 2 * P;
+                foreach (var sp in plan.Floor(f))
                 {
                     int x0 = ox + sp.Rect.xMin * P, x1 = ox + sp.Rect.xMax * P, y0 = oy + sp.Rect.yMin * P, y1 = oy + sp.Rect.yMax * P;
                     var c = sp.Kind switch
                     {
                         WingSpaceKind.Room => UnitColor(sp.Department.Unit),
+                        WingSpaceKind.Filler => Color.Lerp(UnitColor(sp.Department.Unit), Color.white, 0.55f),
                         WingSpaceKind.Lobby => new Color(0.98f, 0.94f, 0.75f),
                         WingSpaceKind.Stairs => new Color(0.25f, 0.25f, 0.32f),
                         WingSpaceKind.Lift => new Color(0.4f, 0.4f, 0.5f),
-                        _ => new Color(0.85f, 0.85f, 0.85f),
+                        WingSpaceKind.Corridor => Color.white,
+                        WingSpaceKind.Court => new Color(0.45f, 0.75f, 0.4f),
+                        WingSpaceKind.Terrace => new Color(0.77f, 0.84f, 0.73f),
+                        _ => new Color(0.8f, 0.8f, 0.8f),
                     };
                     Box(x0, y0, x1, y1, c);
                     if (sp.Kind == WingSpaceKind.Room)
                     {
                         // the type's strip along the corridor
-                        if (sp.Side == 0) Box(x0, y1 - P, x1, y1, TypeColor(sp.Room.Type));
-                        else Box(x0, y0, x1, y0 + P, TypeColor(sp.Room.Type));
+                        var wing = plan.Wings[sp.Wing];
+                        var toCorridor = sp.Side == 0 ? wing.Across : -wing.Across;
+                        if (toCorridor.y > 0) Box(x0, y1 - P, x1, y1, TypeColor(sp.Room.Type));
+                        else if (toCorridor.y < 0) Box(x0, y0, x1, y0 + P, TypeColor(sp.Room.Type));
+                        else if (toCorridor.x > 0) Box(x1 - P, y0, x1, y1, TypeColor(sp.Room.Type));
+                        else Box(x0, y0, x0 + P, y1, TypeColor(sp.Room.Type));
                         if (sp.Department.Core) Frame(x0 + 2, y0 + 2, x1 - 2, y1 - 2, new Color(0.85f, 0.15f, 0.1f), 2);
                         if (sp.Room.Dead)
                             for (int i = 0; i < 200; i++)
                             {
                                 float t = i / 199f;
-                                Box(Mathf.RoundToInt(Mathf.Lerp(x0, x1, t)), Mathf.RoundToInt(Mathf.Lerp(y0, y1, t)), Mathf.RoundToInt(Mathf.Lerp(x0, x1, t)) + 2, Mathf.RoundToInt(Mathf.Lerp(y0, y1, t)) + 2, Color.black);
+                                int x = Mathf.RoundToInt(Mathf.Lerp(x0, x1, t)), y = Mathf.RoundToInt(Mathf.Lerp(y0, y1, t));
+                                Box(x, y, x + 2, y + 2, Color.black);
                             }
                     }
-                    Frame(x0, y0, x1, y1, Color.black, 1);
+                    if (sp.Kind != WingSpaceKind.Corridor) Frame(x0, y0, x1, y1, Color.black, 1);
                 }
-                oy += (w.Width + 2) * P;
+                if (f == 0)
+                    foreach (var d in plan.Doors)
+                    {
+                        int cx = ox + d.Cell.x * P + P / 2 + d.Out.x * P, cy = oy + d.Cell.y * P + P / 2 + d.Out.y * P;
+                        var c = d.Kind == StreetDoor.Main ? new Color(0.1f, 0.6f, 0.1f) : d.Kind == StreetDoor.Emergency ? new Color(0.9f, 0.1f, 0.1f) : new Color(0.1f, 0.2f, 0.9f);
+                        Box(cx - 4, cy - 4, cx + 4, cy + 4, c);
+                    }
             }
             tex.SetPixels(px);
             tex.Apply();

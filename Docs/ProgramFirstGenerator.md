@@ -143,17 +143,24 @@ waiting hall, `CourtArea` for the court: real 24–56 and 36–80 m², as big as
 
 ## 2. Massing
 
-The building's shape comes from the brief. Today's seven hospital masses stay — they are what makes two hospitals look
-different from outside — but the order is reversed: the mass is chosen first, the brief's departments are dealt to its wings
-(public ones on the wing with the street front, wards on the long facades, the back of the house on the wing away from the
-street), and each wing's length then follows from the departments on it. A wing is laid out in one of two ways:
+The building's shape comes from the brief (`HospitalBuilding.Plan` → `BuildingPlan`, built in stage 3): a street wing along
+the street with the lobby at its start, and one to three wings back from it — the count whose wings, the rooms dealt to
+them, come out least long together, a wing past `StreetWingSettings.MaxWingLength` (55 m) counted three times over — in the
+shape of an ell or a tee (one wing back), a U or an F (two) or an E (three), stream `Salt.BriefMass`. Each floor's rooms, in the brief's order (departments in order, each department's deep
+rooms first, then the biggest, its dead rooms last), are cut into the wings in order: the first ones on the street wing, the
+back of the house on the wings away from it. The cuts keep the sum of the wings' longest floors least; a cut inside a
+department costs 6 m of wing (`SplitCost`), so a department runs on into the next wing only when that saves more (about
+half the floors have one). Each wing's length then follows from its longest floor. A wing is laid out in one of two ways:
 
-- **Street**: one main corridor along the wing, rooms either side. The first to build.
+- **Street**: one main corridor along the wing, rooms either side; the one built. Each side keeps one depth along the wing
+  (the front standard, the back deep where a department on that wing, on any floor, has deep rooms), so a room's area is its
+  width; deep rooms on the deep side, the rest to the side that would end sooner.
 - **Loop**: two corridors round a core of support rooms (stores, utilities, stairs, lifts), rooms with windows outside; real
   ward floors. Named "loop" here because `BlockScheme.Racetrack` is the office's scheme and this is the hospital's own
   (`house-kinds-own-layouts`).
 
-The court stays a choice of the massing (inside a U, a ring or between wings, as `HospitalCourt` does now on the spine).
+The court is the open yard between the first two wings back when the building has two or more of them (a U, an F, an E:
+about one hospital in twenty); otherwise the court is a ground-floor room on a wing, as the brief has it.
 
 ### Depth classes
 
@@ -177,22 +184,34 @@ The plan is one grid and one footprint for all floors (`HousePlan`, `PlanContext
 stack. So:
 
 - the floor that needs the most length on a wing sets that wing's length; the other floors have spare length there;
-- spare length is filled in order: the department's optional rooms, fillers of its kind (stores, offices, staff rooms), a wider
-  waiting area or day room; spare of more than about 15% on a floor sends a department up or down in the brief, before any
-  geometry;
-- the top floor may be smaller than the one below: whole wings or the ends of wings left off it. The roof of the floor below
-  is then a terrace there, with a parapet (and, where the top floor's doors open onto it, a way out onto it: open air, a
-  different view, a way round). This needs a footprint per floor: the plan keeps one grid but each floor its own footprint,
-  `LevelBuilder` builds a roof over the part of a floor with nothing above it, and the site and the view from outside read
-  the shape per floor. Stair and lift cores stand inside the smallest floor's footprint, so they still stack; the brief puts
-  on the top floor the departments that fit what is left (theatres, labs, administration).
+- spare length is filled with filler rooms of the department beside it (a store when small, else a day room for wards,
+  intensive care and emergency, a store for services and theatres, an office for the rest; at most
+  `StreetWingSettings.FillerWidth` wide each), a niche where no room fits; the brief's rooms keep their size. This is
+  about a tenth of a floor, the top floor's too (it is built smaller, below). Moving a department up or down in the brief when a floor
+  has much to spare is not built;
+- the top floor is smaller than the ones below (built): the floors below the top set the footprint, the top floor's rooms
+  fill the wings in order — the street wing first, each as far as the floors below make it, 2 m short of it
+  (`TopSlack`: what it lays out may come out longer than it estimates), a department cut only where that saves more than a
+  split costs — and each wing past them (`BuildingWing.TopLength`) is a roof terrace (`WingSpaceKind.Terrace`) up to its
+  far stairs, which rise onto it as a stair house; a wing may have no top floor at all (its terrace reached through the
+  corridor to it or over the next terrace), except the first wing back, whose beds' lift always comes up; a terrace
+  narrower than a room is built over. The top floor comes out about three quarters of the one below in a medium
+  hospital, two thirds in a large one (a tenth of it filler), as the brief's top floor at `TopFloorShare` asked; a small
+  hospital's two floors hold about as much each (the brief keeps the top floor of two whole, the ground floor having the
+  lobby besides), so its top floor is nine tenths of the ground floor, a terrace over a wing's end. The terrace is a place to cross: open air, a different view, the way round
+  to the far stairs; `LevelBuilder` builds a roof over the part of a floor with nothing above it and a parapet round the
+  terrace (stage 4). The brief puts on the top floor the departments that fit what is left (theatres, labs,
+  administration).
 
 Fixed points, placed by the massing: the lobby on the street front; stair cores at the ends of the spine and by the lobby (at
 least two ways down from every floor, far apart: today's `WaysUpOk` becomes this rule); lift cores by the lobby (visitors) and
-on the clinical side (beds), their landings opening onto corridors (`LiftPlanner.Seal`); the sloped vent risers' strips beside a
-plain facade room on every floor (`RiserPlanner`, reserved before any wall); the outer doors, the emergency door into the
-emergency department (`OuterDoors`). Departments fill the stretches between fixed points; one may be split round a core, never
-by another department.
+on the clinical side (beds), their landings opening onto corridors (`LiftPlanner.Seal`); the outer doors, the emergency door into
+the emergency department (`OuterDoors`). Departments fill the stretches between fixed points; one may be split round a core, never
+by another department. As built in stage 3: the stair core and the visitors' lift at the street wing's start on its back side,
+a stair core across every wing's far end, the beds' lift at the start of the first wing back; a corridor through the street
+wing's back side to each wing back; the doors to the street (`BuildingPlan.Doors`): the lobby's, the emergency department's
+first room with a facade, the back of the house's last living room with one. The sloped vent risers' strips stay with
+`RiserPlanner` on the level's plan (stage 4), reserved before any wall as now.
 
 ## 3. Floor plans
 
@@ -240,13 +259,15 @@ tests, then its hospital-only parts go.
 1. **The brief** (pure, no geometry) — built: `HouseBrief` from the seed for every hospital variant, with tests
    (`HouseBriefTests`: sizes, rooms within their sizes and their furniture's, even floors, order, danger, claims,
    determinism, the variant's counts).
-2. **One wing, one floor** — the plan built: `StreetWing.Plan` lays a floor of the brief out as one street wing (`WingPlan`:
-   the lobby, cores, rooms and spare as rectangles; `StreetWingTests`; pictures `PlanPictures.WriteHospitalWings`). Still to
-   do: the wing turned into a `HousePlan` floor (rooms, walls, doors onto the corridor) behind a switch, so the game can walk it.
-3. **The whole building**: the masses with departments dealt to wings, the shared footprint and its fillers, the cores, risers,
-   outer doors, the court, all floors; small, medium and large.
-3b. **The smaller top floor**: a footprint per floor, the roof terraces and their parapets, the builder's roofs.
-4. **Into the level**: hatches, zones and claims read from the brief; the switch on for hospitals.
+2. **One wing, one floor** — built as a plan, then grown into stage 3 (one wing per floor of different lengths could not stack).
+3. **The whole building** — built as a plan: `HospitalBuilding.Plan` → `BuildingPlan` (the wings, each floor's rooms, fillers,
+   corridors, lobby, cores and niches as rectangles, the doors to the street, the court between two wings), all sizes;
+   `BuildingPlanTests`; pictures `PlanPictures.WriteHospitalBuildings`. The vent risers moved to stage 4.
+3b. **The smaller top floor** — built as a plan: the top floor fills the wings in order, roof terraces past it with the far
+   stairs rising onto them (`BuildingPlanTests.TheTopFloorIsSmallerItsTerracesAtTheWingsFarEnds`); the parapets and roofs
+   are stage 4's.
+4. **Into the level**: the building turned into a `HousePlan` (rooms, walls, doors onto the corridors, stairs, lifts, the vent
+   risers), hatches, zones and claims read from the brief; the switch on for hospitals.
 5. **Loop wings**.
 6. **The old hospital path removed**: the spine carving, `TypeHospital`, the hospital exceptions in the level steps; the floor
    tests turned into fact tests. Shared code stays.
@@ -254,4 +275,4 @@ tests, then its hospital-only parts go.
 ## Open questions
 
 - The size table's numbers (floors, departments, areas) are a first guess, to be tuned by playtests.
-- Whether the terrace is a way in or out (a hatch, a ladder) or only a place to cross: decided when 3b is built.
+- Whether a terrace is also a way in or out from outside (a hatch, a ladder): decided in stage 4; in 3b it is a place to cross.
