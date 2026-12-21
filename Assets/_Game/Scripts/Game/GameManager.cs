@@ -608,28 +608,28 @@ namespace Stealth.Game
         {
             using var frameMark = s_UpdateMark.Auto();
             World.Tell(); // what was opened, shut or switched since the last frame
-            s_GmRevealMap.Begin();
+            var gmRevealMapMark = s_GmRevealMap.Auto();
             Pings.Expire(Time.time);
             RevealMap();
-            s_GmRevealMap.End();
+            gmRevealMapMark.Dispose();
             _ = Book; // this run's recipes on every peer (a blueprint's worth reads them)
-            s_GmHolesWalls.Begin();
+            var gmHolesWallsMark = s_GmHolesWalls.Auto();
             Crafting.UpdateHoles();
             Walls.UpdateWallBreaks();
             Showroom.UpdateShowroom();
             Zoo.UpdateZoo();
             Ward.UpdateWard();
-            s_GmHolesWalls.End();
-            s_GmDriveSewer.Begin();
+            gmHolesWallsMark.Dispose();
+            var gmDriveSewerMark = s_GmDriveSewer.Auto();
             Arrivals.PrepareNextHouse();
             Arrivals.UpdateDrive();
             SewerScene.EnsureHouseSewer();
-            s_GmDriveSewer.End();
+            gmDriveSewerMark.Dispose();
             if (!IsServerSide) return;
-            s_GmCampArrival.Begin();
+            var gmCampArrivalMark = s_GmCampArrival.Auto();
             CampSite.UpdateCampServer();
             Arrivals.UpdateArrivalServer();
-            s_GmCampArrival.End();
+            gmCampArrivalMark.Dispose();
             if (DriveUntil > 0 && Phase == RunPhase.Playing && !Arrivals.Arriving && !Arrivals.AwaitingPeers && Session.ServerTime >= ArriveAt)
             {
                 DriveUntil = 0; // the car stands at the gate: the team gets out
@@ -637,33 +637,33 @@ namespace Stealth.Game
                 UpgradeBench.ReleaseMuleServer();
                 Banner(Loc.Pack("banner.house", Level.Index + 1));
             }
-            s_GmShredder.Begin();
+            var gmShredderMark = s_GmShredder.Auto();
             Sewer.UpdateShredderServer();
-            s_GmShredder.End();
+            gmShredderMark.Dispose();
             if (m_Run.SetPlayers(TeamSize))
                 Banner(Loc.Pack("banner.team_quota", m_Run.Players, Quota));
-            s_GmStats.Begin();
+            var gmStatsMark = s_GmStats.Auto();
             Stats.UpdateStatsServer();
-            s_GmStats.End();
+            gmStatsMark.Dispose();
             Choosing.UpdateChoosingServer();
             if (Phase == RunPhase.Sewer) { Sewer.UpdateSewer(); return; }
             if (Phase != RunPhase.Playing || PlayerController.All.Count == 0) return;
-            s_GmLuresHacksSensors.Begin();
+            var gmLuresHacksSensorsMark = s_GmLuresHacksSensors.Auto();
             Features.UpdateLures();
             Hacks.UpdateHacks();
             Crafting.UpdateRoboSensorsServer();
-            s_GmLuresHacksSensors.End();
-            s_GmDoorsLift.Begin();
+            gmLuresHacksSensorsMark.Dispose();
+            var gmDoorsLiftMark = s_GmDoorsLift.Auto();
             Features.UpdateDryers();
             Locks.UpdateStorageDoor();
             Doors.UpdateDoorsServer();
             Lifts.UpdateLift();
-            s_GmDoorsLift.End();
-            s_GmObjectiveEntry.Begin();
+            gmDoorsLiftMark.Dispose();
+            var gmObjectiveEntryMark = s_GmObjectiveEntry.Auto();
             Objective.UpdateObjective();
             UpdateHouseEntry();
-            s_GmObjectiveEntry.End();
-            s_GmRouteReinforcementsCaptives.Begin();
+            gmObjectiveEntryMark.Dispose();
+            var gmRouteReinforcementsCaptivesMark = s_GmRouteReinforcementsCaptives.Auto();
             try
             {
                 if (SewerSite != null && SewerSite.UnderHouse && SewerSite.Built && ActiveLevel.Ready) Sewer.UpdateRouteServer(); // (may drive off)
@@ -672,7 +672,7 @@ namespace Stealth.Game
                 UpdateAlarmNoiseServer();
                 if (!Captives.UpdateCaptivesServer()) return; // somebody is up, or comes back by themself
             }
-            finally { s_GmRouteReinforcementsCaptives.End(); }
+            finally { gmRouteReinforcementsCaptivesMark.Dispose(); }
             if (m_Run.Wipe()) Banner(Loc.Pack("banner.run_over", RunTotal));
         }
 

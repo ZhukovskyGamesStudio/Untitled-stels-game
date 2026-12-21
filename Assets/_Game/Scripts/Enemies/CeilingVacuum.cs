@@ -15,6 +15,9 @@ namespace Stealth.Enemies
     /// </summary>
     public class CeilingVacuum : SecurityDevice
     {
+        static readonly Unity.Profiling.ProfilerMarker s_TickMark = new("CeilingVacuum.Tick");
+        protected override Unity.Profiling.ProfilerMarker TickMark => s_TickMark;
+
         /// <summary>No eye to glow (its laser fan is what senses: no other glow).</summary>
         public override bool GlowEyes => false;
         /// <summary>Armed, tripped or hacked shows on its glowing parts (it neither sees nor hears: no light cast).</summary>

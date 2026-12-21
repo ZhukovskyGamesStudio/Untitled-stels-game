@@ -14,6 +14,9 @@ namespace Stealth.Enemies
     /// </summary>
     public class SpiderBot : SecurityDevice
     {
+        static readonly Unity.Profiling.ProfilerMarker s_TickMark = new("SpiderBot.Tick");
+        protected override Unity.Profiling.ProfilerMarker TickMark => s_TickMark;
+
         /// <summary>No eye to glow (blind: it feels its webs).</summary>
         public override bool GlowEyes => false;
         /// <summary>Armed, tripped or hacked shows on its glowing parts (it neither sees nor hears: no light cast).</summary>

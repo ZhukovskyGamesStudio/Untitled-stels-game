@@ -18,6 +18,9 @@ namespace Stealth.Enemies
     /// </summary>
     public class LureRelay : SecurityDevice
     {
+        static readonly Unity.Profiling.ProfilerMarker s_TickMark = new("LureRelay.Tick");
+        protected override Unity.Profiling.ProfilerMarker TickMark => s_TickMark;
+
         // what it takes from the run (null with no game)
         static bool InRun => Run.Active;
         static GameRoles Roles => Run.Roles;

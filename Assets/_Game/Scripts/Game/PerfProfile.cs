@@ -288,6 +288,17 @@ namespace Stealth.Game
         public IEnumerable<string> Top(int n) => m_Total.OrderByDescending(kv => kv.Value).Take(n)
             .Select(kv => $"{kv.Value / Math.Max(1, m_AllFrames):0.00} ms  {kv.Key}" + (m_MainOnly && m_Category.TryGetValue(kv.Key, out var c) ? $"  [{c}]" : ""));
 
+        /// <summary>Frames sampled since the minute began.</summary>
+        public int Frames => m_Frames;
+
+        /// <summary>
+        /// The game's own markers (scripts) from <paramref name="least"/> ms a frame up, the most first — inner ones too
+        /// (LB.*, a device kind's tick), which the whole list's top never reaches.
+        /// </summary>
+        public IEnumerable<string> Scripts(float least) => m_Total
+            .Where(kv => m_Category.TryGetValue(kv.Key, out var c) && c == "Scripts" && kv.Value / Math.Max(1, m_AllFrames) >= least)
+            .OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Value / Math.Max(1, m_AllFrames):0.000} ms  {kv.Key}");
+
         /// <summary>Forget the markers' totals (<see cref="Top"/> then covers only what is sampled from here on).</summary>
         public void ClearTop()
         {

@@ -19,6 +19,9 @@ namespace Stealth.Enemies
     /// </summary>
     public class MotionSensor : SecurityDevice
     {
+        static readonly Unity.Profiling.ProfilerMarker s_TickMark = new("MotionSensor.Tick");
+        protected override Unity.Profiling.ProfilerMarker TickMark => s_TickMark;
+
         [Tooltip("Tuning (MotionSensorProfile): empty on the shell, its definition's (DeviceParts) once put together.")]
         [SerializeField] internal MotionSensorProfile Profile;
         protected override DeviceProfile Device => Profile;

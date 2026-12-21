@@ -10,6 +10,9 @@ namespace Stealth.Enemies
     /// </summary>
     public class SentryTurret : SecurityDevice
     {
+        static readonly Unity.Profiling.ProfilerMarker s_TickMark = new("SentryTurret.Tick");
+        protected override Unity.Profiling.ProfilerMarker TickMark => s_TickMark;
+
         [Tooltip("Tuning (TurretProfile) — a separate asset next to the prefab.")]
         [SerializeField] internal TurretProfile Profile;
         protected override DeviceProfile Device => Profile;

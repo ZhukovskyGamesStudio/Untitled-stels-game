@@ -88,6 +88,8 @@ namespace Stealth.Dev
                         $"{Screen.width}x{Screen.height}, vsync {QualitySettings.vSyncCount}, frame limit {Application.targetFrameRate}; {profile.Counts()}");
                     Say($"phases: {string.Join("; ", profile.Phases().Take(20))}");
                     Say($"top: {string.Join("; ", profile.Top(70))}");
+                    Say($"scripts: {string.Join("; ", profile.Scripts(0.005f))}");
+                    Say($"moving a frame (WhileMoving steps): {WhileMoving.TakeSteps(profile.Frames)}");
                     profile.Begin();
                     profile.ClearTop();
                 }

@@ -524,49 +524,49 @@ namespace Stealth.Level
             using var frameMark = s_UpdateMark.Auto();
             StepHouse();
             // the house's ceiling lamps, after the budget and all it steps have read them (RoomLight.StepAll)
-            s_LbLamps.Begin();
+            var lbLampsMark = s_LbLamps.Auto();
             RoomLight.StepAll(Time.time);
-            s_LbLamps.End();
+            lbLampsMark.Dispose();
         }
 
         void StepHouse()
         {
-            s_LbScreens.Begin();
+            var lbScreensMark = s_LbScreens.Auto();
             LiveScreens.Tick(Time.time); // (the house's screens of static: this runs wherever a house stands)
-            s_LbScreens.End();
-            s_LbFill.Begin();
+            lbScreensMark.Dispose();
+            var lbFillMark = s_LbFill.Auto();
             (m_Fill ??= new RoomGIField()).Tick(Time.time); // (and the soft light its lamps leave in their rooms)
-            s_LbFill.End();
-            s_LbMet.Begin();
+            lbFillMark.Dispose();
+            var lbMetMark = s_LbMet.Auto();
             TakeMet();
-            s_LbMet.End();
+            lbMetMark.Dispose();
             var cam = SceneQuery.ViewCamera();
             if (cam == null) return;
             var eye = cam.transform.position;
-            s_LbRoomCulling.Begin();
+            var lbRoomCullingMark = s_LbRoomCulling.Auto();
             RoomCulling.Tick(eye, Time.time); // (the furniture of rooms the camera does not see into is not drawn)
-            s_LbRoomCulling.End();
-            s_LbProbesPrime.Begin();
+            lbRoomCullingMark.Dispose();
+            var lbProbesPrimeMark = s_LbProbesPrime.Auto();
             bool priming = m_Probes.Prime(Time.time, eye); // (the house's rooms, every frame, until each has a picture)
-            s_LbProbesPrime.End();
-            s_LbEye.Begin();
+            lbProbesPrimeMark.Dispose();
+            var lbEyeMark = s_LbEye.Auto();
             VisualStyles.TickEye(eye, Time.deltaTime); // (the eye gets used to a dark room: every frame, it is a fade)
             BodyShades.Tick(eye, Time.deltaTime); // (what a body hides of the light the room carries: every frame, it moves)
-            s_LbEye.End();
+            lbEyeMark.Dispose();
             // (the underground came into view or went out of it: its lamps at once, not up to 0.2 s after it)
             bool belowDark = RoomCulling.BelowDark;
             if (belowDark != m_BelowDark) m_NextSort = 0f;
             m_BelowDark = belowDark;
             if (Time.time < m_NextSort) return;
             m_NextSort = Time.time + 0.2f;
-            s_LbContactEquipment.Begin();
+            var lbContactEquipmentMark = s_LbContactEquipment.Auto();
             ContactShadows.Tick(eye); // (the lamps the picture's contact shadows walk towards)
             EquipmentLight.Tick(eye); // (the equipment's working lights: only those of the rooms in view, near the eye)
-            s_LbContactEquipment.End();
-            s_LbProbes.Begin();
+            lbContactEquipmentMark.Dispose();
+            var lbProbesMark = s_LbProbes.Auto();
             if (!priming) m_Probes.Tick(Time.time, eye); // (the rooms' reflections: one picture at a time, near the camera)
-            s_LbProbes.End();
-            s_LbSort.Begin();
+            lbProbesMark.Dispose();
+            var lbSortMark = s_LbSort.Auto();
             m_Order.Clear();
             // nearest first — but the lamps of rooms the camera sees before any other: at the budget's four lamps, the
             // nearest were often behind a wall (a hospital's narrow rooms) while the far lamps of the lounge the player
@@ -687,8 +687,8 @@ namespace Stealth.Level
             s_Shadowed.Clear();
             for (int k = 0; k < s_Costs.Count; k++) s_Shadowed.Add(m_On[k]);
             Bare(s_QueuePlaces, s_QueueClear, s_Shadowed, m_Bare);
-            s_LbSort.End();
-            s_LbApply.Begin();
+            lbSortMark.Dispose();
+            var lbApplyMark = s_LbApply.Auto();
             for (int k = 0; k < s_Queue.Count; k++)
             {
                 int index = m_Order[s_Queue[k]].index;
@@ -716,10 +716,10 @@ namespace Stealth.Level
                     }
                 }
             }
-            s_LbApply.End();
-            s_LbPanelLights.Begin();
+            lbApplyMark.Dispose();
+            var lbPanelLightsMark = s_LbPanelLights.Auto();
             PanelLights.Tick(eye); // (the ceiling panels the picture draws as rectangles: those this pass has just left drawn)
-            s_LbPanelLights.End();
+            lbPanelLightsMark.Dispose();
         }
 
         /// <summary>

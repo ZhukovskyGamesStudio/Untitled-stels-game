@@ -290,6 +290,9 @@ namespace Stealth.Level
         public bool StepServer(float dt)
         {
             if (Boarded) return false; // (shut for good: not even for a robot)
+            // a player's open door without a lock stays open whoever is near (DoorState.Step's first case): no asking the
+            // physics for robots and the doorway for people — every open door of the house asked twice a frame
+            if (State.Open && !State.ByRobot && !Locked) return State.Step(default, dt, Configs.Tuning.Level.Doors);
             var here = transform.position;
             bool waits = Time.time < m_RobotUntil;
             var bot = TheStorageBot; // the team's storage robot: the door opens for it at once, it does not stop

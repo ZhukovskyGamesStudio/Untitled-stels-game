@@ -82,10 +82,14 @@ namespace Stealth.Enemies
         }
 
         static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("SecurityDevice.Update");
+
+        /// <summary>This kind's own marker inside <c>SecurityDevice.Update</c> (each kind names its own).</summary>
+        protected abstract Unity.Profiling.ProfilerMarker TickMark { get; }
         void Update()
         {
             using var frameMark = s_UpdateMark.Auto();
             if (!IsSpawned) return;
+            using var kindMark = TickMark.Auto(); // (the live log's line per kind of device: which of them costs)
             FollowTheEye();
             TickLocal();
             if (!IsServer) return;

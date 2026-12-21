@@ -15,6 +15,9 @@ namespace Stealth.Enemies
     /// </summary>
     public class SecurityCamera : SecurityDevice
     {
+        static readonly Unity.Profiling.ProfilerMarker s_TickMark = new("SecurityCamera.Tick");
+        protected override Unity.Profiling.ProfilerMarker TickMark => s_TickMark;
+
         [Tooltip("Tuning (CameraProfile) — a separate asset next to the prefab.")]
         [SerializeField] internal CameraProfile Profile;
         protected override DeviceProfile Device => Profile;

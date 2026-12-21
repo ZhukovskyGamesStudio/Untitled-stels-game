@@ -282,34 +282,34 @@ namespace Stealth.UI
             bool driveScene = View.DriveUntil > 0; // the drive on to the next house speaks for itself
             bool hideHud = driveScene || me != null && me.Choosing; // (the start screen has its own)
             if (ContentGroup != null) ContentGroup.alpha = Mathf.MoveTowards(ContentGroup.alpha, hideHud ? 0f : 1f, Time.deltaTime * 2.5f);
-            s_HudContextHints.Begin();
+            var hudContextHintsMark = s_HudContextHints.Auto();
             Prompts.Collect(gm, me, driveScene);
-            s_HudContextHints.End();
+            hudContextHintsMark.Dispose();
 
-            s_HudOverlays.Begin();
+            var hudOverlaysMark = s_HudOverlays.Auto();
             Overlays.ShowOverlays(gm, me, now);
             Overlays.ShowHatch(gm, me);
             Overlays.ShowRouteCountdown(gm);
-            s_HudOverlays.End();
-            s_HudDetectionIcons.Begin();
+            hudOverlaysMark.Dispose();
+            var hudDetectionIconsMark = s_HudDetectionIcons.Auto();
             Detection.ShowDetection(me, now);
             Detection.ShowRobotIcons(me);
-            s_HudDetectionIcons.End();
-            s_HudReticleBars.Begin();
+            hudDetectionIconsMark.Dispose();
+            var hudReticleBarsMark = s_HudReticleBars.Auto();
             Prompts.ShowReticle();
             Prompts.ShowHints();
             Status.ShowStamina(me);
             Status.ShowNoise(me, now);
             Status.ShowVisibility(me, now);
-            s_HudReticleBars.End();
-            s_HudQuotaStatusSlots.Begin();
+            hudReticleBarsMark.Dispose();
+            var hudQuotaStatusSlotsMark = s_HudQuotaStatusSlots.Auto();
             bool cards = HouseCard.ShowTopLeft(gm, me);
             if (cards) HouseCard.ShowQuota(gm, now);
             Callouts.ShowHatchMarker(gm, me);
             Status.ShowConditions(gm, me);
             Status.ShowHackSlots(gm, me);
-            s_HudQuotaStatusSlots.End();
-            s_HudClockTeamMaps.Begin();
+            hudQuotaStatusSlotsMark.Dispose();
+            var hudClockTeamMapsMark = s_HudClockTeamMaps.Auto();
             if (cards) Clock.ShowHouseClock(gm);
             Overlays.ShowEntryBanner(gm);
             DriveReport.ShowHouseStats(gm);
@@ -317,7 +317,7 @@ namespace Stealth.UI
             Callouts.ShowCallouts(gm, me, now);
             Maps.ShowMaps(gm, me);
             Overlays.ShowBannerLine(now);
-            s_HudClockTeamMaps.End();
+            hudClockTeamMapsMark.Dispose();
             Ui.Show(RunOver, View.Phase == RunPhase.Failed);
             if (View.Phase == RunPhase.Failed) RunOverTotal.text = m_RunTotalText.Format("hud.run_total", View.RunTotal);
         }

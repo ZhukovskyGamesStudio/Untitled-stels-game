@@ -389,11 +389,11 @@ namespace Stealth.Player
         {
             using var frameMark = s_UpdateMark.Auto();
             if (IsServer && Time.deltaTime > 0f) UpdateServer();
-            s_PcViewPoseHeld.Begin();
+            var pcViewPoseHeldMark = s_PcViewPoseHeld.Auto();
             Hand.UpdateFlashlightView();
             BodyView.UpdateBody();
             Captivity.ShowHeld();
-            s_PcViewPoseHeld.End();
+            pcViewPoseHeldMark.Dispose();
             if (!IsOwner) return;
 
             Placement.PlaceOnLevelIfNeeded();
@@ -402,11 +402,11 @@ namespace Stealth.Player
             if (!UiFocus.PauseMenu && Controls.Offered(GameAction.Ghost) && Controls.Pressed(GameAction.Ghost)) SetGhost(!Ghost);
 
             bool cracking = Cracking != null || UsingTerminal != null || AtConsole != null; // busy at a dial, a lock or a terminal: no walking
-            s_PcBenchUpgrades.Begin();
+            var pcBenchUpgradesMark = s_PcBenchUpgrades.Auto();
             CraftedGear.UpdateBench(menu);
             UpgradeBench.UpdateUpgrades(menu);
             CampStands.UpdateCamp(menu);
-            s_PcBenchUpgrades.End();
+            pcBenchUpgradesMark.Dispose();
             if (AtUpgrades || AtCamp != null) cracking = true; // at the car upgrade bench: the mouse picks, nobody walks
             CursorMode = !menu && !Downed && !cracking && // in the hatch too: the stash and the sell area are in reach
                           (Controls.Held(GameAction.Hands) || HoldCursor || DevFlags.ForceHandsMode || AtBench || AtCrates);
@@ -423,43 +423,43 @@ namespace Stealth.Player
             Placement.UpdateLadder(input, Time.deltaTime);
             Placement.UpdatePassThrough();
             Motor.Seated = SeatIndex >= 0 || Climbing || Choosing; // on the ladder: the view turns, the ladder moves the body; picking the look: on the seat by the fire
-            s_PcGearCrafted.Begin();
+            var pcGearCraftedMark = s_PcGearCrafted.Auto();
             UseActions.HoldLook();
             Loadout.UpdateGearMotion();
             CraftedGear.UpdateCrafted();
-            s_PcGearCrafted.End();
+            pcGearCraftedMark.Dispose();
             // carried by a robot or held in a place: the body stays there (the view still turns)
             if (Captivity.HoldCaptive()) input = new PlayerInputState { Look = input.Look };
             else if (CrackingSafe != null && !menu && !Downed) // at a safe's dial: crouched before it, still (the mouse turns the dial)
                 Motor.Tick(new PlayerInputState { CrouchHeld = true }, true, false, Head, Camera, Time.deltaTime);
             else
             Motor.Tick(input, !menu && !Downed && !cracking, Downed, Head, Camera, Time.deltaTime);
-            s_PcDuctSeat.Begin();
+            var pcDuctSeatMark = s_PcDuctSeat.Auto();
             Placement.IntoDuctIfJumping();
             UseActions.UpdateSeat();
             UpdateCarSpot();
-            s_PcDuctSeat.End();
+            pcDuctSeatMark.Dispose();
             // seated, the body is put on its seat again now that the player is (UpdateBody ran before the seat moved
             // the player with the car: the body, and the view held to it, trailed by a frame's drive — the car shook)
             if (SeatIndex >= 0) BodyView.FollowRig();
             Crouching = Motor.IsCrouching;
             BodyView.SyncLookPitch();
 
-            s_PcNoiseGas.Begin();
+            var pcNoiseGasMark = s_PcNoiseGas.Auto();
             Noise.UpdateNoise();
             UpdateGas();
-            s_PcNoiseGas.End();
-            s_PcHand.Begin();
+            pcNoiseGasMark.Dispose();
+            var pcHandMark = s_PcHand.Auto();
             Hand.UpdateHand();
-            s_PcHand.End();
-            s_PcInteractions.Begin();
+            pcHandMark.Dispose();
+            var pcInteractionsMark = s_PcInteractions.Auto();
             UpdateInteractions();
-            s_PcInteractions.End();
-            s_PcSoundsCalloutsFog.Begin();
+            pcInteractionsMark.Dispose();
+            var pcSoundsCalloutsFogMark = s_PcSoundsCalloutsFog.Auto();
             UseActions.WorkSounds();
             Callouts.UpdateCallouts();
             Air.UpdateFog();
-            s_PcSoundsCalloutsFog.End();
+            pcSoundsCalloutsFogMark.Dispose();
         }
 
         internal bool PlacedInHatch;
@@ -517,11 +517,11 @@ namespace Stealth.Player
             Holds.UpdateHack(holdE);
             Holds.UpdateDoorHack(holdE);
 
-            s_PcISafe.Begin(); SafeCracking.UpdateSafe(); s_PcISafe.End();
-            s_PcIConsole.Begin(); VaultPanels.UpdateConsole(); s_PcIConsole.End();
-            s_PcIStorage.Begin(); UseActions.UpdateStorage(); s_PcIStorage.End();
-            s_PcITerminal.Begin(); Terminals.UpdateTerminal(holdE); s_PcITerminal.End();
-            s_PcIUse.Begin(); UseActions.UpdateUse(holdE); s_PcIUse.End();
+            var pcISafeMark = s_PcISafe.Auto(); SafeCracking.UpdateSafe(); pcISafeMark.Dispose();
+            var pcIConsoleMark = s_PcIConsole.Auto(); VaultPanels.UpdateConsole(); pcIConsoleMark.Dispose();
+            var pcIStorageMark = s_PcIStorage.Auto(); UseActions.UpdateStorage(); pcIStorageMark.Dispose();
+            var pcITerminalMark = s_PcITerminal.Auto(); Terminals.UpdateTerminal(holdE); pcITerminalMark.Dispose();
+            var pcIUseMark = s_PcIUse.Auto(); UseActions.UpdateUse(holdE); pcIUseMark.Dispose();
             // the quick slots: 1–3 put their thing in the hand (not at a lock panel: its number keys are its own)
             if (!AtVaultLock && CrackingSafe == null && !Driving && Inventory != null)
                 for (int slot = 0; slot < Backpack.QuickSlots; slot++)

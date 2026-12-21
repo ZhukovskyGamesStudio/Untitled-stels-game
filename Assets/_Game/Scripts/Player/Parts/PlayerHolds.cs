@@ -59,9 +59,9 @@ namespace Stealth.Player
         /// </summary>
         internal void UpdateHack(bool holdE)
         {
-            s_PcIHackTarget.Begin();
+            var pcIHackTargetMark = s_PcIHackTarget.Auto();
             m_Player.HackTarget = m_Player.ReviveTarget == null ? m_Player.Terminals.FindHackTarget() : null;
-            s_PcIHackTarget.End();
+            pcIHackTargetMark.Dispose();
             // the upgraded screwdriver (once per house): a robot or a device is taken apart instead of hacked — off for good,
             // no hack slot, its innards fall out (a hack is the keyboard's: two slots, three with the upgraded one)
             m_Player.Unscrewing = m_Player.HackTarget != null && !m_Player.TakesCargo && m_Player.CraftedGear.CanUnscrew(m_Player.m_Inventory);
@@ -77,9 +77,9 @@ namespace Stealth.Player
         /// <summary>A locked door: hold E next to it to hack the lock (when nothing more urgent is in reach).</summary>
         internal void UpdateDoorHack(bool holdE)
         {
-            s_PcIDoorTarget.Begin();
+            var pcIDoorTargetMark = s_PcIDoorTarget.Auto();
             m_Player.DoorTarget = m_Player.ReviveTarget == null && m_Player.HackTarget == null ? AutoDoor.LockedNear(m_Player.transform.position, AutoDoor.HackReach, m_Player.View) ?? m_Player.UseActions.StorageDoorAtTerminal() : null;
-            s_PcIDoorTarget.End();
+            pcIDoorTargetMark.Dispose();
             if (m_Player.DoorTarget != null && holdE && m_DoorHeld.Hold(m_Player.DoorTarget, m_Player.Loadout.WorkDt, m_Player.Interaction.DoorHackTime))
             {
                 m_Player.Link.SendUse(UseKind.DoorLock, m_Player.DoorTarget.Index);

@@ -114,18 +114,21 @@ namespace Stealth.Tests
         /// <summary>
         /// Every Update, LateUpdate and FixedUpdate of the game opens with its own marker (the autopilot aside): a long frame in
         /// a development player's [Perf] log names the component that took it. Profiler.BeginSample is not used — the
-        /// recorders that write the log never see it (2026-12-21: a 266 ms frame of the scripts' Update had no name).
+        /// recorders that write the log never see it (2026-12-21: a 266 ms frame of the scripts' Update had no name). A part of a
+        /// method is an Auto scope too, not a marker's Begin/End: those are compiled only where ENABLE_PROFILER is, and the
+        /// development player's log never had one of them (2026-12-21: LightBudget's, the manager's and the player's parts).
         /// </summary>
         [Test]
         public void EveryFrameMethodCarriesItsMarker()
         {
             var frame = new Regex(@"void (Update|LateUpdate|FixedUpdate)\(\)(?!\s*\{\s*using var frameMark = s_\1Mark\.Auto\(\);)");
+            var part = new Regex(@"\bs_\w+\.(Begin|End)\(\)");
             var breaking = Directory.GetFiles(Scripts, "*.cs", SearchOption.AllDirectories)
                 .Where(f => !f.Replace('\\', '/').Contains("/Dev/"))
-                .Where(f => frame.IsMatch(File.ReadAllText(f)) || File.ReadAllText(f).Contains("Profiler.BeginSample"))
+                .Where(f => frame.IsMatch(File.ReadAllText(f)) || File.ReadAllText(f).Contains("Profiler.BeginSample") || part.IsMatch(File.ReadAllText(f)))
                 .Select(Path.GetFileName).ToArray();
             Assert.IsEmpty(breaking, "open a frame method with its marker: static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new(\"<Class>.Update\"); " +
-                "then `using var frameMark = s_UpdateMark.Auto();` first in it; a part of a method is a ProfilerMarker's Begin/End, never Profiler.BeginSample");
+                "then `using var frameMark = s_UpdateMark.Auto();` first in it; a part of a method is `var partMark = s_PartMark.Auto();` … `partMark.Dispose();` (or a using block), never a marker's Begin/End or Profiler.BeginSample");
         }
 
         static void Check(Regex rule, string[] old, string home, string message)
