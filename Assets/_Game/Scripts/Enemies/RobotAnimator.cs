@@ -35,6 +35,8 @@ namespace Stealth.Enemies
         /// <summary>How high a robot at work up a wall hangs, and how far it leans in to it, metres.</summary>
         const float ClimbHeight = 1.5f, ClimbReach = 0.35f;
         readonly List<(Transform t, float phase)> m_Legs = new();
+        /// <summary>The swinging legs were last put with no swing (hanging straight).</summary>
+        bool m_LegsStill;
         Vector3 m_LastPos;
         float m_Speed, m_Phase;
 
@@ -230,8 +232,16 @@ namespace Stealth.Enemies
                 if (hacked || TelegraphRules.Done(m_AttackT, m_AttackWindup)) m_AttackT = -1f;
             }
             m_Attack = m_AttackT >= 0f ? TelegraphRules.Pose(m_AttackKind, m_AttackT, m_AttackWindup) : default;
-            if (m_WalkLegs != null) m_WalkLegs.Tuck = m_Attack.Tuck;
+            // only while an attack is shown and on the frame it ends: a spider's coil is its own (SpiderBot.TickLocal, another
+            // Update in no set order), a zero written here every frame could wipe it
+            if (m_WalkLegs != null && (m_AttackT >= 0f || m_TuckShown))
+            {
+                m_WalkLegs.Tuck = m_Attack.Tuck;
+                m_TuckShown = m_AttackT >= 0f;
+            }
         }
+
+        bool m_TuckShown;
 
         /// <summary>
         /// A robot with an arm strikes with it: drawn up and back over the shoulder through the windup, down and forward
@@ -301,10 +311,15 @@ namespace Stealth.Enemies
             m_Recoil = 1f;
         }
 
+        /// <summary>The arm's rest pose is what was last put on it, with this cargo slot (a worker mostly stands with its arm at rest).</summary>
+        bool m_ArmRestShown;
+        Transform m_ArmRestCargo;
+
         void AnimateArm(float dt)
         {
             m_Bow = m_Dip = 0f;
             if (ArmUpper == null || ArmFore == null || ArmHand == null) return;
+            bool atRest = m_SwingT < 0f && m_Pat < 0f && !(m_Slump > 0f);
             var pose = CargoMotion.AtRest;
             if (m_SwingT >= 0f)
             {
@@ -331,6 +346,16 @@ namespace Stealth.Enemies
                 pose.Hand = CargoMotion.Reachable(Vector3.Lerp(pose.Hand, CargoMotion.Over(CargoMotion.BedSpot), m_Slump));
                 pose.Elbow = CargoMotion.ElbowFor(pose.Hand);
             }
+            var cargo = m_Robot != null ? m_Robot.CargoSlot : null;
+            // at rest and already put so: the same pose again would be a dozen transform writes a frame for nothing
+            if (atRest && m_ArmRestShown && m_ArmRestCargo == cargo)
+            {
+                m_Bow = pose.Bow;
+                m_Dip = pose.Dip;
+                return;
+            }
+            m_ArmRestShown = atRest;
+            m_ArmRestCargo = cargo;
             Place(ArmUpper, CargoMotion.Shoulder, pose.Elbow);
             Place(ArmFore, pose.Elbow, pose.Hand);
             ArmHand.localPosition = pose.Hand;
@@ -346,7 +371,6 @@ namespace Stealth.Enemies
                 }
             }
             // what it carries: in the gripper on the way, in the bed else
-            var cargo = m_Robot != null ? m_Robot.CargoSlot : null;
             if (cargo != null && cargo.parent == ArmUpper.parent) cargo.localPosition = CargoMotion.CargoSpot(pose);
             m_Bow = pose.Bow;
             m_Dip = pose.Dip;
@@ -397,7 +421,15 @@ namespace Stealth.Enemies
             m_Gestures = HasToolArm && HasDragArm ? new GesturePlayer(Mathf.RoundToInt(m_Seed * 1000f)) : null;
             m_DragFrom = DragHand;
             m_ToolFrom = ToolHand;
+            // a device with nothing of its own to move (a plate, a motion sensor): its frame would do nothing — the body's
+            // motion, the capsule and passing through are a robot's only, an attack is shown only by a robot (RobotTelegraph)
+            if (m_Robot == null && m_Rotors.Count == 0 && m_Wheels.Count == 0 && m_Drills.Count == 0 && m_Legs.Count == 0 && m_WalkLegs == null
+                && (ArmUpper == null || ArmFore == null || ArmHand == null) && !HasDragArm && !HasToolArm && WeaponDrawn == null && WeaponStowed == null)
+                enabled = false;
         }
+
+        /// <summary>Its body's capsule (on the root, found once), or null.</summary>
+        internal CapsuleCollider Capsule => m_Capsule;
 
         // ------------------------------------------------------------------ the nurse's gestures (NurseGestures)
 
@@ -434,19 +466,28 @@ namespace Stealth.Enemies
             return h;
         }
 
-        void Update() => Tick(Time.deltaTime);
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("RobotAnimator.Update");
+        void Update()
+        {
+            using var frameMark = s_UpdateMark.Auto();
+            Tick(Time.deltaTime);
+        }
 
         /// <summary>One frame of the body (the game's Update; a still picture's tool steps it itself).</summary>
         public void Tick(float dt)
         {
             if (dt <= 0f) return;
-            var d = transform.position - m_LastPos;
-            m_LastPos = transform.position;
+            var at = transform.position;
+            var d = at - m_LastPos;
+            m_LastPos = at;
             d.y = 0;
             float speed = d.magnitude / dt;
             if (speed < 30f) m_Velocity = Vector3.Lerp(m_Velocity, d / dt, 1f - Mathf.Exp(-6f * dt));
             else speed = 0f; // teleport
             m_Speed = Mathf.Lerp(m_Speed, speed, 1f - Mathf.Exp(-8f * dt));
+            // (the easing alone never reaches 0: it sticks at a denormal, slow arithmetic, and a standing robot's wheels and
+            // legs were turned by nothing every frame; 1e-12 m/s moves nothing a pixel could show)
+            if (m_Speed < 1e-12f) m_Speed = 0f;
             m_Phase += m_Speed * StepFrequency * dt * Mathf.PI;
             float yaw = transform.eulerAngles.y;
             m_TurnRate = Mathf.Lerp(m_TurnRate, Mathf.DeltaAngle(m_LastYaw, yaw) / dt, 1f - Mathf.Exp(-6f * dt));
@@ -463,15 +504,22 @@ namespace Stealth.Enemies
             FitCapsule();
             PassThrough(hacked && m_Robot != null);
             float power = 1f - m_Slump; // a hacked robot winds down: rotors, wheels and legs stop
-            foreach (var r in m_Rotors) r.Rotate(0f, RotorSpeed * dt * power, 0f, Space.Self); // (hacked: to a standstill)
-            foreach (var w in m_Wheels) w.Rotate(m_Speed / 0.12f * Mathf.Rad2Deg * dt, 0f, 0f, Space.Self);
+            // (a turn by nothing is skipped: a standing or switched-off robot's transform writes for no change)
+            float rotor = RotorSpeed * dt * power;
+            if (rotor != 0f) foreach (var r in m_Rotors) r.Rotate(0f, rotor, 0f, Space.Self); // (hacked: to a standstill)
+            float turn = m_Speed / 0.12f * Mathf.Rad2Deg * dt;
+            if (turn != 0f) foreach (var w in m_Wheels) w.Rotate(turn, 0f, 0f, Space.Self);
             AnimateAttack(dt, hacked);
             float drill = Mathf.Max(state is RobotState.Chase or RobotState.Alerted ? 1f : 0.18f, m_Attack.Spin * 2.5f); // (a drill screams up before the blow)
-            foreach (var bit in m_Drills) bit.Rotate(0f, 0f, RotorSpeed * 0.6f * drill * dt * power, Space.Self);
+            float bore = RotorSpeed * 0.6f * drill * dt * power;
+            if (bore != 0f) foreach (var bit in m_Drills) bit.Rotate(0f, 0f, bore, Space.Self);
             m_Climb = Mathf.MoveTowards(m_Climb, m_Robot != null && m_Robot.ClimbingShown && !hacked ? 1f : 0f, dt * 0.9f);
             float swing = Mathf.Clamp01(m_Speed / 2f) * LegSwing;
-            foreach (var (leg, phase) in m_Legs)
-                leg.localRotation = Quaternion.Euler(Mathf.Sin(m_Phase + phase) * swing, 0f, 0f);
+            // (standing, the legs hang straight: put so once, not every frame)
+            if (swing != 0f || !m_LegsStill)
+                foreach (var (leg, phase) in m_Legs)
+                    leg.localRotation = Quaternion.Euler(Mathf.Sin(m_Phase + phase) * swing, 0f, 0f);
+            m_LegsStill = swing == 0f;
 
             AnimateArm(dt);
             AnimateGestures(dt, state, power);

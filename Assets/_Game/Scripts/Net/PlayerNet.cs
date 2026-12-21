@@ -119,8 +119,10 @@ namespace Stealth.Net
 
         public override void OnNetworkDespawn() => m_Player.Unbind();
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("PlayerNet.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             if (IsSpawned) PushState();
         }
 

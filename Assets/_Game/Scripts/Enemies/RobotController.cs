@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Stealth.Configs;
 using Stealth.Game;
 using Stealth.Items;
@@ -383,8 +383,10 @@ namespace Stealth.Enemies
             m_Brain.SetChargeRate(ChargePower.RateAt(ActiveLevel.Layout, m_Brain.DockSpot, World.State.Opened), now);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("RobotController.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             Telegraph.ShowAttack();
             FollowTheEye();
             if (!IsServer || m_Brain == null || !Agent.isOnNavMesh) return;
@@ -587,8 +589,18 @@ namespace Stealth.Enemies
         {
             Agent.isStopped = false;
             Agent.speed = speed;
+            // (a chase or a carrier asks every frame: the same spot again is no new path — planning it anew each frame was
+            // a path search per robot per frame, and the corners the doorways read went stale with it)
+            // (compared with what was asked, not Agent.destination: that is the spot put onto the navmesh, a player's position is above it)
+            if ((Agent.hasPath || Agent.pathPending) && (m_Asked - destination).sqrMagnitude <= SameDestination) return;
+            m_Asked = destination;
             Agent.SetDestination(destination);
         }
+
+        Vector3 m_Asked;
+
+        /// <summary>How close (squared metres) a destination asked again may be to the one the agent goes to and still be the same.</summary>
+        const float SameDestination = 0.01f;
 
         public void Move(float speed)
         {

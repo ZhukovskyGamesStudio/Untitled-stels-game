@@ -64,8 +64,10 @@ namespace Stealth.Audio
             return Mathf.Clamp01(Tuning.Audio.RobotVoice.Gain(Vector3.Distance(mouth, ears)) * volume) * blocked;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("RobotMouth.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (!Speaking) return;
             if (Robot != null && Robot.IsHacked) { Source.Stop(); return; }
             Place();

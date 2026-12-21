@@ -70,8 +70,10 @@ namespace Stealth.UI
         Vector2 m_PanelHome, m_ScopeHome;
         bool m_Home, m_WasShown;
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("SafeCrackView.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var me = LocalPlayer;
             var dial = me != null ? me.Cracking : null;
             // at a safe and at a vault panel's dial alike the dial turns on the thing itself: only the recorder here

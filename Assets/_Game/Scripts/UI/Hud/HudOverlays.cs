@@ -22,6 +22,9 @@ namespace Stealth.UI
 
         readonly BannerQueue m_Banners = new();
         float m_Rush;
+        // the numbers and lines over the view, made again only when they change
+        readonly LabelCache m_GasSeconds = new(), m_AlarmText = new(), m_HatchCount = new(), m_HatchText = new(), m_RouteCount = new();
+        readonly List<string> m_Missing = new(), m_MissingShown = new();
 
         /// <summary>The banner line's queue (<see cref="GameHUD.ShowBanner"/>).</summary>
         public BannerQueue Banners => m_Banners;
@@ -94,7 +97,7 @@ namespace Stealth.UI
                 float g = gas.Share;
                 m_Hud.GasVignette.color = new Color(0.4f, 0.95f, 0.3f, Mathf.Clamp01(g * 1.4f));
                 m_Hud.GasTint.color = new Color(0.5f, 0.9f, 0.3f, g * 0.35f);
-                string seconds = Mathf.CeilToInt(gas.SecondsLeft).ToString();
+                string seconds = m_GasSeconds.Number(Mathf.CeilToInt(gas.SecondsLeft));
                 if (m_Hud.GasText.text != seconds) m_Hud.GasText.text = seconds;
                 if (gas.Laughing)
                 {
@@ -117,7 +120,7 @@ namespace Stealth.UI
             float left = (float)(gm.AlarmUntil - Session.ServerTime);
             var red = UiPalette.Danger.A(0.35f + 0.25f * Mathf.Sin(now * 7f));
             foreach (var e in m_Hud.AlarmEdges) e.color = red;
-            m_Hud.AlarmLabel.text = Loc.F("hud.alarm", Mathf.Max(0, Mathf.CeilToInt(left)));
+            m_Hud.AlarmLabel.text = m_AlarmText.Format("hud.alarm", Mathf.Max(0, Mathf.CeilToInt(left)));
         }
 
         /// <summary>
@@ -132,12 +135,27 @@ namespace Stealth.UI
             if (!inside) return;
             float left = gm.LeaveAt > 0 ? Mathf.Max(0f, (float)(gm.LeaveAt - Session.ServerTime)) : -1f;
             string text;
-            if (left >= 0f) text = Mathf.CeilToInt(left).ToString();
+            if (left >= 0f) text = m_HatchCount.Number(Mathf.CeilToInt(left));
             else
             {
-                string missing = string.Join(", ", PlayerController.All.Where(p => !p.InHatch && !p.Downed).Select(p => p.Nick));
-                text = missing.Length > 0 ? Loc.F("hud.hatch.waiting", missing)
-                    : !PlayerController.All.Any(p => p.InHatch && p.HatchIndex == 1) ? Loc.T("hud.hatch.need_exit") : "";
+                // who is missing and whether the exit's hatch is taken: the line is made again only when that changes
+                m_Missing.Clear();
+                bool exitTaken = false;
+                foreach (var p in PlayerController.All)
+                {
+                    if (!p.InHatch && !p.Downed) m_Missing.Add(p.Nick);
+                    if (p.InHatch && p.HatchIndex == 1) exitTaken = true;
+                }
+                bool sameMissing = m_Missing.Count == m_MissingShown.Count;
+                for (int i = 0; sameMissing && i < m_Missing.Count; i++) sameMissing = string.Equals(m_Missing[i], m_MissingShown[i]);
+                if (m_HatchText.Track(exitTaken ? 1 : 0) | !sameMissing)
+                {
+                    m_MissingShown.Clear();
+                    m_MissingShown.AddRange(m_Missing);
+                    string missing = string.Join(", ", m_Missing);
+                    m_HatchText.Keep(missing.Length > 0 ? Loc.F("hud.hatch.waiting", missing) : !exitTaken ? Loc.T("hud.hatch.need_exit") : "");
+                }
+                text = m_HatchText.Text;
             }
             if (m_Hud.HatchText.text != text) m_Hud.HatchText.text = text;
         }
@@ -150,7 +168,7 @@ namespace Stealth.UI
             Ui.Show(m_Hud.RouteCountdown, on);
             if (!on) return;
             float left = Mathf.Max(0f, (float)(gm.GoAt - Session.ServerTime));
-            string text = Mathf.Max(1, Mathf.CeilToInt(left)).ToString();
+            string text = m_RouteCount.Number(Mathf.Max(1, Mathf.CeilToInt(left)));
             if (m_Hud.RouteCountdown.text != text) m_Hud.RouteCountdown.text = text;
             // each second starts big and settles
             float f = left - Mathf.Floor(left);

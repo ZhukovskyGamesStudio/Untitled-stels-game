@@ -234,6 +234,22 @@ namespace Stealth.Player
         HumanWardrobe m_Wardrobe;
 
         int m_BootsWorn = -1;
+        (int version, int count) m_BootsFor = (-1, -1);
+        bool m_BootsOn;
+
+        // every frame: the backpack is asked again only when it changed
+        bool BootsOn()
+        {
+            var inv = m_Player.Inventory;
+            if (inv == null) return false;
+            var stamp = inv.Stamp;
+            if (stamp != m_BootsFor)
+            {
+                m_BootsFor = stamp;
+                m_BootsOn = inv.Backpack.Wears(Items.ItemCatalog.Boots);
+            }
+            return m_BootsOn;
+        }
 
         /// <summary>
         /// Boots (plain or jump boots) anywhere on the player are on their feet: the wardrobe's boots made for this person;
@@ -242,7 +258,7 @@ namespace Stealth.Player
         void UpdateBootsWorn()
         {
             if (m_Wardrobe == null) return;
-            int want = m_Player.Inventory != null && m_Player.Inventory.Backpack.Wears(Items.ItemCatalog.Boots) ? 1 : 0;
+            int want = BootsOn() ? 1 : 0;
             if (want == m_BootsWorn) return;
             m_BootsWorn = want;
             const string slot = "feet", boots = "boots";

@@ -264,14 +264,17 @@ namespace Stealth.Level
             }
         }
 
-        internal void BuildUtilities()
+        /// <summary>The house's pipes, ducts and cables as one mesh (and the electric panels), the plan, its faces and the mesh a step each by the frame's budget.</summary>
+        internal IEnumerable<bool> BuildUtilitiesSteps()
         {
             if (Art.ElectricPanel != null)
                 foreach (var (at, facing) in UtilityPlan.PanelSpots(Layout, Shell)) Place(Art.ElectricPanel, "ElectricPanel", at, Quaternion.LookRotation(facing));
             var mats = Art.UtilityMaterials;
-            if (Art.CityPiece == null || mats == null || mats.Length == 0) return;
+            if (Art.CityPiece == null || mats == null || mats.Length == 0) yield break;
+            if (FrameBudget.Over) yield return true;
             var parts = UtilityPlan.Make(Layout, Shell);
-            if (parts.Count == 0) return;
+            if (parts.Count == 0) yield break;
+            if (FrameBudget.Over) yield return true;
             int slots = System.Enum.GetValues(typeof(UtilitySlot)).Length;
             var verts = new List<Vector3>();
             var normals = new List<Vector3>();
@@ -279,6 +282,7 @@ namespace Stealth.Level
             var tris = new List<int>[slots];
             for (int i = 0; i < slots; i++) tris[i] = new List<int>();
             foreach (var p in parts) UtilityPlan.AddFaces(p, verts, normals, uvs, tris);
+            if (FrameBudget.Over) yield return true;
             var mesh = new Mesh { name = "Utilities", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(verts);
             mesh.SetNormals(normals);

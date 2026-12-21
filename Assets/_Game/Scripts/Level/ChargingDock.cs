@@ -77,8 +77,10 @@ namespace Stealth.Level
             m_DeadKnown = true;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("ChargingDock.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (Glow == null || m_Block == null) return;
             if (Time.time >= m_NextLook)
             {

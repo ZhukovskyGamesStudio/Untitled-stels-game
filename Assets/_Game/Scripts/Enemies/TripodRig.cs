@@ -74,8 +74,10 @@ namespace Stealth.Enemies
             m_Strike = 0f;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("TripodRig.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             if (Robot == null || Head == null || Robot.Profile == null) return;
             float dt = Time.deltaTime;
             var settings = Robot.Traits.Tripod;

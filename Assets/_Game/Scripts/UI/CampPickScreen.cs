@@ -32,6 +32,9 @@ namespace Stealth.UI
         public ItemVisuals Visuals;
 
         bool m_Wired;
+        // the sheet's words, made again only when the stand, the card's thing or the language changes
+        readonly LabelCache m_Title = new();
+        LabelCache[] m_Names = System.Array.Empty<LabelCache>();
 
         void Wire()
         {
@@ -61,18 +64,25 @@ namespace Stealth.UI
             Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("CampPickScreen.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var me = LocalPlayer;
             bool on = InRun && me != null && me.AtCamp != null && !GameMenu.IsOpen;
             Ui.Show(Root, on);
             if (!on) return;
             Wire();
             var building = me.AtCamp.Building;
-            Ui.Set(Title, Loc.T(CampStand.NameKey(building)), UiPalette.Etch);
+            Ui.Set(Title, m_Title.Track((long)building) ? m_Title.Keep(Loc.T(CampStand.NameKey(building))) : m_Title.Text, UiPalette.Etch);
             // the barracks: the kinds of stall they have opened in the sewers, to see (nothing to pick)
             bool stalls = building == CampBuilding.Barracks;
             int count = stalls ? MetaRules.StallKinds : MetaRules.PickCount(building), mine = me.CampStands.PickOf(building);
+            if (m_Names.Length != Cards.Length)
+            {
+                m_Names = new LabelCache[Cards.Length];
+                for (int i = 0; i < m_Names.Length; i++) m_Names[i] = new LabelCache();
+            }
             for (int k = 0; k < Cards.Length; k++)
             {
                 var v = Cards[k];
@@ -86,7 +96,12 @@ namespace Stealth.UI
                 if (sprite != null && v.Icon.sprite != sprite) v.Icon.sprite = sprite;
                 Ui.Show(v.Unknown, !open);
                 Ui.Show(v.Name, open);
-                if (open) Ui.Set(v.Name, stalls ? Loc.T(MetaRules.StallKey((SewerStall)k)) : building == CampBuilding.Hr ? Loc.T($"start.class.{k}") : Loc.T(ItemCatalog.NameKey((byte)shape)), UiPalette.Etch);
+                if (open)
+                {
+                    var name = m_Names[k];
+                    Ui.Set(v.Name, !name.Track((long)building, shape) ? name.Text
+                        : name.Keep(stalls ? Loc.T(MetaRules.StallKey((SewerStall)k)) : building == CampBuilding.Hr ? Loc.T($"start.class.{k}") : Loc.T(ItemCatalog.NameKey((byte)shape))), UiPalette.Etch);
+                }
                 bool picked = !stalls && open && k == mine;
                 Ui.Show(v.Picked, picked);
                 if (v.PickedStamp != null && v.PickedStamp.activeSelf != picked) v.PickedStamp.SetActive(picked);

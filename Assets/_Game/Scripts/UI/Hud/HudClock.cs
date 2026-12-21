@@ -60,13 +60,19 @@ namespace Stealth.UI
             var color = UiPalette.HeatSteel(HouseClockRules.Heat((int)stage, (int)AwarenessStage.Full));
             if (m_Hud.ClockPanel.color != color) m_Hud.ClockPanel.color = color;
             int shown = Mathf.FloorToInt(percent);
-            if (shown != m_Shown) { m_Shown = shown; m_Hud.ClockTime.text = Loc.F("hud.awareness", shown); }
+            if (shown != m_Shown || m_ShownLoc != Loc.Version) { (m_Shown, m_ShownLoc) = (shown, Loc.Version); m_Hud.ClockTime.text = Loc.F("hud.awareness", shown); }
             if (m_Hud.HouseTime != null)
             {
                 int secs = Mathf.FloorToInt(gm.HouseClock);
                 if (secs != m_Secs) { m_Secs = secs; m_Hud.HouseTime.text = HouseClockRules.Format(secs); }
             }
-            string left = stage >= AwarenessStage.Full ? "" : HouseClockRules.Format(HouseClockRules.TimeToFull(percent, gm.AwarenessTime));
+            string left = "";
+            if (stage < AwarenessStage.Full)
+            {
+                // (the plate shows whole seconds: made again only when they change)
+                float toFull = HouseClockRules.TimeToFull(percent, gm.AwarenessTime);
+                left = m_LeftText.Track(Mathf.Max(0, Mathf.FloorToInt(toFull))) ? m_LeftText.Keep(HouseClockRules.Format(toFull)) : m_LeftText.Text;
+            }
             if (m_Hud.ClockNext.text != left) m_Hud.ClockNext.text = left;
             if (m_Hud.AwarenessCells != null)
             {
@@ -106,7 +112,8 @@ namespace Stealth.UI
             }
         }
 
-        int m_Shown = -1, m_Secs = -1;
+        int m_Shown = -1, m_ShownLoc = -1, m_Secs = -1;
+        readonly LabelCache m_LeftText = new();
 
         /// <summary>
         /// A stage's share of the meter moved to the middle of the nearest gap between two segments (a notch never cuts a

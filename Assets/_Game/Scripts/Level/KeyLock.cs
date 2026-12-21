@@ -18,11 +18,9 @@ namespace Stealth.Level
         public override Vector3 Point => transform.position + Vector3.up * 1.1f;
 
         /// <summary>The key works only from the hand.</summary>
-        public static bool HasKey(PlayerController player) =>
-            player.TryGetComponent<PlayerInventory>(out var inventory) && inventory.Backpack.Holds(ItemCatalog.Key);
+        public static bool HasKey(PlayerController player) => player.Inventory is var inventory && inventory != null && inventory.Backpack.Holds(ItemCatalog.Key);
 
-        static bool Carries(PlayerController player) =>
-            player.TryGetComponent<PlayerInventory>(out var inventory) && inventory.Backpack.Has(ItemCatalog.Key);
+        static bool Carries(PlayerController player) => player.Inventory is var inventory && inventory != null && inventory.Backpack.Has(ItemCatalog.Key);
 
         public override string Prompt(PlayerController player, out bool available)
         {

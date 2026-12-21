@@ -88,6 +88,7 @@ namespace Stealth.Vehicles
         Quaternion m_SteeringRest, m_GrinderRest, m_GrinderRest2;
         Vector3 m_BodyRest;
         float m_Spin, m_Distance, m_Grind, m_RemoteSpeed, m_RemoteSteer;
+        float m_ShownSpin = float.NaN, m_ShownSteer = float.NaN, m_ShownRatio = float.NaN, m_ShownGrind = float.NaN; // what the parts show
         Vector3 m_LastPos;
         float m_LastYaw;
         Pose m_Was, m_Now;   // where the car stood as this frame began and where its Update put it: who walks in it goes along
@@ -275,9 +276,22 @@ namespace Stealth.Vehicles
         /// <summary>The door a seat is reached through (<see cref="CarSeat.Door"/>, <see cref="CarDoors"/>); −1 none.</summary>
         public int DoorOf(int seat)
         {
-            if (seat < 0 || seat >= SeatCount || Seats[seat] == null) return -1;
-            var use = Seats[seat].GetComponent<CarSeat>();
+            var use = UseOf(seat);
             return use != null ? use.Door : -1;
+        }
+
+        CarSeat[] m_SeatUses;
+
+        /// <summary>A seat's <see cref="CarSeat"/>, or null (looked up once: asked many times a frame).</summary>
+        CarSeat UseOf(int seat)
+        {
+            if (seat < 0 || seat >= SeatCount) return null;
+            if (m_SeatUses == null || m_SeatUses.Length != Seats.Length)
+            {
+                m_SeatUses = new CarSeat[Seats.Length];
+                for (int i = 0; i < Seats.Length; i++) if (Seats[i] != null) Seats[i].TryGetComponent(out m_SeatUses[i]);
+            }
+            return m_SeatUses[seat];
         }
 
         /// <summary>A seat within reach of the glovebox (the panic button): the driver's and the passenger's — on a car with
@@ -317,7 +331,7 @@ namespace Stealth.Vehicles
         // ------------------------------------------------------------------ walking inside
 
         /// <summary>How high this seat is over the floor under its feet, metres.</summary>
-        public float SeatHeight(int seat) => Seats[seat] != null && Seats[seat].TryGetComponent<CarSeat>(out var use) ? use.Height : 0.43f;
+        public float SeatHeight(int seat) => UseOf(seat) is var use && use != null ? use.Height : 0.43f;
 
         /// <summary>Whether feet at this point stand in the car's saloon (<see cref="CarShell"/>; a car without one — never).</summary>
         public bool Inside(Vector3 world) => Shell != null && Shell.Holds(Frame.InverseTransformPoint(world));
@@ -355,7 +369,8 @@ namespace Stealth.Vehicles
             float bestMiss = float.PositiveInfinity;
             for (int i = 0; i < SeatCount; i++)
             {
-                if (DoorOf(i) != door || Seats[i] == null || !Seats[i].TryGetComponent<CarSeat>(out var seat)) continue;
+                var seat = UseOf(i);
+                if (DoorOf(i) != door || seat == null) continue;
                 var to = seat.Point - player;
                 to.y = 0f;
                 float miss = view.Miss(seat.Point, seat.Point);
@@ -472,7 +487,7 @@ namespace Stealth.Vehicles
 
         /// <summary>Where one stands getting up from a seat inside the car (<see cref="CarSeat.Stand"/>: the saloon's), in the world; null — one gets out beside the car.</summary>
         public Vector3? StandPoint(int seat) =>
-            seat >= 0 && seat < SeatCount && Seats[seat] != null && Seats[seat].TryGetComponent<CarSeat>(out var use) && use.Stand != Vector3.zero
+            UseOf(seat) is var use && use != null && use.Stand != Vector3.zero
                 ? transform.TransformPoint(use.Stand) : null;
 
         /// <summary>
@@ -561,8 +576,10 @@ namespace Stealth.Vehicles
 
         bool LocalDriver => Driver != Nobody && Driver == Session.LocalClientId;
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("Car.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             float dt = Time.deltaTime;
             m_Was = m_Now = FramePose;
             if (dt <= 0f) return;
@@ -650,7 +667,9 @@ namespace Stealth.Vehicles
             pos = PushedOut(pos, rot); // already in a wall (spawned so, pushed by the network): out of it, never through
             // on the floor: the grate under the wheels (not the car itself, a player, a thing lying around)
             if (Ground(pos, out float floor)) pos.y = Mathf.MoveTowards(pos.y, floor, 4f * dt);
-            transform.SetPositionAndRotation(pos, rot);
+            // parked: the same pose again would re-sync the whole car's hierarchy and its colliders for nothing (exact compare:
+            // a crawl of a hair a frame still moves it)
+            if (!pos.Equals(transform.position) || !rot.Equals(transform.rotation)) transform.SetPositionAndRotation(pos, rot);
         }
 
         /// <summary>The hull's box for wall checks at a pose: a little lower than the hull and lifted off the floor.</summary>
@@ -744,16 +763,30 @@ namespace Stealth.Vehicles
             var s = m_Physics.Settings;
             m_Distance += Mathf.Abs(speed) * dt;
             m_Spin = (m_Spin + speed * dt / 0.42f * Mathf.Rad2Deg) % 360f;
-            for (int i = 0; i < Wheels.Length; i++)
+            // a standing car's wheels, steering wheel and grinders are not written again (the same pose as last frame)
+            if (m_Spin != m_ShownSpin || steer != m_ShownSteer)
             {
-                if (Wheels[i] == null) continue;
-                float yaw = i < 2 ? steer : 0f;
-                Wheels[i].localRotation = m_WheelRest[i] * Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(m_Spin, 0f, 0f);
+                for (int i = 0; i < Wheels.Length; i++)
+                {
+                    if (Wheels[i] == null) continue;
+                    float yaw = i < 2 ? steer : 0f;
+                    Wheels[i].localRotation = m_WheelRest[i] * Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(m_Spin, 0f, 0f);
+                }
+                m_ShownSpin = m_Spin;
             }
-            if (Steering != null) Steering.localRotation = m_SteeringRest * CarLook.SteeringWheel(steer, s.SteeringRatio);
+            if (steer != m_ShownSteer || s.SteeringRatio != m_ShownRatio)
+            {
+                if (Steering != null) Steering.localRotation = m_SteeringRest * CarLook.SteeringWheel(steer, s.SteeringRatio);
+                m_ShownSteer = steer;
+                m_ShownRatio = s.SteeringRatio;
+            }
             m_Grind = (m_Grind + (Grinding ? 1800f : EngineOn ? 540f : 0f) * dt) % 360f;
-            if (Grinder != null) Grinder.localRotation = m_GrinderRest * Quaternion.Euler(m_Grind, 0f, 0f);
-            if (Grinder2 != null) Grinder2.localRotation = m_GrinderRest2 * Quaternion.Euler(-m_Grind, 0f, 0f);
+            if (m_Grind != m_ShownGrind)
+            {
+                if (Grinder != null) Grinder.localRotation = m_GrinderRest * Quaternion.Euler(m_Grind, 0f, 0f);
+                if (Grinder2 != null) Grinder2.localRotation = m_GrinderRest2 * Quaternion.Euler(-m_Grind, 0f, 0f);
+                m_ShownGrind = m_Grind;
+            }
             if (Body != null)
             {
                 // the suspension: a light bounce on the grate's panels, a nod when speeding up / braking, a lean in turns
@@ -762,8 +795,11 @@ namespace Stealth.Vehicles
                                + (EngineOn ? Mathf.Sin(Time.time * 47f) * 0.0025f : 0f); // the engine shakes it a little
                 float pitch = Mathf.Clamp(-(HasAuthority ? m_Physics.Accel : 0f) * s.PitchPerAccel, -3f, 3f);
                 float roll = steer / Mathf.Max(1f, s.MaxSteer) * Mathf.Clamp01(Mathf.Abs(speed) / s.MaxSpeed) * s.Roll;
-                Body.localPosition = Vector3.Lerp(Body.localPosition, m_BodyRest + Vector3.up * bounce, 1f - Mathf.Exp(-20f * dt));
-                Body.localRotation = Quaternion.Slerp(Body.localRotation, Quaternion.Euler(pitch, 0f, -roll), 1f - Mathf.Exp(-6f * dt));
+                Body.GetLocalPositionAndRotation(out var bodyAt, out var bodyTurn);
+                var at = Vector3.Lerp(bodyAt, m_BodyRest + Vector3.up * bounce, 1f - Mathf.Exp(-20f * dt));
+                var turn = Quaternion.Slerp(bodyTurn, Quaternion.Euler(pitch, 0f, -roll), 1f - Mathf.Exp(-6f * dt));
+                // settled: the same pose is not written again (the body carries the shell's colliders)
+                if (!at.Equals(bodyAt) || !turn.Equals(bodyTurn)) Body.SetLocalPositionAndRotation(at, turn);
             }
             const bool lights = true; // high beams on all the time: the sewer is pitch dark
             if (Headlights == null) return;

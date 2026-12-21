@@ -1,4 +1,4 @@
-using Stealth.Configs;
+﻿using Stealth.Configs;
 using Stealth.Enemies;
 using Stealth.Items;
 using Stealth.Level;
@@ -203,12 +203,16 @@ namespace Stealth.Game
         }
 
         /// <summary>Server: dryers whose time is up go quiet (and can be switched on again).</summary>
+        static readonly List<int> s_DryersDone = new(); // survives Play: a scratch list, cleared before each use (asked every frame while a dryer runs: no copy each time)
+
         internal void UpdateDryers()
         {
             if (m_Dryers.Count == 0) return;
-            foreach (var (prop, until) in m_Dryers.ToArray())
+            s_DryersDone.Clear();
+            foreach (var (prop, until) in m_Dryers)
+                if (Session.ServerTime >= until) s_DryersDone.Add(prop);
+            foreach (int prop in s_DryersDone)
             {
-                if (Session.ServerTime < until) continue;
                 m_Dryers.Remove(prop);
                 m_Game.OpenedKeys.Remove(OpenKeys.Dryer(prop));
             }

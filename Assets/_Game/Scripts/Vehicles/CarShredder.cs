@@ -61,8 +61,10 @@ namespace Stealth.Vehicles
         int m_LastVersion = -1;
         float m_ChipDebt;
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("CarShredder.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (!InRun || Mouth == null || PiecePrefab == null) return;
             var shredder = RunShredder;
             if (shredder.Version != m_LastVersion) Sync(shredder);

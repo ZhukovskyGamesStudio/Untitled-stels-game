@@ -36,7 +36,8 @@ namespace Stealth.UI
         {
             m_Ui.m_Expand = Mathf.MoveTowards(m_Ui.m_Expand, me.CursorMode ? 1f : 0f, Time.unscaledDeltaTime * 8f);
             // Compact while walking around: small and quiet, it only shows what you carry.
-            m_Ui.Panel.localScale = Vector3.one * Mathf.Lerp(InventoryUI.CompactScale, 1f, m_Ui.m_Expand);
+            var scale = Vector3.one * Mathf.Lerp(InventoryUI.CompactScale, 1f, m_Ui.m_Expand);
+            if (!m_Ui.Panel.localScale.Equals(scale)) m_Ui.Panel.localScale = scale; // (a write moves the whole canvas: only a change)
             float alpha = Mathf.Lerp(0.3f, 0.6f, m_Ui.m_Expand);
             Ui.Alpha(m_Ui.GridBackground, Mathf.Lerp(0.9f, 1f, m_Ui.m_Expand)); // the backpack itself: solid when open
             Ui.Alpha(m_Ui.HeaderBackground, alpha);
@@ -167,7 +168,8 @@ namespace Stealth.UI
         void DrawBody(PlayerController me)
         {
             if (m_Ui.BodyPanel == null) return;
-            m_Ui.BodyPanel.alpha = Mathf.InverseLerp(0.5f, 1f, m_Ui.m_Expand);
+            float bodyAlpha = Mathf.InverseLerp(0.5f, 1f, m_Ui.m_Expand);
+            if (m_Ui.BodyPanel.alpha != bodyAlpha) m_Ui.BodyPanel.alpha = bodyAlpha;
             if (m_Ui.LegsMark != null) Ui.Show(m_Ui.LegsMark, TraumaRules.Has(me.Traumas, Trauma.Legs));
             if (m_Ui.LungsMark != null) Ui.Show(m_Ui.LungsMark, TraumaRules.Has(me.Traumas, Trauma.Lungs));
         }

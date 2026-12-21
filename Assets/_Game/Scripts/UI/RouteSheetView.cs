@@ -34,8 +34,10 @@ namespace Stealth.UI
 
         void Awake() => m_Holder = GetComponentInParent<Player.PlayerController>(true);
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("RouteSheetView.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             var gm = View;
             var map = Map;
             if (gm == null || map == null || Area == null) return;

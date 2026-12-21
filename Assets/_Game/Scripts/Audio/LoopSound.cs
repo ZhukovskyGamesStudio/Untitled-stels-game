@@ -68,8 +68,10 @@ namespace Stealth.Audio
         }
 
         /// <summary>The floors between it and the listener muffle it (<see cref="AudioDirector.Muffle"/>).</summary>
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("LoopSound.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (m_FullSpeed > 0f) { UpdateMoving(); return; }
             if (Time.time < m_NextMuffle) return;
             m_NextMuffle = Time.time + 0.2f;

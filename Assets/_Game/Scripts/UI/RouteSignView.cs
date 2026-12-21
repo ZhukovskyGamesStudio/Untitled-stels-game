@@ -33,6 +33,8 @@ namespace Stealth.UI
         /// <summary>The smallest the name gets.</summary>
         const int TitleMin = 14;
 
+        readonly LabelCache m_FuelText = new();
+
         /// <summary>Shows the house's kind icon.</summary>
         public void ShowIcons(Stealth.Level.HouseKind kind)
         {
@@ -59,7 +61,7 @@ namespace Stealth.UI
             if (Fuel != null)
             {
                 Fuel.enabled = cost;
-                string n = cost ? fuel.ToString() : "";
+                string n = cost ? m_FuelText.Number(fuel) : "";
                 if (Fuel.text != n) Fuel.text = n;
             }
             if (FuelIcon != null) FuelIcon.enabled = cost;
@@ -78,8 +80,10 @@ namespace Stealth.UI
         /// ambient light and the lamps in range with nothing in between, what the robots see a player by) darkens it. A
         /// world canvas is drawn unlit and shone at full brightness in the darkest tunnel. Twice a second.
         /// </summary>
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("RouteSignView.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (Shade == null || Time.time < m_NextLight) return;
             m_NextLight = Time.time + 0.5f;
             var s = Configs.Tuning.Perception.Illumination;

@@ -62,8 +62,10 @@ namespace Stealth.UI
             if (k > 0f) Content.localScale = Vector3.one * k;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("StudioSplash.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             Fit();
             // the first frames after loading are long: the clock starts once the game runs smoothly
             if (m_Frames++ < 2) return;

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace Stealth.Level
@@ -199,13 +199,28 @@ namespace Stealth.Level
                 yield return true;
                 if (Stale()) yield break;
             }
-            var baked = batcher.Bake();
-            foreach (var b in baked) s_Meshes.Add(b.Mesh);
+            // (the meshes are the level's from the first: one left half-made by a cleared house goes with it — Clear)
+            var baked = new List<BakedBatch>();
+            int kept = 0;
+            foreach (var _ in batcher.BakeSteps(baked))
+            {
+                for (; kept < baked.Count; kept++) s_Meshes.Add(baked[kept].Mesh);
+                yield return true;
+                if (Stale()) yield break;
+            }
+            for (; kept < baked.Count; kept++) s_Meshes.Add(baked[kept].Mesh);
             // their shadows: one mesh a group, one draw in a lamp's shadow view instead of one a material (MeshBatcher.BakeShadows)
             var absorbed = new bool[baked.Count];
-            var shadows = VisualStyles.Config != null && VisualStyles.Config.ShadowCaster != null && !Stealth.Game.DevFlags.NoShadowProxies
-                ? MeshBatcher.BakeShadows(baked, absorbed) : new List<(Vector3Int, Mesh, bool)>();
-            foreach (var (_, m, _) in shadows) s_Meshes.Add(m);
+            var shadows = new List<(Vector3Int chunk, Mesh mesh, bool twoSided)>();
+            int keptShadows = 0;
+            if (VisualStyles.Config != null && VisualStyles.Config.ShadowCaster != null && !Stealth.Game.DevFlags.NoShadowProxies)
+                foreach (var _ in MeshBatcher.BakeShadowsSteps(baked, absorbed, shadows))
+                {
+                    for (; keptShadows < shadows.Count; keptShadows++) s_Meshes.Add(shadows[keptShadows].mesh);
+                    yield return true;
+                    if (Stale()) yield break;
+                }
+            for (; keptShadows < shadows.Count; keptShadows++) s_Meshes.Add(shadows[keptShadows].mesh);
             int first = s_Batches.Count;
             MeshBatcher.Spawn(baked, holder, root, "Props", s_Batches);
             for (int i = 0; i < baked.Count; i++)

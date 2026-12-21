@@ -92,8 +92,10 @@ namespace Stealth.Audio
             m_Jitter.Push(sequence, buffer, offset, length);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("VoicePlayback.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var s = Tuning.Audio.Voice;
             float dt = Time.unscaledDeltaTime;
             // Decode only as much as the audio thread will play before the next frame (and a frame's worth more): the rest of

@@ -364,15 +364,22 @@ namespace Stealth.Game
             else m_Agent.Warp(transform.position);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("StorageBot.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (!Session.IsServer || m_Agent == null) return;
             Motion = MotionNow();
             if (m_Legs.Count == 0)
             {
                 // asleep in the trunk: it rides along wherever the car goes
                 if (m_InTrunk && TrunkSpot() is Vector3 trunk && Berth is Transform berth)
-                    transform.SetPositionAndRotation(trunk, Quaternion.LookRotation(Vector3.ProjectOnPlane(-berth.forward, Vector3.up).normalized + Vector3.forward * 1e-4f));
+                {
+                    var turn = Quaternion.LookRotation(Vector3.ProjectOnPlane(-berth.forward, Vector3.up).normalized + Vector3.forward * 1e-4f);
+                    // (the car parked: the same pose is not written again — it would re-sync the robot's colliders for nothing)
+                    transform.GetPositionAndRotation(out var standsAt, out var standsTurned);
+                    if (!trunk.Equals(standsAt) || !turn.Equals(standsTurned)) transform.SetPositionAndRotation(trunk, turn);
+                }
                 return;
             }
             var leg = m_Legs[0];

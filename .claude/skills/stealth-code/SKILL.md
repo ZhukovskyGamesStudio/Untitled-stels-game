@@ -226,6 +226,7 @@ Never a mask of your own (`~0`, `~(1 << 2)`, `Physics.DefaultRaycastLayers`): sa
 - Distances and yaws on the floor are `FlatMath` (Core/Game: `Distance`, `Length`, `SqrDistance` for comparing, `Yaw`), a smoothstep is
   `Mathf.SmoothStep(0f, 1f, t)`: no private copies (`ConventionTests.FloorMeasuresComeFromFlatMath`); a person's hand or body
   moving from one place to another is `HandMotion.MinJerk` (and `HandMotion.Duration` for how long), not a smoothstep.
+- Every `Update`/`LateUpdate`/`FixedUpdate` opens with its own marker — `static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("<Class>.Update");` above it, `using var frameMark = s_UpdateMark.Auto();` first in it; a part of a method is a marker's `Begin`/`End`, never `Profiler.BeginSample` (the [Perf] log's recorders do not see it; `ConventionTests.EveryFrameMethodCarriesItsMarker`).
 - No `GetComponent` in `Update` over all objects — keep references or use the base class's virtual properties (`Detector.IsChasing`).
 
 ## Checklist: a new robot or sensor

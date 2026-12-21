@@ -70,7 +70,12 @@ namespace Stealth.Enemies
             m_LastPos = transform.position;
         }
 
-        void LateUpdate() => Step(Time.deltaTime);
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("ProceduralLegs.LateUpdate");
+        void LateUpdate()
+        {
+            using var frameMark = s_LateUpdateMark.Auto();
+            Step(Time.deltaTime);
+        }
 
         /// <summary>One frame of the legs (the game's LateUpdate; a still picture's tool steps them itself).</summary>
         public void Step(float dt)

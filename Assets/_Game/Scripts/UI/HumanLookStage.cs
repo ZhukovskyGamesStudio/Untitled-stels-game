@@ -99,12 +99,19 @@ namespace Stealth.UI
             foreach (var l in GetComponentsInChildren<Light>(true)) ShadowLights.Meet(l);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("HumanLookStage.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             // standing in its Idle: nothing held, nowhere to go
             if (m_Rig != null) m_Rig.Pose(0f, false, false, 0f);
         }
 
-        void LateUpdate() => Aim();
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("HumanLookStage.LateUpdate");
+        void LateUpdate()
+        {
+            using var frameMark = s_LateUpdateMark.Auto();
+            Aim();
+        }
     }
 }

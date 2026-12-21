@@ -88,7 +88,7 @@ namespace Stealth.UI
             int idx = crate != null ? crate.IndexAt(cell) : -1;
             if (idx < 0) return;
             var e = crate.Items[idx];
-            m_Ui.TooltipText = ItemCatalog.Describe(e.Shape, e.Color);
+            m_Ui.TooltipText = m_Ui.Describe(e.Shape, e.Color);
             if (!press) return;
             m_Ui.Source = InventoryUI.DragSource.Crate;
             DragCrated = e;

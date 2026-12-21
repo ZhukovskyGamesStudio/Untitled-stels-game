@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Stealth.Game;
 using Stealth.Level;
 using Stealth.Player;
@@ -26,10 +27,23 @@ namespace Stealth.UI
 
         SewerLocation m_Sewer;
 
+        /// <summary>A tunnel's panel words as last made, with what they were made from: made again only when one of those changes.</summary>
+        sealed class SignTexts
+        {
+            public readonly LabelCache Title = new(), Status = new();
+            public readonly List<(ulong client, string nick)> Voters = new();
+            public string VoterLine = "";
+        }
+
+        SignTexts[] m_Signs = System.Array.Empty<SignTexts>();
+        readonly List<(ulong client, string nick)> m_Voters = new();
+
         void Awake() => m_Sewer = GetComponent<SewerLocation>();
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("SewerRoute.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var gm = View;
             if (!InRun || Route == null || m_Sewer == null) return;
             var options = View.RouteOptions;
@@ -44,18 +58,48 @@ namespace Stealth.UI
                 int lane = options[way];
                 var node = Route.Node(View.Level.Index + 1, lane);
                 sign.ShowIcons(node.Kind);
+                if (m_Signs.Length != m_Sewer.Branches.Length)
+                {
+                    m_Signs = new SignTexts[m_Sewer.Branches.Length];
+                    for (int i = 0; i < m_Signs.Length; i++) m_Signs[i] = new SignTexts();
+                }
+                var texts = m_Signs[tunnel];
 
-                string voters = "";
+                // who stands in this way (their names in their colours): the line is made again only when they change
+                m_Voters.Clear();
                 foreach (var p in PlayerController.All)
                     if (Votes.All.TryGetValue(p.ClientId, out int l) && l == lane)
-                        voters += (voters.Length > 0 ? ", " : "") +
-                                  $"<color=#{ColorUtility.ToHtmlStringRGB(UiPalette.InkOf(PlayerLooks.TeamColor(PlayerLooks.SlotOf(p.ClientId))))}>{p.Nick}</color>";
+                        m_Voters.Add((p.ClientId, p.Nick));
+                if (!SameVoters(m_Voters, texts.Voters))
+                {
+                    texts.Voters.Clear();
+                    texts.Voters.AddRange(m_Voters);
+                    string line = "";
+                    foreach (var (client, nick) in m_Voters)
+                        line += (line.Length > 0 ? ", " : "") +
+                                $"<color=#{ColorUtility.ToHtmlStringRGB(UiPalette.InkOf(PlayerLooks.TeamColor(PlayerLooks.SlotOf(client))))}>{nick}</color>";
+                    texts.VoterLine = line;
+                    texts.Status.Track(-1); // (the line in the status changed)
+                }
+                string voters = texts.VoterLine;
                 bool going = gm.GoAt > 0 && View.ChosenLane == lane;
                 bool waiting = !going && View.ChosenLane == lane; // chosen: the car waits for everyone to get in
-                string status = going ? Loc.F("route.going", Mathf.CeilToInt(Mathf.Max(0f, (float)(gm.GoAt - Session.ServerTime))))
-                    : waiting ? (View.Collected < gm.CostOf(lane) ? Loc.F("banner.fuel_short", View.Collected, gm.CostOf(lane)) : Loc.T("route.board"))
-                    : voters.Length > 0 ? Loc.F("route.here", voters) : "";
-                sign.Show(RouteNode.KindName(node.Kind), View.Quota > 0 ? gm.CostOf(lane) : 0, status); // every way costs its own fuel
+                int cost = waiting || View.Quota > 0 ? gm.CostOf(lane) : 0; // (worked out only where it is shown)
+                string status;
+                if (going)
+                {
+                    int seconds = Mathf.CeilToInt(Mathf.Max(0f, (float)(gm.GoAt - Session.ServerTime)));
+                    status = texts.Status.Track(1, seconds) ? texts.Status.Keep(Loc.F("route.going", seconds)) : texts.Status.Text;
+                }
+                else if (waiting)
+                {
+                    int collected = View.Collected;
+                    status = texts.Status.Track(2, ((long)collected << 32) | (uint)cost)
+                        ? texts.Status.Keep(collected < cost ? Loc.F("banner.fuel_short", collected, cost) : Loc.T("route.board")) : texts.Status.Text;
+                }
+                else status = voters.Length > 0 ? texts.Status.Track(3) ? texts.Status.Keep(Loc.F("route.here", voters)) : texts.Status.Text : "";
+                string title = texts.Title.Track((long)node.Kind) ? texts.Title.Keep(RouteNode.KindName(node.Kind)) : texts.Title.Text;
+                sign.Show(title, View.Quota > 0 ? cost : 0, status); // every way costs its own fuel
                 sign.Frame.color = going || waiting ? UiPalette.MarkOrange : voters.Length > 0 ? UiPalette.MarkBlue : UiPalette.PaperShade;
 
                 // Fully visible when looked at, otherwise only a hint of it.
@@ -68,6 +112,14 @@ namespace Stealth.UI
                 if (going || waiting || voters.Length > 0) target = 1f;
                 sign.Group.alpha = Mathf.MoveTowards(sign.Group.alpha, target, Time.deltaTime * 3f);
             }
+        }
+
+        static bool SameVoters(List<(ulong client, string nick)> a, List<(ulong client, string nick)> b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+                if (a[i].client != b[i].client || !string.Equals(a[i].nick, b[i].nick)) return false;
+            return true;
         }
     }
 }

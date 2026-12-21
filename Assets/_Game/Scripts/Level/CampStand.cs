@@ -32,6 +32,9 @@ namespace Stealth.Level
         public CampBuilding Building { get; private set; }
 
         int m_ShownLevel = -1;
+        MetaProgress m_LevelOf;          // whose counters, at which version, it was taken from
+        int m_LevelVersion;
+        MetaSettings m_LevelRules;
 
         public override UseKind Kind => UseKind.CampStand;
         public override float Reach => 2.4f;
@@ -93,10 +96,21 @@ namespace Stealth.Level
             return available ? Loc.T(NameKey(Building)) : null;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("CampStand.Update");
         void Update()
         {
-            int level = LevelNow;
-            if (level == m_ShownLevel || Title == null) return;
+            using var frameMark = s_UpdateMark.Auto();
+            if (Title == null) return;
+            var camp = InRun ? Camp : null;
+            var rules = GameManager.CampRules;
+            int version = camp != null ? camp.Version : -1;
+            // the level follows the camp's counters alone: looked at again only when they have changed
+            if (m_ShownLevel >= 0 && camp == m_LevelOf && version == m_LevelVersion && rules == m_LevelRules) return;
+            m_LevelOf = camp;
+            m_LevelVersion = version;
+            m_LevelRules = rules;
+            int level = MetaRules.Level(Building, camp, rules);
+            if (level == m_ShownLevel) return;
             m_ShownLevel = level;
             Title.text = level > 0 ? Loc.T(NameKey(Building)) : "?";
             if (Goal != null) Goal.text = level > 0 ? "" : GoalLine(Building);

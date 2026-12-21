@@ -76,7 +76,8 @@ namespace Stealth.UI
                 m_Hud.TabletScreen.localScale = Vector3.one * (box.size.x / GameHUD.TabletScreenWidth);
             }
             if (!m_Hud.TabletScreen.gameObject.activeSelf) m_Hud.TabletScreen.gameObject.SetActive(true);
-            m_Hud.TabletMap.Upgraded = me.TryGetComponent<PlayerInventory>(out var tabletInv) && tabletInv.Backpack.HoldsExactly(ItemCatalog.ProTablet);
+            var tabletInv = me.Inventory;
+            m_Hud.TabletMap.Upgraded = tabletInv != null && tabletInv.Backpack.HoldsExactly(ItemCatalog.ProTablet);
             m_Hud.TabletMap.Refresh(gm, me);
         }
     }

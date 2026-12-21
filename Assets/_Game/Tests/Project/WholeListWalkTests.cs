@@ -49,7 +49,7 @@ namespace Stealth.Tests
             ["Level/BodyShades.cs"] = (1, "the nearest bodies shade the floor, every frame: they move"),
             ["Level/HauntedSight.cs"] = (1, "a hallucination shows every robot as a person"),
             ["Level/ContactShadows.cs"] = (1, "the lamps nearest the eye"),
-            ["Level/PanelLights.cs"] = (2, "the lamps nearest the eye"),
+            ["Level/PanelLights.cs"] = (1, "the lamps that may light a panel, listed again when a lamp changes"),
             ["Level/RoomProbeField.cs"] = (1, "each room's light, a sum over its lamps"),
             ["Level/RoomGIField.cs"] = (3, "the house's light is solved: every lamp"),
             ["Level/SecurityTerminal.cs"] = (1, "the list a terminal shows: all of them"),

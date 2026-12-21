@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Stealth.Configs;
 using Stealth.Level;
 using UnityEngine;
@@ -92,6 +92,13 @@ namespace Stealth.Enemies
         /// <summary>Point on the intruder the sensors aim at (a share of the body height).</summary>
         public static Vector3 AimPoint(IIntruder p, float heightShare = 0.8f) => p.Position + Vector3.up * (p.Height * heightShare);
 
+        /// <summary>
+        /// The collider a ray met is the intruder's own: it hangs under the intruder's component (a robot taken as a target is
+        /// no component — nothing a ray meets is it). A walk up the hit's parents, not an interface lookup at every level of
+        /// the furniture a blocked ray met — 7 rays per robot per player per frame.
+        /// </summary>
+        static bool IsOf(Collider hit, IIntruder p) => p is Component body && hit.transform.IsChildOf(body.transform);
+
         /// <summary>Nothing solid between the eye and the intruder (doors, walls, slabs block).</summary>
         public static bool LineOfSight(Vector3 eye, IIntruder p, float heightShare = 0.8f)
         {
@@ -99,7 +106,7 @@ namespace Stealth.Enemies
             var dir = target - eye;
             float dist = dir.magnitude;
             if (Physics.Raycast(eye, dir / Mathf.Max(dist, 1e-4f), out var hit, dist + 0.5f, SightMask, QueryTriggerInteraction.Ignore))
-                return ReferenceEquals(hit.collider.GetComponentInParent<IIntruder>(), p);
+                return IsOf(hit.collider, p);
             return true;
         }
 
@@ -250,7 +257,7 @@ namespace Stealth.Enemies
                 float dist = dir.magnitude;
                 if (dist < 1e-3f) { seen++; continue; }
                 if (!Physics.Raycast(eye, dir / dist, out var hit, dist, SightMask, QueryTriggerInteraction.Ignore) ||
-                    ReferenceEquals(hit.collider.GetComponentInParent<IIntruder>(), p))
+                    IsOf(hit.collider, p))
                     seen++;
             }
             return seen / (float)BodySampleCount;

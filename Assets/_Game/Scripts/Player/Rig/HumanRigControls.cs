@@ -78,7 +78,7 @@ namespace Stealth.Player
             m_BrakeFoot = Mathf.MoveTowards(m_BrakeFoot, m_PedalsAt.Braking ? 1f : 0f, move);
             m_ClutchFoot = Mathf.MoveTowards(m_ClutchFoot, m_PedalsAt.Shifting ? 1f : 0f, move);
             var t = m_Rig.transform;
-            float size = t.lossyScale.y;
+            float size = m_Rig.m_Size; // (in the pass: AfterAnimation)
             Vector3 At(Vector3 p) => m_PedalsAt.Car.TransformPoint(p);
             void Foot(Transform thigh, Transform shin, Transform foot, Transform toe, float side, Vector3 from, Vector3 to, float over, float fromPitch, float aside)
             {
@@ -177,7 +177,7 @@ namespace Stealth.Player
         {
             if (m_Wheel <= 0f || !m_Driving || m_WheelAt.Car == null) return;
             m_Rig.BindBones();
-            float size = m_Rig.transform.lossyScale.y;
+            float size = m_Rig.m_Size; // (in the pass: AfterAnimation)
             var rim = Rim;
             void Hand(bool left, Transform upper, Transform fore, Transform hand, Vector3 local)
             {

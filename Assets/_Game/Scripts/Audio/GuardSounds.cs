@@ -46,8 +46,10 @@ namespace Stealth.Audio
             return state is RobotState.Chase or RobotState.Alerted ? (2, 1f) : (1, 1f);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("GuardSounds.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (Source == null || m_Robot == null) return;
             var (clip, gain) = Pick(m_Robot.RestingShown, m_Robot.State, m_Robot.IsHacked);
             var want = clip switch { 0 => Charging, 1 => Patrolling, 2 => Chasing, _ => null };

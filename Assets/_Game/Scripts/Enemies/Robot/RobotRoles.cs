@@ -389,6 +389,8 @@ namespace Stealth.Enemies
         /// Server, the maniac: it has one prey at a time (the first from a seeded place who is up); every period it learns
         /// roughly where they are and goes to look. A prey that went down (it carries its own away) — the next one.
         /// </summary>
+        static readonly List<bool> s_Up = new();
+
         void Stalk(float now)
         {
             var prey = PlayerController.Find(PreyId);
@@ -396,7 +398,8 @@ namespace Stealth.Enemies
             {
                 var all = PlayerController.All;
                 if (all.Count == 0) { PreyId = Detector.Nobody; return; }
-                var up = new List<bool>(all.Count);
+                var up = s_Up; // (every frame while nobody is up: no new list each time)
+                up.Clear();
                 foreach (var p in all) up.Add(!((IIntruder)p).IsDown);
                 int next = RoleRules.NextPrey(up, m_Robot.Errands.LootRng.Next(all.Count));
                 PreyId = next >= 0 ? all[next].ClientId : Detector.Nobody;
@@ -463,6 +466,7 @@ namespace Stealth.Enemies
             s_Spots.Clear();
             s_Doors.Clear();
             s_DoorsNear.Clear();
+            s_Up.Clear();
             s_Grilles.Clear();
             s_Grates.Clear();
         }

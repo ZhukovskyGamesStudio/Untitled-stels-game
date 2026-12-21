@@ -204,7 +204,12 @@ namespace Stealth.Player
         public static void Add(HazardKind kind, Vector3 position, float radius, double until) =>
             s_All.Add(new Patch { Kind = kind, Position = position, Radius = radius, Until = until });
 
-        public static void Expire(double now) => s_All.RemoveAll(p => p.Until <= now);
+        public static void Expire(double now)
+        {
+            // (asked every frame: a loop, not RemoveAll with a lambda that captures the time)
+            for (int i = s_All.Count - 1; i >= 0; i--)
+                if (s_All[i].Until <= now) s_All.RemoveAt(i);
+        }
 
         public static void Clear() => s_All.Clear();
 

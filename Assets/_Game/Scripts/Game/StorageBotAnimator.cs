@@ -52,8 +52,10 @@ namespace Stealth.Game
             Stealth.Level.XrayPasses.Show(this, look, m_Renderers);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("StorageBotAnimator.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
             var v = (transform.position - m_LastPos) / dt;
             m_LastPos = transform.position;

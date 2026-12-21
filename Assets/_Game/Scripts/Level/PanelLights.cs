@@ -25,7 +25,32 @@ namespace Stealth.Level
         static readonly int PanelsId = Shader.PropertyToID("_StealthPanels"), CountId = Shader.PropertyToID("_StealthPanelCount"),
             LtcId = Shader.PropertyToID("_StealthLtc");
         static readonly Vector4[] s_Data = new Vector4[Max * Stride];
-        static readonly System.Collections.Generic.List<(float distance, RoomLight lamp)> s_Near = new();
+        static readonly System.Collections.Generic.List<(float distance, RoomLight lamp, Vector3 at)> s_Near = new();
+        /// <summary>
+        /// Of the house's lamps, in <see cref="RoomLight.All"/>'s order, those that may be drawn as panels (<see cref="s_Lit"/>)
+        /// and the grids' burning fixtures (<see cref="s_Fixtures"/>), listed again only when a lamp changed
+        /// (<see cref="RoomLight.StateVersion"/>): five hundred lamps a hospital were walked five times a second for the few
+        /// that are drawn. What the list keeps is checked again at every tick; the order kept, the sorts come out the same.
+        /// </summary>
+        static readonly System.Collections.Generic.List<RoomLight> s_Lit = new(), s_Fixtures = new();
+        static int s_ListedAt;
+        static bool s_Listed;
+
+        /// <summary>The lists of lamps that may take a place, as the lamps stand now (only when one of them changed).</summary>
+        static void ListLamps()
+        {
+            if (s_Listed && s_ListedAt == RoomLight.StateVersion) return;
+            s_Listed = true;
+            s_ListedAt = RoomLight.StateVersion;
+            s_Lit.Clear();
+            s_Fixtures.Clear();
+            foreach (var lamp in RoomLight.All)
+            {
+                if (lamp == null || lamp.Lamp == null || lamp.Panels == null) continue;
+                if (lamp.Lamp.cullingMask != 0 && lamp.Panels.Length == 2) s_Lit.Add(lamp);
+                if (lamp.IsPanel && !lamp.Dead && lamp.Panels.Length > 0 && lamp.Output.maxColorComponent > 1e-4f) s_Fixtures.Add(lamp);
+            }
+        }
         static Texture2D s_Ltc;
         static bool s_Bound;
 
@@ -38,18 +63,20 @@ namespace Stealth.Level
                 s_Ltc = Resources.Load<Texture2D>("Lighting/LtcGgx");
                 if (s_Ltc != null) Shader.SetGlobalTexture(LtcId, s_Ltc);
             }
+            ListLamps();
             s_Near.Clear();
-            foreach (var lamp in RoomLight.All)
+            foreach (var lamp in s_Lit)
             {
                 // (a lamp the light budget hides has no culling mask and never reaches the shader's loop: it would only
                 // take a place. A lamp that is switched off is kept — when it comes on, its highlight is a rectangle from
                 // the first frame, not a round one until the next tick)
                 if (lamp == null || lamp.Lamp == null || lamp.Lamp.cullingMask == 0 || lamp.Panels == null || lamp.Panels.Length != 2) continue;
-                s_Near.Add(((lamp.Lamp.transform.position - eye).sqrMagnitude, lamp));
+                var at = lamp.Lamp.transform.position;
+                s_Near.Add(((at - eye).sqrMagnitude, lamp, at));
             }
             s_Near.Sort((a, b) => a.distance.CompareTo(b.distance));
             int n = Mathf.Min(s_Near.Count, Max);
-            for (int k = 0; k < n; k++) Pack(s_Data, k, s_Near[k].lamp.transform.localToWorldMatrix, s_Near[k].lamp.Lamp.transform.position);
+            for (int k = 0; k < n; k++) Pack(s_Data, k, s_Near[k].lamp.transform.localToWorldMatrix, s_Near[k].at);
             Shader.SetGlobalVectorArray(PanelsId, s_Data);
             Shader.SetGlobalFloat(CountId, s_Ltc != null ? n : 0);
             TickRects(eye);
@@ -83,14 +110,15 @@ namespace Stealth.Level
             }
             s_Keys.Clear();
             s_Carried.Clear();
-            foreach (var lamp in RoomLight.All)
+            foreach (var lamp in s_Fixtures)
             {
                 if (lamp == null || !lamp.IsPanel || lamp.Dead || lamp.Lamp == null || lamp.Panels == null || lamp.Panels.Length == 0 || lamp.Panels[0] == null) continue;
                 if (lamp.Output.maxColorComponent <= 1e-4f) continue;
                 // (this storey's: one hanging over the slab above, or under the floor, would only take a place)
-                float up = lamp.transform.position.y - eye.y;
+                var at = lamp.transform.position;
+                float up = at.y - eye.y;
                 if (up < -0.5f || up > 3.2f) continue;
-                float d = (lamp.transform.position - eye).sqrMagnitude;
+                float d = (at - eye).sqrMagnitude;
                 if (d > RectReach * RectReach) continue;
                 bool key = !lamp.CarriedNow && lamp.Lamp.enabled;
                 // (dev, -perfoff carried: the carried fixtures have no highlight — their walk was 0.8 of a garage frame's 11.6 ms and
@@ -197,6 +225,9 @@ namespace Stealth.Level
             Shader.SetGlobalFloat(RectKeysId, 0f);
             s_RoomsOf = null;
             s_Rooms.Clear();
+            s_Lit.Clear();
+            s_Fixtures.Clear();
+            s_Listed = false;
         }
 
         /// <summary>
@@ -227,6 +258,10 @@ namespace Stealth.Level
             s_RoomsOf = default;
             Rects = RectKeys = default;
             s_Bound = default;
+            s_Lit.Clear();
+            s_Fixtures.Clear();
+            s_ListedAt = default;
+            s_Listed = default;
         }
     }
 }

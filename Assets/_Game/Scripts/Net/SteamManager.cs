@@ -49,8 +49,10 @@ namespace Stealth.Net
 #endif
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("SteamManager.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
 #if !DISABLESTEAMWORKS
             if (Initialized) SteamAPI.RunCallbacks();
 #endif

@@ -46,9 +46,13 @@ namespace Stealth.Player
                 var a = VisualStyles.World;
                 // a thick black haze: the far tunnel sinks into black whatever the style's indoor haze looks like; the style's
                 // own ambient (the picture's, not gameplay's) all but gone
-                RenderSettings.fogDensity = Toward(RenderSettings.fogDensity, Mathf.Max(UndergroundFog, a.IndoorFogDensity * 3f), 3f);
-                RenderSettings.fogColor = Blend(RenderSettings.fogColor, a.IndoorFog * 0.1f, 4f);
-                RenderSettings.ambientLight = Blend(RenderSettings.ambientLight, VisualStyles.StyleAmbient * UndergroundAmbient, 4f);
+                float thick = RenderSettings.fogDensity;
+                FogDensity(thick, Toward(thick, Mathf.Max(UndergroundFog, a.IndoorFogDensity * 3f), 3f));
+                var fog = RenderSettings.fogColor;
+                FogColor(fog, Blend(fog, a.IndoorFog * 0.1f, 4f));
+                var ambient = RenderSettings.ambientLight;
+                var dimmed = Blend(ambient, VisualStyles.StyleAmbient * UndergroundAmbient, 4f);
+                if (!dimmed.Equals(ambient)) RenderSettings.ambientLight = dimmed;
                 VisualStyles.Underground = Toward(VisualStyles.Underground, 1f, 1.2f); // the tunnels' lamps as the style shows them there
                 m_AmbientDimmed = true;
                 m_Player.Camera.backgroundColor = RenderSettings.fogColor;
@@ -67,10 +71,23 @@ namespace Stealth.Player
             // in a smoke machine's cloud the air is thick and grey: a few steps of sight — the cloud the eyes are in (watching a
             // teammate, theirs: one's own body lying in smoke fogged their whole view)
             bool smoke = m_Player.Watching != null ? m_Player.Ailments.SmokeAt(m_Player.Watching.transform.position) : m_Player.InSmoke;
-            RenderSettings.fogDensity = Toward(RenderSettings.fogDensity, smoke ? Mathf.Max(air.IndoorFogDensity, m_Player.Ailments.AilmentTuning.SmokeDensity) : air.IndoorFogDensity, smoke ? 1.2f : 3f);
-            RenderSettings.fogColor = Blend(RenderSettings.fogColor, smoke ? SmokeColor : air.IndoorFog, 2f);
+            float density = RenderSettings.fogDensity;
+            FogDensity(density, Toward(density, smoke ? Mathf.Max(air.IndoorFogDensity, m_Player.Ailments.AilmentTuning.SmokeDensity) : air.IndoorFogDensity, smoke ? 1.2f : 3f));
+            var haze = RenderSettings.fogColor;
+            FogColor(haze, Blend(haze, smoke ? SmokeColor : air.IndoorFog, 2f));
             m_Player.Camera.backgroundColor = Color.black; // the gas pass adds the sky where nothing was drawn
             GasView.Show(layout, air, layout.IsInside(m_Player.Camera.transform.position));
+        }
+
+        // every frame: the engine's fog is written only when it changes (Equals: exact, Color's == is approximate)
+        static void FogDensity(float was, float value)
+        {
+            if (was != value) RenderSettings.fogDensity = value;
+        }
+
+        static void FogColor(Color was, Color value)
+        {
+            if (!was.Equals(value)) RenderSettings.fogColor = value;
         }
     }
 }

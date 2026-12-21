@@ -57,7 +57,12 @@ namespace Stealth.Level
             return Waiting ? Loc.T(available ? "use.courier" : "use.courier.none") : null;
         }
 
-        void Update() => Refresh();
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("ReactorCourier.Update");
+        void Update()
+        {
+            using var frameMark = s_UpdateMark.Auto();
+            Refresh();
+        }
 
         void Refresh()
         {

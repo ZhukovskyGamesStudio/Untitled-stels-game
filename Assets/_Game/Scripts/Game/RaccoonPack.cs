@@ -52,16 +52,21 @@ namespace Stealth.Game
         /// The things swing a little on their straps (every peer, from how fast Linus goes): each about its strap's point on
         /// the face, its own phase, a few degrees at a run, still at rest.
         /// </summary>
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("RaccoonPack.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
             var p = transform.position;
             float v = Vector3.Distance(p, m_LastPos) / dt;
             m_LastPos = p;
             if (v > 20f) v = 0f; // (a warp)
             m_Speed = Mathf.Lerp(m_Speed, v, 1f - Mathf.Exp(-6f * dt));
+            if (m_Speed < 1e-3f) m_Speed = 0f; // (at rest: still for good — the swing it leaves is a thousandth of a degree)
             m_Swing += dt * (3f + m_Speed * 2.5f);
             float amp = Sway * Mathf.Clamp01(m_Speed / 3f);
+            if (amp == 0f && m_Still) return; // (the pieces hang at rest already)
+            m_Still = amp == 0f;
             for (int i = 0; i < m_Shown && i < Pieces.Length; i++)
             {
                 if (Pieces[i] == null) continue;
@@ -70,11 +75,15 @@ namespace Stealth.Game
             }
         }
 
+        bool m_Still; // the pieces were last put at rest (no swing)
+
         /// <summary>The pack's level now (the backpack upgrade).</summary>
         static int LevelNow(IRunView gm) => Mathf.Clamp(Upgrades.Level(CarUpgrade.Kennel), 0, CarUpgrades.MaxLevelled);
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("RaccoonPack.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var gm = View;
             if (!InRun) return;
             var stash = Stash;
@@ -107,6 +116,7 @@ namespace Stealth.Game
             for (int i = 0; i < Pieces.Length; i++)
                 Show(i, i < items.Count ? items[i] : (InventoryEntry?)null, i < laid.Count ? laid[i] : default);
             m_Shown = Mathf.Min(items.Count, Pieces.Length);
+            m_Still = false; // (laid anew: put through the swing once more)
         }
 
         Transform Load(int level) => Loads != null && Loads.Length > 0 ? Loads[Mathf.Clamp(level, 0, Loads.Length - 1)] : null;

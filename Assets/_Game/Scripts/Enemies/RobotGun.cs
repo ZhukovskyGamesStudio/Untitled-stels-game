@@ -57,6 +57,9 @@ namespace Stealth.Enemies
         Vector3[] m_RoundA, m_RoundB;
         Quaternion m_UpperRest = Quaternion.identity, m_ForeRest = Quaternion.identity;
         Vector3 m_ForeAt;
+        /// <summary>What was last put on the joints: the barrels' angle (none yet: NaN), the arm at rest.</summary>
+        float m_BarrelsAt = float.NaN;
+        bool m_ArmAtRest;
 
         void Awake()
         {
@@ -103,8 +106,10 @@ namespace Stealth.Enemies
 
         bool Firing => m_BurstFrom >= 0f && Time.time - m_BurstFrom < m_BurstTime;
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("RobotGun.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             if (Model == null || Upper == null || Fore == null) return;
             float dt = Time.deltaTime, now = Time.time;
             bool off = m_Robot != null && m_Robot.IsHacked;
@@ -115,7 +120,12 @@ namespace Stealth.Enemies
             float want = Firing ? 1f : Windup ? Mathf.Clamp01((now - m_WindupFrom) / m_WindupTime) : 0f;
             m_Spin = want > m_Spin ? want : Mathf.MoveTowards(m_Spin, 0f, dt * 0.7f);
             m_Angle = Mathf.Repeat(m_Angle + m_Spin * FullSpin * 360f * dt, 360f);
-            if (Barrels != null) Barrels.localRotation = Quaternion.AngleAxis(m_Angle, BoreDir);
+            // (still barrels keep their angle: not written again every frame)
+            if (Barrels != null && m_Angle != m_BarrelsAt)
+            {
+                Barrels.localRotation = Quaternion.AngleAxis(m_Angle, BoreDir);
+                m_BarrelsAt = m_Angle;
+            }
 
             // the arm: to the aim, and back to rest after
             m_AimWeight = Mathf.MoveTowards(m_AimWeight, aiming ? 1f : 0f, dt * (aiming ? AimRate : RestRate));
@@ -126,12 +136,15 @@ namespace Stealth.Enemies
                 Upper.localRotation = Quaternion.Slerp(m_UpperRest, upper * m_UpperRest, w);
                 Fore.localPosition = Vector3.Lerp(m_ForeAt, elbowAt, w);
                 Fore.localRotation = Quaternion.Slerp(m_ForeRest, fore * m_ForeRest, w);
+                m_ArmAtRest = false;
             }
-            else
+            else if (!m_ArmAtRest)
             {
+                // (at rest it stays so: put once, not every frame)
                 Upper.localRotation = m_UpperRest;
                 Fore.localPosition = m_ForeAt;
                 Fore.localRotation = m_ForeRest;
+                m_ArmAtRest = true;
             }
 
             // the laser along the bore, to the first thing it meets
@@ -159,7 +172,8 @@ namespace Stealth.Enemies
                 for (; m_Fired < due; m_Fired++) Fire(m_Fired, now);
             }
             ShowRounds(now);
-            if (Flash != null) Flash.gameObject.SetActive(now < m_FlashUntil && !off);
+            bool flash = now < m_FlashUntil && !off;
+            if (Flash != null && Flash.gameObject.activeSelf != flash) Flash.gameObject.SetActive(flash);
         }
 
         void Fire(int shot, float now)
@@ -204,7 +218,7 @@ namespace Stealth.Enemies
 
         void Show(bool on)
         {
-            if (Laser != null) Laser.enabled = on;
+            if (Laser != null && Laser.enabled != on) Laser.enabled = on;
             if (Dot != null && Dot.gameObject.activeSelf != on) Dot.gameObject.SetActive(on);
         }
     }

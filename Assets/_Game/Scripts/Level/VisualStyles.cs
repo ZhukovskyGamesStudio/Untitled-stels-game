@@ -38,7 +38,15 @@ namespace Stealth.Level
         internal static void ShowEyeLift(float stops) => PublishLift(s_Lift = stops);
         static readonly int EyeLiftId = Shader.PropertyToID("_EyeLift");
         /// <summary>For the shaders whose light looks the same whatever the eye is used to (Stealth/Beam).</summary>
-        static void PublishLift(float stops) => Shader.SetGlobalFloat(EyeLiftId, stops);
+        static void PublishLift(float stops)
+        {
+            // (only a new value: a global set every frame while the eye has settled on its room)
+            if (stops == s_LiftPublished) return;
+            s_LiftPublished = stops;
+            Shader.SetGlobalFloat(EyeLiftId, stops);
+        }
+        /// <summary>The adaptation the shaders were last given (NaN: none yet — the next one is published whatever it is).</summary>
+        static float s_LiftPublished = float.NaN;
 
         /// <summary>
         /// The eye's adaptation, every frame (<see cref="EyeExposure"/>): metered by the light of the room the eye is in
@@ -1020,6 +1028,7 @@ namespace Stealth.Level
             s_EyeRoom = -1;
             s_EyeLogAt = default;
             s_Exposure = s_Lift = s_Want = s_Unanswered = default;
+            s_LiftPublished = float.NaN;
             PublishLift(0f);
             s_ExposureShown = float.NaN;
             s_TimeOf = default;

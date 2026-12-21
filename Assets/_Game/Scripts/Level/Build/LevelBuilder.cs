@@ -63,10 +63,17 @@ namespace Stealth.Level
 
             FrameBudget.Step = "house: slabs, roof, ground";
             // Ground under the building, slabs between floors (holes for stairs and atriums), the roof, the yard and its fence.
-            for (int f = 0; f < l.Floors; f++) m_Slabs.BuildSlab(f);
+            // (a step by the frame's budget between them: together they were a step of up to 80 ms, 2026-12-21 play log)
+            for (int f = 0; f < l.Floors; f++)
+            {
+                m_Slabs.BuildSlab(f);
+                if (FrameBudget.Over) yield return true;
+            }
             m_Slabs.BuildRoof();
+            if (FrameBudget.Over) yield return true;
             m_Slabs.BuildGrates();
             m_Slabs.BuildRisers();
+            if (FrameBudget.Over) yield return true;
             m_Slabs.BuildYard();
             yield return true;
 
@@ -80,10 +87,18 @@ namespace Stealth.Level
                 yield return true;
             }
             FrameBudget.Step = "house: lights, stairs";
-            foreach (var r in l.Rooms) m_Fixtures.BuildLights(r);
+            foreach (var r in l.Rooms)
+            {
+                m_Fixtures.BuildLights(r);
+                if (FrameBudget.Over) yield return true; // (the whole house's at once was a step of up to 65 ms)
+            }
             m_Fixtures.BuildProbes();
             if (m_Site.Art.LiveMirror != null) m_Site.Place(m_Site.Art.LiveMirror, "LiveMirror", Vector3.zero, Quaternion.identity);
-            foreach (var s in l.Stairs) m_Fixtures.BuildStair(s);
+            foreach (var s in l.Stairs)
+            {
+                m_Fixtures.BuildStair(s);
+                if (FrameBudget.Over) yield return true;
+            }
             yield return true;
             FrameBudget.Step = "house: doors, consoles, facade";
             m_Doors.PlaceDoors();
@@ -97,7 +112,7 @@ namespace Stealth.Level
             foreach (var step in m_City.BuildCitySteps(l.SizeX, l.SizeZ)) yield return step; // one mesh of its own: not static-batched
             yield return true;
             FrameBudget.Step = "house: utilities, switches";
-            m_Fixtures.BuildUtilities();
+            foreach (var step in m_Fixtures.BuildUtilitiesSteps()) yield return step; // (in one go a step of up to 95 ms)
             yield return true;
             m_Fixtures.BuildSwitches();
             yield return true;

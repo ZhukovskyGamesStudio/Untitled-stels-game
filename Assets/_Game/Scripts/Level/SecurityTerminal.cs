@@ -148,8 +148,10 @@ namespace Stealth.Level
             Show();
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("SecurityTerminal.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             LayOut();
             Sound(); // (first: it times the overflow that Show reads — Off)
             Feed();
@@ -619,9 +621,17 @@ namespace Stealth.Level
                 // the cameras have a terminal of their own: the hacking one lists the robots and the other devices
                 if (kind == TerminalKind.Cameras ? camera : !camera) into.Add(d);
             }
-            if (kind == TerminalKind.Cameras) into.Sort((a, b) => (a.Position - from).sqrMagnitude.CompareTo((b.Position - from).sqrMagnitude));
-            else into.Sort(HackListOrder);
+            if (kind == TerminalKind.Cameras)
+            {
+                s_SortFrom = from; // (read by the cached comparison at once: a lambda over `from` would be made anew each call)
+                into.Sort(s_NearestFirst);
+            }
+            else into.Sort(s_HackListOrder);
         }
+
+        static Vector3 s_SortFrom;
+        static readonly System.Comparison<Detector> s_NearestFirst = (a, b) => (a.Position - s_SortFrom).sqrMagnitude.CompareTo((b.Position - s_SortFrom).sqrMagnitude);
+        static readonly System.Comparison<Detector> s_HackListOrder = HackListOrder;
 
         /// <summary>The hacking terminal's list order: by kind, then by network id (stable, and nothing about distance).</summary>
         public static int HackListOrder(Detector a, Detector b)
@@ -638,6 +648,7 @@ namespace Stealth.Level
             s_ByIndex.Clear();
             s_Corners.Clear();
             s_Feeding = default;
+            s_SortFrom = default;
         }
     }
 }

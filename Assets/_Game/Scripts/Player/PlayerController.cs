@@ -23,6 +23,19 @@ namespace Stealth.Player
     [DefaultExecutionOrder(-10)] // after the car (-20), before the bodies: HumanRig poses a body where its player has been put
     public class PlayerController : MonoBehaviour, IIntruder
     {
+        static readonly Unity.Profiling.ProfilerMarker s_PcViewPoseHeld = new("PC.ViewPoseHeld");
+        static readonly Unity.Profiling.ProfilerMarker s_PcBenchUpgrades = new("PC.BenchUpgrades");
+        static readonly Unity.Profiling.ProfilerMarker s_PcGearCrafted = new("PC.GearCrafted");
+        static readonly Unity.Profiling.ProfilerMarker s_PcDuctSeat = new("PC.DuctSeat");
+        static readonly Unity.Profiling.ProfilerMarker s_PcNoiseGas = new("PC.NoiseGas");
+        static readonly Unity.Profiling.ProfilerMarker s_PcHand = new("PC.Hand");
+        static readonly Unity.Profiling.ProfilerMarker s_PcInteractions = new("PC.Interactions");
+        static readonly Unity.Profiling.ProfilerMarker s_PcSoundsCalloutsFog = new("PC.SoundsCalloutsFog");
+        static readonly Unity.Profiling.ProfilerMarker s_PcISafe = new("PC.I.Safe");
+        static readonly Unity.Profiling.ProfilerMarker s_PcIConsole = new("PC.I.Console");
+        static readonly Unity.Profiling.ProfilerMarker s_PcIStorage = new("PC.I.Storage");
+        static readonly Unity.Profiling.ProfilerMarker s_PcITerminal = new("PC.I.Terminal");
+        static readonly Unity.Profiling.ProfilerMarker s_PcIUse = new("PC.I.Use");
         // what it takes from the run (null with no game)
         static bool InRun => Run.Active;
         static GameReconnects Reconnects => Run.Reconnects;
@@ -371,14 +384,16 @@ namespace Stealth.Player
             return free;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("PlayerController.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (IsServer && Time.deltaTime > 0f) UpdateServer();
-            UnityEngine.Profiling.Profiler.BeginSample("PC.ViewPoseHeld");
+            s_PcViewPoseHeld.Begin();
             Hand.UpdateFlashlightView();
             BodyView.UpdateBody();
             Captivity.ShowHeld();
-            UnityEngine.Profiling.Profiler.EndSample();
+            s_PcViewPoseHeld.End();
             if (!IsOwner) return;
 
             Placement.PlaceOnLevelIfNeeded();
@@ -387,11 +402,11 @@ namespace Stealth.Player
             if (!UiFocus.PauseMenu && Controls.Offered(GameAction.Ghost) && Controls.Pressed(GameAction.Ghost)) SetGhost(!Ghost);
 
             bool cracking = Cracking != null || UsingTerminal != null || AtConsole != null; // busy at a dial, a lock or a terminal: no walking
-            UnityEngine.Profiling.Profiler.BeginSample("PC.BenchUpgrades");
+            s_PcBenchUpgrades.Begin();
             CraftedGear.UpdateBench(menu);
             UpgradeBench.UpdateUpgrades(menu);
             CampStands.UpdateCamp(menu);
-            UnityEngine.Profiling.Profiler.EndSample();
+            s_PcBenchUpgrades.End();
             if (AtUpgrades || AtCamp != null) cracking = true; // at the car upgrade bench: the mouse picks, nobody walks
             CursorMode = !menu && !Downed && !cracking && // in the hatch too: the stash and the sell area are in reach
                           (Controls.Held(GameAction.Hands) || HoldCursor || DevFlags.ForceHandsMode || AtBench || AtCrates);
@@ -408,43 +423,43 @@ namespace Stealth.Player
             Placement.UpdateLadder(input, Time.deltaTime);
             Placement.UpdatePassThrough();
             Motor.Seated = SeatIndex >= 0 || Climbing || Choosing; // on the ladder: the view turns, the ladder moves the body; picking the look: on the seat by the fire
-            UnityEngine.Profiling.Profiler.BeginSample("PC.GearCrafted");
+            s_PcGearCrafted.Begin();
             UseActions.HoldLook();
             Loadout.UpdateGearMotion();
             CraftedGear.UpdateCrafted();
-            UnityEngine.Profiling.Profiler.EndSample();
+            s_PcGearCrafted.End();
             // carried by a robot or held in a place: the body stays there (the view still turns)
             if (Captivity.HoldCaptive()) input = new PlayerInputState { Look = input.Look };
             else if (CrackingSafe != null && !menu && !Downed) // at a safe's dial: crouched before it, still (the mouse turns the dial)
                 Motor.Tick(new PlayerInputState { CrouchHeld = true }, true, false, Head, Camera, Time.deltaTime);
             else
             Motor.Tick(input, !menu && !Downed && !cracking, Downed, Head, Camera, Time.deltaTime);
-            UnityEngine.Profiling.Profiler.BeginSample("PC.DuctSeat");
+            s_PcDuctSeat.Begin();
             Placement.IntoDuctIfJumping();
             UseActions.UpdateSeat();
             UpdateCarSpot();
-            UnityEngine.Profiling.Profiler.EndSample();
+            s_PcDuctSeat.End();
             // seated, the body is put on its seat again now that the player is (UpdateBody ran before the seat moved
             // the player with the car: the body, and the view held to it, trailed by a frame's drive — the car shook)
             if (SeatIndex >= 0) BodyView.FollowRig();
             Crouching = Motor.IsCrouching;
             BodyView.SyncLookPitch();
 
-            UnityEngine.Profiling.Profiler.BeginSample("PC.NoiseGas");
+            s_PcNoiseGas.Begin();
             Noise.UpdateNoise();
             UpdateGas();
-            UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("PC.Hand");
+            s_PcNoiseGas.End();
+            s_PcHand.Begin();
             Hand.UpdateHand();
-            UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("PC.Interactions");
+            s_PcHand.End();
+            s_PcInteractions.Begin();
             UpdateInteractions();
-            UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("PC.SoundsCalloutsFog");
+            s_PcInteractions.End();
+            s_PcSoundsCalloutsFog.Begin();
             UseActions.WorkSounds();
             Callouts.UpdateCallouts();
             Air.UpdateFog();
-            UnityEngine.Profiling.Profiler.EndSample();
+            s_PcSoundsCalloutsFog.End();
         }
 
         internal bool PlacedInHatch;
@@ -502,11 +517,11 @@ namespace Stealth.Player
             Holds.UpdateHack(holdE);
             Holds.UpdateDoorHack(holdE);
 
-            UnityEngine.Profiling.Profiler.BeginSample("PC.I.Safe"); SafeCracking.UpdateSafe(); UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("PC.I.Console"); VaultPanels.UpdateConsole(); UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("PC.I.Storage"); UseActions.UpdateStorage(); UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("PC.I.Terminal"); Terminals.UpdateTerminal(holdE); UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("PC.I.Use"); UseActions.UpdateUse(holdE); UnityEngine.Profiling.Profiler.EndSample();
+            s_PcISafe.Begin(); SafeCracking.UpdateSafe(); s_PcISafe.End();
+            s_PcIConsole.Begin(); VaultPanels.UpdateConsole(); s_PcIConsole.End();
+            s_PcIStorage.Begin(); UseActions.UpdateStorage(); s_PcIStorage.End();
+            s_PcITerminal.Begin(); Terminals.UpdateTerminal(holdE); s_PcITerminal.End();
+            s_PcIUse.Begin(); UseActions.UpdateUse(holdE); s_PcIUse.End();
             // the quick slots: 1–3 put their thing in the hand (not at a lock panel: its number keys are its own)
             if (!AtVaultLock && CrackingSafe == null && !Driving && Inventory != null)
                 for (int slot = 0; slot < Backpack.QuickSlots; slot++)
@@ -535,8 +550,10 @@ namespace Stealth.Player
         internal bool WatchedHere => !IsOwner && Local != null && Local.Watching == this;
         internal static readonly List<PlayerController> Mates = new();
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("PlayerController.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             Callouts.ShowCalling();
             if (!IsOwner) { CarriedView.HoldInCar(); return; }
             if (Camera == null) return;

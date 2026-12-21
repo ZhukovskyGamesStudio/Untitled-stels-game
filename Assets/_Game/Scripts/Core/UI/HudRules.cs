@@ -346,11 +346,21 @@ namespace Stealth.UI
         /// <summary>The kind shown in each of <paramref name="max"/> slots (-1 = free), from what is hacked oldest first.</summary>
         public static int[] Layout(int max, System.Collections.Generic.IReadOnlyList<int> hackedOldestFirst)
         {
-            max = Mathf.Max(0, max);
-            var slots = new int[max];
-            int used = Mathf.Min(max, hackedOldestFirst?.Count ?? 0), free = max - used;
-            for (int i = 0; i < max; i++) slots[i] = i < free ? -1 : hackedOldestFirst[hackedOldestFirst.Count - used + (i - free)];
+            var slots = new int[Mathf.Max(0, max)];
+            Layout(max, hackedOldestFirst, slots);
             return slots;
+        }
+
+        /// <summary>
+        /// The same into the first slots of <paramref name="into"/>, a buffer the caller keeps (the HUD asks every frame);
+        /// returns how many slots there are (no more than the buffer holds).
+        /// </summary>
+        public static int Layout(int max, System.Collections.Generic.IReadOnlyList<int> hackedOldestFirst, int[] into)
+        {
+            max = Mathf.Clamp(max, 0, into.Length);
+            int used = Mathf.Min(max, hackedOldestFirst?.Count ?? 0), free = max - used;
+            for (int i = 0; i < max; i++) into[i] = i < free ? -1 : hackedOldestFirst[hackedOldestFirst.Count - used + (i - free)];
+            return max;
         }
 
         /// <summary>
@@ -421,16 +431,28 @@ namespace Stealth.UI
         /// <summary>The row's name: the kind's name, numbered (1, 2…) when the list holds more than one of that kind.</summary>
         public static string Label<T, K>(string name, System.Collections.Generic.IReadOnlyList<T> list, int index, System.Func<T, K> kindOf)
         {
+            int number = Place(list, index, kindOf, out int total);
+            return Label(name, number, total);
+        }
+
+        /// <summary>The row's place among those of its kind (1, 2…) and, in <paramref name="total"/>, how many of that kind the list holds.</summary>
+        public static int Place<T, K>(System.Collections.Generic.IReadOnlyList<T> list, int index, System.Func<T, K> kindOf, out int total)
+        {
+            var same = System.Collections.Generic.EqualityComparer<K>.Default; // (object.Equals boxed both kinds for every row)
             var kind = kindOf(list[index]);
-            int number = 0, total = 0;
+            int number = 0;
+            total = 0;
             for (int i = 0; i < list.Count; i++)
             {
-                if (!Equals(kindOf(list[i]), kind)) continue;
+                if (!same.Equals(kindOf(list[i]), kind)) continue;
                 total++;
                 if (i <= index) number = total;
             }
-            return total > 1 ? $"{name} {number}" : name;
+            return number;
         }
+
+        /// <summary>The name numbered by its place (<c>Place</c>) when there are more than one of its kind.</summary>
+        public static string Label(string name, int number, int total) => total > 1 ? $"{name} {number}" : name;
     }
 
     /// <summary>

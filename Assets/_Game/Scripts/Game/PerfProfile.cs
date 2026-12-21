@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Unity.Profiling;
@@ -37,6 +37,20 @@ namespace Stealth.Game
         int m_Frames, m_AllFrames, m_Hitches, m_Gc0;
         ProfilerRecorder m_GcAlloc, m_GfxMemory, m_TextureMemory;
         readonly List<float> m_Times = new();
+        // what the main thread worked in each frame (its time less the wait for the picture to be shown), and what reading all this cost it
+        readonly List<float> m_Work = new();
+        readonly Dictionary<string, (double ms, int frames)> m_Where = new();
+        readonly System.Diagnostics.Stopwatch m_Clock = new();
+        double m_Own, m_OwnLast, m_Idle;
+        /// <summary>
+        /// The whole frame of the main thread, and where it only waits: for the frame limit and the last picture, for the video
+        /// card to take this one. (The frame timings' own "present wait" is left out of their main thread time with the limit
+        /// on and is in it without: their difference says nothing.)
+        /// </summary>
+        const string WholeFrame = "Main Thread";
+        static readonly string[] WaitNames = { "TimeUpdate.WaitForLastPresentationAndUpdateTime", "Gfx.WaitForPresentOnGfxThread" };
+        ProfilerRecorder m_Whole;
+        readonly List<ProfilerRecorder> m_Waits = new();
         /// <summary>The renderer's counters (batches, set-pass calls, draw calls, triangles, shadow casters…): their sum over the phase.</summary>
         readonly List<(string name, ProfilerRecorder rec)> m_Counters = new();
         readonly Dictionary<string, double> m_Counted = new();
@@ -108,7 +122,10 @@ namespace Stealth.Game
                     m_Timed++;
                     if (!m_Known.Add(category + "/" + d.Name)) continue;
                     m_Category.TryAdd(d.Name, category); // (a name two categories share: the scripts' or the loop's, taken first)
-                    m_Quiet.Add((d.Name, ProfilerRecorder.StartNew(d.Category, d.Name, 1, m_How)));
+                    var rec = ProfilerRecorder.StartNew(d.Category, d.Name, 1, m_How);
+                    m_Quiet.Add((d.Name, rec));
+                    if (d.Name == WholeFrame) m_Whole = rec;
+                    else if (Array.IndexOf(WaitNames, d.Name) >= 0) m_Waits.Add(rec);
                     taken++;
                 }
             return taken;
@@ -117,7 +134,7 @@ namespace Stealth.Game
         /// <summary>The main thread's list: its markers that have fired are read every frame, a slice of the others; one that fires joins the first.</summary>
         void ReadQuiet(bool all)
         {
-            if (m_AllFrames % 300 == 299) TakeNew();
+            if (m_AllFrames % 60 == 59) TakeNew();
             // (the first frames whole: what runs every frame is found at once; and a long frame whole — what made it long
             // fires once, a shader compiled at its first draw, a texture loaded)
             int n = all || m_AllFrames < 8 ? m_Quiet.Count : (m_Quiet.Count + QuietEvery - 1) / QuietEvery;
@@ -156,12 +173,23 @@ namespace Stealth.Game
             m_Frames = m_Hitches = 0;
             m_Gc0 = GC.CollectionCount(0);
             m_Times.Clear();
+            m_Work.Clear();
+            m_Where.Clear();
+            m_Own = m_Idle = 0;
             m_GfxPeak = m_TexturePeak = 0;
             m_Counted.Clear();
         }
 
         /// <summary>Once a frame.</summary>
         public void Sample()
+        {
+            m_Clock.Restart();
+            Read();
+            m_OwnLast = m_Clock.Elapsed.TotalMilliseconds;
+            m_Own += m_OwnLast;
+        }
+
+        void Read()
         {
             FrameTimingManager.CaptureFrameTimings();
             if (FrameTimingManager.GetLatestTimings(1, m_Timing) > 0)
@@ -170,6 +198,17 @@ namespace Stealth.Game
                 m_Wait += m_Timing[0].cpuMainThreadPresentWaitTime;
                 m_Render += m_Timing[0].cpuRenderThreadFrameTime;
                 m_Gpu += m_Timing[0].gpuFrameTime;
+            }
+            if (m_Whole.Valid && m_Whole.LastValue > 0)
+            {
+                double idle = 0;
+                foreach (var wait in m_Waits) if (wait.Valid) idle += wait.LastValue * 1e-6;
+                m_Idle += idle;
+                // (less this very reading, as the last frame had it)
+                float work = (float)Math.Max(0, m_Whole.LastValue * 1e-6 - idle - m_OwnLast);
+                m_Work.Add(work);
+                var (ms, frames) = m_Where.TryGetValue(Where, out var was) ? was : default;
+                m_Where[Where] = (ms + work, frames + 1);
             }
             float dt = Time.unscaledDeltaTime * 1000f;
             if (m_Frames > 0) { m_Worst = Mathf.Max(m_Worst, dt); if (dt > 33f) m_Hitches++; m_Times.Add(dt); }
@@ -192,7 +231,7 @@ namespace Stealth.Game
                 if (spike && ms > 1.0) s_Frame.Add((name, ms));
             }
             if (spike)
-                Spikes.Add($"{dt:0} ms [{Tag}] (main {m_Timing[0].cpuMainThreadFrameTime:0.0}, render {m_Timing[0].cpuRenderThreadFrameTime:0.0}, gpu {m_Timing[0].gpuFrameTime:0.0}): " + string.Join(", ", s_Frame.OrderByDescending(m => m.ms).Take(14).Select(m => $"{m.name} {m.ms:0.0}"))
+                Spikes.Add($"{dt:0} ms [{Tag}] (main {m_Timing[0].cpuMainThreadFrameTime:0.0}, this log {m_OwnLast:0.0}, render {m_Timing[0].cpuRenderThreadFrameTime:0.0}, gpu {m_Timing[0].gpuFrameTime:0.0}): " + string.Join(", ", s_Frame.OrderByDescending(m => m.ms).Take(14).Select(m => $"{m.name} {m.ms:0.0}"))
                     + " | events " + Stealth.Level.FrameEvents.Recent(4));
         }
 
@@ -201,6 +240,9 @@ namespace Stealth.Game
 
         /// <summary>What the caller is doing now (written beside each spike).</summary>
         internal string Tag = "";
+
+        /// <summary>The kind of place the player is in now: the main thread's work is averaged by it (<see cref="Work"/>).</summary>
+        internal string Where = "";
 
         /// <summary>Every spike so far: its length and the markers that took more than a millisecond in it, biggest first.</summary>
         public readonly List<string> Spikes = new();
@@ -215,6 +257,21 @@ namespace Stealth.Game
             $"main {m_Cpu / m_Frames:0.0} ms (waiting for present {m_Wait / m_Frames:0.0}), render {m_Render / m_Frames:0.0} ms, gpu {m_Gpu / m_Frames:0.0} ms, worst frame {m_Worst:0} ms, " +
             $"{m_Hitches} hitches > 33 ms, GC {m_Alloc / m_Frames / 1024:0.0} KB/frame, {GC.CollectionCount(0) - m_Gc0} collections" +
             (m_Markers.Count == 0 ? " (no markers read)" : "");
+
+        /// <summary>
+        /// The processor alone: what the main thread worked a frame — without its wait for the picture and without this reading —
+        /// its spread, the render thread and the video card beside it, and the average by place (<see cref="Where"/>).
+        /// </summary>
+        internal string Work()
+        {
+            if (m_Work.Count == 0) return "(no timings)";
+            var t = m_Work.OrderBy(x => x).ToList();
+            float P(float q) => t[Mathf.Clamp(Mathf.RoundToInt(q * (t.Count - 1)), 0, t.Count - 1)];
+            return $"main thread works {t.Average():0.00} ms a frame (p50 {P(0.5f):0.00}, p95 {P(0.95f):0.00}, p99 {P(0.99f):0.00}; {100f * t.Count(x => x > 6.25f) / t.Count:0} % of frames over 6.25), " +
+                   $"waits {m_Idle / t.Count:0.00}, render thread {m_Render / m_Frames:0.00}, gpu {m_Gpu / m_Frames:0.00}, this log {m_Own / m_Frames:0.00}; " +
+                   $"allocates {m_Alloc / m_Frames / 1024:0.0} KB a frame, {GC.CollectionCount(0) - m_Gc0} collections; by place: " +
+                   string.Join(", ", m_Where.OrderByDescending(w => w.Value.frames).Take(12).Select(w => $"{w.Key} {w.Value.ms / w.Value.frames:0.00} ({100f * w.Value.frames / t.Count:0} %)"));
+        }
 
         /// <summary>The spread of the frames (percentiles), how many were over 18 and 25 ms, and the video memory at its most.</summary>
         public string Spread()

@@ -58,12 +58,24 @@ namespace Stealth.Level
             if (opened.Contains(OpenKeys.Overload(terminal))) return Steps;
             var turned = opened.Of(OpenKind.Power); // (the dials not at 100 %: none, nearly always)
             if (turned.Count == 0) return Default;
-            foreach (int key in turned)
+            // (the set's own enumerator: through the interface it would be boxed, every frame a dial is shown)
+            if (turned is HashSet<int> set)
             {
-                var (its, level) = Unpack(OpenKeys.IndexOf(key));
-                if (its == terminal) return level;
+                foreach (int key in set)
+                    if (IsDialOf(key, terminal, out int level)) return level;
+                return Default;
             }
+            foreach (int key in turned)
+                if (IsDialOf(key, terminal, out int level)) return level;
             return Default;
+        }
+
+        /// <summary>A dial's key is this terminal's: its setting.</summary>
+        static bool IsDialOf(int key, int terminal, out int level)
+        {
+            (int its, int at) = Unpack(OpenKeys.IndexOf(key));
+            level = at;
+            return its == terminal;
         }
 
         /// <summary>The overload terminal of charging room <paramref name="room"/> (its prop index), −1 none.</summary>

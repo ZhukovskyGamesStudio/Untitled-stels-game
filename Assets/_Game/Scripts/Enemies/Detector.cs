@@ -130,7 +130,15 @@ namespace Stealth.Enemies
         }
 
         static readonly List<Detector> s_Around = new();
+        static readonly HashSet<Detector> s_AroundSet = new();
         static Collider[] s_Met = new Collider[256];
+        /// <summary>
+        /// Whose each collider met by <see cref="Around"/> is (a body's part or an aim zone's <see cref="Level.AimShape.Of"/>),
+        /// null for an aim zone of something else: they never change hands — no part of a robot is moved to another, a zone's
+        /// thing is set in its prefab (a collider of no one by the hierarchy is not kept: it is looked up again). Emptied when
+        /// one goes (<see cref="Despawned"/>). A motion sensor asks every frame: two component searches a collider.
+        /// </summary>
+        static readonly Dictionary<Collider, Detector> s_OwnerOf = new();
 
         /// <summary>
         /// The robots and devices whose body (or, of a device without one, whose <see cref="Level.AimShape"/>) comes within
@@ -141,14 +149,21 @@ namespace Stealth.Enemies
         public static List<Detector> Around(Vector3 at, float radius)
         {
             s_Around.Clear();
+            s_AroundSet.Clear();
             const int Mask = Level.LevelMetrics.RobotsMask | Level.LevelMetrics.AimMask;
             int n;
             while ((n = Physics.OverlapSphereNonAlloc(at, radius, s_Met, Mask, QueryTriggerInteraction.Collide)) == s_Met.Length)
                 s_Met = new Collider[n * 2]; // (as many as it holds: some may be missing)
             for (int i = 0; i < n; i++)
             {
-                var d = s_Met[i].TryGetComponent<Level.AimShape>(out var zone) ? zone.Of as Detector : s_Met[i].GetComponentInParent<Detector>();
-                if (d != null && d.isActiveAndEnabled && !s_Around.Contains(d)) s_Around.Add(d);
+                var c = s_Met[i];
+                if (!s_OwnerOf.TryGetValue(c, out var d))
+                {
+                    bool aimZone = c.TryGetComponent<Level.AimShape>(out var zone);
+                    d = aimZone ? zone.Of as Detector : c.GetComponentInParent<Detector>();
+                    if (d != null || aimZone) s_OwnerOf[c] = d; // (a zone of a door or an item is no one's for good: kept as none)
+                }
+                if (d != null && d.isActiveAndEnabled && s_AroundSet.Add(d)) s_Around.Add(d);
             }
             return s_Around;
         }
@@ -229,6 +244,27 @@ namespace Stealth.Enemies
             RefreshStatus();
             VisualStyles.Dress(gameObject);
             ShadowLights.Meet(Beam); // (shaped by now: RefreshStatus)
+            SpawnedHere?.Invoke();
+        }
+
+        /// <summary>Every peer: it has been spawned here, its <see cref="NetId"/> known (what hangs on it learns its number: <see cref="MimicBait"/>).</summary>
+        internal event Action SpawnedHere;
+
+        RobotAnimator m_BodyAnimator;
+        bool m_BodyAnimatorSought;
+
+        /// <summary>The animator of its body (on the root), or null: found once.</summary>
+        internal RobotAnimator BodyAnimator
+        {
+            get
+            {
+                if (!m_BodyAnimatorSought)
+                {
+                    m_BodyAnimatorSought = true;
+                    m_BodyAnimator = GetComponent<RobotAnimator>();
+                }
+                return m_BodyAnimator;
+            }
         }
 
         /// <summary>The light it shines (a seeing robot's, a camera's), or null.</summary>
@@ -243,6 +279,7 @@ namespace Stealth.Enemies
             Comings++;
             Keep(s_Stirred, ref m_InStirred, false);
             Keep(s_Marked, ref m_InMarked, false);
+            s_OwnerOf.Clear(); // (its colliders are no one's now; the rest are found again)
             IsSpawned = false;
             m_Link = null;
             OnDespawned();
@@ -505,6 +542,8 @@ namespace Stealth.Enemies
             Array.Clear(s_OfKind, 0, s_OfKind.Length);
             Comings = default;
             s_Around.Clear();
+            s_AroundSet.Clear();
+            s_OwnerOf.Clear();
         }
     }
 }

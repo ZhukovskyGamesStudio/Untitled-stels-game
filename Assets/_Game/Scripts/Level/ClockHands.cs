@@ -48,8 +48,10 @@ namespace Stealth.Level
 
         static (Vector3, Quaternion) Rest(Transform t) => t != null ? (t.position, t.rotation) : default; // (a clock never moves: world space)
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("ClockHands.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (!m_Rest || World.State == null) return;
             double now = World.State.Now + m_Start;
             int second = (int)now;

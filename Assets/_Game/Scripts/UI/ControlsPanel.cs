@@ -91,8 +91,10 @@ namespace Stealth.UI
 
         void OnDisable() => Cancel();
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("ControlsPanel.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (m_LocVersion != Loc.Version)
             {
                 m_LocVersion = Loc.Version;

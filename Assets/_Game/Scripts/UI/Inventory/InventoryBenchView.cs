@@ -91,7 +91,7 @@ namespace Stealth.UI
             int idx = bench.IndexAt(cell);
             if (idx < 0) return;
             var e = bench.Items[idx];
-            m_Ui.TooltipText = ItemCatalog.Describe(e.Shape, e.Color);
+            m_Ui.TooltipText = m_Ui.Describe(e.Shape, e.Color);
             if (!press) return;
             m_Ui.Source = InventoryUI.DragSource.Bench;
             m_Ui.DragBenched = e;

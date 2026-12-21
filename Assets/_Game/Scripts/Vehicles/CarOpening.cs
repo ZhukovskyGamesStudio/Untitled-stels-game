@@ -120,8 +120,10 @@ namespace Stealth.Vehicles
             return hi - lo;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("CarOpening.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (Car == null) return;
             ReadRest();
             bool open = Car.DoorOpen(Door);

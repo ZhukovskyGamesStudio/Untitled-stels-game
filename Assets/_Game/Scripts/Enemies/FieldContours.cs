@@ -161,8 +161,10 @@ namespace Stealth.Enemies
             for (int i = 0; i < MaxFields; i++) m_Slots[i] = default;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("FieldContours.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             ReadCast();
             var cam = SceneQuery.ViewCamera();
             if (cam == null) { Shader.SetGlobalFloat(CountId, 0f); return; }

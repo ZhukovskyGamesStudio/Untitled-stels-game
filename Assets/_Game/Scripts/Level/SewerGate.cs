@@ -38,7 +38,27 @@ namespace Stealth.Level
             if (Handle != null) m_HandleRest = Handle.localRotation;
         }
 
-        void Update()
+        KeyWatch m_Watch;
+        WhileMoving m_Roll;
+        bool m_LeverOpen;
+
+        void OnEnable()
+        {
+            (m_Watch ??= new KeyWatch(this, Follow)).Set(OpenKeys.Gate);
+            Follow();
+        }
+
+        void OnDisable()
+        {
+            m_Watch?.Stop();
+            m_Roll?.Stop();
+        }
+
+        /// <summary>The gate got another word: the shutter, the handle and the hazard lights follow it until it stands.</summary>
+        void Follow() => (m_Roll ??= new WhileMoving(this, Step)).Wake();
+
+        /// <summary>One frame of the roll; false once the shutter stands all the way where the word wants it.</summary>
+        bool Step()
         {
             bool open = World.IsOpened(OpenKeys.Gate);
             if (m_Open.Step(open, Time.deltaTime, 2f) == OpenMove.StartedOpening)
@@ -46,24 +66,32 @@ namespace Stealth.Level
             if (Door != null) Door.localPosition = m_Closed + Vector3.up * Lift * m_Open.Smooth;
             if (DoorCollider != null) DoorCollider.enabled = m_Open.Value < 0.6f;
             if (Handle != null) Handle.localRotation = m_HandleRest * Quaternion.Euler(open ? 70f : 0f, 0f, 0f);
-            if (LeverLight != null)
-            {
-                // a slow pulse while shut draws the eye; steady green once open
-                LeverLight.color = open ? new Color(0.35f, 1f, 0.45f) : new Color(1f, 0.25f, 0.15f);
-                float shine = open ? 1.5f : 3f + 1.5f * Mathf.Sin(Time.time * 3f);
-                LightSource.SetIntensity(LeverLight, shine);
-                if (LeverBulb != null)
-                {
-                    m_BulbTint ??= new MaterialPropertyBlock();
-                    var c = LeverLight.color;
-                    m_BulbTint.SetColor(BaseColorId, c);
-                    m_BulbTint.SetColor(EmissionId, c * (0.6f + 0.25f * shine));
-                    LeverBulb.SetPropertyBlock(m_BulbTint);
-                }
-            }
             if (HazardLights != null)
                 foreach (var l in HazardLights)
                     if (l != null) LightSource.SetIntensity(l, !m_Open.Settled ? 3f * (Mathf.Sin(Time.time * 10f) > 0f ? 1f : 0.1f) : 0f);
+            return open ? m_Open.Value < 1f : m_Open.Value > 0f; // (a paused frame moves nothing: still on its way)
+        }
+
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("SewerGate.Update");
+        void Update()
+        {
+            using var frameMark = s_UpdateMark.Auto();
+            if (LeverLight == null) return;
+            bool open = World.IsOpened(OpenKeys.Gate);
+            if (open && m_LeverOpen) return; // (steady green, shown already)
+            m_LeverOpen = open;
+            // a slow pulse while shut draws the eye; steady green once open
+            LeverLight.color = open ? new Color(0.35f, 1f, 0.45f) : new Color(1f, 0.25f, 0.15f);
+            float shine = open ? 1.5f : 3f + 1.5f * Mathf.Sin(Time.time * 3f);
+            LightSource.SetIntensity(LeverLight, shine);
+            if (LeverBulb != null)
+            {
+                m_BulbTint ??= new MaterialPropertyBlock();
+                var c = LeverLight.color;
+                m_BulbTint.SetColor(BaseColorId, c);
+                m_BulbTint.SetColor(EmissionId, c * (0.6f + 0.25f * shine));
+                LeverBulb.SetPropertyBlock(m_BulbTint);
+            }
         }
     }
 }

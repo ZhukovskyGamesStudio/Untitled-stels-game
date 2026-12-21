@@ -24,8 +24,16 @@ namespace Stealth.Level
 
         static float Luma(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
 
+        // the lamps' state the sums were taken at (RoomLight.StateVersion): taken again only when a lamp changed — every
+        // lamp of the house was walked at every tick, burning as it did
+        int m_SummedAt;
+        bool m_Summed;
+
         void SumLamps()
         {
+            if (m_Summed && m_SummedAt == RoomLight.StateVersion) return;
+            m_Summed = true;
+            m_SummedAt = RoomLight.StateVersion;
             m_Lamps.Clear();
             foreach (var lamp in RoomLight.All)
             {

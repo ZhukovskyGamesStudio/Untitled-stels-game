@@ -189,7 +189,7 @@ namespace Stealth.Dev
                 DevFlags.DefaultSettings = true;
                 GameSettings.Load();
             }
-            if (Arg("-autotest") != null && Arg("-autotest-sound") == null)
+            if ((Arg("-autotest") != null || Arg("-perfunfocused") != null) && Arg("-autotest-sound") == null)
             {
                 DevFlags.Mute = true;
                 AudioListener.volume = 0f;

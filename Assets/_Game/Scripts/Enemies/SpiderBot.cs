@@ -268,7 +268,7 @@ namespace Stealth.Enemies
         /// </summary>
         void Feel()
         {
-            if (IsHacked || !WebLive(m_Room, Spiders())) return;
+            if (IsHacked || !WebLive(m_Room)) return;
             foreach (var p in PlayerController.All)
             {
                 if (p.IsDown) continue;
@@ -277,11 +277,15 @@ namespace Stealth.Enemies
             }
         }
 
-        /// <summary>Every spider of the house: its room and whether it is hacked.</summary>
-        static IEnumerable<(Rect room, bool hacked)> Spiders()
+        /// <summary>
+        /// The pure WebLive below over every spider of the house, walked in place: asked every frame a spider crawls, an
+        /// iterator of them was a new object each time.
+        /// </summary>
+        static bool WebLive(Rect room)
         {
             foreach (var d in All)
-                if (d is SpiderBot s) yield return (s.m_Room, s.IsHacked);
+                if (d is SpiderBot s && s.IsHacked && s.m_Room == room) return false;
+            return true;
         }
 
         /// <summary>A room's web feels a touch while no spider of that room is hacked (pure).</summary>

@@ -26,7 +26,9 @@ namespace Stealth.Game
         public static GraphicsStateCollection Read(string list, IReadOnlyList<Shader> shaders, out int unknown)
         {
             unknown = 0;
-            var all = new GraphicsStateCollection();
+            // (for this device and quality level: a collection of none warned 503 times "WarmUp may be inaccurate due to
+            // GraphicsDeviceType mismatch", then "… Quality Level mismatch")
+            var all = new GraphicsStateCollection { graphicsDeviceType = SystemInfo.graphicsDeviceType, runtimePlatform = Application.platform, qualityLevelName = QualitySettings.names[QualitySettings.GetQualityLevel()] };
             var keywords = new List<LocalKeyword>();
             foreach (string line in list.Split('\n'))
             {

@@ -191,12 +191,29 @@ namespace Stealth.Player
         /// <summary>Owner: how badly a hard landing still slows the walk, 0..1 (the HUD's limping veil).</summary>
         public float Limp => Mathf.Clamp01((1f - GearRules.SlowNow(m_LandSlow, Time.time - m_LandedAt, Gear.FallSlowSeconds)) * 2f);
 
+        (int version, int count) m_ReactorFor = (-1, -1);
+        bool m_Reactor;
+
+        // every frame: the backpack is asked again only when it changed
+        bool CarriesReactor()
+        {
+            var inv = m_Player.Inventory;
+            if (inv == null) return false;
+            var stamp = inv.Stamp;
+            if (stamp != m_ReactorFor)
+            {
+                m_ReactorFor = stamp;
+                m_Reactor = inv.Backpack.Carries(ItemCatalog.Reactor);
+            }
+            return m_Reactor;
+        }
+
         /// <summary>Owner, every frame: the coffee and a hard landing scale the walk; running on coffee widens the view.</summary>
         internal void UpdateGearMotion()
         {
             float scale = GearRules.SlowNow(m_LandSlow, Time.time - m_LandedAt, Gear.FallSlowSeconds);
             if (m_Player.Caffeinated) scale *= Gear.CoffeeMoveScale;
-            if (m_Player.Inventory != null && m_Player.Inventory.Backpack.Carries(ItemCatalog.Reactor)) scale *= GameManager.CampRules.PartCarrySpeed; // a reactor part is heavy
+            if (CarriesReactor()) scale *= GameManager.CampRules.PartCarrySpeed; // a reactor part is heavy
             scale *= TraumaRules.SpeedScale(m_Player.Traumas, m_Player.TraumaTuning); // hurt legs
             m_Player.Motor.SpeedScale = scale * m_Player.Ailments.AilmentSpeed;
             m_Player.Rush = UI.RushRules.Strength(m_Player.Caffeinated, m_Player.Motor.HorizontalSpeed, m_Player.Motor.WalkSpeed);

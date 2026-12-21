@@ -178,6 +178,17 @@ namespace Stealth.Level
         public List<BakedBatch> Bake()
         {
             var result = new List<BakedBatch>();
+            foreach (var _ in BakeSteps(result, false)) { }
+            return result;
+        }
+
+        /// <summary>
+        /// <see cref="Bake"/> a group at a time into <paramref name="result"/>, yielding whenever the frame's budget is spent
+        /// (<see cref="FrameBudget"/>, <paramref name="stepped"/>): a whole house's furniture in one call was a frame of
+        /// 0.3–0.6 s on the drive (2026-12-21 play log). The same meshes as in one go.
+        /// </summary>
+        public IEnumerable<bool> BakeSteps(List<BakedBatch> result, bool stepped = true)
+        {
             var vertices = new List<Vector3>();
             var normals = new List<Vector3>();
             var tangents = new List<Vector4>();
@@ -186,6 +197,7 @@ namespace Stealth.Level
             var shape = new List<Vector2>(); // …and which pictures (x: slice + 1, 0 none; y: ±2, −2 where the part is mirrored)
             foreach (var key in m_Order)
             {
+                if (stepped && FrameBudget.Over) yield return true;
                 vertices.Clear(); normals.Clear(); tangents.Clear(); uv.Clear(); uv2.Clear(); shape.Clear();
                 bool shaped = false, varied = false;
                 var subMeshes = new List<List<int>>();
@@ -226,7 +238,6 @@ namespace Stealth.Level
                 result.Add(new BakedBatch { Mesh = mesh, Materials = materials.ToArray(), Look = key.look, Chunk = key.chunk, Shaped = shaped || varied });
             }
             m_Sources.Clear();
-            return result;
         }
 
         /// <summary>
@@ -249,6 +260,13 @@ namespace Stealth.Level
         public static List<(Vector3Int chunk, Mesh mesh, bool twoSided)> BakeShadows(IReadOnlyList<BakedBatch> baked, bool[] absorbed)
         {
             var result = new List<(Vector3Int, Mesh, bool)>();
+            foreach (var _ in BakeShadowsSteps(baked, absorbed, result, false)) { }
+            return result;
+        }
+
+        /// <summary><see cref="BakeShadows"/> a group at a time into <paramref name="result"/>, yielding whenever the frame's budget is spent.</summary>
+        public static IEnumerable<bool> BakeShadowsSteps(IReadOnlyList<BakedBatch> baked, bool[] absorbed, List<(Vector3Int chunk, Mesh mesh, bool twoSided)> result, bool stepped = true)
+        {
             var order = new List<(Vector3Int, bool)>();
             var groups = new Dictionary<(Vector3Int, bool), List<int>>();
             for (int i = 0; i < baked.Count; i++)
@@ -267,6 +285,7 @@ namespace Stealth.Level
             var tris = new List<int>();
             foreach (var key in order)
             {
+                if (stepped && FrameBudget.Over) yield return true;
                 var (chunk, twoSided) = key;
                 vertices.Clear(); normals.Clear(); indices.Clear();
                 foreach (int i in groups[key])
@@ -300,7 +319,6 @@ namespace Stealth.Level
                 mesh.SetTriangles(indices, 0, true);
                 result.Add((chunk, mesh, twoSided));
             }
-            return result;
         }
 
         /// <summary>

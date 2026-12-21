@@ -58,6 +58,7 @@ namespace Stealth.Level
             m_Roll = roll;
             m_Pick = pick;
             m_Kind = -2;
+            m_KindRead = false;
             for (int slot = 0; slot < Offers.Length; slot++)
                 if (Offers[slot] != null) Offers[slot].Configure(SewerStallRules.Index(depth, slot));
             Refresh();
@@ -82,12 +83,17 @@ namespace Stealth.Level
                 ? Offers[SewerStallRules.Collector].transform.position + transform.right * (i - 0.5f) * 0.5f + Vector3.up * 0.3f
                 : transform.position + transform.forward * 2f + Vector3.up * 1f;
 
-        void Update() => Refresh();
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("SewerStallView.Update");
+        void Update()
+        {
+            using var frameMark = s_UpdateMark.Auto();
+            Refresh();
+        }
 
         void Refresh()
         {
             if (m_Depth < 0) return;
-            int kind = Kind;
+            int kind = KindNow();
             bool used = World.IsOpened(OpenKeys.Stall(m_Depth));
             int recipes = CraftBook.Current.Recipes.Count;
             if (kind == m_Kind && used == m_Used && recipes == m_Recipes) return;
@@ -110,6 +116,25 @@ namespace Stealth.Level
                 m_Keeper.Dress(SewerStallRules.KeeperLook((SewerStall)kind), (int)kind);
             }
             ShowBlueprints(kind == (int)SewerStall.Draftsman && !used);
+        }
+
+        MetaProgress m_KindOf;            // whose counters, at which version, the kind was taken from
+        int m_KindVersion, m_KindNow;
+        MetaSettings m_KindRules;
+        bool m_KindRead;
+
+        /// <summary><see cref="Kind"/>, worked out again only when the camp's counters have changed (looked at every frame).</summary>
+        int KindNow()
+        {
+            var camp = InRun ? Camp : null;
+            var rules = GameManager.CampRules;
+            int version = camp != null ? camp.Version : -1;
+            if (m_KindRead && camp == m_KindOf && version == m_KindVersion && rules == m_KindRules) return m_KindNow;
+            m_KindRead = true;
+            m_KindOf = camp;
+            m_KindVersion = version;
+            m_KindRules = rules;
+            return m_KindNow = InRun ? MetaRules.StallHere(m_Roll, m_Pick, camp, rules) : -1;
         }
 
         /// <summary>The draftsman's two blueprints lying on the counter, drawn as in a house (their recipe on the sheet).</summary>

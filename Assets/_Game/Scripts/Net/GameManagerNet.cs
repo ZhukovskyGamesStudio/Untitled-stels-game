@@ -247,8 +247,10 @@ namespace Stealth.Net
             }
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("GameManagerNet.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             if (IsSpawned && IsServer) PushState();
         }
 
@@ -258,6 +260,9 @@ namespace Stealth.Net
             double earliest = m_Game.Shredder.Started;
             NetSync.SetList(m_Shred, ref m_PushedShred, m_Game.Shredder.Version, m_Game.Shredder.Pile, p => Stealth.Vehicles.Shredder.Pack(p, earliest));
         }
+
+        // a method group makes a new delegate at every call: one made once
+        static readonly Func<InventoryEntry, NetInventoryEntry> s_FromEntry = NetInventoryEntry.From;
 
         public void PushState()
         {
@@ -274,14 +279,15 @@ namespace Stealth.Net
             NetSync.Set(m_LeaveAt, m_Game.LeaveAt);
             NetSync.Set(m_GoAt, m_Game.GoAt);
             NetSync.Set(m_Chosen, (sbyte)Mathf.Clamp(m_Game.ChosenLane, -1, 127));
-            NetSync.SetList(m_SafeEntries, ref m_PushedSafeEntries, m_Game.SafeEntriesVersion, m_Game.SafeEntryWire, w => w);
+            // (the entries' iterator is made only when they changed, like the camp's packing)
+            if (m_PushedSafeEntries != m_Game.SafeEntriesVersion) NetSync.SetList(m_SafeEntries, ref m_PushedSafeEntries, m_Game.SafeEntriesVersion, m_Game.SafeEntryWire, w => w);
             if (m_PushedCamp != m_Game.Camp.Version) NetSync.SetList(m_Camp, ref m_PushedCamp, m_Game.Camp.Version, m_Game.Camp.Pack(), w => w);
             NetSync.SetList(m_Votes, ref m_PushedVotes, m_Game.Votes.Version, m_Game.Votes.All, v => new NetVote { Client = v.Key, Lane = (byte)v.Value });
             PushExplored();
-            NetSync.SetList(m_Stash, ref m_PushedStash, m_Game.Stash.Version, m_Game.Stash.Items, NetInventoryEntry.From);
-            NetSync.SetList(m_Bench, ref m_PushedBench, m_Game.Bench.Version, m_Game.Bench.Items, NetInventoryEntry.From);
+            NetSync.SetList(m_Stash, ref m_PushedStash, m_Game.Stash.Version, m_Game.Stash.Items, s_FromEntry);
+            NetSync.SetList(m_Bench, ref m_PushedBench, m_Game.Bench.Version, m_Game.Bench.Items, s_FromEntry);
             for (int i = 0; i < m_Crates.Length; i++)
-                NetSync.SetList(m_Crates[i], ref m_PushedCrates[i], m_Game.Crates[i].Version, m_Game.Crates[i].Items, NetInventoryEntry.From);
+                NetSync.SetList(m_Crates[i], ref m_PushedCrates[i], m_Game.Crates[i].Version, m_Game.Crates[i].Items, s_FromEntry);
             NetSync.Set(m_Known, m_Game.KnownRecipes);
             NetSync.Set(m_PartHouse, m_Game.PartHouse);
             NetSync.Set(m_Errand, m_Game.Errand < 0 ? -1 : m_Game.Errand + 8 * m_Game.ErrandTarget);

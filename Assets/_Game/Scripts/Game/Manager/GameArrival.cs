@@ -31,6 +31,7 @@ namespace Stealth.Game
         // the scene's one-of-a-kind objects it uses (null when there is none)
         static Car TheCar => Car.Active;
         static SewerLocation TheSewer => SewerLocation.Active;
+        static DriveTunnel TheApproach => DriveTunnel.Approach;
 
         readonly GameManager m_Game;
 
@@ -251,7 +252,11 @@ namespace Stealth.Game
             if (!Driving(out var pose, out _, out bool basement)) return;
             var l = ActiveLevel.Layout;
             if (m_Approach == null && l != null && ActiveLevel.Ready && ActiveLevel.Root != null)
-                m_Approach = ActiveLevel.Root.GetComponentInChildren<DriveTunnel>();
+            {
+                // (the house's basement approach registers itself: no search of the house every frame till it is there)
+                var approach = TheApproach;
+                if (approach != null && approach.transform.IsChildOf(ActiveLevel.Root.transform)) m_Approach = approach;
+            }
             if (basement)
             {
                 m_Approach?.Follow(l.Cellar.ToLocal(pose.position).x);

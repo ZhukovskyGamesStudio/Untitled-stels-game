@@ -38,7 +38,16 @@ namespace Stealth.Vehicles
         {
             available = Usable(player) && InRun && View.TeleportReady;
             if (!Usable(player)) return null;
-            return available ? Loc.T("use.teleport") : Loc.F("use.teleport.charging", InRun ? View.TeleportChargePercent : 0);
+            if (available) return Loc.T("use.teleport");
+            // asked every frame while aimed at: put together again only when the charge or the language changes
+            int percent = InRun ? View.TeleportChargePercent : 0;
+            if (m_Charging != null && percent == m_ChargingPercent && Loc.Version == m_ChargingLoc) return m_Charging;
+            m_ChargingPercent = percent;
+            m_ChargingLoc = Loc.Version;
+            return m_Charging = Loc.F("use.teleport.charging", percent);
         }
+
+        string m_Charging;
+        int m_ChargingPercent, m_ChargingLoc;
     }
 }

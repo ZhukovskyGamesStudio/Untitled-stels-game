@@ -23,6 +23,16 @@ namespace Stealth.Game
     /// </summary>
     public class GameManager : MonoBehaviour, IWorldState, IRunView, IItemSpawner, IAlarm, IRunCommands
     {
+        static readonly Unity.Profiling.ProfilerMarker s_GmRevealMap = new("GM.RevealMap");
+        static readonly Unity.Profiling.ProfilerMarker s_GmHolesWalls = new("GM.HolesWalls");
+        static readonly Unity.Profiling.ProfilerMarker s_GmDriveSewer = new("GM.DriveSewer");
+        static readonly Unity.Profiling.ProfilerMarker s_GmStats = new("GM.Stats");
+        static readonly Unity.Profiling.ProfilerMarker s_GmLuresHacksSensors = new("GM.LuresHacksSensors");
+        static readonly Unity.Profiling.ProfilerMarker s_GmDoorsLift = new("GM.DoorsLift");
+        static readonly Unity.Profiling.ProfilerMarker s_GmObjectiveEntry = new("GM.ObjectiveEntry");
+        static readonly Unity.Profiling.ProfilerMarker s_GmCampArrival = new("GM.CampArrival");
+        static readonly Unity.Profiling.ProfilerMarker s_GmShredder = new("GM.Shredder");
+        static readonly Unity.Profiling.ProfilerMarker s_GmRouteReinforcementsCaptives = new("GM.RouteReinforcementsCaptives");
         // the scene's one-of-a-kind objects it uses (null when there is none)
         static PlayerController LocalPlayer => PlayerController.Local;
         static Car TheCar => Car.Active;
@@ -267,7 +277,7 @@ namespace Stealth.Game
                 var options = RouteOptions;
                 if (options.Count == 0) return Quota;
                 int best = int.MaxValue;
-                foreach (int lane in options) best = Mathf.Min(best, CostOf(lane));
+                for (int i = 0; i < options.Count; i++) best = Mathf.Min(best, CostOf(options[i])); // (no boxed enumerator: read every frame)
                 return best;
             }
         }
@@ -593,29 +603,33 @@ namespace Stealth.Game
         /// <summary>Players in the session (at least 1).</summary>
         internal static int TeamSize => Mathf.Max(1, PlayerController.All.Count);
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("GameManager.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             World.Tell(); // what was opened, shut or switched since the last frame
-            UnityEngine.Profiling.Profiler.BeginSample("GM.RevealMap");
+            s_GmRevealMap.Begin();
             Pings.Expire(Time.time);
             RevealMap();
-            UnityEngine.Profiling.Profiler.EndSample();
+            s_GmRevealMap.End();
             _ = Book; // this run's recipes on every peer (a blueprint's worth reads them)
-            UnityEngine.Profiling.Profiler.BeginSample("GM.HolesWalls");
+            s_GmHolesWalls.Begin();
             Crafting.UpdateHoles();
             Walls.UpdateWallBreaks();
             Showroom.UpdateShowroom();
             Zoo.UpdateZoo();
             Ward.UpdateWard();
-            UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("GM.DriveSewer");
+            s_GmHolesWalls.End();
+            s_GmDriveSewer.Begin();
             Arrivals.PrepareNextHouse();
             Arrivals.UpdateDrive();
             SewerScene.EnsureHouseSewer();
-            UnityEngine.Profiling.Profiler.EndSample();
+            s_GmDriveSewer.End();
             if (!IsServerSide) return;
+            s_GmCampArrival.Begin();
             CampSite.UpdateCampServer();
             Arrivals.UpdateArrivalServer();
+            s_GmCampArrival.End();
             if (DriveUntil > 0 && Phase == RunPhase.Playing && !Arrivals.Arriving && !Arrivals.AwaitingPeers && Session.ServerTime >= ArriveAt)
             {
                 DriveUntil = 0; // the car stands at the gate: the team gets out
@@ -623,35 +637,42 @@ namespace Stealth.Game
                 UpgradeBench.ReleaseMuleServer();
                 Banner(Loc.Pack("banner.house", Level.Index + 1));
             }
+            s_GmShredder.Begin();
             Sewer.UpdateShredderServer();
+            s_GmShredder.End();
             if (m_Run.SetPlayers(TeamSize))
                 Banner(Loc.Pack("banner.team_quota", m_Run.Players, Quota));
-            UnityEngine.Profiling.Profiler.BeginSample("GM.Stats");
+            s_GmStats.Begin();
             Stats.UpdateStatsServer();
-            UnityEngine.Profiling.Profiler.EndSample();
+            s_GmStats.End();
             Choosing.UpdateChoosingServer();
             if (Phase == RunPhase.Sewer) { Sewer.UpdateSewer(); return; }
             if (Phase != RunPhase.Playing || PlayerController.All.Count == 0) return;
-            UnityEngine.Profiling.Profiler.BeginSample("GM.LuresHacksSensors");
+            s_GmLuresHacksSensors.Begin();
             Features.UpdateLures();
             Hacks.UpdateHacks();
             Crafting.UpdateRoboSensorsServer();
-            UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("GM.DoorsLift");
+            s_GmLuresHacksSensors.End();
+            s_GmDoorsLift.Begin();
             Features.UpdateDryers();
             Locks.UpdateStorageDoor();
             Doors.UpdateDoorsServer();
             Lifts.UpdateLift();
-            UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("GM.ObjectiveEntry");
+            s_GmDoorsLift.End();
+            s_GmObjectiveEntry.Begin();
             Objective.UpdateObjective();
             UpdateHouseEntry();
-            UnityEngine.Profiling.Profiler.EndSample();
-            if (SewerSite != null && SewerSite.UnderHouse && SewerSite.Built && ActiveLevel.Ready) Sewer.UpdateRouteServer(); // (may drive off)
-            if (Phase != RunPhase.Playing) return;
-            UpdateReinforcements();
-            UpdateAlarmNoiseServer();
-            if (!Captives.UpdateCaptivesServer()) return; // somebody is up, or comes back by themself
+            s_GmObjectiveEntry.End();
+            s_GmRouteReinforcementsCaptives.Begin();
+            try
+            {
+                if (SewerSite != null && SewerSite.UnderHouse && SewerSite.Built && ActiveLevel.Ready) Sewer.UpdateRouteServer(); // (may drive off)
+                if (Phase != RunPhase.Playing) return;
+                UpdateReinforcements();
+                UpdateAlarmNoiseServer();
+                if (!Captives.UpdateCaptivesServer()) return; // somebody is up, or comes back by themself
+            }
+            finally { s_GmRouteReinforcementsCaptives.End(); }
             if (m_Run.Wipe()) Banner(Loc.Pack("banner.run_over", RunTotal));
         }
 

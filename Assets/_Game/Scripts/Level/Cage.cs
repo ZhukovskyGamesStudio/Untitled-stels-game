@@ -46,8 +46,10 @@ namespace Stealth.Level
             if (m_Rig != null) m_Rig.transform.localPosition = HostageAt;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("Cage.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             // standing in its Idle: nothing held, nowhere to go
             if (m_Rig != null && m_Rig.isActiveAndEnabled) m_Rig.Pose(0f, false, false, 0f);
         }
@@ -60,11 +62,9 @@ namespace Stealth.Level
         public bool Freed => Index >= 0 && World.IsOpened(Key);
 
         /// <summary>The key works only from the hand.</summary>
-        public static bool HasKey(PlayerController player) =>
-            player.TryGetComponent<PlayerInventory>(out var inventory) && inventory.Backpack.Holds(ItemCatalog.CageKey);
+        public static bool HasKey(PlayerController player) => player.Inventory is var inventory && inventory != null && inventory.Backpack.Holds(ItemCatalog.CageKey);
 
-        static bool Carries(PlayerController player) =>
-            player.TryGetComponent<PlayerInventory>(out var inventory) && inventory.Backpack.Has(ItemCatalog.CageKey);
+        static bool Carries(PlayerController player) => player.Inventory is var inventory && inventory != null && inventory.Backpack.Has(ItemCatalog.CageKey);
 
         public override string Prompt(PlayerController player, out bool available)
         {

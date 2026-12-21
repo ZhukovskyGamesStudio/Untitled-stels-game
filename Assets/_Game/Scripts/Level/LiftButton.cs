@@ -36,8 +36,17 @@ namespace Stealth.Level
             var s = State;
             available = LiftRules.Phase(s, World.State.Now, FloorTime, DoorTime) == LiftPhase.Open && s.To != Floor;
             // (the floor as a resident says it: the street's is 1)
-            return InCab ? Loc.F("use.lift_floor", LevelLayout.FloorNumber(Floor, ActiveLevel.Layout != null ? ActiveLevel.Layout.Ground : 0)) : Loc.T("use.lift_call");
+            if (!InCab) return Loc.T("use.lift_call");
+            // asked every frame while aimed at: put together again only for another number or language
+            int number = LevelLayout.FloorNumber(Floor, ActiveLevel.Layout != null ? ActiveLevel.Layout.Ground : 0);
+            if (m_Prompt != null && number == m_PromptNumber && Loc.Version == m_PromptLoc) return m_Prompt;
+            m_PromptNumber = number;
+            m_PromptLoc = Loc.Version;
+            return m_Prompt = Loc.F("use.lift_floor", number);
         }
+
+        string m_Prompt;
+        int m_PromptNumber, m_PromptLoc;
 
         protected override void OnEnable()
         {

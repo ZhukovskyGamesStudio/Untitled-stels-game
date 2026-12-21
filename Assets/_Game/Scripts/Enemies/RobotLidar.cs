@@ -41,8 +41,10 @@ namespace Stealth.Enemies
             return ScanLine.Crosses(start, dir, length, false, feet);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("RobotLidar.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             if (Robot == null || Robot.Profile == null || Senses.LidarRange <= 0f) return;
             bool on = !Robot.IsHacked;
             if (Line != null) Line.enabled = on;

@@ -20,7 +20,7 @@ namespace Stealth.Level
         /// The mirrors of each room of the house (the parts dressed with a mirror's picture, <see cref="LevelBuilder"/>): the
         /// glass and a point on its room's side (its room's middle: which side is the glass). A mirror of no room is never live.
         /// </summary>
-        static readonly Dictionary<int, List<(Renderer glass, Vector3 front)>> s_InRoom = new();
+        static readonly Dictionary<int, List<(Renderer glass, MeshFilter mesh, Vector3 front)>> s_InRoom = new();
         static readonly List<Renderer> s_Glass = new();
 
         /// <summary>
@@ -37,7 +37,7 @@ namespace Stealth.Level
         [Tooltip("How far in front of the mirror's face the picture is drawn, metres")] public float Lift = 0.002f;
 
         readonly List<MirrorMath.Face> m_Faces = new();
-        readonly List<Renderer> m_Live = new();
+        readonly List<MeshFilter> m_Live = new();
         MeshRenderer m_ViewRenderer;
         bool m_Whole;
 
@@ -72,8 +72,9 @@ namespace Stealth.Level
             if (glass == null) return;
             s_Glass.Add(glass);
             if (room < 0) return;
-            if (!s_InRoom.TryGetValue(room, out var there)) s_InRoom[room] = there = new List<(Renderer, Vector3)>();
-            there.Add((glass, front));
+            if (!s_InRoom.TryGetValue(room, out var there)) s_InRoom[room] = there = new List<(Renderer, MeshFilter, Vector3)>();
+            glass.TryGetComponent<MeshFilter>(out var mesh); // (once here: looked at every frame from its room)
+            there.Add((glass, mesh, front));
         }
 
         void Awake()
@@ -104,8 +105,10 @@ namespace Stealth.Level
         }
 
         // (after everything has moved, before the cameras render)
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("LiveMirror.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             var eye = SceneQuery.ViewCamera();
             if (eye == null || Mirror == null || View == null || Target == null || m_ViewRenderer == null) { Show(null, default, null); return; }
             var at = eye.transform.position;
@@ -113,13 +116,13 @@ namespace Stealth.Level
             if (s_InRoom.Count == 0 || !s_InRoom.TryGetValue(ActiveLevel.Layout?.RoomAt(at)?.Id ?? -1, out var here)) { Show(null, default, null); return; }
             m_Faces.Clear();
             m_Live.Clear();
-            foreach (var (r, front) in here)
+            foreach (var (r, mf, front) in here)
             {
                 // (hidden: a scan stands in for the piece, or the piece is gone)
-                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || !r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null) continue;
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || mf == null || mf.sharedMesh == null) continue;
                 // (the glass side is the room's: from the eye, an eye behind the mirror would turn it round)
                 m_Faces.Add(MirrorMath.FaceOf(mf.sharedMesh.bounds, r.transform.localToWorldMatrix, front));
-                m_Live.Add(r);
+                m_Live.Add(mf);
             }
             float halfFov = 0.5f * Camera.VerticalToHorizontalFieldOfView(eye.fieldOfView, eye.aspect);
             int pick = MirrorMath.Pick(m_Faces, at, eye.transform.forward, halfFov, Reach);
@@ -127,7 +130,7 @@ namespace Stealth.Level
             Show(m_Live[pick], m_Faces[pick], eye);
         }
 
-        void Show(Renderer glass, MirrorMath.Face face, Camera eye)
+        void Show(MeshFilter glass, MirrorMath.Face face, Camera eye)
         {
             if (glass == null)
             {
@@ -136,7 +139,7 @@ namespace Stealth.Level
                 return;
             }
             // the picture: the mirror's own mesh, in its place, a hair towards the room
-            var mesh = glass.GetComponent<MeshFilter>().sharedMesh;
+            var mesh = glass.sharedMesh;
             if (View.sharedMesh != mesh) View.sharedMesh = mesh;
             var t = glass.transform;
             View.transform.SetPositionAndRotation(t.position + face.Normal * Lift, t.rotation);

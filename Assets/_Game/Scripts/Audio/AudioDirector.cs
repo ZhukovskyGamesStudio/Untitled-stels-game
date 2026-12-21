@@ -203,8 +203,10 @@ namespace Stealth.Audio
 
         // ------------------------------------------------------------------ every frame
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("AudioDirector.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var me = LocalPlayer;
             // deafened by a banshee: nothing of the game for a while, then it comes back (UpdateHaunt dulls it as it does)
             m_Hearing = me != null && InRun ? AilmentRules.Hearing(Session.ServerTime, me.DeafUntil, Tuning.Player.Ailments) : 1f;
@@ -599,6 +601,7 @@ namespace Stealth.Audio
         void UpdateHostage(PlayerController me)
         {
             if (me == null || Bank.HostageVoice == null || Bank.HostageVoice.Length == 0) return;
+            if (Time.time < m_NextHostage) return; // (still talking or resting: no cage to find, no sight to cast — HostageSpeaks says no anyway)
             // the hostage sees a player who came up to the cage — not one looking at it through a camera from a terminal
             if (me.UsingTerminal != null || me.Watching != null || me.Downed) return;
             var layout = Stealth.Level.ActiveLevel.Layout;

@@ -118,8 +118,10 @@ namespace Stealth.Enemies
             }
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("LaserGate.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (!IsSpawned) return;
             bool on = BeamsOn;
             bool visible = on || Pattern == LaserPattern.Blinking && BlinkWarning(CycleTime, Profile.OnTime, Profile.OffTime);

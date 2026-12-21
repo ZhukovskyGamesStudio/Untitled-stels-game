@@ -46,6 +46,7 @@ namespace Stealth.Level
         {
             Lift = lift;
             Floors = Mathf.Max(1, floors);
+            Look();
             for (int i = 0; i < Buttons.Length; i++)
             {
                 if (Buttons[i] == null) continue;
@@ -75,12 +76,43 @@ namespace Stealth.Level
             return 0f;
         }
 
-        void OnEnable() => s_All.Add(this);
-        void OnDisable() => s_All.Remove(this);
+        void OnEnable()
+        {
+            s_All.Add(this);
+            Look();
+        }
 
+        void OnDisable()
+        {
+            s_All.Remove(this);
+            m_Watch?.Stop();
+        }
+
+        KeyWatch m_Watch;
+        bool m_Riding = true;              // its lift got a word: the cab follows it until it stands open at a floor
+        float m_ShownHeight = float.NaN;
+
+        void Look()
+        {
+            (m_Watch ??= new KeyWatch(this, Follow, World.LiftChanged)).Set(Lift);
+            Follow();
+        }
+
+        void Follow() => m_Riding = true;
+
+        // (an Update, not WhileMoving: the cab's floor must move before the riders' motors this frame — the execution order)
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("LiftCab.Update");
         void Update()
         {
-            if (Car != null) Car.localPosition = new Vector3(0f, CabHeight, 0f);
+            using var frameMark = s_UpdateMark.Auto();
+            if (!m_Riding) return;
+            var s = World.State.LiftAt(Lift);
+            double now = World.State.Now;
+            float height = LiftRules.CabFloor(s, now, FloorTime, DoorTime) * LevelMetrics.FloorHeight;
+            // the cab carries colliders: written only when it has moved
+            if (Car != null && height != m_ShownHeight) Car.localPosition = new Vector3(0f, height, 0f);
+            m_ShownHeight = height;
+            m_Riding = LiftRules.Phase(s, now, FloorTime, DoorTime) != LiftPhase.Open;
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

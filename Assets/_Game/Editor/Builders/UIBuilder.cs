@@ -51,7 +51,6 @@ namespace Stealth.EditorTools
             public Image CellHighlight;
             public ControlRowView ControlRow;
             public Text ControlGroup;
-            public Image MapRect;
             public MapIconView MapIcon;
             public CalloutMarkerView Callout;
             public RouteSignView RouteSign;
@@ -572,13 +571,6 @@ namespace Stealth.EditorTools
                 return root.gameObject;
             }).GetComponent<ControlRowView>();
 
-            e.MapRect = Prefab(ElementsDir + "/MapRect.prefab", () =>
-            {
-                // Anchored at the map's origin, pivot bottom-left: position = corner, size = extent (set by MapView).
-                var rt = R(null, "MapRect", Center, BottomLeft, Vector2.zero, new Vector2(10, 10));
-                return Img(rt, Color.white).gameObject;
-            }).GetComponent<Image>();
-
             e.MapIcon = Prefab(ElementsDir + "/MapIcon.prefab", () =>
             {
                 var root = R(null, "MapIcon", Center, Center, Vector2.zero, Vector2.zero);
@@ -713,9 +705,9 @@ namespace Stealth.EditorTools
             view.Viewport = viewport;
             view.Pivot = R(viewport, "Pivot", Center, Center, Vector2.zero, Vector2.zero);
             view.Content = R(view.Pivot, "Content", Center, Center, Vector2.zero, Vector2.zero);
-            view.RectLayer = R(view.Content, "Rects", Center, Center, Vector2.zero, Vector2.zero);
+            view.Plan = R(view.Content, "Plan", Center, Center, Vector2.zero, Vector2.zero).gameObject.AddComponent<MapPlan>();
+            view.Plan.raycastTarget = false;
             view.IconLayer = R(view.Content, "Icons", Center, Center, Vector2.zero, Vector2.zero);
-            view.RectPrefab = e.MapRect;
             view.IconPrefab = e.MapIcon;
             view.KindIcons = RobotKindIcons();
             view.StairsUp = HudBuilder.Icon("stairs_up");

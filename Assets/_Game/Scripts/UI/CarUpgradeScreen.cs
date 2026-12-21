@@ -37,6 +37,14 @@ namespace Stealth.UI
 
         bool m_Wired;
         readonly List<bool> m_Have = new();
+        readonly CardTexts[] m_Texts = new CardTexts[CarUpgrades.Count];
+
+        /// <summary>A card's keys (made once) and its corner value with what it was made from: rebuilt only when one changes.</summary>
+        sealed class CardTexts
+        {
+            public string Key, WhatKey, StatusKey, Status;
+            public int Level = -1, Cassette, LocVersion = -1;
+        }
 
         void Wire()
         {
@@ -53,20 +61,23 @@ namespace Stealth.UI
         static void Raise(CarUpgrade u)
         {
             var me = LocalPlayer;
-            if (me == null || !me.TryGetComponent<PlayerInventory>(out var inv)) return;
+            var inv = me != null ? me.Inventory : null;
+            if (inv == null) return;
             inv.Upgrades.RequestCarUpgrade(u);
             Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Pickup : null, 0.6f, Audio.Sfx.Group.Items);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("CarUpgradeScreen.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var gm = View;
             var me = LocalPlayer;
             bool on = InRun && me != null && me.AtUpgrades && !GameMenu.IsOpen;
             Ui.Show(Root, on);
             if (!on) return;
             Wire();
-            me.TryGetComponent<PlayerInventory>(out var inv);
+            var inv = me.Inventory;
             for (int i = 0; i < Cards.Length && i < CarUpgrades.Count; i++)
                 if (Cards[i] != null) Fill(Cards[i], (CarUpgrade)i, gm, inv);
         }
@@ -75,7 +86,8 @@ namespace Stealth.UI
         {
             int level = Upgrades.Level(u), max = CarUpgrades.MaxLevel(u);
             bool planned = CarUpgrades.IsPlanned(u), top = !planned && level >= max;
-            string key = GameManager.UpgradeKey(u);
+            var texts = m_Texts[(int)u] ??= new CardTexts { Key = GameManager.UpgradeKey(u) };
+            string key = texts.Key;
             Ui.Set(v.Name, Loc.T(key), UiPalette.Etch);
             // the level boxes: as many as the upgrade has, ticked up to its level
             for (int b = 0; v.Boxes != null && b < v.Boxes.Length; b++)
@@ -84,13 +96,19 @@ namespace Stealth.UI
                 if (v.Ticks != null && b < v.Ticks.Length) Ui.Show(v.Ticks[b], b < level);
             }
             var s = Tuning.Run.Upgrades;
-            Ui.Set(v.What, Loc.T(key + ".what"), UiPalette.EtchSoft);
-            string status = Status(u, level, s);
+            Ui.Set(v.What, Loc.T(texts.WhatKey ??= key + ".what"), UiPalette.EtchSoft);
+            int cassette = gm != null ? gm.Cassette : -1;
+            if (texts.Level != level || texts.Cassette != cassette || texts.LocVersion != Loc.Version)
+            {
+                texts.Level = level; texts.Cassette = cassette; texts.LocVersion = Loc.Version;
+                texts.Status = Status(u, level, s);
+            }
+            string status = texts.Status;
             Ui.Show(v.StatusLabel, status.Length > 0);
             Ui.Show(v.Status, status.Length > 0);
             if (status.Length > 0)
             {
-                Ui.Set(v.StatusLabel, Loc.T(key + ".status"), UiPalette.EtchSoft);
+                Ui.Set(v.StatusLabel, Loc.T(texts.StatusKey ??= key + ".status"), UiPalette.EtchSoft);
                 Ui.Set(v.Status, status, UiPalette.Etch);
             }
             Ui.Show(v.Planned, planned);

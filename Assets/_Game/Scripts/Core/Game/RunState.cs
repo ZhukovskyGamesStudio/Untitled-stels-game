@@ -158,7 +158,20 @@ namespace Stealth.Game
         public static float RouteShare(int runSeed, int depth, int lane, float[] shares)
         {
             if (shares == null || shares.Length == 0) return 1f;
-            var order = new int[shares.Length];
+            var order = RouteOrder(runSeed, depth, shares.Length);
+            return shares[order[((lane % order.Length) + order.Length) % order.Length]];
+        }
+
+        // A column's shuffled order depends only on the seed, the depth and how many shares there are: worked out once
+        // (the fuel is read many times a frame). Per thread: the background house generation may ask too.
+        [System.ThreadStatic] static Dictionary<(int seed, int depth, int count), int[]> s_RouteOrders;
+        const int RouteOrdersKept = 64;
+
+        static int[] RouteOrder(int runSeed, int depth, int count)
+        {
+            s_RouteOrders ??= new Dictionary<(int, int, int), int[]>();
+            if (s_RouteOrders.TryGetValue((runSeed, depth, count), out var order)) return order;
+            order = new int[count];
             for (int i = 0; i < order.Length; i++) order[i] = i;
             var rng = new System.Random(Stealth.Level.LevelRandom.Mix(runSeed, Stealth.Level.Salt.RouteFuel, depth));
             for (int i = order.Length - 1; i > 0; i--)
@@ -166,7 +179,9 @@ namespace Stealth.Game
                 int j = rng.Next(i + 1);
                 (order[i], order[j]) = (order[j], order[i]);
             }
-            return shares[order[((lane % order.Length) + order.Length) % order.Length]];
+            if (s_RouteOrders.Count >= RouteOrdersKept) s_RouteOrders.Clear(); // (a run's columns; a new run's seed starts afresh)
+            s_RouteOrders.Add((runSeed, depth, count), order);
+            return order;
         }
 
         /// <summary>A new run begins in the sewer, before the first house: an empty tank, the first drive is free.</summary>

@@ -48,18 +48,30 @@ namespace Stealth.Level
         }
 
         static readonly List<(Vector3, float)> s_All = new();
+        /// <summary>The lamps' state <see cref="s_All"/> was listed at (<see cref="RoomLight.StateVersion"/>), and whether with any strength.</summary>
+        static int s_ListedAt;
+        static bool s_Listed, s_ListedShown;
 
         /// <summary>The house's ceiling lamps as they burn now (ticked by <see cref="LightBudget"/>).</summary>
         public static void Tick(Vector3 camera)
         {
-            s_All.Clear();
-            if (s_Strength > 0f)
-                foreach (var lamp in RoomLight.All)
-                {
-                    if (lamp == null) continue;
-                    var c = lamp.Output;
-                    s_All.Add((lamp.Lamp != null ? lamp.Lamp.transform.position : lamp.transform.position, 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b));
-                }
+            // (listed again only when a lamp changed: five hundred lamps a hospital, their places read five times a second,
+            // burning as they did — a ceiling lamp hangs where it was built)
+            bool shown = s_Strength > 0f;
+            if (!s_Listed || s_ListedAt != RoomLight.StateVersion || s_ListedShown != shown)
+            {
+                s_Listed = true;
+                s_ListedAt = RoomLight.StateVersion;
+                s_ListedShown = shown;
+                s_All.Clear();
+                if (shown)
+                    foreach (var lamp in RoomLight.All)
+                    {
+                        if (lamp == null) continue;
+                        var c = lamp.Output;
+                        s_All.Add((lamp.Lamp != null ? lamp.Lamp.transform.position : lamp.transform.position, 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b));
+                    }
+            }
             Show(s_All, camera);
         }
 
@@ -78,6 +90,8 @@ namespace Stealth.Level
             s_Near.Clear();
             s_Strength = default;
             s_All.Clear();
+            s_ListedAt = default;
+            s_Listed = s_ListedShown = default;
         }
     }
 }

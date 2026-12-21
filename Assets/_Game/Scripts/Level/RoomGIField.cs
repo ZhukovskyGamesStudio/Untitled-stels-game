@@ -266,6 +266,12 @@ namespace Stealth.Level
         LightGrid m_Grid;
         GraphicsBuffer m_Buffer;
         bool[] m_Burning; // (per room: one of its lamps burns)
+        // what the lamps were last walked at (RoomLight.StateVersion), for which parts / which house and array: walked again
+        // only when one of them changed (five hundred lamps a hospital, ten times a second, burning as they did)
+        int m_LampsVersion, m_BurningVersion;
+        Parts m_LampsOf;
+        LevelLayout m_BurningOf;
+        bool[] m_BurningInto;
         float m_Next;
         RoomRadiosity.Room[] m_GiRooms;
         GraphicsBuffer m_GiBuffer;
@@ -381,7 +387,13 @@ namespace Stealth.Level
             // the plan every frame while nothing changed — the timer was set only after a change)
             m_Next = now + 0.1f;
             if (shown) Recombine();
-            Burning(m_Layout, m_Burning);
+            if (RoomLight.StateVersion != m_BurningVersion || m_Layout != m_BurningOf || m_Burning != m_BurningInto)
+            {
+                m_BurningVersion = RoomLight.StateVersion;
+                m_BurningOf = m_Layout;
+                m_BurningInto = m_Burning;
+                Burning(m_Layout, m_Burning);
+            }
         }
 
         /// <summary>Which rooms of a house have a ceiling lamp burning, by the lamps that stand in the world (<see cref="RoomLight.All"/>).</summary>
@@ -688,6 +700,61 @@ namespace Stealth.Level
         {
             var parts = m_Parts;
             if (parts == null || m_GiProbes == null) return;
+            // (the lamps as they burn: walked only when one changed since, or the parts are new — what they read is all in the version)
+            if (RoomLight.StateVersion != m_LampsVersion || parts != m_LampsOf)
+            {
+                m_LampsVersion = RoomLight.StateVersion;
+                m_LampsOf = parts;
+                RecombineLamps(parts);
+            }
+            var glow = Vector3.Max(WindowGlow, Vector3.zero);
+            if (parts.Glow != null && (glow - parts.GlowShown).sqrMagnitude > 1e-8f)
+            {
+                parts.GlowShown = glow;
+                for (int r = 0; r < parts.Glow.Length; r++) if (parts.Glow[r] != null) m_Recombine.Add(r);
+            }
+            var moonLight = MoonLight();
+            var moonNow = Vector3.zero;
+            if (moonLight != null && moonLight.isActiveAndEnabled)
+            {
+                var c = moonLight.color.linear * moonLight.intensity;
+                moonNow = new Vector3(c.r, c.g, c.b);
+                // (turned since the solve: its patches lie elsewhere)
+                // (or it came on after it; not while a solve runs or after the solves gave up — the next one reads the moon itself)
+                bool turned = parts.MoonBeam.sqrMagnitude < 0.5f || Vector3.Dot(parts.MoonBeam, moonLight.transform.forward) < 0.9995f;
+                if (turned && m_GiTask == null && m_Faults <= MaxFaults) m_GiDirty = true;
+            }
+            moonNow = NoMoonBounce ? Vector3.zero : moonNow * MoonBounce;
+            if (parts.Moon != null && (moonNow - parts.MoonShown).sqrMagnitude > 1e-8f)
+            {
+                parts.MoonShown = moonNow;
+                for (int r = 0; r < parts.Moon.Length; r++) if (parts.Moon[r] != null) m_Recombine.Add(r);
+            }
+            var screen = Vector3.Max(ScreenGlow, Vector3.zero);
+            if (parts.Screen != null && (screen - parts.ScreenShown).sqrMagnitude > 1e-8f)
+            {
+                parts.ScreenShown = screen;
+                for (int r = 0; r < parts.Screen.Length; r++) if (parts.Screen[r] != null) m_Recombine.Add(r);
+            }
+            // the standing lamps as they burn now (a coarse step: a flickering one is not combined again every look)
+            if (parts.Standing != null)
+                for (int i = 0; i < parts.Standing.Length; i++)
+                {
+                    var s = parts.Standing[i];
+                    var down = NoStandingBounce ? Vector3.zero : OutputOf(s, s.Drawn);
+                    var up = NoStandingBounce ? Vector3.zero : OutputOf(s, s.Drawn) * s.UpFlux;
+                    if ((down - parts.DownShown[i]).sqrMagnitude < 1e-4f && (up - parts.UpShown[i]).sqrMagnitude < 1e-4f * (1f + s.UpFlux * s.UpFlux)) continue;
+                    parts.DownShown[i] = down;
+                    parts.UpShown[i] = up;
+                    m_Recombine.Add(parts.StandingRoom[i]);
+                }
+            parts.Looked = true;
+            Combine();
+        }
+
+        /// <summary>The rooms whose lamps' colours or carried panels changed, marked for <see cref="Combine"/> (<see cref="Recombine"/>).</summary>
+        void RecombineLamps(Parts parts)
+        {
             for (int r = 0; r < parts.Rooms.Length; r++)
             {
                 var group = parts.Lamps[r];
@@ -767,49 +834,6 @@ namespace Stealth.Level
                 }
                 parts.Extra[r] = any ? extra : null;
             }
-            var glow = Vector3.Max(WindowGlow, Vector3.zero);
-            if (parts.Glow != null && (glow - parts.GlowShown).sqrMagnitude > 1e-8f)
-            {
-                parts.GlowShown = glow;
-                for (int r = 0; r < parts.Glow.Length; r++) if (parts.Glow[r] != null) m_Recombine.Add(r);
-            }
-            var moonLight = MoonLight();
-            var moonNow = Vector3.zero;
-            if (moonLight != null && moonLight.isActiveAndEnabled)
-            {
-                var c = moonLight.color.linear * moonLight.intensity;
-                moonNow = new Vector3(c.r, c.g, c.b);
-                // (turned since the solve: its patches lie elsewhere)
-                // (or it came on after it; not while a solve runs or after the solves gave up — the next one reads the moon itself)
-                bool turned = parts.MoonBeam.sqrMagnitude < 0.5f || Vector3.Dot(parts.MoonBeam, moonLight.transform.forward) < 0.9995f;
-                if (turned && m_GiTask == null && m_Faults <= MaxFaults) m_GiDirty = true;
-            }
-            moonNow = NoMoonBounce ? Vector3.zero : moonNow * MoonBounce;
-            if (parts.Moon != null && (moonNow - parts.MoonShown).sqrMagnitude > 1e-8f)
-            {
-                parts.MoonShown = moonNow;
-                for (int r = 0; r < parts.Moon.Length; r++) if (parts.Moon[r] != null) m_Recombine.Add(r);
-            }
-            var screen = Vector3.Max(ScreenGlow, Vector3.zero);
-            if (parts.Screen != null && (screen - parts.ScreenShown).sqrMagnitude > 1e-8f)
-            {
-                parts.ScreenShown = screen;
-                for (int r = 0; r < parts.Screen.Length; r++) if (parts.Screen[r] != null) m_Recombine.Add(r);
-            }
-            // the standing lamps as they burn now (a coarse step: a flickering one is not combined again every look)
-            if (parts.Standing != null)
-                for (int i = 0; i < parts.Standing.Length; i++)
-                {
-                    var s = parts.Standing[i];
-                    var down = NoStandingBounce ? Vector3.zero : OutputOf(s, s.Drawn);
-                    var up = NoStandingBounce ? Vector3.zero : OutputOf(s, s.Drawn) * s.UpFlux;
-                    if ((down - parts.DownShown[i]).sqrMagnitude < 1e-4f && (up - parts.UpShown[i]).sqrMagnitude < 1e-4f * (1f + s.UpFlux * s.UpFlux)) continue;
-                    parts.DownShown[i] = down;
-                    parts.UpShown[i] = up;
-                    m_Recombine.Add(parts.StandingRoom[i]);
-                }
-            parts.Looked = true;
-            Combine();
         }
 
         /// <summary>How long the changed rooms may take of one frame, ms: the rest follow in the next ones (an alarm changes every room of the house).</summary>
@@ -949,7 +973,7 @@ namespace Stealth.Level
             foreach (var s in LightSource.All)
             {
                 if (s == null) continue;
-                var l = s.GetComponent<Light>();
+                var l = s.Light; // (its own, kept: no GetComponent per light while there is no moon)
                 if (l != null && l.type == LightType.Directional) return m_Moon = l;
             }
             return null;

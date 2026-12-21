@@ -39,13 +39,17 @@ namespace Stealth.Net
             m_Doors.OnValueChanged += (_, _) => Pull();
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("CarNet.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (IsSpawned) m_Car.HasAuthority = IsOwner;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("CarNet.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             if (IsSpawned && IsServer) PushState();
         }
 

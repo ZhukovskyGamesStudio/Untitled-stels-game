@@ -29,6 +29,31 @@ namespace Stealth.Level
         /// <summary>Shown only while the tunnel is empty (the basement's cap at the end of its short back stretch).</summary>
         [System.NonSerialized] internal GameObject HideWhileFollowing;
 
+        /// <summary>The basement's approach of a house that is up (it says so itself, <see cref="BecomeApproach"/>; the sewer's tunnel never is).</summary>
+        public static DriveTunnel Approach { get; private set; }
+
+        [System.NonSerialized] bool m_IsApproach;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Approach = null;
+
+        /// <summary>This one is the basement's approach (<see cref="BasementBuilder"/>): the arrival finds it without a search.</summary>
+        internal void BecomeApproach()
+        {
+            m_IsApproach = true;
+            if (isActiveAndEnabled) Approach = this;
+        }
+
+        void OnEnable()
+        {
+            if (m_IsApproach) Approach = this;
+        }
+
+        void OnDisable()
+        {
+            if (Approach == this) Approach = null;
+        }
+
         readonly Dictionary<int, GameObject> m_Cells = new();
 
         (int lo, int hi)? m_Round; // the segments asked for last

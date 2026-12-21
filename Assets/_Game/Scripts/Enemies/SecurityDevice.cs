@@ -81,8 +81,10 @@ namespace Stealth.Enemies
             SetMode(0);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("SecurityDevice.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (!IsSpawned) return;
             FollowTheEye();
             TickLocal();

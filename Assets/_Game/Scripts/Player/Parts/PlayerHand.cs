@@ -216,7 +216,7 @@ namespace Stealth.Player
             if (m_Player.HeldThing == null || m_Player.Visuals == null) return;
             var anchor = m_Player.HeldThing.parent != null ? m_Player.HeldThing.parent.gameObject : m_Player.HeldThing.gameObject;
             var inv = m_Player.Inventory;
-            int hand = inv != null ? inv.Backpack.HandIndex() : -1;
+            int hand = inv != null ? inv.HandNow : -1;
             int shape = -1;
             if (hand >= 0 && HandsHold)
             {
@@ -300,7 +300,7 @@ namespace Stealth.Player
             if (m_Player.HeldMap != null)
             {
                 var inv = m_Player.Inventory;
-                int hand = inv != null ? inv.Backpack.HandIndex() : -1;
+                int hand = inv != null ? inv.HandNow : -1;
                 bool show = hand >= 0 && inv.Items[hand].Shape == Items.ItemCatalog.ShelterMap && HandsHold;
                 if (m_Player.HeldMap.activeSelf != show) m_Player.HeldMap.SetActive(show);
                 if (!show) m_MapUp = false;
@@ -317,7 +317,13 @@ namespace Stealth.Player
                 bool watching = m_Player.Watching != null;
                 bool glow = m_Player.IsOwner && air.EyeGlow > 0f && (!m_Player.Downed || watching);
                 if (m_Player.EyeGlow.enabled != glow) m_Player.EyeGlow.enabled = glow;
-                if (glow) { m_Player.EyeGlow.intensity = air.EyeGlow; m_Player.EyeGlow.range = air.EyeGlowRange; }
+                if (glow)
+                {
+                    // (every frame: written only when the style's numbers differ from the light's)
+                    var eye = m_Player.EyeGlow;
+                    if (eye.intensity != air.EyeGlow) eye.intensity = air.EyeGlow;
+                    if (eye.range != air.EyeGlowRange) eye.range = air.EyeGlowRange;
+                }
                 // (it hangs on the head that carries the camera: it goes along to the teammate's eyes by itself)
             }
             if (m_Player.Flashlight == null) return;

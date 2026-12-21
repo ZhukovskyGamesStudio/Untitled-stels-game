@@ -212,8 +212,10 @@ namespace Stealth.UI
             }
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("InventoryUI.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var me = Me;
             if (me != null && me.Choosing) me = null; // the start screen: no backpack, no hand
             bool atTerminal = me != null && me.UsingTerminal != null; // its screen fills the view (the map terminal's sheet sat under the backpack)
@@ -227,7 +229,8 @@ namespace Stealth.UI
                 if (Board != null) Board.Show(false);
                 return;
             }
-            if (me.Watching != null && me.Watching.TryGetComponent<PlayerInventory>(out var watched))
+            var watched = me.Watching != null ? me.Watching.Inventory : null;
+            if (watched != null)
             {
                 // knocked out, watching a teammate: their backpack, to look at only
                 CancelDrag();
@@ -236,7 +239,7 @@ namespace Stealth.UI
                 GridView.Draw(me, watched);
                 return;
             }
-            var inv = me.GetComponent<PlayerInventory>();
+            var inv = me.Inventory;
             UpdateBoard(me);
             HandleInput(me, inv);
             GridView.Draw(me, inv);
@@ -347,7 +350,7 @@ namespace Stealth.UI
                 if (idx < 0 && over == Target.Belt && inv.Backpack.BeltCount() == 0) idx = inv.Backpack.WornIndex();
                 if (idx < 0) return;
                 var e = inv.Items[idx];
-                TooltipText = ItemCatalog.Describe(e.Shape, e.Color);
+                TooltipText = Describe(e.Shape, e.Color);
                 if (!press || PlayerInventory.Frozen) return; // (in the camp the picks stay where the stands put them)
                 Source = DragSource.Inventory;
                 DragIndex = idx;
@@ -358,7 +361,7 @@ namespace Stealth.UI
                 int idx = Stash.IndexAt(cell);
                 if (idx < 0) return;
                 var e = Stash.Items[idx];
-                TooltipText = ItemCatalog.Describe(e.Shape, e.Color);
+                TooltipText = Describe(e.Shape, e.Color);
                 if (!press) return;
                 Source = DragSource.Stash;
                 m_DragStashed = e;
@@ -369,7 +372,7 @@ namespace Stealth.UI
                 int idx = inv.Backpack.IndexIn(OverSlot);
                 if (idx < 0) return;
                 var e = inv.Items[idx];
-                TooltipText = ItemCatalog.Describe(e.Shape, e.Color);
+                TooltipText = Describe(e.Shape, e.Color);
                 if (!press || PlayerInventory.Frozen || inv.Backpack.Locked(idx)) return; // (the belt bag stays on while its belt holds things)
                 Source = DragSource.Inventory;
                 DragIndex = idx;
@@ -391,18 +394,18 @@ namespace Stealth.UI
             }
             else if (m_Hover != null)
             {
-                TooltipText = ItemCatalog.Describe(m_Hover.Shape, m_Hover.Color);
+                TooltipText = Describe(m_Hover.Shape, m_Hover.Color);
                 if (press) BeginWorldDrag(m_Hover);
             }
             else if (m_HoverCargo != null)
             {
-                TooltipText = ItemCatalog.Describe(m_HoverCargo.Item.Shape, m_HoverCargo.Item.Color);
+                TooltipText = Describe(m_HoverCargo.Item.Shape, m_HoverCargo.Item.Color);
                 if (press) BeginCargoDrag(m_HoverCargo);
             }
             else if (m_HoverRobot != null)
             {
                 var (shape, color) = Enemies.Detector.DecodeCargo(m_HoverRobot.Cargo);
-                TooltipText = ItemCatalog.Describe(shape, color);
+                TooltipText = Describe(shape, color);
                 if (press) BeginRobotDrag(m_HoverRobot);
             }
         }
@@ -507,6 +510,16 @@ namespace Stealth.UI
 
         static readonly RaycastHit[] s_Met = new RaycastHit[64];
 
+        readonly LabelCache m_Tooltip = new();
+
+        /// <summary>
+        /// <see cref="ItemCatalog.Describe"/> of the thing under the cursor, made again only when it (or its points: a
+        /// blueprint's follow the run's recipes) or the language changes — hovering asks every frame.
+        /// </summary>
+        internal string Describe(int shape, int color) =>
+            m_Tooltip.Track(shape, ((long)color << 32) | (uint)ItemCatalog.Value(shape, color))
+                ? m_Tooltip.Keep(ItemCatalog.Describe(shape, color)) : m_Tooltip.Text;
+
         static WorldItem RaycastWorldItem(PlayerController me, Ray ray)
         {
             WorldItem best = null;
@@ -520,7 +533,7 @@ namespace Stealth.UI
                 {
                     if (h.distance < bestDist) { best = item; bestDist = h.distance; }
                 }
-                else if (!h.collider.isTrigger && h.collider.GetComponentInParent<PlayerController>() != me)
+                else if (!h.collider.isTrigger && !h.collider.transform.IsChildOf(me.transform)) // (no player sits under another one)
                 {
                     wallDist = Mathf.Min(wallDist, h.distance);
                 }
@@ -542,7 +555,7 @@ namespace Stealth.UI
                 float miss = (v - ray.direction * along).magnitude - bounds.extents.magnitude * 0.5f;
                 if (miss >= nearMiss) continue;
                 if (Physics.Linecast(ray.origin, bounds.center, out var block, LevelMetrics.SightMask, QueryTriggerInteraction.Ignore) &&
-                    block.collider.GetComponentInParent<WorldItem>() != item && block.collider.GetComponentInParent<PlayerController>() != me)
+                    block.collider.GetComponentInParent<WorldItem>() != item && !block.collider.transform.IsChildOf(me.transform))
                     continue;
                 near = item;
                 nearMiss = miss;
@@ -550,8 +563,10 @@ namespace Stealth.UI
             return near;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("InventoryUI.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             var want = Source == DragSource.World ? m_DragWorld : m_Hover;
             if (want == m_Highlighted) return;
             if (m_Highlighted != null) m_Highlighted.SetHighlighted(false);

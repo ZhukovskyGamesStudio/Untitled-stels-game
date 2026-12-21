@@ -29,9 +29,9 @@ namespace Stealth.UI
         [Tooltip("Rotates with the view (minimap); its child Content holds the map in metres.")]
         [SerializeField] internal RectTransform Pivot;
         [SerializeField] internal RectTransform Content;
-        [SerializeField] internal RectTransform RectLayer;
+        [Tooltip("The floor's plan: walls, doors, rooms and furniture as one graphic, redrawn only when the plan changes.")]
+        [SerializeField] internal MapPlan Plan;
         [SerializeField] internal RectTransform IconLayer;
-        [SerializeField] internal Image RectPrefab;
         [SerializeField] internal MapIconView IconPrefab;
         [SerializeField] internal Text Caption;
         [Tooltip("The picture of each robot / device kind (indexed by RobotKind): the map terminal tells them apart.")]
@@ -60,8 +60,8 @@ namespace Stealth.UI
 
         readonly List<MapRect> m_Rects = new();
         readonly List<(Vector2 at, bool up)> m_Stairs = new();
-        UiPool<Image> m_Images;
         UiPool<MapIconView> m_Icons;
+        readonly LabelCache m_Caption = new();
         int m_DrawnVersion = -1, m_DrawnFloor = -1, m_DrawnSeed;
         float m_NextDraw;
         float m_Fit = 1f;
@@ -97,7 +97,6 @@ namespace Stealth.UI
 
         void Awake()
         {
-            m_Images = new UiPool<Image>(RectPrefab, RectLayer);
             m_Icons = new UiPool<MapIconView>(IconPrefab, IconLayer);
         }
 
@@ -181,9 +180,10 @@ namespace Stealth.UI
             {
                 // as a resident says it: the street's floor is 1, the apartment block's basement −1
                 int ground = layout.Ground, number = LevelLayout.FloorNumber(floor, ground), top = map.Floors - ground;
-                string text = FollowPlayer ? Loc.F("map.floor_short", number)
-                    : WholeHouse ? Loc.F("map.floor_whole", number, top)
-                    : Loc.F("map.floor", number, top, Mathf.RoundToInt(map.RevealedShare(floor) * 100f));
+                int share = FollowPlayer || WholeHouse ? 0 : Mathf.RoundToInt(map.RevealedShare(floor) * 100f);
+                int mode = FollowPlayer ? 0 : WholeHouse ? 1 : 2;
+                string text = !m_Caption.Track(number * 4L + mode, ((long)top << 32) | (uint)share) ? m_Caption.Text // (made again only on a change)
+                    : m_Caption.Keep(FollowPlayer ? Loc.F("map.floor_short", number) : WholeHouse ? Loc.F("map.floor_whole", number, top) : Loc.F("map.floor", number, top, share));
                 if (Caption.text != text) Caption.text = text;
             }
         }
@@ -270,21 +270,7 @@ namespace Stealth.UI
             MapSketch.Build(map, floor, ActiveLevel.Shell?.Props, m_Rects);
             InkOf(m_Rects, scale, m_Walls);
             m_LabelAt.Clear();
-            m_Images.Begin();
-            foreach (var r in m_Rects)
-            {
-                var img = m_Images.Next();
-                var rt = img.rectTransform;
-                rt.anchoredPosition = r.Area.min * scale;
-                // Thin parts stay visible on a small map.
-                var s = r.Area.size * scale;
-                if (r.Part is MapPart.Wall or MapPart.Door or MapPart.Vent or MapPart.Railing) s = Vector2.Max(s, Vector2.one * 1.5f);
-                rt.sizeDelta = s;
-                // diagonal and curved walls: turned about the rect's min corner (its pivot)
-                rt.localRotation = Quaternion.Euler(0f, 0f, r.Angle);
-                img.color = PartColors[(int)r.Part];
-            }
-            m_Images.End();
+            Plan.Show(m_Rects, scale, PartColors);
         }
 
         enum IconShape { Arrow, Dot, Diamond, Glyph }

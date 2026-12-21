@@ -32,6 +32,30 @@ namespace Stealth.Player
         public readonly Backpack Backpack = new();
         /// <summary>Bumped on every change (the network twin replicates on change).</summary>
         public int Version => Backpack.Version;
+
+        /// <summary>
+        /// The backpack as it is now, for answers worked out once per change of it (several parts read them every frame): its
+        /// version and size (a burn of worthless loot takes without a bump).
+        /// </summary>
+        internal (int version, int count) Stamp => (Backpack.Version, Backpack.Entries.Count);
+
+        (int version, int count) m_HandFor = (-1, -1);
+        int m_Hand = -1;
+
+        /// <summary>The hand slot's thing (<see cref="Backpack.HandIndex"/>), once per change of the backpack.</summary>
+        internal int HandNow
+        {
+            get
+            {
+                var stamp = Stamp;
+                if (stamp != m_HandFor)
+                {
+                    m_HandFor = stamp;
+                    m_Hand = Backpack.HandIndex();
+                }
+                return m_Hand;
+            }
+        }
         /// <summary>The backpack and the car's bed.</summary>
         public InventoryCarBed CarBed => m_CarBed ??= new InventoryCarBed(this);
         /// <summary>The backpack and the team stash.</summary>
@@ -272,13 +296,15 @@ namespace Stealth.Player
         public int BurnServer()
         {
             int fuel = 0;
+            bool any = false;
             for (int i = Backpack.Entries.Count - 1; i >= 0; i--)
             {
                 if (ItemCatalog.IsTool(Backpack.Entries[i].Shape)) continue;
                 fuel += Backpack.Entries[i].Value;
                 Backpack.Entries.RemoveAt(i);
+                any = true;
             }
-            if (fuel > 0) Backpack.Changed();
+            if (any) Backpack.Changed(); // (by what left, not by the fuel: things worth nothing went too, and the clients must hear it)
             return fuel;
         }
 

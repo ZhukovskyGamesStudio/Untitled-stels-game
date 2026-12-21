@@ -24,8 +24,10 @@ namespace Stealth.Enemies
         /// <summary>How much the bar glows of itself (well under a lamp: it lights nothing).</summary>
         const float Glow = 0.9f;
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("BatteryGauge.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (Robot == null || Fill == null) return;
             float share = Robot.IsHacked ? 0f : Robot.Charge;
             float shown = m_Shown < 0f ? share : Mathf.MoveTowards(m_Shown, share, Follow * Time.deltaTime);

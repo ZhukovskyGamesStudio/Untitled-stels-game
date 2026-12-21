@@ -27,8 +27,10 @@ namespace Stealth.UI
             transform.localScale = Vector3.one;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("UiHover.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             float target = m_Down ? PressScale : m_Over ? HoverScale : 1f;
             float s = Mathf.MoveTowards(transform.localScale.x, target, Time.unscaledDeltaTime * 3f);
             transform.localScale = new Vector3(s, s, 1f);

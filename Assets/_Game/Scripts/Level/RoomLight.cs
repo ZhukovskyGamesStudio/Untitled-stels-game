@@ -95,6 +95,7 @@ namespace Stealth.Level
         /// </summary>
         public void Panel(bool carried, float range, float share, float radiusShare = CeilingGrid.PanelShare, bool dead = false, float area = 0f)
         {
+            StateVersion++; // (what CarriedNow says of it)
             m_Panel = true;
             m_Carried = carried;
             m_AlarmShare = share;
@@ -127,10 +128,28 @@ namespace Stealth.Level
         public bool Dead => m_Dead;
 
         /// <summary>What the lamp gives now, steady (linear colour × intensity; no flicker, no alarm pulse): black when off.</summary>
-        public Color Output { get; private set; }
+        public Color Output
+        {
+            get => m_Output;
+            private set
+            {
+                if (value.Equals(m_Output)) return; // (exact: Color's == forgives a difference under 1e-5)
+                m_Output = value;
+                StateVersion++;
+            }
+        }
+        Color m_Output;
+
+        /// <summary>
+        /// Counts the changes of what the house's lamps show their readers: a lamp's <see cref="Output"/>, one coming or going,
+        /// its Light put on or out, its <see cref="CarriedNow"/> (a light budget's culling mask). Who walks every lamp a few
+        /// times a second walks them again only when it moved (RoomGIField, PanelLights, ContactShadows, RoomProbeField).
+        /// </summary>
+        public static int StateVersion; // survives Play: a change counter, only compared for change
 
         void OnEnable()
         {
+            StateVersion++;
             All.Add(this);
             FollowSwitch();
             Refresh(); // (whatever was done to its Light meanwhile — a scenario's hand: it applies its state again)
@@ -138,6 +157,7 @@ namespace Stealth.Level
 
         void OnDisable()
         {
+            StateVersion++;
             All.Remove(this);
             m_Watch?.Stop();
             if (m_Live) s_Live.Remove(this);
@@ -166,6 +186,7 @@ namespace Stealth.Level
         public void Init(Color color, float intensity, bool flicker, float seed, int room, bool dark, Color litColor, float litIntensity)
         {
             m_Light = Lamp != null ? Lamp : GetComponentInChildren<Light>();
+            StateVersion++; // (its Light and culling mask: what CarriedNow reads)
             // the fixture is a lit rectangle 1.2 m across, not a point: its shadows widen with the distance from what casts
             // them (the pipeline's size-aware shadows; a table's edge 0.75 m over the floor: a penumbra of a hand's width)
             if (m_Light != null) m_Light.shapeRadius = PanelRadius * (m_Panel ? m_RadiusShare : 1f);
@@ -270,6 +291,7 @@ namespace Stealth.Level
                 // pipeline makes no shadow slice and the cache has nothing to paste into — the brightened lamp lit through
                 // the gallery slabs. Such a lamp gets an anchor of its own once it has hung still (StillLamps); until then it draws the static casters live.
                 m_Light.cullingMask |= 1 << ShadowCache.Layer;
+                StateVersion++; // (its culling mask: what CarriedNow reads)
             }
         }
 
@@ -396,10 +418,17 @@ namespace Stealth.Level
 
         void Apply(Color color, float intensity)
         {
-            m_Light.color = color;
+            // (set only when it differs from what the Light holds: a steady house's hundreds of lamps were told the same
+            // colour and state at every look; read off the Light, so a hand that set it meanwhile is still put right)
+            if (!m_Light.color.Equals(color)) m_Light.color = color;
             if (m_Source == null) m_Source = m_Light.GetComponent<LightSource>();
             if (m_Source != null) m_Source.Set(intensity); else m_Light.intensity = intensity;
-            m_Light.enabled = !m_Carried && intensity > 0.001f; // (a carried panel's Light only holds its numbers)
+            bool enabled = !m_Carried && intensity > 0.001f; // (a carried panel's Light only holds its numbers)
+            if (m_Light.enabled != enabled)
+            {
+                m_Light.enabled = enabled;
+                StateVersion++; // (what CarriedNow reads)
+            }
             if (Panels == null || Panels.Length == 0) return;
             // The panel glows with the lamp: a shared copy of its material per step of glow (GlowMaterials — a property
             // block took every lamp's panels, cores and halo out of the SRP Batcher).

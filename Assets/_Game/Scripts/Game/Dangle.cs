@@ -26,8 +26,10 @@ namespace Stealth.Game
 
         void OnEnable() => m_Started = false;
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("Dangle.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             var parent = transform.parent;
             var rest = parent != null ? parent.TransformDirection(m_RestDownLocal).normalized : Vector3.down;
             var pivot = transform.position;

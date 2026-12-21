@@ -189,8 +189,10 @@ namespace Stealth.UI
             if (me.Invisible != invisible) me.Cheats.RequestCheat(Cheat.Invisible, invisible);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("CheatPanel.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (Me == null || !BuildVariants.HasCheats) { Show(false); return; } // (a release player has no cheats)
             // (only to a new player: every frame it undid what anything else set — the autopilot's invulnerability)
             if (Me != m_SyncedTo) { Sync(Me, m_Invulnerable, m_Invisible); m_SyncedTo = Me; }

@@ -40,8 +40,10 @@ namespace Stealth.Level
             m_PackPlaced = false;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("Resident.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (m_Rig == null) return;
             var eyes = transform.position + Vector3.up * (1.6f * transform.lossyScale.y * (m_Crouch ? 0.65f : 1f));
             var want = Vector2.zero;
@@ -62,8 +64,10 @@ namespace Stealth.Level
         }
 
         // the rucksack, once the body stands in its pose: hung on the chest bone, behind it, its straps over the shoulders
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("Resident.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             if (m_Pack == null || m_PackPlaced || m_Rig == null || m_Rig.Animator == null) return;
             var chest = m_Rig.Animator.GetBoneTransform(HumanBodyBones.UpperChest) ?? m_Rig.Animator.GetBoneTransform(HumanBodyBones.Chest);
             var neck = m_Rig.Animator.GetBoneTransform(HumanBodyBones.Neck);

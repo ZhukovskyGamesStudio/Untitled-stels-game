@@ -27,7 +27,12 @@ namespace Stealth.Level
         [SerializeField] internal bool Sealed;
 
         /// <summary>The navmesh link up the shaft (set by the builder): open only while the lid is.</summary>
-        [System.NonSerialized] internal Unity.AI.Navigation.NavMeshLink Link;
+        internal Unity.AI.Navigation.NavMeshLink Link
+        {
+            get => m_Link;
+            set { m_Link = value; Follow(); }
+        }
+        Unity.AI.Navigation.NavMeshLink m_Link;
         public const float OpenAngle = -105f, SwingTime = 0.6f;
 
 
@@ -163,12 +168,34 @@ namespace Stealth.Level
             if (free < Mathf.Abs(m_OpenAngle)) m_OpenAngle = sign * Mathf.Max(0f, free - WallGap);
         }
 
-        void Update()
+        KeyWatch m_Watch;
+        WhileMoving m_Swing;
+
+        protected override void OnEnable()
         {
-            if (Lid == null) return;
+            base.OnEnable();
+            (m_Watch ??= new KeyWatch(this, Follow)).Set(Key);
+            Follow();
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            m_Watch?.Stop();
+            m_Swing?.Stop();
+        }
+
+        /// <summary>Its key changed (or its link came): the lid follows it until it stands.</summary>
+        void Follow() => (m_Swing ??= new WhileMoving(this, Step)).Wake();
+
+        /// <summary>One frame of the swing; false once the lid stands where its key wants it and its hinge is picked.</summary>
+        bool Step()
+        {
+            if (Lid == null) return false;
             bool open = World.IsOpened(Key);
-            // (decided the first time it opens: by then the house round it is built)
-            if (!m_Hinged && open && m_Open.Value <= 0f)
+            // (decided once the house round it is built, while it is still shut: decided as it opened, the shut lid first turned
+            // a quarter round on the floor to its hinge's side, then swung — 2026-12-21 play)
+            if (!m_Hinged && ActiveLevel.Ready && m_Open.Value <= 0f)
             {
                 m_Hinged = true;
                 if (Exit) HingeAgainstWall();
@@ -182,6 +209,9 @@ namespace Stealth.Level
             if (LidCollider != null) LidCollider.enabled = m_Open.Value < 0.1f;
             if (m_Open.Value != was) FitAim();
             if (Link != null && Link.activated != open) Link.activated = open;
+            // shut and the hinge not picked yet: every frame until the house is built (ActiveLevel.Ready tells nobody)
+            if (!m_Hinged && m_Open.Value <= 0f) return true;
+            return open ? m_Open.Value < 1f : m_Open.Value > 0f; // (a paused frame moves nothing: still on its way)
         }
     }
 }

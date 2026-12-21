@@ -60,7 +60,8 @@ namespace Stealth.Level
                 foreach (var d in RobotController.Robots)
                 {
                     // (what moves over the floor: a camera, a spider on the wall, a vacuum under the ceiling have no shade there worth a place)
-                    if ((d.transform.position - eye).sqrMagnitude > Reach * Reach || !d.TryGetComponent<CapsuleCollider>(out var c)) continue;
+                    // (its capsule as its animator found it once, not a component search each frame)
+                    if ((d.transform.position - eye).sqrMagnitude > Reach * Reach || !CapsuleOf(d, out var c)) continue;
                     var t = d.transform;
                     float half = Mathf.Max(c.height * 0.5f - c.radius, 0f);
                     var middle = t.TransformPoint(c.center);
@@ -96,6 +97,15 @@ namespace Stealth.Level
             Count = n;
             if (n > 0) Shader.SetGlobalVectorArray(BodiesId, s_Data);
             Shader.SetGlobalFloat(CountId, n);
+        }
+
+        /// <summary>The capsule on a robot's root: its animator's (the same component), searched for only on one without an animator.</summary>
+        static bool CapsuleOf(RobotController robot, out CapsuleCollider capsule)
+        {
+            var animator = robot.BodyAnimator;
+            if (animator == null) return robot.TryGetComponent(out capsule);
+            capsule = animator.Capsule;
+            return capsule != null;
         }
 
         static void Add(LevelLayout layout, Vector3 eye, Component who, Vector3 low, Vector3 high, float radius, Vector3 feet)
