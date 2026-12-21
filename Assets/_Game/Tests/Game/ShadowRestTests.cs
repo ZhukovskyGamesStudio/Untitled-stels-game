@@ -86,155 +86,144 @@ namespace Stealth.Tests
         }
 
         /// <summary>
-        /// A furniture part its batch draws is not looked at every frame: it rests until the merge is undone, and then is
-        /// followed again like any lone part — in the cache once still, out of it at its first move. (2026-12-18: every
-        /// merged part of a hospital's furniture was walked every frame, 1.1 ms.)
+        /// What its batch draws is not followed at all (2026-12-18: every merged part of a hospital's furniture was walked
+        /// every frame, 1.1 ms), and a merge undone lets everything go: each part back on its own layer before it is merged anew.
         /// </summary>
         [Test]
-        public void APartItsBatchDrawsRestsUntilTheMergeIsUndone()
+        public void OnlyWhatTheMergeLeftIsFollowedAndAMergeUndoneLetsItGo()
         {
-            ShadowRests.TrackPart(m_Part, 0f);
-            ShadowRests.Step(0.1f, true);
-            Assert.AreEqual(1, ShadowRests.Followed, "a lone part nobody tells about is looked at every frame");
-            ShadowRests.Step(ShadowRests.SettleSeconds + 0.1f, true);
-            Assert.AreEqual(1, ShadowRests.Holding, "still: it casts from the cache");
-            try
-            {
-                PropBatches.TakePlaceOf(m_Part);
-                ShadowRests.StirAll();
-                ShadowRests.Step(2f, true);
-                Assert.AreEqual(0, ShadowRests.Holding, "merged: its batch casts, the cache lets it go");
-                Assert.AreEqual(0, ShadowRests.Followed, "and nothing of it is looked at any more");
-                ShadowRests.Step(9f, true);
-                Assert.AreEqual(0, ShadowRests.Holding);
-                Assert.AreEqual(0, ShadowRests.Followed);
-            }
-            finally
-            {
-                PropBatches.Clear(); // (the merge undone: it stirs all)
-            }
-            ShadowRests.Step(9.1f, true);
-            Assert.AreEqual(1, ShadowRests.Followed, "the merge undone: it is followed again");
-            ShadowRests.Step(9.2f + ShadowRests.SettleSeconds, true);
-            Assert.AreEqual(1, ShadowRests.Holding, "and casts from the cache once it has stood still");
-            m_Part.transform.position += Vector3.right;
-            ShadowRests.Step(9.3f + ShadowRests.SettleSeconds, true);
-            Assert.AreEqual(0, ShadowRests.Holding, "its first move takes it out");
+            var merged = Object.Instantiate(m_Part.gameObject, m_Owner.transform).GetComponent<MeshRenderer>();
+            m_Part.gameObject.layer = 3;
+            PropBatches.TakePlaceOf(merged);
+            ShadowRests.Track(m_Owner.transform, 0f);
+            ShadowRests.Step(5f);
+            Assert.AreEqual(1, ShadowRests.Holding, "the part that casts for itself");
+            Assert.AreEqual(0, merged.gameObject.layer, "the merged one is its batch's");
+            int version = ShadowCache.Version;
+            PropBatches.Clear();
+            Assert.AreEqual(0, ShadowRests.Followed);
+            Assert.AreEqual(0, ShadowRests.Holding);
+            Assert.AreEqual(3, m_Part.gameObject.layer, "back on its own layer, as the next merge must find it");
+            CollectionAssert.DoesNotContain(ShadowCache.Casters, m_Part);
+            Assert.IsTrue(ShadowCache.StaleSince(version, Vector3.zero, 2f), "the tiles that held it are drawn anew");
         }
 
-        /// <summary>A resting part that is told about (<see cref="ShadowRests.Stir"/>) is looked at again, and one thing resting leaves the others followed.</summary>
+        /// <summary>
+        /// A part of furniture is looked at every frame only until it settles; then only when it is told of, and one that
+        /// moves after it settled, or again and again, casts itself for good.
+        /// </summary>
         [Test]
-        public void ARestingPartIsLookedAtAgainWhenStirred()
+        public void ALonePartIsWatchedUntilItSettlesAndARestlessOneLeftAlone()
         {
-            var other = new GameObject("Other");
-            try
+            ShadowRests.TrackPart(m_Part, 0f);
+            for (int i = 1; i <= 3; i++)
             {
-                other.AddComponent<MeshFilter>().sharedMesh = m_Mesh;
-                var second = other.AddComponent<MeshRenderer>();
-                ShadowRests.TrackPart(m_Part, 0f);
-                ShadowRests.TrackPart(second, 0f);
-                PropBatches.TakePlaceOf(m_Part);
-                ShadowRests.StirAll();
-                ShadowRests.Step(0.1f, true);
-                Assert.AreEqual(1, ShadowRests.Followed, "the merged one rests, the other is followed");
-                ShadowRests.Step(ShadowRests.SettleSeconds + 0.2f, true);
-                Assert.AreEqual(1, ShadowRests.Holding, "the other casts from the cache");
-                ShadowRests.Stir(m_Part);
-                Assert.AreEqual(2, ShadowRests.Followed, "told about: looked at again");
-                ShadowRests.Step(ShadowRests.SettleSeconds + 0.3f, true);
-                Assert.AreEqual(1, ShadowRests.Followed, "still merged: it rests again");
-                Assert.AreEqual(1, ShadowRests.Holding, "and the other is as it was");
+                m_Part.transform.position += Vector3.right;
+                ShadowRests.Step(0.1f * i);
             }
-            finally
+            Assert.AreEqual(1, ShadowRests.Followed, "a few moves before it settles are forgiven");
+            ShadowRests.Step(5f);
+            Assert.AreEqual(ShadowCache.Layer, m_Part.gameObject.layer);
+            m_Part.transform.position += Vector3.right; // (nobody said so)
+            ShadowRests.Step(5.05f);
+            Assert.AreEqual(ShadowCache.Layer, m_Part.gameObject.layer, "settled: nobody asks it anything");
+            ShadowRests.StirParts(m_Owner.transform); // (whoever moves furniture says so)
+            ShadowRests.Step(5.1f);
+            Assert.AreEqual(0, m_Part.gameObject.layer, "its first move takes it out");
+            Assert.AreEqual(0, ShadowRests.Followed, "moved after it settled: a clock's hand");
+            ShadowRests.TrackPart(m_Part, 6f);
+            for (int i = 1; i <= 8; i++)
             {
-                PropBatches.Clear();
-                ShadowRests.Forget();
-                Object.DestroyImmediate(other);
+                m_Part.transform.position += Vector3.right;
+                ShadowRests.Step(6f + 0.1f * i);
             }
+            Assert.AreEqual(0, ShadowRests.Followed, "never still");
         }
 
         [Test]
         public void AThingStillLongEnoughCastsFromTheCacheAndItsFirstMoveTakesItBack()
         {
             ShadowRests.Track(m_Owner.GetComponent<Transform>(), 0f);
-            ShadowRests.Step(0.5f, true);
+            ShadowRests.Step(0.5f);
             Assert.AreEqual(0, m_Part.gameObject.layer, "not still long enough yet");
-            ShadowRests.Step(ShadowRests.SettleSeconds + 0.1f, true);
+            ShadowRests.Step(ShadowRests.SettleSeconds + 0.1f);
             Assert.AreEqual(ShadowCache.Layer, m_Part.gameObject.layer, "still: the room lamps leave it to the cache");
             CollectionAssert.Contains(ShadowCache.Casters, m_Part);
 
             m_Part.transform.localRotation = Quaternion.Euler(0f, 30f, 0f); // (the leaf swings)
             ShadowRests.Stir(m_Owner.transform);
             int version = ShadowCache.Version;
-            ShadowRests.Step(1.2f, true);
+            ShadowRests.Step(1.2f);
             Assert.AreEqual(0, m_Part.gameObject.layer, "moving: it casts itself again");
             CollectionAssert.DoesNotContain(ShadowCache.Casters, m_Part);
             Assert.IsTrue(ShadowCache.StaleSince(version, Vector3.zero, 2f), "the tiles that held it where it was are drawn anew");
 
-            ShadowRests.Step(1.2f + ShadowRests.SettleSeconds * 0.5f, true);
+            ShadowRests.Step(1.2f + ShadowRests.SettleSeconds * 0.5f);
             Assert.AreEqual(0, m_Part.gameObject.layer, "the clock starts again from its last move");
-            ShadowRests.Step(1.3f + ShadowRests.SettleSeconds, true);
+            ShadowRests.Step(1.3f + ShadowRests.SettleSeconds);
             Assert.AreEqual(ShadowCache.Layer, m_Part.gameObject.layer);
         }
 
         [Test]
-        public void APartHiddenOrTheCacheOffWakesIt()
+        public void APartHiddenOrLetGoCastsItself()
         {
             ShadowRests.Track(m_Owner.transform, 0f);
-            ShadowRests.Step(5f, true);
+            ShadowRests.Step(5f);
             Assert.AreEqual(ShadowCache.Layer, m_Part.gameObject.layer);
             m_Part.gameObject.SetActive(false); // (a padlock taken off)
             ShadowRests.Stir(m_Owner.transform);
-            ShadowRests.Step(5.1f, true);
+            ShadowRests.Step(5.1f);
             Assert.AreEqual(0, m_Part.gameObject.layer);
             CollectionAssert.DoesNotContain(ShadowCache.Casters, m_Part);
 
             m_Part.gameObject.SetActive(true);
             ShadowRests.Stir(m_Owner.transform);
-            ShadowRests.Step(5.2f, true);
-            ShadowRests.Step(9f, true);
+            ShadowRests.Step(5.2f);
+            ShadowRests.Step(9f);
             Assert.AreEqual(ShadowCache.Layer, m_Part.gameObject.layer);
-            ShadowRests.Step(9.1f, false);
-            Assert.AreEqual(0, m_Part.gameObject.layer, "the cache turned off: everything casts itself");
-        }
-
-        [Test]
-        public void AMarkedPartKeepsItsMarkAndGetsItsLayerBack()
-        {
-            const int marked = 10;
-            ShadowRests.Track(m_Owner.transform, 0f);
-            ShadowRests.Step(5f, true);
-            Assert.AreEqual(ShadowCache.Layer, m_Part.gameObject.layer);
-            m_Part.gameObject.layer = marked; // marked while held
-            m_Part.transform.position += Vector3.right; // and moved
-            ShadowRests.Stir(m_Owner.transform);
-            ShadowRests.Step(5.1f, true);
-            Assert.AreEqual(marked, m_Part.gameObject.layer, "the mark stays");
-            m_Part.gameObject.layer = ShadowCache.Layer; // the mark taken off puts back the layer it saw
-            ShadowRests.StirAll();
-            ShadowRests.Step(5.2f, true);
-            Assert.AreEqual(0, m_Part.gameObject.layer, "not held: its own layer");
+            ShadowRests.Forget();
+            Assert.AreEqual(0, m_Part.gameObject.layer, "let go: it casts itself");
         }
 
         [Test]
         public void AThingThatSaysNothingIsNotLookedAt()
         {
             ShadowRests.Track(m_Owner.transform, 0f);
-            ShadowRests.Step(5f, true);
+            ShadowRests.Step(5f);
             m_Part.transform.position += Vector3.right; // (moved, but its owner did not say so)
-            ShadowRests.Step(5.1f, true);
+            ShadowRests.Step(5.1f);
             Assert.AreEqual(ShadowCache.Layer, m_Part.gameObject.layer, "its parts are not polled");
             ShadowRests.Stir(m_Owner.transform);
-            ShadowRests.Step(5.2f, true);
+            ShadowRests.Step(5.2f);
             Assert.AreEqual(0, m_Part.gameObject.layer);
         }
 
         [Test]
-        public void TwoSidedOrNonCastingPartsAreLeftAlone()
+        public void ADoorsTwoSidedFrameCastsFromTheCacheItsTwoSidedLeafLive()
         {
+            // (a door's frame casts by both faces: the cache draws both, ShadowCacheFeature — before, every door frame in a
+            // lamp's reach was drawn live into each of its faces every frame; a leaf stays live: in the cache it would
+            // spoil its lamps' faces at every opening)
             m_Part.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided;
             ShadowRests.Track(m_Owner.transform, 0f);
-            ShadowRests.Step(5f, true);
+            ShadowRests.Step(5f);
+            Assert.AreEqual(0, m_Part.gameObject.layer, "a two-sided part is no thing's own");
+            ShadowRests.TrackFrame(m_Owner.transform, new[] { m_Part.transform }, 0f);
+            ShadowRests.Step(5f);
+            Assert.AreEqual(0, m_Part.gameObject.layer, "a two-sided leaf casts live");
+            ShadowRests.Forget();
+            ShadowRests.TrackFrame(m_Owner.transform, new Transform[0], 0f);
+            ShadowRests.Step(5f);
+            Assert.AreEqual(ShadowCache.Layer, m_Part.gameObject.layer, "a two-sided frame part, still: cast from the cache");
+            m_Part.enabled = false; // (hidden: the door says so — its own stir looks at its frame too)
+            ShadowRests.Stir(m_Owner.AddComponent<BoxCollider>());
+            ShadowRests.Step(5.1f);
+            Assert.AreEqual(0, m_Part.gameObject.layer, "a frame part hidden is out of the cache");
+            m_Part.enabled = true;
+            ShadowRests.Forget();
+            m_Part.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ShadowRests.Track(m_Owner.transform, 0f);
+            ShadowRests.Step(5f);
             Assert.AreEqual(0, m_Part.gameObject.layer);
             Assert.AreEqual(0, ShadowRests.Holding);
         }

@@ -50,7 +50,7 @@ namespace Stealth.Tests
             Assert.AreSame(body.Eye, rc.Eye);
             Assert.AreSame(body.Point, rc.Point);
             Assert.AreSame(body.StatusLight, rc.Status.Light);
-            Assert.IsNotNull(rc.CargoMesh, "the cage key's slot at its belt");
+            Assert.IsNotNull(rc.CargoSlot, "the cage key's slot at its belt");
             Assert.AreEqual(2, go.GetComponentInChildren<ProceduralLegs>(true).Legs.Length, "it walks on its two legs");
 
             var capsule = go.GetComponent<CapsuleCollider>();

@@ -30,9 +30,18 @@ namespace Stealth.Audio
         /// <summary>The surface a material is (pure, by its name); bare or unknown: concrete.</summary>
         public static StepSurface OfMaterial(string material)
         {
-            if (!string.IsNullOrEmpty(material))
-                foreach (var (part, surface) in Words)
-                    if (material.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0) return surface;
+            if (string.IsNullOrEmpty(material)) return StepSurface.Concrete;
+            if (!s_Known.TryGetValue(material, out var surface)) s_Known[material] = surface = ByWords(material);
+            return surface;
+        }
+
+        // survives Play: what a name says never changes
+        static readonly System.Collections.Generic.Dictionary<string, StepSurface> s_Known = new();
+
+        static StepSurface ByWords(string material)
+        {
+            foreach (var (part, surface) in Words)
+                if (material.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0) return surface;
             return StepSurface.Concrete;
         }
 
@@ -45,22 +54,12 @@ namespace Stealth.Audio
             _ => StepSurface.Concrete,
         };
 
-        static readonly RaycastHit[] s_Hits = new RaycastHit[8];
-
         /// <summary>What lies under the feet at <paramref name="feet"/>.</summary>
         public static StepSurface At(Vector3 feet)
         {
-            int n = Physics.RaycastNonAlloc(feet + Vector3.up * 0.3f, Vector3.down, s_Hits, 0.9f, LevelMetrics.SolidAndCeilingMask, QueryTriggerInteraction.Ignore);
-            Collider under = null;
-            float nearest = float.MaxValue;
-            for (int i = 0; i < n; i++)
-            {
-                var c = s_Hits[i].collider;
-                if (s_Hits[i].distance >= nearest || c is CharacterController || c.GetComponentInParent<Stealth.Player.PlayerController>() != null) continue;
-                nearest = s_Hits[i].distance;
-                under = c;
-            }
-            if (under == null) return StepSurface.Concrete;
+            const int ground = LevelMetrics.SolidAndCeilingMask & ~(LevelMetrics.PlayersMask | 1 << LevelMetrics.PlayersPassLayer);
+            if (!Physics.Raycast(feet + Vector3.up * 0.3f, Vector3.down, out var hit, 0.9f, ground, QueryTriggerInteraction.Ignore)) return StepSurface.Concrete;
+            var under = hit.collider;
             var stairs = under.GetComponentInParent<StairLook>();
             if (stairs != null) return OfStairs(stairs.Current);
             var layout = ActiveLevel.Layout;

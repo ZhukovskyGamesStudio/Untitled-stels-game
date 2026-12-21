@@ -349,7 +349,7 @@ namespace Stealth.Level
                 b.transform.localPosition = at; // +X leads into it
                 b.transform.localRotation = mouth.rotation;
                 foreach (var light in b.GetComponentsInChildren<Light>(true))
-                    if (b.MouthLights == null || System.Array.IndexOf(b.MouthLights, light) < 0) light.intensity *= 0.45f; // the way on lies in the dark, its mouth is marked
+                    if (b.MouthLights == null || System.Array.IndexOf(b.MouthLights, light) < 0) LightSource.SetIntensity(light, LightSource.IntensityOf(light) * 0.45f); // the way on lies in the dark, its mouth is marked
                 MonoBehaviour sign = null;
                 GameObject stand = null;
                 if (SignPrefab != null)
@@ -480,6 +480,9 @@ namespace Stealth.Level
         readonly List<(GameObject go, CampPiece piece)> m_CampPieces = new();
         readonly List<CampPerson> m_CampPeople = new();
         int m_CampKey = -1;
+        MetaProgress m_CampOf;           // whose counters, at which version, the key was taken from
+        int m_CampVersion;
+        MetaSettings m_CampRulesOf;
 
         /// <summary>A person of the camp put in the sewer, and its place and when it is there.</summary>
         sealed class CampPerson
@@ -557,7 +560,7 @@ namespace Stealth.Level
             foreach (var light in transform.GetComponentsInChildren<Light>(true))
                 if (light.GetComponentInParent<CampBuildingView>(true) != null || m_CampPieces.Exists(p => light.transform.IsChildOf(p.go.transform)))
                 {
-                    light.intensity *= SewerPlan.CampLightBoost;
+                    LightSource.SetIntensity(light, LightSource.IntensityOf(light) * SewerPlan.CampLightBoost);
                     light.range *= 1.25f;
                 }
             UpdateCamp();
@@ -569,6 +572,12 @@ namespace Stealth.Level
             if (m_CampBuildings.Count == 0 && m_CampPieces.Count == 0 && m_CampPeople.Count == 0) return;
             var camp = InRun ? RunCamp : null;
             var rules = GameManager.CampRules;
+            // the levels follow the camp's counters alone: nothing to look at again while those have not changed
+            int version = camp != null ? camp.Version : -1;
+            if (m_CampKey != -1 && camp == m_CampOf && version == m_CampVersion && rules == m_CampRulesOf) return;
+            m_CampOf = camp;
+            m_CampVersion = version;
+            m_CampRulesOf = rules;
             int key = MetaRules.CampStage(camp, rules);
             for (int i = 0; i < MetaProgress.BuildingCount; i++) key = key * 16 + Mathf.Min(MetaRules.Level((CampBuilding)i, camp, rules), 15);
             if (key == m_CampKey) return;
@@ -627,8 +636,10 @@ namespace Stealth.Level
         /// <summary>The water has risen (the run ended here): a new run builds the sewer afresh.</summary>
         public bool Flooded => m_FloodStart >= 0f;
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("SewerLocation.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             UpdateCamp();
             if (Water == null || m_FloodStart < 0f) return;
             float t = Mathf.Clamp01((Time.time - m_FloodStart) / 6f);

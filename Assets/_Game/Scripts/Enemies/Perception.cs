@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Stealth.Configs;
 using Stealth.Level;
 using UnityEngine;
@@ -9,6 +9,8 @@ namespace Stealth.Enemies
     public static class Perception
     {
         public const int SightMask = LevelMetrics.SightMask;
+        /// <summary>What cuts a field seen on the surfaces and the ceiling vacuum's light: players and robots do not.</summary>
+        public const int FieldMask = SightMask & ~(LevelMetrics.PlayersMask | LevelMetrics.RobotsMask);
 
         static readonly RaycastHit[] s_ReachHits = new RaycastHit[16];
 
@@ -21,14 +23,9 @@ namespace Stealth.Enemies
             var d = to - from;
             float dist = d.magnitude;
             if (dist < 1e-3f) return true;
-            int n = Physics.RaycastNonAlloc(from, d / dist, s_ReachHits, dist, LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(from, d / dist, s_ReachHits, dist, LevelMetrics.SolidMask & ~LevelMetrics.PlayersMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
-            {
-                var t = s_ReachHits[i].collider.transform;
-                if (target != null && t.IsChildOf(target)) continue;
-                if (t.GetComponentInParent<Stealth.Player.PlayerController>() != null) continue; // the player's own body, teammates
-                return false;
-            }
+                if (target == null || !s_ReachHits[i].collider.transform.IsChildOf(target)) return false;
             return true;
         }
 
@@ -45,17 +42,15 @@ namespace Stealth.Enemies
             for (; k < MaxPasses && travelled < range; k++)
             {
                 var from = start + dir * travelled;
-                if (!Physics.Raycast(from, dir, out var hit, range - travelled, SightMask, QueryTriggerInteraction.Ignore)) break;
-                var c = hit.collider;
-                bool passes = c.GetComponentInParent<IIntruder>() != null || (self != null && c.transform.IsChildOf(self));
-                if (!passes) { range = travelled + hit.distance; break; }
-                travelled += hit.distance + Step;   // on past the body, from just beyond where the line met it
+                if (!Physics.Raycast(from, dir, out var hit, range - travelled, SightMask & ~LevelMetrics.PlayersMask, QueryTriggerInteraction.Ignore)) break;
+                if (self == null || !hit.collider.transform.IsChildOf(self)) { range = travelled + hit.distance; break; }
+                travelled += hit.distance + Step;   // on past its own part, from just beyond where the line met it
             }
             if (k == MaxPasses) range = Mathf.Min(range, travelled); // (out of passes: end where it got, never run on through a wall)
             return range;
         }
 
-        /// <summary>How many bodies a laser line may pass before it is cut where it got.</summary>
+        /// <summary>How many of the device's own parts a laser line may pass before it is cut where it got.</summary>
         const int MaxPasses = 64;
 
         /// <summary>
@@ -97,6 +92,13 @@ namespace Stealth.Enemies
         /// <summary>Point on the intruder the sensors aim at (a share of the body height).</summary>
         public static Vector3 AimPoint(IIntruder p, float heightShare = 0.8f) => p.Position + Vector3.up * (p.Height * heightShare);
 
+        /// <summary>
+        /// The collider a ray met is the intruder's own: it hangs under the intruder's component (a robot taken as a target is
+        /// no component — nothing a ray meets is it). A walk up the hit's parents, not an interface lookup at every level of
+        /// the furniture a blocked ray met — 7 rays per robot per player per frame.
+        /// </summary>
+        static bool IsOf(Collider hit, IIntruder p) => p is Component body && hit.transform.IsChildOf(body.transform);
+
         /// <summary>Nothing solid between the eye and the intruder (doors, walls, slabs block).</summary>
         public static bool LineOfSight(Vector3 eye, IIntruder p, float heightShare = 0.8f)
         {
@@ -104,7 +106,7 @@ namespace Stealth.Enemies
             var dir = target - eye;
             float dist = dir.magnitude;
             if (Physics.Raycast(eye, dir / Mathf.Max(dist, 1e-4f), out var hit, dist + 0.5f, SightMask, QueryTriggerInteraction.Ignore))
-                return ReferenceEquals(hit.collider.GetComponentInParent<IIntruder>(), p);
+                return IsOf(hit.collider, p);
             return true;
         }
 
@@ -120,8 +122,8 @@ namespace Stealth.Enemies
 
         // ------------------------------------------------------------------ light
 
-        const int ShadowMask = LevelMetrics.LightMask;
-        static readonly RaycastHit[] s_ShadowHits = new RaycastHit[16];
+        /// <summary>What casts a stealth shadow: the house and its furniture, not players, robots or loot.</summary>
+        const int ShadowMask = LevelMetrics.LightMask & ~LevelMetrics.MovingMask;
         static readonly Dictionary<IIntruder, (int frame, float light)> s_LightCache = new();
 
         /// <summary>
@@ -182,14 +184,8 @@ namespace Stealth.Enemies
                 float k = LightMath.Attenuation(d, light.range);
                 if (light.type == LightType.Spot) k *= LightMath.SpotFactor(Vector3.Angle(light.transform.forward, to), light.innerSpotAngle, light.spotAngle);
                 if (k * b < 0.002f) continue;
-                string blocker = null;
-                int n = Physics.RaycastNonAlloc(from, to / d, s_ShadowHits, d - 0.1f, ShadowMask, QueryTriggerInteraction.Ignore);
-                for (int i = 0; i < n && blocker == null; i++)
-                {
-                    var c = s_ShadowHits[i].collider;
-                    if (c.GetComponentInParent<IIntruder>() == null && c.GetComponentInParent<Detector>() == null && c.GetComponentInParent<Items.WorldItem>() == null)
-                        blocker = $"{c.transform.root.name}/{c.name}@{s_ShadowHits[i].distance:0.0}";
-                }
+                string blocker = Physics.Raycast(from, to / d, out var hit, d - 0.1f, ShadowMask, QueryTriggerInteraction.Ignore)
+                    ? $"{hit.collider.transform.root.name}/{hit.collider.name}@{hit.distance:0.0}" : null;
                 if (blocker == null) total += k * b;
                 sb.Append($"{src.transform.parent?.name ?? src.name} {k * b:0.000}{(blocker != null ? " shaded by " + blocker : "")}; ");
             }
@@ -197,29 +193,8 @@ namespace Stealth.Enemies
         }
 
         /// <summary>Something solid on the way (players, robots and loot do not cast stealth shadows).</summary>
-        static bool Shaded(Vector3 from, Vector3 dir, float distance)
-        {
-            int n = Physics.RaycastNonAlloc(from, dir, s_ShadowHits, distance, ShadowMask, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < n; i++)
-                if (CastsStealthShadow(s_ShadowHits[i].collider)) return true;
-            return false;
-        }
-
-        static readonly Dictionary<Collider, bool> s_CastsShadow = new();
-
-        /// <summary>
-        /// Not part of a player, robot or loot (they cast no stealth shadows). Remembered per collider: a collider never moves
-        /// to another owner (players, robots and loot are spawned whole and destroyed whole).
-        /// </summary>
-        static bool CastsStealthShadow(Collider c)
-        {
-            if (s_CastsShadow.TryGetValue(c, out bool casts)) return casts;
-            casts = c.GetComponentInParent<IIntruder>() == null && c.GetComponentInParent<Detector>() == null &&
-                    c.GetComponentInParent<Items.WorldItem>() == null;
-            if (s_CastsShadow.Count > 8192) s_CastsShadow.Clear(); // (destroyed colliders of old houses)
-            s_CastsShadow[c] = casts;
-            return casts;
-        }
+        static bool Shaded(Vector3 from, Vector3 dir, float distance) =>
+            Physics.Raycast(from, dir, distance, ShadowMask, QueryTriggerInteraction.Ignore);
 
         /// <summary>
         /// Light on a player: the brighter of the chest and the knees — eyes notice the best-lit part (legs in a lamp's pool
@@ -282,7 +257,7 @@ namespace Stealth.Enemies
                 float dist = dir.magnitude;
                 if (dist < 1e-3f) { seen++; continue; }
                 if (!Physics.Raycast(eye, dir / dist, out var hit, dist, SightMask, QueryTriggerInteraction.Ignore) ||
-                    ReferenceEquals(hit.collider.GetComponentInParent<IIntruder>(), p))
+                    IsOf(hit.collider, p))
                     seen++;
             }
             return seen / (float)BodySampleCount;
@@ -335,29 +310,25 @@ namespace Stealth.Enemies
             var dir = to - from;
             float dist = dir.magnitude;
             if (dist < 1e-3f) return 1f;
-            int n = Physics.RaycastNonAlloc(from, dir / dist, s_SoundHits, dist, LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(from, dir / dist, s_SoundHits, dist, LevelMetrics.SolidMask & ~LevelMetrics.MovingMask, QueryTriggerInteraction.Ignore);
             int m = 0;
             for (int i = 0; i < n; i++)
             {
                 var material = MaterialOf(s_SoundHits[i].collider);
-                if (!material.HasValue || !furniture && material.Value == SoundMaterial.Furniture) continue;
+                if (!furniture && material == SoundMaterial.Furniture) continue;
                 s_LayerAt[m] = s_SoundHits[i].distance;
-                s_LayerThrough[m++] = settings.Transmission(material.Value);
+                s_LayerThrough[m++] = settings.Transmission(material);
             }
             return SensorMath.Layers(s_LayerAt, s_LayerThrough, m); // (the colliders of one wall are one wall)
         }
 
         static readonly float[] s_LayerAt = new float[24], s_LayerThrough = new float[24];
 
-        /// <summary>What a collider is made of for sound; null = does not muffle (players, robots, loot).</summary>
-        static SoundMaterial? MaterialOf(Collider c)
+        /// <summary>What a collider of the house is made of for sound.</summary>
+        static SoundMaterial MaterialOf(Collider c)
         {
             var blocker = c.GetComponentInParent<SoundBlocker>();
-            if (blocker != null) return blocker.Material;
-            if (c.GetComponentInParent<IIntruder>() != null || c.GetComponentInParent<Detector>() != null ||
-                c.GetComponentInParent<Items.WorldItem>() != null)
-                return null;
-            return SoundMaterial.Furniture;
+            return blocker != null ? blocker.Material : SoundMaterial.Furniture;
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
@@ -365,7 +336,6 @@ namespace Stealth.Enemies
         static void ResetStatics()
         {
             s_LightCache.Clear();
-            s_CastsShadow.Clear();
         }
     }
 }

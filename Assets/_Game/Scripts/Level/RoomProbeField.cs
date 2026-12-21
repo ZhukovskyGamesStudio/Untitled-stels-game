@@ -24,8 +24,16 @@ namespace Stealth.Level
 
         static float Luma(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
 
+        // the lamps' state the sums were taken at (RoomLight.StateVersion): taken again only when a lamp changed — every
+        // lamp of the house was walked at every tick, burning as it did
+        int m_SummedAt;
+        bool m_Summed;
+
         void SumLamps()
         {
+            if (m_Summed && m_SummedAt == RoomLight.StateVersion) return;
+            m_Summed = true;
+            m_SummedAt = RoomLight.StateVersion;
             m_Lamps.Clear();
             foreach (var lamp in RoomLight.All)
             {
@@ -73,7 +81,11 @@ namespace Stealth.Level
             }
             // the house dressed in its style and merged first (VisualStyles goes on for many frames after the build:
             // a picture of the bare shell would stay until its lamps change), then every room drawn for the probes' cameras
-            if (!PropBatches.Complete) return false;
+            // — and its bounce solved, before the first of them: the solve runs off the main thread, and the rooms taken before
+            // it came kept a picture without it. No picture is taken the usual way meanwhile (it would be such a one); a house
+            // that is not ready in RoomProbes.ReadyWithin goes on as it is
+            bool ready = PropBatches.Complete && (m_PausedAt >= 0 || ActiveLevel.Layout == null || RoomGIField.LightReady(ActiveLevel.Layout.Seed));
+            if (!ready && now < m_PrimeAt + RoomProbes.ReadyWithin) return true;
             if (m_PausedAt < 0)
             {
                 RoomCulling.Paused = true;

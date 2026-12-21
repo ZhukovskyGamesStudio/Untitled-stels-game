@@ -45,12 +45,18 @@ namespace Stealth.Vehicles
 
         public override string Prompt(PlayerController player, out bool available)
         {
-            int pack = BackpackFuel(player.GetComponent<PlayerInventory>());
+            int pack = BackpackFuel(player.Inventory);
             int bed = InRun ? BedFuel(RunCargo) : 0;
             available = pack > 0 || bed > 0;
-            if (pack > 0) return Loc.F("use.hopper", pack);
-            if (bed > 0) return Loc.F("use.hopper.bed", bed);
-            return Loc.T("use.hopper.empty");
+            // asked every frame while aimed at: the words are put together again only when the fuel or the language changes
+            int fuel = pack > 0 ? pack : bed > 0 ? -bed : 0;
+            if (m_Prompt != null && fuel == m_PromptFuel && Loc.Version == m_PromptLoc) return m_Prompt;
+            m_PromptFuel = fuel;
+            m_PromptLoc = Loc.Version;
+            return m_Prompt = pack > 0 ? Loc.F("use.hopper", pack) : bed > 0 ? Loc.F("use.hopper.bed", bed) : Loc.T("use.hopper.empty");
         }
+
+        string m_Prompt;
+        int m_PromptFuel, m_PromptLoc; // what it was put together for (fuel: + the backpack's, − the bed's)
     }
 }

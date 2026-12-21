@@ -15,7 +15,7 @@ namespace Stealth.Level
         [SerializeField] internal Renderer[] Shades = new Renderer[0];
         [Tooltip("The bulb or the diffuser: where the light comes from.")]
         [SerializeField] internal Renderer[] Bulbs = new Renderer[0];
-        [Tooltip("What the shade's open top sends up, as a share of what its lamp's cone sends down: 0 — closed (a desk lamp's metal cone); ~0.5–0.6 — a cloth drum or empire shade (an open-top shade is a 'general diffuse' luminaire: about as much light up as down). Lights the ceiling over the lamp in the room's bounce solve (RoomFillField); robots do not count it.")]
+        [Tooltip("What the shade's open top sends up, as a share of what its lamp's cone sends down: 0 — closed (a desk lamp's metal cone); ~0.5–0.6 — a cloth drum or empire shade (an open-top shade is a 'general diffuse' luminaire: about as much light up as down). Lights the ceiling over the lamp in the room's bounce solve (RoomGIField); robots do not count it.")]
         [Range(0f, 2f)] [SerializeField] internal float UpShare;
 
         MaterialPropertyBlock m_Block;

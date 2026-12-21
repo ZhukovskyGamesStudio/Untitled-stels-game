@@ -12,6 +12,8 @@ namespace Stealth.Player
     /// </summary>
     public sealed class PlayerHolds
     {
+        static readonly Unity.Profiling.ProfilerMarker s_PcIHackTarget = new("PC.I.HackTarget");
+        static readonly Unity.Profiling.ProfilerMarker s_PcIDoorTarget = new("PC.I.DoorTarget");
         // what it takes from the run (null with no game)
         static GameHacks Hacks => Run.Hacks;
         static bool InRun => Run.Active;
@@ -57,9 +59,9 @@ namespace Stealth.Player
         /// </summary>
         internal void UpdateHack(bool holdE)
         {
-            UnityEngine.Profiling.Profiler.BeginSample("PC.I.HackTarget");
+            var pcIHackTargetMark = s_PcIHackTarget.Auto();
             m_Player.HackTarget = m_Player.ReviveTarget == null ? m_Player.Terminals.FindHackTarget() : null;
-            UnityEngine.Profiling.Profiler.EndSample();
+            pcIHackTargetMark.Dispose();
             // the upgraded screwdriver (once per house): a robot or a device is taken apart instead of hacked — off for good,
             // no hack slot, its innards fall out (a hack is the keyboard's: two slots, three with the upgraded one)
             m_Player.Unscrewing = m_Player.HackTarget != null && !m_Player.TakesCargo && m_Player.CraftedGear.CanUnscrew(m_Player.m_Inventory);
@@ -75,9 +77,9 @@ namespace Stealth.Player
         /// <summary>A locked door: hold E next to it to hack the lock (when nothing more urgent is in reach).</summary>
         internal void UpdateDoorHack(bool holdE)
         {
-            UnityEngine.Profiling.Profiler.BeginSample("PC.I.DoorTarget");
+            var pcIDoorTargetMark = s_PcIDoorTarget.Auto();
             m_Player.DoorTarget = m_Player.ReviveTarget == null && m_Player.HackTarget == null ? AutoDoor.LockedNear(m_Player.transform.position, AutoDoor.HackReach, m_Player.View) ?? m_Player.UseActions.StorageDoorAtTerminal() : null;
-            UnityEngine.Profiling.Profiler.EndSample();
+            pcIDoorTargetMark.Dispose();
             if (m_Player.DoorTarget != null && holdE && m_DoorHeld.Hold(m_Player.DoorTarget, m_Player.Loadout.WorkDt, m_Player.Interaction.DoorHackTime))
             {
                 m_Player.Link.SendUse(UseKind.DoorLock, m_Player.DoorTarget.Index);

@@ -19,9 +19,29 @@ namespace Stealth.Level
         /// How bright the lights LOOK in the current visual style (<see cref="Configs.StyleWorld.LightScale"/>). Purely visual:
         /// <see cref="Brightness"/> keeps reading the intensity the game set, so robots see exactly the same in every style.
         /// </summary>
-        public static float VisualScale = 1f;
+        public static float VisualScale
+        {
+            get => s_VisualScale;
+            set
+            {
+                if (s_VisualScale == value) return;
+                s_VisualScale = value;
+                ShowAll();
+            }
+        }
+        static float s_VisualScale = 1f;
         /// <summary>How much brighter the picture draws the moon than robots count it (the style's; 1 — as the game set it).</summary>
-        public static float MoonShown = 1f;
+        public static float MoonShown
+        {
+            get => s_MoonShown;
+            set
+            {
+                if (s_MoonShown == value) return;
+                s_MoonShown = value;
+                ShowAll();
+            }
+        }
+        static float s_MoonShown = 1f;
 
         /// <summary>How bright the glowing lamp diffusers look in the current style (<see cref="Configs.StyleWorld.LampGlow"/>). Visual only.</summary>
         public static float GlowScale = 1f;
@@ -35,13 +55,33 @@ namespace Stealth.Level
         /// How much of this light is shown to the eye (1: all of it), on top of the style's scale: a lamp a hand's breadth from
         /// the camera (the fuel finder's) would burn the picture out. Visual only: robots read the whole light.
         /// </summary>
-        [System.NonSerialized] internal float VisualShare = 1f;
+        internal float VisualShare
+        {
+            get => m_Share;
+            set
+            {
+                if (m_Share == value) return;
+                m_Share = value;
+                Show();
+            }
+        }
+        float m_Share = 1f;
 
         /// <summary>
         /// The light is never drawn by its Light (a ceiling grid's panel the room's solved light carries: its Light stays
         /// switched off), but it is there: robots count it by the intensity the game set, as any other.
         /// </summary>
-        [System.NonSerialized] internal bool Undrawn;
+        internal bool Undrawn
+        {
+            get => m_Undrawn;
+            set
+            {
+                if (m_Undrawn == value) return;
+                m_Undrawn = value;
+                Show();
+            }
+        }
+        bool m_Undrawn;
 
         /// <summary>
         /// The light hangs where it was built and keeps its reach (a ceiling grid's panel: hundreds a house): where and how
@@ -62,18 +102,74 @@ namespace Stealth.Level
         }
 
         Light m_Light;
+        bool m_On;              // enabled: its Light holds what the eye sees; off, what the game set
         float m_Raw = -1f;      // the intensity the game set (lamp logic, flicker, alarm)
         float m_Shown = -1f;    // what we wrote into the light for the eye
-        float m_Scale = -1f;    // the scale it was written with
 
         public Light Light => m_Light != null ? m_Light : m_Light = GetComponent<Light>();
 
-        void OnEnable() => s_All.Add(this);
+        void OnEnable()
+        {
+            s_All.Add(this);
+            m_On = true;
+            if (Light == null) return;
+            Set(Light.intensity);
+            ShadowLights.Meet(Light);
+        }
+
         void OnDisable()
         {
+            float raw = RawIntensity;
             s_All.Remove(this);
-            if (m_Raw >= 0f && Light != null) Light.intensity = m_Raw; // leave the light as the game set it
-            m_Raw = m_Shown = m_Scale = -1f;
+            m_On = false;
+            if (Light != null && Light.intensity != raw) Light.intensity = raw; // leave the light as the game set it
+            m_Raw = m_Shown = -1f;
+        }
+
+        /// <summary>
+        /// The game sets how strong it shines: robots count that, its Light is drawn with the style's scale over it — written
+        /// here, once, when it changes (nothing looks at the lights every frame to see whether somebody has). Whatever
+        /// changes the intensity of a light robots count goes through this, or through <see cref="SetIntensity"/>.
+        /// </summary>
+        public void Set(float intensity)
+        {
+            if (!m_On)
+            {
+                if (Light != null) Light.intensity = intensity;
+                return;
+            }
+            m_Raw = intensity;
+            Show();
+        }
+
+        /// <summary><see cref="Set"/> for a light that robots may count or not (one without a <see cref="LightSource"/> just gets it).</summary>
+        public static void SetIntensity(Light light, float intensity)
+        {
+            if (light.TryGetComponent<LightSource>(out var source)) source.Set(intensity);
+            else light.intensity = intensity;
+        }
+
+        /// <summary>The intensity the game set to a light, whether robots count it or not: never the style's scaled one.</summary>
+        public static float IntensityOf(Light light) =>
+            light.TryGetComponent<LightSource>(out var source) ? source.RawIntensity : light.intensity;
+
+        /// <summary>Its Light as the eye sees it: the game's intensity times the style's scale.</summary>
+        void Show()
+        {
+            var l = Light;
+            if (!m_On || l == null) return;
+            // (outside play, and where nothing shows its Light, the number it holds is the game's)
+            float scale = m_Undrawn || !Application.isPlaying ? 1f : s_VisualScale * m_Share * (l.type == LightType.Directional ? s_MoonShown : 1f);
+            m_Shown = m_Raw * scale;
+            if (l.intensity != m_Shown) l.intensity = m_Shown;
+        }
+
+        /// <summary>The style's scale is another one now: every light is drawn with it.</summary>
+        static void ShowAll()
+        {
+            if (!Application.isPlaying) return;
+            foreach (var source in s_All)
+                if (source != null && !source.m_Undrawn) source.Show();
         }
 
         /// <summary>The intensity the game set, without the visual scale of the style.</summary>
@@ -85,21 +181,6 @@ namespace Stealth.Level
                 if (l == null) return 0f;
                 return LightMath.RawIntensity(l.intensity, m_Raw, m_Shown);
             }
-        }
-
-        void LateUpdate()
-        {
-            if (Undrawn) return; // (nothing shows its Light: the number it holds is the game's — most of a house's: asked first)
-            if (!Application.isPlaying) return;
-            var l = Light;
-            if (l == null) return;
-            float now = l.intensity, scale = VisualScale * VisualShare * (l.type == LightType.Directional ? MoonShown : 1f);
-            // (nothing wrote to the light and the scale is the same: nothing to do — most lamps, most frames)
-            if (m_Raw >= 0f && scale == m_Scale && Mathf.Abs(now - m_Shown) < 1e-4f) return;
-            m_Raw = LightMath.RawIntensity(now, m_Raw, m_Shown);
-            m_Scale = scale;
-            m_Shown = m_Raw * scale;
-            l.intensity = m_Shown;
         }
 
         /// <summary>Brightness right now (raw intensity × luminance of the colour); 0 when off. Ignores the style's scale.</summary>
@@ -120,9 +201,9 @@ namespace Stealth.Level
         static void ResetStatics()
         {
             s_All.Clear();
-            VisualScale = 1f;
+            s_VisualScale = 1f;
             GlowScale = 1f;
-            MoonShown = 1f;
+            s_MoonShown = 1f;
             CeilingGlow = default;
             LampPool = default;
         }

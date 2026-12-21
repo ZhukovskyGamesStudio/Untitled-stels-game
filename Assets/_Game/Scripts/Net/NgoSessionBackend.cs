@@ -28,16 +28,24 @@ namespace Stealth.Net
         }
 
         /// <summary>
-        /// Resends a whole list when its source changed (its <paramref name="version"/> is not the one last pushed): cleared
-        /// and filled again from <paramref name="items"/>.
+        /// Brings a list to <paramref name="items"/> when its source changed (its <paramref name="version"/> is not the one
+        /// last pushed): only the places that differ are written and sent (cleared and filled again, one changed thing
+        /// sent them all, and the other peers took the list anew at each of them).
         /// </summary>
         public static void SetList<TItem, TNet>(NetworkList<TNet> list, ref int pushed, int version, IEnumerable<TItem> items, Func<TItem, TNet> convert)
             where TNet : unmanaged, IEquatable<TNet>
         {
             if (pushed == version) return;
             pushed = version;
-            list.Clear();
-            foreach (var item in items) list.Add(convert(item));
+            int i = 0;
+            foreach (var item in items)
+            {
+                var value = convert(item);
+                if (i >= list.Count) list.Add(value);
+                else if (!list[i].Equals(value)) list[i] = value;
+                i++;
+            }
+            while (list.Count > i) list.RemoveAt(list.Count - 1);
         }
     }
 

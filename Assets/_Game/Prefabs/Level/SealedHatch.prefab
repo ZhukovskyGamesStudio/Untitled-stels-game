@@ -270,6 +270,76 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &170166443204975628
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1893883909981060063}
+  - component: {fileID: 2481141995137478082}
+  - component: {fileID: 6954539591258591845}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1893883909981060063
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 170166443204975628}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: 0.000000007450581, y: -0.000000007450581, z: 0.020000009}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3521952729938827794}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2481141995137478082
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 170166443204975628}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 1789004272208826162}
+  Shape: {fileID: 6954539591258591845}
+--- !u!136 &6954539591258591845
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 170166443204975628}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &200911934984439899
 GameObject:
   m_ObjectHideFlags: 0
@@ -383,6 +453,7 @@ Transform:
   - {fileID: 8255542250760210026}
   - {fileID: 2017687311597019807}
   - {fileID: 8321798720341437187}
+  - {fileID: 7127315827967384829}
   m_Father: {fileID: 8624778325226545268}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &5782789483857515145
@@ -397,6 +468,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 3432880977120748884}
   Key: 3
   Lamp: {fileID: 816345416997357518}
   Safe: {fileID: 0}
@@ -490,6 +562,76 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &327971011321641701
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6673741940708740891}
+  - component: {fileID: 5696471526071517501}
+  - component: {fileID: 5411066559815736563}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6673741940708740891
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 327971011321641701}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: 0, y: 0.00000010803342, z: 0.01999996}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4244902014874170296}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5696471526071517501
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 327971011321641701}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 3566057488527962520}
+  Shape: {fileID: 5411066559815736563}
+--- !u!136 &5411066559815736563
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 327971011321641701}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &453813692799397003
 GameObject:
   m_ObjectHideFlags: 0
@@ -1120,6 +1262,76 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &984824872675702346
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 491658916583545707}
+  - component: {fileID: 6522501529225221673}
+  - component: {fileID: 6584700001917207303}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &491658916583545707
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 984824872675702346}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: 0, y: 0.000000044703484, z: 0.019999975}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3963590571852463150}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6522501529225221673
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 984824872675702346}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 4382161032474108274}
+  Shape: {fileID: 6584700001917207303}
+--- !u!136 &6584700001917207303
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 984824872675702346}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &994290030112369723
 GameObject:
   m_ObjectHideFlags: 0
@@ -1660,6 +1872,7 @@ Transform:
   - {fileID: 8752456466698722079}
   - {fileID: 5902891145315414893}
   - {fileID: 2382992839934034271}
+  - {fileID: 6673741940708740891}
   m_Father: {fileID: 8624778325226545268}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &3566057488527962520
@@ -1674,9 +1887,80 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 5696471526071517501}
   Key: 4
   Lamp: {fileID: 7779569110607313787}
   Safe: {fileID: 0}
+--- !u!1 &1398821281598059052
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 273576457148329251}
+  - component: {fileID: 4930939163878593656}
+  - component: {fileID: 332868830197163690}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &273576457148329251
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1398821281598059052}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: 0, y: 0.000000044703484, z: 0.019999975}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4394146760405492469}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4930939163878593656
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1398821281598059052}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 5233130828741846267}
+  Shape: {fileID: 332868830197163690}
+--- !u!136 &332868830197163690
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1398821281598059052}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &1405860032064554837
 GameObject:
   m_ObjectHideFlags: 0
@@ -2271,6 +2555,76 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &1785170939613264219
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2885318689016740990}
+  - component: {fileID: 3157047028500813003}
+  - component: {fileID: 5564538279839195968}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2885318689016740990
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1785170939613264219}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: -0.000000007450581, y: -0.000000007450581, z: 0.020000009}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2335038935718603957}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3157047028500813003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1785170939613264219}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 2620908889996844782}
+  Shape: {fileID: 5564538279839195968}
+--- !u!136 &5564538279839195968
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1785170939613264219}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &1880037851663882578
 GameObject:
   m_ObjectHideFlags: 0
@@ -2394,6 +2748,7 @@ Transform:
   - {fileID: 4829679816400933997}
   - {fileID: 7078492515055577773}
   - {fileID: 8770338685530966668}
+  - {fileID: 6428169819709090513}
   m_Father: {fileID: 1063242853176131785}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &7846152258486049184
@@ -2408,6 +2763,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 8382204614990567295}
   Key: 0
   Lamp: {fileID: 4576832535141709159}
   Safe: {fileID: 0}
@@ -2444,6 +2800,7 @@ Transform:
   - {fileID: 6271678491080110711}
   - {fileID: 5887185969409283510}
   - {fileID: 9133675940475738558}
+  - {fileID: 6248832615835503089}
   m_Father: {fileID: 1063242853176131785}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &6308134076076735430
@@ -2458,6 +2815,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 7537935476525082347}
   Key: 3
   Lamp: {fileID: 7107429232600979385}
   Safe: {fileID: 0}
@@ -2547,6 +2905,7 @@ Transform:
   - {fileID: 1571398637038371164}
   - {fileID: 823281473611233138}
   - {fileID: 7057839163775115237}
+  - {fileID: 8106820260356376571}
   m_Father: {fileID: 1063242853176131785}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &6621895081337974534
@@ -2561,9 +2920,80 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 9097920534944452996}
   Key: 2
   Lamp: {fileID: 1990148996923314582}
   Safe: {fileID: 0}
+--- !u!1 &2200348197826348142
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6428169819709090513}
+  - component: {fileID: 8382204614990567295}
+  - component: {fileID: 5581073390381182192}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6428169819709090513
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2200348197826348142}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: -0.000000007450581, y: 0.000000040978193, z: 0.019999957}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6489320408113563717}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8382204614990567295
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2200348197826348142}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 7846152258486049184}
+  Shape: {fileID: 5581073390381182192}
+--- !u!136 &5581073390381182192
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2200348197826348142}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &2249018676809385805
 GameObject:
   m_ObjectHideFlags: 0
@@ -3207,6 +3637,7 @@ Transform:
   - {fileID: 6910493870208739594}
   - {fileID: 716234140039356849}
   - {fileID: 759081773801619408}
+  - {fileID: 5711558740161022292}
   m_Father: {fileID: 1063242853176131785}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &9176994245079138744
@@ -3221,6 +3652,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 6791540519771017739}
   Key: 6
   Lamp: {fileID: 5926200337249122278}
   Safe: {fileID: 0}
@@ -3622,6 +4054,7 @@ Transform:
   - {fileID: 4028666105461158976}
   - {fileID: 8970280049611179041}
   - {fileID: 9050621279572987557}
+  - {fileID: 6965898030924887471}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &6324934981894160878
@@ -3648,6 +4081,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a17ea575d92641aba63edf530164aadf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Level.ShaftHatch
+  AimZone: {fileID: 2619863085631663366}
   Lid: {fileID: 8970280049611179041}
   LidCollider: {fileID: 2829322201292262411}
   Exit: 0
@@ -4183,6 +4617,76 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &3107511044587351584
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 9097044296064105229}
+  - component: {fileID: 7433680457181725782}
+  - component: {fileID: 1666512474040895801}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &9097044296064105229
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3107511044587351584}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: 0, y: 0.000000040978193, z: 0.019999957}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 9163484154829752198}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7433680457181725782
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3107511044587351584}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 4157956337823234197}
+  Shape: {fileID: 1666512474040895801}
+--- !u!136 &1666512474040895801
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3107511044587351584}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &3133898740827764651
 GameObject:
   m_ObjectHideFlags: 0
@@ -4216,6 +4720,7 @@ Transform:
   - {fileID: 8799155566252209430}
   - {fileID: 3582855748406955600}
   - {fileID: 5744786129311902473}
+  - {fileID: 3886602221580808840}
   m_Father: {fileID: 1063242853176131785}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &8939963243282688370
@@ -4230,6 +4735,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 684208970284881899}
   Key: 4
   Lamp: {fileID: 6433457712731726327}
   Safe: {fileID: 0}
@@ -4446,6 +4952,7 @@ Transform:
   - {fileID: 8841173437343089227}
   - {fileID: 7702485342473234861}
   - {fileID: 6946857699783086938}
+  - {fileID: 4787878850477313610}
   m_Father: {fileID: 1063242853176131785}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &4390291468006677280
@@ -4460,9 +4967,150 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 2929379142196272590}
   Key: 5
   Lamp: {fileID: 8364029065979991301}
   Safe: {fileID: 0}
+--- !u!1 &3404475080908759567
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4787878850477313610}
+  - component: {fileID: 2929379142196272590}
+  - component: {fileID: 7062695606232515119}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4787878850477313610
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3404475080908759567}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: 0.000000007450581, y: 0.00000010803342, z: 0.01999996}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6370557246139373171}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2929379142196272590
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3404475080908759567}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 4390291468006677280}
+  Shape: {fileID: 7062695606232515119}
+--- !u!136 &7062695606232515119
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3404475080908759567}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &3428613677150912829
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6527648960066447807}
+  - component: {fileID: 7180644400719452905}
+  - component: {fileID: 5173605020917348236}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6527648960066447807
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3428613677150912829}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: 0.000000007450581, y: 0.000000040978193, z: 0.019999957}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3106189734054381572}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7180644400719452905
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3428613677150912829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 5914025772427407528}
+  Shape: {fileID: 5173605020917348236}
+--- !u!136 &5173605020917348236
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3428613677150912829}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &3554316188031723853
 GameObject:
   m_ObjectHideFlags: 0
@@ -4803,6 +5451,76 @@ MonoBehaviour:
     m_VerticalOverflow: 1
     m_LineSpacing: 1
   m_Text: 0
+--- !u!1 &3821677854103896208
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2629544011155507137}
+  - component: {fileID: 6721278320311705533}
+  - component: {fileID: 3079909056286823022}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2629544011155507137
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3821677854103896208}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: 0.000000007450581, y: -0.000000007450581, z: 0.020000009}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4792962833829159842}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6721278320311705533
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3821677854103896208}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 8776956974807403070}
+  Shape: {fileID: 3079909056286823022}
+--- !u!136 &3079909056286823022
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3821677854103896208}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &3880245787475733463
 GameObject:
   m_ObjectHideFlags: 0
@@ -4893,6 +5611,76 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &3971915022957990025
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8798437866164615785}
+  - component: {fileID: 5213940675907601521}
+  - component: {fileID: 2556011793605014555}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8798437866164615785
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3971915022957990025}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: 0, y: -0.000000007450581, z: 0.020000009}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7852803063860002617}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5213940675907601521
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3971915022957990025}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 3615232623717735822}
+  Shape: {fileID: 2556011793605014555}
+--- !u!136 &2556011793605014555
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3971915022957990025}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &3984470034739641525
 GameObject:
   m_ObjectHideFlags: 0
@@ -4926,6 +5714,7 @@ Transform:
   - {fileID: 8722882815958392886}
   - {fileID: 6422131811001882566}
   - {fileID: 2793143152605856681}
+  - {fileID: 8798437866164615785}
   m_Father: {fileID: 1063242853176131785}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &3615232623717735822
@@ -4940,6 +5729,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 5213940675907601521}
   Key: 7
   Lamp: {fileID: 7833711032904795865}
   Safe: {fileID: 0}
@@ -5066,6 +5856,7 @@ Transform:
   - {fileID: 6463130687923744653}
   - {fileID: 7170919805124393689}
   - {fileID: 1262013320398676851}
+  - {fileID: 2629544011155507137}
   m_Father: {fileID: 8624778325226545268}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &8776956974807403070
@@ -5080,6 +5871,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 6721278320311705533}
   Key: 8
   Lamp: {fileID: 3937429349938398653}
   Safe: {fileID: 0}
@@ -5368,6 +6160,7 @@ Transform:
   - {fileID: 2239899514722298908}
   - {fileID: 9214038516067136042}
   - {fileID: 1093857652092209253}
+  - {fileID: 491658916583545707}
   m_Father: {fileID: 1063242853176131785}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &4382161032474108274
@@ -5382,6 +6175,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 6522501529225221673}
   Key: 9
   Lamp: {fileID: 1813197819166714159}
   Safe: {fileID: 0}
@@ -6071,6 +6865,146 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &5193786678225847874
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2131985267029098435}
+  - component: {fileID: 1375091509272340103}
+  - component: {fileID: 19811058205362529}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2131985267029098435
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5193786678225847874}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: 0.000000007450581, y: 0.000000044703484, z: 0.019999975}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5001007793660888837}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1375091509272340103
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5193786678225847874}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 4609254352121436978}
+  Shape: {fileID: 19811058205362529}
+--- !u!136 &19811058205362529
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5193786678225847874}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &5198319798717244225
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3886602221580808840}
+  - component: {fileID: 684208970284881899}
+  - component: {fileID: 4301987719902239685}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3886602221580808840
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5198319798717244225}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: 0, y: 0.00000010803342, z: 0.01999996}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1047573766058222077}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &684208970284881899
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5198319798717244225}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 8939963243282688370}
+  Shape: {fileID: 4301987719902239685}
+--- !u!136 &4301987719902239685
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5198319798717244225}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &5209050977895555737
 GameObject:
   m_ObjectHideFlags: 0
@@ -6194,6 +7128,7 @@ Transform:
   - {fileID: 8320691976905351438}
   - {fileID: 3707783605379221468}
   - {fileID: 5868231520823482301}
+  - {fileID: 2885318689016740990}
   m_Father: {fileID: 8624778325226545268}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2620908889996844782
@@ -6208,9 +7143,80 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 3157047028500813003}
   Key: 6
   Lamp: {fileID: 3811123486203838272}
   Safe: {fileID: 0}
+--- !u!1 &5282722744318616926
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4440900392809027720}
+  - component: {fileID: 1539617101610811512}
+  - component: {fileID: 814996311985350954}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4440900392809027720
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5282722744318616926}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: 0.000000007450581, y: 0.000000044703484, z: 0.019999975}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 9121819897550181629}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1539617101610811512
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5282722744318616926}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 1629487268340256917}
+  Shape: {fileID: 814996311985350954}
+--- !u!136 &814996311985350954
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5282722744318616926}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &5297515699657954717
 GameObject:
   m_ObjectHideFlags: 0
@@ -6594,6 +7600,7 @@ Transform:
   - {fileID: 6287665113439211894}
   - {fileID: 4699827206779440778}
   - {fileID: 8151263739563794434}
+  - {fileID: 9097044296064105229}
   m_Father: {fileID: 1063242853176131785}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &4157956337823234197
@@ -6608,6 +7615,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 7433680457181725782}
   Key: 1
   Lamp: {fileID: 8457883512354940512}
   Safe: {fileID: 0}
@@ -6953,6 +7961,146 @@ MonoBehaviour:
     m_VerticalOverflow: 1
     m_LineSpacing: 1
   m_Text: 1
+--- !u!1 &5960426099852883928
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7127315827967384829}
+  - component: {fileID: 3432880977120748884}
+  - component: {fileID: 6180182887292121574}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7127315827967384829
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5960426099852883928}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: -0.000000007450581, y: 0.00000010803342, z: 0.01999996}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 3732302248728126335}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3432880977120748884
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5960426099852883928}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 5782789483857515145}
+  Shape: {fileID: 6180182887292121574}
+--- !u!136 &6180182887292121574
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5960426099852883928}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &5964036889549475392
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3604625449709912857}
+  - component: {fileID: 6982568680632458602}
+  - component: {fileID: 5171756922249380975}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3604625449709912857
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5964036889549475392}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: -0.000000007450581, y: 0.000000040978193, z: 0.019999957}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7400817181805209131}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6982568680632458602
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5964036889549475392}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 3763679229338871505}
+  Shape: {fileID: 5171756922249380975}
+--- !u!136 &5171756922249380975
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5964036889549475392}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &6123790908790560664
 GameObject:
   m_ObjectHideFlags: 0
@@ -7166,6 +8314,7 @@ Transform:
   - {fileID: 2051327325145401698}
   - {fileID: 8830947402931395217}
   - {fileID: 2602155483242138765}
+  - {fileID: 2131985267029098435}
   m_Father: {fileID: 1063242853176131785}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &4609254352121436978
@@ -7180,6 +8329,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 1375091509272340103}
   Key: 10
   Lamp: {fileID: 1960876685431215867}
   Safe: {fileID: 0}
@@ -7296,6 +8446,7 @@ Transform:
   - {fileID: 4927432359064458878}
   - {fileID: 2910331922217771513}
   - {fileID: 8840225618835923174}
+  - {fileID: 1893883909981060063}
   m_Father: {fileID: 1063242853176131785}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1789004272208826162
@@ -7310,9 +8461,150 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 2481141995137478082}
   Key: 8
   Lamp: {fileID: 1486645670523527422}
   Safe: {fileID: 0}
+--- !u!1 &6238483902249403582
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8106820260356376571}
+  - component: {fileID: 9097920534944452996}
+  - component: {fileID: 7588578817648286324}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8106820260356376571
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6238483902249403582}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: 0.000000007450581, y: 0.000000040978193, z: 0.019999957}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7570581006939004852}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &9097920534944452996
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6238483902249403582}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 6621895081337974534}
+  Shape: {fileID: 7588578817648286324}
+--- !u!136 &7588578817648286324
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6238483902249403582}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &6281153723474280756
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6965898030924887471}
+  - component: {fileID: 2619863085631663366}
+  - component: {fileID: 4437430179559248556}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6965898030924887471
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6281153723474280756}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.05, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4665319142139790139}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2619863085631663366
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6281153723474280756}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 6047314884520323781}
+  Shape: {fileID: 4437430179559248556}
+--- !u!136 &4437430179559248556
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6281153723474280756}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 1
+  m_Height: 2
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &6334827075926751776
 GameObject:
   m_ObjectHideFlags: 0
@@ -7516,6 +8808,7 @@ Transform:
   - {fileID: 5130968223931261882}
   - {fileID: 117694747137192056}
   - {fileID: 4222341404840524117}
+  - {fileID: 2197705697656851180}
   m_Father: {fileID: 8624778325226545268}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &5431160800244242450
@@ -7530,6 +8823,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 8312571159471453266}
   Key: 1
   Lamp: {fileID: 4051743060471137115}
   Safe: {fileID: 0}
@@ -7713,6 +9007,76 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &6419615012378032353
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2535376359308402575}
+  - component: {fileID: 4978948729478526607}
+  - component: {fileID: 4593162149209451708}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2535376359308402575
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6419615012378032353}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: 0.000000007450581, y: 0.00000010803342, z: 0.01999996}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8466449945864800993}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4978948729478526607
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6419615012378032353}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 4935775179830230810}
+  Shape: {fileID: 4593162149209451708}
+--- !u!136 &4593162149209451708
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6419615012378032353}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &6436179021159322499
 GameObject:
   m_ObjectHideFlags: 0
@@ -8366,6 +9730,7 @@ Transform:
   - {fileID: 1838111891499404518}
   - {fileID: 6652479402896184637}
   - {fileID: 225707581842053397}
+  - {fileID: 273576457148329251}
   m_Father: {fileID: 8624778325226545268}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &5233130828741846267
@@ -8380,6 +9745,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 4930939163878593656}
   Key: 9
   Lamp: {fileID: 1015931362179753623}
   Safe: {fileID: 0}
@@ -8463,6 +9829,76 @@ MonoBehaviour:
     m_VerticalOverflow: 1
     m_LineSpacing: 1
   m_Text: 2
+--- !u!1 &6908868640410426167
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2197705697656851180}
+  - component: {fileID: 8312571159471453266}
+  - component: {fileID: 1936927161577477735}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2197705697656851180
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6908868640410426167}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: 0, y: 0.000000040978193, z: 0.019999957}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8575590563783577865}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8312571159471453266
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6908868640410426167}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 5431160800244242450}
+  Shape: {fileID: 1936927161577477735}
+--- !u!136 &1936927161577477735
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6908868640410426167}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &7051152822432440401
 GameObject:
   m_ObjectHideFlags: 0
@@ -8676,6 +10112,7 @@ Transform:
   - {fileID: 6272613745909456529}
   - {fileID: 214540605250194995}
   - {fileID: 5802506831121119004}
+  - {fileID: 3604625449709912857}
   m_Father: {fileID: 8624778325226545268}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &3763679229338871505
@@ -8690,6 +10127,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 6982568680632458602}
   Key: 0
   Lamp: {fileID: 5637498094859619562}
   Safe: {fileID: 0}
@@ -8726,6 +10164,7 @@ Transform:
   - {fileID: 6219291549846405312}
   - {fileID: 6325565331187602997}
   - {fileID: 6726137405205834392}
+  - {fileID: 4116451779607629202}
   m_Father: {fileID: 8624778325226545268}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &7739629986756823094
@@ -8740,6 +10179,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 3116490744485545286}
   Key: 7
   Lamp: {fileID: 7144595018001159046}
   Safe: {fileID: 0}
@@ -9190,6 +10630,76 @@ MonoBehaviour:
     m_VerticalOverflow: 1
     m_LineSpacing: 1
   m_Text: 7
+--- !u!1 &7719313194956663330
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6248832615835503089}
+  - component: {fileID: 7537935476525082347}
+  - component: {fileID: 5096550379419767606}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6248832615835503089
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7719313194956663330}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: -0.000000007450581, y: 0.00000010803342, z: 0.01999996}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4543907001593790273}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7537935476525082347
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7719313194956663330}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 6308134076076735430}
+  Shape: {fileID: 5096550379419767606}
+--- !u!136 &5096550379419767606
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7719313194956663330}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &7825283359969874696
 GameObject:
   m_ObjectHideFlags: 0
@@ -9798,6 +11308,7 @@ Transform:
   - {fileID: 996224097141588026}
   - {fileID: 8709888457646099254}
   - {fileID: 5829532758410131151}
+  - {fileID: 4440900392809027720}
   m_Father: {fileID: 8624778325226545268}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1629487268340256917
@@ -9812,6 +11323,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 1539617101610811512}
   Key: 10
   Lamp: {fileID: 7876289448758583149}
   Safe: {fileID: 0}
@@ -9938,6 +11450,7 @@ Transform:
   - {fileID: 7286825148945597625}
   - {fileID: 6595209991173309180}
   - {fileID: 6826278433936546164}
+  - {fileID: 6527648960066447807}
   m_Father: {fileID: 8624778325226545268}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &5914025772427407528
@@ -9952,6 +11465,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 7180644400719452905}
   Key: 2
   Lamp: {fileID: 8126763420099628561}
   Safe: {fileID: 0}
@@ -10553,6 +12067,7 @@ Transform:
   - {fileID: 5002271853326850570}
   - {fileID: 4860277600101315311}
   - {fileID: 1788984318333129575}
+  - {fileID: 2535376359308402575}
   m_Father: {fileID: 8624778325226545268}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &4935775179830230810
@@ -10567,6 +12082,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28a7c9f2997d4b3408ebabf71562e8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Stealth.Game::Stealth.Items.SafeKey
+  AimZone: {fileID: 4978948729478526607}
   Key: 5
   Lamp: {fileID: 730755232803124875}
   Safe: {fileID: 0}
@@ -11294,3 +12810,143 @@ MonoBehaviour:
     m_VerticalOverflow: 1
     m_LineSpacing: 1
   m_Text: 6
+--- !u!1 &9203061970770428715
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4116451779607629202}
+  - component: {fileID: 3116490744485545286}
+  - component: {fileID: 5142857010099583319}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4116451779607629202
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9203061970770428715}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: 0, y: -0.000000007450581, z: 0.020000009}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6268679335299382165}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3116490744485545286
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9203061970770428715}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 7739629986756823094}
+  Shape: {fileID: 5142857010099583319}
+--- !u!136 &5142857010099583319
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9203061970770428715}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &9219862808867244093
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5711558740161022292}
+  - component: {fileID: 6791540519771017739}
+  - component: {fileID: 5569898794519296101}
+  m_Layer: 16
+  m_Name: AimZone
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5711558740161022292
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9219862808867244093}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.51326084, y: -0, z: -0, w: 0.8582327}
+  m_LocalPosition: {x: -0.000000007450581, y: -0.000000007450581, z: 0.020000009}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6659267241479090547}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6791540519771017739
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9219862808867244093}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 564f88f1f0db84447b662df8582b2211, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Level.AimShape
+  Of: {fileID: 9176994245079138744}
+  Shape: {fileID: 5569898794519296101}
+--- !u!136 &5569898794519296101
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9219862808867244093}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.037142854
+  m_Height: 0.07428571
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}

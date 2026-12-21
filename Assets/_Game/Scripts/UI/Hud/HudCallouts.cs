@@ -23,6 +23,7 @@ namespace Stealth.UI
         readonly GameHUD m_Hud;
 
         UiPool<CalloutMarkerView> m_Callouts;
+        readonly WholeTexts m_Metres = new("hud.metres");
 
         internal HudCallouts(GameHUD hud)
         {
@@ -39,28 +40,30 @@ namespace Stealth.UI
             m_Callouts.Begin();
             var cam = me.Camera;
             var size = m_Hud.Size;
-            foreach (var d in Detector.All)
+            Detector.ShowMarks();
+            foreach (var d in Detector.Marked)
             {
-                bool marked = d.IsMarked && !d.IsHacked;
-                d.ShowThroughWalls(marked);
-                if (!marked || cam == null) continue;
+                if (d.IsHacked || cam == null) continue;
                 var top = d.Position + Vector3.up * 0.7f;
                 float left = d.MarkedUntil - Session.ServerTimeF;
                 var red = UiPalette.Danger.A(left < 2f ? 0.5f + 0.5f * Mathf.Sin(now * 14f) : 1f);
-                Callout(cam, size, top, red, Loc.F("hud.metres", Vector3.Distance(me.transform.position, d.Position)), false, 0f);
+                Callout(cam, size, top, red, m_Metres.Of(Vector3.Distance(me.transform.position, d.Position)), false, 0f);
             }
             // marked things: lit through walls (their layer) and a yellow-green marker over each
-            s_ThingMarks.Clear();
+            if (m_ShownPings != (Pings, Pings.Version)) // (a mark came or went)
+            {
+                m_ShownPings = (Pings, Pings.Version);
+                s_ThingMarks.Clear();
+                foreach (var p in Pings.Active) if (p.Kind == PingKind.Thing) s_ThingMarks.Add(p.Position);
+                MarkedThings.Show(s_ThingMarks);
+            }
             foreach (var p in Pings.Active)
             {
-                if (p.Kind != PingKind.Thing) continue;
-                s_ThingMarks.Add(p.Position);
-                if (cam == null) continue;
+                if (p.Kind != PingKind.Thing || cam == null) continue;
                 float left = p.Until - now;
                 var green = UiPalette.MarkYellow.A(left < 2f ? 0.5f + 0.5f * Mathf.Sin(now * 14f) : 1f);
-                Callout(cam, size, p.Position + Vector3.up * 0.35f, green, Loc.F("hud.metres", Vector3.Distance(me.transform.position, p.Position)), p.Age(now) < 0.6f, p.Age(now));
+                Callout(cam, size, p.Position + Vector3.up * 0.35f, green, m_Metres.Of(Vector3.Distance(me.transform.position, p.Position)), p.Age(now) < 0.6f, p.Age(now));
             }
-            MarkedThings.Show(s_ThingMarks);
             if (cam != null)
                 foreach (var p in Pings.Active)
                 {
@@ -69,12 +72,13 @@ namespace Stealth.UI
                     color.a = Mathf.Clamp01(p.Until - now);
                     // a call for help pulses its ring the whole time it lasts (a ping only as it appears)
                     float age = p.Kind == PingKind.Help ? Mathf.Repeat(p.Age(now), 1.2f) : p.Age(now);
-                    Callout(cam, size, p.Position, color, Loc.F("hud.metres", Vector3.Distance(me.transform.position, p.Position)), true, age);
+                    Callout(cam, size, p.Position, color, m_Metres.Of(Vector3.Distance(me.transform.position, p.Position)), true, age);
                 }
             m_Callouts.End();
         }
 
         static readonly List<Vector3> s_ThingMarks = new();
+        (PingBoard board, int version) m_ShownPings;
 
         void Callout(Camera cam, Vector2 size, Vector3 world, Color color, string label, bool ring, float age)
         {
@@ -109,7 +113,7 @@ namespace Stealth.UI
             m_Hud.HatchMarker.anchoredPosition = new Vector2(gui.x, size.y - gui.y);
             var c = UiPalette.Exit.A(clamped ? 0.95f : 0.85f);
             m_Hud.HatchDiamond.color = c;
-            Ui.Set(m_Hud.HatchLabel, Loc.F("hud.metres", Vector3.Distance(me.transform.position, exit)), c);
+            Ui.Set(m_Hud.HatchLabel, m_Metres.Of(Vector3.Distance(me.transform.position, exit)), c);
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

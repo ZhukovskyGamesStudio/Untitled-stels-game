@@ -14,7 +14,7 @@ GameObject:
   - component: {fileID: 8755581264381827491}
   - component: {fileID: 2870162741526569849}
   - component: {fileID: 3055348506003521102}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: SensorLidar
   m_TagString: Untagged
   m_Icon: {fileID: 0}

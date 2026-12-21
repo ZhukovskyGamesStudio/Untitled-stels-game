@@ -11,7 +11,7 @@ namespace Stealth.Level
     /// <see cref="LevelLayout.Doorways"/>); the server keeps which grilles are off (<see cref="Game.GameManager.UseServer"/>),
     /// every peer shows it.
     /// </summary>
-    public class VentGrille : Interactable
+    public class VentGrille : StateInteractable
     {
         [Tooltip("The grille in the hole (with its collider: nobody crawls through it).")]
         [SerializeField] internal GameObject Mounted;
@@ -27,7 +27,7 @@ namespace Stealth.Level
         public override float AimRadius => 0.6f;
         public override float Reach => 1.6f;
 
-        public bool Open => Index >= 0 && World.IsOpened(OpenKeys.Crawl(Index));
+        public bool Open => Index >= 0 && World.IsOpened(Key);
 
         int m_Shown = -1;
 
@@ -39,19 +39,37 @@ namespace Stealth.Level
             return Loc.T(Open || available ? "use.vent_grille" : "use.vent_grille_shut");
         }
 
-        void Update()
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            m_Waits?.Stop();
+        }
+
+        WhileMoving m_Waits;
+
+        protected override int Key => OpenKeys.Crawl(Index);
+
+        protected override void Follow() => Shown();
+
+        /// <summary>Shows it on or off; true — not yet: the house it rests in is still being built.</summary>
+        bool Shown()
         {
             int open = Open ? 1 : 0;
-            if (open == m_Shown) return;
+            if (open == m_Shown) return false;
             // (the house still building: no furniture to rest against yet — and the last house's opened keys may linger
             // a moment; a grille shut again decides its rest anew when it next comes off)
-            if (open == 1 && !ActiveLevel.Ready) return;
+            if (open == 1 && !ActiveLevel.Ready)
+            {
+                (m_Waits ??= new WhileMoving(this, Shown)).Wake();
+                return true;
+            }
             if (open == 0) m_Placed = false;
             if (m_Shown == 0 && open == 1) Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.GrilleOff : null, Point, 0.8f, Audio.Sfx.Group.Items);
             m_Shown = open;
             if (Mounted != null) Mounted.SetActive(open == 0);
             if (open == 1) PlaceRemoved();
             if (Removed != null) Removed.SetActive(open == 1 && m_HasRest);
+            return false;
         }
 
         bool m_Placed, m_HasRest = true;
@@ -137,12 +155,10 @@ namespace Stealth.Level
         /// <summary>Whether furniture stands in the box (walls, slabs and doors — <see cref="SoundBlocker"/> — the frame itself, people, robots and loose things do not count).</summary>
         bool Blocked(Vector3 center, Vector3 half, Quaternion turn)
         {
-            int n = Physics.OverlapBoxNonAlloc(center, half, s_Hits, turn, LevelMetrics.SolidAndCeilingMask, QueryTriggerInteraction.Ignore);
+            int n = Physics.OverlapBoxNonAlloc(center, half, s_Hits, turn, LevelMetrics.SolidAndCeilingMask & ~LevelMetrics.MovingMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < n; i++)
             {
-                var c = s_Hits[i];
-                if (c.transform.IsChildOf(transform) || c.attachedRigidbody != null) continue;
-                if (c.GetComponentInParent<SoundBlocker>() != null || c.GetComponentInParent<PlayerController>() != null || c.GetComponentInParent<Enemies.Detector>() != null) continue;
+                if (s_Hits[i].transform.IsChildOf(transform) || s_Hits[i].GetComponentInParent<SoundBlocker>() != null) continue;
                 return true;
             }
             return false;

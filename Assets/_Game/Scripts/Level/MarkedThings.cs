@@ -6,33 +6,73 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// Things a player marks for the team (not robots — those are <see cref="Detector.ShowThroughWalls"/>): loot and tools,
+    /// Things a player marks for the team (not robots — those are <see cref="Detector.ShowMarks"/>): loot and tools,
     /// crates, safes, terminals, lock panels, the cage, levers, the car's parts. The mark travels as a position (a "thing"
-    /// ping); every peer finds the thing there and puts its renderers on <see cref="XrayLayer"/> while the ping lasts — the
-    /// renderer draws that layer through walls in yellow-green (features "MarkedThing*"), as it draws marked robots in red.
+    /// ping); every peer finds the thing there and draws it through walls while the ping lasts, in yellow-green
+    /// (<see cref="XrayLook.Thing"/>), as marked robots are in red.
     /// </summary>
     public static class MarkedThings
     {
-        /// <summary>Layer of a marked thing's renderers (the renderer outlines it through walls).</summary>
-        public const int XrayLayer = 10;
         /// <summary>A thing is found within this distance of a mark's position.</summary>
         public const float FindRadius = 0.8f;
 
-        static readonly Dictionary<Component, List<(Renderer renderer, int layer)>> s_Marked = new();
+        static readonly HashSet<Component> s_Marked = new();
         static readonly HashSet<Component> s_Wanted = new();
         static readonly List<Component> s_Drop = new();
 
-        /// <summary>Every markable thing in the scene now and the point that stands for it.</summary>
-        static IEnumerable<(Component thing, Vector3 point)> All()
+        /// <summary>Whether this is a thing to mark, and the point that stands for it.</summary>
+        static bool Markable(Component c, out Vector3 point)
         {
-            foreach (var i in WorldItem.All)
-                if (i != null && !i.Taking) yield return (i, i.Collider != null ? i.Collider.bounds.center : i.transform.position);
-            foreach (var i in Interactable.All)
-                if (i != null && i.Index >= 0 && i.isActiveAndEnabled) yield return (i, i.Point);
-            foreach (var s in SafeBox.All)
-                if (s != null) yield return (s, s.transform.position + Vector3.up * 0.5f);
-            foreach (var t in SecurityTerminal.All)
-                if (t != null) yield return (t, t.transform.position + Vector3.up * 0.9f);
+            point = default;
+            if (c is not Behaviour { isActiveAndEnabled: true }) return false;
+            switch (c)
+            {
+                case WorldItem i when !i.Taking: point = i.Collider != null ? i.Collider.bounds.center : i.transform.position; return true;
+                case Interactable i when i.Index >= 0: point = i.Point; return true;
+                case SafeBox s: point = s.transform.position + Vector3.up * 0.5f; return true;
+                case SecurityTerminal t: point = t.transform.position + Vector3.up * 0.9f; return true;
+                default: return false;
+            }
+        }
+
+        static readonly List<MonoBehaviour> s_On = new();
+        static readonly List<(Component thing, Vector3 point)> s_Found = new();
+        static readonly HashSet<Component> s_Seen = new();
+        static Collider[] s_Met = new Collider[512];
+        /// <summary>A thing's point may lie this far off its body and its zone, metres.</summary>
+        const float OffBody = 0.5f;
+        /// <summary>A thing this close to the view is meant without its body being hit, degrees.</summary>
+        const float AimCone = 4f;
+
+        /// <summary>The thing a body belongs to (the nearest up its parents), or null.</summary>
+        static Component OwnerOf(Transform body, out Vector3 point)
+        {
+            for (var t = body; t != null; t = t.parent)
+            {
+                t.GetComponents(s_On);
+                foreach (var c in s_On) if (Markable(c, out point)) return c;
+            }
+            point = default;
+            return null;
+        }
+
+        /// <summary>
+        /// The things with a body or a zone (<see cref="AimShape"/>) within <paramref name="radius"/> of a line, asked of the
+        /// physics, each once. Shared: read it at once.
+        /// </summary>
+        static List<(Component thing, Vector3 point)> Along(Vector3 from, Vector3 to, float radius)
+        {
+            int n;
+            while ((n = Physics.OverlapCapsuleNonAlloc(from, to, radius, s_Met, Perception.SightMask, QueryTriggerInteraction.Collide)) == s_Met.Length)
+                s_Met = new Collider[n * 2];
+            s_Seen.Clear();
+            s_Found.Clear();
+            for (int i = 0; i < n; i++)
+            {
+                var thing = s_Met[i].TryGetComponent<AimShape>(out var zone) ? zone.Of : s_Met[i].GetComponentInParent<WorldItem>();
+                if (thing != null && s_Seen.Add(thing) && Markable(thing, out var point)) s_Found.Add((thing, point));
+            }
+            return s_Found;
         }
 
         /// <summary>
@@ -43,21 +83,14 @@ namespace Stealth.Level
         {
             point = default;
             Component best = null;
-            if (Physics.Raycast(eye, forward, out var hit, range, Perception.SightMask, QueryTriggerInteraction.Collide))
+            if (Physics.Raycast(eye, forward, out var hit, range, Perception.SightMask & ~LevelMetrics.AimMask, QueryTriggerInteraction.Collide))
             {
-                float near = FindRadius * 1.5f;
-                foreach (var (thing, at) in All())
-                {
-                    bool own = hit.collider.transform.IsChildOf(thing.transform);
-                    float d = (at - hit.point).magnitude;
-                    if (!own && d >= near) continue;
-                    if (own) { best = thing; point = at; break; }
-                    best = thing; point = at; near = d;
-                }
+                best = OwnerOf(hit.collider.transform, out point);
+                if (best == null) best = Nearest(hit.point, FindRadius * 1.5f, out point);
                 if (best != null) return best;
             }
-            float bestAngle = 4f;
-            foreach (var (thing, at) in All())
+            float bestAngle = AimCone;
+            foreach (var (thing, at) in Along(eye, eye + forward * range, Mathf.Tan(AimCone * Mathf.Deg2Rad) * range + OffBody))
             {
                 var to = at - eye;
                 float dist = to.magnitude;
@@ -74,19 +107,21 @@ namespace Stealth.Level
         }
 
         /// <summary>The thing a mark at <paramref name="position"/> stands for (the nearest within <see cref="FindRadius"/>), or null.</summary>
-        public static Component Find(Vector3 position)
+        static Component Find(Vector3 position) => Nearest(position, FindRadius, out _);
+
+        static Component Nearest(Vector3 position, float near, out Vector3 point)
         {
             Component best = null;
-            float near = FindRadius;
-            foreach (var (thing, at) in All())
+            point = default;
+            foreach (var (thing, at) in Along(position, position, near + OffBody))
             {
                 float d = (at - position).magnitude;
-                if (d < near) { near = d; best = thing; }
+                if (d < near) { near = d; best = thing; point = at; }
             }
             return best;
         }
 
-        /// <summary>Every frame: exactly the things at these marks are drawn through walls (the rest get their layers back).</summary>
+        /// <summary>As the marks change: exactly the things at these are drawn through walls (the rest no longer).</summary>
         public static void Show(IEnumerable<Vector3> marks)
         {
             s_Wanted.Clear();
@@ -96,9 +131,9 @@ namespace Stealth.Level
                 if (thing != null) s_Wanted.Add(thing);
             }
             s_Drop.Clear();
-            foreach (var k in s_Marked.Keys) if (k == null || !s_Wanted.Contains(k)) s_Drop.Add(k);
+            foreach (var k in s_Marked) if (k == null || !s_Wanted.Contains(k)) s_Drop.Add(k);
             foreach (var k in s_Drop) Unmark(k);
-            foreach (var t in s_Wanted) if (!s_Marked.ContainsKey(t)) Mark(t);
+            foreach (var t in s_Wanted) if (!s_Marked.Contains(t)) Mark(t);
         }
 
         /// <summary>The renderers that show a thing: its own; a thing with none of its own (a seat of the car) — what it belongs to.</summary>
@@ -111,39 +146,20 @@ namespace Stealth.Level
 
         static void Mark(Component thing)
         {
-            var list = new List<(Renderer, int)>();
-            foreach (var r in RenderersOf(thing))
-            {
-                if (!(r is MeshRenderer || r is SkinnedMeshRenderer) || r.gameObject.layer == LevelMetrics.CeilingLayer || r.gameObject.layer == Detector.XrayLayer
-                    || r.gameObject.layer == Stealth.Game.StorageBotRules.XrayLayer || r.gameObject.layer == Stealth.Game.StorageBotRules.CalledLayer) continue; // (Linus keeps his own see-through layers)
-                list.Add((r, r.gameObject.layer));
-                r.gameObject.layer = XrayLayer;
-            }
-            s_Marked[thing] = list;
+            s_Marked.Add(thing);
+            XrayPasses.Show(thing, XrayLook.Thing, RenderersOf(thing));
             RoomCulling.Remark();
-            XrayPasses.Use(thing, XrayLayer, true);
-            ShadowRests.StirAll(); // (a marked part stays out of the shadow cache's layer)
         }
 
         static void Unmark(Component thing)
         {
-            if (!s_Marked.TryGetValue(thing, out var list)) return;
-            foreach (var (r, layer) in list)
-            {
-                if (r == null) continue;
-                // (a robot marked over the thing mark took the renderer: it gets the original layer back when its mark ends)
-                if (r.gameObject.layer == Detector.XrayLayer && r.GetComponentInParent<Detector>(true) is { } d && d.TakeSavedLayer(r, layer)) continue;
-                r.gameObject.layer = layer;
-            }
-            s_Marked.Remove(thing);
-            XrayPasses.Use(thing, XrayLayer, false);
-            ShadowRests.StirAll(); // (a part that woke while marked gets its own layer back)
+            if (s_Marked.Remove(thing)) XrayPasses.Hide(thing);
         }
 
         /// <summary>A new house: nothing is marked any more (its things are gone with the old one).</summary>
         public static void Clear()
         {
-            foreach (var k in new List<Component>(s_Marked.Keys)) Unmark(k);
+            foreach (var k in new List<Component>(s_Marked)) Unmark(k);
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
@@ -153,6 +169,10 @@ namespace Stealth.Level
             s_Marked.Clear();
             s_Wanted.Clear();
             s_Drop.Clear();
+            s_On.Clear();
+            s_Found.Clear();
+            s_Seen.Clear();
+            s_Met = new Collider[512];
         }
     }
 }

@@ -139,7 +139,6 @@ namespace Stealth.Game
         {
             if (m_Game.Phase != RunPhase.Playing || m_Game.OpenedKeys.Contains(OpenKeys.Shaft)) return;
             m_Game.OpenedKeys.Add(OpenKeys.Shaft);
-            m_Game.OpenedVersion++;
         }
 
         /// <summary>Where the stash board of the hatch near this player hangs.</summary>
@@ -244,10 +243,11 @@ namespace Stealth.Game
             switch (kind)
             {
                 case UseKind.GateLever:
-                    if (m_Game.Phase is RunPhase.Sewer or RunPhase.Playing && !m_Game.GateOpen) { m_Game.OpenedKeys.Add(OpenKeys.Gate); m_Game.OpenedVersion++; m_Game.Banner(Loc.Pack("banner.gate_open")); }
+                    if (m_Game.Phase is RunPhase.Sewer or RunPhase.Playing && !m_Game.GateOpen) { m_Game.OpenedKeys.Add(OpenKeys.Gate); m_Game.Banner(Loc.Pack("banner.gate_open")); }
                     break;
                 case UseKind.CarSeat:
-                    if (car != null && m_Game.DriveUntil <= 0) car.SitServer(player, index);
+                    // (on the drive nobody gets out, but may move over: the car goes by the clock, whoever sits at the wheel)
+                    if (car != null && (m_Game.DriveUntil <= 0 || car.SeatOf(player.ClientId) is >= 0 and var now && now != index)) car.SitServer(player, index);
                     break;
                 case UseKind.CarDoor:
                     if (car != null && m_Game.DriveUntil <= 0)

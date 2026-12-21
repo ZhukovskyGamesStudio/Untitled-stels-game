@@ -190,7 +190,7 @@ namespace Stealth.Dev
                 }
                 var lamp = Hang(prefab, new Vector3(p.x, y, p.y), parent, $"TestDownlight_{k}", DownlightScale);
                 lamp.Init(tint, each, false, k * 1.9f, room.Id, false, tint, each);
-                lamp.Tall(0f, 1f, cone);
+                lamp.Tall(0f, cone);
                 lamp.Lamp.shapeRadius = 0.06f; // (a small source: its shadows are crisp where a panel's are wide)
                 made.Add(lamp.gameObject);
                 k++;
@@ -206,14 +206,14 @@ namespace Stealth.Dev
                 }
             float was = Raw(own[0]);
             foreach (var x in own) x.gameObject.SetActive(false);
-            RoomFillField.RereadSurfaces(); // (the bounce is solved again for a changed count of lamps only: as many test lamps as before would leave it without any)
+            RoomGIField.RereadSurfaces(); // (the bounce is solved again for a changed count of lamps only: as many test lamps as before would leave it without any)
             Debug.Log($"[AUTOTEST layouts] {layout}: {own.Count} panels of {was:0.00} (flux {flux:0.0}) out, {spots.Count} {(troffers ? $"troffers, every {every} burning" : "downlights")} of {each:0.00} in a cone of {cone:0}°"
                 + $"{(panel > 0f ? $", panels at {panel:0.0}" : "")}, light x{share:0.0#}; a lamp's shape sends {shape:0.00}, a downlight's {spot:0.00}; room {b.width:0.0} x {b.height:0.0} m");
             return () =>
             {
                 foreach (var go in made) if (go != null) { go.SetActive(false); Object.Destroy(go); }
                 foreach (var x in own) if (x != null) x.gameObject.SetActive(true);
-                RoomFillField.RereadSurfaces();
+                RoomGIField.RereadSurfaces();
             };
         }
 
@@ -257,7 +257,7 @@ namespace Stealth.Dev
                     m.SetColor("_BaseColor", set);
                 }
             SurfaceAlbedo.Forget(); // (the bounce reads the colours again)
-            RoomFillField.RereadSurfaces();
+            RoomGIField.RereadSurfaces();
             Debug.Log($"[AUTOTEST tweak] physical: {metals} steel materials all metal with their metal's reflectance, {lifted} too dark lifted, {lowered} too light lowered (of {seen.Count} surface materials)");
         }
 

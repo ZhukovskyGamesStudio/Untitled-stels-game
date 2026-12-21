@@ -127,33 +127,8 @@ namespace Stealth.Player
         }
 
         /// <summary>
-        /// Where a player carries the thing in the hand, in the body's space (x right, y up, z forward, metres for a body
-        /// 1.8 m tall): the right hand raised before the chest, the forearm ahead (the elbow lower, by the side) — where the
-        /// thing is seen.
-        /// </summary>
-        public static readonly Vector3 Carry = new(0.14f, 1.2f, 0.38f), CarryElbow = new(0.5f, 1.02f, 0.1f);
-        // (the elbow out to the side, the hand nearer the middle: the forearm comes to the fist across the body, along the
-        // hand — with the elbow by the side and the forearm ahead the wrist was bent sideways at a right angle)
-
-        /// <summary>
-        /// A carrying point (<see cref="Carry"/>, <see cref="CarryElbow"/> — given for a standing body) for the chest where
-        /// it is now: it moves as far as the chest has moved from where it is when standing — down and forward with a
-        /// crouched, bowed body, and a little lower still the further the chest is bowed forward (the head is over the
-        /// hand then: the thing is carried under the face, not before it). Held at the standing height, a crouched player
-        /// raised the thing over the head.
-        /// </summary>
-        public static Vector3 CarryAt(Vector3 standing, Vector3 chest, Vector3 chestStanding)
-        {
-            var moved = chest - chestStanding;
-            return standing + moved + Vector3.down * (CarryBowDrop * Mathf.Max(0f, moved.z));
-        }
-
-        /// <summary>How much lower the hand carries for every metre the chest is bowed forward.</summary>
-        public const float CarryBowDrop = 0.45f;
-
-        /// <summary>
-        /// The right hand's IK turn when carrying, in the body's space: a closed fist standing before the chest, the thing
-        /// upright in it (picked from a grid of turns on the pose pictures: Stealth → Human Pose Pictures).
+        /// The right hand's IK turn as a closed fist standing before the chest, in the body's space (what a hand on a safe's
+        /// dial is turned from).
         /// </summary>
         public static readonly Quaternion CarryHand = Quaternion.Euler(0f, 0f, 180f) * Quaternion.Euler(0f, 90f, 0f);
 
@@ -161,19 +136,6 @@ namespace Stealth.Player
         /// The elbows' IK hint on the wheel, from the chest in the body's space (x out to the elbow's side, y up, z forward;
         /// metres for the model's own size): low and a little out, the forearms reaching up to the rim.
         /// </summary>
-        /// <summary>
-        /// The owner's own view, in the frame of the held thing's anchor (+Z ahead, the grip at its origin; metres for a
-        /// person of scale 1): about where the wrist is from the grip (the animator's IK aims there; HumanRig.HoldInView
-        /// then puts the grip on the anchor exactly) and where the elbow leans — down, out and back to the body.
-        /// </summary>
-        public static readonly Vector3 GripToWrist = new(0.015f, -0.02f, -0.1f), GripElbow = new(0.16f, -0.3f, -0.34f);
-
-        /// <summary>
-        /// The owner's own view: where the elbow is from the wrist, in the anchor's frame (a forearm long: to the side the
-        /// forearm comes from, down and back to the body).
-        /// </summary>
-        public static readonly Vector3 GripElbowFromWrist = new(0.18f, -0.14f, -0.1f);
-
         public static readonly Vector3 WheelElbow = new(0.3f, -0.32f, 0.12f);
 
         /// <summary>

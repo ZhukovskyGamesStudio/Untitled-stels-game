@@ -59,10 +59,7 @@ namespace Stealth.Player
         public void TakeRobotCargoServer(ulong robotNetId, byte x, byte y, byte rot)
         {
             if (!InRun || !m_Inv.CanAct) return;
-            Enemies.RobotController robot = null;
-            foreach (var r in Enemies.RobotController.Robots)
-                if (r != null && r.NetId == robotNetId) { robot = r; break; }
-            if (robot == null || !robot.GivesCargo) return;
+            if (Enemies.Detector.Find(robotNetId) is not Enemies.RobotController robot || !robot.GivesCargo) return;
             if ((robot.CargoPoint - m_Inv.transform.position).magnitude > PlayerInventory.ReachDistance + 1.5f) return;
             var (shape, _) = Enemies.Detector.DecodeCargo(robot.Cargo);
             if (!m_Inv.Backpack.CanTake(shape, rot, x, y)) return;

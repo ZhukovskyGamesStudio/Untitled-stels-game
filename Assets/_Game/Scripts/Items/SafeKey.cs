@@ -33,7 +33,16 @@ namespace Stealth.Items
         {
             available = Usable(player);
             if (Key == CodeLock.Enter || Pad == null) return Loc.T("use.safe_enter");
-            return Loc.F("use.safe_key", CodeLock.Glyph(Pad.Alphabet, Key).ToString());
+            // asked every frame while aimed at: put together again only for another alphabet or language
+            var alphabet = Pad.Alphabet;
+            if (m_Prompt != null && alphabet == m_PromptAlphabet && Loc.Version == m_PromptLoc) return m_Prompt;
+            m_PromptAlphabet = alphabet;
+            m_PromptLoc = Loc.Version;
+            return m_Prompt = Loc.F("use.safe_key", CodeLock.Glyph(alphabet, Key).ToString());
         }
+
+        string m_Prompt;
+        CodeAlphabet m_PromptAlphabet;
+        int m_PromptLoc;
     }
 }

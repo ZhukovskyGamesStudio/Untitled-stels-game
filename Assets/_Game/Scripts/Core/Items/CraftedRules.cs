@@ -41,7 +41,7 @@ namespace Stealth.Items
 
         [Header("Robot motion sensor (placed on the floor): a motion sensor that marks robots")]
         [Tooltip("How far it sees a robot, metres.")]
-        [SerializeField] internal float SensorRange = 9f;
+        public float SensorRange = 9f;
         [Tooltip("Its view, degrees (around the way it faces when put down).")]
         [SerializeField] internal float SensorAngle = 100f;
         [Tooltip("A robot slower than this (m/s) is not seen.")]

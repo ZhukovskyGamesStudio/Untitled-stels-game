@@ -1,4 +1,4 @@
-using Stealth.Configs;
+﻿using Stealth.Configs;
 using Stealth.Enemies;
 using Stealth.Items;
 using Stealth.Level;
@@ -46,12 +46,11 @@ namespace Stealth.Game
                 var p = l.Props[l.PointOfInterest];
                 var rot = Quaternion.Euler(0f, p.RotationY, 0f);
                 int cubes = Mathf.Clamp(GameManager.TeamSize, 1, 4);
-                float scale = p.Scale > 0f ? p.Scale : 1f;
                 for (int i = 0; i < cubes; i++)
                 {
                     // the console's shelf (Tools/Blender/poi.py): four slots in a row along its X
                     var slot = new Vector3((i - 1.5f) * 0.47f, 1.0f, -0.215f);
-                    m_Game.SpawnItemServer(ItemCatalog.Stun, 2, p.Position + rot * (slot * scale), p.RotationY);
+                    m_Game.SpawnItemServer(ItemCatalog.Stun, 2, p.Position + rot * slot, p.RotationY);
                 }
             }
             int value = 0;
@@ -100,8 +99,8 @@ namespace Stealth.Game
                 case UseKind.Chief: m_Game.CampSite.ChiefServer(); break;
                 case UseKind.VentGrille:
                     // the grille is screwed on: a screwdriver in hand
-                    if (m_Game.Phase == RunPhase.Playing && player.GetComponent<PlayerInventory>() is { } grilleInv && grilleInv.Backpack.Holds(ItemCatalog.Screwdriver)
-                        && m_Game.OpenedKeys.Add(OpenKeys.Crawl(index))) m_Game.OpenedVersion++;
+                    if (m_Game.Phase == RunPhase.Playing && player.GetComponent<PlayerInventory>() is { } grilleInv && grilleInv.Backpack.Holds(ItemCatalog.Screwdriver))
+                        m_Game.OpenedKeys.Add(OpenKeys.Crawl(index));
                     break;
                 case UseKind.ShaftHatch: if (thing is ShaftHatch hatch) ToggleShaftServer(hatch); break;
                 case UseKind.VentGrate: UnscrewServer(player, index); break;
@@ -128,7 +127,7 @@ namespace Stealth.Game
             if (!layout.OverloadRooms.TryGetValue(terminal, out int room)) return;
             if (!ServerReach.WithinFlat(player.transform.position, t.transform.position, SecurityTerminal.Reach)) return;
             if (!Perception.ReachClear(player.Hands, t.transform.position + Vector3.up * 0.9f, t.transform)) return; // (its panel, not its foot on the floor)
-            int was = ChargePower.LevelOf(m_Game.IsOpened, terminal);
+            int was = ChargePower.LevelOf(m_Game.Opened, terminal);
             level = Mathf.Clamp(level, 0, ChargePower.Steps);
             if (level == was) return;
             if (!ChargePower.Overflows(level)) m_Game.Danger.ComputerUsedServer(GameDanger.TerminalKey(terminal)); // (the dial turned: the house notices; an overflow counts as a hack)
@@ -136,7 +135,6 @@ namespace Stealth.Game
             if (!ChargePower.Overflows(level))
             {
                 if (level != ChargePower.Default) m_Game.OpenedKeys.Add(OpenKeys.Power(terminal, level));
-                m_Game.OpenedVersion++;
                 return;
             }
             foreach (var robot in RobotController.Robots.ToList())
@@ -149,7 +147,6 @@ namespace Stealth.Game
             }
             m_Game.Hacks.SyncHackSlots();
             m_Game.OpenedKeys.Add(OpenKeys.Overload(terminal));
-            m_Game.OpenedVersion++;
             m_Game.Stats.NoteHackServer(player);
         }
 
@@ -160,7 +157,6 @@ namespace Stealth.Game
             var inv = player.GetComponent<PlayerInventory>();
             if (inv == null || !inv.Backpack.Holds(ItemCatalog.Screwdriver)) return;
             m_Game.OpenedKeys.Add(OpenKeys.Vent(grate));
-            m_Game.OpenedVersion++;
         }
 
         /// <summary>Server: the lid over the shaft to the basement opens (or shuts) for everyone.</summary>
@@ -171,8 +167,7 @@ namespace Stealth.Game
             int key = hatch.Key;
             if (hatch.Sealed && !HatchLock.BothOpen()) return; // the conspiracy theorist's hatch: both its codes first
             if (m_Game.OpenedKeys.Contains(key) && ShaftLadder.Busy(key)) return; // never shut on somebody in the shaft
-            if (!m_Game.OpenedKeys.Remove(key)) m_Game.OpenedKeys.Add(key);
-            m_Game.OpenedVersion++;
+            m_Game.OpenedKeys.Flip(key);
         }
 
         /// <summary>Server: the clothes in the conspiracy theorist's room taken off their hanger (every peer of the team unlocks them: <see cref="ClothesHanger"/>).</summary>
@@ -181,7 +176,6 @@ namespace Stealth.Game
             int key = OpenKeys.Stage(JobStage.ClothesTaken);
             if (m_Game.Phase != RunPhase.Playing || m_Game.OpenedKeys.Contains(key)) return;
             m_Game.OpenedKeys.Add(key);
-            m_Game.OpenedVersion++;
             var item = ClothesUnlocks.ItemOf(ActiveLevel.Layout);
             if (item != null) m_Game.Banner(Loc.Pack("banner.clothes_unlocked", Loc.T(HumanLookRules.WearItemKey(item))));
         }
@@ -196,8 +190,7 @@ namespace Stealth.Game
         void SwitchServer(int key)
         {
             if (m_Game.Phase != RunPhase.Playing) return;
-            if (!m_Game.OpenedKeys.Remove(key)) m_Game.OpenedKeys.Add(key);
-            m_Game.OpenedVersion++;
+            m_Game.OpenedKeys.Flip(key);
         }
 
         /// <summary>Server: a hand dryer roars for a few seconds — robots with ears around come to check (a lure on the wall).</summary>
@@ -205,21 +198,23 @@ namespace Stealth.Game
         {
             if (m_Game.Phase != RunPhase.Playing || m_Game.IsOpened(OpenKeys.Dryer(prop))) return;
             m_Game.OpenedKeys.Add(OpenKeys.Dryer(prop));
-            m_Game.OpenedVersion++;
             m_Dryers[prop] = Session.ServerTime + Gadgets.DryerTime;
             NoiseSystem.EmitServer(at, Gadgets.DryerNoise, NoiseSystem.NoSource); // the dryer's noise, not the player's
         }
 
         /// <summary>Server: dryers whose time is up go quiet (and can be switched on again).</summary>
+        static readonly List<int> s_DryersDone = new(); // survives Play: a scratch list, cleared before each use (asked every frame while a dryer runs: no copy each time)
+
         internal void UpdateDryers()
         {
             if (m_Dryers.Count == 0) return;
-            foreach (var (prop, until) in m_Dryers.ToArray())
+            s_DryersDone.Clear();
+            foreach (var (prop, until) in m_Dryers)
+                if (Session.ServerTime >= until) s_DryersDone.Add(prop);
+            foreach (int prop in s_DryersDone)
             {
-                if (Session.ServerTime < until) continue;
                 m_Dryers.Remove(prop);
                 m_Game.OpenedKeys.Remove(OpenKeys.Dryer(prop));
-                m_Game.OpenedVersion++;
             }
         }
 
@@ -228,7 +223,6 @@ namespace Stealth.Game
             var l = ActiveLevel.Layout;
             if (m_Game.Phase != RunPhase.Playing || l == null || m_Game.IsOpened(OpenKeys.Crate(prop))) return;
             m_Game.OpenedKeys.Add(OpenKeys.Crate(prop));
-            m_Game.OpenedVersion++;
             var items = GameManager.CrateContents(l, prop, Gadgets, GameManager.HouseLevel.Loot);
             // inside the crate, on its floor: rows front to back, layers up (lengthwise, along the crate)
             for (int i = 0; i < items.Count; i++)
@@ -243,7 +237,6 @@ namespace Stealth.Game
         {
             if (m_Game.Phase != RunPhase.Playing || m_Game.IsOpened(OpenKeys.Med(player.ClientId)) || player.Traumas == Trauma.None) return;
             m_Game.OpenedKeys.Add(OpenKeys.Med(player.ClientId));
-            m_Game.OpenedVersion++;
             player.UseActions.HealServer(Cure.All);
             SoundServer(Audio.GameSound.Heal, player.transform.position + Vector3.up);
             m_Game.Banner(Loc.Pack("banner.healed", player.Nick));
@@ -256,7 +249,6 @@ namespace Stealth.Game
             var inventory = player.GetComponent<PlayerInventory>();
             if (inventory == null || !inventory.TakeHeldServer(ItemCatalog.Key)) return;
             m_Game.OpenedKeys.Add(OpenKeys.Door(door));
-            m_Game.OpenedVersion++;
         }
 
         /// <summary>Server: everyone hears it there.</summary>
@@ -292,9 +284,10 @@ namespace Stealth.Game
             var g = Gadgets;
             bool call = Time.time >= m_NextLureCall;
             if (call) m_NextLureCall = Time.time + 1.5f;
-            foreach (var item in WorldItem.All)
+            for (int i = WorldItem.Speaking.Count - 1; i >= 0; i--) // (backwards: one switched off leaves the list)
             {
-                if (item.Shape != ItemCatalog.Speaker || !item.IsPlaying) continue;
+                var item = WorldItem.Speaking[i];
+                if (item == null || !item.IsPlaying) continue;
                 var at = item.transform.position;
                 RobotController nearest = null;
                 float best = g.LureRange;

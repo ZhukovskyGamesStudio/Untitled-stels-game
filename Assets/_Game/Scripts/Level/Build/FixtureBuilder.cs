@@ -47,7 +47,7 @@ namespace Stealth.Level
                 BuildGrid(r, spots, zone, color, intensity, litColor, litIntensity, dead, ceiling);
                 return;
             }
-            var (share, fillShare) = RoomLighting.LampShare(r, spots.Count); // (a work room's panels hang closer together, each dimmer)
+            float share = RoomLighting.LampShare(r, spots.Count); // (a work room's panels hang closer together, each dimmer)
             intensity *= share;
             litIntensity *= share;
             int k = 0;
@@ -57,9 +57,7 @@ namespace Stealth.Level
                 var go = Place(fixture, $"Light_{r.Id}_{k}", new Vector3(p.x, ceiling, p.y), Quaternion.identity);
                 var lamp = go.GetComponent<RoomLight>();
                 lamp.Init(color, intensity * boost, r.Flicker, r.Id * 3.7f + k * 1.9f, r.Id, dead || (r.Dark && !Layout.DarkRoomsDim), litColor, litIntensity * boost); // a dim room's lamps are on: its switch puts them out
-                // (more lamps than one per 70 m²: the fill counts them as that many, it stands for the light the floor gets)
-                if (boost > 1f) lamp.Tall(extraRange, boost, RoomLighting.TallCone(r), RoomLighting.LampArea(r) / RoomLighting.SparseLampArea);
-                else if (fillShare != 1f) lamp.Share(fillShare);
+                if (boost > 1f) lamp.Tall(extraRange, RoomLighting.TallCone(r));
                 k++;
             }
         }
@@ -68,7 +66,7 @@ namespace Stealth.Level
         /// A room's suspended ceiling: a small panel at every spot of its grid, each with the same light. What burns as the
         /// house starts is the room's state (<see cref="CeilingGrid.StateOf"/>); its switch lights all of a dark room and puts a
         /// lit one out. A few panels (<see cref="CeilingGrid.Keys"/>) are lights with shadows of their own; the rest reach
-        /// the picture through the room's solved light (RoomFillField) and robots through their <see cref="LightSource"/>.
+        /// the picture through the room's solved light (RoomGIField) and robots through their <see cref="LightSource"/>.
         /// </summary>
         void BuildGrid(PlanRoom r, List<Vector2> spots, DangerZone zone, Color color, float intensity, Color litColor, float litIntensity, bool dead, float ceiling)
         {
@@ -96,9 +94,6 @@ namespace Stealth.Level
             int first = liveFirst >= 0 ? live[liveFirst] : -1;
             if (flickerer >= 0) keys[flickerer] = true; // (a flicker is a light's own: the room's solved light holds steady)
             bool patchy = state == CeilingState.Single && CeilingGrid.Patchy(kind, seed, r.Id, grid);
-            // (the old even fill counts the room as the sparse rule's lamps, however many panels hang)
-            int sparse = Mathf.Max(1, Mathf.RoundToInt(r.Area / RoomLighting.SparseLampArea));
-            float fillShare = Mathf.Clamp01(sparse / (spots.Count * each));
             bool dark = dead || (r.Dark && !Layout.DarkRoomsDim);
             for (int k = 0; k < spots.Count; k++)
             {
@@ -115,7 +110,6 @@ namespace Stealth.Level
                 bool burns = k == flickerer || CeilingGrid.Burns(state, keys[k], k == first) || (patchy && CeilingGrid.LeftOn(seed, r.Id, k));
                 lamp.Panel(!keys[k], grid.Range, each, radius, false, face);
                 lamp.Init(color, burns ? intensity * each : 0f, k == flickerer, r.Id * 3.7f + k * 1.9f, r.Id, dark, litColor, litIntensity * each);
-                if (fillShare < 1f) lamp.Share(fillShare);
             }
         }
 
@@ -286,14 +280,17 @@ namespace Stealth.Level
             }
         }
 
-        internal void BuildUtilities()
+        /// <summary>The house's pipes, ducts and cables as one mesh (and the electric panels), the plan, its faces and the mesh a step each by the frame's budget.</summary>
+        internal IEnumerable<bool> BuildUtilitiesSteps()
         {
             if (Art.ElectricPanel != null)
                 foreach (var (at, facing) in UtilityPlan.PanelSpots(Layout, Shell)) Place(Art.ElectricPanel, "ElectricPanel", at, Quaternion.LookRotation(facing));
             var mats = Art.UtilityMaterials;
-            if (Art.CityPiece == null || mats == null || mats.Length == 0) return;
+            if (Art.CityPiece == null || mats == null || mats.Length == 0) yield break;
+            if (FrameBudget.Over) yield return true;
             var parts = UtilityPlan.Make(Layout, Shell);
-            if (parts.Count == 0) return;
+            if (parts.Count == 0) yield break;
+            if (FrameBudget.Over) yield return true;
             int slots = System.Enum.GetValues(typeof(UtilitySlot)).Length;
             var verts = new List<Vector3>();
             var normals = new List<Vector3>();
@@ -301,6 +298,7 @@ namespace Stealth.Level
             var tris = new List<int>[slots];
             for (int i = 0; i < slots; i++) tris[i] = new List<int>();
             foreach (var p in parts) UtilityPlan.AddFaces(p, verts, normals, uvs, tris);
+            if (FrameBudget.Over) yield return true;
             var mesh = new Mesh { name = "Utilities", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(verts);
             mesh.SetNormals(normals);

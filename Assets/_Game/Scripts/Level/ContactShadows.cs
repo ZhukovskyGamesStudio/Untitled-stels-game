@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// Contact shadows of the picture (Art/Shaders/ScreenBounce.shader): a small thing on a desk is too thin for a lamp's
+    /// Contact shadows of the picture (Art/Shaders/ContactShadows.shader): a small thing on a desk is too thin for a lamp's
     /// shadow map and seems to float, so the full-screen pass walks a hand's breadth from every pixel towards the nearest
     /// ceiling lamps over the depth of the screen, and darkens the pixel by the share of the light something stands in
     /// the way of. Hands the pass those lamps. A picture only: robots read the light through <see cref="LightSource"/>.
@@ -28,9 +28,17 @@ namespace Stealth.Level
             {
                 s_Strength = Mathf.Clamp01(value);
                 Shader.SetGlobalFloat(StrengthId, s_Strength);
+                SetPass();
             }
         }
         static float s_Strength;
+        static int s_Count;
+
+        /// <summary>
+        /// The pass on only while it darkens something: with no lamp or no strength its shader hands the image back as it
+        /// was (the same thresholds as ContactShadows.shader), and the frame skips the pass and its copy of the image.
+        /// </summary>
+        static void SetPass() => PassSwitch.Set("ContactShadows", s_Strength > 0.001f && s_Count > 0);
 
         /// <summary>The lamps to walk towards (pure): the burning ones nearest the camera, at most <see cref="Lamps"/>, within <see cref="Reach"/>.</summary>
         public static int Choose(IReadOnlyList<(Vector3 at, float light)> lamps, Vector3 camera, Vector4[] into)
@@ -48,18 +56,30 @@ namespace Stealth.Level
         }
 
         static readonly List<(Vector3, float)> s_All = new();
+        /// <summary>The lamps' state <see cref="s_All"/> was listed at (<see cref="RoomLight.StateVersion"/>), and whether with any strength.</summary>
+        static int s_ListedAt;
+        static bool s_Listed, s_ListedShown;
 
         /// <summary>The house's ceiling lamps as they burn now (ticked by <see cref="LightBudget"/>).</summary>
         public static void Tick(Vector3 camera)
         {
-            s_All.Clear();
-            if (s_Strength > 0f)
-                foreach (var lamp in RoomLight.All)
-                {
-                    if (lamp == null) continue;
-                    var c = lamp.Output;
-                    s_All.Add((lamp.Lamp != null ? lamp.Lamp.transform.position : lamp.transform.position, 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b));
-                }
+            // (listed again only when a lamp changed: five hundred lamps a hospital, their places read five times a second,
+            // burning as they did — a ceiling lamp hangs where it was built)
+            bool shown = s_Strength > 0f;
+            if (!s_Listed || s_ListedAt != RoomLight.StateVersion || s_ListedShown != shown)
+            {
+                s_Listed = true;
+                s_ListedAt = RoomLight.StateVersion;
+                s_ListedShown = shown;
+                s_All.Clear();
+                if (shown)
+                    foreach (var lamp in RoomLight.All)
+                    {
+                        if (lamp == null) continue;
+                        var c = lamp.Output;
+                        s_All.Add((lamp.Lamp != null ? lamp.Lamp.transform.position : lamp.transform.position, 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b));
+                    }
+            }
             Show(s_All, camera);
         }
 
@@ -69,6 +89,8 @@ namespace Stealth.Level
             int n = Choose(lamps, camera, s_Lamps);
             Shader.SetGlobalVectorArray(LampsId, s_Lamps);
             Shader.SetGlobalInt(CountId, n);
+            s_Count = n;
+            SetPass();
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
@@ -77,7 +99,10 @@ namespace Stealth.Level
         {
             s_Near.Clear();
             s_Strength = default;
+            s_Count = default;
             s_All.Clear();
+            s_ListedAt = default;
+            s_Listed = s_ListedShown = default;
         }
     }
 }

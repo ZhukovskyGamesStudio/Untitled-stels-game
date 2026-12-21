@@ -26,8 +26,8 @@ namespace Stealth.EditorTools
             /// <summary>In the driver's seat of the car with the wheel turned <see cref="Wheel"/> degrees (+ right); <see cref="Side"/>: seen from the side.</summary>
             public bool Drive, Side;
             public float Wheel;
-            /// <summary>The thing in the hand (an ItemCatalog shape; -1: nothing) and its colour.</summary>
-            public int Item, Color;
+            /// <summary>The thing in the hand (an ItemCatalog shape; -1: nothing).</summary>
+            public int Item;
             public BodyPose Pose;
         }
 
@@ -63,7 +63,7 @@ namespace Stealth.EditorTools
             new() { Name = "hand_coffee", Hold = true, Close = true, Time = 1f, Item = ItemCatalogShape.Coffee },
             new() { Name = "hand_medkit", Hold = true, Close = true, Time = 1f, Item = ItemCatalogShape.Medkit },
             new() { Name = "hand_finder", Hold = true, Close = true, Time = 1f, Item = ItemCatalogShape.Finder },
-            new() { Name = "hand_loot", Hold = true, Close = true, Time = 1f, Item = 0, Color = 2 },
+            new() { Name = "hand_diamond", Hold = true, Close = true, Time = 1f, Item = Items.ItemCatalog.Diamond },
         };
 
         /// <summary>The shapes the pictures hold (ItemCatalog's, as constants for the table above).</summary>
@@ -81,7 +81,6 @@ namespace Stealth.EditorTools
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var humans = GameConfig.Load().Styles.PlayerHumans;
             string root = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "poses");
-            var visuals = AssetDatabase.LoadAssetAtPath<Items.ItemVisuals>("Assets/_Game/Data/ItemVisuals.asset");
 
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
@@ -123,19 +122,19 @@ namespace Stealth.EditorTools
                     PlayerPaint.Paint(go.transform, (int)dept, dept);
                     animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                     animator.Rebind();
-                    rig.Cupped = shot.Item >= 0 && Items.ItemCatalog.HeldPoseOf(shot.Item).Compact;
+                    // the thing in the hand as the game holds it, seen by another player
+                    var thing = shot.Hold && shot.Item >= 0 ? HeldProp.Give(rig, shot.Item) : null;
                     rig.Pose(shot.Speed, shot.Crouch, shot.Down, 0f, shot.Sit, shot.Pose, shot.Climb, shot.Hold);
                     rig.Settle();
                     animator.SetFloat("Speed", shot.Speed);
                     animator.SetFloat("ClimbPhase", shot.Climb);
                     // the take runs a while (blends settle), a frame at a time so the IK passes run too
-                    for (float t = 0f; t < shot.Time; t += 1f / 30f) animator.Update(1f / 30f);
-                    // the thing in the palm, held the way the game holds it (PlayerHand.HeldLocal under the anchor that
-                    // HumanRig.PlaceHeld puts in the palm)
-                    GameObject thing = null;
-                    var palm = rig.HeldSpot();
-                    if (shot.Hold && shot.Item >= 0 && visuals != null)
-                        thing = Held(visuals, shot.Item, shot.Color, palm, go.transform.rotation);
+                    for (float t = 0f; t < shot.Time; t += 1f / 30f)
+                    {
+                        animator.Update(1f / 30f);
+                        if (thing != null) rig.AfterAnimation(1f / 30f);
+                    }
+                    var palm = rig.HandR.position;
                     // a three-quarter view from the front (the body faces +Z); lying, from higher and further; the hand close up
                     var look = shot.Close ? palm : shot.Down ? new Vector3(0f, 0.3f, 0f) : new Vector3(0f, shot.Sit || shot.Crouch ? 0.65f : 0.95f, 0f);
                     cam.transform.position = look + (shot.Close ? new Vector3(0.75f, 0.3f, 0.8f) : shot.Down ? new Vector3(2.4f, 2.6f, 2.6f) : new Vector3(1.7f, 0.45f, 3.3f));
@@ -155,7 +154,7 @@ namespace Stealth.EditorTools
                     RenderTexture.active = null;
                     File.WriteAllBytes(Path.Combine(dir, $"{i:00}_{shot.Name}.png"), tex.EncodeToPNG());
                     Object.DestroyImmediate(go);
-                    if (thing != null) Object.DestroyImmediate(thing);
+                    if (thing != null) Object.DestroyImmediate(thing.gameObject);
                     if (car != null) Object.DestroyImmediate(car.gameObject);
                 }
                 Debug.Log($"[Poses] {who}: {Shots.Length} pictures in {dir}");
@@ -186,33 +185,6 @@ namespace Stealth.EditorTools
             if (car.HandsCrossed(body.transform.right)) (a, b) = (b, a);
             rig.Controls.HoldWheel(car.transform, a, b, hub, column);
             return car;
-        }
-
-        /// <summary>A held thing as the game shows it: an anchor at the palm facing the body's way, the model or the piece inside.</summary>
-        static GameObject Held(Items.ItemVisuals visuals, int shape, int color, Vector3 palm, Quaternion body)
-        {
-            var anchor = new GameObject("HeldAnchor");
-            anchor.transform.SetPositionAndRotation(palm, body);
-            var thing = new GameObject("HeldThing");
-            thing.transform.SetParent(anchor.transform, false);
-            var model = visuals.Models != null && shape < visuals.Models.Length ? visuals.Models[shape] : null;
-            Bounds b;
-            if (model != null)
-            {
-                Object.Instantiate(model, thing.transform);
-                b = PlayerHand.ModelBounds(shape);
-            }
-            else
-            {
-                var mesh = visuals.Meshes[Mathf.Clamp(shape, 0, visuals.Meshes.Length - 1)];
-                thing.AddComponent<MeshFilter>().sharedMesh = mesh;
-                thing.AddComponent<MeshRenderer>().sharedMaterial = visuals.ColorMaterials[Mathf.Clamp(color, 0, visuals.ColorMaterials.Length - 1)];
-                b = mesh != null ? mesh.bounds : new Bounds(Vector3.zero, Vector3.one * 0.12f);
-            }
-            PlayerHand.HeldLocal(shape, b, out var position, out var rotation, out float scale);
-            thing.transform.localScale = Vector3.one * scale;
-            thing.transform.SetLocalPositionAndRotation(position, rotation);
-            return anchor;
         }
 
         /// <summary>Batch entry: the pictures, then quit.</summary>

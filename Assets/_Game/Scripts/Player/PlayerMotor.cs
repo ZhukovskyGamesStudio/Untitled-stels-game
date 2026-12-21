@@ -67,10 +67,6 @@ namespace Stealth.Player
 
         void Awake() => m_Controller = GetComponent<CharacterController>();
 
-        // (desk monitors and the like: a body goes through them, PassableForPlayers)
-        void OnEnable() => Stealth.Level.PassableForPlayers.Register(m_Controller != null ? m_Controller : GetComponent<CharacterController>());
-        void OnDisable() => Stealth.Level.PassableForPlayers.Unregister(m_Controller);
-
         public void SetPitch(float pitch) => m_Pitch = pitch;
 
         /// <summary>Knockback: applied as velocity, horizontal part decays through normal deceleration.</summary>
@@ -143,7 +139,6 @@ namespace Stealth.Player
             Ghost = on;
             if (m_Controller == null) m_Controller = GetComponent<CharacterController>();
             m_Controller.enabled = !on;
-            if (!on) Level.PassableForPlayers.Refresh(m_Controller); // (a body switched off and on has lost what it went through)
             ResetMotion();
         }
 
@@ -213,9 +208,7 @@ namespace Stealth.Player
             var wish = transform.forward * input.Move.y + transform.right * input.Move.x;
             if (wish.sqrMagnitude > 1f) wish.Normalize();
 
-            // (ridden along after the last Tick, the controller was switched off and on: it forgot it stood)
-            bool grounded = m_Controller.isGrounded || (m_RodeLate && m_WasGrounded);
-            m_RodeLate = false;
+            bool grounded = m_Controller.isGrounded;
             var horizontal = MovementMath.Accelerate(m_Velocity, wish, speed * Mathf.Min(1f, input.Move.magnitude),
                 grounded ? GroundAccel : AirAccel, grounded ? GroundDecel : AirAccel * 0.5f, dt);
             float now = Time.time;
@@ -260,7 +253,6 @@ namespace Stealth.Player
                 m_Controller.enabled = false;
                 transform.position += Vector3.up * carry;
                 m_Controller.enabled = true;
-                Level.PassableForPlayers.Refresh(m_Controller);
                 if (m_Velocity.y < 0f) m_Velocity.y = -2f;
             }
             // walking in the van's saloon: along with the moving car, turning with it
@@ -332,19 +324,8 @@ namespace Stealth.Player
             transform.Rotate(0f, turn, 0f);
             m_Controller.enabled = on;
             if (!on) return;
-            Level.PassableForPlayers.Refresh(m_Controller);
             Physics.SyncTransforms(); // (the car's walls where the car is now, not a frame behind: they would shove the body)
         }
-
-        /// <summary>In the car, sitting or standing: along with what the network moved it after this frame's Update (<see cref="Vehicles.Car.MovedLate"/>).</summary>
-        public void RideLate(Vehicles.Car car)
-        {
-            if (car == null || !car.MovedLate(out var pivot, out var step, out var turn)) return;
-            m_RodeLate = true;
-            Ride(step + turn * (transform.position - pivot) - (transform.position - pivot), Mathf.DeltaAngle(0f, turn.eulerAngles.y));
-        }
-
-        bool m_RodeLate;
 
         float m_StepOffset = -1f; // the controller's own (the prefab's)
         /// <summary>
@@ -365,7 +346,7 @@ namespace Stealth.Player
                 {
                     var from = middle + dir * (ahead * (cc.radius + 0.05f)) + side * s;
                     // (a ray that starts inside a wall does not see it: only what is over a free spot counts)
-                    if (Level.PassableForPlayers.Raycast(from, Vector3.up, out var hit, up, Level.LevelMetrics.SolidMask)
+                    if (Physics.Raycast(from, Vector3.up, out var hit, up, Level.LevelMetrics.BodyMask, QueryTriggerInteraction.Ignore)
                         && hit.normal.y < -0.5f && !hit.collider.transform.IsChildOf(cc.transform)) return LowStep;
                 }
             return step;
@@ -379,7 +360,7 @@ namespace Stealth.Player
         {
             const float lift = 0.1f;
             var origin = transform.position + Vector3.up * lift;
-            if (!Level.PassableForPlayers.Raycast(origin, Vector3.down, out var hit, GroundSnapDistance + lift, Level.LevelMetrics.SolidMask))
+            if (!Physics.Raycast(origin, Vector3.down, out var hit, GroundSnapDistance + lift, Level.LevelMetrics.BodyMask, QueryTriggerInteraction.Ignore))
                 return false;
             if (Vector3.Angle(hit.normal, Vector3.up) > m_Controller.slopeLimit + 1f) return false;
             float drop = hit.distance - lift;
@@ -415,12 +396,12 @@ namespace Stealth.Player
         {
             // (from the chest: a cast that starts inside the ceiling does not see it)
             float r = m_Controller.radius * 0.9f, chest = 0.9f, toHead = PlayerController.StandHeight - r - chest;
-            return Level.PassableForPlayers.SphereCast(transform.position + Vector3.up * chest, r, Vector3.up, out var hit, toHead + 1f, Level.LevelMetrics.SolidMask)
+            return Physics.SphereCast(transform.position + Vector3.up * chest, r, Vector3.up, out var hit, toHead + 1f, Level.LevelMetrics.BodyMask, QueryTriggerInteraction.Ignore)
                 ? Mathf.Max(0f, hit.distance - toHead) : 1f;
         }
 
         bool CanStandUp() =>
-            !Level.PassableForPlayers.SphereCast(transform.position + Vector3.up * 0.5f, m_Controller.radius * 0.9f, Vector3.up, out _,
-                PlayerController.StandHeight - 0.5f, Level.LevelMetrics.SolidMask);
+            !Physics.SphereCast(transform.position + Vector3.up * 0.5f, m_Controller.radius * 0.9f, Vector3.up, out _,
+                PlayerController.StandHeight - 0.5f, Level.LevelMetrics.BodyMask, QueryTriggerInteraction.Ignore);
     }
 }

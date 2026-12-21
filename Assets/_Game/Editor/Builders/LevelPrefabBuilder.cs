@@ -187,9 +187,6 @@ namespace Stealth.EditorTools
                 var go = PropObject("Terminal", "terminal_console", "PropBody", "PropAccent", "Keypad");
                 var console = go.transform.GetChild(0).gameObject;
                 console.name = "Console";
-                // its monitors (cases, stands, screens: cut apart in BuildTerminalMonitors): a player's body goes through them,
-                // as through a desk's — they stood in the way into the duct over the terminal
-                go.AddComponent<PassableForPlayers>();
                 var access = Model("terminal_access");
                 access.name = "Access";
                 access.transform.SetParent(go.transform, false);
@@ -439,7 +436,7 @@ namespace Stealth.EditorTools
             var surface = root.AddComponent<NavMeshSurface>();
             surface.collectObjects = CollectObjects.Children;
             surface.useGeometry = UnityEngine.AI.NavMeshCollectGeometry.PhysicsColliders;
-            surface.layerMask = ~(1 << LevelMetrics.CeilingLayer);
+            surface.layerMask = ~(1 << LevelMetrics.CeilingLayer | LevelMetrics.AimMask);
             return root;
         }
 
@@ -952,13 +949,25 @@ namespace Stealth.EditorTools
             // a desk's monitor and its stand: a player's body goes through them (they stood in the way into the duct over the desk)
             if (collider && ScreensOnDesks.Contains(name))
             {
-                var screens = model.GetComponentsInChildren<MeshCollider>(true).Where(c => c.name.StartsWith("Eye") || c.name.StartsWith("AccentMonitor")).Cast<Collider>().ToArray(); // (a designed desk: the monitor's case and stand a part of their own)
-                if (screens.Length > 0) root.AddComponent<PassableForPlayers>().Parts = screens;
+                foreach (var c in model.GetComponentsInChildren<MeshCollider>(true))
+                    if (c.name.StartsWith("Eye") || c.name.StartsWith("AccentMonitor")) PlayersPass(c); // (a designed desk: the monitor's case and stand a part of their own)
             }
             return root; // (no maps wired here: the styles' dressing tells each part the slice of the mesh it shows)
         }
 
-        /// <summary>Desks that carry screens: the screens are <see cref="PassableForPlayers"/>.</summary>
+        /// <summary>
+        /// A player's body goes through this part, all else meets it: its collider moves to an object of its own on
+        /// <see cref="LevelMetrics.PlayersPassLayer"/> (the part's own layer says how it is drawn and merged).
+        /// </summary>
+        internal static void PlayersPass(MeshCollider part)
+        {
+            var own = Child(part.transform, "PlayersPass");
+            own.layer = LevelMetrics.PlayersPassLayer;
+            own.AddComponent<MeshCollider>().sharedMesh = part.sharedMesh;
+            Object.DestroyImmediate(part);
+        }
+
+        /// <summary>Desks that carry screens: a player's body goes through the screens (<see cref="PlayersPass"/>).</summary>
         static readonly HashSet<string> ScreensOnDesks = new()
         {
             "Desk", "StandingDesk", "SupervisorDesk", "ExecutiveDesk", "DoctorDesk", "ReceptionDesk", "NurseStationDesk", "ConsoleDesk", "WorkTable", "StudyCarrel",

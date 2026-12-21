@@ -39,7 +39,7 @@ namespace Stealth.Items
             if (pointsPerCell > 0) PointsPerCell = pointsPerCell;
         }
 
-        // Order must match the meshes in ItemVisuals (item_<id>.fbx).
+        // Order must match the models and pictures in ItemVisuals.
         public static readonly Shape[] Shapes =
         {
             new Shape { Id = "mono",   Cells = new[] { V(0, 0) } },
@@ -56,7 +56,7 @@ namespace Stealth.Items
             new Shape { Id = "stun",    Cells = new[] { V(0, 0), V(1, 0), V(0, 1), V(1, 1) } },
             new Shape { Id = "speaker", Cells = new[] { V(0, 0), V(1, 0) } },
             new Shape { Id = "cagekey", Cells = new[] { V(0, 0), V(0, 1) } },
-            // the first real loot: a shovel, 1 x 4 in the backpack (its picture: ItemVisuals.Icons), a model with physics in the world
+            // the first real loot: a shovel, 1 x 4 in the backpack (its picture: ItemVisuals.Icons)
             new Shape { Id = "shovel",  Cells = new[] { V(0, 0), V(0, 1), V(0, 2), V(0, 3) } },
             // the flashlight (1 x 3; it lights when held and switched on, its charge is its colour byte) and its batteries
             new Shape { Id = "flashlight", Cells = new[] { V(0, 0), V(0, 1), V(0, 2) } },
@@ -375,10 +375,6 @@ namespace Stealth.Items
         /// <summary>The colour a thing counts as (a robot sorting by colour): its fixed rarity, a blueprint's recipe's, else its byte.</summary>
         public static int ColorOf(int shape, int color) => RarityOr(shape, color);
 
-        /// <summary>Real items fall and tumble in the world (a Rigidbody on the server); the tetris pieces stay put.</summary>
-        public static bool HasPhysics(int shape) => shape == Shovel || shape == Flashlight || shape == Battery || shape == Key || shape == CageKey || shape == Stun
-            || shape is Book or Cans or Screwdriver or BeltBag or ShelterMap || shape >= Radio;
-
         /// <summary>How much larger than life the keys' models are (Tools/Blender/rooms2_special.py): found on a floor.</summary>
         public const float KeyScale = 2f, CageKeyScale = 1.6f;
 
@@ -401,12 +397,14 @@ namespace Stealth.Items
 
         /// <summary>
         /// The size of an item's model, metres: x along its length (the model's X), y its thickness (up), z its width.
-        /// The tetris pieces are their cells (<see cref="Items.StorageMath.ItemCell"/> each); the shovel is a 1.1 m spade
-        /// (Tools/Blender/poi.py shovel_parts).
+        /// The shovel is a 1.1 m spade (Tools/Blender/poi.py shovel_parts); the old pieces are their cells
+        /// (<see cref="Items.StorageMath.ItemCell"/> each).
         /// </summary>
         public static Vector3 ModelSize(int shape)
         {
             if (shape == Shovel) return new Vector3(1.105f, 0.06f, 0.22f);
+            if (shape == Diamond) return new Vector3(0.2f, 0.153f, 0.2f); // poi.py item_diamond_model
+            if (shape == Speaker) return new Vector3(0.36f, 0.456f, 0.262f); // poi.py lure_speaker, standing
             if (shape == Flashlight) return new Vector3(0.263f, 0.065f, 0.065f);
             if (shape == Battery) return new Vector3(0.066f, 0.032f, 0.061f);
             if (shape == Key) return new Vector3(0.086f, 0.012f, 0.024f) * KeyScale;
@@ -653,9 +651,14 @@ namespace Stealth.Items
 
         /// <summary>
         /// Cells of a shape — mirrored if <see cref="MirrorBit"/> is set, then rotated clockwise (<paramref name="rot"/> &amp; 3)
-        /// times — normalized to start at (0,0).
+        /// times — normalized to start at (0,0). Laid out once for each way a shape lies: read it, never change it.
         /// </summary>
-        public static Vector2Int[] RotatedCells(int shape, int rot)
+        public static Vector2Int[] RotatedCells(int shape, int rot) =>
+            (s_Cells[shape] ??= new Vector2Int[2 * MirrorBit][])[rot & (2 * MirrorBit - 1)] ??= CellsOf(shape, rot);
+
+        static readonly Vector2Int[][][] s_Cells = new Vector2Int[Shapes.Length][][];
+
+        static Vector2Int[] CellsOf(int shape, int rot)
         {
             var src = Shapes[shape].Cells;
             var cells = new Vector2Int[src.Length];

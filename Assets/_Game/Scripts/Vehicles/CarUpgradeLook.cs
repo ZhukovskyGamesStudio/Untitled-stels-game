@@ -32,9 +32,19 @@ namespace Stealth.Vehicles
         [Tooltip("Linus's model curled up asleep in the trunk where the real one sleeps (shown while the real one is not out in a house).")]
         [SerializeField] internal GameObject KennelMule;
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("CarUpgradeLook.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var up = InRun ? Upgrades : null;
+            int version = up != null ? up.Version : -1;
+            bool mule = TheStorageBot == null;
+            // only when the levels or Linus's whereabouts have changed (a client's levels bump the version too: CarUpgrades.Apply)
+            if (m_Shown && up == m_ShownOf && version == m_ShownVersion && mule == m_ShownMule) return;
+            m_Shown = true;
+            m_ShownOf = up;
+            m_ShownVersion = version;
+            m_ShownMule = mule;
             int trunk = up != null ? up.Level(CarUpgrade.Trunk) : 0;
             int engine = up != null ? up.Level(CarUpgrade.Engine) : 0;
             for (int i = 0; Crates != null && i < Crates.Length; i++) Show(Crates[i], CarCrates.Fitted(i, trunk));
@@ -43,10 +53,13 @@ namespace Stealth.Vehicles
             for (int i = 0; Shredder != null && i < Shredder.Length; i++) Show(Shredder[i], i < engine);
             Show(PanicButton, up != null && up.Level(CarUpgrade.Teleport) > 0);
             Show(Radio, up != null && up.Level(CarUpgrade.Radio) > 0);
-            Show(KennelMule, TheStorageBot == null);
+            Show(KennelMule, mule);
         }
 
         Car m_Car;
+        bool m_Shown, m_ShownMule;
+        CarUpgrades m_ShownOf;
+        int m_ShownVersion;
 
         static void Show(GameObject go, bool on)
         {

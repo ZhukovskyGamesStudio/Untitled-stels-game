@@ -7,6 +7,9 @@ namespace Stealth.Enemies
     /// <summary>Pressure plate in a doorway: stepping on it raises an alarm. A steel slab with a glowing border — jump over it or hack it.</summary>
     public class PressurePlate : SecurityDevice
     {
+        static readonly Unity.Profiling.ProfilerMarker s_TickMark = new("PressurePlate.Tick");
+        protected override Unity.Profiling.ProfilerMarker TickMark => s_TickMark;
+
         /// <summary>No eye to glow (it feels a step: nothing to glow).</summary>
         public override bool GlowEyes => false;
         /// <summary>Its border shows whether it is armed: a faint line (a trap — seen by who looks where they walk), red once stepped on, dark when hacked.</summary>

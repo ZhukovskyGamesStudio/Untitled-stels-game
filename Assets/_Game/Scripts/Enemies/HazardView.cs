@@ -23,6 +23,8 @@ namespace Stealth.Enemies
 
         float m_Radius;
         double m_Born, m_Until;
+        /// <summary>The share of its radius the body was last scaled to (none yet: NaN).</summary>
+        float m_Shown = float.NaN;
 
         /// <summary>How big the patch looks <paramref name="age"/> seconds in with <paramref name="left"/> seconds to go: 0 … 1 of its radius (pure).</summary>
         public static float Share(float age, float left) => Mathf.Clamp01(Mathf.Min(age, left) / Grow);
@@ -31,6 +33,7 @@ namespace Stealth.Enemies
         public void Show(float radius, double until)
         {
             m_Radius = radius;
+            m_Shown = float.NaN;
             m_Born = Session.ServerTime;
             m_Until = until;
             if (Cloud != null)
@@ -41,12 +44,19 @@ namespace Stealth.Enemies
             Update();
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("HazardView.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             double now = Session.ServerTime;
             if (now >= m_Until) { Destroy(gameObject); return; }
             float share = Share((float)(now - m_Born), (float)(m_Until - now));
-            if (Body != null) Body.localScale = new Vector3(m_Radius * share, Kind == HazardKind.Goo ? 1f : m_Radius * share, m_Radius * share);
+            // (grown, it keeps its size until it shrinks: not written again every frame)
+            if (Body != null && share != m_Shown)
+            {
+                Body.localScale = new Vector3(m_Radius * share, Kind == HazardKind.Goo ? 1f : m_Radius * share, m_Radius * share);
+                m_Shown = share;
+            }
             if (Cloud != null && Cloud.isEmitting && m_Until - now < Cloud.main.startLifetime.constantMax) Cloud.Stop(false, ParticleSystemStopBehavior.StopEmitting);
         }
     }

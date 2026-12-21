@@ -50,8 +50,10 @@ namespace Stealth.Net
                     JoinLobby(lobby);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("SteamLobby.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             // The host keeps the player count in the lobby data: friends see "2/4" before joining.
             if (!SteamManager.Initialized || !InLobby || Time.unscaledTime < m_NextPlayerCount) return;
             m_NextPlayerCount = Time.unscaledTime + 2f;

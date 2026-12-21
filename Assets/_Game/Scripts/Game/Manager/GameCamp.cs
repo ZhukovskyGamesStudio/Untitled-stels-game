@@ -170,7 +170,6 @@ namespace Stealth.Game
                 default: return; // the stranger has nothing yet
             }
             m_Game.OpenedKeys.Add(OpenKeys.Stall(depth));
-            m_Game.OpenedVersion++;
         }
 
         /// <summary>Client: the host's <see cref="PartHouse"/>.</summary>

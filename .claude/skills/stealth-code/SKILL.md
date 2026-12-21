@@ -156,7 +156,22 @@ Never a mask of your own (`~0`, `~(1 << 2)`, `Physics.DefaultRaycastLayers`): sa
   component's OnEnable / OnDisable) — or names the scope it lives in, `Listen(h, Scope.House)`; every listener goes when a new Play
   begins `Scope.App`, so a static event's stale handler cannot survive a Play. `EverySignalListenerLetsGoOrNamesItsScope`.
   A signal needs no SubsystemRegistration reset. Instance events (a brain's `StateChanged`, NGO's `OnValueChanged`) stay events.
-- **The scene is searched only by `SceneQuery`** (`Level/SceneQuery.cs`: every renderer, every light, the global volume, the view
+- **Told, not asked** (2026-12-20): a thing that only waits for the house's state has no `Update`. It derives from `StateInteractable`
+  (its `Key` of the state and `Follow()` — set up, and each time that key changes) or follows its keys with a `KeyWatch` (`World.Changed`, `World.LiftChanged`, `World.EntryChanged` (a code safe's keypad)
+  are `KeySignal`s: a room's switch is heard by that room's lamps, a drawer by its cupboard, by nobody else — no «something changed, all look»); a part of a
+  door derives from `DoorPart` (told by its door). What then moves for a while does it with `WhileMoving` (`Wake()`; its step runs a frame at a
+  time until it returns false; `Stop()` in OnDisable). An `Update` is for what really changes every frame — hundreds of doors,
+  drawers and items asking «did anything happen?» are the frame's scripts. `ToldNotAskedTests`.
+- **A list is walked only when every one in it is needed** (2026-12-20, the user: «why go through all the house's things, if a raycast will do?»). Before a loop over a registry, take the direct way:
+  - *what is under the crosshair* — one cast against the aim zones (`AimShape`, layer `AimLayer`; `ReachSearch.Nearest<T>`). A thing worked at by hand is an `IReachTarget`; the asset builder
+    (`AimZonesBuilder`) puts a zone over its `AimSpan` into the prefab, one whose span changes calls `FitAim` (`AimZoneTests`);
+  - *what is near a point* — the physics: `Detector.Around`, `WorldItem.Around`, `ReachSearch.Near<T>` (doors, grates: whatever has a zone), then measure by the transform;
+  - *which one has this number* — `Numbered<T>` behind the keeper's named lookup (`AutoDoor.ByIndex`, `Interactable.Find(kind, index)`, `Detector.Find(netId)`);
+  - *what the players opened* — the keys of that kind, `World.State.Opened.Of(OpenKind.Vent)`;
+  - *what changed* — the one who changed says so (`Detector.Stirred`/`Marked`, `KeySet.Changed`, a view's `DrawnFrom`), and a replicated list hands on the changed entry, not itself whole;
+  - *a wall's openings* — `HousePlan.Openings.In(wall)`.
+  A walk is right where all are the answer: a sum over the house, the nearest of all, what is drawn now, 1–4 players. Reset a shared result buffer in `ResetStatics`; read it at once. `WholeListWalkTests` keeps the list of such places.
+- **The scene is searched only by `SceneQuery`** (`Level/SceneQuery.cs`: every renderer, the global volume, the view
   camera). Everyone else holds references (fields, registries, `ActiveLevel`). `FindObjectsByType`, `GameObject.Find`, `Camera.main`
   elsewhere fail `SceneIsSearchedOnlyBySceneQuery` (the autopilot aside).
 - **Live sets are `Registry<T>`** (Core): the keeper holds `static readonly List<T> s_All` and shows
@@ -211,6 +226,7 @@ Never a mask of your own (`~0`, `~(1 << 2)`, `Physics.DefaultRaycastLayers`): sa
 - Distances and yaws on the floor are `FlatMath` (Core/Game: `Distance`, `Length`, `SqrDistance` for comparing, `Yaw`), a smoothstep is
   `Mathf.SmoothStep(0f, 1f, t)`: no private copies (`ConventionTests.FloorMeasuresComeFromFlatMath`); a person's hand or body
   moving from one place to another is `HandMotion.MinJerk` (and `HandMotion.Duration` for how long), not a smoothstep.
+- Every `Update`/`LateUpdate`/`FixedUpdate` opens with its own marker — `static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("<Class>.Update");` above it, `using var frameMark = s_UpdateMark.Auto();` first in it; a part of a method is a marker's `Begin`/`End`, never `Profiler.BeginSample` (the [Perf] log's recorders do not see it; `ConventionTests.EveryFrameMethodCarriesItsMarker`).
 - No `GetComponent` in `Update` over all objects — keep references or use the base class's virtual properties (`Detector.IsChasing`).
 
 ## Checklist: a new robot or sensor

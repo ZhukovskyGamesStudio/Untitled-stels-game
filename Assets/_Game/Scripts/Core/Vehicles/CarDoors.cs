@@ -26,6 +26,9 @@ namespace Stealth.Vehicles
         /// <summary>A cab door (the driver's, the passenger's): it shuts behind the one who sat down.</summary>
         public static bool IsCab(int door) => door == Driver || door == Passenger;
 
+        /// <summary>Whether one sitting behind the first door can move over to a seat behind the second without getting out: within the cab or within the saloon (a wall stands between them), whatever the doors do.</summary>
+        public static bool CanMove(int from, int to) => IsCab(from) == IsCab(to);
+
         /// <summary>Whether one can sit down on a seat behind this door now: the door is open (a seat with no door: always).</summary>
         public static bool CanSit(byte open, int door) => door < 0 || IsOpen(open, door);
 

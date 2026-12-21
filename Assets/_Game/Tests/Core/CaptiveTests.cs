@@ -144,7 +144,7 @@ namespace Stealth.Tests
                 Assert.AreNotEqual(DangerZone.Dead, l.ZoneOf(l.PrisonRoom), $"{at}: the renegades'");
                 foreach (int i in l.LockedDoors)
                 {
-                    var d = DoorRules.DoorwayAt(l, l.AutoDoors[i].position);
+                    var d = l.DoorwayOf(i);
                     Assert.IsFalse(d.RoomA == l.PrisonRoom || d.RoomB == l.PrisonRoom, $"{at}: a lock on the prison");
                 }
                 houses++;
@@ -256,6 +256,7 @@ namespace Stealth.Tests
             var s = new AilmentSettings { DeafTime = 5f, DeafReturn = 6f, DeafMuffle = 300f };
             double until = 105.0; // deafened at 100
             Assert.AreEqual(1f, AilmentRules.Hearing(99.0, 0.0, s), "never deafened");
+            Assert.AreEqual(1f, AilmentRules.Hearing(0.5, 0.0, s), "never deafened, the session just hosted (its time near 0)");
             Assert.AreEqual(0f, AilmentRules.Hearing(100.0, until, s));
             Assert.AreEqual(0f, AilmentRules.Hearing(104.9, until, s), "nothing at all for the five seconds");
             float early = AilmentRules.Hearing(106.0, until, s), mid = AilmentRules.Hearing(108.0, until, s);

@@ -8,6 +8,9 @@ namespace Stealth.Enemies
     /// <summary>Floor pole spinning a laser line at knee height. Crossing it raises an alarm — jump over it.</summary>
     public class LidarScanner : SecurityDevice
     {
+        static readonly Unity.Profiling.ProfilerMarker s_TickMark = new("LidarScanner.Tick");
+        protected override Unity.Profiling.ProfilerMarker TickMark => s_TickMark;
+
         /// <summary>No eye to glow (its laser line is what senses: no other glow).</summary>
         public override bool GlowEyes => false;
         /// <summary>Armed, tripped or hacked shows on its glowing parts (it neither sees nor hears: no light cast).</summary>

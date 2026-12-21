@@ -10,13 +10,44 @@ namespace Stealth.Items
     /// </summary>
     public class WorldItem : MonoBehaviour
     {
-        // what it takes from the run (null with no game)
-        static bool InRun => Game.Run.Active;
-        static Stealth.Game.IRunView View => Game.Run.View;
-
         // the scene's one-of-a-kind objects it uses (null when there is none)
         static readonly List<WorldItem> s_All = new();
         public static readonly Registry<WorldItem> All = new(s_All);
+        static readonly List<WorldItem> s_Speaking = new();
+        /// <summary>Server: the lure speakers switched on (their music may not have begun yet).</summary>
+        public static readonly Registry<WorldItem> Speaking = new(s_Speaking);
+
+        static readonly List<WorldItem> s_Sensors = new();
+        /// <summary>The robot sensors lying about (<see cref="Game.GameCrafting.UpdateRoboSensorsServer"/>).</summary>
+        internal static readonly Registry<WorldItem> Sensors = new(s_Sensors);
+
+        /// <summary>It is another thing now, or back in the world: among the sensors if it is one.</summary>
+        void Enrol()
+        {
+            s_Sensors.Remove(this);
+            if (Shape == ItemCatalog.RoboSensor && isActiveAndEnabled) s_Sensors.Add(this);
+        }
+
+        static readonly List<WorldItem> s_About = new();
+        static Collider[] s_Met = new Collider[64];
+
+        /// <summary>
+        /// The things lying within <paramref name="radius"/> of a point, in no order: asked of the physics, not of every
+        /// thing in the house (one being taken is not met). Shared: read it at once; measure by the transform.
+        /// </summary>
+        internal static List<WorldItem> Around(Vector3 at, float radius)
+        {
+            s_About.Clear();
+            int n;
+            while ((n = Physics.OverlapSphereNonAlloc(at, radius, s_Met, Level.LevelMetrics.LooseMask, QueryTriggerInteraction.Collide)) == s_Met.Length)
+                s_Met = new Collider[n * 2]; // (as many as it holds: some may be missing)
+            for (int i = 0; i < n; i++)
+            {
+                var item = s_Met[i].GetComponentInParent<WorldItem>();
+                if (item != null && !s_About.Contains(item)) s_About.Add(item);
+            }
+            return s_About;
+        }
 
         /// <summary>A thing of this shape lying in the world (the first found), or null.</summary>
         public static WorldItem FirstOf(byte shape)
@@ -27,12 +58,10 @@ namespace Stealth.Items
         }
 
         public ItemVisuals Visuals;
-        [SerializeField] internal MeshFilter MeshFilter;
-        [SerializeField] internal MeshRenderer Renderer;
         public BoxCollider Collider;
-        [Tooltip("Physics of real items (ItemCatalog.HasPhysics): dynamic on the server, kinematic elsewhere (NetworkTransform moves it).")]
+        [Tooltip("It falls and tumbles: dynamic on the server, kinematic elsewhere (NetworkTransform moves it).")]
         public Rigidbody Body;
-        [Tooltip("The solid box a real item lies and tumbles on (the grab box above is a larger trigger).")]
+        [Tooltip("The solid box it lies and tumbles on (the grab box above is a larger trigger).")]
         [SerializeField] internal BoxCollider Solid;
         [Tooltip("The lure speaker's music (plays while it is on).")]
         [SerializeField] internal AudioSource Music;
@@ -47,18 +76,30 @@ namespace Stealth.Items
         {
             PlayFrom = from;
             PlayUntil = from + seconds;
+            if (!s_Speaking.Contains(this)) s_Speaking.Add(this);
+            PlayingChanged?.Invoke();
+            Wake();
         }
 
         /// <summary>Server: a robot switched it off.</summary>
-        public void StopPlayingServer() => PlayUntil = PlayFrom = 0;
+        public void StopPlayingServer()
+        {
+            PlayUntil = PlayFrom = 0;
+            s_Speaking.Remove(this);
+            PlayingChanged?.Invoke();
+        }
+
+        /// <summary>Server: its music was switched on or off (the network twin sends it on).</summary>
+        public event System.Action PlayingChanged;
 
         public void ApplyPlaying(double from, double until)
         {
             PlayFrom = from;
             PlayUntil = until;
+            Wake();
         }
 
-        GameObject m_Special;
+        readonly ItemModel m_Model = new();
         Renderer[] m_Glow;
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
 
@@ -77,13 +118,30 @@ namespace Stealth.Items
         /// <summary>Hidden locally while a pickup request is on its way (see <see cref="HideWhileTaking"/>).</summary>
         public bool Taking => m_HiddenUntil >= 0f;
 
-        void OnEnable() => s_All.Add(this);
-        void OnDisable() => s_All.Remove(this);
+        void OnEnable()
+        {
+            s_All.Add(this);
+            Enrol();
+            Wake();
+        }
+
+        void OnDisable()
+        {
+            s_All.Remove(this);
+            s_Speaking.Remove(this);
+            s_Sensors.Remove(this);
+            m_Busy?.Stop();
+        }
+
+        Level.WhileMoving m_Busy;
+
+        void Wake() => (m_Busy ??= new Level.WhileMoving(this, Step)).Wake();
 
         public void SetLook(byte shape, byte color)
         {
             Shape = shape;
             Color = color;
+            Enrol();
             Apply();
         }
 
@@ -94,22 +152,21 @@ namespace Stealth.Items
         public void HideWhileTaking(float now, float seconds = 1f)
         {
             m_HiddenUntil = now + seconds;
-            if (Renderer != null) Renderer.enabled = false;
             if (Collider != null) Collider.enabled = false;
-            if (m_Special != null) m_Special.SetActive(false);
+            if (m_Model.Shown != null) m_Model.Shown.SetActive(false);
             ApplyPhysics(hidden: true);
+            Wake();
         }
 
         /// <summary>
-        /// A real item falls on the server (it lies where it landed, the NetworkTransform shows it on the clients); hidden
-        /// (being taken) it freezes. Tetris pieces have no solid box and stay where they were put.
+        /// It falls on the server (it lies where it landed, the NetworkTransform shows it on the clients); hidden (being
+        /// taken) it freezes.
         /// </summary>
         void ApplyPhysics(bool hidden)
         {
-            bool physics = ItemCatalog.HasPhysics(Shape);
-            if (Solid != null) Solid.enabled = physics && !hidden;
+            if (Solid != null) Solid.enabled = !hidden;
             if (Body == null) return;
-            bool dynamic = physics && !hidden && m_RidesIn == null && Game.Session.IsServer;
+            bool dynamic = !hidden && m_RidesIn == null && Game.Session.IsServer;
             if (Body.isKinematic == !dynamic) return;
             Body.isKinematic = !dynamic;
             if (dynamic) Body.WakeUp();
@@ -129,6 +186,7 @@ namespace Stealth.Items
             m_RideUntil = Time.time + StorageMath.OpenSeconds * 3f;
             Ride();
             ApplyPhysics(hidden: Taking);
+            Wake();
         }
 
         void Ride()
@@ -142,16 +200,20 @@ namespace Stealth.Items
             ApplyPhysics(hidden: Taking);
         }
 
-        void Update()
+        /// <summary>One frame of an item something happens to: it plays, comes out with its drawer or waits to be taken. Lying still it has none.</summary>
+        bool Step()
         {
-            UpdateMusic();
             Ride();
-            if (m_HiddenUntil < 0f || Time.time < m_HiddenUntil) return;
-            m_HiddenUntil = -1f;
-            if (Renderer != null) Renderer.enabled = true;
-            if (Collider != null) Collider.enabled = true;
-            if (m_Special != null) m_Special.SetActive(true);
-            ApplyPhysics(hidden: false);
+            bool back = Taking && Time.time >= m_HiddenUntil;
+            if (back)
+            {
+                m_HiddenUntil = -1f;
+                if (Collider != null) Collider.enabled = true;
+                if (m_Model.Shown != null) m_Model.Shown.SetActive(true);
+                ApplyPhysics(hidden: false);
+            }
+            UpdateMusic();
+            return back || Taking || m_RidesIn != null || (Shape == ItemCatalog.Speaker && Game.Session.ServerTime < PlayUntil);
         }
 
         bool m_Playing;
@@ -176,9 +238,15 @@ namespace Stealth.Items
             }
             if (Music != null && playing)
                 Music.volume = 0.9f * Stealth.Audio.Sfx.Muffle(transform.position);
+            ShowGlow();
+        }
+
+        /// <summary>Its lamps: a dim light, beating while it plays.</summary>
+        void ShowGlow()
+        {
             if (m_Glow == null) return;
             m_Block ??= new MaterialPropertyBlock();
-            float pulse = playing ? 1.5f + Mathf.Sin(Time.time * 12f) * 1.2f : 0.15f;
+            float pulse = m_Playing ? 1.5f + Mathf.Sin(Time.time * 12f) * 1.2f : 0.15f;
             foreach (var r in m_Glow)
             {
                 r.GetPropertyBlock(m_Block);
@@ -187,79 +255,54 @@ namespace Stealth.Items
             }
         }
 
-        /// <summary>Local-only highlight while the item is under the crosshair / cursor.</summary>
+        /// <summary>Local-only highlight while the item is under the crosshair / cursor: a soft glow of its value's colour.</summary>
         public void SetHighlighted(bool on)
         {
-            if (Renderer == null || Visuals == null) return;
-            if (m_Special != null && ItemCatalog.HasPhysics(Shape))
-            {
-                // a real item's own model: a soft glow of its value colour while under the crosshair
-                m_Block ??= new MaterialPropertyBlock();
-                m_Block.Clear();
-                if (on) m_Block.SetColor(EmissionId, ItemCatalog.UiColor(Shape, Color) * 0.6f);
-                foreach (var r in m_Special.GetComponentsInChildren<Renderer>())
-                {
-                    if (!on) { r.SetPropertyBlock(null); continue; }
-                    r.material.EnableKeyword("_EMISSION");
-                    r.SetPropertyBlock(m_Block);
-                }
-                return;
-            }
-            if (!on) { Renderer.SetPropertyBlock(null); return; }
+            if (m_Model.Shown == null) return;
             m_Block ??= new MaterialPropertyBlock();
-            var c = ItemCatalog.UiColor(Shape, Color);
-            m_Block.SetColor("_EmissionColor", c * 1.5f); // brighter, but keeps its colour (= value)
-            Renderer.SetPropertyBlock(m_Block);
+            m_Block.Clear();
+            if (on) m_Block.SetColor(EmissionId, ItemCatalog.UiColor(Shape, Color) * 0.6f);
+            foreach (var r in m_Model.Shown.GetComponentsInChildren<Renderer>())
+            {
+                if (!on) { r.SetPropertyBlock(null); continue; }
+                r.material.EnableKeyword("_EMISSION");
+                r.SetPropertyBlock(m_Block);
+            }
+            ShowGlow();
         }
 
         void Apply()
         {
             if (Visuals == null) return;
-            var mesh = Visuals.Meshes[Mathf.Clamp(Shape, 0, Visuals.Meshes.Length - 1)];
-            MeshFilter.sharedMesh = mesh;
-            Renderer.sharedMaterial = Visuals.ColorMaterials[Mathf.Clamp(Color, 0, Visuals.ColorMaterials.Length - 1)];
-            if (mesh != null)
+            // sized by its model: lying along X, centred, on the floor
+            var size = ItemCatalog.ModelSize(Shape);
+            var centre = new Vector3(0f, size.y / 2f, 0f);
+            Collider.center = centre;
+            Collider.size = size + Vector3.one * 0.12f; // a bit larger: easier to grab with the mouse
+            if (Solid != null)
             {
-                // a real item is sized by its own model (lying along X, centred, on the floor), a piece by its mesh
-                var b = mesh.bounds;
-                if (ItemCatalog.HasPhysics(Shape))
-                {
-                    var size = ItemCatalog.ModelSize(Shape);
-                    b = new Bounds(new Vector3(0f, size.y / 2f, 0f), size);
-                }
-                Collider.center = b.center;
-                Collider.size = b.size + Vector3.one * 0.12f; // a bit larger: easier to grab with the mouse
-                if (Solid != null)
-                {
-                    Solid.center = b.center;
-                    Solid.size = Vector3.Max(b.size, Vector3.one * 0.04f); // not paper-thin: it must not fall through the floor
-                }
+                Solid.center = centre;
+                Solid.size = Vector3.Max(size, Vector3.one * 0.04f); // not paper-thin: it must not fall through the floor
             }
-            // a tool with a model of its own: the model instead of the tinted piece
-            var model = Visuals.Models != null && Shape < Visuals.Models.Length ? Visuals.Models[Shape] : null;
-            if (m_Special != null && (model == null || m_Special.name != model.name)) { Destroy(m_Special); m_Special = null; m_Glow = null; }
-            if (model != null && m_Special == null)
+            if (m_Model.Show(transform, Visuals, Shape, Color))
             {
-                m_Special = Instantiate(model, transform);
-                m_Special.name = model.name;
-                var list = new List<Renderer>();
-                foreach (var r in m_Special.GetComponentsInChildren<Renderer>()) if (r.name.StartsWith("Eye")) list.Add(r);
-                m_Glow = list.ToArray();
+                var glow = new List<Renderer>();
+                if (m_Model.Shown != null)
+                    foreach (var r in m_Model.Shown.GetComponentsInChildren<Renderer>())
+                        if (r.name.StartsWith("Eye")) glow.Add(r);
+                m_Glow = glow.ToArray();
+                if (Taking && m_Model.Shown != null) m_Model.Shown.SetActive(false);
             }
-            Renderer.forceRenderingOff = m_Special != null;
-            if (Shape == ItemCatalog.Blueprint && m_Special != null && m_Special.TryGetComponent(out BlueprintSheet sheet))
-                sheet.Show(Color, Visuals.Icons, InRun && BenchRules.IsKnown(View.KnownRecipes, Color)); // a blueprint shows what it takes and a «?» for what it makes, as in the backpack (its colour byte is its recipe)
             ApplyPhysics(hidden: Taking);
-            Level.VisualStyles.Dress(gameObject); // the item's model in the current visual style
             NoShadows();
+            Wake(); // (its lamps; a speaker that plays already)
         }
 
         static readonly List<Renderer> s_Parts = new();
 
         /// <summary>
         /// Loot casts no shadows (user, 2026-12-01): small and lying about, its shadow is hardly seen, and every piece in a
-        /// lamp's reach was drawn into that lamp's shadow maps each frame. The model a tool puts on, and the style's dress,
-        /// too.
+        /// lamp's reach was drawn into that lamp's shadow maps each frame.
         /// </summary>
         void NoShadows()
         {
@@ -274,6 +317,10 @@ namespace Stealth.Items
         static void ResetStatics()
         {
             s_All.Clear();
+            s_Speaking.Clear();
+            s_Sensors.Clear();
+            s_About.Clear();
+            s_Met = new Collider[64];
             s_Parts.Clear();
         }
     }

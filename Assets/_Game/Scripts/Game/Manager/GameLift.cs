@@ -47,11 +47,13 @@ namespace Stealth.Game
         internal void UpdateLift()
         {
             var b = LiftTimes;
-            foreach (var d in LiftDoor.All)
+            int lifts = ActiveLevel.Layout?.Lifts.Count ?? 0;
+            for (int i = 0; i < lifts; i++)
             {
-                if (d.Floor < 0) continue;
-                var s = m_Game.LiftAt(d.Lift);
-                if (d.Floor != s.From || LiftRules.Phase(s, Session.ServerTime, b.LiftFloorTime, b.LiftDoorTime) != LiftPhase.Closing) continue;
+                var s = m_Game.LiftAt(i);
+                if (LiftRules.Phase(s, Session.ServerTime, b.LiftFloorTime, b.LiftDoorTime) != LiftPhase.Closing) continue;
+                var d = LiftDoor.On(i, s.From);
+                if (d == null) continue;
                 foreach (var p in PlayerController.All)
                     if (d.InDoorway(p.transform.position)) // lying there too: the doors never shut on anyone
                     {

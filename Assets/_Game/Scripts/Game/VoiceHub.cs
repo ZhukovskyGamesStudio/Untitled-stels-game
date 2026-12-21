@@ -169,12 +169,7 @@ namespace Stealth.Game
         public static void ReceiveLure(byte[] buffer, int offset, int length)
         {
             if (!VoicePacket.ReadLure(buffer, offset, length, out ulong relay, s_LureIn)) return;
-            foreach (var d in Stealth.Enemies.Detector.All)
-                if (d.NetId == relay && d is Stealth.Enemies.LureRelay r)
-                {
-                    r.PlayVoice(s_LureIn);
-                    break;
-                }
+            if (Stealth.Enemies.Detector.Find(relay) is Stealth.Enemies.LureRelay r) r.PlayVoice(s_LureIn);
             s_LureIn.Clear();
         }
 

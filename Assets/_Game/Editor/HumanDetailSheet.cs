@@ -205,15 +205,21 @@ namespace Stealth.EditorTools
                         }
                     }
                     animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                    Transform held = null;
                     if (stance.Rest) Unpose(go, animator);
                     else
                     {
                         animator.Rebind();
+                        if (stance.Hold) held = HeldProp.Give(rig, Items.ItemCatalog.Flashlight); // (a hand closed round something: the torch)
                         rig.Pose(stance.Speed, stance.Crouch, false, 0f, stance.Sit, stance.Pose, stance.Climb, stance.Hold);
                         rig.Settle();
                         animator.SetFloat("Speed", stance.Speed);
                         animator.SetFloat("ClimbPhase", stance.Climb);
-                        for (float s = 0f; s < stance.Time; s += 1f / 30f) animator.Update(1f / 30f);
+                        for (float s = 0f; s < stance.Time; s += 1f / 30f)
+                        {
+                            animator.Update(1f / 30f);
+                            if (held != null) rig.AfterAnimation(1f / 30f);
+                        }
                     }
 
                     foreach (var detail in details)
@@ -249,6 +255,7 @@ namespace Stealth.EditorTools
                         pictures += chosen.Length;
                     }
                     Object.DestroyImmediate(go);
+                    if (held != null) Object.DestroyImmediate(held.gameObject);
                 }
                 Debug.Log($"[Details] {who}: {pictures} pictures in {dir}");
             }

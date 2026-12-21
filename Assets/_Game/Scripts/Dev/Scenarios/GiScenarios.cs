@@ -46,61 +46,53 @@ namespace Stealth.Dev
 
         /// <summary>
         /// The scenario "gi" (experiment 2026-12-08): does solved bounce light (RoomRadiosity) make a room read as lit? The
-        /// views of <see cref="PictureVariants"/>, in every variant: as now (the screen's room fill), the solved bounce
-        /// instead, twice as strong, neither. Rendering only; nothing is kept.
+        /// views of <see cref="PictureVariants"/>, in every variant: as now, twice as strong, none. Rendering only; nothing is kept.
         /// </summary>
         internal IEnumerator GiScenario()
         {
-            float fill = 0f;
-            return PictureVariants("gi", () => fill = OldFill, 0.8f, new List<(string, Func<Action>)>
+            return PictureVariants("gi", null, 0.8f, new List<(string, Func<Action>)>
             {
-                ("a_now", () => Bounce(fill, 0f)),
-                ("b_gi", () => Bounce(0f, 1f)),
-                ("c_gi2", () => Bounce(0f, 2f)),
-                ("d_nofill", () => Bounce(0f, 0f)),
+                ("a_now", () => null),
+                ("b_gi2", () => Bounce(2f)),
+                ("c_none", () => Bounce(0f)),
             });
         }
 
         /// <summary>
         /// The scenario "gi2" (experiment 2026-12-08): the solved bounce upgraded — the surfaces' real colours, the furniture
-        /// as boxes that shade and reflect, light through open passages — against the plain solve (grey, empty rooms) and
-        /// the room fill as now; then the upgrade with the lamps' colours by room. The views of <see cref="PictureVariants"/>.
+        /// as boxes that shade and reflect, light through open passages — against the plain solve (grey, empty rooms); then the upgrade with the lamps' colours by room. The views of <see cref="PictureVariants"/>.
         /// </summary>
         internal IEnumerator Gi2Scenario()
         {
-            float fill = 0f;
-            return PictureVariants("gi2", () => fill = OldFill, 2.5f, new List<(string, Func<Action>)>
+            return PictureVariants("gi2", null, 2.5f, new List<(string, Func<Action>)>
             {
-                ("a_now", () => Bounce(fill, 0f)),
-                ("b_gi_plain", () => Both(GIMode(2), Bounce(0f, 1f))),
-                ("c_gi_colours", () => Both(GIMode(1), Bounce(0f, 1f))),
-                ("d_gi_new", () => Both(GIMode(0), Bounce(0f, 1f))),
-                ("e_gi_new_lamps", () => Both(GIMode(0), Bounce(0f, 1f), LampsByKind())),
+                ("b_gi_plain", () => Both(GIMode(2), Bounce(1f))),
+                ("c_gi_colours", () => Both(GIMode(1), Bounce(1f))),
+                ("d_gi_new", () => Both(GIMode(0), Bounce(1f))),
+                ("e_gi_new_lamps", () => Both(GIMode(0), Bounce(1f), LampsByKind())),
             });
         }
 
         /// <summary>
         /// The scenario "gistr" (experiment 2026-12-08): how strong should the upgraded room GI be? At ×1 it floods lit floors
-        /// and the direct shadows fade. The views of <see cref="PictureVariants"/>: as now; the full GI at 0.4, 0.6, 0.8 and 1.
+        /// and the direct shadows fade. The views of <see cref="PictureVariants"/>: the full GI at 0.4, 0.6, 0.8 and 1.
         /// </summary>
         internal IEnumerator GiStrengthScenario()
         {
-            float fill = 0f;
-            return PictureVariants("gistr", () => fill = OldFill, 2.5f, new List<(string, Func<Action>)>
+            return PictureVariants("gistr", null, 2.5f, new List<(string, Func<Action>)>
             {
-                ("a_now", () => Bounce(fill, 0f)),
-                ("b_gi_040", () => Both(GIMode(0), Bounce(0f, 0.4f))),
-                ("c_gi_060", () => Both(GIMode(0), Bounce(0f, 0.6f))),
-                ("d_gi_080", () => Both(GIMode(0), Bounce(0f, 0.8f))),
-                ("e_gi_100", () => Both(GIMode(0), Bounce(0f, 1f))),
+                ("b_gi_040", () => Both(GIMode(0), Bounce(0.4f))),
+                ("c_gi_060", () => Both(GIMode(0), Bounce(0.6f))),
+                ("d_gi_080", () => Both(GIMode(0), Bounce(0.8f))),
+                ("e_gi_100", () => Both(GIMode(0), Bounce(1f))),
             });
         }
 
         internal static Action GIMode(int mode)
         {
-            int was = RoomFillField.GIMode;
-            RoomFillField.GIMode = mode;
-            return () => RoomFillField.GIMode = was;
+            int was = RoomGIField.GIMode;
+            RoomGIField.GIMode = mode;
+            return () => RoomGIField.GIMode = was;
         }
 
         /// <summary>
@@ -112,14 +104,13 @@ namespace Stealth.Dev
         /// </summary>
         internal IEnumerator GradeScenario()
         {
-            float fill = 0f;
-            return PictureVariants("grade", () => fill = OldFill, 2.5f, new List<(string, Func<Action>)>
+            return PictureVariants("grade", null, 2.5f, new List<(string, Func<Action>)>
             {
                 ("a_now", () => null),
                 ("b_lamps", () => LampsByKind()),
                 ("c_agx", () => NeutralGrade()),
                 ("d_agx_lamps", () => Both(NeutralGrade(), LampsByKind())),
-                ("e_agx_lamps_gi", () => Both(NeutralGrade(), LampsByKind(), Bounce(0f, 1f))),
+                ("e_agx_lamps_gi", () => Both(NeutralGrade(), LampsByKind(), Bounce(1f))),
             });
         }
 
@@ -131,15 +122,14 @@ namespace Stealth.Dev
         /// </summary>
         internal IEnumerator PanelsScenario()
         {
-            float fill = 0f;
             bool listed = false;
-            return PictureVariants("panels", () => fill = OldFill, 2.5f, new List<(string, Func<Action>)>
+            return PictureVariants("panels", null, 2.5f, new List<(string, Func<Action>)>
             {
                 ("a_now", () => { if (!listed) { listed = true; LogMaterialsInView("panels"); } return null; }),
                 ("b_ours", () => Global("_StealthBrdf", 1f)),
                 ("c_panels", () => Both(Global("_StealthBrdf", 1f), Global("_StealthArea", 1f))),
                 ("d_panels_refl", () => Both(Global("_StealthBrdf", 1f), Global("_StealthArea", 1f), ProbesAt(1f), MirrorsOnMatte())),
-                ("e_all", () => Both(Global("_StealthBrdf", 1f), Global("_StealthArea", 1f), ProbesAt(1f), MirrorsOnMatte(), LampsByKind(), Bounce(0f, 1f))),
+                ("e_all", () => Both(Global("_StealthBrdf", 1f), Global("_StealthArea", 1f), ProbesAt(1f), MirrorsOnMatte(), LampsByKind(), Bounce(1f))),
             });
         }
 
@@ -188,13 +178,12 @@ namespace Stealth.Dev
             }
         }
 
-        /// <summary>The room fill and the solved bounce at these strengths; gives back what puts them as they were.</summary>
-        internal static Action Bounce(float fill, float gi)
+        /// <summary>The solved bounce at this strength; gives back what puts it as it was.</summary>
+        internal static Action Bounce(float gi)
         {
-            float wasFill = RoomFillField.Strength, wasGi = RoomFillField.GIStrength;
-            RoomFillField.Strength = fill;
-            RoomFillField.GIStrength = gi;
-            return () => { RoomFillField.Strength = wasFill; RoomFillField.GIStrength = wasGi; };
+            float was = RoomGIField.GIStrength;
+            RoomGIField.GIStrength = gi;
+            return () => RoomGIField.GIStrength = was;
         }
 
         /// <summary>
@@ -285,12 +274,11 @@ namespace Stealth.Dev
             var l = ActiveLevel.Layout;
             if (l == null || l == before) { Log($"{tag}: the house did not load"); yield break; }
             ready?.Invoke();
-            Log($"{tag}: {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceName}; house seed {l.Seed}; solve {RoomFillField.LastSolveMs:0} ms, biggest room {RoomFillField.LastBiggestRoom} patches");
+            Log($"{tag}: {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceName}; house seed {l.Seed}; solve {RoomGIField.LastSolveMs:0} ms, biggest room {RoomGIField.LastBiggestRoom} patches");
 
-            // which rooms burn: the lamps' steady output summed per room
-            var lit = new Color[l.Plan.Rooms.Count];
-            RoomFillField.Sum(l, lit);
-            bool Lit(PlanRoom r) => r.Id < lit.Length && lit[r.Id].r + lit[r.Id].g + lit[r.Id].b > 1e-4f;
+            // which rooms burn
+            var lit = RoomGIField.Burning(l);
+            bool Lit(PlanRoom r) => r.Id < lit.Length && lit[r.Id];
             var views = new List<(string name, Vector3 from, Vector3 to)>();
             void AddView(string name, PlanRoom r, int skip)
             {
@@ -350,13 +338,13 @@ namespace Stealth.Dev
                     catch (Exception e) { Log($"{tag}: FAIL — variant {name}: {e.Message}"); }
                     yield return new WaitForSeconds(settle); // (TAA's history settles; a new bounce is solved)
                     // (and the solve is done: a whole house takes seconds)
-                    for (float w = 0f; RoomFillField.GIBusy && w < 40f; w += Time.unscaledDeltaTime) yield return null;
+                    for (float w = 0f; RoomGIField.GIBusy && w < 40f; w += Time.unscaledDeltaTime) yield return null;
                     yield return new WaitForSeconds(0.5f);
                     yield return Shot($"{++i:00}_{v.name}_{name}");
                     profile.Begin();
                     for (float t = 0f; t < phase; t += Time.unscaledDeltaTime) { profile.Sample(); yield return null; }
                     var s = profile.Summary();
-                    Log($"{tag}: {v.name} [{name}] {string.Join(",", s.Split(',').Take(3))}; light on me {Stealth.Enemies.Perception.IlluminationOf(Me):0.000}; grid {Shader.GetGlobalVector("_RoomFillGrid")}, fill {Shader.GetGlobalFloat("_RoomFillStrength"):0.00}, gi {Shader.GetGlobalFloat("_RoomGIStrength"):0.00}; solve {RoomFillField.LastSolveMs:0} ms ({RoomFillField.LastSolveInfo}), biggest room {RoomFillField.LastBiggestRoom} patches");
+                    Log($"{tag}: {v.name} [{name}] {string.Join(",", s.Split(',').Take(3))}; light on me {Stealth.Enemies.Perception.IlluminationOf(Me):0.000}; grid {Shader.GetGlobalVector("_RoomGIGrid")}, gi {Shader.GetGlobalFloat("_RoomGIStrength"):0.00}; solve {RoomGIField.LastSolveMs:0} ms ({RoomGIField.LastSolveInfo}), biggest room {RoomGIField.LastBiggestRoom} patches");
                     undo?.Invoke();
                 }
             }

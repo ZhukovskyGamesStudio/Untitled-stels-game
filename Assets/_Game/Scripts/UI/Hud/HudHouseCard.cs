@@ -45,11 +45,13 @@ namespace Stealth.UI
 
         /// <summary>
         /// The top-left column slides in from the left while TAB is held or the crosshair is on the car's shredder, and back
-        /// out after (<see cref="TabPanelRules"/>); hidden, it is off the screen's edge and switched off.
+        /// out after (<see cref="TabPanelRules"/>); hidden, it is off the screen's edge and switched off. Whether any of it is
+        /// on the screen: what stands on it (<see cref="ShowQuota"/>, the house's clock) is written only then.
         /// </summary>
-        public void ShowTopLeft(IRunView gm, PlayerController me)
+        public bool ShowTopLeft(IRunView gm, PlayerController me)
         {
-            if (m_Hud.TopLeftColumn == null) return;
+            FollowErrand(gm);
+            if (m_Hud.TopLeftColumn == null) return false;
             if (float.IsNaN(m_TopLeftX)) m_TopLeftX = m_Hud.TopLeftColumn.anchoredPosition.x; // (where the builder put it: out)
             bool open = TabPanelRules.Open(Controls.Held(GameAction.Hands) || DevFlags.ForceHandsMode, GameMenu.IsOpen || CheatPanel.IsOpen,
                 me != null && me.Choosing, gm.DriveUntil > 0, gm.Phase == RunPhase.Failed, me != null && me.UseTarget is Stealth.Vehicles.CarHopper,
@@ -60,6 +62,7 @@ namespace Stealth.UI
             float x = TabPanelRules.X(m_TopLeftShown, hidden, m_TopLeftX);
             if (!Mathf.Approximately(p.x, x)) m_Hud.TopLeftColumn.anchoredPosition = new Vector2(x, p.y);
             Ui.Show(m_Hud.TopLeftColumn, m_TopLeftShown > 0f);
+            return m_TopLeftShown > 0f;
         }
 
         public void ShowQuota(IRunView gm, float now)
@@ -107,12 +110,16 @@ namespace Stealth.UI
             {
                 float age = now - m_Gain.Time;
                 m_Hud.GainRect.anchoredPosition = new Vector2(GameHUD.GainX, GameHUD.GainY + age * 8f);
-                Ui.Set(m_Hud.GainLabel, $"+{m_Gain.Amount}", UiPalette.Exit.A(Mathf.Clamp01(2f - age)));
+                Ui.Set(m_Hud.GainLabel, m_GainText.Track(m_Gain.Amount) ? m_GainText.Keep($"+{m_Gain.Amount}") : m_GainText.Text, UiPalette.Exit.A(Mathf.Clamp01(2f - age)));
             }
             ShowObjective(gm);
         }
 
         readonly List<int> m_Costs = new();
+        readonly LabelCache m_GainText = new(), m_ErrandText = new();
+        // the task list as last made, with what it was made from (made again only when one of those changes)
+        List<(string text, bool done)> m_Tasks;
+        (bool sewer, bool exitSeen, ObjectiveState job, bool gateOpen, bool fueled, bool runStart, int loc) m_TasksFrom;
         int m_TitleKey = int.MinValue, m_CountKey = int.MinValue;
         string m_CountText = "";
         int m_CostKey;
@@ -152,7 +159,16 @@ namespace Stealth.UI
             if (!sewer && (gm.Phase != RunPhase.Playing || l == null)) { Ui.Show(m_Hud.ObjectiveNote, false); return; }
             bool exitSeen = !sewer && Exploration != null && MapSketch.AnyRevealed(Exploration, 0,
                 new Rect(l.ExitHatchPosition.x - 0.8f, l.ExitHatchPosition.z - 0.8f, 1.6f, 1.6f));
-            var tasks = ObjectiveRules.Tasks(sewer, exitSeen, sewer ? default : gm.ObjectiveStage, gm.GateOpen, gm.QuotaMet, sewer && gm.Level.Index < 0);
+            var job = sewer ? default : gm.ObjectiveStage;
+            bool gateOpen = gm.GateOpen, fueled = gm.QuotaMet, runStart = sewer && gm.Level.Index < 0;
+            var from = m_TasksFrom;
+            if (m_Tasks == null || from.sewer != sewer || from.exitSeen != exitSeen || !SameJob(from.job, job) || from.gateOpen != gateOpen
+                || from.fueled != fueled || from.runStart != runStart || from.loc != Loc.Version)
+            {
+                m_TasksFrom = (sewer, exitSeen, job, gateOpen, fueled, runStart, Loc.Version);
+                m_Tasks = ObjectiveRules.Tasks(sewer, exitSeen, job, gateOpen, fueled, runStart);
+            }
+            var tasks = m_Tasks;
             Ui.Show(m_Hud.ObjectiveNote, tasks.Count > 0);
             m_TaskRows.Begin();
             foreach (var (line, done) in tasks)
@@ -164,6 +180,15 @@ namespace Stealth.UI
             m_TaskRows.End();
         }
 
+        /// <summary>The chief's errand given or done: news, the cards come out with it.</summary>
+        void FollowErrand(IRunView gm)
+        {
+            if (m_Hud.ErrandNote == null || m_Hud.ErrandRow == null || gm.Errand == m_ErrandShown) return;
+            if (gm.Errand >= 0) (m_ErrandDone, m_ErrandShown, m_ErrandShownTarget) = (-1, gm.Errand, gm.ErrandTarget);
+            else (m_ErrandDone, m_ErrandShown) = (m_ErrandShown, -1); // (its target stays for the ticked line)
+            m_NewsUntil = Time.unscaledTime + TabPanelRules.NewsSeconds;
+        }
+
         /// <summary>
         /// The camp chief's errand on its note under the tasks, wherever the team is, until it is done; given or done, the
         /// cards come out by themselves for a moment (done: the line ticked, then gone).
@@ -171,21 +196,19 @@ namespace Stealth.UI
         void ShowErrand(IRunView gm)
         {
             if (m_Hud.ErrandNote == null || m_Hud.ErrandRow == null) return;
-            if (gm.Errand != m_ErrandShown)
-            {
-                if (gm.Errand >= 0) (m_ErrandDone, m_ErrandShown, m_ErrandShownTarget) = (-1, gm.Errand, gm.ErrandTarget);
-                else (m_ErrandDone, m_ErrandShown) = (m_ErrandShown, -1); // (its target stays for the ticked line)
-                m_NewsUntil = Time.unscaledTime + TabPanelRules.NewsSeconds;
-            }
             bool flash = gm.Errand < 0 && m_ErrandDone >= 0 && Time.unscaledTime < m_NewsUntil;
             int building = gm.Errand >= 0 ? gm.Errand : flash ? m_ErrandDone : -1;
+            int have = building < 0 ? 0 : Camp.Count((CampBuilding)building), target = gm.Errand >= 0 ? gm.ErrandTarget : m_ErrandShownTarget;
             string line = building < 0 ? null
-                : ObjectiveRules.Errand(building, Camp.Count((CampBuilding)building), gm.Errand >= 0 ? gm.ErrandTarget : m_ErrandShownTarget);
+                : m_ErrandText.Track(building, ((long)have << 32) | (uint)target) ? m_ErrandText.Keep(ObjectiveRules.Errand(building, have, target)) : m_ErrandText.Text;
             Ui.Show(m_Hud.ErrandNote, line != null);
             if (line == null) return;
             Ui.Show(m_Hud.ErrandRow.Tick, flash);
             Ui.Set(m_Hud.ErrandRow.Label, line, flash ? UiPalette.InkFaint : UiPalette.Pen);
         }
+
+        static bool SameJob(in ObjectiveState a, in ObjectiveState b) => a.Kind == b.Kind && a.Found == b.Found && a.Solved == b.Solved
+            && a.Locks == b.Locks && a.KeyHeld == b.KeyHeld && a.Done == b.Done;
 
         /// <summary>
         /// The local player is in the sewer: between houses, or under the house past the basement's gate (the basement the

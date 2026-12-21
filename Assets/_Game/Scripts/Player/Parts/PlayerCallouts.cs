@@ -47,25 +47,23 @@ namespace Stealth.Player
             if (Controls.PingPressed()) Callout(true);
         }
 
-        int[] m_Layers;
-
         internal bool ShownCalling;
 
         /// <summary>
-        /// Every peer: a player calling for help (<see cref="PingKind.Help"/>) is drawn through walls like a marked robot — their
-        /// body on the Marked layer — while the call lasts.
+        /// Every peer: a player calling for help (<see cref="PingKind.Help"/>) is drawn through walls like a marked robot
+        /// while the call lasts.
         /// </summary>
         internal void ShowCalling()
         {
             bool calling = InRun && Pings.Calling(m_Player.ClientId);
             if (calling == ShownCalling || m_Player.Visual == null) return;
             ShownCalling = calling;
-            Stealth.Level.XrayPasses.Use(m_Player, Stealth.Enemies.Detector.XrayLayer, calling);
-            var rs = m_Player.Visual.GetComponentsInChildren<Renderer>(true);
-            if (calling) { m_Layers = new int[rs.Length]; for (int i = 0; i < rs.Length; i++) m_Layers[i] = rs[i].gameObject.layer; }
-            for (int i = 0; i < rs.Length; i++)
-                rs[i].gameObject.layer = calling ? Stealth.Enemies.Detector.XrayLayer : (m_Layers != null && i < m_Layers.Length ? m_Layers[i] : 0);
+            ShowBody();
         }
+
+        /// <summary>The body as it is dressed now, through walls while calling (new clothes are new renderers).</summary>
+        internal void ShowBody() =>
+            Stealth.Level.XrayPasses.Show(m_Player, ShownCalling ? Stealth.Level.XrayLook.Marked : Stealth.Level.XrayLook.None, m_Player.Visual.GetComponentsInChildren<Renderer>(true));
 
         /// <summary>Owner: ping where the crosshair points, or mark the robot in it (falls back to a ping). Also a test hook.</summary>
         public void Callout(bool mark)

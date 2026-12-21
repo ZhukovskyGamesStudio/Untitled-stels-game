@@ -47,6 +47,7 @@ namespace Stealth.Level
                 var approach = Put(pattern.gameObject, "BasementApproach", Vector3.zero).GetComponent<DriveTunnel>();
                 approach.To = -Basement.BackSegments - 1;
                 approach.HideWhileFollowing = cap;
+                approach.BecomeApproach();
             }
             // the car's stretch; its last segment has the alcove with the shaft and the ladder (its lid from below is the sewer's: here the real one is in the floor)
             for (int i = 0; i < Basement.CarSegments; i++)

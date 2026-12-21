@@ -13,7 +13,7 @@ namespace Stealth.Items
         CodeAlphabet Alphabet { get; }
         int Code { get; }
         bool Opened { get; }
-        /// <summary>This many symbols typed (−2: a wrong try), shown on whatever lamps it has — every frame.</summary>
+        /// <summary>This many symbols typed (−2: a wrong try), shown on whatever lamps it has until the next call.</summary>
         void ShowEntry(int typed, bool wrong);
         /// <summary>What the hands reach for (its own body does not stand between them and its keys).</summary>
         Transform Root { get; }

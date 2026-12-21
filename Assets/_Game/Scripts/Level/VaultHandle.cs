@@ -9,10 +9,8 @@ namespace Stealth.Level
     /// (<see cref="AutoDoor.SwungOpen"/>, <see cref="Game.GameManager.UseServer"/>). While it is locked the crosshair
     /// shows the wheel dim.
     /// </summary>
-    public class VaultHandle : Interactable
+    public class VaultHandle : DoorPart
     {
-        [SerializeField] internal AutoDoor Door;
-
         public override UseKind Kind => UseKind.VaultDoor;
         public override float Reach => 2.4f;
         public override float AimRadius => 0.9f;
@@ -26,11 +24,8 @@ namespace Stealth.Level
             return available ? Loc.T("use.vault_door") : Loc.T("use.vault_door.locked");
         }
 
-        void LateUpdate()
-        {
-            // the door's index arrives with the level; an opened door needs no hint
-            int index = Door != null && Door.Vault && !Door.SwungOpen ? Door.Index : -1;
-            if (Index != index) Index = index;
-        }
+        /// <summary>An opened door needs no hint.</summary>
+        protected override void Follow() =>
+            Index = Door.Vault && !Door.SwungOpen ? Door.Index : -1;
     }
 }

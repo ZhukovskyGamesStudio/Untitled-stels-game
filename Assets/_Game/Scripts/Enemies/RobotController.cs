@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Stealth.Configs;
 using Stealth.Game;
 using Stealth.Items;
@@ -51,6 +51,13 @@ namespace Stealth.Enemies
 
         static readonly List<RobotController> s_Robots = new();
         public static readonly Registry<RobotController> Robots = new(s_Robots);
+        static readonly List<RobotController> s_Workers = new(), s_Mufflers = new(), s_Feuding = new();
+        /// <summary>Those that carry loot about (<see cref="RobotTraits.MovesLoot"/>).</summary>
+        internal static readonly Registry<RobotController> Workers = new(s_Workers);
+        /// <summary>Those that smother the sound round them (<see cref="SoundMufflers"/>).</summary>
+        internal static readonly Registry<RobotController> Mufflers = new(s_Mufflers);
+        /// <summary>The renegades at odds with the servants (<see cref="RobotFeud"/>).</summary>
+        internal static readonly Registry<RobotController> Feuding = new(s_Feuding);
 
         [Tooltip("How this kind senses, moves and is animated (Robot<Kind>Config next to the prefab).")]
         [SerializeField] internal RobotProfile Profile;
@@ -80,15 +87,14 @@ namespace Stealth.Enemies
         [SerializeField] internal Transform Eye;
         [Tooltip("Expanding ring shown on every peer when the robot radios for backup.")]
         [SerializeField] internal RadioRipple RadioRipplePrefab;
-        [Tooltip("Where its spoken lines come from (a robot with lines of its own: walls, rooms, real distance fade); none — the shared one-shots.")]
+        [Tooltip("Where its spoken lines come from (walls, rooms, real distance fade).")]
         [SerializeField] internal Audio.RobotMouth Mouth;
         [Tooltip("Ring running along the floor when a seismic robot stomps.")]
         [SerializeField] internal RadioRipple StompRipplePrefab;
         [Tooltip("Spinning floor lidar (robots with Senses.LidarRange > 0).")]
         [SerializeField] internal RobotLidar Lidar;
-        [Tooltip("Where carried loot shows (workers): a mesh slot on the robot; looks from ItemVisuals.")]
-        [SerializeField] internal MeshFilter CargoMesh;
-        [SerializeField] internal MeshRenderer CargoRenderer;
+        [Tooltip("Where what it carries shows (workers, the cage's key on a guard): the thing's model hangs here.")]
+        [SerializeField] internal Transform CargoSlot;
         [SerializeField] internal ItemVisuals CargoVisuals;
 
         /// <summary>What it is doing (the replicated mode's low bits; the top bit: resting on its dock).</summary>
@@ -124,6 +130,9 @@ namespace Stealth.Enemies
         protected override void OnSpawned()
         {
             s_Robots.Add(this);
+            if (Traits.MovesLoot) s_Workers.Add(this);
+            if (Senses.MuffleRadius > 0f) s_Mufflers.Add(this);
+            if (Traits.FightsServants) s_Feuding.Add(this);
             Agent = GetComponent<NavMeshAgent>();
             if (!IsServer) return;
 
@@ -163,6 +172,9 @@ namespace Stealth.Enemies
         protected override void OnDespawned()
         {
             s_Robots.Remove(this);
+            s_Workers.Remove(this);
+            s_Mufflers.Remove(this);
+            s_Feuding.Remove(this);
             if (IsServer) { NoiseSystem.OnNoise.Unlisten(OnNoise); NoiseSystem.OnSiren.Unlisten(OnSiren); }
         }
 
@@ -223,27 +235,14 @@ namespace Stealth.Enemies
             if (GlowEyes && Profile != null && Status.Light != null) FieldBeam.Shine(Status.Light, Field(out var field) && field.Kind == FieldKind.Cone, EyeCone);
         }
 
-        // the carried thing's own model (a real item or a tool), under the cargo slot; null: the tinted piece shows
-        GameObject m_CargoModel;
+        readonly ItemModel m_CargoModel = new();
 
+        /// <summary>What it carries hangs in its slot, looking as it does on a floor.</summary>
         void ShowCargo()
         {
-            if (CargoRenderer == null) return;
-            bool has = Cargo >= 0 && CargoVisuals != null;
-            var (shape, color) = has ? DecodeCargo(Cargo) : ((byte)0, (byte)0);
-            // the same look as the item lying on the floor (WorldItem): its model if it has one, else the tinted piece
-            var model = has && CargoVisuals.Models != null && shape < CargoVisuals.Models.Length ? CargoVisuals.Models[shape] : null;
-            if (m_CargoModel != null && (model == null || m_CargoModel.name != model.name)) { Destroy(m_CargoModel); m_CargoModel = null; }
-            if (model != null && m_CargoModel == null)
-            {
-                m_CargoModel = Instantiate(model, CargoMesh.transform);
-                m_CargoModel.name = model.name;
-            }
-            CargoRenderer.enabled = has && m_CargoModel == null;
-            if (!has) return;
-            CargoMesh.sharedMesh = CargoVisuals.Meshes[Mathf.Clamp(shape, 0, CargoVisuals.Meshes.Length - 1)];
-            CargoRenderer.sharedMaterial = CargoVisuals.ColorMaterials[Mathf.Clamp(color, 0, CargoVisuals.ColorMaterials.Length - 1)];
-            VisualStyles.Dress(CargoMesh.gameObject);
+            if (CargoSlot == null) return;
+            var (shape, color) = Cargo >= 0 ? DecodeCargo(Cargo) : ((byte)0, (byte)0);
+            m_CargoModel.Show(CargoSlot, CargoVisuals, Cargo >= 0 ? shape : -1, color);
         }
 
         /// <summary>Server: the robot carries this thing (the cage's key on a guard's back); hacked, it drops it.</summary>
@@ -381,11 +380,13 @@ namespace Stealth.Enemies
         {
             if (now < m_NextRateLook || !m_Brain.Docked) return;
             m_NextRateLook = now + 0.5f;
-            m_Brain.SetChargeRate(ChargePower.RateAt(ActiveLevel.Layout, m_Brain.DockSpot, World.IsOpened), now);
+            m_Brain.SetChargeRate(ChargePower.RateAt(ActiveLevel.Layout, m_Brain.DockSpot, World.State.Opened), now);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("RobotController.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             Telegraph.ShowAttack();
             FollowTheEye();
             if (!IsServer || m_Brain == null || !Agent.isOnNavMesh) return;
@@ -588,8 +589,18 @@ namespace Stealth.Enemies
         {
             Agent.isStopped = false;
             Agent.speed = speed;
+            // (a chase or a carrier asks every frame: the same spot again is no new path — planning it anew each frame was
+            // a path search per robot per frame, and the corners the doorways read went stale with it)
+            // (compared with what was asked, not Agent.destination: that is the spot put onto the navmesh, a player's position is above it)
+            if ((Agent.hasPath || Agent.pathPending) && (m_Asked - destination).sqrMagnitude <= SameDestination) return;
+            m_Asked = destination;
             Agent.SetDestination(destination);
         }
+
+        Vector3 m_Asked;
+
+        /// <summary>How close (squared metres) a destination asked again may be to the one the agent goes to and still be the same.</summary>
+        const float SameDestination = 0.01f;
 
         public void Move(float speed)
         {
@@ -882,7 +893,7 @@ namespace Stealth.Enemies
         }
 
         /// <summary>Where the bed's thing is (world): a player drags it from here.</summary>
-        public Vector3 CargoPoint => CargoMesh != null ? CargoMesh.transform.position : transform.position + Vector3.up * 0.5f;
+        public Vector3 CargoPoint => CargoSlot != null ? CargoSlot.position : transform.position + Vector3.up * 0.5f;
 
         /// <summary>
         /// Server: the thing in the bed leaves it for a player's hands (dragged into a backpack, or taken by E); a worker
@@ -953,6 +964,9 @@ namespace Stealth.Enemies
         static void ResetStatics()
         {
             s_Robots.Clear();
+            s_Workers.Clear();
+            s_Mufflers.Clear();
+            s_Feuding.Clear();
         }
     }
 }

@@ -5,12 +5,10 @@ using UnityEngine;
 namespace Stealth.Audio
 {
     /// <summary>
-    /// Where a talking robot's lines come from (a child of a robot made of parts, beside its voice loops): its own 3D
-    /// source kept at the robot's head, the line's volume falling off with distance as in real life
+    /// Where a robot's or a talking device's lines come from (a child of its prefab): its own 3D source kept at its head, the line's volume falling off with distance as in real life
     /// (<see cref="RobotVoiceSettings"/>) and the house acting on it as on a player's voice — duller and quieter through
-    /// walls and slabs, ringing with the room she is in (<see cref="PlaceAcoustics"/>). Before, the nurse's lines played
-    /// from the shared one-shots with a flat linear fade and nothing of the walls: «no clear indication of distance and
-    /// direction» (the user, 2026-12-15). Hacked, it falls silent mid-line.
+    /// walls and slabs, ringing with the room it is in (<see cref="PlaceAcoustics"/>): its distance and direction are heard
+    /// (the user, 2026-12-15). Hacked, it falls silent mid-line.
     /// </summary>
     [RequireComponent(typeof(AudioSource))]
     public class RobotMouth : MonoBehaviour
@@ -23,12 +21,15 @@ namespace Stealth.Audio
         [SerializeField] internal AudioEchoFilter Echo;
         [Tooltip("The ring of the robot's room.")]
         [SerializeField] internal AudioReverbFilter Reverb;
-        [SerializeField] internal RobotController Robot;
+        [SerializeField] internal Detector Robot;
 
         PlaceAcoustics m_Place;
         float m_NextAcoustics, m_Volume = 1f;
         // what the acoustics last measured, and the gain and muffling gliding towards it
         float m_TargetGain, m_TargetCutoff = 22000f, m_Gain, m_Cutoff = 22000f;
+
+        /// <summary>Whose mouth it is.</summary>
+        public Detector Speaker => Robot;
 
         /// <summary>Saying a line now.</summary>
         public bool Speaking => Source != null && Source.isPlaying;
@@ -60,11 +61,13 @@ namespace Stealth.Audio
             Place();
             Vector3 mouth = transform.position, ears = AudioDirector.Ears;
             PlaceAcoustics.Through(mouth, ears, Tuning.Audio.Voice, out float blocked, out _);
-            return Tuning.Audio.RobotVoice.Gain(Vector3.Distance(mouth, ears)) * blocked * volume;
+            return Mathf.Clamp01(Tuning.Audio.RobotVoice.Gain(Vector3.Distance(mouth, ears)) * volume) * blocked;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("RobotMouth.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (!Speaking) return;
             if (Robot != null && Robot.IsHacked) { Source.Stop(); return; }
             Place();
@@ -88,7 +91,7 @@ namespace Stealth.Audio
             m_NextAcoustics = Time.unscaledTime + s.AcousticsEvery;
             Vector3 mouth = transform.position, ears = AudioDirector.Ears;
             PlaceAcoustics.Through(mouth, ears, s, out float blocked, out float cutoff);
-            m_TargetGain = Tuning.Audio.RobotVoice.Gain(Vector3.Distance(mouth, ears)) * blocked * m_Volume;
+            m_TargetGain = Mathf.Clamp01(Tuning.Audio.RobotVoice.Gain(Vector3.Distance(mouth, ears)) * m_Volume) * blocked;
             m_TargetCutoff = Mathf.Clamp(cutoff, 10f, 22000f);
             m_Place ??= new PlaceAcoustics(Echo, Reverb);
             m_Place.Ring(mouth, s);

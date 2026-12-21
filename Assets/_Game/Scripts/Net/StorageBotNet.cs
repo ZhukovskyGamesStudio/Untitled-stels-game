@@ -26,8 +26,10 @@ namespace Stealth.Net
             if (m_Bot != null) m_Bot.Bind(null);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("StorageBotNet.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             if (!IsSpawned || m_Bot == null) return;
             if (IsServer)
             {

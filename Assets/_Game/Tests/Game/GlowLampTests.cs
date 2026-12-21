@@ -122,8 +122,8 @@ namespace Stealth.Tests
 
         /// <summary>
         /// The ceiling lamps are stepped from one place (<see cref="RoomLight.StepAll"/>, by <see cref="LightBudget"/>), not
-        /// each by the engine: a lamp of the list shows what changed about it at the next step, one out of the list (a
-        /// disabled one) is left as it is, and the lamp has no Update of its own for the engine to call besides.
+        /// each by the engine: a lamp told of a change shows it at the next step, one told of nothing is left as it is, and the
+        /// lamp has no Update of its own for the engine to call besides.
         /// </summary>
         [Test]
         public void TheLampsAreSteppedFromOnePlace()
@@ -139,12 +139,17 @@ namespace Stealth.Tests
                 lamp.Init(white, 0.9f, false, 0f, -1, false, white, 0.9f);
                 Assert.AreEqual(white, lamp.Lamp.color);
                 lamp.Recolor(red, red);
-                RoomLight.All.Remove(lamp);
+                if (!RoomLight.All.Contains(lamp)) RoomLight.All.Add(lamp); // (as enabling it does)
+                Assert.AreEqual(white, lamp.Lamp.color, "shown on the lamps' frame, not at once");
                 RoomLight.StepAll(1f);
-                Assert.AreEqual(white, lamp.Lamp.color, "out of the list: nobody steps it");
-                RoomLight.All.Add(lamp);
-                RoomLight.StepAll(1f);
-                Assert.AreEqual(red, lamp.Lamp.color, "in the list: the step shows its new colour");
+                Assert.AreEqual(red, lamp.Lamp.color, "told: the step shows its new colour");
+                lamp.Lamp.color = white; // (nobody's business: nothing told the lamp)
+                RoomLight.StepAll(2f);
+                RoomLight.StepAll(60f);
+                Assert.AreEqual(white, lamp.Lamp.color, "steady and not told of anything: it is not looked at at all");
+                RoomLight.RefreshAll();
+                RoomLight.StepAll(61f);
+                Assert.AreEqual(red, lamp.Lamp.color, "the style dressed the house: every lamp shows itself again");
                 const System.Reflection.BindingFlags Any = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
                 Assert.IsNull(typeof(RoomLight).GetMethod("Update", Any), "an Update of its own would step every lamp twice, by the engine");
             }

@@ -21,8 +21,10 @@ namespace Stealth.UI
 
         int m_Shown = int.MinValue;
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("CampBoardView.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var camp = InRun ? Camp : null;
             int key = (camp?.Version ?? -1) * 31 + Loc.Version;
             if (key == m_Shown) return;

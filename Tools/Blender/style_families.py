@@ -95,8 +95,7 @@ def box(size, loc, rot_z=0.0):
         # neglect: every part sits a little askew (deterministic by its position)
         h = math.sin(loc[0] * 12.9898 + loc[1] * 78.233 + loc[2] * 37.719) * 43758.5453
         h -= math.floor(h)
-        # (not a loot piece: its cells and the bridges between them, tilted each its own way, cut into each other and flickered)
-        tilt = (h - 0.5) * math.radians(2.4) if max(size) < 1.2 and not BUILDING_ITEMS[0] else 0.0
+        tilt = (h - 0.5) * math.radians(2.4) if max(size) < 1.2 and not BUILDING_STRAIGHT[0] else 0.0
         bmesh.ops.rotate(bm, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(tilt, 3, "X" if h > 0.5 else "Y"), verts=bm.verts)
     if rot_z:
         bmesh.ops.rotate(bm, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(rot_z, 3, "Z"), verts=bm.verts)
@@ -199,7 +198,7 @@ def export(filename):
     g.clear_scene()
 
 
-BUILDING_ITEMS = [False]  # the loot pieces (or a model of rows of small aligned parts) are being built: no askew parts
+BUILDING_STRAIGHT = [False]  # a model of rows of small aligned parts is being built: no askew parts
 # models whose small parts sit in rows on a face (servers with their handles, keys, drawers): set askew by the derelict
 # family each its own way, they came apart from each other and from the face
 STRAIGHT = {"model_server_rack", "model_vending_machine", "model_printer"}
@@ -214,8 +213,8 @@ ROBOT_FUNCS = [r.drone, r.spider, r.vacuum, r.turret, r.thumper, r.worker, r.sca
 for family in FAMILIES:
     g.clear_scene()
     for fn in MODEL_FUNCS + ROBOT_FUNCS:
-        BUILDING_ITEMS[0] = fn.__name__ == "model_items" or fn.__name__ in STRAIGHT
+        BUILDING_STRAIGHT[0] = fn.__name__ in STRAIGHT
         fn()
-    BUILDING_ITEMS[0] = False
+    BUILDING_STRAIGHT[0] = False
     print("FAMILY DONE", family)
 print("DONE")

@@ -52,7 +52,6 @@ namespace Stealth.Enemies
 
         AnimationSettings m_S = new();
         Vector3 m_LastPos, m_Velocity;
-        static readonly RaycastHit[] s_Hits = new RaycastHit[8];
 
         void Awake() => Setup();
 
@@ -71,7 +70,12 @@ namespace Stealth.Enemies
             m_LastPos = transform.position;
         }
 
-        void LateUpdate() => Step(Time.deltaTime);
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("ProceduralLegs.LateUpdate");
+        void LateUpdate()
+        {
+            using var frameMark = s_LateUpdateMark.Auto();
+            Step(Time.deltaTime);
+        }
 
         /// <summary>One frame of the legs (the game's LateUpdate; a still picture's tool steps them itself).</summary>
         public void Step(float dt)
@@ -89,15 +93,16 @@ namespace Stealth.Enemies
             {
                 if (leg.Hip == null || leg.Knee == null) continue;
                 float length = leg.Upper + leg.Lower;
-                var rest = transform.TransformPoint(leg.RestFoot);
-                var target = Ground(rest, up, length) + lead;
+                // (a planted foot waiting for the other group stays where it is: its ground is not looked for)
+                bool waits = leg.Ready && !teleport && !leg.Stepping && OtherGroupStepping(leg.Group);
+                var target = waits ? leg.Planted : Ground(transform.TransformPoint(leg.RestFoot), up, length) + lead;
                 if (!leg.Ready || teleport)
                 {
                     leg.Planted = target;
                     leg.Stepping = false;
                     leg.Ready = true;
                 }
-                if (!leg.Stepping && LegMath.ShouldStep(leg.Planted, target, length * m_S.StepStride) && !OtherGroupStepping(leg.Group))
+                if (!waits && !leg.Stepping && LegMath.ShouldStep(leg.Planted, target, length * m_S.StepStride) && !OtherGroupStepping(leg.Group))
                 {
                     leg.Stepping = true;
                     leg.StepT = 0f;
@@ -134,22 +139,12 @@ namespace Stealth.Enemies
             return false;
         }
 
-        /// <summary>The surface under the foot's rest spot along the robot's −up (its own colliders ignored), or the spot itself.</summary>
+        /// <summary>The surface under the foot's rest spot along the robot's −up (the house's, not a body's), or the spot itself.</summary>
         Vector3 Ground(Vector3 rest, Vector3 up, float length)
         {
             // every layer: a spider on the top floor's ceiling plants its feet on the roof (kept out of vision checks)
-            int n = Physics.RaycastNonAlloc(rest + up * length, -up, s_Hits, length * 2f, LevelMetrics.SolidAndCeilingMask, QueryTriggerInteraction.Ignore);
-            float best = float.MaxValue;
-            var point = rest;
-            for (int i = 0; i < n; i++)
-            {
-                var h = s_Hits[i];
-                // (its own robot's colliders too: on a robot made of parts the legs are the body's, under the robot's capsule)
-                if (h.collider.transform.IsChildOf(Detector != null ? Detector.transform : transform) || h.distance >= best) continue;
-                best = h.distance;
-                point = h.point;
-            }
-            return point;
+            return Physics.Raycast(rest + up * length, -up, out var hit, length * 2f, LevelMetrics.SolidAndCeilingMask & ~LevelMetrics.MovingMask, QueryTriggerInteraction.Ignore)
+                ? hit.point : rest;
         }
 
         void Solve(Leg leg, Vector3 foot)

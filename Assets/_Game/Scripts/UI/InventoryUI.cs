@@ -127,6 +127,17 @@ namespace Stealth.UI
         public WorldItem Hover => m_Hover;
 
         internal static PlayerController Me => LocalPlayer;
+        /// <summary>The things' pictures are at hand (they come with a game).</summary>
+        internal static bool HasIcons
+        {
+            get
+            {
+                if (s_Visuals == null && InRun && Items.ItemPrefab != null)
+                    s_Visuals = Items.ItemPrefab.GetComponent<WorldItem>().Visuals;
+                return s_Visuals != null;
+            }
+        }
+
         internal static StashBoard Board => TheStashBoard;
         /// <summary>The stash of the hatch the local player is at (the entry's or the exit's), null elsewhere.</summary>
         internal static TeamStash Stash => InRun && LocalPlayer != null
@@ -201,8 +212,10 @@ namespace Stealth.UI
             }
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("InventoryUI.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var me = Me;
             if (me != null && me.Choosing) me = null; // the start screen: no backpack, no hand
             bool atTerminal = me != null && me.UsingTerminal != null; // its screen fills the view (the map terminal's sheet sat under the backpack)
@@ -216,7 +229,8 @@ namespace Stealth.UI
                 if (Board != null) Board.Show(false);
                 return;
             }
-            if (me.Watching != null && me.Watching.TryGetComponent<PlayerInventory>(out var watched))
+            var watched = me.Watching != null ? me.Watching.Inventory : null;
+            if (watched != null)
             {
                 // knocked out, watching a teammate: their backpack, to look at only
                 CancelDrag();
@@ -225,7 +239,7 @@ namespace Stealth.UI
                 GridView.Draw(me, watched);
                 return;
             }
-            var inv = me.GetComponent<PlayerInventory>();
+            var inv = me.Inventory;
             UpdateBoard(me);
             HandleInput(me, inv);
             GridView.Draw(me, inv);
@@ -336,7 +350,7 @@ namespace Stealth.UI
                 if (idx < 0 && over == Target.Belt && inv.Backpack.BeltCount() == 0) idx = inv.Backpack.WornIndex();
                 if (idx < 0) return;
                 var e = inv.Items[idx];
-                TooltipText = ItemCatalog.Describe(e.Shape, e.Color);
+                TooltipText = Describe(e.Shape, e.Color);
                 if (!press || PlayerInventory.Frozen) return; // (in the camp the picks stay where the stands put them)
                 Source = DragSource.Inventory;
                 DragIndex = idx;
@@ -347,7 +361,7 @@ namespace Stealth.UI
                 int idx = Stash.IndexAt(cell);
                 if (idx < 0) return;
                 var e = Stash.Items[idx];
-                TooltipText = ItemCatalog.Describe(e.Shape, e.Color);
+                TooltipText = Describe(e.Shape, e.Color);
                 if (!press) return;
                 Source = DragSource.Stash;
                 m_DragStashed = e;
@@ -358,7 +372,7 @@ namespace Stealth.UI
                 int idx = inv.Backpack.IndexIn(OverSlot);
                 if (idx < 0) return;
                 var e = inv.Items[idx];
-                TooltipText = ItemCatalog.Describe(e.Shape, e.Color);
+                TooltipText = Describe(e.Shape, e.Color);
                 if (!press || PlayerInventory.Frozen || inv.Backpack.Locked(idx)) return; // (the belt bag stays on while its belt holds things)
                 Source = DragSource.Inventory;
                 DragIndex = idx;
@@ -380,18 +394,18 @@ namespace Stealth.UI
             }
             else if (m_Hover != null)
             {
-                TooltipText = ItemCatalog.Describe(m_Hover.Shape, m_Hover.Color);
+                TooltipText = Describe(m_Hover.Shape, m_Hover.Color);
                 if (press) BeginWorldDrag(m_Hover);
             }
             else if (m_HoverCargo != null)
             {
-                TooltipText = ItemCatalog.Describe(m_HoverCargo.Item.Shape, m_HoverCargo.Item.Color);
+                TooltipText = Describe(m_HoverCargo.Item.Shape, m_HoverCargo.Item.Color);
                 if (press) BeginCargoDrag(m_HoverCargo);
             }
             else if (m_HoverRobot != null)
             {
                 var (shape, color) = Enemies.Detector.DecodeCargo(m_HoverRobot.Cargo);
-                TooltipText = ItemCatalog.Describe(shape, color);
+                TooltipText = Describe(shape, color);
                 if (press) BeginRobotDrag(m_HoverRobot);
             }
         }
@@ -447,8 +461,10 @@ namespace Stealth.UI
             const float aim = 0.22f;
             Enemies.RobotController best = null;
             float bestMiss = float.MaxValue;
-            foreach (var robot in Enemies.RobotController.Robots)
+            int n = Physics.SphereCastNonAlloc(ray, aim, s_Met, PlayerInventory.ReachDistance + 0.5f, LevelMetrics.RobotsMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
             {
+                var robot = s_Met[i].collider.GetComponentInParent<Enemies.RobotController>();
                 if (robot == null || !robot.GivesCargo) continue;
                 var v = robot.CargoPoint - ray.origin;
                 float along = Vector3.Dot(v, ray.direction);
@@ -473,14 +489,12 @@ namespace Stealth.UI
             if (car == null || (car.transform.position - me.transform.position).magnitude > InventoryCarBed.CarReach) return null;
             Vehicles.CargoPiece best = null;
             float bestMiss = float.MaxValue;
-            foreach (var piece in car.Pieces)
+            var look = new Aim(ray.origin, ray.direction);
+            foreach (var zone in ReachSearch.Under(look))
             {
-                if (piece == null || !piece.gameObject.activeInHierarchy) continue;
-                var v = piece.Point - ray.origin;
-                float along = Vector3.Dot(v, ray.direction);
-                if (along <= 0f || along > piece.Reach + 0.8f) continue;
-                float miss = (v - ray.direction * along).magnitude;
-                if (miss < piece.AimRadius && miss < bestMiss) { best = piece; bestMiss = miss; }
+                if (zone.Of is not Vehicles.CargoPiece piece || (piece.Point - ray.origin).sqrMagnitude > Mathf.Pow(piece.Reach + 0.8f, 2f)) continue;
+                float miss = look.Miss(piece.Point, piece.Point);
+                if (miss < bestMiss) { best = piece; bestMiss = miss; }
             }
             return best;
         }
@@ -494,31 +508,46 @@ namespace Stealth.UI
             PlayerController.HoldCursor = false;
         }
 
+        static readonly RaycastHit[] s_Met = new RaycastHit[64];
+
+        readonly LabelCache m_Tooltip = new();
+
+        /// <summary>
+        /// <see cref="ItemCatalog.Describe"/> of the thing under the cursor, made again only when it (or its points: a
+        /// blueprint's follow the run's recipes) or the language changes — hovering asks every frame.
+        /// </summary>
+        internal string Describe(int shape, int color) =>
+            m_Tooltip.Track(shape, ((long)color << 32) | (uint)ItemCatalog.Value(shape, color))
+                ? m_Tooltip.Keep(ItemCatalog.Describe(shape, color)) : m_Tooltip.Text;
+
         static WorldItem RaycastWorldItem(PlayerController me, Ray ray)
         {
-            var hits = Physics.RaycastAll(ray, PlayerInventory.ReachDistance, LevelMetrics.SightMask, QueryTriggerInteraction.Collide);
             WorldItem best = null;
             float bestDist = float.MaxValue, wallDist = float.MaxValue;
-            foreach (var h in hits)
+            int n = Physics.RaycastNonAlloc(ray, s_Met, PlayerInventory.ReachDistance, LevelMetrics.SightMask & ~LevelMetrics.AimMask, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < n; i++)
             {
+                var h = s_Met[i];
                 var item = h.collider.GetComponentInParent<WorldItem>();
                 if (item != null)
                 {
                     if (h.distance < bestDist) { best = item; bestDist = h.distance; }
                 }
-                else if (!h.collider.isTrigger && h.collider.GetComponentInParent<PlayerController>() != me)
+                else if (!h.collider.isTrigger && !h.collider.transform.IsChildOf(me.transform)) // (no player sits under another one)
                 {
                     wallDist = Mathf.Min(wallDist, h.distance);
                 }
             }
             if (best != null && bestDist <= wallDist + 0.05f) return best;
 
-            // A near miss: the item closest to the ray within a few centimetres (small things among the clutter on desks).
+            // A near miss: the item closest to the ray within a few centimetres (small things among the clutter on desks) — the same look, thicker.
             WorldItem near = null;
-            float nearMiss = AimAssist;
-            foreach (var item in WorldItem.All)
+            float nearMiss = float.MaxValue;
+            n = Physics.SphereCastNonAlloc(ray, AimAssist, s_Met, PlayerInventory.ReachDistance, LevelMetrics.LooseMask, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < n; i++)
             {
-                if (item.Taking || item.Collider == null) continue;
+                var item = s_Met[i].collider.GetComponentInParent<WorldItem>();
+                if (item == null || item.Taking || item.Collider == null) continue;
                 var bounds = item.Collider.bounds;
                 var v = bounds.center - ray.origin;
                 float along = Vector3.Dot(v, ray.direction);
@@ -526,7 +555,7 @@ namespace Stealth.UI
                 float miss = (v - ray.direction * along).magnitude - bounds.extents.magnitude * 0.5f;
                 if (miss >= nearMiss) continue;
                 if (Physics.Linecast(ray.origin, bounds.center, out var block, LevelMetrics.SightMask, QueryTriggerInteraction.Ignore) &&
-                    block.collider.GetComponentInParent<WorldItem>() != item && block.collider.GetComponentInParent<PlayerController>() != me)
+                    block.collider.GetComponentInParent<WorldItem>() != item && !block.collider.transform.IsChildOf(me.transform))
                     continue;
                 near = item;
                 nearMiss = miss;
@@ -534,8 +563,10 @@ namespace Stealth.UI
             return near;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("InventoryUI.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             var want = Source == DragSource.World ? m_DragWorld : m_Hover;
             if (want == m_Highlighted) return;
             if (m_Highlighted != null) m_Highlighted.SetHighlighted(false);
@@ -550,9 +581,7 @@ namespace Stealth.UI
         /// <summary>The backpack picture of a shape (the item prefab's visuals), null if it has none.</summary>
         internal static Sprite IconOf(int shape)
         {
-            if (s_Visuals == null && InRun && Items.ItemPrefab != null)
-                s_Visuals = Items.ItemPrefab.GetComponent<WorldItem>().Visuals;
-            var icons = s_Visuals != null ? s_Visuals.Icons : null;
+            var icons = HasIcons ? s_Visuals.Icons : null;
             return icons != null && shape < icons.Length ? icons[shape] : null;
         }
 

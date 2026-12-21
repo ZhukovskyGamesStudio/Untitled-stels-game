@@ -233,11 +233,7 @@ namespace Stealth.Tests
                 foreach (var c in l.CameraSpots)
                     Assert.AreNotEqual(DangerZone.Dead, l.ZoneAt(c.position - UnityEngine.Vector3.up * 2f), $"seed {l.Seed}: a camera watches a dead room");
                 foreach (var laser in l.LaserSpots)
-                {
-                    foreach (var d in l.Doorways)
-                        if ((d.Position - laser.Position).sqrMagnitude < 0.01f)
-                            Assert.AreNotEqual(DangerZone.Dead, DangerZones.Of(l, d), $"seed {l.Seed}: a laser in a dead doorway");
-                }
+                    Assert.AreNotEqual(DangerZone.Dead, DangerZones.Of(l, l.Doorways[laser.Doorway]), $"seed {l.Seed}: a laser in a dead doorway");
             }
             Assert.Greater(renegades, 0, "the corpus has renegades in houses with dead parts");
             Assert.AreEqual(renegades, inDead, "a renegade makes its lair in a dead room where the house has one");

@@ -53,12 +53,24 @@ namespace Stealth.Level
         }
 
         /// <summary>He has an errand to give now: the team in the camp, none taken, something left to build.</summary>
-        static bool Offers
+        bool Offers => InRun && View.InCamp && View.Errand < 0 && SomethingToBuild(Camp);
+
+        MetaProgress m_ErrandOf;          // whose counters, at which version, the errand was looked for in
+        int m_ErrandVersion;
+        MetaSettings m_ErrandRules;
+        bool m_ErrandKnown, m_HasErrand;
+
+        /// <summary>The camp has a goal left to give (<see cref="MetaRules.ChiefErrand"/>): looked for again only when its counters change.</summary>
+        bool SomethingToBuild(MetaProgress camp)
         {
-            get
-            {
-                return InRun && View.InCamp && View.Errand < 0 && MetaRules.ChiefErrand(Camp, GameManager.CampRules).building >= 0;
-            }
+            var rules = GameManager.CampRules;
+            int version = camp != null ? camp.Version : -1;
+            if (m_ErrandKnown && camp == m_ErrandOf && version == m_ErrandVersion && rules == m_ErrandRules) return m_HasErrand;
+            m_ErrandKnown = true;
+            m_ErrandOf = camp;
+            m_ErrandVersion = version;
+            m_ErrandRules = rules;
+            return m_HasErrand = MetaRules.ChiefErrand(camp, rules).building >= 0;
         }
 
         public override bool Usable(PlayerController player) => Offers;
@@ -69,8 +81,10 @@ namespace Stealth.Level
             return available ? Loc.T("use.chief") : null;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("CampChief.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             bool offers = Offers;
             if (Mark != null)
             {
@@ -114,8 +128,10 @@ namespace Stealth.Level
                 Stealth.Audio.Sfx.At(clip, transform.TransformPoint(Mouth), 1f, Stealth.Audio.Sfx.Group.Items);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("CampChief.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             // the mark turns about the vertical to whoever looks at it
             if (Mark == null || !Mark.gameObject.activeSelf) return;
             var cam = SceneQuery.ViewCamera();

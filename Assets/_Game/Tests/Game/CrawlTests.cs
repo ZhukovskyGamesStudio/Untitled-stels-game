@@ -49,6 +49,7 @@ namespace Stealth.Tests
         {
             var player = TestAssets.Player.GetComponent<CharacterController>();
             var go = new GameObject("Capsule");
+            go.layer = LevelMetrics.PlayerLayer;
             var cc = go.AddComponent<CharacterController>();
             cc.radius = player.radius;
             cc.skinWidth = player.skinWidth;

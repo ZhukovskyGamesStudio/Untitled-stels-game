@@ -1177,8 +1177,7 @@ MonoBehaviour:
   ToolHand: {x: 0.24, y: 1.25, z: 0.27}
   WeaponStowed: {fileID: 6552649783008741929}
   WeaponDrawn: {fileID: 644288829329062949}
-  CargoMesh: {fileID: 0}
-  CargoRenderer: {fileID: 0}
+  CargoSlot: {fileID: 0}
 --- !u!1 &5520282378925423433
 GameObject:
   m_ObjectHideFlags: 0

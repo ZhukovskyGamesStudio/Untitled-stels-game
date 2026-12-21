@@ -44,7 +44,7 @@ namespace Stealth.Level
             foreach (var r in s_CarHidden)
             {
                 if (r == null) continue;
-                bool off = !Marked(r);
+                bool off = !XrayPasses.Shows(r);
                 if (r.forceRenderingOff != off) r.forceRenderingOff = off;
             }
         }
@@ -149,6 +149,8 @@ namespace Stealth.Level
         static bool s_SewerBuilt;
         /// <summary>What stands in each opening of the plan, as the last look had it (the look's thread reads it: written only between looks).</summary>
         static byte[] s_DoorStates;
+        /// <summary>The count of doors opened and shut (<see cref="AutoDoor.ShutChanges"/>) they were looked at by; −1: not yet.</summary>
+        static int s_DoorsOf = -1;
         static Room[] s_Rooms;
         static RoomSight s_Sight;
         static GameObject s_Root;
@@ -264,7 +266,9 @@ namespace Stealth.Level
             {
                 // the doors as they stand now: one that opened or shut asks for a look as moving does
                 bool doorMoved = false, doorNear = false;
-                foreach (var d in s_Doors)
+                bool ask = s_DoorsOf != AutoDoor.ShutChanges; // (no door has opened or shut since: they stand as they did)
+                s_DoorsOf = AutoDoor.ShutChanges;
+                if (ask) foreach (var d in s_Doors)
                 {
                     if (d.It == null) continue;
                     byte state = d.It.Shut ? d.Shut : RoomSight.Open;
@@ -350,7 +354,7 @@ namespace Stealth.Level
                 foreach (var t in room.Things)
                 {
                     if (t == null) continue;
-                    bool off = !show && !Marked(t);
+                    bool off = !show && !XrayPasses.Shows(t);
                     if (t.forceRenderingOff != off) t.forceRenderingOff = off;
                 }
             }
@@ -359,7 +363,7 @@ namespace Stealth.Level
                 if (s.Renderer == null) continue;
                 bool show = false;
                 foreach (int id in s.Rooms) show |= s_Rooms[id].Shown;
-                bool off = !show && !Marked(s.Renderer);
+                bool off = !show && !XrayPasses.Shows(s.Renderer);
                 if (s.Renderer.forceRenderingOff != off) s.Renderer.forceRenderingOff = off;
             }
             // the shell and the decor: by the rooms they stand in and the yard they touch
@@ -382,12 +386,6 @@ namespace Stealth.Level
             ApplyCar();
             Hidden = hidden;
             AreasHidden = areasHidden;
-        }
-
-        static bool Marked(Renderer r)
-        {
-            int layer = r.gameObject.layer;
-            return layer == MarkedThings.XrayLayer || layer == Detector.XrayLayer;
         }
 
         static void Show(List<Renderer> list, bool show)
@@ -421,6 +419,7 @@ namespace Stealth.Level
             s_Doors.Clear();
             s_City.Clear();
             s_DoorStates = new byte[s_Sight.Openings];
+            s_DoorsOf = -1;
             foreach (var door in AutoDoor.All)
             {
                 if (door == null || door.Spot < 0 || !door.transform.IsChildOf(root.transform)) continue;
@@ -615,6 +614,7 @@ namespace Stealth.Level
             s_Sewer = default;
             s_SewerBuilt = default;
             s_DoorStates = default;
+            s_DoorsOf = -1;
             s_Rooms = default;
             s_Sight = default;
             s_Root = default;

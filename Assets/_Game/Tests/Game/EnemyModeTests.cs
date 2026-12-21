@@ -179,7 +179,7 @@ namespace Stealth.Tests
                 foreach (int id in l.WardedRooms)
                 {
                     var r = l.Plan.Rooms[id];
-                    bool laser = l.LaserSpots.Any(s => l.Doorways.Any(d => (d.RoomA == id || d.RoomB == id) && (d.Position - s.Position).magnitude < 0.5f));
+                    bool laser = l.LaserSpots.Any(s => l.Doorways[s.Doorway].RoomA == id || l.Doorways[s.Doorway].RoomB == id);
                     bool watched = laser || l.CameraSpots.Any(c => l.Plan.RoomAt(new Vector3(c.position.x, LevelLayout.FloorY(r.Floor) + 0.3f, c.position.z))?.Id == id)
                         || l.RobotSpawns.Any(s => s.Kind is RobotKind.MotionSensor or RobotKind.PressurePlate
                             && l.Plan.RoomAt(new Vector3(s.Position.x, LevelLayout.FloorY(r.Floor) + 0.3f, s.Position.z))?.Id == id);

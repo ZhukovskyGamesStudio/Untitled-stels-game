@@ -238,7 +238,7 @@ namespace Stealth.EditorTools
         {
             var root = new GameObject("Van");
             root.AddComponent<NetworkObject>();
-            var nt = root.AddComponent<NetworkTransform>();
+            var nt = root.AddComponent<CarTransform>();
             nt.AuthorityMode = NetworkTransform.AuthorityModes.Owner;
             nt.UseUnreliableDeltas = true; // (a lost delta is outdated by the next: reliable ones queued up on a lossy link and the client fell tens of seconds behind)
             nt.SyncRotAngleX = false;
@@ -341,7 +341,7 @@ namespace Stealth.EditorTools
             chassis.center = new Vector3(0f, 0.4f, 0f);
             chassis.size = new Vector3(2.04f, 0.28f, 5.6f);
             car.Chassis = chassis;
-            chassis.gameObject.AddComponent<Level.PassableForPlayers>().Parts = new Collider[] { chassis };
+            chassis.gameObject.layer = Level.LevelMetrics.PlayersPassLayer;
             // the nose up to the engine bay's sill: its top under the shredder's mouth, so the hands reach in under the bonnet
             var nose = Child(root.transform, "Nose").AddComponent<BoxCollider>();
             nose.center = new Vector3(0f, 0.7f, 2.35f);

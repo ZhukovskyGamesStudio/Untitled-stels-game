@@ -42,7 +42,7 @@ namespace Stealth.Level
         int m_Kind = -2, m_Recipes = -1;
         bool m_Used;
         Resident m_Keeper;
-        readonly GameObject[] m_Sheets = new GameObject[2];
+        readonly ItemModel[] m_Sheets = new ItemModel[2];
 
         /// <summary>The sewer's depth (its house's index) this stall is in.</summary>
         public int Depth => m_Depth;
@@ -58,6 +58,7 @@ namespace Stealth.Level
             m_Roll = roll;
             m_Pick = pick;
             m_Kind = -2;
+            m_KindRead = false;
             for (int slot = 0; slot < Offers.Length; slot++)
                 if (Offers[slot] != null) Offers[slot].Configure(SewerStallRules.Index(depth, slot));
             Refresh();
@@ -82,12 +83,17 @@ namespace Stealth.Level
                 ? Offers[SewerStallRules.Collector].transform.position + transform.right * (i - 0.5f) * 0.5f + Vector3.up * 0.3f
                 : transform.position + transform.forward * 2f + Vector3.up * 1f;
 
-        void Update() => Refresh();
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("SewerStallView.Update");
+        void Update()
+        {
+            using var frameMark = s_UpdateMark.Auto();
+            Refresh();
+        }
 
         void Refresh()
         {
             if (m_Depth < 0) return;
-            int kind = Kind;
+            int kind = KindNow();
             bool used = World.IsOpened(OpenKeys.Stall(m_Depth));
             int recipes = CraftBook.Current.Recipes.Count;
             if (kind == m_Kind && used == m_Used && recipes == m_Recipes) return;
@@ -112,24 +118,36 @@ namespace Stealth.Level
             ShowBlueprints(kind == (int)SewerStall.Draftsman && !used);
         }
 
+        MetaProgress m_KindOf;            // whose counters, at which version, the kind was taken from
+        int m_KindVersion, m_KindNow;
+        MetaSettings m_KindRules;
+        bool m_KindRead;
+
+        /// <summary><see cref="Kind"/>, worked out again only when the camp's counters have changed (looked at every frame).</summary>
+        int KindNow()
+        {
+            var camp = InRun ? Camp : null;
+            var rules = GameManager.CampRules;
+            int version = camp != null ? camp.Version : -1;
+            if (m_KindRead && camp == m_KindOf && version == m_KindVersion && rules == m_KindRules) return m_KindNow;
+            m_KindRead = true;
+            m_KindOf = camp;
+            m_KindVersion = version;
+            m_KindRules = rules;
+            return m_KindNow = InRun ? MetaRules.StallHere(m_Roll, m_Pick, camp, rules) : -1;
+        }
+
         /// <summary>The draftsman's two blueprints lying on the counter, drawn as in a house (their recipe on the sheet).</summary>
         void ShowBlueprints(bool show)
         {
             for (int i = 0; i < m_Sheets.Length; i++)
             {
-                if (m_Sheets[i] != null) { Destroy(m_Sheets[i]); m_Sheets[i] = null; }
-                if (!show || Visuals == null || Visuals.Models == null || ItemCatalog.Blueprint >= Visuals.Models.Length) continue;
-                var model = Visuals.Models[ItemCatalog.Blueprint];
+                m_Sheets[i] ??= new ItemModel();
                 var spot = i < Offers.Length ? Offers[i] : null;
                 int recipe = Offer(i);
-                if (model == null || spot == null || recipe < 0) continue;
-                var go = Instantiate(model, spot.transform);
-                go.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-                foreach (var c in go.GetComponentsInChildren<Collider>()) c.enabled = false;
-                if (go.TryGetComponent(out BlueprintSheet sheet))
-                    sheet.Show(recipe, Visuals.Icons, InRun && BenchRules.IsKnown(View.KnownRecipes, recipe));
-                VisualStyles.Dress(go);
-                m_Sheets[i] = go;
+                if (!show || spot == null || recipe < 0) { m_Sheets[i].Clear(); continue; }
+                if (!m_Sheets[i].Show(spot.transform, Visuals, ItemCatalog.Blueprint, recipe) || m_Sheets[i].Shown == null) continue;
+                foreach (var c in m_Sheets[i].Shown.GetComponentsInChildren<Collider>()) c.enabled = false;
             }
         }
 

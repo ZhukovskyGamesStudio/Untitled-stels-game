@@ -315,9 +315,8 @@ namespace Stealth.Items
                 var d = p - prop.Position;
                 if (d.x * d.x + d.z * d.z > 9f) continue; // nothing is 3 m from its middle to its edge
                 var local = Quaternion.Euler(0f, -prop.RotationY, 0f) * new Vector3(d.x, 0f, d.z);
-                float k = prop.Scale > 0f ? prop.Scale : 1f;
                 var f = PropFootprints.FootprintOf(prop.Kind);
-                if (local.x >= f.xMin * k - margin && local.x <= f.xMax * k + margin && local.z >= f.yMin * k - margin && local.z <= f.yMax * k + margin)
+                if (local.x >= f.xMin - margin && local.x <= f.xMax + margin && local.z >= f.yMin - margin && local.z <= f.yMax + margin)
                     return false;
             }
             return true;

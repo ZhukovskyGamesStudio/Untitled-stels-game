@@ -16,17 +16,16 @@ namespace Stealth.Tests
         [Test]
         public void HeIsSeenThroughWallsInGreenAllTheWayToACall()
         {
-            Assert.AreEqual(StorageBotRules.CalledLayer, StorageBotRules.XrayOf(BotMode.Coming, false), "walking to the caller");
-            Assert.AreEqual(StorageBotRules.CalledLayer, StorageBotRules.XrayOf(BotMode.Coming, true), "a call through the ducts stays green");
-            Assert.AreEqual(StorageBotRules.XrayLayer, StorageBotRules.XrayOf(BotMode.InDucts, true), "crawling in a duct otherwise: blue");
+            Assert.AreEqual(XrayLook.MuleCalled, StorageBotRules.XrayOf(BotMode.Coming, false), "walking to the caller");
+            Assert.AreEqual(XrayLook.MuleCalled, StorageBotRules.XrayOf(BotMode.Coming, true), "a call through the ducts stays green");
+            Assert.AreEqual(XrayLook.MuleInDuct, StorageBotRules.XrayOf(BotMode.InDucts, true), "crawling in a duct otherwise: blue");
             // play of P48: back to the car — sent (N) or at an alarm — every player sees him on his way, as on a call
             foreach (var home in new[] { BotMode.ToGrate, BotMode.Hiding, BotMode.ToExit })
             {
-                Assert.AreEqual(StorageBotRules.CalledLayer, StorageBotRules.XrayOf(home, false), $"{home}: on the floor");
-                Assert.AreEqual(StorageBotRules.CalledLayer, StorageBotRules.XrayOf(home, true), $"{home}: in a duct");
+                Assert.AreEqual(XrayLook.MuleCalled, StorageBotRules.XrayOf(home, false), $"{home}: on the floor");
+                Assert.AreEqual(XrayLook.MuleCalled, StorageBotRules.XrayOf(home, true), $"{home}: in a duct");
             }
-            Assert.AreEqual(-1, StorageBotRules.XrayOf(BotMode.Waiting, false), "sat where he was called: only in view");
-            Assert.AreEqual("MuleCalled", LayerMask.LayerToName(StorageBotRules.CalledLayer), "the project's layer has the name");
+            Assert.AreEqual(XrayLook.None, StorageBotRules.XrayOf(BotMode.Waiting, false), "sat where he was called: only in view");
         }
 
         [Test]

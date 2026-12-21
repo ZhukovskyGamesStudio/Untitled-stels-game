@@ -14,6 +14,18 @@ namespace Stealth.Level
     /// </summary>
     public class LightBudget : MonoBehaviour
     {
+        static readonly Unity.Profiling.ProfilerMarker s_LbLamps = new("LB.Lamps");
+        static readonly Unity.Profiling.ProfilerMarker s_LbMet = new("LB.Met");
+        static readonly Unity.Profiling.ProfilerMarker s_LbSort = new("LB.Sort");
+        static readonly Unity.Profiling.ProfilerMarker s_LbApply = new("LB.Apply");
+        static readonly Unity.Profiling.ProfilerMarker s_LbEye = new("LB.EyeBodyShades");
+        static readonly Unity.Profiling.ProfilerMarker s_LbContactEquipment = new("LB.ContactEquipment");
+        static readonly Unity.Profiling.ProfilerMarker s_LbProbes = new("LB.Probes");
+        static readonly Unity.Profiling.ProfilerMarker s_LbScreens = new("LB.Screens");
+        static readonly Unity.Profiling.ProfilerMarker s_LbFill = new("LB.Fill");
+        static readonly Unity.Profiling.ProfilerMarker s_LbRoomCulling = new("LB.RoomCulling");
+        static readonly Unity.Profiling.ProfilerMarker s_LbProbesPrime = new("LB.ProbesPrime");
+        static readonly Unity.Profiling.ProfilerMarker s_LbPanelLights = new("LB.PanelLights");
         // the scene's one-of-a-kind objects it uses (null when there is none)
         static PlayerController LocalPlayer => PlayerController.Local;
 
@@ -57,6 +69,10 @@ namespace Stealth.Level
         struct Entry
         {
             public Light Light { get; init; }
+            /// <summary>The light's transform, taken once (a component's never changes).</summary>
+            public Transform Transform { get; init; }
+            /// <summary>Where the light stood at this sort's start (read once a sort: the queue's steps after it read this).</summary>
+            internal Vector3 At;
             public LightShadows Shadows { get; init; }
             public int Mask;
             /// <summary>Whether it stands still and leaves its static shadows to the cache (<see cref="StillLamps"/>); not a lamp that does anyway.</summary>
@@ -78,9 +94,12 @@ namespace Stealth.Level
         }
 
         readonly List<Entry> m_Lights = new();
-        readonly HashSet<Light> m_Known = new();
         readonly List<(float distance, int index)> m_Order = new();
-        float m_NextScan, m_NextSort;
+        readonly HashSet<Light> m_Known = new();
+        readonly List<(Light light, GameObject go)> m_Waiting = new();  // named, not switched on yet (and its object: not asked of the light every frame)
+        int m_Met, m_MetRound = -1;              // how far it has read ShadowLights.All
+        bool m_Gone;                             // a light of the list is no more
+        float m_NextSort;
         bool m_BelowDark;
 
         /// <summary>
@@ -177,7 +196,7 @@ namespace Stealth.Level
 
         bool[] m_Sharp = new bool[0], m_Bare = new bool[0];
         static readonly List<bool> s_Allowed = new(), s_QueueAllowed = new();
-        RoomFillField m_Fill;
+        RoomGIField m_Fill;
         readonly RoomProbeField m_Probes = new();
 
         void OnDestroy()
@@ -197,10 +216,16 @@ namespace Stealth.Level
         readonly List<(Light light, LightShadows shadows, int mask)> m_Muted = new();
 
         // (after everything has moved this frame, before the cameras cull: doors and drawers into the shadow cache or out of it)
-        void LateUpdate() => ShadowRests.Settle(Time.time);
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("LightBudget.LateUpdate");
+        void LateUpdate()
+        {
+            using var frameMark = s_LateUpdateMark.Auto();
+            ShadowRests.Settle(Time.time);
+        }
 
         void OnEnable()
         {
+            ShadowLights.DropGone();
             UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += BeforeCamera;
             UnityEngine.Rendering.RenderPipelineManager.endCameraRendering += AfterCamera;
         }
@@ -210,9 +235,20 @@ namespace Stealth.Level
             UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering -= BeforeCamera;
             UnityEngine.Rendering.RenderPipelineManager.endCameraRendering -= AfterCamera;
             Unmute();
-            // (a light that outlives the house — a friend's flashlight, the raccoon's lamp — goes to the next one as it was: whole)
+            // (a light that outlives the house — a friend's flashlight, the raccoon's lamp — goes to the next one as it was:
+            // whole. One this house's budget had just put out went over as it was then, without shadows or lighting nothing,
+            // and the next house took that for its own look)
             foreach (var e in m_Lights)
-                if (e.OwnCasters && e.Light != null && e.Light.cullingMask != 0) e.Light.cullingMask |= 1 << ShadowCache.Layer;
+            {
+                if (e.Light == null) continue;
+                e.Light.shadows = e.Shadows;
+                e.Light.cullingMask = e.OwnCasters ? e.Mask | 1 << ShadowCache.Layer : e.Mask;
+            }
+            RoomLight.StateVersion++; // (a panel's culling mask: what its CarriedNow reads)
+            m_Lights.Clear();
+            m_Known.Clear();
+            m_Waiting.Clear();
+            m_MetRound = -1;
             m_Probes.Stop();
         }
 
@@ -477,53 +513,60 @@ namespace Stealth.Level
         /// <summary>Right after the level is built: the very first frame must not render every lamp with shadows.</summary>
         public void ApplyNow()
         {
-            m_NextScan = 0f;
             m_NextSort = 0f;
             m_Probes.Restart(); // (every room's picture, taken once now — RoomProbeField.Prime)
             Update();
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("LightBudget.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             StepHouse();
-            // the house's ceiling lamps, after the budget and all it steps have read them — the order the engine kept when
-            // each lamp had an Update of its own (RoomLight.StepAll)
-            UnityEngine.Profiling.Profiler.BeginSample("LB.Lamps");
+            // the house's ceiling lamps, after the budget and all it steps have read them (RoomLight.StepAll)
+            var lbLampsMark = s_LbLamps.Auto();
             RoomLight.StepAll(Time.time);
-            UnityEngine.Profiling.Profiler.EndSample();
+            lbLampsMark.Dispose();
         }
 
         void StepHouse()
         {
-            UnityEngine.Profiling.Profiler.BeginSample("LB.Screens");
+            var lbScreensMark = s_LbScreens.Auto();
             LiveScreens.Tick(Time.time); // (the house's screens of static: this runs wherever a house stands)
-            UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("LB.Fill");
-            (m_Fill ??= new RoomFillField()).Tick(Time.time); // (and the soft light its lamps leave in their rooms)
-            UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("LB.Scan");
-            if (Time.time >= m_NextScan) Scan();
-            UnityEngine.Profiling.Profiler.EndSample();
+            lbScreensMark.Dispose();
+            var lbFillMark = s_LbFill.Auto();
+            (m_Fill ??= new RoomGIField()).Tick(Time.time); // (and the soft light its lamps leave in their rooms)
+            lbFillMark.Dispose();
+            var lbMetMark = s_LbMet.Auto();
+            TakeMet();
+            lbMetMark.Dispose();
             var cam = SceneQuery.ViewCamera();
             if (cam == null) return;
             var eye = cam.transform.position;
-            UnityEngine.Profiling.Profiler.BeginSample("LB.RoomCulling");
+            var lbRoomCullingMark = s_LbRoomCulling.Auto();
             RoomCulling.Tick(eye, Time.time); // (the furniture of rooms the camera does not see into is not drawn)
-            UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("LB.ProbesPrime");
+            lbRoomCullingMark.Dispose();
+            var lbProbesPrimeMark = s_LbProbesPrime.Auto();
             bool priming = m_Probes.Prime(Time.time, eye); // (the house's rooms, every frame, until each has a picture)
-            UnityEngine.Profiling.Profiler.EndSample();
+            lbProbesPrimeMark.Dispose();
+            var lbEyeMark = s_LbEye.Auto();
             VisualStyles.TickEye(eye, Time.deltaTime); // (the eye gets used to a dark room: every frame, it is a fade)
             BodyShades.Tick(eye, Time.deltaTime); // (what a body hides of the light the room carries: every frame, it moves)
+            lbEyeMark.Dispose();
             // (the underground came into view or went out of it: its lamps at once, not up to 0.2 s after it)
             bool belowDark = RoomCulling.BelowDark;
             if (belowDark != m_BelowDark) m_NextSort = 0f;
             m_BelowDark = belowDark;
             if (Time.time < m_NextSort) return;
             m_NextSort = Time.time + 0.2f;
+            var lbContactEquipmentMark = s_LbContactEquipment.Auto();
             ContactShadows.Tick(eye); // (the lamps the picture's contact shadows walk towards)
             EquipmentLight.Tick(eye); // (the equipment's working lights: only those of the rooms in view, near the eye)
+            lbContactEquipmentMark.Dispose();
+            var lbProbesMark = s_LbProbes.Auto();
             if (!priming) m_Probes.Tick(Time.time, eye); // (the rooms' reflections: one picture at a time, near the camera)
+            lbProbesMark.Dispose();
+            var lbSortMark = s_LbSort.Auto();
             m_Order.Clear();
             // nearest first — but the lamps of rooms the camera sees before any other: at the budget's four lamps, the
             // nearest were often behind a wall (a hospital's narrow rooms) while the far lamps of the lounge the player
@@ -541,11 +584,13 @@ namespace Stealth.Level
                 var light = m_Lights[i].Light;
                 if (light == null || !light.isActiveAndEnabled)
                 {
+                    m_Gone |= light == null;
                     // (a switched-off flashlight takes no share; a lamp out of the sort starts its time in view anew: CanLead)
                     if (m_Lights[i].SeenFrom >= 0f) { var off = m_Lights[i]; off.SeenFrom = -1f; m_Lights[i] = off; }
                     continue;
                 }
-                light.transform.GetPositionAndRotation(out var at, out var turn);
+                m_Lights[i].Transform.GetPositionAndRotation(out var at, out var turn);
+                { var seen = m_Lights[i]; seen.At = at; m_Lights[i] = seen; } // (the queue below reads it: once a sort, not three times a light)
                 if (m_Lights[i].OwnCasters) Watch(i, at, turn);
                 float d = Sticky((at - eye).sqrMagnitude, m_Lights[i].WasOn, m_Lights[i].WasSharp);
                 // (the room on the lamp's own floor; under the ground — basement, sewer — there are no rooms of the plan)
@@ -591,7 +636,7 @@ namespace Stealth.Level
                 var e = m_Lights[i];
                 var place = Place.Unseen;
                 // (room lamps only: status spots, desk lamps and the flashlight keep their rank and their small share)
-                if (known && e.Sharpable && e.Room >= 0 && e.Light.transform.position.y > LevelLayout.Underground)
+                if (known && e.Sharpable && e.Room >= 0 && e.At.y > LevelLayout.Underground)
                 {
                     bool seenNow = e.Room != eyeRoom && InView(RoomCulling.ViewShare(e.Room));
                     if (seenNow) { if (e.SeenFrom < 0f) e.SeenFrom = now; e.SeenLast = now; }
@@ -605,11 +650,11 @@ namespace Stealth.Level
                 // (too far for the light distance setting — but never the camera's own room's lamps, nor the player's
                 // flashlight; under an unlimited budget that lights seen rooms only, an unseen room's lamp gets nothing)
                 bool allowed = place == Place.Own || e.Light == ownFlash
-                    || (e.Light.transform.position - eye).sqrMagnitude <= reach * reach;
+                    || (e.At - eye).sqrMagnitude <= reach * reach;
                 if (allowed && unlimited && GameSettings.SeenRoomsOnly && known && e.Sharpable && place == Place.Unseen) allowed = false;
                 // (a shaft's light or the sewer's, with nothing of the underground in the picture: two of them took shadows from
                 // the rooms' lamps all over the house, 2026-12-17)
-                if (known && belowDark && e.Light != ownFlash && e.Light.transform.position.y < LevelLayout.Underground) allowed = false;
+                if (known && belowDark && e.Light != ownFlash && e.At.y < LevelLayout.Underground) allowed = false;
                 s_Allowed.Add(allowed);
                 s_Rooms.Add(e.Room);
                 s_Lead.Add(CanLead(e.SeenFrom < 0f ? -1f : now - e.SeenFrom, e.WasOn));
@@ -634,7 +679,7 @@ namespace Stealth.Level
                 s_QueuePlaces.Add(s_Places[q]);
                 var lamp = m_Lights[i].Light;
                 s_QueueAllowed.Add(s_Allowed[q]);
-                s_QueueClear.Add(s_Allowed[q] && s_Places[q] != Place.Unseen && !Leaks(lamp.transform.position, m_Lights[i].Room, lamp.range * LeakShare, s_InView));
+                s_QueueClear.Add(s_Allowed[q] && s_Places[q] != Place.Unseen && !Leaks(m_Lights[i].At, m_Lights[i].Room, lamp.range * LeakShare, s_InView));
             }
             if (m_On.Length < s_Costs.Count) { m_On = new bool[s_Costs.Count * 2]; m_Sharp = new bool[s_Costs.Count * 2]; m_Bare = new bool[s_Costs.Count * 2]; }
             float budget = Stealth.Game.DevFlags.ShadowBudget > 0f ? Stealth.Game.DevFlags.ShadowBudget : LightSettingsRules.Budget(budgetLevel);
@@ -642,6 +687,8 @@ namespace Stealth.Level
             s_Shadowed.Clear();
             for (int k = 0; k < s_Costs.Count; k++) s_Shadowed.Add(m_On[k]);
             Bare(s_QueuePlaces, s_QueueClear, s_Shadowed, m_Bare);
+            lbSortMark.Dispose();
+            var lbApplyMark = s_LbApply.Auto();
             for (int k = 0; k < s_Queue.Count; k++)
             {
                 int index = m_Order[s_Queue[k]].index;
@@ -657,6 +704,7 @@ namespace Stealth.Level
                 {
                     if (Debug.isDebugBuild) FrameEvents.Add(lit ? "lamp in" : "lamp out");
                     e.Light.cullingMask = mask;
+                    RoomLight.StateVersion++; // (a panel's CarriedNow reads its mask)
                 }
                 if (e.Sharpable && e.Data != null)
                 {
@@ -668,9 +716,10 @@ namespace Stealth.Level
                     }
                 }
             }
-            UnityEngine.Profiling.Profiler.BeginSample("LB.PanelLights");
+            lbApplyMark.Dispose();
+            var lbPanelLightsMark = s_LbPanelLights.Auto();
             PanelLights.Tick(eye); // (the ceiling panels the picture draws as rectangles: those this pass has just left drawn)
-            UnityEngine.Profiling.Profiler.EndSample();
+            lbPanelLightsMark.Dispose();
         }
 
         /// <summary>
@@ -713,25 +762,36 @@ namespace Stealth.Level
 
         Light m_OwnFlash;
 
-        /// <summary>Picks up lights that appeared (robots spawn, doors, lamps) — the ones that cast shadows.</summary>
-        void Scan()
+        /// <summary>
+        /// The lights named since the last frame (<see cref="ShadowLights"/>: a robot came, a lamp was built) go on the list
+        /// — as they are once they are switched on: what a light costs is read off it once.
+        /// </summary>
+        void TakeMet()
         {
-            m_NextScan = Time.time + 1f;
-            var known = m_Known; // (kept: a new set a second was garbage for nothing)
-            known.Clear();
-            for (int i = m_Lights.Count - 1; i >= 0; i--)
-                if (m_Lights[i].Light == null) m_Lights.RemoveAt(i);
-                else known.Add(m_Lights[i].Light);
-            foreach (var l in SceneQuery.AllLights())
+            if (m_Gone)
             {
-                if (l.type == LightType.Directional || l.shadows == LightShadows.None || known.Contains(l)) continue;
+                m_Gone = false;
+                m_Lights.RemoveAll(e => e.Light == null);
+            }
+            if (m_MetRound != ShadowLights.Round) (m_MetRound, m_Met) = (ShadowLights.Round, 0);
+            for (; m_Met < ShadowLights.All.Count; m_Met++)
+            {
+                var met = ShadowLights.All[m_Met];
+                m_Waiting.Add((met, met != null ? met.gameObject : null));
+            }
+            for (int i = m_Waiting.Count - 1; i >= 0; i--)
+            {
+                var (l, go) = m_Waiting[i];
+                if (l != null && !go.activeInHierarchy) continue;
+                m_Waiting.RemoveAt(i);
+                if (l == null || l.shadows == LightShadows.None || !m_Known.Add(l)) continue;
                 l.TryGetComponent<UniversalAdditionalLightData>(out var data);
                 if (Stealth.Game.DevFlags.SoftShadows > 0 && data != null) data.softShadowQuality = (SoftShadowQuality)Stealth.Game.DevFlags.SoftShadows; // (perf runs)
                 // (room lamps only — a point light, or the wide spot it may be: IlluminationSettings.RoomLampCone; the
                 // flashlight and the cameras' spots keep their own tiers)
                 bool sharpable = (l.type == LightType.Point || l.type == LightType.Spot && l.spotAngle >= WideSpot && l.GetComponentInParent<RoomLight>() != null) && l.range >= 4f && data != null && !data.usePipelineSettings
                                  && data.additionalLightsShadowResolutionTier == UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium;
-                m_Lights.Add(new Entry { Light = l, Shadows = l.shadows, Mask = l.cullingMask, OwnCasters = (l.cullingMask & (1 << ShadowCache.Layer)) != 0, Cost = CostOf(l), Faces = FacesOf(l.type), Data = data, Sharpable = sharpable, Room = NotLooked, SeenFrom = -1f, SeenLast = float.NegativeInfinity });
+                m_Lights.Add(new Entry { Light = l, Transform = l.transform, Shadows = l.shadows, Mask = l.cullingMask, OwnCasters = (l.cullingMask & (1 << ShadowCache.Layer)) != 0, Cost = CostOf(l), Faces = FacesOf(l.type), Data = data, Sharpable = sharpable, Room = NotLooked, SeenFrom = -1f, SeenLast = float.NegativeInfinity });
             }
         }
 

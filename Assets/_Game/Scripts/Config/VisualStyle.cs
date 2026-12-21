@@ -18,8 +18,6 @@ namespace Stealth.Configs
         [TextArea(2, 5), Tooltip("The idea in two sentences")]
         [SerializeField] internal string Pitch = "";
 
-        [Tooltip("The look the style had before its light was reworked (Settings → Look sets the two side by side).")]
-        [SerializeField] internal StyleOldLook Old = new();
         [SerializeField] internal StyleGrade Grade = new();
         [SerializeField] internal StyleWorld World = new();
         [SerializeField] internal StylePalette Palette = new();

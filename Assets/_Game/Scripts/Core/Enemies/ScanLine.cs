@@ -41,6 +41,19 @@ namespace Stealth.Enemies
         }
 
         /// <summary>
+        /// Does the sheet a fan's rays lie in pass through the player within the fan's <paramref name="reach"/>, and on which
+        /// side (<paramref name="ahead"/>: the half along +<paramref name="dir"/>)? Only then can the fan touch them
+        /// (<see cref="FanTouches"/>) and are that half's rays worth casting.
+        /// </summary>
+        public static bool InFanSheet(Vector3 apex, Vector3 dir, float reach, Vector3 feet, out bool ahead, float radius = 0.35f)
+        {
+            var d = new Vector3(feet.x - apex.x, 0f, feet.z - apex.z);
+            float along = Vector3.Dot(d, dir);
+            ahead = along >= 0f;
+            return (d - dir * along).magnitude <= radius && Mathf.Abs(along) - radius <= reach;
+        }
+
+        /// <summary>
         /// Does a player's capsule touch a vertical laser fan whose halves are outlined by where their rays stopped
         /// (<paramref name="halfA"/> along +<paramref name="dir"/>, <paramref name="halfB"/> along −dir; points in the fan's
         /// plane from the apex, x out, y up — see <see cref="FanRay"/>)? Each half is the polygon apex → its points: walls,
@@ -49,13 +62,11 @@ namespace Stealth.Enemies
         /// </summary>
         public static bool FanTouches(Vector3 apex, Vector3 dir, Vector2[] halfA, Vector2[] halfB, Vector3 feet, float height, float radius = 0.35f)
         {
-            var d = new Vector3(feet.x - apex.x, 0f, feet.z - apex.z);
-            float along = Vector3.Dot(d, dir);
-            if ((d - dir * along).magnitude > radius) return false;
-            var half = along >= 0f ? halfA : halfB;
+            if (!InFanSheet(apex, dir, float.PositiveInfinity, feet, out bool ahead, radius)) return false;
+            var half = ahead ? halfA : halfB;
             if (half == null || half.Length < 2) return false;
             // the body's side nearest the apex, from the feet to the head: the fan narrows upwards and stops at what it hits
-            float x = Mathf.Max(0f, Mathf.Abs(along) - radius);
+            float x = Mathf.Max(0f, Mathf.Abs((feet.x - apex.x) * dir.x + (feet.z - apex.z) * dir.z) - radius);
             float low = feet.y - apex.y, high = low + height;
             for (float y = low + 0.05f; y <= high + 0.001f; y += 0.15f)
                 if (Inside(half, new Vector2(x, Mathf.Min(y, high)))) return true;

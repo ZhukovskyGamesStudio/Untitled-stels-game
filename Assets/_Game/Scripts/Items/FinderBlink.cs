@@ -68,8 +68,10 @@ namespace Stealth.Items
             source.VisualShare = on && m_Holder != null && m_Holder.IsOwner ? Tuning.Items.Gadgets.FinderLampShown : 1f;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("FinderBlink.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (m_Holder == null || m_Holder.Downed)
             {
                 SetLit(false, 0f);

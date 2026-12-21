@@ -98,11 +98,11 @@ namespace Stealth.Tests
             Assert.That(l.RoomUnits / l.Floors, Is.InRange(2.5f, 6f), "a small house (4 rooms' worth per floor)");
             Assert.IsFalse(l.Doorways.Any(d => d.Kind == EdgeType.Vent), "no vents");
             // no chance of a door: only the doors a doorway always has (toilets, the plant room…), the key doors, the vault's and the storage room's
-            var must = new HashSet<Vector3>(l.Doorways.Where(d => DoorRules.Always(l, d)).Select(d => d.Position));
-            foreach (var k in l.KeyDoors) must.Add(l.AutoDoors[k.Door].position);
-            if (l.VaultDoor >= 0) must.Add(l.AutoDoors[l.VaultDoor].position);
-            if (l.StorageDoor >= 0) must.Add(l.AutoDoors[l.StorageDoor].position);
-            CollectionAssert.AreEquivalent(must, l.AutoDoors.Select(p => p.position), "only the doors that must be there");
+            var must = new HashSet<int>(Enumerable.Range(0, l.Doorways.Count).Where(i => DoorRules.Always(l, l.Doorways[i])));
+            foreach (var k in l.KeyDoors) must.Add(l.AutoDoors[k.Door]);
+            if (l.VaultDoor >= 0) must.Add(l.AutoDoors[l.VaultDoor]);
+            if (l.StorageDoor >= 0) must.Add(l.AutoDoors[l.StorageDoor]);
+            CollectionAssert.AreEquivalent(must, l.AutoDoors, "only the doors that must be there");
 
             var onlyServers = new BuildingSettings { RoomWeights = new[] { new RoomWeight(RoomType.Server, 1) } };
             // an office (a hospital and a garage have programs of their own)

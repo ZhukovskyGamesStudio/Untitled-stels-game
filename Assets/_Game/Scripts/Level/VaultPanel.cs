@@ -16,10 +16,23 @@ namespace Stealth.Level
         MaterialPropertyBlock m_Block;
         int m_Shown = -1;
 
-        void LateUpdate()
+        void OnEnable()
+        {
+            if (Lamps == null) return;
+            var consoles = new int[Lamps.Length]; // (a lamp for each)
+            for (int i = 0; i < consoles.Length; i++) consoles[i] = OpenKeys.Console(i);
+            (m_Watch ??= new KeyWatch(this, Follow)).Set(consoles);
+            Follow();
+        }
+
+        KeyWatch m_Watch;
+
+        void OnDisable() => m_Watch?.Stop();
+
+        void Follow()
         {
             int solved = World.State.VaultSolved;
-            if (solved == m_Shown || Lamps == null) return;
+            if (solved == m_Shown) return;
             m_Shown = solved;
             m_Block ??= new MaterialPropertyBlock();
             for (int i = 0; i < Lamps.Length; i++)

@@ -94,9 +94,19 @@ namespace Stealth.Level
                 Object.Destroy(t.GetChild(i).gameObject);
                 if (++n % DismantlePerStep == 0) yield return true;
             }
-            if (root != null) Object.Destroy(root);
+            if (root != null)
+            {
+                LetLightsGo(root);
+                Object.Destroy(root);
+            }
             foreach (var m in meshes)
                 if (m != null) Object.Destroy(m);
+        }
+
+        /// <summary>The lights that outlive the house leave its budget whole before the next house's budget meets them (a destroy waits for the frame's end).</summary>
+        static void LetLightsGo(GameObject root)
+        {
+            if (Application.isPlaying && root.TryGetComponent<LightBudget>(out var budget)) budget.enabled = false;
         }
 
         public static void Clear()
@@ -104,6 +114,7 @@ namespace Stealth.Level
             Ready = false;
             if (Root != null)
             {
+                LetLightsGo(Root);
                 if (Application.isPlaying) Object.Destroy(Root);
                 else Object.DestroyImmediate(Root);
             }

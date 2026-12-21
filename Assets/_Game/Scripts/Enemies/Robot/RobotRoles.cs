@@ -145,7 +145,7 @@ namespace Stealth.Enemies
                 foreach (var dock in layout.ChargingDocks)
                 {
                     if (!ChargingRooms.MayCharge(RobotRoster.ZoneOf(m_Robot.Kind), layout.ZoneOf(layout.RoomOfDock(dock)))) continue;
-                    if (ChargePower.RateAt(layout, dock.position, World.IsOpened) <= 0f) continue; // (a room switched off or burnt out)
+                    if (ChargePower.RateAt(layout, dock.position, World.State.Opened) <= 0f) continue; // (a room switched off or burnt out)
                     float score = Vector3.Distance(dock.position, at) + (Perception.SameFloor(dock.position, at) ? 0f : 25f) + (DockTaken(dock.position) ? 40f : 0f);
                     if (score < bestScore) { bestScore = score; best = dock.position; }
                 }
@@ -240,7 +240,7 @@ namespace Stealth.Enemies
 
         static readonly List<Vector3> s_Spots = new();
 
-        static readonly List<AutoDoor> s_Doors = new();
+        static readonly List<AutoDoor> s_Doors = new(), s_DoorsNear = new();
 
         static readonly List<VentGrille> s_Grilles = new();
 
@@ -254,9 +254,10 @@ namespace Stealth.Enemies
             s_Doors.Clear();
             int left = m_Robot.Traits.RoleLimit <= 0 ? int.MaxValue : m_Robot.Traits.RoleLimit - m_LocksUsed;
             bool hang = RoleRules.Due(Time.time, m_HungAt, m_Robot.Traits.HangLockPeriod);
-            foreach (var d in AutoDoor.All)
+            ReachSearch.Near(m_Robot.transform.position, m_Robot.Traits.RoleRadius, s_DoorsNear);
+            foreach (var d in s_DoorsNear)
             {
-                if (d == null || d.Index < 0) continue;
+                if (d.Index < 0) continue;
                 var job = RoleRules.Warden(d.State.Open, d.HasLock, d.HasLock && !d.Locked, d.Vault || d.Storage || d.NeedsKey, left, hang && d.Spot >= 0);
                 if (job == DoorJob.None) continue;
                 s_Doors.Add(d);
@@ -321,16 +322,17 @@ namespace Stealth.Enemies
             s_Spots.Clear();
             s_Grilles.Clear();
             s_Grates.Clear();
-            foreach (var it in Interactable.All)
-                if (it is VentGrille g && g.Open)
+            // (what the players opened is in the house's state: only those are looked at)
+            foreach (int key in World.State.Opened.Of(OpenKind.Crawl))
+                if (Interactable.Find(UseKind.VentGrille, OpenKeys.IndexOf(key)) is VentGrille g && g.Open)
                 {
                     s_Grilles.Add(g);
                     s_Grates.Add(null);
                     s_Spots.Add(new Vector3(g.transform.position.x, m_Robot.Feet.y, g.transform.position.z));
                 }
             // the duct grates in the ceiling players unscrewed: it goes up the wall under one and screws it shut again
-            foreach (var g in VentGrate.Grates)
-                if (g != null && g.Closed && g.Open)
+            foreach (int key in World.State.Opened.Of(OpenKind.Vent))
+                if (Interactable.Find(UseKind.VentGrate, OpenKeys.IndexOf(key)) is VentGrate g && g.Closed && g.Open)
                 {
                     s_Grilles.Add(null);
                     s_Grates.Add(g);
@@ -354,9 +356,10 @@ namespace Stealth.Enemies
         void BreakDoors()
         {
             if (!InRun) return;
-            foreach (var d in AutoDoor.All)
+            ReachSearch.Near(m_Robot.Feet, m_Robot.Traits.RoleRadius + 1.6f, s_DoorsNear);
+            foreach (var d in s_DoorsNear)
             {
-                if (d == null || d.Index < 0 || d.Vault || d.IsOpen && !d.HasLock) continue;
+                if (d.Index < 0 || d.Vault || d.IsOpen && !d.HasLock) continue;
                 var to = d.transform.position - m_Robot.Feet;
                 if (Mathf.Abs(to.y) > 1.6f) continue;
                 to.y = 0f;
@@ -386,6 +389,8 @@ namespace Stealth.Enemies
         /// Server, the maniac: it has one prey at a time (the first from a seeded place who is up); every period it learns
         /// roughly where they are and goes to look. A prey that went down (it carries its own away) — the next one.
         /// </summary>
+        static readonly List<bool> s_Up = new();
+
         void Stalk(float now)
         {
             var prey = PlayerController.Find(PreyId);
@@ -393,7 +398,8 @@ namespace Stealth.Enemies
             {
                 var all = PlayerController.All;
                 if (all.Count == 0) { PreyId = Detector.Nobody; return; }
-                var up = new List<bool>(all.Count);
+                var up = s_Up; // (every frame while nobody is up: no new list each time)
+                up.Clear();
                 foreach (var p in all) up.Add(!((IIntruder)p).IsDown);
                 int next = RoleRules.NextPrey(up, m_Robot.Errands.LootRng.Next(all.Count));
                 PreyId = next >= 0 ? all[next].ClientId : Detector.Nobody;
@@ -459,6 +465,8 @@ namespace Stealth.Enemies
         {
             s_Spots.Clear();
             s_Doors.Clear();
+            s_DoorsNear.Clear();
+            s_Up.Clear();
             s_Grilles.Clear();
             s_Grates.Clear();
         }

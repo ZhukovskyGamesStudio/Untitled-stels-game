@@ -150,22 +150,25 @@ namespace Stealth.Level
         PropKind? m_Only;
 
         /// <summary>
-        /// The garage's car upgrade station whole (4.9 m, a gantry over a bench): against the hall's longest wall it fits,
-        /// before the hall's own benches and racks take the walls. Put in later in the place of a piece, a crowded hall
-        /// had no wall left for it and it shrank to a toy (<see cref="HouseFeatures.PointOfInterest"/> keeps it as it is).
+        /// The location's own piece (<see cref="HouseFeatures.PointOfInterestKind"/>: the garage's 4.9 m upgrade station, the
+        /// office's console, the hospital's med table) whole against the room's longest wall it fits, before the room's other
+        /// pieces take the walls; it stays there whatever the zones swap and the walk check takes out. True if it stands.
         /// </summary>
-        internal void Station(PlanRoom room)
+        internal bool Station(PlanRoom room, PropKind kind)
         {
-            if (room.Type != RoomType.Workshop || HouseFeatures.PointOfInterestKind(HouseFeatures.LocationOf(Layout.Kind)) != PropKind.Workbench) return;
-            if (Layout.Props.Exists(p => p.Kind == PropKind.Workbench)) return;
-            float need = PropFootprints.FootprintOf(PropKind.Workbench).width + 2f * RunStart;
-            m_Only = PropKind.Workbench;
+            float need = PropFootprints.FootprintOf(kind).width + 2f * RunStart;
+            m_Only = kind;
             try
             {
                 foreach (var (w, n) in RunsOf(room))
-                    if (w.Length >= need && AlongWall(room, w, n, Aisle + 0.1f, 1, false, () => true)) return;
+                    if (w.Length >= need && AlongWall(room, w, n, Aisle + 0.1f, 1, false, () => true))
+                    {
+                        GroupOf[GroupOf.Count - 1] = -1;
+                        return true;
+                    }
             }
             finally { m_Only = null; }
+            return false;
         }
 
         /// <summary>

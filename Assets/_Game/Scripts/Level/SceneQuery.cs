@@ -21,9 +21,6 @@ namespace Stealth.Level
         /// </summary>
         public static Renderer[] AllRenderers() => Object.FindObjectsByType<Renderer>();
 
-        /// <summary>Every light in the scene: the shadow budget picks up lights that appeared (robots, doors, lamps).</summary>
-        public static Light[] AllLights() => Object.FindObjectsByType<Light>();
-
         /// <summary>The scene's global post-processing volume (the styles' grade goes on it), or null.</summary>
         public static Volume GlobalVolume()
         {

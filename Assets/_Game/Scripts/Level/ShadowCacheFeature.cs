@@ -297,8 +297,8 @@ namespace Stealth.Level
             static float s_Reach = -1f;
             static int s_Pass, s_ReachVersion = -1;
             static readonly Dictionary<Material, int> s_PassOf = new();
-            static readonly List<(int material, int shape, int caster, int sub, int pass, Material mat, Mesh mesh)> s_FaceDraws = new();
-            static readonly System.Comparison<(int material, int shape, int caster, int sub, int pass, Material mat, Mesh mesh)> s_ByMaterial =
+            static readonly List<(int material, int shape, int caster, int sub, int pass, Material mat, Mesh mesh, bool both)> s_FaceDraws = new();
+            static readonly System.Comparison<(int material, int shape, int caster, int sub, int pass, Material mat, Mesh mesh, bool both)> s_ByMaterial =
                 (a, b) => a.material != b.material ? a.material.CompareTo(b.material) : a.shape != b.shape ? a.shape.CompareTo(b.shape)
                     : a.caster != b.caster ? a.caster.CompareTo(b.caster) : a.sub.CompareTo(b.sub);
 
@@ -381,6 +381,7 @@ namespace Stealth.Level
                         // (each submesh with its own material's caster pass: a door or a drawer at rest has several)
                         r.GetSharedMaterials(s_Materials);
                         int subs = mesh.subMeshCount;
+                        bool both = r.shadowCastingMode == ShadowCastingMode.TwoSided;
                         for (int sub = 0; sub < subs; sub++)
                         {
                             var mat = sub < s_Materials.Count && s_Materials[sub] != null ? s_Materials[sub] : d.Caster;
@@ -390,13 +391,23 @@ namespace Stealth.Level
                             int pass = d.CasterPass;
                             if (mat != d.Caster && !s_PassOf.TryGetValue(mat, out pass))
                                 s_PassOf[mat] = pass = mat.GetShaderPassEnabled("ShadowCaster") ? mat.FindPass("ShadowCaster") : -1;
-                            if (pass >= 0) s_FaceDraws.Add((mat.GetHashCode(), mesh.GetHashCode(), c, sub, pass, mat, mesh));
+                            if (pass >= 0) s_FaceDraws.Add((mat.GetHashCode(), mesh.GetHashCode(), c, sub, pass, mat, mesh, both));
                         }
                     }
                     // (a material's draws one after another, then a mesh's: the nearest depth does not ask for an order, and a
                     // change of material between every two draws is what they cost)
                     s_FaceDraws.Sort(s_ByMaterial);
-                    foreach (var f in s_FaceDraws) cmd.DrawMesh(f.mesh, places[f.caster], f.mat, f.sub, f.pass);
+                    foreach (var f in s_FaceDraws)
+                    {
+                        cmd.DrawMesh(f.mesh, places[f.caster], f.mat, f.sub, f.pass);
+                        if (!f.both) continue;
+                        // a two-sided caster (a door's frame, ShadowRests.TrackFrame): its other faces too, as the pipeline draws it with
+                        // culling off — the faces the pass culls, drawn with culling turned round; the nearest depth of the
+                        // two draws is what the one would have left, whatever the pass's own cull
+                        cmd.SetInvertCulling(true);
+                        cmd.DrawMesh(f.mesh, places[f.caster], f.mat, f.sub, f.pass);
+                        cmd.SetInvertCulling(false);
+                    }
                     s_Draws += s_FaceDraws.Count;
                     s_FaceDraws.Clear();
                 }

@@ -356,7 +356,7 @@ namespace Stealth.Player
         }
 
         /// <summary>Whether the backpack or the hand has an item of this shape (or its upgrade).</summary>
-        public bool Has(byte shape) => Entries.Exists(e => ItemCatalog.Works(e.Shape, shape));
+        public bool Has(byte shape) => Carries(shape);
 
         /// <summary>
         /// The shape of every thing a recipe may take (index = the backpack's), -1 for one it may not: the worn belt bag

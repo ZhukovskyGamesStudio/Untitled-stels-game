@@ -21,7 +21,7 @@ namespace Stealth.Audio
 
         RobotController m_Robot;
         AudioClip m_Want;
-        float m_Gain, m_Fade, m_NextMuffle, m_Muffle = 1f;
+        float m_Gain, m_Fade, m_NextMuffle, m_Muffle = 1f, m_Volume; // (the volume last given to the source: Start leaves it at 0)
 
         void Awake() => m_Robot = GetComponent<RobotController>();
 
@@ -46,8 +46,10 @@ namespace Stealth.Audio
             return state is RobotState.Chase or RobotState.Alerted ? (2, 1f) : (1, 1f);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("GuardSounds.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (Source == null || m_Robot == null) return;
             var (clip, gain) = Pick(m_Robot.RestingShown, m_Robot.State, m_Robot.IsHacked);
             var want = clip switch { 0 => Charging, 1 => Patrolling, 2 => Chasing, _ => null };
@@ -62,12 +64,16 @@ namespace Stealth.Audio
                 if (m_Want != null) { Source.time = LevelRandom.Shared(RandomChannel.Audio).Range(0f, m_Want.length * 0.9f); Source.Play(); }
                 else Source.Stop();
             }
+            if (m_Fade <= 0f && m_Volume == 0f) return; // (silent, and the source knows it)
             if (Time.time >= m_NextMuffle)
             {
                 m_NextMuffle = Time.time + 0.2f;
                 m_Muffle = Sfx.Muffle(transform.position);
             }
-            Source.volume = m_Fade * Tuning.Audio.Mix.Loops * m_Muffle;
+            float volume = m_Fade * Tuning.Audio.Mix.Loops * m_Muffle;
+            if (volume == m_Volume) return;
+            m_Volume = volume;
+            Source.volume = volume;
         }
     }
 }

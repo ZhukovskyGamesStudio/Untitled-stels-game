@@ -68,15 +68,6 @@ namespace Stealth.Tests
             Assert.IsTrue(ItemCatalog.LootTable.All(t => t.shape >= ItemCatalog.LootShapes), "no tetris pieces in the table");
         }
 
-        [Test]
-        public void TheViewShowsAHandHoldingTheFlashlight()
-        {
-            var player = TestAssets.Player.GetComponent<PlayerController>();
-            Assert.IsNotNull(player.ViewFlashlight, "the hand in the first-person view");
-            Assert.IsFalse(player.ViewFlashlight.activeSelf, "hidden until a flashlight is in the hand");
-            Assert.AreEqual(player.Head, player.ViewFlashlight.transform.parent, "it moves with the view");
-        }
-
         PlayerInventory Inventory()
         {
             m_Player = Object.Instantiate(TestAssets.Player);
@@ -171,13 +162,12 @@ namespace Stealth.Tests
             Assert.IsFalse(ItemCatalog.IsTool(ItemCatalog.Flashlight) || ItemCatalog.IsTool(ItemCatalog.Battery), "they burn into fuel at the end");
             Assert.Greater(ItemCatalog.Value(ItemCatalog.Flashlight, ItemCatalog.FullCharge), ItemCatalog.Value(ItemCatalog.Battery, 0));
             Assert.Greater(ItemCatalog.Value(ItemCatalog.Battery, 0), 0);
-            Assert.IsTrue(ItemCatalog.HasPhysics(ItemCatalog.Flashlight) && ItemCatalog.HasPhysics(ItemCatalog.Battery));
             Assert.AreEqual(new Vector2Int(1, 3), ItemCatalog.Size(ItemCatalog.Shapes[ItemCatalog.Flashlight].Cells));
             Assert.AreEqual(new Vector2Int(1, 1), ItemCatalog.Size(ItemCatalog.Shapes[ItemCatalog.Battery].Cells));
             var visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>("Assets/_Game/Data/ItemVisuals.asset");
             foreach (var s in new[] { ItemCatalog.Flashlight, ItemCatalog.Battery })
             {
-                Assert.IsNotNull(visuals.Models[s], $"{ItemCatalog.Shapes[s].Id}: its model");
+                Assert.IsNotNull(visuals.Model(s), $"{ItemCatalog.Shapes[s].Id}: its model");
                 Assert.IsNotNull(visuals.Icons[s], $"{ItemCatalog.Shapes[s].Id}: its picture");
             }
             var player = TestAssets.Player.GetComponent<PlayerController>();
@@ -225,17 +215,16 @@ namespace Stealth.Tests
                 foreach (var r in l.Rooms)
                 {
                     int lamps = LevelGeometry.LightSpots(l, r).Count;
-                    var (share, fill) = RoomLighting.LampShare(r, lamps);
+                    float share = RoomLighting.LampShare(r, lamps);
                     int sparse = Mathf.Max(1, Mathf.RoundToInt(r.Area / RoomLighting.SparseLampArea));
                     string where = $"{kind} {level}: {r.Type} of {r.Area:0} m² with {lamps} lamps";
                     if (r.Levels > 1 || !RoomLighting.EvenLit(r.Type) || lamps <= sparse)
                     {
-                        Assert.AreEqual((1f, 1f), (share, fill), $"{where}: its lamps burn whole");
+                        Assert.AreEqual(1f, share, $"{where}: its lamps burn whole");
                         if (RoomLighting.EvenLit(r.Type)) single++;
                         continue;
                     }
                     shared++;
-                    Assert.AreEqual(sparse, lamps * share * fill, 1e-3f, $"{where}: the even fill counts the sparse rule's lamps");
                     Assert.LessOrEqual(lamps * share, RoomLighting.WorkRoomLight * sparse + 1e-3f, $"{where}: no more light than the kit gives, however the grid rounds");
                     Assert.Greater(lamps * share, sparse, $"{where}: more light than one lamp per 70 m² gave");
                 }

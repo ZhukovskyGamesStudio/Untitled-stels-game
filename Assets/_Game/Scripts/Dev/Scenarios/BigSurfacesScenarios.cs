@@ -57,7 +57,7 @@ namespace Stealth.Dev
             if (l == null || room == null) yield break;
             Auto.Grid.GridAllOn();
             yield return new WaitForSeconds(3.5f);
-            for (float w = 0f; RoomFillField.GIBusy && w < 40f; w += Time.unscaledDeltaTime) yield return null;
+            for (float w = 0f; RoomGIField.GIBusy && w < 40f; w += Time.unscaledDeltaTime) yield return null;
             var b = room.Bounds;
             float y = LevelLayout.FloorY(room.Floor);
             var mid = new Vector3(b.center.x, y, b.center.y);

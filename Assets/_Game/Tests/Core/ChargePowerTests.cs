@@ -41,14 +41,13 @@ namespace Stealth.Tests
         [Test]
         public void TheSettingIsReadFromTheHousesState()
         {
-            var opened = new HashSet<int>();
-            bool Opened(int k) => opened.Contains(k);
-            Assert.AreEqual(ChargePower.Default, ChargePower.LevelOf(Opened, 4), "nothing set: 100 %");
+            var opened = new KeySet();
+            Assert.AreEqual(ChargePower.Default, ChargePower.LevelOf(opened, 4), "nothing set: 100 %");
             opened.Add(OpenKeys.Power(4, 3));
-            Assert.AreEqual(3, ChargePower.LevelOf(Opened, 4));
-            Assert.AreEqual(ChargePower.Default, ChargePower.LevelOf(Opened, 5), "another terminal's dial");
+            Assert.AreEqual(3, ChargePower.LevelOf(opened, 4));
+            Assert.AreEqual(ChargePower.Default, ChargePower.LevelOf(opened, 5), "another terminal's dial");
             opened.Add(OpenKeys.Overload(4));
-            Assert.AreEqual(ChargePower.Steps, ChargePower.LevelOf(Opened, 4), "overflowed: it stays at the top");
+            Assert.AreEqual(ChargePower.Steps, ChargePower.LevelOf(opened, 4), "overflowed: it stays at the top");
             Assert.AreNotEqual(OpenKeys.Power(1, 0), OpenKeys.Power(0, 1));
         }
 
@@ -60,20 +59,19 @@ namespace Stealth.Tests
             Assert.AreEqual(terminal, ChargePower.TerminalOf(l, room));
             Assert.AreEqual(-1, ChargePower.TerminalOf(l, -1));
             var dock = l.ChargingDocks.First(d => l.RoomOfDock(d) == room).position;
-            var opened = new HashSet<int>();
-            bool Opened(int k) => opened.Contains(k);
-            Assert.AreEqual(1f, ChargePower.RateAt(l, dock, Opened), 1e-5f);
+            var opened = new KeySet();
+            Assert.AreEqual(1f, ChargePower.RateAt(l, dock, opened), 1e-5f);
             opened.Add(OpenKeys.Power(terminal, 0));
-            Assert.AreEqual(0f, ChargePower.RateAt(l, dock, Opened), 1e-5f, "0 %: the docks are dead");
+            Assert.AreEqual(0f, ChargePower.RateAt(l, dock, opened), 1e-5f, "0 %: the docks are dead");
             opened.Clear();
             opened.Add(OpenKeys.Power(terminal, 15));
-            Assert.AreEqual(1.5f, ChargePower.RateAt(l, dock, Opened), 1e-5f);
+            Assert.AreEqual(1.5f, ChargePower.RateAt(l, dock, opened), 1e-5f);
             opened.Add(OpenKeys.Overload(terminal));
-            Assert.AreEqual(0f, ChargePower.RateAt(l, dock, Opened), 1e-5f, "burnt out");
-            Assert.AreEqual(1f, ChargePower.RateAt(null, dock, Opened), 1e-5f, "no house");
+            Assert.AreEqual(0f, ChargePower.RateAt(l, dock, opened), 1e-5f, "burnt out");
+            Assert.AreEqual(1f, ChargePower.RateAt(null, dock, opened), 1e-5f, "no house");
             var elsewhere = l.ChargingDocks.FirstOrDefault(d => ChargePower.TerminalOf(l, l.RoomOfDock(d)) < 0);
             if (l.ChargingDocks.Any(d => ChargePower.TerminalOf(l, l.RoomOfDock(d)) < 0))
-                Assert.AreEqual(1f, ChargePower.RateAt(l, elsewhere.position, Opened), 1e-5f, "a room with no dial");
+                Assert.AreEqual(1f, ChargePower.RateAt(l, elsewhere.position, opened), 1e-5f, "a room with no dial");
         }
 
         [Test]

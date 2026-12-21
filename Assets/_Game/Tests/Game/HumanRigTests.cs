@@ -71,17 +71,10 @@ namespace Stealth.Tests
             Assert.IsTrue(HumanMath.Carries(true, false, false, BodyPose.Work), "at work the right hand keeps its tool (the left one works)");
             Assert.IsFalse(HumanMath.Carries(true, false, false, BodyPose.Terminal), "both hands on the keys");
             Assert.IsFalse(HumanMath.Carries(true, false, false, BodyPose.Ladder), "on the rungs");
-            var grip = HumanMath.Grip(Vector3.zero, new Vector3(0.1f, 0f, 0f), Vector3.up, 1f);
-            Assert.That(grip.x, Is.InRange(0.06f, 0.1f), "by the knuckles: in the closed fingers, not at the wrist");
-            Assert.That(grip.y, Is.InRange(-0.01f, 0.04f), "at the palm, not floating over it");
-            Assert.Greater(HumanSkeleton.Carry.z, 0.15f, "before the chest");
-            Assert.Greater(HumanSkeleton.Carry.x, 0f, "the right hand");
             Assert.IsTrue(HumanSkeleton.Grip.Any(g => g.muscle.StartsWith("RightHand.Index") && g.value < -0.5f), "the fingers curl");
             foreach (var finger in new[] { "Thumb", "Index", "Middle", "Ring", "Little" })
                 Assert.AreEqual(3, HumanSkeleton.Grip.Count(g => g.muscle.StartsWith($"RightHand.{finger}.") && g.muscle.EndsWith("Stretched")), $"every joint of the {finger}");
             Assert.Less(HumanSkeleton.Grip.Where(g => g.muscle.Contains("Index")).Min(g => g.value), HumanSkeleton.Cup.Where(g => g.muscle.Contains("Index")).Min(g => g.value), "a cupped palm is more open than a fist");
-            var cup = HumanMath.Grip(Vector3.zero, new Vector3(0.1f, 0f, 0f), Vector3.up, 1f, true);
-            Assert.Less(cup.x, grip.x, "a compact thing lies over the middle of the palm, not at the knuckles");
             Assert.AreEqual(15 * 2, HumanSkeleton.Map.Count(m => m.human >= HumanBodyBones.LeftThumbProximal && m.human <= HumanBodyBones.RightLittleDistal), "three bones for every finger of both hands");
         }
 
@@ -103,21 +96,6 @@ namespace Stealth.Tests
             Assert.Greater(down, -0.012f, "a twentieth of a second in the air: the body hardly follows");
             Assert.AreEqual(-0.05f, HumanMath.PlantFollow(0f, -0.05f, 5f), 1e-3f, "standing: it settles onto the floor");
             Assert.AreEqual(0f, HumanMath.PlantFollow(0f, 0.05f, 0f), 1e-6f);
-        }
-
-        [Test]
-        public void TheHandCarriesBeforeTheChestWhereverItIs()
-        {
-            var standing = new Vector3(0f, 1.25f, 0.02f);
-            Assert.AreEqual(HumanSkeleton.Carry, HumanSkeleton.CarryAt(HumanSkeleton.Carry, standing, standing), "standing: where it was");
-            // crouched and bowed: the chest 40 cm lower and 25 cm ahead — the hand goes with it, not over the head
-            var crouched = standing + new Vector3(0f, -0.4f, 0.25f);
-            var hand = HumanSkeleton.CarryAt(HumanSkeleton.Carry, crouched, standing);
-            Assert.AreEqual(HumanSkeleton.Carry.y - 0.4f - 0.25f * HumanSkeleton.CarryBowDrop, hand.y, 1e-5f, "under the bowed head");
-            Assert.AreEqual(HumanSkeleton.Carry.z + 0.25f, hand.z, 1e-5f);
-            Assert.Less(hand.y, crouched.y + 0.1f, "no higher than the chest");
-            var elbow = HumanSkeleton.CarryAt(HumanSkeleton.CarryElbow, crouched, standing);
-            Assert.Less(((HumanSkeleton.Carry - HumanSkeleton.CarryElbow) - (hand - elbow)).magnitude, 1e-5f, "the arm keeps its shape");
         }
 
         [Test]
@@ -378,7 +356,7 @@ namespace Stealth.Tests
             Assert.IsTrue(controller.animationClips.Where(c => c.name != "HumanGrip" && c.name != "HumanCup").All(c => UnityEditor.AssetDatabase.GetAssetPath(c).EndsWith("human_base.fbx")),
                 "one set of takes for everybody");
             Assert.IsNotNull(rig.Animator.GetComponent<HumanIK>(), "the IK relay beside the Animator");
-            Assert.IsTrue(rig.HandR != null && rig.FingersR != null, "the right hand's bones (the held thing lies there)");
+            Assert.IsTrue(rig.HandR != null, "the right hand's bone");
 
             Assert.IsEmpty(prefab.GetComponentsInChildren<Collider>(true), "the human is decoration: no colliders");
             var renderers = prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
@@ -457,10 +435,9 @@ namespace Stealth.Tests
             Assert.IsTrue(planted.Hips != null && planted.FootL != null && planted.FootR != null, "the bones that plant the feet");
             Assert.That(planted.AnkleHeight, Is.InRange(0.03f, 0.16f), "the ankle's height over the sole");
             Assert.IsTrue(planted.ToeL != null && planted.ToeR != null, "the balls of the feet: a heel up does not sink the toes");
-            Assert.IsNotNull(planted.Chest, "the chest the hand carries a thing before");
+            Assert.IsNotNull(planted.Chest, "the chest the hands on a wheel and a dial are counted from");
             Assert.That(planted.ChestStanding.y, Is.InRange(1.05f, 1.45f), "the standing chest's height, in the model's own size");
             Assert.Less(Mathf.Abs(planted.ChestStanding.x), 0.03f);
-            Assert.Greater(HumanSkeleton.Carry.y, planted.ChestStanding.y - 0.25f, "carried about the chest's height when standing");
             Assert.That(planted.BallHeight, Is.InRange(0.005f, 0.05f), "the ball's height over the sole");
             Assert.Less(planted.BallHeight, planted.AnkleHeight);
             var walking = planted.Animator.runtimeAnimatorController as UnityEditor.Animations.AnimatorController;

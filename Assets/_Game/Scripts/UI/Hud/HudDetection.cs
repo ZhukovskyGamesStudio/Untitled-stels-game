@@ -55,6 +55,8 @@ namespace Stealth.UI
         }
 
         const float DetectionArcMin = 0.12f, DetectionArcRange = 15f;
+        /// <summary>The icons' range with a margin over rounding: past it on the floor a mark is surely past <see cref="GameHUD.IconRange"/>.</summary>
+        const float CullRange = GameHUD.IconRange + 0.5f;
 
         /// <summary>
         /// The arcs' size, reference pixels (a 1280 × 720 canvas): close round the crosshair, thin, a short stretch of the
@@ -86,7 +88,7 @@ namespace Stealth.UI
             bool sees = me.Camera != null && !me.Downed;
             var cam = sees ? me.Camera.transform : null;
             var at = me.transform.position;
-            foreach (var d in Detector.All)
+            foreach (var d in Detector.Stirred)
             {
                 if (!sees) break;
                 float a = UiMath.ArcAwareness(d.AwarenessOf(me.ClientId), d.IsScanning);
@@ -106,7 +108,7 @@ namespace Stealth.UI
             foreach (var pair in m_Shown)
             {
                 var s = pair.Value;
-                bool live = sees && pair.Key != null && Detector.All.Contains(pair.Key)
+                bool live = sees && pair.Key != null && pair.Key.IsSpawned
                     && UiMath.ArcAwareness(pair.Key.AwarenessOf(me.ClientId), pair.Key.IsScanning) >= DetectionArcMin;
                 if (!live) s.Alpha = Mathf.MoveTowards(s.Alpha, 0f, ArcFade * dt);
                 if (s.Alpha <= 0f) { m_Gone.Add(pair.Key); continue; }
@@ -135,12 +137,16 @@ namespace Stealth.UI
                 var camPos = cam.transform.position;
                 var size = m_Hud.Size;
                 float now = Time.time;
-                foreach (var d in Detector.All)
+                foreach (var d in Detector.Stirred)
                 {
                     float mine = d.IsHacked ? 0f : d.AwarenessOf(me.ClientId);
                     bool bar = UiMath.ShowSuspicionBar(mine, d.IsChasing, d.IsScanning);
                     int icon = d.IsHacked ? 0 : UiMath.StateIcon(d.Awareness, d.IsInvestigating || d.IsScanning, d.IsChasing);
                     if (icon == 0 && !bar) continue;
+                    // the mark hangs straight over the robot (or its point): farther than the range on the floor, it is out of
+                    // range whatever its height — its body's renderers are not walked for it
+                    if (FlatMath.SqrDistance(d.Position, camPos) > CullRange * CullRange
+                        && (d is not RobotController || FlatMath.SqrDistance(d.transform.position, camPos) > CullRange * CullRange)) continue;
                     var top = MarkAt(d);
                     var to = top - camPos;
                     float dist = to.magnitude;

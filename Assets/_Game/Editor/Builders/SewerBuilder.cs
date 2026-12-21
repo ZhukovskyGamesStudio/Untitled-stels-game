@@ -259,9 +259,7 @@ namespace Stealth.EditorTools
             var piece = Prefab($"{PrefabsDir}/Vehicles/CargoPiece.prefab", () =>
             {
                 var go = new GameObject("CargoPiece");
-                var p = go.AddComponent<CargoPiece>();
-                p.MeshFilter = go.AddComponent<MeshFilter>();
-                p.Renderer = go.AddComponent<MeshRenderer>();
+                go.AddComponent<CargoPiece>();
                 var box = go.AddComponent<BoxCollider>();
                 box.isTrigger = true; // something to aim at, nothing to stumble over
                 box.center = new Vector3(0f, 0.11f, 0f);
@@ -949,7 +947,7 @@ namespace Stealth.EditorTools
         {
             var root = new GameObject("Car");
             root.AddComponent<NetworkObject>();
-            var nt = root.AddComponent<NetworkTransform>();
+            var nt = root.AddComponent<CarTransform>();
             nt.AuthorityMode = NetworkTransform.AuthorityModes.Owner;
             nt.UseUnreliableDeltas = true; // (a lost delta is outdated by the next: reliable ones queued up on a lossy link and the client fell tens of seconds behind)
             nt.SyncRotAngleX = false;

@@ -125,7 +125,7 @@ namespace Stealth.Player
                     if (LevelLayout.FloorOf(p.y) == floor) fallback.Add(p);
                 fallback.AddRange(layout.PlayerSpawns);
             }
-            if (!Unstuck.FindSpot(m_Player.transform.position, m_Player.Controller.radius, m_Player.Controller.height, fallback, m_Player.transform, out var spot))
+            if (!Unstuck.FindSpot(m_Player.transform.position, m_Player.Controller.radius, m_Player.Controller.height, fallback, out var spot))
             {
                 Commands?.ShowBanner(Loc.T("unstuck.none"));
                 return;
@@ -261,7 +261,6 @@ namespace Stealth.Player
             m_Player.Controller.enabled = false;
             m_Player.transform.SetPositionAndRotation(position, rotation);
             m_Player.Controller.enabled = true;
-            Stealth.Level.PassableForPlayers.Refresh(m_Player.Controller); // (a body switched off and on has lost what it went through)
             if (m_Player.Motor != null) m_Player.Motor.ResetMotion();
             m_Player.Link.Teleport(position, rotation);
             // A teleport is not running: motion and seismic sensors must not feel it (host side; remote jumps are filtered by speed).

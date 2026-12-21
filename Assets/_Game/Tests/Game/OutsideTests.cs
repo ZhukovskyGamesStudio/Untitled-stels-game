@@ -70,28 +70,28 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void EveryLootItemFitsInALockerCompartment()
+        public void WhatFitsALockerCompartmentStandsInsideIt()
         {
             // a compartment of the lockers facing −Z (Tools/Blender/kitchen.py model_lockers): the door 0.10…2.03 m, 0.47 m wide;
             // inside, the floor at 0.10 under the hat shelf (its underside at 1.66), 0.465 m deep behind the carcass's front edge
             var door = new Bounds(new Vector3(0f, 1.065f, -0.2445f), new Vector3(0.47f, 1.93f, 0.021f));
             var inside = new Bounds(new Vector3(0f, 0.8775f, 0.002f), new Vector3(0.47f, 1.555f, 0.465f));
+            int fit = 0;
             for (int shape = 0; shape < Items.ItemCatalog.Shapes.Length; shape++)
             {
-                if (Items.ItemCatalog.HasPhysics(shape)) continue; // real items stand by their model's size (ShovelTests)
-                var cells = Items.ItemCatalog.Shapes[shape].Cells;
-                var (pos, rot) = Items.StorageMath.LootPose(cells, door, Vector3.back, 0.46f, drawer: false);
-                int minX = cells.Min(c => c.x), maxX = cells.Max(c => c.x), minY = cells.Min(c => c.y), maxY = cells.Max(c => c.y);
-                float cx = (minX + maxX) / 2f, cy = (minY + maxY) / 2f, k = Items.StorageMath.ItemCell;
-                foreach (var c in cells)
-                    foreach (var corner in new[] { new Vector3(-0.5f, 0f, -0.5f), new Vector3(0.5f, 1f, 0.5f), new Vector3(-0.5f, 1f, 0.5f), new Vector3(0.5f, 0f, -0.5f) })
-                    {
-                        // grid X → model X, grid Y → model +Z (Tools/Blender/generate_models.py model_items), cells 0.96 of a cell
-                        var local = new Vector3((c.x - cx + corner.x * 0.96f) * k, corner.y * 0.96f * k, (c.y - cy + corner.z * 0.96f) * k);
-                        var p = pos + rot * local;
-                        Assert.IsTrue(inside.Contains(p), $"{Items.ItemCatalog.Shapes[shape].Id}: {p} sticks out of the compartment");
-                    }
+                if (!Items.ItemCatalog.IsLoot(shape)) continue;
+                var size = Items.ItemCatalog.ModelSize(shape);
+                if (!Items.StorageMath.Fits(size, door, Vector3.back, 0.46f, drawer: false)) continue;
+                fit++;
+                var (pos, rot) = Items.StorageMath.LootPose(size, door, Vector3.back, 0.46f, drawer: false);
+                for (int corner = 0; corner < 8; corner++)
+                {
+                    var local = Vector3.Scale(size, new Vector3((corner & 1) - 0.5f, corner >> 1 & 1, (corner >> 2) - 0.5f));
+                    var p = pos + rot * local;
+                    Assert.IsTrue(inside.Contains(p), $"{Items.ItemCatalog.Shapes[shape].Id}: {p} sticks out of the compartment");
+                }
             }
+            Assert.Greater(fit, 30, "a locker takes nearly everything");
         }
 
         [TestCase("Lockers", 2.0f, 2.1f, 0.97f, 1.03f)]

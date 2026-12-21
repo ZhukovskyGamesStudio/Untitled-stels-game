@@ -39,7 +39,7 @@ namespace Stealth.Player
         /// Owner: sitting in the car the player is carried by it (looking around freely, turning with it); E gets out on the
         /// car's side. The server decides the seats (<see cref="Vehicles.Car.SitServer"/>).
         /// </summary>
-        internal void UpdateSeat(bool menu)
+        internal void UpdateSeat()
         {
             var car = TheCar;
             int seat = m_Player.SeatIndex;
@@ -57,28 +57,20 @@ namespace Stealth.Player
                 if (seated)
                 {
                     // sitting down: eyes on the road
+                    m_LastSeat = seat;
                     m_Player.Motor.ResetLook();
                     m_Player.transform.rotation = Quaternion.Euler(0f, car.transform.eulerAngles.y, 0f);
                     m_Player.Motor.SetPitch(6f);
                 }
                 m_Player.Controller.enabled = !seated;
-                if (!seated) Stealth.Level.PassableForPlayers.Refresh(m_Player.Controller); // (out of the seat: through desk monitors again)
                 Audio.Sfx.At(Audio.Sfx.Bank?.Land, m_Player.transform.position, 0.6f, Audio.Sfx.Group.Footsteps);
             }
             if (!seated) return;
+            if (m_LastSeat != seat) Audio.Sfx.At(Audio.Sfx.Bank?.Land, car.Seats[seat].position, 0.6f, Audio.Sfx.Group.Footsteps); // moved over to another seat
             m_LastSeat = seat;
             m_Player.transform.position = car.Seats[seat].position - Vector3.up * PlayerController.SeatDrop;
             // the body sits facing the road (turned on the seat a little at most, Motor.BodyYaw), turning with the car
             m_Player.transform.rotation = Quaternion.Euler(0f, car.transform.eulerAngles.y + m_Player.Motor.BodyYaw, 0f);
-            // the front seats get out through their door (CarDoor: look at it, E — E is also the glovebox's button); the bed's
-            // seats have no door: E anywhere
-            if (seat >= 2 && !menu && !m_Player.CursorMode && Controls.Pressed(GameAction.Interact))
-            {
-                // this press is spent: on the host the seat is freed at once, and the same E must not sit us down again
-                // on the seat we are still standing on (UpdateUse runs later this frame)
-                UseWaitRelease = true;
-                m_Player.Link.SendUse(UseKind.CarSeat, seat);
-            }
         }
 
         /// <summary>
@@ -138,6 +130,7 @@ namespace Stealth.Player
         }
 
         readonly HoldProgress<Interactable> m_UseHeld = new();
+        System.Func<Interactable, bool> m_Takes;
 
         internal bool UseWaitRelease;
 
@@ -145,12 +138,21 @@ namespace Stealth.Player
         internal void UpdateUse(bool holdE)
         {
             bool busy = m_Player.ReviveTarget != null || m_Player.HackTarget != null || m_Player.DoorTarget != null || m_Player.SafeTarget != null || m_Player.TerminalTarget != null || m_Player.StorageTarget != null
-                        || m_Player.Cracking != null || m_Player.AtConsole != null || m_Player.CursorMode || m_Player.SeatIndex >= 2 || m_Player.AtUpgrades || m_Player.AtCamp != null; // (seats 0–1: their door, the button; the rest get out with E anywhere)
-            m_Player.UseTarget = busy ? null : Interactable.Near(m_Player, m_Player.Hands, m_Player.View);
+                        || m_Player.Cracking != null || m_Player.AtConsole != null || m_Player.CursorMode || m_Player.AtUpgrades || m_Player.AtCamp != null;
+            m_Player.UseTarget = busy ? null : ReachSearch.Nearest(m_Player.transform.position, m_Player.Hands, float.PositiveInfinity, m_Player.View,
+                m_Takes ??= i => i.WorksFrom(m_Player.SeatIndex >= 0) && i.Usable(m_Player));
             bool available = false;
             m_Player.UsePrompt = m_Player.UseTarget != null ? m_Player.UseTarget.Prompt(m_Player, out available) : null;
             m_Player.UseAvailable = m_Player.UseTarget != null && available;
             if (!holdE) UseWaitRelease = false;
+            // the front seats get out through their door (CarDoor: look at it, E); the rest have none of their own: E at nothing else
+            if (m_Player.SeatIndex >= 2 && m_Player.UseTarget == null && !m_Player.CursorMode && !UseWaitRelease && Controls.Pressed(GameAction.Interact))
+            {
+                UseWaitRelease = true;
+                m_Player.UseProgress = 0f;
+                m_Player.Link.SendUse(UseKind.CarSeat, m_Player.SeatIndex);
+                return;
+            }
             if (m_Player.UseTarget == null || !m_Player.UseAvailable || UseWaitRelease) { m_Player.UseProgress = 0f; return; }
             float hold = m_Player.UseTarget.HoldTime;
             bool done = hold <= 0f ? Controls.Pressed(GameAction.Interact) : holdE && m_UseHeld.Hold(m_Player.UseTarget, m_Player.Loadout.WorkDt, hold);

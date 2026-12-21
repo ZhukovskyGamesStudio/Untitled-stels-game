@@ -161,11 +161,13 @@ namespace Stealth.Player
         /// <summary>
         /// How much of the game a deafened player hears, 0..1 (a banshee's shriek, the user 2026-12-17: «5 seconds he hears
         /// nothing at all, then hearing comes back bit by bit»): nothing until <paramref name="deafUntil"/>, then back over
-        /// <see cref="AilmentSettings.DeafReturn"/> — slowly at first, the last of it quicker.
+        /// <see cref="AilmentSettings.DeafReturn"/> — slowly at first, the last of it quicker. A <paramref name="deafUntil"/>
+        /// of 0 or less is "never deafened" (the field's start): the server's time begins at 0 when a session is hosted, and
+        /// read as a deafness ending then every player came into the camp deaf, hearing coming back over the first seconds.
         /// </summary>
         public static float Hearing(double now, double deafUntil, AilmentSettings s)
         {
-            if (now >= deafUntil + s.DeafReturn) return 1f;
+            if (deafUntil <= 0.0 || now >= deafUntil + s.DeafReturn) return 1f;
             if (now < deafUntil) return 0f;
             float t = Mathf.Clamp01((float)(now - deafUntil) / Mathf.Max(0.01f, s.DeafReturn));
             return t * t * (3f - 2f * t);
@@ -204,7 +206,12 @@ namespace Stealth.Player
         public static void Add(HazardKind kind, Vector3 position, float radius, double until) =>
             s_All.Add(new Patch { Kind = kind, Position = position, Radius = radius, Until = until });
 
-        public static void Expire(double now) => s_All.RemoveAll(p => p.Until <= now);
+        public static void Expire(double now)
+        {
+            // (asked every frame: a loop, not RemoveAll with a lambda that captures the time)
+            for (int i = s_All.Count - 1; i >= 0; i--)
+                if (s_All[i].Until <= now) s_All.RemoveAt(i);
+        }
 
         public static void Clear() => s_All.Clear();
 

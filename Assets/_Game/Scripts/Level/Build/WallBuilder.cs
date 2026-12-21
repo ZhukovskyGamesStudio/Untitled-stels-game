@@ -158,8 +158,8 @@ namespace Stealth.Level
         void Wall(int index)
         {
             var w = Plan.Walls[index];
-            var openings = Plan.OpeningsOf(index);
-            foreach (var o in openings) if (o.Kind == EdgeType.Open) return; // an open passage: no wall at all
+            var openings = Plan.OpeningIndicesOf(index); // (the doorways' indices)
+            foreach (int i in openings) if (Plan.Openings[i].Kind == EdgeType.Open) return; // an open passage: no wall at all
             float y = LevelLayout.FloorY(w.Floor);
             var dir = w.Dir;
             var a3 = new Vector3(w.A.x, y, w.A.y);
@@ -192,7 +192,7 @@ namespace Stealth.Level
             m_Faces.StraightB = RunsOn(index, w.B);
             // the cuts along the wall in order: the plan's openings and the windows (a real hole with glass in it)
             var cuts = new List<(float at, int opening, float width)>();
-            for (int k = 0; k < openings.Count; k++) cuts.Add((openings[k].At, k, 0f));
+            for (int k = 0; k < openings.Count; k++) cuts.Add((Plan.Openings[openings[k]].At, k, 0f));
             if (m_WindowCuts.TryGetValue(index, out var windows)) foreach (var (at, width) in windows) cuts.Add((at, -1, width));
             cuts.Sort((x, y) => x.at.CompareTo(y.at));
             foreach (var cut in cuts)
@@ -212,7 +212,8 @@ namespace Stealth.Level
                     cornerA = false;
                     continue;
                 }
-                var o = openings[cut.opening];
+                int doorway = openings[cut.opening];
+                var o = Plan.Openings[doorway];
                 if (o.Kind == EdgeType.Illusion)
                 {
                     // the entrance of a hidden room: a wall to look at (with all its decor), nothing to bump into
@@ -227,7 +228,7 @@ namespace Stealth.Level
                 }
                 bool vent = o.Kind == EdgeType.Vent, squeeze = o.Kind == EdgeType.Squeeze;
                 bool breach = o.Kind == EdgeType.Breach, hole = o.Kind == EdgeType.Hole, window = o.Kind == EdgeType.InnerWindow;
-                bool vault = m_Doors.IsVaultDoorway(index, o) || o.Kind == EdgeType.Lift, booth = m_Doors.IsBoothDoorway(index, o); // (the lift's portal, like the vault's ring: its own frame)
+                bool vault = m_Doors.IsVaultDoorway(doorway) || o.Kind == EdgeType.Lift, booth = doorway == Layout.BoothDoorway; // (the lift's portal, like the vault's ring: its own frame)
                 bool lift = o.Kind == EdgeType.Lift;
                 float clear = LevelMetrics.ClearWidth(lift ? LevelMetrics.LiftDoorWidth : vault ? LevelMetrics.VaultDoorWidth : booth ? LevelMetrics.VehicleDoorWidth
                     : o.Kind == EdgeType.Door && o.Width > 0.5f && o.Width < LevelMetrics.DoorWidth - 0.01f ? o.Width : LevelMetrics.OpeningWidth(o.Kind));
@@ -250,7 +251,7 @@ namespace Stealth.Level
                 var mid = a3 + d3 * o.At;
                 // a window between rooms has a sill like a vent and a frame of its own; breaches and holes are ruins, no door trim
                 Shell.Openings.Add(new WallOpening { Center = mid, Along = d3, Width = clear, Height = openH, Vent = vent || window, Exterior = w.Exterior,
-                    Squeeze = squeeze || breach || hole, Vault = vault, Floor = CurrentFloor });
+                    Squeeze = squeeze || breach || hole, Vault = vault, Floor = CurrentFloor, Doorway = doorway });
                 // The vent frame and the exit sign are modelled along local X; turn them to the wall direction.
                 var along = Quaternion.LookRotation(new Vector3(-d3.z, 0, d3.x));
                 if (lift) m_Doors.PlaceLiftDoor(mid, d3, inner);
@@ -258,7 +259,7 @@ namespace Stealth.Level
                 {
                     // shut by its grille until someone works it loose (the grille knows its doorway)
                     var frame = Place(o.High && Art.HighVentFrame != null ? Art.HighVentFrame : Art.VentFrame, "VentFrame", mid, along);
-                    if (frame.TryGetComponent<VentGrille>(out var grille)) grille.Configure(m_Doors.DoorwayIndex(mid));
+                    if (frame.TryGetComponent<VentGrille>(out var grille)) grille.Configure(doorway);
                 }
                 else if (window) { if (Art.InnerWindowFrame != null) Place(Art.InnerWindowFrame, "InnerWindow", mid, along); }
                 else if (breach || hole)
@@ -299,7 +300,7 @@ namespace Stealth.Level
                         exit.HingeRight();
                 }
                 else if (squeeze) { if (Art.SqueezeFrame != null) Place(Art.SqueezeFrame, "SqueezeFrame", mid, along); }
-                else if (Art.ExitSign != null && !vault && CurrentFloor >= Layout.Ground && m_Doors.OnEscapeRoute(w)) Place(Art.ExitSign, "ExitSign", mid + d3 * (LampOver(mid) ? 0.36f : 0f) + Vector3.up * (LevelMetrics.DoorHeight + 0.14f), along); // (beside the door's lock lamp; none in the basement)
+                else if (Art.ExitSign != null && !vault && CurrentFloor >= Layout.Ground && m_Doors.OnEscapeRoute(w)) Place(Art.ExitSign, "ExitSign", mid + d3 * (LampOver(doorway) ? 0.36f : 0f) + Vector3.up * (LevelMetrics.DoorHeight + 0.14f), along); // (beside the door's lock lamp; none in the basement)
                 from = o1;
                 cornerA = false;
             }
@@ -309,16 +310,10 @@ namespace Stealth.Level
         }
 
         /// <summary>The door in this doorway may have a lock lamp over it: it is locked, or opens to a key.</summary>
-        bool LampOver(Vector3 mid)
+        bool LampOver(int doorway)
         {
-            for (int i = 0; i < Layout.AutoDoors.Count; i++)
-            {
-                var at = Layout.AutoDoors[i].position;
-                if (Mathf.Abs(at.y - mid.y) > 1f || new Vector2(at.x - mid.x, at.z - mid.z).sqrMagnitude > 0.04f) continue;
-                if (Layout.LockedDoors.Contains(i)) return true;
-                foreach (var k in Layout.KeyDoors) if (k.Door == i) return true;
-            }
-            return false;
+            int door = Layout.AutoDoors.IndexOf(doorway);
+            return door >= 0 && (Layout.LockedDoors.Contains(door) || Layout.KeyDoors.Exists(k => k.Door == door));
         }
 
         /// <summary>A wall block exactly from <paramref name="a"/> to <paramref name="b"/> (no overlap with neighbours), any direction.</summary>

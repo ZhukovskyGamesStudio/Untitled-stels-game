@@ -93,8 +93,7 @@ namespace Stealth.Level
 
         MaterialPropertyBlock m_Block;
         int m_Shown = -1;
-        int m_Count = -1, m_Cameras = -1;
-        float m_NextCount;
+        int m_Count = -1, m_Cameras = -1, m_Storeys = -1;
         readonly List<int> m_Slots = new(), m_Floors = new();
 
         /// <summary>Standing as a kiosk (the door's station, or a map terminal with no desk): one screen, no monitors.</summary>
@@ -106,17 +105,26 @@ namespace Stealth.Level
         /// <summary>A map terminal: the floor on each of its pictures, lowest first (<see cref="MonitorRules.MapFloors"/>).</summary>
         public IReadOnlyList<int> MapFloors => m_Floors;
 
-        void OnEnable() => s_All.Add(this);
+        static readonly Numbered<SecurityTerminal> s_ByIndex = new();
+
+        void OnEnable()
+        {
+            s_All.Add(this);
+            s_ByIndex.Put(Index, this);
+        }
 
         void OnDisable()
         {
             s_All.Remove(this);
+            s_ByIndex.Drop(Index, this);
             if (s_Feeding == this) s_Feeding = null;
         }
 
         public void Configure(int index, TerminalKind kind, bool kiosk = false)
         {
+            s_ByIndex.Drop(Index, this);
             Index = index;
+            if (isActiveAndEnabled) s_ByIndex.Put(Index, this);
             Kind = kind;
             // the door's terminal is a kiosk, never mistaken for the robots' console (and a map terminal with no desk to stand on)
             // a charging room's overload terminal is its own console: a screen showing the room and one power dial
@@ -140,8 +148,10 @@ namespace Stealth.Level
             Show();
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("SecurityTerminal.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             LayOut();
             Sound(); // (first: it times the overflow that Show reads — Off)
             Feed();
@@ -149,19 +159,17 @@ namespace Stealth.Level
             if (Kind == TerminalKind.Overload) PoseDial();
         }
 
-        /// <summary>The monitors its work needs lit, the rest dark (re-counted twice a second: the cameras come with the robots).</summary>
+        /// <summary>The monitors its work needs lit, the rest dark (again when a camera more or less is in the house: they come with the robots).</summary>
         void LayOut()
         {
-            if (Index < 0 || (Time.unscaledTime < m_NextCount && m_Count >= 0)) return;
-            m_NextCount = Time.unscaledTime + 0.5f;
+            if (Index < 0) return;
             int floors = ActiveLevel.Layout != null ? ActiveLevel.Layout.Floors : 1;
-            int cameras = 0;
-            if (Kind == TerminalKind.Cameras)
-                foreach (var d in Detector.All) if (d.Kind == RobotKind.Camera) cameras++;
-            int count = MonitorRules.Count(Kind, floors, cameras);
-            if (count == m_Count && cameras == m_Cameras) return;
-            m_Count = count;
+            int cameras = Kind == TerminalKind.Cameras ? Detector.CountOf(RobotKind.Camera) : 0;
+            if (m_Count >= 0 && cameras == m_Cameras && floors == m_Storeys) return;
+            m_Storeys = floors;
             m_Cameras = cameras;
+            int count = MonitorRules.Count(Kind, floors, cameras);
+            m_Count = count;
             m_Shown = -1;
             m_Slots.Clear();
             m_Slots.AddRange(MonitorRules.Slots(count));
@@ -169,6 +177,7 @@ namespace Stealth.Level
             if (Monitors == null) return;
             for (int i = 0; i < Monitors.Length; i++)
                 if (Monitors[i] != null && Monitors[i].activeSelf != m_Slots.Contains(i)) Monitors[i].SetActive(m_Slots.Contains(i));
+            ShadowRests.StirParts(this);
         }
 
         /// <summary>
@@ -407,7 +416,7 @@ namespace Stealth.Level
         Pose? m_View;
 
         /// <summary>Its power dial's setting (<see cref="ChargePower"/>: 0 … 20 for 0 … 200 %) as the server has it.</summary>
-        public int Level => Kind == TerminalKind.Overload ? ChargePower.LevelOf(World.IsOpened, Index) : ChargePower.Default;
+        public int Level => Kind == TerminalKind.Overload ? ChargePower.LevelOf(World.State.Opened, Index) : ChargePower.Default;
 
         /// <summary>The setting it shows: the player at it sees their own turn at once, before the server's comes back.</summary>
         public int ShownLevel => Time.time < m_LocalUntil && !Spent ? m_LocalLevel : Level;
@@ -519,6 +528,7 @@ namespace Stealth.Level
             var turn = Quaternion.AngleAxis(ChargePower.Angle(m_DialShown), m_Axis);
             foreach (var (part, pos, rot) in m_Dial)
                 if (part != null) part.SetLocalPositionAndRotation(m_Pivot + turn * (pos - m_Pivot), turn * rot);
+            ShadowRests.StirParts(this);
         }
 
         void Show()
@@ -585,7 +595,7 @@ namespace Stealth.Level
 
         /// <summary>The terminal a player can use from here (same floor, nothing in between), or null.</summary>
         public static SecurityTerminal Near(Vector3 player, Vector3 hands, float reach = Reach, Player.Aim? aim = null)
-            => ReachSearch.Nearest(All, player, hands, reach, aim);
+            => ReachSearch.Nearest<SecurityTerminal>(player, hands, reach, aim);
 
         bool IReachTarget.CanReach(Vector3 player) => Index >= 0;
         (Vector3, Vector3, float) IReachTarget.AimSpan => (transform.position + Vector3.up * 0.6f, transform.position + Vector3.up * 1.3f, 0.55f);
@@ -594,11 +604,8 @@ namespace Stealth.Level
         Transform IReachTarget.ReachRoot => transform;
         Vector3? IReachTarget.HandsTo => transform.position + Vector3.up * 0.9f;
 
-        public static SecurityTerminal Find(int index)
-        {
-            foreach (var t in All) if (t.Index == index) return t;
-            return null;
-        }
+        /// <summary>The terminal with this index in the house, or null.</summary>
+        public static SecurityTerminal Find(int index) => s_ByIndex.Of(index);
 
         /// <summary>
         /// What the terminal shows: the cameras nearest first (camera terminal, seen through them), or a list of every robot
@@ -614,9 +621,17 @@ namespace Stealth.Level
                 // the cameras have a terminal of their own: the hacking one lists the robots and the other devices
                 if (kind == TerminalKind.Cameras ? camera : !camera) into.Add(d);
             }
-            if (kind == TerminalKind.Cameras) into.Sort((a, b) => (a.Position - from).sqrMagnitude.CompareTo((b.Position - from).sqrMagnitude));
-            else into.Sort(HackListOrder);
+            if (kind == TerminalKind.Cameras)
+            {
+                s_SortFrom = from; // (read by the cached comparison at once: a lambda over `from` would be made anew each call)
+                into.Sort(s_NearestFirst);
+            }
+            else into.Sort(s_HackListOrder);
         }
+
+        static Vector3 s_SortFrom;
+        static readonly System.Comparison<Detector> s_NearestFirst = (a, b) => (a.Position - s_SortFrom).sqrMagnitude.CompareTo((b.Position - s_SortFrom).sqrMagnitude);
+        static readonly System.Comparison<Detector> s_HackListOrder = HackListOrder;
 
         /// <summary>The hacking terminal's list order: by kind, then by network id (stable, and nothing about distance).</summary>
         public static int HackListOrder(Detector a, Detector b)
@@ -630,8 +645,10 @@ namespace Stealth.Level
         static void ResetStatics()
         {
             s_All.Clear();
+            s_ByIndex.Clear();
             s_Corners.Clear();
             s_Feeding = default;
+            s_SortFrom = default;
         }
     }
 }

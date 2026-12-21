@@ -370,7 +370,7 @@ GameObject:
   - component: {fileID: 7869356238266079717}
   - component: {fileID: 4584201789935168366}
   - component: {fileID: 2500057686979661114}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: SensorRelay
   m_TagString: Untagged
   m_Icon: {fileID: 0}

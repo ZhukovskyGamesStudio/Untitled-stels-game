@@ -194,21 +194,24 @@ namespace Stealth.Level
             return rooms[rooms.Count - 1];
         }
 
-        /// <summary>A random doorway for a pressure plate (not next to the hatch); it is removed from the list. False if none.</summary>
-        internal static bool TakeDoorway(List<LaserSpot> doors, System.Random rng, Vector3 hatch, out LaserSpot spot, System.Func<Vector3, bool> calm = null)
+        /// <summary>
+        /// A random doorway for a pressure plate out of <paramref name="doors"/> (indices in <see cref="LevelLayout.Doorways"/>;
+        /// not next to the hatch, not a calm one); it is removed from the list. False if none.
+        /// </summary>
+        internal static bool TakeDoorway(LevelLayout l, List<int> doors, System.Random rng, out int doorway, System.Func<int, bool> calm)
         {
-            spot = default;
+            doorway = -1;
             var free = new List<int>();
             for (int i = 0; i < doors.Count; i++)
             {
-                var p = doors[i].Position;
-                if (calm != null && calm(p)) continue;
-                if (LevelLayout.FloorOf(p.y) == 0 && Vector3.Distance(p, hatch) < MinDeviceDistanceToHatch) continue;
+                if (calm(doors[i])) continue;
+                var p = l.Doorways[doors[i]].Position;
+                if (LevelLayout.FloorOf(p.y) == 0 && Vector3.Distance(p, l.HatchPosition) < MinDeviceDistanceToHatch) continue;
                 free.Add(i);
             }
             if (free.Count == 0) return false;
             int k = free[rng.Next(free.Count)];
-            spot = doors[k];
+            doorway = doors[k];
             doors.RemoveAt(k);
             return true;
         }
@@ -219,12 +222,11 @@ namespace Stealth.Level
         /// </summary>
         internal static void OwnDoors(LevelLayout l)
         {
-            foreach (var d in l.Doorways)
-                if (DoorRules.Always(l, d)) l.AutoDoors.Add(new Pose(d.Position, d.Rotation));
+            for (int i = 0; i < l.Doorways.Count; i++)
+                if (DoorRules.Always(l, l.Doorways[i])) l.AutoDoors.Add(i);
             if (l.BoothDoorway < 0) return;
-            var bd = l.Doorways[l.BoothDoorway];
             l.BoothDoor = l.AutoDoors.Count;
-            l.AutoDoors.Add(new Pose(bd.Position, bd.Rotation));
+            l.AutoDoors.Add(l.BoothDoorway);
         }
     }
 }

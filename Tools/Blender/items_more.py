@@ -16,7 +16,7 @@ Same conventions as poi.py's items (item_book_model, item_cans_model…): real-l
 Blender X, resting on z = 0, centred in XY (export() settles every model there), Blender -Y = Unity +Z, the Unity import
 mirrors Blender X. Object names are material roles: Body, Accent*, Trim*, Eye* (glows). The tablet's EyeScreen has its
 own 0..1 UVs over the screen face (u along +X, v along +Y, seen from above) so a picture can be put on it.
-Grid pieces of these items: generate_models.SHAPES; backpack pictures: item_icons.ITEMS.
+Backpack pictures: item_icons.ITEMS.
 """
 import math
 import os

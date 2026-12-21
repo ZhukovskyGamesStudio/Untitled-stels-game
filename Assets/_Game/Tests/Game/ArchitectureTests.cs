@@ -641,15 +641,10 @@ namespace Stealth.Tests
             Assert.Greater(originals.Count, 4, "the spider's model is missing");
             foreach (var style in config.Styles.Where(s => s.Geometry.Family != ModelFamily.None))
             {
-                var own = config.StyleModels.Where(m => m.Style == style && m.Variant < 0).SelectMany(m => m.From).ToHashSet();
+                var own = config.StyleModels.Where(m => m.Style == style).SelectMany(m => m.From).ToHashSet();
                 foreach (var mesh in originals)
                     Assert.IsTrue(own.Contains(mesh), $"{style.name}: no own version of {mesh.name} ({AssetDatabase.GetAssetPath(mesh)})");
             }
-            // every style has the four departments of players, each with the six parts of the player model
-            foreach (var style in config.Styles)
-                for (int d = 0; d < 4; d++)
-                    Assert.AreEqual(1, config.StyleModels.Count(m => m.Style == style && m.Variant == d && m.To.Length == 6), // body, two legs, accent, face, glasses
-                        $"{style.name}: no player of department {d}");
             foreach (ModelFamily t in System.Enum.GetValues(typeof(ModelFamily)))
             {
                 if (t == ModelFamily.None || !ModelFamilies.InUse(t)) continue;

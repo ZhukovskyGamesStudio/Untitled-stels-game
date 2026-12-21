@@ -152,6 +152,41 @@ namespace Stealth.Tests
             Assert.AreEqual(SecurityPalette.Off, plate.Status.Current, "a plate senses with neither eyes nor ears: nothing glows on it");
         }
 
+        /// <summary>The network twin sends a detector's state only when told: a change nobody told of would never reach the clients.</summary>
+        [Test]
+        public void EveryChangeOfADetectorsStateIsTold()
+        {
+            m_Plate = Spawn("Sensors/SensorMotion.prefab", Vector3.zero);
+            var d = m_Plate.GetComponent<Detector>();
+            d.Spawned(new FakeDetectorLink(), 4, isServer: true);
+            int told = 0;
+            d.Changed += () => told++;
+            void Told(string what, System.Action change)
+            {
+                var was = d.Snapshot;
+                told = 0;
+                change();
+                Assert.IsFalse(was.Equals(d.Snapshot), $"{what}: the state changed");
+                Assert.Greater(told, 0, $"{what}: and the twin heard of it");
+                told = 0;
+                change();
+                Assert.AreEqual(0, told, $"{what}: the same again is no news");
+            }
+            Told("mode", () => d.SetMode(1));
+            Told("variant", () => d.SetVariant(2));
+            Told("target", () => d.SetTarget(7));
+            Told("mark", () => d.MarkServer(50f));
+            Told("aim", () => d.SetAim(30));
+            Told("anchor", () => d.SetAnchor(Vector3.one));
+            Told("charge", () => d.SetCharge(0.5f));
+            Told("cargo", () => d.SetCargo(18));
+            Told("awareness", () => d.ReportAwarenessServer(1f, new FakeIntruder { ClientId = 7 }));
+            told = 0;
+            d.HackServer(100f);
+            Assert.IsTrue(d.Snapshot.Hacked);
+            Assert.Greater(told, 0, "hacked");
+        }
+
         [Test]
         public void ReplicatedDetectorStateDrivesTheLook()
         {

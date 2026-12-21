@@ -119,7 +119,7 @@ namespace Stealth.Tests
                 {
                     bool Its(int door)
                     {
-                        var d = DoorRules.DoorwayAt(l, l.AutoDoors[door].position);
+                        var d = l.DoorwayOf(door);
                         return d.RoomA == r.Id || d.RoomB == r.Id;
                     }
                     Assert.IsFalse(l.KeyDoors.Any(k => Its(k.Door)), $"{Name(l)}: no key door before the lifts");

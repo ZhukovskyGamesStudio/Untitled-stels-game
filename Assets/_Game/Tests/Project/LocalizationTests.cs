@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -43,7 +43,7 @@ namespace Stealth.Tests
         public void EveryKeyInTheCodeIsInTheTables()
         {
             Loc.Reload();
-            var call = new Regex(@"(?:Loc\.(?:T|F|Pack|Has)|\bL)\(\s*""([a-z][\w\.\-]*)""");
+            var call = new Regex(@"(?:Loc\.(?:T|F|Pack|Has)|\bL|\.Format|new WholeTexts)\(\s*""([a-z][\w\.\-]*)""");
             var plural = new Regex(@"Loc\.Plural\(\s*""([a-z][\w\.\-]*)""");
             var missing = new List<string>();
             foreach (var file in SourceFiles("Scripts", "Editor"))

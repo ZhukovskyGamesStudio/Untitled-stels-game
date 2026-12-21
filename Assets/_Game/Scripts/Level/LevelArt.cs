@@ -264,9 +264,17 @@ namespace Stealth.Level
 
         Loadable<GameObject> RoomLoadable(PropKind kind)
         {
-            if (RoomProps != null) foreach (var p in RoomProps) if (p.Kind == kind) return p.Prefab;
-            return null;
+            if (RoomProps == null) return null;
+            if (m_ByKind == null || m_ByKindOf != RoomProps)
+            {
+                (m_ByKind, m_ByKindOf) = (new Dictionary<PropKind, Loadable<GameObject>>(), RoomProps);
+                foreach (var p in RoomProps) m_ByKind.TryAdd(p.Kind, p.Prefab);
+            }
+            return m_ByKind.TryGetValue(kind, out var l) ? l : null;
         }
+
+        [System.NonSerialized] Dictionary<PropKind, Loadable<GameObject>> m_ByKind;
+        [System.NonSerialized] PropPrefab[] m_ByKindOf; // (the builder puts another list in: then it is gone through again)
 
         /// <summary>The themed pieces this art holds loaded now (playing): what <see cref="LoadSteps"/> loaded, until released.</summary>
         [System.NonSerialized] readonly HashSet<PropKind> m_Held = new();

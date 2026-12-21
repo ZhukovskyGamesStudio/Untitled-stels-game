@@ -23,6 +23,16 @@ namespace Stealth.Game
     /// </summary>
     public class GameManager : MonoBehaviour, IWorldState, IRunView, IItemSpawner, IAlarm, IRunCommands
     {
+        static readonly Unity.Profiling.ProfilerMarker s_GmRevealMap = new("GM.RevealMap");
+        static readonly Unity.Profiling.ProfilerMarker s_GmHolesWalls = new("GM.HolesWalls");
+        static readonly Unity.Profiling.ProfilerMarker s_GmDriveSewer = new("GM.DriveSewer");
+        static readonly Unity.Profiling.ProfilerMarker s_GmStats = new("GM.Stats");
+        static readonly Unity.Profiling.ProfilerMarker s_GmLuresHacksSensors = new("GM.LuresHacksSensors");
+        static readonly Unity.Profiling.ProfilerMarker s_GmDoorsLift = new("GM.DoorsLift");
+        static readonly Unity.Profiling.ProfilerMarker s_GmObjectiveEntry = new("GM.ObjectiveEntry");
+        static readonly Unity.Profiling.ProfilerMarker s_GmCampArrival = new("GM.CampArrival");
+        static readonly Unity.Profiling.ProfilerMarker s_GmShredder = new("GM.Shredder");
+        static readonly Unity.Profiling.ProfilerMarker s_GmRouteReinforcementsCaptives = new("GM.RouteReinforcementsCaptives");
         // the scene's one-of-a-kind objects it uses (null when there is none)
         static PlayerController LocalPlayer => PlayerController.Local;
         static Car TheCar => Car.Active;
@@ -199,9 +209,8 @@ namespace Stealth.Game
         /// <summary>The row of the next column the team voted for (-1 = not decided).</summary>
         public int ChosenLane { get; internal set; } = -1;
         /// <summary>Hacked doors and cracked safes of this house (<see cref="OpenKeys"/>).</summary>
-        internal readonly HashSet<int> OpenedKeys = new();
-        public IReadOnlyCollection<int> Opened => OpenedKeys;
-        public int OpenedVersion { get; internal set; }
+        internal readonly KeySet OpenedKeys = new();
+        public IKeySet Opened => OpenedKeys;
         internal SewerLocation SewerSite;
 
         /// <summary>Server: loot hidden behind a drawer / locker door (<see cref="OpenKeys.Storage"/> → shape, colour) until it is opened.</summary>
@@ -228,6 +237,10 @@ namespace Stealth.Game
         /// <summary>A player standing here can use the stash of a hatch (the entry or the exit of the house).</summary>
         public bool CanTradeAt(Vector3 position) => Sewer.StashAt(position) != null;
         float m_NextReveal;
+        /// <summary>Where each player's eyes last looked round the map from, in which house, with how many openings in its walls.</summary>
+        readonly Dictionary<PlayerController, (ExplorationMap map, Vector3 eye, int openings)> m_LookedFrom = new();
+        /// <summary>Eyes that moved less than this see no more of the map than they did, metres (a tile is half a metre).</summary>
+        const float LookAgainAfter = 0.05f;
         /// <summary>The stash in the house's entry hatch: what came up from the car (it stays in the house unless carried to the exit).</summary>
         public TeamStash Stash { get; } = new();
         public RunState Run => m_Run;
@@ -264,7 +277,7 @@ namespace Stealth.Game
                 var options = RouteOptions;
                 if (options.Count == 0) return Quota;
                 int best = int.MaxValue;
-                foreach (int lane in options) best = Mathf.Min(best, CostOf(lane));
+                for (int i = 0; i < options.Count; i++) best = Mathf.Min(best, CostOf(options[i])); // (no boxed enumerator: read every frame)
                 return best;
             }
         }
@@ -349,10 +362,8 @@ namespace Stealth.Game
         /// <summary>Where the alarm's siren is now: on what raised it (a robot moves on), else where it was raised.</summary>
         public Vector3 AlarmSourceNow()
         {
-            if (AlarmBy != 0)
-                foreach (var d in Detector.All)
-                    if (d != null && d.NetId == AlarmBy) return d.transform.position;
-            return AlarmAt;
+            var raiser = AlarmBy != 0 ? Detector.Find(AlarmBy) : null;
+            return raiser != null ? raiser.transform.position : AlarmAt;
         }
 
         /// <summary>Any banner on this peer (the HUD shows it, the sound director answers it).</summary>
@@ -414,8 +425,10 @@ namespace Stealth.Game
         {
             OpenedKeys.Clear();
             foreach (var k in keys) OpenedKeys.Add(k);
-            OpenedVersion++;
         }
+
+        /// <summary>Client: the server opened or shut one thing.</summary>
+        public void ApplyOpened(int key, bool open) => OpenedKeys.Set(key, open);
 
         internal void EnsureRoute(int runSeed)
         {
@@ -473,9 +486,9 @@ namespace Stealth.Game
             float from = Time.realtimeSinceStartup;
             // (a few frames first: the field sees the furniture and the style that went up in the last steps)
             for (int i = 0; i < 3; i++) yield return null;
-            while (!RoomFillField.LightReady(seed) && Time.realtimeSinceStartup - from < Arrival.LightWait) yield return null;
+            while (!RoomGIField.LightReady(seed) && Time.realtimeSinceStartup - from < Arrival.LightWait) yield return null;
             if (BuiltSeed != seed) yield break; // (another house started meanwhile)
-            if (!RoomFillField.LightReady(seed)) Debug.LogWarning($"[Game] house {seed}: its light is not solved after {Arrival.LightWait:0} s — it shows unlit until it is");
+            if (!RoomGIField.LightReady(seed)) Debug.LogWarning($"[Game] house {seed}: its light is not solved after {Arrival.LightWait:0} s — it shows unlit until it is");
             else if (Debug.isDebugBuild) Debug.Log($"[Game] house {seed}: light solved {Time.realtimeSinceStartup - from:0.0} s after it was built");
             LocalPlayer?.ReportBuilt(seed);
         }
@@ -590,28 +603,33 @@ namespace Stealth.Game
         /// <summary>Players in the session (at least 1).</summary>
         internal static int TeamSize => Mathf.Max(1, PlayerController.All.Count);
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("GameManager.Update");
         void Update()
         {
-            UnityEngine.Profiling.Profiler.BeginSample("GM.RevealMap");
+            using var frameMark = s_UpdateMark.Auto();
+            World.Tell(); // what was opened, shut or switched since the last frame
+            var gmRevealMapMark = s_GmRevealMap.Auto();
             Pings.Expire(Time.time);
             RevealMap();
-            UnityEngine.Profiling.Profiler.EndSample();
+            gmRevealMapMark.Dispose();
             _ = Book; // this run's recipes on every peer (a blueprint's worth reads them)
-            UnityEngine.Profiling.Profiler.BeginSample("GM.HolesWalls");
+            var gmHolesWallsMark = s_GmHolesWalls.Auto();
             Crafting.UpdateHoles();
             Walls.UpdateWallBreaks();
             Showroom.UpdateShowroom();
             Zoo.UpdateZoo();
             Ward.UpdateWard();
-            UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("GM.DriveSewer");
+            gmHolesWallsMark.Dispose();
+            var gmDriveSewerMark = s_GmDriveSewer.Auto();
             Arrivals.PrepareNextHouse();
             Arrivals.UpdateDrive();
             SewerScene.EnsureHouseSewer();
-            UnityEngine.Profiling.Profiler.EndSample();
+            gmDriveSewerMark.Dispose();
             if (!IsServerSide) return;
+            var gmCampArrivalMark = s_GmCampArrival.Auto();
             CampSite.UpdateCampServer();
             Arrivals.UpdateArrivalServer();
+            gmCampArrivalMark.Dispose();
             if (DriveUntil > 0 && Phase == RunPhase.Playing && !Arrivals.Arriving && !Arrivals.AwaitingPeers && Session.ServerTime >= ArriveAt)
             {
                 DriveUntil = 0; // the car stands at the gate: the team gets out
@@ -619,35 +637,42 @@ namespace Stealth.Game
                 UpgradeBench.ReleaseMuleServer();
                 Banner(Loc.Pack("banner.house", Level.Index + 1));
             }
+            var gmShredderMark = s_GmShredder.Auto();
             Sewer.UpdateShredderServer();
+            gmShredderMark.Dispose();
             if (m_Run.SetPlayers(TeamSize))
                 Banner(Loc.Pack("banner.team_quota", m_Run.Players, Quota));
-            UnityEngine.Profiling.Profiler.BeginSample("GM.Stats");
+            var gmStatsMark = s_GmStats.Auto();
             Stats.UpdateStatsServer();
-            UnityEngine.Profiling.Profiler.EndSample();
+            gmStatsMark.Dispose();
             Choosing.UpdateChoosingServer();
             if (Phase == RunPhase.Sewer) { Sewer.UpdateSewer(); return; }
             if (Phase != RunPhase.Playing || PlayerController.All.Count == 0) return;
-            UnityEngine.Profiling.Profiler.BeginSample("GM.LuresHacksSensors");
+            var gmLuresHacksSensorsMark = s_GmLuresHacksSensors.Auto();
             Features.UpdateLures();
             Hacks.UpdateHacks();
             Crafting.UpdateRoboSensorsServer();
-            UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("GM.DoorsLift");
+            gmLuresHacksSensorsMark.Dispose();
+            var gmDoorsLiftMark = s_GmDoorsLift.Auto();
             Features.UpdateDryers();
             Locks.UpdateStorageDoor();
             Doors.UpdateDoorsServer();
             Lifts.UpdateLift();
-            UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("GM.ObjectiveEntry");
+            gmDoorsLiftMark.Dispose();
+            var gmObjectiveEntryMark = s_GmObjectiveEntry.Auto();
             Objective.UpdateObjective();
             UpdateHouseEntry();
-            UnityEngine.Profiling.Profiler.EndSample();
-            if (SewerSite != null && SewerSite.UnderHouse && SewerSite.Built && ActiveLevel.Ready) Sewer.UpdateRouteServer(); // (may drive off)
-            if (Phase != RunPhase.Playing) return;
-            UpdateReinforcements();
-            UpdateAlarmNoiseServer();
-            if (!Captives.UpdateCaptivesServer()) return; // somebody is up, or comes back by themself
+            gmObjectiveEntryMark.Dispose();
+            var gmRouteReinforcementsCaptivesMark = s_GmRouteReinforcementsCaptives.Auto();
+            try
+            {
+                if (SewerSite != null && SewerSite.UnderHouse && SewerSite.Built && ActiveLevel.Ready) Sewer.UpdateRouteServer(); // (may drive off)
+                if (Phase != RunPhase.Playing) return;
+                UpdateReinforcements();
+                UpdateAlarmNoiseServer();
+                if (!Captives.UpdateCaptivesServer()) return; // somebody is up, or comes back by themself
+            }
+            finally { gmRouteReinforcementsCaptivesMark.Dispose(); }
             if (m_Run.Wipe()) Banner(Loc.Pack("banner.run_over", RunTotal));
         }
 
@@ -666,6 +691,9 @@ namespace Stealth.Game
                 if (!IsServerSide && p != LocalPlayer) continue;
                 var eye = p.Camera != null && p.IsOwner ? p.Camera.transform.position : p.transform.position + Vector3.up * p.Height * 0.9f;
                 if (eye.y < LevelLayout.Underground) continue; // down in the basement or the sewer: the house's floor is not seen through
+                int openings = map.Layout.Plan?.Openings.Count ?? 0; // (a wall broken through is one more)
+                if (m_LookedFrom.TryGetValue(p, out var last) && last.map == map && last.openings == openings && (last.eye - eye).sqrMagnitude < LookAgainAfter * LookAgainAfter) continue;
+                m_LookedFrom[p] = (map, eye, openings);
                 map.RevealAround(eye, radius, Tuning.Player.Team.OutsideRevealRadius);
             }
         }
@@ -914,7 +942,12 @@ namespace Stealth.Game
 
         /// <summary>Where a lift goes and since when (server; replicated by the network twin).</summary>
         public LiftState LiftAt(int lift) => m_Lifts[lift];
-        public void SetLift(int lift, LiftState state) => m_Lifts[lift] = state;
+        public void SetLift(int lift, LiftState state)
+        {
+            var was = m_Lifts[lift];
+            m_Lifts[lift] = state;
+            if (was.From != state.From || was.To != state.To || !was.Start.Equals(state.Start)) World.LiftChanged.Raise(lift);
+        }
 
         /// <summary>Where the job stands, for the task list (every peer: from the replicated keys and the layout).</summary>
         public UI.ObjectiveState ObjectiveStage

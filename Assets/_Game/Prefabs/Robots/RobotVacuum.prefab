@@ -49,7 +49,7 @@ GameObject:
   - component: {fileID: 1419903075540489223}
   - component: {fileID: 2376463188125432327}
   - component: {fileID: 5848846576859440924}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: RobotVacuum
   m_TagString: Untagged
   m_Icon: {fileID: 0}

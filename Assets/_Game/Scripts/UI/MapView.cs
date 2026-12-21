@@ -29,9 +29,9 @@ namespace Stealth.UI
         [Tooltip("Rotates with the view (minimap); its child Content holds the map in metres.")]
         [SerializeField] internal RectTransform Pivot;
         [SerializeField] internal RectTransform Content;
-        [SerializeField] internal RectTransform RectLayer;
+        [Tooltip("The floor's plan: walls, doors, rooms and furniture as one graphic, redrawn only when the plan changes.")]
+        [SerializeField] internal MapPlan Plan;
         [SerializeField] internal RectTransform IconLayer;
-        [SerializeField] internal Image RectPrefab;
         [SerializeField] internal MapIconView IconPrefab;
         [SerializeField] internal Text Caption;
         [Tooltip("The picture of each robot / device kind (indexed by RobotKind): the map terminal tells them apart.")]
@@ -60,12 +60,14 @@ namespace Stealth.UI
 
         readonly List<MapRect> m_Rects = new();
         readonly List<(Vector2 at, bool up)> m_Stairs = new();
-        UiPool<Image> m_Images;
         UiPool<MapIconView> m_Icons;
+        readonly LabelCache m_Caption = new();
         int m_DrawnVersion = -1, m_DrawnFloor = -1, m_DrawnSeed;
         float m_NextDraw;
         float m_Fit = 1f;
         Vector2 m_Extent; // the shown floor's size in metres (labels keep inside it)
+        readonly Dictionary<Vector2, (int side, int row)> m_LabelAt = new(); // where the fixed marks' labels went on the drawn floor
+        int m_LabelLoc = -1;
         readonly List<Rect> m_Walls = new(); // the drawn floor's walls and doors in map pixels (a label of a fixed mark keeps off them)
 
         /// <summary>The floor shown; -1 = the player's floor (the big map can browse others).</summary>
@@ -95,7 +97,6 @@ namespace Stealth.UI
 
         void Awake()
         {
-            m_Images = new UiPool<Image>(RectPrefab, RectLayer);
             m_Icons = new UiPool<MapIconView>(IconPrefab, IconLayer);
         }
 
@@ -159,7 +160,7 @@ namespace Stealth.UI
                     Icon(at, floor, floor, me2, scale, radius, turn, UiPalette.Etch, null, IconShape.Glyph, 0.8f, 0f, up ? StairsUp : StairsDown, still: true);
             if (WholeHouse) HouseIcons(layout, floor, me2, scale, radius, turn);
             else if (Upgraded) UpgradedIcons(gm, layout, floor, me2, scale, radius, turn);
-            foreach (var d in Detector.All)
+            foreach (var d in Detector.Marked)
             {
                 if (!d.IsMarked || WholeHouse) continue;
                 Icon(Flat(d.Position), LevelLayout.FloorOf(d.transform.position.y), floor, me2, scale, radius, turn, Marked,
@@ -179,9 +180,10 @@ namespace Stealth.UI
             {
                 // as a resident says it: the street's floor is 1, the apartment block's basement −1
                 int ground = layout.Ground, number = LevelLayout.FloorNumber(floor, ground), top = map.Floors - ground;
-                string text = FollowPlayer ? Loc.F("map.floor_short", number)
-                    : WholeHouse ? Loc.F("map.floor_whole", number, top)
-                    : Loc.F("map.floor", number, top, Mathf.RoundToInt(map.RevealedShare(floor) * 100f));
+                int share = FollowPlayer || WholeHouse ? 0 : Mathf.RoundToInt(map.RevealedShare(floor) * 100f);
+                int mode = FollowPlayer ? 0 : WholeHouse ? 1 : 2;
+                string text = !m_Caption.Track(number * 4L + mode, ((long)top << 32) | (uint)share) ? m_Caption.Text // (made again only on a change)
+                    : m_Caption.Keep(FollowPlayer ? Loc.F("map.floor_short", number) : WholeHouse ? Loc.F("map.floor_whole", number, top) : Loc.F("map.floor", number, top, share));
                 if (Caption.text != text) Caption.text = text;
             }
         }
@@ -211,8 +213,8 @@ namespace Stealth.UI
                 Icon(Flat(t.transform.position), floor, floor, me, scale, radius, turn, t.Spent ? HackedColor : TerminalColor, null, IconShape.Diamond, 0.75f, 0f);
             }
             foreach (var g in l.LaserSpots)
-                if (LevelLayout.FloorOf(g.Position.y) == floor)
-                    Icon(Flat(g.Position), floor, floor, me, scale, radius, turn, LaserColor, null, IconShape.Dot, 0.7f, 0f);
+                if (l.Doorways[g.Doorway].Floor == floor)
+                    Icon(Flat(l.Doorways[g.Doorway].Position), floor, floor, me, scale, radius, turn, LaserColor, null, IconShape.Dot, 0.7f, 0f);
             foreach (var d in Detector.All)
             {
                 if (LevelLayout.FloorOf(d.transform.position.y) != floor) continue;
@@ -267,21 +269,8 @@ namespace Stealth.UI
         {
             MapSketch.Build(map, floor, ActiveLevel.Shell?.Props, m_Rects);
             InkOf(m_Rects, scale, m_Walls);
-            m_Images.Begin();
-            foreach (var r in m_Rects)
-            {
-                var img = m_Images.Next();
-                var rt = img.rectTransform;
-                rt.anchoredPosition = r.Area.min * scale;
-                // Thin parts stay visible on a small map.
-                var s = r.Area.size * scale;
-                if (r.Part is MapPart.Wall or MapPart.Door or MapPart.Vent or MapPart.Railing) s = Vector2.Max(s, Vector2.one * 1.5f);
-                rt.sizeDelta = s;
-                // diagonal and curved walls: turned about the rect's min corner (its pivot)
-                rt.localRotation = Quaternion.Euler(0f, 0f, r.Angle);
-                img.color = PartColors[(int)r.Part];
-            }
-            m_Images.End();
+            m_LabelAt.Clear();
+            Plan.Show(m_Rects, scale, PartColors);
         }
 
         enum IconShape { Arrow, Dot, Diamond, Glyph }
@@ -320,7 +309,16 @@ namespace Stealth.UI
             // a label by the building's edge leans inwards (a corner's "way out" was cut by the outer wall); the label of a
             // mark that stands still also keeps off the walls' ink (the wall under a hatch's mark ran through its words) —
             // a moving mark's label stays under it: it would jump from side to side as its robot walks
-            PlaceLabel(icon, FollowPlayer ? (0, -1) : LabelPlace(pos * scale, m_Extent * scale, icon.Label.preferredWidth * size / 2f, size, still ? m_Walls : null));
+            PlaceLabel(icon, FollowPlayer ? (0, -1) : still ? StillPlace(icon, pos, scale, size) : LabelPlace(pos * scale, m_Extent * scale, icon.Label.preferredWidth * size / 2f, size));
+        }
+
+        /// <summary>The place of a fixed mark's label: looked for once for the floor as drawn and the words as they are.</summary>
+        (int side, int row) StillPlace(MapIconView icon, Vector2 pos, float scale, float size)
+        {
+            if (m_LabelLoc != Loc.Version) { m_LabelLoc = Loc.Version; m_LabelAt.Clear(); }
+            if (!m_LabelAt.TryGetValue(pos, out var place))
+                m_LabelAt[pos] = place = LabelPlace(pos * scale, m_Extent * scale, icon.Label.preferredWidth * size / 2f, size, m_Walls);
+            return place;
         }
 
         /// <summary>Puts an icon's label where <see cref="LabelPlace"/> said (the editor's picture of the map does the same).</summary>

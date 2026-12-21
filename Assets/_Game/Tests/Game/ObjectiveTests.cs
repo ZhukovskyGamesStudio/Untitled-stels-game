@@ -76,7 +76,7 @@ namespace Stealth.Tests
                     if (k != l.VaultDoorway && plan.Openings[k].Wall == vo.Wall)
                         Assert.That(Mathf.Abs(plan.Openings[k].At - vo.At), Is.GreaterThanOrEqualTo((plan.Openings[k].Width + vo.Width) / 2f), $"{at}: no opening in the vault's wall");
                 Assert.That(l.VaultDoor, Is.InRange(0, l.AutoDoors.Count - 1), $"{at}: the vault's door is a door");
-                Assert.Less((l.AutoDoors[l.VaultDoor].position - l.Doorways[l.VaultDoorway].Position).sqrMagnitude, 0.01f, $"{at}: the door stands in its doorway");
+                Assert.AreEqual(l.VaultDoorway, l.AutoDoors[l.VaultDoor], $"{at}: the door stands in its doorway");
                 Assert.IsFalse(l.LockedDoors.Contains(l.VaultDoor), $"{at}: not a lock to hack: the panels open it");
                 Assert.IsFalse(l.KeyDoors.Any(k => k.Door == l.VaultDoor || k.Rooms.Contains(l.VaultRoom)), $"{at}: no key door there");
 

@@ -1,4 +1,4 @@
-// (lighting includes as of 2026-12-17c: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl — a line to change when only an include did, so that builds see it)
+// (lighting includes as of 2026-12-20: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl — a line to change when only an include did, so that builds see it)
 // URP's Lit for opaque things that are not a Stealth/Surface — robots, players' clothes, items, scans, lamps' bodies — with
 // the room's solved bounce light read per pixel and the game's own lighting (SurfaceLighting.hlsl). On URP's shader they got
 // that light as one sample an object in a property block of their own (out of the SRP Batcher, late after a switch) and

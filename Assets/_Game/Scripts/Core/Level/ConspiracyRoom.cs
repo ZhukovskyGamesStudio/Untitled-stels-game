@@ -187,7 +187,7 @@ namespace Stealth.Level
             for (int i = 0; i < l.Doorways.Count; i++)
             {
                 var d = l.Doorways[i];
-                if (d.Kind == EdgeType.Door && (d.RoomA == room.Id || d.RoomB == room.Id)) l.BoardedDoors.Add(l.EnsureDoor(d));
+                if (d.Kind == EdgeType.Door && (d.RoomA == room.Id || d.RoomB == room.Id)) l.BoardedDoors.Add(l.EnsureDoor(i));
             }
             l.SealedNotes.Clear();
             // each lock's code written out twice, about the house apart (no decoys: a found note is always right)

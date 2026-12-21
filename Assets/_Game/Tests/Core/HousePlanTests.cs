@@ -26,6 +26,33 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void EachWallKnowsItsOwnOpenings()
+        {
+            // as they are cut, moved, taken out: the same as going through them all
+            var openings = new PlanOpenings();
+            void Same()
+            {
+                for (int wall = 0; wall < 7; wall++)
+                    CollectionAssert.AreEqual(Enumerable.Range(0, openings.Count).Where(i => openings[i].Wall == wall), openings.In(wall), $"wall {wall}");
+            }
+            var rng = new System.Random(3);
+            for (int i = 0; i < 40; i++) openings.Add(new PlanOpening { Wall = rng.Next(6), At = i });
+            Same();
+            openings[5] = new PlanOpening { Wall = openings[5].Wall, At = 1f };
+            openings[6] = new PlanOpening { Wall = (openings[6].Wall + 1) % 6, At = 2f };
+            Same();
+            openings.RemoveAt(3);
+            openings.Insert(0, new PlanOpening { Wall = 4 });
+            Same();
+            var kept = openings.Take(9).ToList();
+            openings.Clear();
+            Same();
+            openings.AddRange(kept);
+            Same();
+            Assert.AreEqual(9, openings.Count);
+        }
+
+        [Test]
         public void HousesAreVeryDifferent()
         {
             var masses = new HashSet<string>();

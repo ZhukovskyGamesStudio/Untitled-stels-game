@@ -66,13 +66,23 @@ namespace Stealth.Player
             return true;
         }
 
+        (int version, int count) m_WornFor = (-1, -1);
+        bool m_JumpBoots, m_GasMask;
+
         /// <summary>Owner, every frame: the jump boots and the gas mask work while they are worn (the feet's and the head's slots).</summary>
         internal void UpdateCrafted()
         {
             var inv = m_Player.Inventory;
-            bool boots = inv != null && inv.Backpack.WearsExactly(ItemCatalog.JumpBoots);
+            if (inv != null && inv.Stamp != m_WornFor)
+            {
+                // (every frame: the backpack is asked again only when it changed)
+                m_WornFor = inv.Stamp;
+                m_JumpBoots = inv.Backpack.WearsExactly(ItemCatalog.JumpBoots);
+                m_GasMask = inv.Backpack.WearsExactly(ItemCatalog.GasMask);
+            }
+            bool boots = inv != null && m_JumpBoots;
             m_Player.Motor.JumpHeightOverride = boots ? CraftedRules.JumpHeight(0f, true, Crafted) : 0f;
-            bool mask = inv != null && inv.Backpack.WearsExactly(ItemCatalog.GasMask);
+            bool mask = inv != null && m_GasMask;
             m_Player.Gas.SetLimit(mask ? CraftedRules.GasLimit(m_Player.Gas.Settings.Limit, true, Crafted) : 0f);
             UpdateRam();
         }
@@ -84,7 +94,7 @@ namespace Stealth.Player
         {
             if (!m_Player.Espresso || m_Player.Downed || m_Player.SeatIndex >= 0 || !m_Player.IsSprinting || Time.time < m_RamSentAt + 0.3f) return;
             var me = m_Player.transform.position;
-            foreach (var d in Detector.All)
+            foreach (var d in Detector.Around(me + Vector3.up, Crafted.RamReach + 1f))
             {
                 if (d is not RobotController || d.IsHacked) continue;
                 var v = d.transform.position - me;

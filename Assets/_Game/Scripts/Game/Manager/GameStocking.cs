@@ -94,7 +94,11 @@ namespace Stealth.Game
             }
 
             foreach (var spot in layout.LaserSpots)
-                m_Game.Spawned.Add(Session.Spawn(m_Game.LaserPrefab, spot.Position, spot.Rotation, go => go.GetComponent<LaserGate>().Configure(spot.Kind, spot.Width)));
+            {
+                var doorway = layout.Doorways[spot.Doorway];
+                m_Game.Spawned.Add(Session.Spawn(m_Game.LaserPrefab, doorway.Position, doorway.Rotation,
+                    go => go.GetComponent<LaserGate>().Configure(spot.Kind, LevelMetrics.ClearWidth(LevelMetrics.DoorWidth))));
+            }
         }
 
         /// <summary>

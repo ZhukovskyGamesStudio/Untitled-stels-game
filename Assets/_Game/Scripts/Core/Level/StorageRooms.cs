@@ -105,9 +105,8 @@ namespace Stealth.Level
         {
             if (l.StorageRoom < 0 || s == null) return;
             var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.StorageRoom, 1));
-            var d = l.Doorways[l.StorageDoorway];
-            int door = l.EnsureDoor(d);
-            l.StorageDoor = door;
+            l.StorageDoor = l.EnsureDoor(l.StorageDoorway);
+            var doorway = l.Doorways[l.StorageDoorway];
 
             // the pile: open floor in the room's middle
             var room = l.Plan.Rooms[l.StorageRoom];
@@ -127,7 +126,7 @@ namespace Stealth.Level
                 if (l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == room.Id) continue;
                 if (TerminalPlan.LampOn(l, i)) continue;
                 if ((p.Position - l.HatchPosition).magnitude <= HatchPlacer.HatchClear) continue; // like the other terminals: not in the lobby
-                float dist = (p.Position - d.Position).magnitude + Mathf.Abs(p.Position.y - d.Position.y) * 2f;
+                float dist = (p.Position - doorway.Position).magnitude + Mathf.Abs(p.Position.y - doorway.Position.y) * 2f;
                 // far enough: any of them (by chance); none far enough: the farthest
                 float score = dist >= s.StorageTerminalDistance ? 1000f + (float)rng.NextDouble() * 100f : dist;
                 if (DangerZones.In(l, terminalZones, p.Position)) score += 100000f; // (in its zones first, anywhere if none)

@@ -91,10 +91,15 @@ namespace Stealth.Game
         static int[] PartSteps(MetaSettings s)
         {
             int parts = s.PartDistances?.Length ?? 0;
+            var known = s_PartSteps; // (asked many times a frame by the camp's stands: made once; one read — a house may be generated on another thread)
+            if (known.Length == parts) return known;
             var steps = new int[parts];
             for (int i = 0; i < parts; i++) steps[i] = i + 1;
-            return steps;
+            return s_PartSteps = steps;
         }
+
+        // survives Play: 1…n for the last part count asked, the same whatever the Play (read only by the callers)
+        static int[] s_PartSteps = Array.Empty<int>();
 
         /// <summary>The top level of <paramref name="building"/>.</summary>
         public static int MaxLevel(CampBuilding building, MetaSettings s = null) => Steps(building, s).Length;

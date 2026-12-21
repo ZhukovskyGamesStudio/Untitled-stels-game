@@ -50,8 +50,10 @@ namespace Stealth.UI
 
         static void Done() => LocalPlayer?.Loadout.FinishChoosing();
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("StartScreen.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var me = LocalPlayer;
             bool on = InRun && me != null && me.Choosing && !GameMenu.IsOpen;
             Ui.Show(Root, on);

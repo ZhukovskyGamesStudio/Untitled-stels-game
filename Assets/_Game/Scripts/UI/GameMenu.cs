@@ -495,8 +495,10 @@ namespace Stealth.UI
             s_Tab = null;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("GameMenu.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var net = Session.Launcher;
             if (net == null) return;
             bool running = Session.IsRunning;
@@ -546,8 +548,10 @@ namespace Stealth.UI
             }
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("GameMenu.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             // Menus always get a free cursor — also right after leaving a session, when the player that locked it is gone.
             if (Session.IsRunning && !IsOpen && !SettingsOpen) return;
             Cursor.lockState = CursorLockMode.None;
@@ -559,7 +563,7 @@ namespace Stealth.UI
             SteamStatus.text = net.SteamStatus; // only our words: the technical reason is in the log
             HostSteam.interactable = net.SteamAvailable;
             if (MainLook != null) MainLook.interactable = Boot.Root != null; // (the people are in the content still loading behind the menu)
-            LocalCaption.text = Loc.F("menu.local", net.LocalPort);
+            LocalCaption.text = m_LocalCaption.Format("menu.local", net.LocalPort);
             Ui.Show(NetStatus, !string.IsNullOrEmpty(net.Status));
             NetStatus.text = net.Status;
             UpdateFriends(net);
@@ -576,7 +580,9 @@ namespace Stealth.UI
             var lobbies = DevFlags.FriendLobbiesOverride ?? net.FriendLobbies;
             RefreshFriends.interactable = net.SteamAvailable;
             m_FriendRows.Begin();
-            foreach (var lobby in lobbies) m_FriendRows.Next().Set(lobby, id => net.JoinFriendLobby(id));
+            m_FriendsNet = net;
+            m_JoinFriend ??= id => m_FriendsNet.JoinFriendLobby(id); // (made once: a lambda over the parameter was a new closure every frame)
+            foreach (var lobby in lobbies) m_FriendRows.Next().Set(lobby, m_JoinFriend);
             m_FriendRows.End();
             string status = lobbies.Count > 0 ? null
                 : !net.SteamAvailable && DevFlags.FriendLobbiesOverride == null ? Loc.T("friends.no_steam")
@@ -627,27 +633,44 @@ namespace Stealth.UI
         void UpdateVoiceLabels()
         {
             if (VoiceMode == null) return;
-            string mode = VoicePrefs.Mode switch
+            var voiceMode = VoicePrefs.Mode;
+            string ptt = voiceMode == Stealth.Audio.VoiceMode.PushToTalk ? Controls.Label(GameAction.PushToTalk) : null;
+            string mode = !m_VoiceModeText.Track((long)voiceMode, 0, ptt) ? m_VoiceModeText.Text : m_VoiceModeText.Keep(voiceMode switch
             {
-                Stealth.Audio.VoiceMode.PushToTalk => Loc.F("menu.voice_ptt", Controls.Label(GameAction.PushToTalk)),
+                Stealth.Audio.VoiceMode.PushToTalk => Loc.F("menu.voice_ptt", ptt),
                 Stealth.Audio.VoiceMode.Off => Loc.T("menu.voice_off"),
                 _ => Loc.T("menu.voice_activity"),
-            };
+            });
             SetLabel(VoiceMode, mode);
-            string device = string.IsNullOrEmpty(VoicePrefs.Device) ? Loc.T("menu.voice_default_mic") : VoicePrefs.Device;
-            SetLabel(VoiceDevice, Loc.F("menu.voice_device", device));
-            MicSensitivityLabel.text = Loc.F("menu.voice_sensitivity", VoicePrefs.Sensitivity * 100f);
-            VoiceVolumeLabel.text = Loc.F("menu.voice_volume", VoicePrefs.Volume * 100f);
+            string chosen = VoicePrefs.Device;
+            if (m_VoiceDeviceText.Track(0, 0, chosen))
+            {
+                string device = string.IsNullOrEmpty(chosen) ? Loc.T("menu.voice_default_mic") : chosen;
+                m_VoiceDeviceText.Keep(Loc.F("menu.voice_device", device));
+            }
+            SetLabel(VoiceDevice, m_VoiceDeviceText.Text);
+            MicSensitivityLabel.text = m_MicSensitivityText.Format("menu.voice_sensitivity", VoicePrefs.Sensitivity * 100f);
+            VoiceVolumeLabel.text = m_VoiceVolumeText.Format("menu.voice_volume", VoicePrefs.Volume * 100f);
             var cap = TheVoiceCapture;
             bool live = cap != null && cap.Running;
             MicLevelLabel.text = !VoiceNative.Available ? Loc.T("menu.voice_unavailable")
                 : live ? Loc.T("menu.voice_level") : Loc.T("menu.voice_no_mic");
             float db = live ? cap.LevelDb : VoiceLevel.Silence;
             MicLevel.SetValueWithoutNotify(Mathf.InverseLerp(-70f, 0f, db));
-            var fill = MicLevel.fillRect != null ? MicLevel.fillRect.GetComponent<Graphic>() : null;
+            if (m_MicFillOf != MicLevel.fillRect) (m_MicFillOf, m_MicFill) = (MicLevel.fillRect, MicLevel.fillRect != null ? MicLevel.fillRect.GetComponent<Graphic>() : null);
+            var fill = m_MicFill;
             bool open = live && db >= VoiceGate.ThresholdDb(VoicePrefs.Sensitivity, Tuning.Audio.Voice);
             if (fill != null) fill.color = open ? UiPalette.Ready : UiPalette.EtchFaint;
         }
+
+        // the menu's labels, made again only when what they show (or the language) changes
+        readonly LabelCache m_LocalCaption = new(), m_VoiceModeText = new(), m_VoiceDeviceText = new(), m_MicSensitivityText = new(),
+            m_VoiceVolumeText = new(), m_SmoothingText = new(), m_SizeHeader = new(), m_BudgetHeader = new(), m_ReachHeader = new(),
+            m_SensitivityText = new(), m_FovText = new(), m_VolumeText = new(), m_MusicText = new(), m_LanguageText = new();
+        ISessionLauncher m_FriendsNet;
+        System.Action<ulong> m_JoinFriend;
+        RectTransform m_MicFillOf;
+        Graphic m_MicFill;
 
         System.Collections.Generic.List<Stealth.Player.Smoothing> m_SmoothingChoices;
         int m_SmoothingLoc = -1;
@@ -673,29 +696,25 @@ namespace Stealth.UI
             if (at >= 0 && Smoothing.value != at) Smoothing.SetValueWithoutNotify(at);
             if (SmoothingLabel != null)
             {
-                string text = Loc.F("menu.smoothing", Loc.T(SmoothingRules.Key(now)));
+                string text = m_SmoothingText.Track((long)now) ? m_SmoothingText.Keep(Loc.F("menu.smoothing", Loc.T(SmoothingRules.Key(now)))) : m_SmoothingText.Text;
                 if (SmoothingLabel.text != text) SmoothingLabel.text = text;
             }
         }
 
-        /// <summary>The graphics page's drop-down lists.</summary>
-        System.Collections.Generic.IEnumerable<ChoiceList> Lists()
-        {
-            if (Smoothing != null) yield return Smoothing;
-            if (TextureSize != null) yield return TextureSize;
-            if (LightBudget != null) yield return LightBudget;
-            if (LightReach != null) yield return LightReach;
-        }
+        ChoiceList[] m_Lists;
+
+        /// <summary>The graphics page's drop-down lists (made once: asked a few times a frame; a missing one is null).</summary>
+        ChoiceList[] Lists => m_Lists ??= new[] { Smoothing, TextureSize, LightBudget, LightReach };
 
         bool AnyListOpen()
         {
-            foreach (var l in Lists()) if (l.Open) return true;
+            foreach (var l in Lists) if (l != null && l.Open) return true;
             return false;
         }
 
         void HideLists()
         {
-            foreach (var l in Lists()) if (l.Open) l.Hide();
+            foreach (var l in Lists) if (l != null && l.Open) l.Hide();
         }
 
         int m_ListsLoc = -1;
@@ -706,16 +725,17 @@ namespace Stealth.UI
             bool refill = m_ListsLoc != Loc.Version;
             m_ListsLoc = Loc.Version;
             var size = GameSettings.TextureSize;
-            string sizeHeader = Stealth.Level.ShapeLibrary.AfterRestart
+            bool restart = Stealth.Level.ShapeLibrary.AfterRestart;
+            string sizeHeader = !m_SizeHeader.Track((long)size, restart ? 1 : 0) ? m_SizeHeader.Text : m_SizeHeader.Keep(restart
                 ? Loc.F("menu.texture_size_restart", size switch { Stealth.Player.TextureSize.Full => "2K", Stealth.Player.TextureSize.Half => "1K", _ => "512" }) // (the long name did not fit the row)
-                : Loc.F("menu.texture_size", Loc.T(TextureSizeRules.Key(size)));
+                : Loc.F("menu.texture_size", Loc.T(TextureSizeRules.Key(size))));
             ShowList(TextureSize, TextureSizeLabel, 3, i => TextureSizeRules.Key((Stealth.Player.TextureSize)i), (int)size, sizeHeader, refill);
             var budget = GameSettings.LightBudget;
             ShowList(LightBudget, LightBudgetLabel, LightSettingsRules.Count, i => LightSettingsRules.Key((LightBudgetLevel)i), (int)budget,
-                Loc.F("menu.light_budget", Loc.T(LightSettingsRules.Key(budget))), refill);
+                m_BudgetHeader.Track((long)budget) ? m_BudgetHeader.Keep(Loc.F("menu.light_budget", Loc.T(LightSettingsRules.Key(budget)))) : m_BudgetHeader.Text, refill);
             var reach = GameSettings.LightReach;
             ShowList(LightReach, LightReachLabel, LightSettingsRules.Count, i => LightSettingsRules.Key((Stealth.Player.LightReach)i), (int)reach,
-                Loc.F("menu.light_reach", Loc.T(LightSettingsRules.Key(reach))), refill);
+                m_ReachHeader.Track((long)reach) ? m_ReachHeader.Keep(Loc.F("menu.light_reach", Loc.T(LightSettingsRules.Key(reach)))) : m_ReachHeader.Text, refill);
             bool live = LightSettingsRules.SwitchesApply(budget);
             if (SeenRoomsOnly != null && SeenRoomsOnly.interactable != live) SeenRoomsOnly.interactable = live;
         }
@@ -734,9 +754,22 @@ namespace Stealth.UI
             if (label != null && label.text != header) label.text = header;
         }
 
-        static void SetLabel(Button button, string text)
+        readonly System.Collections.Generic.Dictionary<Button, Text> m_ButtonLabels = new();
+
+        /// <summary>A button's own label (looked up once per button: the settings write some every frame).</summary>
+        Text LabelOf(Button button)
         {
-            var label = button.GetComponentInChildren<Text>();
+            if (!m_ButtonLabels.TryGetValue(button, out var label) || label == null)
+            {
+                label = button.GetComponentInChildren<Text>();
+                if (label != null) m_ButtonLabels[button] = label;
+            }
+            return label;
+        }
+
+        void SetLabel(Button button, string text)
+        {
+            var label = LabelOf(button);
             if (label != null && label.text != text) label.text = text;
         }
 
@@ -760,17 +793,17 @@ namespace Stealth.UI
         void UpdateSettingsLabels()
         {
             if (CampReset != null) Ui.Show(CampReset, Session.IsServer);
-            SensitivityLabel.text = Loc.F("menu.sensitivity", GameSettings.Sensitivity * 10f);
-            FovLabel.text = Loc.F("menu.fov", GameSettings.Fov);
-            VolumeLabel.text = Loc.F("menu.volume", GameSettings.MasterVolume * 100f);
-            MusicLabel.text = Loc.F("menu.music", GameSettings.MusicVolume * 100f);
+            SensitivityLabel.text = m_SensitivityText.Format("menu.sensitivity", GameSettings.Sensitivity * 10f);
+            FovLabel.text = m_FovText.Format("menu.fov", GameSettings.Fov);
+            VolumeLabel.text = m_VolumeText.Format("menu.volume", GameSettings.MasterVolume * 100f);
+            MusicLabel.text = m_MusicText.Format("menu.music", GameSettings.MusicVolume * 100f);
             UpdateVoiceLabels();
             UpdateSmoothingList();
             UpdateChoiceLists();
             if (Language != null)
             {
-                var label = Language.GetComponentInChildren<Text>();
-                string text = Loc.F("menu.language", Loc.NameOf(Loc.Language));
+                var label = LabelOf(Language);
+                string text = m_LanguageText.Track(0) ? m_LanguageText.Keep(Loc.F("menu.language", Loc.NameOf(Loc.Language))) : m_LanguageText.Text;
                 if (label != null && label.text != text) label.text = text;
             }
         }

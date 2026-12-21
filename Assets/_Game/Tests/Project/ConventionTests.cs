@@ -40,6 +40,17 @@ namespace Stealth.Tests
             Check(AudioDirectorReach, OldAudioDirectorReaders, "Audio/Sfx.cs",
                 "play, read the bank or the muffle through Sfx, not AudioDirector.Instance");
 
+        /// <summary>The lights robots never count (no LightSource on them): the only ones whose Light is written directly.</summary>
+        static readonly string[] UncountedLights =
+        {
+            "Dev/Scenarios/CeilingScenarios.cs", "Dev/Scenarios/LookShotsScenarios.cs", "Enemies/FieldBeam.cs", "Enemies/SecurityCamera.cs", "Level/ElectricFire.cs", "Level/RoomLight.cs", "Level/RoomProbeField.cs", "Player/Parts/PlayerHand.cs",
+        };
+
+        [Test]
+        public void ALightsStrengthIsSetThroughLightSource() =>
+            Check(new Regex(@"\.intensity\s*[*+\-/]?=[^=]"), UncountedLights, "Level/LightSource.cs",
+                "set a light's strength with LightSource.Set / SetIntensity: nothing looks at the lights every frame to draw them with the style's scale");
+
         [Test]
         public void InputGoesThroughControls() =>
             Check(DeviceInput, OldDeviceReaders, "Player/Controls.cs",
@@ -98,6 +109,26 @@ namespace Stealth.Tests
                 .SelectMany(f => underscored.Matches(File.ReadAllText(f)).Select(m => $"{Path.GetFileName(f)}: {m.Groups[2].Value}"))
                 .ToArray();
             Assert.IsEmpty(breaking, "a test's name is one PascalCase sentence (WhatHappensWhen…), no underscores");
+        }
+
+        /// <summary>
+        /// Every Update, LateUpdate and FixedUpdate of the game opens with its own marker (the autopilot aside): a long frame in
+        /// a development player's [Perf] log names the component that took it. Profiler.BeginSample is not used — the
+        /// recorders that write the log never see it (2026-12-21: a 266 ms frame of the scripts' Update had no name). A part of a
+        /// method is an Auto scope too, not a marker's Begin/End: those are compiled only where ENABLE_PROFILER is, and the
+        /// development player's log never had one of them (2026-12-21: LightBudget's, the manager's and the player's parts).
+        /// </summary>
+        [Test]
+        public void EveryFrameMethodCarriesItsMarker()
+        {
+            var frame = new Regex(@"void (Update|LateUpdate|FixedUpdate)\(\)(?!\s*\{\s*using var frameMark = s_\1Mark\.Auto\(\);)");
+            var part = new Regex(@"\bs_\w+\.(Begin|End)\(\)");
+            var breaking = Directory.GetFiles(Scripts, "*.cs", SearchOption.AllDirectories)
+                .Where(f => !f.Replace('\\', '/').Contains("/Dev/"))
+                .Where(f => frame.IsMatch(File.ReadAllText(f)) || File.ReadAllText(f).Contains("Profiler.BeginSample") || part.IsMatch(File.ReadAllText(f)))
+                .Select(Path.GetFileName).ToArray();
+            Assert.IsEmpty(breaking, "open a frame method with its marker: static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new(\"<Class>.Update\"); " +
+                "then `using var frameMark = s_UpdateMark.Auto();` first in it; a part of a method is `var partMark = s_PartMark.Auto();` … `partMark.Dispose();` (or a using block), never a marker's Begin/End or Profiler.BeginSample");
         }
 
         static void Check(Regex rule, string[] old, string home, string message)

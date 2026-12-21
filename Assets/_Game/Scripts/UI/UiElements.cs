@@ -39,6 +39,41 @@ namespace Stealth.UI
             for (int i = m_Used; i < m_Items.Count; i++)
                 if (m_Items[i].gameObject.activeSelf) m_Items[i].gameObject.SetActive(false);
         }
+
+        /// <summary><see cref="End"/>, with the pool's elements drawn over everything else under their parent, in their order (moved only when they are not).</summary>
+        public void EndOnTop()
+        {
+            End();
+            int first = m_Parent.childCount - m_Items.Count;
+            for (int i = 0; i < m_Items.Count; i++)
+                if (m_Items[i].transform.GetSiblingIndex() != first + i)
+                {
+                    foreach (var item in m_Items) item.transform.SetAsLastSibling();
+                    return;
+                }
+        }
+    }
+
+    /// <summary>
+    /// What a picture was last drawn from (a version, a language, what is being dragged): it is drawn again only when that is
+    /// another.
+    /// </summary>
+    public struct DrawnFrom<T> where T : struct, System.IEquatable<T>
+    {
+        T m_Of;
+        bool m_Drawn;
+
+        /// <summary>True when it was drawn from something else so far (from now on — from this).</summary>
+        public bool Renew(T of)
+        {
+            if (m_Drawn && m_Of.Equals(of)) return false;
+            m_Drawn = true;
+            m_Of = of;
+            return true;
+        }
+
+        /// <summary>The picture was taken away: it is drawn anew whatever it is of.</summary>
+        public void Forget() => m_Drawn = false;
     }
 
     /// <summary>Small helpers to drive pre-built UI elements.</summary>

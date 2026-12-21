@@ -33,12 +33,7 @@ namespace Stealth.Configs
         [Range(0, 1)] public float ChromaticAberration;
         [Range(0, 1)] public float FilmGrain;
         [Range(0, 1), Tooltip("Shiny and metal things mirror what is on the screen (0 = not at all). Nothing else is mirrored: a dark room stays dark")] public float Reflections;
-        [Range(0, 2), Tooltip("Bounced light: lit surfaces on the screen light what faces them — a ceiling over a lit floor, the underside of a desk (0 = none). A picture only; a dark room stays dark")]
-        public float Bounce;
-        [Range(0.5f, 6f), Tooltip("How far a surface throws its bounced light, metres")] public float BounceReach = 4.5f;
-        [Range(0, 3), Tooltip("Room fill: the soft light a room's burning lamps leave in it after bouncing off its walls — shadows in a lit room are not black (0 = none). Never crosses a wall; a room with its lamps off gets nothing. A picture only")]
-        public float RoomFill;
-        [Range(0, 2), Tooltip("Room bounce light: what a room's burning lamps leave on each surface after bouncing off its floor, walls and furniture, solved per room (1 = as the light really bounces; 0 = none). Takes the colours of the finishes, is shadowed by furniture, passes open doorways. Used instead of RoomFill, not with it. A picture only")]
+        [Range(0, 2), Tooltip("Room bounce light: what a room's burning lamps leave on each surface after bouncing off its floor, walls and furniture, solved per room (1 = as the light really bounces; 0 = none). Takes the colours of the finishes, is shadowed by furniture, passes open doorways. A picture only")]
         public float RoomGI;
         [Tooltip("What furniture's screens and light panels light in their room (linear RGB: a surface standing at the screen). Picture only.")]
         public Color ScreenGlow = new(0.30f, 0.42f, 0.55f, 1f);

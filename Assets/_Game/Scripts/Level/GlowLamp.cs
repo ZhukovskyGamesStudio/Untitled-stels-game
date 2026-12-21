@@ -40,6 +40,7 @@ namespace Stealth.Level
                 Lamp.enabled = false;
                 if (Lamp.TryGetComponent<LightSource>(out var source)) source.Undrawn = true;
             }
+            ShadowLights.Meet(Picture);
             Apply();
         }
 

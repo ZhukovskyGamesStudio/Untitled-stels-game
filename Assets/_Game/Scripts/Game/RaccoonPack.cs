@@ -28,8 +28,8 @@ namespace Stealth.Game
         [SerializeField] internal Transform[] Loads;
         [Tooltip("Each level's box the stash wraps round, in its load's space: width (x), height (y), length (z), metres.")]
         [SerializeField] internal Vector3[] Boxes;
-        [Tooltip("The load's pieces (each a MeshFilter with a MeshRenderer, hidden until a thing lies there): one per stash cell at most.")]
-        [SerializeField] internal MeshFilter[] Pieces;
+        [Tooltip("The places of the load (a thing's model hangs under its own): one per stash cell at most.")]
+        [SerializeField] internal Transform[] Pieces;
         [Tooltip("Each piece's strap (raccoon_strap: Strap_Top, Strap_SideL, Strap_SideR, Metal_Buckle), round the middle of its thing.")]
         [SerializeField] internal Transform[] Straps;
         [Tooltip("How far the things swing on their straps as Linus moves, degrees (at a run; a little at a walk, none at rest).")]
@@ -39,7 +39,7 @@ namespace Stealth.Game
         [SerializeField] internal Vector4[] StrapFits = new Vector4[0];
         public ItemVisuals Visuals;
 
-        readonly GameObject[] m_Models = new GameObject[TeamStash.MaxWidth * TeamStash.MaxHeight];
+        readonly ItemModel[] m_Models = new ItemModel[TeamStash.MaxWidth * TeamStash.MaxHeight];
         readonly Quaternion[] m_Rest = new Quaternion[TeamStash.MaxWidth * TeamStash.MaxHeight];
         int m_Version = -1, m_Level = -1, m_Shown;
         Vector3 m_LastPos;
@@ -52,29 +52,38 @@ namespace Stealth.Game
         /// The things swing a little on their straps (every peer, from how fast Linus goes): each about its strap's point on
         /// the face, its own phase, a few degrees at a run, still at rest.
         /// </summary>
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("RaccoonPack.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             float dt = Mathf.Max(Time.deltaTime, 1e-4f);
             var p = transform.position;
             float v = Vector3.Distance(p, m_LastPos) / dt;
             m_LastPos = p;
             if (v > 20f) v = 0f; // (a warp)
             m_Speed = Mathf.Lerp(m_Speed, v, 1f - Mathf.Exp(-6f * dt));
+            if (m_Speed < 1e-3f) m_Speed = 0f; // (at rest: still for good — the swing it leaves is a thousandth of a degree)
             m_Swing += dt * (3f + m_Speed * 2.5f);
             float amp = Sway * Mathf.Clamp01(m_Speed / 3f);
+            if (amp == 0f && m_Still) return; // (the pieces hang at rest already)
+            m_Still = amp == 0f;
             for (int i = 0; i < m_Shown && i < Pieces.Length; i++)
             {
                 if (Pieces[i] == null) continue;
                 var (x, z) = PackSway.Angles(m_Swing, i, amp);
-                Pieces[i].transform.localRotation = m_Rest[i] * Quaternion.Euler(x, 0f, z);
+                Pieces[i].localRotation = m_Rest[i] * Quaternion.Euler(x, 0f, z);
             }
         }
+
+        bool m_Still; // the pieces were last put at rest (no swing)
 
         /// <summary>The pack's level now (the backpack upgrade).</summary>
         static int LevelNow(IRunView gm) => Mathf.Clamp(Upgrades.Level(CarUpgrade.Kennel), 0, CarUpgrades.MaxLevelled);
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("RaccoonPack.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var gm = View;
             if (!InRun) return;
             var stash = Stash;
@@ -99,7 +108,7 @@ namespace Stealth.Game
                 var load = Load(level);
                 if (load != null && Pieces != null)
                     foreach (var p in Pieces)
-                        if (p != null) p.transform.SetParent(load, false);
+                        if (p != null) p.SetParent(load, false);
             }
             if (Pieces == null || Visuals == null) return;
             var box = Boxes != null && level < Boxes.Length ? Boxes[level] : new Vector3(0.3f, 0.25f, 0.3f);
@@ -107,6 +116,7 @@ namespace Stealth.Game
             for (int i = 0; i < Pieces.Length; i++)
                 Show(i, i < items.Count ? items[i] : (InventoryEntry?)null, i < laid.Count ? laid[i] : default);
             m_Shown = Mathf.Min(items.Count, Pieces.Length);
+            m_Still = false; // (laid anew: put through the swing once more)
         }
 
         Transform Load(int level) => Loads != null && Loads.Length > 0 ? Loads[Mathf.Clamp(level, 0, Loads.Length - 1)] : null;
@@ -128,22 +138,19 @@ namespace Stealth.Game
         /// How a shape's own model lies on the pack (cached): the models stand as they do on a floor (a canister upright,
         /// 46 cm tall — it stood out of the pack by its height), so each is turned to lie on its thinnest side, its longest
         /// side along the grid's longer way of the shape (a shovel 1 x 4 along the rows), and moved so its middle is over the
-        /// spot and its lowest point on the face. A thing without a model (an old piece) lies as its mesh is.
+        /// spot and its lowest point on the face.
         /// </summary>
         Rest RestOf(int shape)
         {
             if (s_Rests.TryGetValue(shape, out var rest)) return rest;
-            var model = Visuals != null && Visuals.Models != null && shape < Visuals.Models.Length ? Visuals.Models[shape] : null;
-            var mesh = Visuals != null && Visuals.Meshes != null && shape < Visuals.Meshes.Length ? Visuals.Meshes[shape] : null;
-            s_Rests[shape] = rest = RestOf(shape, model, mesh);
-            return rest;
+            return s_Rests[shape] = RestOf(shape, Visuals != null ? Visuals.Model(shape) : null);
         }
 
-        /// <summary>How a shape lies on the pack: its own model laid flat (<see cref="LieFlat"/>), else its piece's mesh as it is.</summary>
-        public static Rest RestOf(int shape, GameObject model, Mesh piece)
+        /// <summary>How a shape lies on the pack: its model laid flat (<see cref="LieFlat"/>).</summary>
+        public static Rest RestOf(int shape, GameObject model)
         {
             var rest = new Rest { Turn = Quaternion.identity, Offset = Vector3.zero, Thick = 0.06f };
-            if (model != null && Bounds(model, Matrix4x4.identity, out var lo, out var hi))
+            if (Bounds(model, Matrix4x4.identity, out var lo, out var hi))
             {
                 var size = ItemCatalog.Size(ItemCatalog.Shapes[shape].Cells);
                 rest.Turn = LieFlat(hi - lo, size.x, size.y);
@@ -151,7 +158,6 @@ namespace Stealth.Game
                 rest.Offset = new Vector3(-(lo.x + hi.x) * 0.5f, -lo.y, -(lo.z + hi.z) * 0.5f);
                 rest.Thick = hi.y - lo.y;
             }
-            else if (piece != null) rest.Thick = piece.bounds.size.y;
             rest.Thick = Mathf.Clamp(rest.Thick, 0.01f, 0.3f);
             return rest;
         }
@@ -219,21 +225,13 @@ namespace Stealth.Game
         /// lowest point on y = 0, a third of it in the pack): across its shorter side round its middle — over its top, down
         /// both its sides into the pack — a buckle on the top.
         /// </summary>
-        void Fit(Transform strap, int shape, bool own)
+        void Fit(Transform strap, int shape)
         {
-            Vector3 size;
             var rest = RestOf(shape);
-            if (own && Visuals.Models != null && shape < Visuals.Models.Length && Visuals.Models[shape] != null
-                && Bounds(Visuals.Models[shape], Matrix4x4.Rotate(rest.Turn), out var lo, out var hi))
-                size = hi - lo;
-            else
-            {
-                var mesh = Visuals.Meshes != null && shape < Visuals.Meshes.Length ? Visuals.Meshes[shape] : null;
-                size = mesh != null ? mesh.bounds.size : new Vector3(0.1f, 0.05f, 0.1f);
-            }
+            var size = Bounds(Visuals.Model(shape), Matrix4x4.Rotate(rest.Turn), out var lo, out var hi) ? hi - lo : new Vector3(0.1f, 0.05f, 0.1f);
             var (turn, span) = PackSway.StrapAcross(size);
             // the slice it goes round (the builder's StrapFits: a hammer's handle, not its head), else the whole box
-            var fit = own && StrapFits != null && shape < StrapFits.Length && StrapFits[shape].w > 0f ? StrapFits[shape] : new Vector4(0f, span * 0.5f, size.y, 1f);
+            var fit = StrapFits != null && shape < StrapFits.Length && StrapFits[shape].w > 0f ? StrapFits[shape] : new Vector4(0f, span * 0.5f, size.y, 1f);
             var hug = PackSway.Hug(fit, rest.Thick, size.x >= size.z);
             strap.localRotation = turn;
             strap.localPosition = hug.Middle;
@@ -258,6 +256,7 @@ namespace Stealth.Game
         {
             lo = Vector3.one * float.MaxValue;
             hi = Vector3.one * float.MinValue;
+            if (model == null) return false;
             var toRoot = model.transform.worldToLocalMatrix;
             bool any = false;
             foreach (var f in model.GetComponentsInChildren<MeshFilter>(true))
@@ -278,37 +277,19 @@ namespace Stealth.Game
 
         void Show(int i, InventoryEntry? entry, PackWrap.Placed at)
         {
-            var filter = Pieces[i];
-            if (filter == null) return;
-            var renderer = filter.GetComponent<MeshRenderer>();
-            var model = entry is InventoryEntry m && Visuals.Models != null && m.Shape < Visuals.Models.Length ? Visuals.Models[m.Shape] : null;
-            if (i < m_Models.Length && m_Models[i] != null && (model == null || m_Models[i].name != model.name))
-            {
-                if (Application.isPlaying) Destroy(m_Models[i]); else DestroyImmediate(m_Models[i]);
-                m_Models[i] = null;
-            }
-            if (model != null && i < m_Models.Length && m_Models[i] == null)
-            {
-                m_Models[i] = Instantiate(model, filter.transform);
-                m_Models[i].name = model.name;
-            }
-            if (model != null && entry is InventoryEntry laidOut && m_Models[i] != null)
-            {
-                var rest = RestOf(laidOut.Shape);
-                m_Models[i].transform.SetLocalPositionAndRotation(rest.Offset, rest.Turn); // (lying on its thinnest side, on the face)
-            }
-            bool own = i < m_Models.Length && m_Models[i] != null;
-            renderer.enabled = entry != null && !own;
+            var piece = Pieces[i];
+            if (piece == null) return;
+            var model = m_Models[i] ??= new ItemModel();
+            model.Show(piece, Visuals, entry?.Shape ?? -1, entry?.Color ?? 0);
             var strap = Straps != null && i < Straps.Length ? Straps[i] : null;
             if (strap != null && strap.gameObject.activeSelf != (entry != null)) strap.gameObject.SetActive(entry != null);
             if (entry is not InventoryEntry e) return;
-            filter.transform.SetLocalPositionAndRotation(at.Position, at.Rotation);
-            if (i < m_Rest.Length) m_Rest[i] = at.Rotation;
-            if (strap != null) Fit(strap, e.Shape, own);
-            filter.transform.localScale = at.Scale;
-            filter.sharedMesh = Visuals.Meshes[Mathf.Clamp(e.Shape, 0, Visuals.Meshes.Length - 1)];
-            renderer.sharedMaterial = Visuals.ColorMaterials[Mathf.Clamp(e.Color, 0, Visuals.ColorMaterials.Length - 1)];
-            VisualStyles.Dress(filter.gameObject);
+            piece.SetLocalPositionAndRotation(at.Position, at.Rotation);
+            piece.localScale = at.Scale;
+            m_Rest[i] = at.Rotation;
+            var rest = RestOf(e.Shape);
+            if (model.Shown != null) model.Shown.transform.SetLocalPositionAndRotation(rest.Offset, rest.Turn); // (lying on its thinnest side, on the face)
+            if (strap != null) Fit(strap, e.Shape);
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

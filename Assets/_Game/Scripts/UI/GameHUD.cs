@@ -20,6 +20,12 @@ namespace Stealth.UI
     /// </summary>
     public class GameHUD : MonoBehaviour
     {
+        static readonly Unity.Profiling.ProfilerMarker s_HudContextHints = new("HUD.ContextHints");
+        static readonly Unity.Profiling.ProfilerMarker s_HudOverlays = new("HUD.Overlays");
+        static readonly Unity.Profiling.ProfilerMarker s_HudDetectionIcons = new("HUD.DetectionIcons");
+        static readonly Unity.Profiling.ProfilerMarker s_HudReticleBars = new("HUD.ReticleBars");
+        static readonly Unity.Profiling.ProfilerMarker s_HudQuotaStatusSlots = new("HUD.QuotaStatusSlots");
+        static readonly Unity.Profiling.ProfilerMarker s_HudClockTeamMaps = new("HUD.ClockTeamMaps");
         // what it takes from the run (null with no game)
         static IRunCommands Commands => Run.Commands;
         static bool InRun => Run.Active;
@@ -256,8 +262,10 @@ namespace Stealth.UI
 
         // ------------------------------------------------------------------ frame
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("GameHUD.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var gm = View;
             Clock.ShowFps();
             var me = LocalPlayer;
@@ -274,45 +282,47 @@ namespace Stealth.UI
             bool driveScene = View.DriveUntil > 0; // the drive on to the next house speaks for itself
             bool hideHud = driveScene || me != null && me.Choosing; // (the start screen has its own)
             if (ContentGroup != null) ContentGroup.alpha = Mathf.MoveTowards(ContentGroup.alpha, hideHud ? 0f : 1f, Time.deltaTime * 2.5f);
-            UnityEngine.Profiling.Profiler.BeginSample("HUD.ContextHints");
+            var hudContextHintsMark = s_HudContextHints.Auto();
             Prompts.Collect(gm, me, driveScene);
-            UnityEngine.Profiling.Profiler.EndSample();
+            hudContextHintsMark.Dispose();
 
-            UnityEngine.Profiling.Profiler.BeginSample("HUD.Overlays");
+            var hudOverlaysMark = s_HudOverlays.Auto();
             Overlays.ShowOverlays(gm, me, now);
             Overlays.ShowHatch(gm, me);
             Overlays.ShowRouteCountdown(gm);
-            UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("HUD.DetectionIcons");
+            hudOverlaysMark.Dispose();
+            var hudDetectionIconsMark = s_HudDetectionIcons.Auto();
             Detection.ShowDetection(me, now);
             Detection.ShowRobotIcons(me);
-            UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("HUD.ReticleBars");
+            hudDetectionIconsMark.Dispose();
+            var hudReticleBarsMark = s_HudReticleBars.Auto();
             Prompts.ShowReticle();
             Prompts.ShowHints();
             Status.ShowStamina(me);
             Status.ShowNoise(me, now);
             Status.ShowVisibility(me, now);
-            UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("HUD.QuotaStatusSlots");
-            HouseCard.ShowQuota(gm, now);
+            hudReticleBarsMark.Dispose();
+            var hudQuotaStatusSlotsMark = s_HudQuotaStatusSlots.Auto();
+            bool cards = HouseCard.ShowTopLeft(gm, me);
+            if (cards) HouseCard.ShowQuota(gm, now);
             Callouts.ShowHatchMarker(gm, me);
             Status.ShowConditions(gm, me);
             Status.ShowHackSlots(gm, me);
-            HouseCard.ShowTopLeft(gm, me);
-            UnityEngine.Profiling.Profiler.EndSample();
-            UnityEngine.Profiling.Profiler.BeginSample("HUD.ClockTeamMaps");
-            Clock.ShowHouseClock(gm);
+            hudQuotaStatusSlotsMark.Dispose();
+            var hudClockTeamMapsMark = s_HudClockTeamMaps.Auto();
+            if (cards) Clock.ShowHouseClock(gm);
             Overlays.ShowEntryBanner(gm);
             DriveReport.ShowHouseStats(gm);
             Team.ShowTeam(me, now);
             Callouts.ShowCallouts(gm, me, now);
             Maps.ShowMaps(gm, me);
             Overlays.ShowBannerLine(now);
-            UnityEngine.Profiling.Profiler.EndSample();
+            hudClockTeamMapsMark.Dispose();
             Ui.Show(RunOver, View.Phase == RunPhase.Failed);
-            if (View.Phase == RunPhase.Failed) RunOverTotal.text = Loc.F("hud.run_total", View.RunTotal);
+            if (View.Phase == RunPhase.Failed) RunOverTotal.text = m_RunTotalText.Format("hud.run_total", View.RunTotal);
         }
+
+        readonly LabelCache m_RunTotalText = new();
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

@@ -30,6 +30,7 @@ namespace Stealth.Level
 
         const int Unknown = int.MinValue;
         int m_Room = Unknown;
+        Vector3 m_At; // (read with its room, once: furniture does not move — hundreds of pieces a hospital, five times a second)
         bool m_On = true;
 
         void OnEnable() => s_All.Add(this);
@@ -46,9 +47,12 @@ namespace Stealth.Level
             for (int i = 0; i < All.Count; i++)
             {
                 var e = All[i];
-                var at = e.transform.position;
-                if (e.m_Room == Unknown) e.m_Room = plan?.RoomAt(at + Vector3.up * 0.3f)?.Id ?? -1; // (furniture does not move)
-                bool on = Lit(RoomCulling.Shows(e.m_Room), (at - eye).sqrMagnitude, off);
+                if (e.m_Room == Unknown)
+                {
+                    e.m_At = e.transform.position;
+                    e.m_Room = plan?.RoomAt(e.m_At + Vector3.up * 0.3f)?.Id ?? -1; // (furniture does not move)
+                }
+                bool on = Lit(RoomCulling.Shows(e.m_Room), (e.m_At - eye).sqrMagnitude, off);
                 if (on == e.m_On) continue;
                 e.m_On = on;
                 foreach (var l in e.Lights) if (l != null) l.enabled = on;

@@ -108,7 +108,7 @@ namespace Stealth.Dev
             yield return new WaitForSeconds(0.3f);
             var freed = Me.transform.position;
             bool clear = !Physics.CheckCapsule(freed + Vector3.up * 0.45f, freed + Vector3.up * 1.4f, 0.33f, Physics.DefaultRaycastLayers & ~(1 << 2), QueryTriggerInteraction.Ignore)
-                         || Physics.OverlapCapsule(freed + Vector3.up * 0.45f, freed + Vector3.up * 1.4f, 0.33f).All(c => c.GetComponentInParent<PlayerController>() != null);
+                         || Physics.OverlapCapsule(freed + Vector3.up * 0.45f, freed + Vector3.up * 1.4f, 0.33f, LevelMetrics.BodyMask, QueryTriggerInteraction.Ignore).All(c => c.GetComponentInParent<PlayerController>() != null);
             Log($"unstuck: from {stuckAt} to {freed} ({Vector3.Distance(stuckAt, freed):0.00} m), standing free {clear}");
             if (!clear) Log("FAIL: still stuck");
             yield return Shot("unstuck");

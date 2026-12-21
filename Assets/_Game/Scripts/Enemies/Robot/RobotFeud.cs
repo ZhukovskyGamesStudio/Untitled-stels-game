@@ -102,9 +102,9 @@ namespace Stealth.Enemies
             var brain = m_Robot.Brain;
             var busy = brain.State == RobotState.Chase ? brain.Target : brain.State == RobotState.Alerted ? brain.Suspect : null;
             var foe = busy is RobotTarget t ? t.Robot : null;
-            foreach (var other in RobotController.Robots)
+            foreach (var other in RobotController.Feuding)
             {
-                if (other == null || other == m_Robot || other.Profile == null || !other.Traits.FightsServants || other.IsHacked) continue;
+                if (other == null || other == m_Robot || other.IsHacked) continue;
                 if (other != foe && !other.Feud.Armed) continue;
                 if (!Sees(other)) continue;
                 if (other.Feud.Armed && busy is null or RobotTarget) Provoke(other, false);

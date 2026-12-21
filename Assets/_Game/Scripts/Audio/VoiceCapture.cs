@@ -95,8 +95,10 @@ namespace Stealth.Audio
             if (Instance == this) Instance = null;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("VoiceCapture.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             bool want = !m_Failed && VoiceNative.Available && VoicePrefs.Mode != VoiceMode.Off
                 && (Testing || LocalPlayer != null) && PollMicrophone();
             if (!want)

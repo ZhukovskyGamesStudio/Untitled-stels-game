@@ -245,7 +245,7 @@ namespace Stealth.Tests
             foreach (var d in new[] { Vector3.right, Vector3.left, Vector3.forward, Vector3.back })
             {
                 var from = l.HatchPosition + Vector3.up * 2f;
-                Assert.IsTrue(Physics.Raycast(from + d * inner, Vector3.down, out var down, 10f), "something under the hole");
+                Assert.IsTrue(Physics.Raycast(from + d * inner, Vector3.down, out var down, 10f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore), "something under the hole");
                 Assert.Less(down.point.y, l.HatchPosition.y - Basement.Depth + 0.3f, $"the hole is open at {d * inner}: hit {down.collider.name} at {down.point.y:0.00}");
                 Assert.IsTrue(Physics.Raycast(from + d * outer, Vector3.down, out var floor, 10f));
                 Assert.Greater(floor.point.y, l.HatchPosition.y - 0.25f, $"the floor right round the hole at {d * outer}: hit {floor.collider.name}");

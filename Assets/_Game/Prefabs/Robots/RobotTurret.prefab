@@ -368,7 +368,7 @@ GameObject:
   - component: {fileID: 9198125268428253982}
   - component: {fileID: 5149516450588291596}
   - component: {fileID: 3365102079115672202}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: RobotTurret
   m_TagString: Untagged
   m_Icon: {fileID: 0}

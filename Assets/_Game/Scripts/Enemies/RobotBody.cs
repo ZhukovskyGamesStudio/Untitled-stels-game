@@ -54,8 +54,7 @@ namespace Stealth.Enemies
         [SerializeField] internal GameObject WeaponDrawn;
 
         [Header("Cargo")]
-        [Tooltip("Where carried loot shows (a mesh slot on the body); empty for a robot that carries nothing.")]
-        [SerializeField] internal MeshFilter CargoMesh;
-        [SerializeField] internal MeshRenderer CargoRenderer;
+        [Tooltip("Where what it carries shows (the thing's model hangs here); empty for a robot that carries nothing.")]
+        [SerializeField] internal Transform CargoSlot;
     }
 }

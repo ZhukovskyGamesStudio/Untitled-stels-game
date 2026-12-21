@@ -29,8 +29,11 @@ namespace Stealth.Level
             m_Phase = Mathf.Repeat(p.x * 0.37f + p.z * 0.61f, 0.25f);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("WorldTextShade.Update");
+
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (Shade == null || Time.time < m_Next) return;
             m_Next = Time.time + 1f + m_Phase;
             var cam = SceneQuery.ViewCamera();

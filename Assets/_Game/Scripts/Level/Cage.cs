@@ -9,7 +9,7 @@ namespace Stealth.Level
     /// (<see cref="ItemCatalog.CageKey"/>, which one of the guards carries) opens it with E; the hostage slips away and
     /// leaves the team a reward (<see cref="Game.GameManager.UseServer"/>). Its door bars and the hostage are hidden once freed.
     /// </summary>
-    public class Cage : Interactable
+    public class Cage : StateInteractable
     {
         /// <summary>Where the person stands in the cage (its space): at the back, facing the door (+Z).</summary>
         static readonly Vector3 HostageAt = new(0f, 0.06f, -0.42f);
@@ -40,13 +40,16 @@ namespace Stealth.Level
             VoicePitch = Audio.PeopleSounds.HostagePitch(look, (float)rng.NextDouble());
             if (m_Rig != null) Destroy(m_Rig.gameObject);
             m_Rig = null;
+            base.OnConfigured();
             if (Hostage == null) return;
             m_Rig = People.Make(look, Hostage.transform, Index);
             if (m_Rig != null) m_Rig.transform.localPosition = HostageAt;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("Cage.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             // standing in its Idle: nothing held, nowhere to go
             if (m_Rig != null && m_Rig.isActiveAndEnabled) m_Rig.Pose(0f, false, false, 0f);
         }
@@ -56,14 +59,12 @@ namespace Stealth.Level
         public override float Reach => 2.2f;
         public override Vector3 Point => transform.position + transform.forward * (HouseFeatures.CageSize / 2f + 0.05f) + Vector3.up * 1.1f;
         public override float AimRadius => 0.8f;
-        public bool Freed => Index >= 0 && World.IsOpened(OpenKeys.CageOpen(Index));
+        public bool Freed => Index >= 0 && World.IsOpened(Key);
 
         /// <summary>The key works only from the hand.</summary>
-        public static bool HasKey(PlayerController player) =>
-            player.TryGetComponent<PlayerInventory>(out var inventory) && inventory.Backpack.Holds(ItemCatalog.CageKey);
+        public static bool HasKey(PlayerController player) => player.Inventory is var inventory && inventory != null && inventory.Backpack.Holds(ItemCatalog.CageKey);
 
-        static bool Carries(PlayerController player) =>
-            player.TryGetComponent<PlayerInventory>(out var inventory) && inventory.Backpack.Has(ItemCatalog.CageKey);
+        static bool Carries(PlayerController player) => player.Inventory is var inventory && inventory != null && inventory.Backpack.Has(ItemCatalog.CageKey);
 
         public override string Prompt(PlayerController player, out bool available)
         {
@@ -73,12 +74,15 @@ namespace Stealth.Level
             return HasKey(player) ? Loc.T("use.cage") : Carries(player) ? Loc.T("use.cage.hand") : Loc.T("use.cage.ask");
         }
 
-        void LateUpdate()
+        protected override int Key => OpenKeys.CageOpen(Index);
+
+        protected override void Follow()
         {
             bool closed = !Freed;
             if (Door != null && Door.activeSelf != closed) Door.SetActive(closed);
             if (DoorCollider != null && DoorCollider.enabled != closed) DoorCollider.enabled = closed;
             if (Hostage != null && Hostage.activeSelf != closed) Hostage.SetActive(closed);
+            ShadowRests.StirParts(this);
         }
     }
 }

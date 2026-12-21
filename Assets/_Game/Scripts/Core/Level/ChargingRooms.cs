@@ -52,13 +52,30 @@ namespace Stealth.Level
         public static int Pack(int terminal, int level) => terminal * Span + Mathf.Clamp(level, 0, Steps);
         public static (int terminal, int level) Unpack(int packed) => (packed / Span, packed % Span);
 
-        /// <summary>Its dial's setting in the house's state (<paramref name="opened"/>: <see cref="IWorldState.IsOpened"/>); an overflowed one stays at the top.</summary>
-        public static int LevelOf(System.Func<int, bool> opened, int terminal)
+        /// <summary>Its dial's setting in the house's state (<paramref name="opened"/>: its open keys); an overflowed one stays at the top.</summary>
+        public static int LevelOf(IKeySet opened, int terminal)
         {
-            if (opened(OpenKeys.Overload(terminal))) return Steps;
-            for (int l = 0; l < Steps; l++)
-                if (l != Default && opened(OpenKeys.Power(terminal, l))) return l;
+            if (opened.Contains(OpenKeys.Overload(terminal))) return Steps;
+            var turned = opened.Of(OpenKind.Power); // (the dials not at 100 %: none, nearly always)
+            if (turned.Count == 0) return Default;
+            // (the set's own enumerator: through the interface it would be boxed, every frame a dial is shown)
+            if (turned is HashSet<int> set)
+            {
+                foreach (int key in set)
+                    if (IsDialOf(key, terminal, out int level)) return level;
+                return Default;
+            }
+            foreach (int key in turned)
+                if (IsDialOf(key, terminal, out int level)) return level;
             return Default;
+        }
+
+        /// <summary>A dial's key is this terminal's: its setting.</summary>
+        static bool IsDialOf(int key, int terminal, out int level)
+        {
+            (int its, int at) = Unpack(OpenKeys.IndexOf(key));
+            level = at;
+            return its == terminal;
         }
 
         /// <summary>The overload terminal of charging room <paramref name="room"/> (its prop index), −1 none.</summary>
@@ -70,12 +87,12 @@ namespace Stealth.Level
         }
 
         /// <summary>How fast a robot docked at <paramref name="dock"/> charges: 1 without a dial, 0 once the room overflowed.</summary>
-        public static float RateAt(LevelLayout l, Vector3 dock, System.Func<int, bool> opened)
+        public static float RateAt(LevelLayout l, Vector3 dock, IKeySet opened)
         {
             if (l == null) return 1f;
             int t = TerminalOf(l, l.RoomOfDock(new Pose(dock, Quaternion.identity)));
             if (t < 0) return 1f;
-            return opened(OpenKeys.Overload(t)) ? 0f : Rate(LevelOf(opened, t));
+            return opened.Contains(OpenKeys.Overload(t)) ? 0f : Rate(LevelOf(opened, t));
         }
 
         /// <summary>
@@ -208,7 +225,7 @@ namespace Stealth.Level
                 // (big rooms first: many docks)
                 float score = pref * (1f + l.DepthShare(r.Id)) * (1f + 0.2f * (float)rng.NextDouble()) * Mathf.Sqrt(r.Area / 20f);
                 // the last room of its kind in the house only if nothing else will do (the house keeps a server room, a lab:
-                // the point of interest takes the place of their consoles and benches)
+                // the office's programming console stands there first)
                 int same = 0;
                 foreach (var o in l.Plan.Rooms) if (o.Type == r.Type) same++;
                 if (same <= 1) score *= 0.2f;

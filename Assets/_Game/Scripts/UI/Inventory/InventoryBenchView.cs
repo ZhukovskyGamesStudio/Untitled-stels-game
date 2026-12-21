@@ -39,6 +39,8 @@ namespace Stealth.UI
 
         int m_CombineSeen = -1;
 
+        DrawnFrom<(TeamStash of, int version, int dragged, int recipes, int language)> m_Things;
+
         (int version, int mask, int result) m_KnownFor = (-1, 0, -1);
 
         float m_FeedbackUntil;
@@ -89,7 +91,7 @@ namespace Stealth.UI
             int idx = bench.IndexAt(cell);
             if (idx < 0) return;
             var e = bench.Items[idx];
-            m_Ui.TooltipText = ItemCatalog.Describe(e.Shape, e.Color);
+            m_Ui.TooltipText = m_Ui.Describe(e.Shape, e.Color);
             if (!press) return;
             m_Ui.Source = InventoryUI.DragSource.Bench;
             m_Ui.DragBenched = e;
@@ -137,17 +139,8 @@ namespace Stealth.UI
             if (!open || m_BenchItems == null) return;
             var bench = Bench;
             bool dragging = m_Ui.Source != InventoryUI.DragSource.None;
-            foreach (var c in m_Ui.BenchCells) Ui.Alpha(c, dragging ? 0.16f : 0f); // (the pockets under them show the grid)
-            m_BenchItems.Begin();
-            BenchIconPool.Begin();
-            for (int i = 0; i < bench.Items.Count; i++)
-            {
-                var e = bench.Items[i];
-                if (m_Ui.Source == InventoryUI.DragSource.Bench && e.Equals(m_Ui.DragBenched)) continue;
-                InventoryGridView.AddShape(m_BenchItems, BenchIconPool, new Vector2Int(e.X, e.Y), e.Shape, e.Color, e.Rot, 1f);
-            }
-            m_BenchItems.End();
-            BenchIconPool.End();
+            int taken = m_Ui.Source == InventoryUI.DragSource.Bench ? bench.IndexOf(m_Ui.DragBenched) : -1;
+            if (m_Things.Renew((bench, bench.Version, taken, View.KnownRecipes, Loc.Version))) DrawThings(bench, taken);
 
             // what the last press of «combine» did, for a moment: made / nothing came of it / one thing broke
             if (gm.LastCombine != m_CombineSeen)
@@ -205,6 +198,20 @@ namespace Stealth.UI
             }
         }
 
+        void DrawThings(TeamStash bench, int dragged)
+        {
+            m_BenchItems.Begin();
+            BenchIconPool.Begin();
+            for (int i = 0; i < bench.Items.Count; i++)
+            {
+                if (i == dragged) continue;
+                var e = bench.Items[i];
+                InventoryGridView.AddShape(m_BenchItems, BenchIconPool, new Vector2Int(e.X, e.Y), e.Shape, e.Color, e.Rot, 1f);
+            }
+            m_BenchItems.End();
+            BenchIconPool.EndOnTop();
+        }
+
         static string ItemName(int shape) => ItemCatalog.ShortName(shape);
 
         internal void HideBench()
@@ -257,7 +264,6 @@ namespace Stealth.UI
             rt.localRotation = Quaternion.identity;
             rt.sizeDelta = new Vector2(size, size);
             rt.anchoredPosition = topLeft;
-            rt.SetAsLastSibling();
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

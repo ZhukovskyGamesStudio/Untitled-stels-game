@@ -43,7 +43,6 @@ namespace Stealth.Game
         {
             if (!m_Game.IsServerSide || door == null || door.Index < 0 || door.Vault || door.Storage || door.State.Open || m_BrokenDoors.Contains(door.Index)) return false;
             if (!door.HasLock || door.NeedsKey || !m_Game.OpenedKeys.Remove(OpenKeys.Door(door.Index))) return false;
-            m_Game.OpenedVersion++;
             return true;
         }
 
@@ -56,20 +55,19 @@ namespace Stealth.Game
             if (!m_Game.IsServerSide || door == null || door.Index < 0 || door.HasLock || door.State.Open || door.Vault || door.Storage || m_BrokenDoors.Contains(door.Index)) return false;
             if (!m_Game.OpenedKeys.Add(OpenKeys.Padlock(door.Index))) return false;
             m_Game.OpenedKeys.Remove(OpenKeys.Door(door.Index));
-            m_Game.OpenedVersion++;
             return true;
         }
 
         /// <summary>Server: the repairman screws a crawl way's grille back on.</summary>
         public void ShutGrilleServer(int index)
         {
-            if (m_Game.IsServerSide && m_Game.OpenedKeys.Remove(OpenKeys.Crawl(index))) m_Game.OpenedVersion++;
+            if (m_Game.IsServerSide) m_Game.OpenedKeys.Remove(OpenKeys.Crawl(index));
         }
 
         /// <summary>Server: the repairman screws a duct's ceiling grate shut again.</summary>
         public void ShutGrateServer(int index)
         {
-            if (m_Game.IsServerSide && m_Game.OpenedKeys.Remove(OpenKeys.Vent(index))) m_Game.OpenedVersion++;
+            if (m_Game.IsServerSide) m_Game.OpenedKeys.Remove(OpenKeys.Vent(index));
         }
 
         /// <summary>Server: a driller breaks a door — unlocked and open from now on. True if it was shut or locked.</summary>
@@ -80,7 +78,6 @@ namespace Stealth.Game
             if (door.HasLock && !door.NeedsKey) changed |= m_Game.OpenedKeys.Add(OpenKeys.Door(door.Index));
             if (door.Storage) changed |= m_Game.OpenedKeys.Add(OpenKeys.Escape(door.Index));
             if (door.Spot >= 0 && !door.State.Open && door.ToggleServer(door.transform.position)) { m_Game.Doors.PublishDoor(door); changed = true; }
-            if (changed) m_Game.OpenedVersion++;
             return changed;
         }
 

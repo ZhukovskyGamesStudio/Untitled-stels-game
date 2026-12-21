@@ -36,7 +36,7 @@ namespace Stealth.Tests
                     {
                         if (LevelLayout.FloorOf(p.Position.y + 0.3f) != floor) continue;
                         if (!PropFootprints.Tall.Contains(p.Kind) && !PropFootprints.OnWall.Contains(p.Kind)) continue;
-                        if (p.Kind is PropKind.Programmer or PropKind.Cage) continue; // the house's special places take a piece's spot later
+                        if (p.Kind == PropKind.Cage) continue; // (put before the furniture, where it fits)
                         var foot = PropFootprints.FootprintOf(p.Kind);
                         bool turned = Mathf.Abs(Mathf.Sin(p.RotationY * Mathf.Deg2Rad)) > 0.5f;
                         var size = turned ? new Vector2(foot.height, foot.width) : new Vector2(foot.width, foot.height);
@@ -112,9 +112,7 @@ namespace Stealth.Tests
                 {
                     if (r.Type != RoomType.Meeting || r.Area < 14f) continue;
                     rooms++;
-                    // (the house's special place may have taken the table's spot: it stands where the table stood)
-                    if (props.Any(p => p.room == r && p.p.Kind is PropKind.ConferenceTable or PropKind.MeetingTable or PropKind.RoundTable
-                            or PropKind.MedTable or PropKind.Workbench or PropKind.Programmer)) tables++;
+                    if (props.Any(p => p.room == r && p.p.Kind is PropKind.ConferenceTable or PropKind.MeetingTable or PropKind.RoundTable)) tables++;
                 }
             }
             Assert.Greater(rooms, 5);

@@ -26,6 +26,9 @@ namespace Stealth
         const char ArgSep = '\u001f';
 
         static Dictionary<string, string[]> s_Table;
+        // the texts that embed other keys ({=key}), resolved per language once per load: T runs every frame (and off the main
+        // thread, in the background house generation) — a table only replaced whole is safe to read from both
+        static Dictionary<string, string[]> s_Embedded = new();
         static Language? s_Language;
 
         /// <summary>Bumped on every language change: presenters that cache texts compare it (like <c>Controls.Version</c>).</summary>
@@ -84,8 +87,12 @@ namespace Stealth
             if (string.IsNullOrEmpty(key)) return "";
             if (!Table.TryGetValue(key, out var row)) return key;
             int i = (int)l;
-            return Embed(i < row.Length && !string.IsNullOrEmpty(row[i]) ? row[i] : row[0], l, 0);
+            if (s_Embedded.TryGetValue(key, out var resolved) && i < resolved.Length) return resolved[i];
+            return Embed(Pick(row, i), l, 0);
         }
+
+        /// <summary>A row's text in language <paramref name="i"/>; a missing translation falls back to Russian.</summary>
+        static string Pick(string[] row, int i) => i < row.Length && !string.IsNullOrEmpty(row[i]) ? row[i] : row[0];
 
         /// <summary>
         /// A text may carry another key's text as <c>{=key}</c> (a name used in many texts lives in one place: Linus's,
@@ -193,6 +200,17 @@ namespace Stealth
                     if (s_Table.ContainsKey(key)) duplicates.Add(key);
                     s_Table[key] = values;
                 }
+            var embedded = new Dictionary<string, string[]>();
+            foreach (var pair in s_Table)
+            {
+                bool embeds = false;
+                for (int i = 0; i < All.Length && !embeds; i++) embeds = Pick(pair.Value, i).Contains("{=", StringComparison.Ordinal);
+                if (!embeds) continue;
+                var resolved = new string[All.Length];
+                for (int i = 0; i < All.Length; i++) resolved[i] = Embed(Pick(pair.Value, i), (Language)i, 0);
+                embedded[pair.Key] = resolved;
+            }
+            s_Embedded = embedded;
             Version++;
             Changed.Raise();
         }

@@ -31,34 +31,26 @@ namespace Stealth.Tests
         }
 
         /// <summary>
-        /// Every item in the sewer cart covers exactly the cells it takes in the stash grid: the real item mesh, placed by
-        /// <see cref="CartGrid.Place"/>, has all its vertices over those cells and some over each of them.
+        /// Whatever is laid by the stash grid (Linus's pack) covers exactly the cells it takes there: the base shape — grid x
+        /// along −X, grid y along +Z, centred — placed by <see cref="CartGrid.Place"/> has every cell over one of them.
         /// </summary>
         [Test]
-        public void CartShowsEveryItemOnItsStashCells()
+        public void AThingLaidByTheGridLiesOverItsStashCells()
         {
-            var visuals = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemVisuals>("Assets/_Game/Data/ItemVisuals.asset");
-            Assert.IsNotNull(visuals, "ItemVisuals asset");
             const float c = CartGrid.Cell;
             for (int shape = 0; shape < ItemCatalog.Shapes.Length; shape++)
             {
-                var verts = visuals.Meshes[shape].vertices;
+                var own = ItemCatalog.Shapes[shape].Cells;
+                float midX = (own.Min(v => v.x) + own.Max(v => v.x)) / 2f, midY = (own.Min(v => v.y) + own.Max(v => v.y)) / 2f;
                 for (int rot = 0; rot < 8; rot++)
                 {
                     var e = new InventoryEntry { Shape = (byte)shape, X = 2, Y = 1, Rot = (byte)rot };
                     var (pos, q, scale) = CartGrid.Place(e);
                     var m = Matrix4x4.TRS(pos, q, scale);
-                    var cells = ItemCatalog.RotatedCells(shape, rot).Select(v => new Vector2Int(e.X + v.x, e.Y + v.y)).ToList();
-                    var hit = new HashSet<Vector2Int>();
-                    foreach (var v in verts)
-                    {
-                        var w = m.MultiplyPoint3x4(v);
-                        // grid x along +X, rows along −Z from the far edge
-                        var cell = new Vector2Int(Mathf.FloorToInt(w.x / c), Mathf.FloorToInt(TeamStash.Height - w.z / c));
-                        Assert.IsTrue(cells.Contains(cell), $"{ItemCatalog.Shapes[shape].Id} rot {rot}: a vertex at {w} lies over cell {cell}, not over the item's cells");
-                        hit.Add(cell);
-                    }
-                    Assert.AreEqual(cells.Count, hit.Count, $"{ItemCatalog.Shapes[shape].Id} rot {rot}: some cells of the item stay empty");
+                    var lain = own.Select(v => m.MultiplyPoint3x4(new Vector3(-(v.x - midX) * c, 0f, (v.y - midY) * c)))
+                        .Select(w => new Vector2Int(Mathf.FloorToInt(w.x / c), Mathf.FloorToInt(TeamStash.Height - w.z / c)));     // grid x along +X, rows along −Z from the far edge
+                    CollectionAssert.AreEquivalent(ItemCatalog.RotatedCells(shape, rot).Select(v => new Vector2Int(e.X + v.x, e.Y + v.y)), lain,
+                        $"{ItemCatalog.Shapes[shape].Id} rot {rot}");
                 }
             }
         }

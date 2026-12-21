@@ -89,11 +89,11 @@ that uses them drops out too. Biggest casualties: `PlanGenerator` (5.2k lines), 
 | --- | --- | --- | --- |
 | C1 | `LevelBuilder.Rectangles / LightSpots / WindowSpots / WindowCuts / StairBands / Wall / KeepsMoving` are static geometry inside the MonoBehaviour-facing builder. `LightMood`, `RoomLighting` and `ActiveLevel` live in `LevelBuilder.cs`. | Move the static geometry to a pure `LevelGeometry`. Give `LightMood` and `RoomLighting` their own files. | Furnisher, ArchitecturePlanner, HouseFeatures, VentPlan, DangerZones → LevelLayout → PlanGenerator, HousePlan, LevelGenerator: **~20k lines** |
 | C2 | `Storage.Follows` (string helper on the component), used by `StorageMath` | Move it into `StorageMath` | ItemCatalog → LootPlanner, MetaRules, TeamStash, … |
-| C3 | `StashCart.Cell`, `StashCart.Place` used by `Cargo`, `PackWrap` | Move them to a pure `CartGrid` | the car bed rules |
+| C3 | The grid's cell and place, used by `PackWrap` | Pure `CartGrid` | the pack's rules |
 | C4 | `RoomLight.TallCone` (const on the component) used by `RoomLighting` | Move it to `RoomLighting` | RoomLighting, PanelLights |
 | C5 | `PlayerInputState` declared in `PlayerMotor.cs` | Give it its own file | DevFlags → BuildVariants → Controls, Upscalers, GasView |
 | C6 | `KeyCapView.WheelCode` used by `HudRules` | Move it to `KeyBinding` | HintRules, HudRules |
-| C7 | `StorageBotAnimator.CalledLayer / XrayLayer` used by `StorageBotRules` | Move the consts to the rules | StorageBotRules |
+| C7 | The mule's x-ray layers, constants of `StorageBotAnimator`, used by `StorageBotRules` | Move the consts to the rules | StorageBotRules |
 | C8 | `PropSpots` / `SpotPose` used by `PropDressing` | Split the pure spot data from the component | PropDressing |
 | C9 | Plain types declared inside component files: `UseKind` (Interactable.cs), `SoundMaterial` (SoundBlocker.cs), `InventoryEntry` (PlayerInventory.cs), `GameSound` (SoundBank.cs), `DoorSound` (AutoDoor.cs), `BatteryRules` (BatteryGauge.cs), `LightMath` (RoomLight.cs), `Style*` structs (VisualStyle.cs, StyleKit.cs), `AudioMix` / `VoiceSettings` (AudioConfig.cs), `CityMesh` (LevelArt.cs), `Arrival` (Scripts/Game/Manager/GameArrival.cs) | One file each | needed for C1–C8 to compile, mechanical |
 
@@ -167,7 +167,7 @@ compiler enforces the layers.
    tests must stay green after each. **Done (2026-12-09).** Where things went: `LevelGeometry`
    (the static geometry; `KeepsMoving` stayed in the builder, it reads renderers), `CartGrid`,
    `StorageMath.Follows`, `RoomLighting.AtriumCone`, `KeyBinding.WheelCode`,
-   `StorageBotRules.XrayLayer / CalledLayer`, `SpotSet` (the spots as data; `PropDressing.Plan`
+   `XrayLook`, `SpotSet` (the spots as data; `PropDressing.Plan`
    takes it, `PropSpots.Set` makes it). C9 split ~50 plain types out of component files, as
    `Tools/asmdef_map.py --mixed` lists them. Measured after: type-level Core 495 types,
    ~38.6k lines. The mixed files left with a component are the Net twins' message structs and

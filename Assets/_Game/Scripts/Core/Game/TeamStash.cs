@@ -81,9 +81,10 @@ namespace Stealth.Game
             return set;
         }
 
-        public bool CanPlace(int shape, int rot, int x, int y, int ignoreIndex = -1)
+        public bool CanPlace(int shape, int rot, int x, int y, int ignoreIndex = -1) => Fits(shape, rot, x, y, Occupied(ignoreIndex));
+
+        bool Fits(int shape, int rot, int x, int y, HashSet<Vector2Int> occupied)
         {
-            var occupied = Occupied(ignoreIndex);
             foreach (var c in ItemCatalog.RotatedCells(shape, rot))
             {
                 var p = new Vector2Int(x + c.x, y + c.y);
@@ -121,10 +122,11 @@ namespace Stealth.Game
         /// <summary>First free position for a shape, trying every rotation (row by row from the top left).</summary>
         public bool FindSpot(int shape, out byte x, out byte y, out byte rot)
         {
+            var occupied = Occupied(-1);
             for (int r = 0; r < 4; r++)
                 for (int yy = 0; yy < Rows; yy++)
                     for (int xx = 0; xx < Columns; xx++)
-                        if (CanPlace(shape, r, xx, yy))
+                        if (Fits(shape, r, xx, yy, occupied))
                         {
                             x = (byte)xx; y = (byte)yy; rot = (byte)r;
                             return true;

@@ -22,6 +22,8 @@ namespace Stealth.Player
 
         System.Func<Vector3, Vector3, Vector3> m_Sweep;
 
+        /// <summary>What a dragged body slides along and lies on: the house, not people or robots.</summary>
+        const int HouseMask = Level.LevelMetrics.SolidMask & ~(Level.LevelMetrics.PlayersMask | Level.LevelMetrics.RobotsMask);
         static readonly RaycastHit[] s_DragWalls = new RaycastHit[12];
 
         Quaternion m_DragLocalTurn = Quaternion.identity, m_DragOutTurn = Quaternion.identity;
@@ -180,22 +182,18 @@ namespace Stealth.Player
             float size = m_Rig.transform.lossyScale.y, radius = 0.1f * size, over = 0.32f * size;
             var at = from;
             var move = new Vector3(to.x - from.x, 0f, to.z - from.z);
-            var owner = m_Rig.transform.parent != null ? m_Rig.transform.parent.root : m_Rig.transform;
             for (int pass = 0; pass < 2; pass++)
             {
                 float far = move.magnitude;
                 if (far < 1e-4f) break;
                 var dir = move / far;
-                int n = Physics.SphereCastNonAlloc(at + Vector3.up * over, radius, dir, s_DragWalls, far + 0.01f, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
+                int n = Physics.SphereCastNonAlloc(at + Vector3.up * over, radius, dir, s_DragWalls, far + 0.01f, HouseMask, QueryTriggerInteraction.Ignore);
                 float best = float.MaxValue;
                 var normal = Vector3.zero;
                 for (int i = 0; i < n; i++)
                 {
                     var h = s_DragWalls[i];
                     if (h.distance <= 0f || h.distance >= best || h.normal.y > 0.6f) continue; // (already inside it; a floor)
-                    var t = h.collider.transform;
-                    if (t.IsChildOf(owner) || (m_DragBy != null && t.IsChildOf(m_DragBy))) continue;
-                    if (h.collider.GetComponentInParent<Enemies.Detector>() != null || h.collider.GetComponentInParent<PlayerController>() != null) continue;
                     best = h.distance;
                     normal = h.normal;
                 }
@@ -212,19 +210,17 @@ namespace Stealth.Player
 
         /// <summary>
         /// The floor's height under a point of the dragged body (NaN: none): the highest thing to lie on within a step up
-        /// from where the point is — a stair, not the sofa it is dragged past —, not the player's own colliders or the robot's.
+        /// from where the point is — a stair, not the sofa it is dragged past —, not a player or a robot.
         /// </summary>
         internal float FloorUnder(Vector3 point)
         {
             const float Over = 0.8f, StepUp = 0.4f;
-            int n = Physics.RaycastNonAlloc(point + Vector3.up * Over, Vector3.down, s_DragFloor, Over + 1.5f, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
+            int n = Physics.RaycastNonAlloc(point + Vector3.up * Over, Vector3.down, s_DragFloor, Over + 1.5f, HouseMask, QueryTriggerInteraction.Ignore);
             float best = float.NaN;
-            var owner = m_Rig.transform.parent != null ? m_Rig.transform.parent.root : m_Rig.transform;
             for (int i = 0; i < n; i++)
             {
                 var h = s_DragFloor[i];
                 if (h.normal.y < 0.5f || h.point.y > point.y + StepUp) continue;
-                if (h.collider.transform.IsChildOf(owner) || (m_DragBy != null && h.collider.transform.IsChildOf(m_DragBy))) continue;
                 if (float.IsNaN(best) || h.point.y > best) best = h.point.y;
             }
             return best;

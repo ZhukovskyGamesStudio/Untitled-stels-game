@@ -60,8 +60,6 @@ namespace Stealth.Enemies
         static GameStats Stats => Run.Stats;
 
         public const ulong Nobody = ulong.MaxValue;
-        /// <summary>Layer of a marked detector's models: the renderer draws them through walls (feature "MarkedXray").</summary>
-        public const int XrayLayer = 8;
         static readonly List<Detector> s_All = new();
         public static readonly Registry<Detector> All = new(s_All);
 
@@ -71,12 +69,103 @@ namespace Stealth.Enemies
         /// </summary>
         public static readonly Signal<Detector, Vector3> FootDown = new();
 
+        static readonly List<Detector> s_Stirred = new(), s_Marked = new();
+        /// <summary>Those that notice, look for or chase somebody now (every peer): what the screen and the sound tell of them is asked of these only.</summary>
+        public static readonly Registry<Detector> Stirred = new(s_Stirred);
+        /// <summary>Those marked for the team (<see cref="IsMarked"/>).</summary>
+        public static readonly Registry<Detector> Marked = new(s_Marked);
+        bool m_InStirred, m_InMarked;
+
+        /// <summary>Its state is another: sent on (the server), and it is among the stirred and the marked as it is now.</summary>
+        void Told()
+        {
+            Changed?.Invoke();
+            Enlist();
+        }
+
+        void Enlist()
+        {
+            Keep(s_Stirred, ref m_InStirred, Awareness > 0f || IsInvestigating || IsChasing || IsScanning);
+            if (IsMarked) Keep(s_Marked, ref m_InMarked, true); // (it leaves as its time runs out: ShowMarks)
+        }
+
+        void Keep(List<Detector> among, ref bool there, bool on)
+        {
+            on &= IsSpawned;
+            if (on == there) return;
+            there = on;
+            if (on) among.Add(this);
+            else among.Remove(this);
+        }
+
+        /// <summary>Every frame, every peer: the marked ones are drawn through walls; one whose mark has run out no longer is.</summary>
+        public static void ShowMarks()
+        {
+            for (int i = s_Marked.Count - 1; i >= 0; i--) // (backwards: one that is done leaves the list)
+            {
+                var d = s_Marked[i];
+                d.ShowThroughWalls(d.IsMarked && !d.IsHacked);
+                if (!d.IsMarked) d.Keep(s_Marked, ref d.m_InMarked, false);
+            }
+        }
+
+        static readonly Dictionary<ulong, Detector> s_ById = new();
+        static readonly int[] s_OfKind = new int[RobotRoster.KindCount];
+
+        /// <summary>The robot or device of this network id on this peer, or null.</summary>
+        public static Detector Find(ulong netId) => s_ById.TryGetValue(netId, out var d) && d != null ? d : null;
+
+        /// <summary>How many of this kind there are (hacked ones too).</summary>
+        internal static int CountOf(RobotKind kind) => s_OfKind[(int)kind];
+
+        /// <summary>Counts the robots and devices that came or went: the same number — the same ones are there.</summary>
+        internal static int Comings { get; private set; }
+
         /// <summary>A robot carrying a thing of this shape (the first found), or null.</summary>
         public static Detector Carrying(byte shape)
         {
             foreach (var x in s_All)
                 if (x != null && x.Cargo >= 0 && DecodeCargo(x.Cargo).shape == shape) return x;
             return null;
+        }
+
+        static readonly List<Detector> s_Around = new();
+        static readonly HashSet<Detector> s_AroundSet = new();
+        static Collider[] s_Met = new Collider[256];
+        /// <summary>
+        /// Whose each collider met by <see cref="Around"/> is (a body's part or an aim zone's <see cref="Level.AimShape.Of"/>),
+        /// null for an aim zone of something else: they never change hands — no part of a robot is moved to another, a zone's
+        /// thing is set in its prefab (a collider of no one by the hierarchy is not kept: it is looked up again). Emptied when
+        /// one goes (<see cref="Despawned"/>). A motion sensor asks every frame: two component searches a collider.
+        /// </summary>
+        static readonly Dictionary<Collider, Detector> s_OwnerOf = new();
+
+        /// <summary>
+        /// The robots and devices whose body (or, of a device without one, whose <see cref="Level.AimShape"/>) comes within
+        /// <paramref name="radius"/> of a point, switched off ones too, in no order: what is near anything is asked of the
+        /// physics, not of every one in the house. Shared: read it at once. A body is where the physics last had it (up to
+        /// a fixed step ago): ask a little wider and measure by the transform.
+        /// </summary>
+        public static List<Detector> Around(Vector3 at, float radius)
+        {
+            s_Around.Clear();
+            s_AroundSet.Clear();
+            const int Mask = Level.LevelMetrics.RobotsMask | Level.LevelMetrics.AimMask;
+            int n;
+            while ((n = Physics.OverlapSphereNonAlloc(at, radius, s_Met, Mask, QueryTriggerInteraction.Collide)) == s_Met.Length)
+                s_Met = new Collider[n * 2]; // (as many as it holds: some may be missing)
+            for (int i = 0; i < n; i++)
+            {
+                var c = s_Met[i];
+                if (!s_OwnerOf.TryGetValue(c, out var d))
+                {
+                    bool aimZone = c.TryGetComponent<Level.AimShape>(out var zone);
+                    d = aimZone ? zone.Of as Detector : c.GetComponentInParent<Detector>();
+                    if (d != null || aimZone) s_OwnerOf[c] = d; // (a zone of a door or an item is no one's for good: kept as none)
+                }
+                if (d != null && d.isActiveAndEnabled && s_AroundSet.Add(d)) s_Around.Add(d);
+            }
+            return s_Around;
         }
 
         /// <summary>One-shot effects shown on every peer (see <see cref="Pulse"/>).</summary>
@@ -100,6 +189,9 @@ namespace Stealth.Enemies
         public ulong NetId { get; private set; }
 
         public DetectorSnapshot Snapshot => m_State;
+
+        /// <summary>Server: something the other peers see of it has changed (the network twin sends it on).</summary>
+        public event Action Changed;
         public float Awareness => m_State.Awareness / 255f;
         public ulong FocusClient => m_State.Focus;
         public bool IsHacked => m_State.Hacked;
@@ -143,14 +235,51 @@ namespace Stealth.Enemies
             IsServer = isServer;
             IsSpawned = true;
             s_All.Add(this);
+            s_ById[netId] = this;
+            m_CountedAs = Kind;
+            s_OfKind[(int)m_CountedAs]++;
+            Comings++;
+            Enlist();
             OnSpawned();
             RefreshStatus();
             VisualStyles.Dress(gameObject);
+            ShadowLights.Meet(Beam); // (shaped by now: RefreshStatus)
+            SpawnedHere?.Invoke();
         }
+
+        /// <summary>Every peer: it has been spawned here, its <see cref="NetId"/> known (what hangs on it learns its number: <see cref="MimicBait"/>).</summary>
+        internal event Action SpawnedHere;
+
+        RobotAnimator m_BodyAnimator;
+        bool m_BodyAnimatorSought;
+
+        /// <summary>The animator of its body (on the root), or null: found once.</summary>
+        internal RobotAnimator BodyAnimator
+        {
+            get
+            {
+                if (!m_BodyAnimatorSought)
+                {
+                    m_BodyAnimatorSought = true;
+                    m_BodyAnimator = GetComponent<RobotAnimator>();
+                }
+                return m_BodyAnimator;
+            }
+        }
+
+        /// <summary>The light it shines (a seeing robot's, a camera's), or null.</summary>
+        internal virtual Light Beam => Status.Light;
+
+        RobotKind m_CountedAs;
 
         public void Despawned()
         {
-            s_All.Remove(this);
+            if (s_All.Remove(this)) s_OfKind[(int)m_CountedAs]--;
+            if (s_ById.TryGetValue(NetId, out var its) && ReferenceEquals(its, this)) s_ById.Remove(NetId);
+            Comings++;
+            Keep(s_Stirred, ref m_InStirred, false);
+            Keep(s_Marked, ref m_InMarked, false);
+            s_OwnerOf.Clear(); // (its colliders are no one's now; the rest are found again)
             IsSpawned = false;
             m_Link = null;
             OnDespawned();
@@ -161,6 +290,7 @@ namespace Stealth.Enemies
         {
             if (s.Equals(m_State)) return;
             m_State = s;
+            Enlist();
             RefreshStatus();
         }
 
@@ -194,6 +324,7 @@ namespace Stealth.Enemies
         {
             if (m_State.Mode == mode) return;
             m_State.Mode = mode;
+            Told();
             RefreshStatus();
         }
 
@@ -201,10 +332,16 @@ namespace Stealth.Enemies
         {
             if (m_State.Variant == variant) return;
             m_State.Variant = variant;
+            Told();
             RefreshStatus();
         }
 
-        protected internal void SetTarget(ulong target) => m_State.Target = target;
+        protected internal void SetTarget(ulong target)
+        {
+            if (m_State.Target == target) return;
+            m_State.Target = target;
+            Told();
+        }
 
         // ------------------------------------------------------------------ marked for the team
 
@@ -213,42 +350,22 @@ namespace Stealth.Enemies
         public float MarkedUntil => m_State.MarkedUntil;
 
         /// <summary>Server: marked by a player until <paramref name="serverTime"/>.</summary>
-        public void MarkServer(float serverTime) => m_State.MarkedUntil = Mathf.Max(m_State.MarkedUntil, serverTime);
+        public void MarkServer(float serverTime)
+        {
+            if (serverTime <= m_State.MarkedUntil) return;
+            m_State.MarkedUntil = serverTime;
+            Told();
+        }
 
-        readonly List<(Renderer renderer, int layer)> m_XrayLayers = new();
         bool m_Xray;
 
-        /// <summary>Every peer: put the models on the x-ray layer while marked (the renderer outlines them through walls).</summary>
-        public void ShowThroughWalls(bool on)
+        /// <summary>Every peer: the models are drawn through walls while marked (<see cref="XrayPasses"/>).</summary>
+        void ShowThroughWalls(bool on)
         {
             if (on == m_Xray) return;
             m_Xray = on;
-            Stealth.Level.XrayPasses.Use(this, XrayLayer, on);
-            if (on)
-            {
-                m_XrayLayers.Clear();
-                foreach (var r in GetComponentsInChildren<Renderer>())
-                {
-                    if (!(r is MeshRenderer || r is SkinnedMeshRenderer) || r.gameObject.layer == LevelMetrics.CeilingLayer) continue;
-                    m_XrayLayers.Add((r, r.gameObject.layer));
-                    r.gameObject.layer = XrayLayer;
-                }
-                return;
-            }
-            foreach (var (r, layer) in m_XrayLayers)
-                if (r != null) r.gameObject.layer = layer;
-            m_XrayLayers.Clear();
-        }
-
-        /// <summary>
-        /// Every peer: a thing mark (<see cref="Stealth.Level.MarkedThings"/>) that ends while this robot mark still holds
-        /// <paramref name="r"/> hands over the layer it saved, so the robot mark puts that one back, not the thing's x-ray layer.
-        /// </summary>
-        public bool TakeSavedLayer(Renderer r, int layer)
-        {
-            for (int i = 0; i < m_XrayLayers.Count; i++)
-                if (m_XrayLayers[i].renderer == r) { m_XrayLayers[i] = (r, layer); return true; }
-            return false;
+            if (on) XrayPasses.Show(this, XrayLook.Marked, GetComponentsInChildren<Renderer>());
+            else XrayPasses.Hide(this);
         }
 
         /// <summary>Carried loot (-1 none), see <see cref="EncodeCargo"/>.</summary>
@@ -261,7 +378,9 @@ namespace Stealth.Enemies
 
         protected internal void SetAim(short aim)
         {
-            if (m_State.Aim != aim) m_State.Aim = aim;
+            if (m_State.Aim == aim) return;
+            m_State.Aim = aim;
+            Told();
         }
 
         /// <summary>No anchor (a kind without one, or not yet sent).</summary>
@@ -273,7 +392,9 @@ namespace Stealth.Enemies
         /// <summary>Server: the kind's point (a tripod's planted foot).</summary>
         protected internal void SetAnchor(Vector3 anchor)
         {
-            if (m_State.Anchor != anchor) m_State.Anchor = anchor;
+            if (m_State.Anchor == anchor) return;
+            m_State.Anchor = anchor;
+            Told();
         }
 
         /// <summary>The battery's charge left before it goes off to charge, 0..1 (every peer; 1 for a kind that never does).</summary>
@@ -283,7 +404,9 @@ namespace Stealth.Enemies
         protected internal void SetCharge(float share)
         {
             byte packed = BatteryRules.Pack(share);
-            if (m_State.Charge != packed) m_State.Charge = packed;
+            if (m_State.Charge == packed) return;
+            m_State.Charge = packed;
+            Told();
         }
 
         public static short EncodeCargo(byte shape, byte color) => (short)(shape * 16 + color);
@@ -293,6 +416,7 @@ namespace Stealth.Enemies
         {
             if (m_State.Cargo == cargo) return;
             m_State.Cargo = cargo;
+            Told();
             RefreshStatus();
         }
 
@@ -309,6 +433,7 @@ namespace Stealth.Enemies
             float until = seconds > 0f ? Time.time + seconds : float.PositiveInfinity;
             m_HackedUntil = m_State.Hacked ? Mathf.Max(m_HackedUntil, until) : until;
             m_State.Hacked = true;
+            Told();
             ReportAwarenessServer(0f, null);
             OnHackedServer();
             RefreshStatus();
@@ -331,6 +456,7 @@ namespace Stealth.Enemies
             if (m_State.Hacked && Time.time >= m_HackedUntil)
             {
                 m_State.Hacked = false;
+                Told();
                 RefreshStatus();
             }
             return m_State.Hacked;
@@ -351,8 +477,10 @@ namespace Stealth.Enemies
             // spotted for sure (the scale just filled up on this player): counted for the house's titles
             if (b == 255 && (old != 255 || f != m_State.Focus) && f != Nobody)
                 Stats?.NoteServer(Player.PlayerController.Find(f), Game.StatKind.Spotted);
+            if (b == old && f == m_State.Focus) return;
             m_State.Awareness = b;
             m_State.Focus = f;
+            Told();
         }
 
         // ------------------------------------------------------------------ status lights
@@ -407,6 +535,15 @@ namespace Stealth.Enemies
         static void ResetStatics()
         {
             s_All.Clear();
+            s_ById.Clear();
+            s_Stirred.Clear();
+            s_Marked.Clear();
+            s_Met = new Collider[256];
+            Array.Clear(s_OfKind, 0, s_OfKind.Length);
+            Comings = default;
+            s_Around.Clear();
+            s_AroundSet.Clear();
+            s_OwnerOf.Clear();
         }
     }
 }

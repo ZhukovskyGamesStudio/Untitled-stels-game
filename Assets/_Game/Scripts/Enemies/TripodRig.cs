@@ -53,25 +53,17 @@ namespace Stealth.Enemies
             m_Seed = (transform.position.x * 5.3f + transform.position.z * 2.9f) % 7f;
         }
 
-        static readonly RaycastHit[] s_Hits = new RaycastHit[8];
         float m_Floor = float.NaN, m_FloorAt = -1f;
         Vector3 m_FloorFrom;
 
-        /// <summary>The floor's height under the robot (its own colliders ignored; looked up again when it moved or every half second).</summary>
+        /// <summary>The floor's height under the robot (not a body nor a thing lying there; looked up again when it moved or every half second).</summary>
         float FloorUnder(Vector3 at)
         {
             if (!float.IsNaN(m_Floor) && Time.time - m_FloorAt < 0.5f && (at - m_FloorFrom).sqrMagnitude < 0.01f) return m_Floor;
             m_FloorAt = Time.time;
             m_FloorFrom = at;
-            int n = Physics.RaycastNonAlloc(at + Vector3.up * 0.5f, Vector3.down, s_Hits, 1.2f, Level.LevelMetrics.SolidMask, QueryTriggerInteraction.Ignore);
-            float best = float.MaxValue, y = at.y;
-            for (int i = 0; i < n; i++)
-            {
-                var h = s_Hits[i];
-                if (h.collider.transform.IsChildOf(transform) || h.collider.attachedRigidbody != null || h.distance >= best) continue;
-                best = h.distance;
-                y = h.point.y;
-            }
+            float y = Physics.Raycast(at + Vector3.up * 0.5f, Vector3.down, out var hit, 1.2f, Level.LevelMetrics.SolidMask & ~Level.LevelMetrics.MovingMask, QueryTriggerInteraction.Ignore)
+                ? hit.point.y : at.y;
             return m_Floor = y;
         }
 
@@ -82,8 +74,10 @@ namespace Stealth.Enemies
             m_Strike = 0f;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("TripodRig.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             if (Robot == null || Head == null || Robot.Profile == null) return;
             float dt = Time.deltaTime;
             var settings = Robot.Traits.Tripod;

@@ -27,9 +27,24 @@ namespace Stealth.Enemies
             return available ? Loc.T("use.crate") : null;
         }
 
-        void Update()
+        // told when its mimic is spawned, not asking every frame
+        protected override void OnEnable()
         {
-            // which one of the mimics: its network id (the same on every peer), once it is spawned
+            base.OnEnable();
+            if (Robot == null) return;
+            Robot.SpawnedHere += Number;
+            Number();
+        }
+
+        protected override void OnDisable()
+        {
+            if (Robot != null) Robot.SpawnedHere -= Number;
+            base.OnDisable();
+        }
+
+        /// <summary>Which one of the mimics: its network id (the same on every peer), once it is spawned.</summary>
+        void Number()
+        {
             if (Index < 0 && Robot != null && Robot.IsSpawned) Configure((int)(Robot.NetId % 1000000));
         }
     }

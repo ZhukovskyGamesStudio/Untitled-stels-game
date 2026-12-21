@@ -91,7 +91,7 @@ namespace Stealth.Tests
                 Assert.IsFalse(without.Contains(room.Id), $"seed {l.Seed}: one way in");
                 // its door: an automatic door in that doorway, not a hackable lock, not a key door
                 Assert.That(l.StorageDoor, Is.GreaterThanOrEqualTo(0));
-                Assert.That((l.AutoDoors[l.StorageDoor].position - l.Doorways[l.StorageDoorway].Position).magnitude, Is.LessThan(0.1f));
+                Assert.AreEqual(l.StorageDoorway, l.AutoDoors[l.StorageDoor]);
                 Assert.IsFalse(l.LockedDoors.Contains(l.StorageDoor));
                 foreach (var k in l.KeyDoors) Assert.AreNotEqual(l.StorageDoor, k.Door);
                 // its terminal: a desk turned door terminal, outside the room
@@ -218,13 +218,8 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheStorageDoorIsLockedUnlessItsTerminalAWorkerOrAnEscapeOpensIt()
+        public void WhoIsInTheStorageRoomOrAtItsDoor()
         {
-            Assert.IsTrue(AutoDoor.StorageLocked(false, false, false), "locked by default");
-            Assert.IsFalse(AutoDoor.StorageLocked(true, false, false), "unlocked from the terminal");
-            Assert.IsFalse(AutoDoor.StorageLocked(false, true, false), "held open from inside");
-            Assert.IsFalse(AutoDoor.StorageLocked(false, false, true), "a worker at the door or inside");
-
             var door = new Vector3(5f, 0f, 5f);
             var room = Rect.MinMaxRect(5f, 2f, 11f, 8f);
             Assert.IsTrue(AutoDoor.InRoom(door, Vector3.right, room, new Vector3(9f, 0f, 6f)));

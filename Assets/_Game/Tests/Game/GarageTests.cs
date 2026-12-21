@@ -27,20 +27,15 @@ namespace Stealth.Tests
         [Test]
         public void TheCarUpgradeStationStandsWholeAndClearOfTheFurniture()
         {
-            var need = PropFootprints.FootprintOf(PropKind.Workbench);
-            Assert.Greater(need.width, 4f, "a big construction: wider than four metres");
-            int whole = 0;
+            Assert.Greater(PropFootprints.FootprintOf(PropKind.Workbench).width, 4f, "a big construction: wider than four metres");
             foreach (var l in Garages())
             {
                 string name = $"{l.Seed}/{l.LevelIndex}";
                 int i = l.Props.FindIndex(p => p.Kind == PropKind.Workbench);
                 Assert.GreaterOrEqual(i, 0, $"{name}: the shop has its station");
-                if (l.Props[i].Scale is > 0f and < 0.999f) continue; // (0 = 1)
-                whole++;
-                // put back where it stands, it still fits whole: in its room, on nothing, clear of the doors
-                Assert.IsNotNull(HouseFeatures.WholeAt(l, i, need), $"{name}: the station at full size where it stands");
+                Assert.IsTrue(StandingPiece.BackToAWall(l, i), $"{name}: its back is to a wall");
+                Assert.IsNull(StandingPiece.Trouble(l, i), name);
             }
-            Assert.AreEqual(Garages().Count, whole, "never shrunk to the place of a smaller piece");
         }
 
         [Test]
@@ -108,7 +103,7 @@ namespace Stealth.Tests
                 var other = l.Plan.Rooms[d.RoomA == booth.Id ? d.RoomB : d.RoomA];
                 Assert.AreEqual(RoomType.Workshop, other.Type, $"{name}: it opens onto the workshop");
                 Assert.That(l.BoothDoor, Is.GreaterThanOrEqualTo(0), $"{name}: a big sliding door in it");
-                Assert.Less((l.AutoDoors[l.BoothDoor].position - d.Position).magnitude, 0.05f, name);
+                Assert.AreEqual(l.BoothDoorway, l.AutoDoors[l.BoothDoor], name);
                 Assert.IsFalse(l.LockedDoors.Contains(l.BoothDoor), $"{name}: never locked");
             }
             var art = TestAssets.LevelArt;
@@ -172,9 +167,8 @@ namespace Stealth.Tests
             Assert.That(removed, Is.LessThanOrEqualTo(keys.Count / 2), $"groups taken out: {string.Join(", ", notes)}");
         }
         /// <summary>
-        /// Play of P48c (2026-12-06): the hall looked flat — two far lamps washing all of it and a fill counted one storey
-        /// high — and the gallery's warm office lamp beside it read as another kind of lamp. The hall hangs a row of lamps
-        /// (pools under each), its fill counts its height, its gallery burns its light.
+        /// Play of P48c (2026-12-06): the hall looked flat — two far lamps washing all of it — and the gallery's warm office lamp beside it read as another kind of lamp. The hall hangs a row of lamps
+        /// (pools under each), its gallery burns its light.
         /// </summary>
         [Test]
         public void TheHallHangsARowOfLampsAndItsGalleryBurnsTheirLight()
@@ -187,9 +181,6 @@ namespace Stealth.Tests
                 Assert.GreaterOrEqual(LevelGeometry.LightSpots(l, hall).Count, Mathf.RoundToInt(hall.Area / RoomLighting.ShopLampArea),
                     $"seed {l.Seed}: one lamp per {RoomLighting.ShopLampArea} m² of the hall");
                 Assert.Less(RoomLighting.TallCone(hall), RoomLighting.AtriumCone, "its lamps light their bays, not the whole hall");
-                var lamp = new Color(3.6f, 3.4f, 3f);
-                Assert.Less(RoomFill.Level(lamp, hall.Area, 1f, hall.Levels).r, RoomFill.Level(lamp, hall.Area, 1f).r * 0.85f,
-                    $"seed {l.Seed}: a hall two storeys high fills dimmer than a low one");
                 foreach (var r in l.Plan.Rooms)
                 {
                     bool gallery = l.Plan.Walls.Any(w => w.Railing && (w.RoomA == r.Id || w.RoomB == r.Id));

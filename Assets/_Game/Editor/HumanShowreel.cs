@@ -80,7 +80,6 @@ namespace Stealth.EditorTools
             var only = (System.Environment.GetEnvironmentVariable("ONLY") ?? "").Split(',').Where(x => x.Length > 0).ToArray();
             bool still = System.Environment.GetEnvironmentVariable("STILL") == "1";
             string root = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "showreel", who);
-            var visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>("Assets/_Game/Data/ItemVisuals.asset");
             var player = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Player/Player.prefab").GetComponent<PlayerController>();
 
             Light("Sun", 1.3f, new Vector3(42f, 205f, 0f), true);
@@ -97,7 +96,7 @@ namespace Stealth.EditorTools
             cam.targetTexture = s_Rt;
             s_Tex = new Texture2D(Width, Height, TextureFormat.RGB24, false);
 
-            foreach (var clip in Clips(visuals, player, styles, dept))
+            foreach (var clip in Clips(player, styles, dept))
             {
                 if (only.Length > 0 && !only.Contains(clip.Name)) continue;
                 string dir = Path.Combine(root, clip.Name);
@@ -143,7 +142,6 @@ namespace Stealth.EditorTools
                         {
                             var lo = stage.Animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
                             Mark("m_hand", stage.Rig.HandR.position, Color.red);
-                            Mark("m_knuckle", stage.Rig.FingersR.position, Color.green);
                             Mark("m_grip", stage.Rig.Grip.position, Color.blue);
                             Mark("m_elbow", lo.position, Color.yellow);
                             Mark("m_hips", stage.Rig.Hips.position, Color.magenta);
@@ -159,7 +157,7 @@ namespace Stealth.EditorTools
                     {
                         var up = stage.Animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
                         var lo = stage.Animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
-                        Debug.Log($"[Showreel] dbg {clip.Name} f{f}: grip {stage.Rig.Grip.position:F3} spot {stage.Rig.HeldSpot():F3} hand {stage.Rig.HandR.position:F3} elbow {lo.position:F3} shoulder {up.position:F3} hips {stage.Rig.Hips.position:F3} eyes {stage.Rig.Eyes.position:F3} upperLen {(lo.position - up.position).magnitude:F3} foreLen {(stage.Rig.HandR.position - lo.position).magnitude:F3} knuckle {stage.Rig.FingersR.position:F3} scale {stage.Rig.HandR.lossyScale:F3} handRot {stage.Rig.HandR.rotation.eulerAngles:F0} gripRot {stage.Rig.Grip.rotation.eulerAngles:F0}");
+                        Debug.Log($"[Showreel] dbg {clip.Name} f{f}: grip {stage.Rig.Grip.position:F3} hand {stage.Rig.HandR.position:F3} elbow {lo.position:F3} shoulder {up.position:F3} hips {stage.Rig.Hips.position:F3} eyes {stage.Rig.Eyes.position:F3} upperLen {(lo.position - up.position).magnitude:F3} foreLen {(stage.Rig.HandR.position - lo.position).magnitude:F3} scale {stage.Rig.HandR.lossyScale:F3} handRot {stage.Rig.HandR.rotation.eulerAngles:F0} gripRot {stage.Rig.Grip.rotation.eulerAngles:F0}");
                     }
                     // (twice: a skinned mesh is skinned for the bones of the render before — after one render the body would be
                     // a frame behind the camera and the things that hang on it)
@@ -182,7 +180,7 @@ namespace Stealth.EditorTools
             Debug.Log($"[Showreel] frames in {root}");
         }
 
-        static IEnumerable<Clip> Clips(ItemVisuals visuals, PlayerController player, StyleConfig styles, Department dept)
+        static IEnumerable<Clip> Clips(PlayerController player, StyleConfig styles, Department dept)
         {
             // ---- the model: a turn round it, the face
             yield return new Clip { Name = "turntable", Seconds = 6f, Each = (s, t, f) => Orbit(s, new Vector3(0f, 0.95f, 0f), 3.9f, 0.5f, 25f + t * 60f) };
@@ -256,8 +254,7 @@ namespace Stealth.EditorTools
                     {
                         s.Hold = true;
                         s.Speed = speed;
-                        s.Rig.Cupped = ItemCatalog.HeldPoseOf(item).Compact;
-                        s.Rig.Held = Thing(visuals, item, null).transform;
+                        s_Props.Add(HeldProp.Give(s.Rig, item).gameObject);
                     },
                     Each = (s, t, f) =>
                     {
@@ -265,11 +262,11 @@ namespace Stealth.EditorTools
                         Orbit(s, s.Go.transform.position + Vector3.up * 1.05f, 3.3f, 0.3f, 20f + Mathf.Sin(t * 1.2f) * 55f);
                     },
                 };
-            foreach (var (name, item, speed, torch) in new[]
+            foreach (var (name, item, speed) in new[]
                      {
-                         ("own_tool", ItemCatalog.Screwdriver, 0f, false), ("own_tablet_walk", ItemCatalog.Tablet, HumanMath.WalkTakeSpeed, false),
-                         ("own_radio_run", ItemCatalog.Radio, HumanMath.RunTakeSpeed, false), ("own_torch", -1, HumanMath.WalkTakeSpeed, true),
-                         ("own_empty", -1, HumanMath.WalkTakeSpeed, false),
+                         ("own_tool", ItemCatalog.Screwdriver, 0f), ("own_tablet_walk", ItemCatalog.Tablet, HumanMath.WalkTakeSpeed),
+                         ("own_radio_run", ItemCatalog.Radio, HumanMath.RunTakeSpeed), ("own_torch", ItemCatalog.Flashlight, HumanMath.WalkTakeSpeed),
+                         ("own_empty", -1, HumanMath.WalkTakeSpeed),
                      })
                 yield return new Clip
                 {
@@ -278,26 +275,14 @@ namespace Stealth.EditorTools
                     {
                         s.Speed = speed;
                         s.Rig.Eyes = Eyes(s, 0f);
-                        if (item < 0 && !torch) return;
+                        if (item < 0) return;
                         // the view's anchor as the player's prefab has it, the thing in it as the game puts it
-                        var at = torch ? player.ViewFlashlight.transform : player.HeldThing.transform.parent;
+                        var at = player.HeldThing.parent;
                         var anchor = new GameObject("Anchor").transform;
                         anchor.SetParent(s.Rig.Eyes, false);
                         anchor.SetLocalPositionAndRotation(at.localPosition, at.localRotation);
                         s.Hold = true;
-                        s.Rig.Grip = anchor;
-                        if (torch)
-                        {
-                            var light = Object.Instantiate(player.ViewFlashlight, s.Rig.Eyes, false);
-                            light.SetActive(true);
-                            foreach (var r in light.GetComponentsInChildren<Renderer>(true))
-                                if (r.name.StartsWith("Body") || r.name.StartsWith("AccentSleeve")) r.enabled = false;
-                        }
-                        else
-                        {
-                            s.Rig.Cupped = ItemCatalog.HeldPoseOf(item).Compact;
-                            Thing(visuals, item, anchor);
-                        }
+                        HeldProp.Give(s.Rig, item, anchor);
                     },
                     Each = (s, t, f) =>
                     {
@@ -401,33 +386,6 @@ namespace Stealth.EditorTools
             head.SetPositionAndRotation(s.Go.transform.position + Vector3.up * 1.6f, Quaternion.Euler(pitch, 0f, 0f));
             s_Props.Add(head.gameObject);
             return head;
-        }
-
-        /// <summary>A held thing as the game shows it: its anchor (under <paramref name="parent"/>, or free for the rig to put in the palm), the model in it.</summary>
-        static GameObject Thing(ItemVisuals visuals, int shape, Transform parent)
-        {
-            var anchor = parent != null ? parent.gameObject : new GameObject("HeldAnchor");
-            if (parent == null) s_Props.Add(anchor);
-            var thing = new GameObject("HeldThing");
-            thing.transform.SetParent(anchor.transform, false);
-            var model = visuals.Models != null && shape < visuals.Models.Length ? visuals.Models[shape] : null;
-            Bounds b;
-            if (model != null)
-            {
-                Object.Instantiate(model, thing.transform);
-                b = PlayerHand.ModelBounds(shape);
-            }
-            else
-            {
-                var mesh = visuals.Meshes[Mathf.Clamp(shape, 0, visuals.Meshes.Length - 1)];
-                thing.AddComponent<MeshFilter>().sharedMesh = mesh;
-                thing.AddComponent<MeshRenderer>().sharedMaterial = visuals.ColorMaterials[0];
-                b = mesh != null ? mesh.bounds : new Bounds(Vector3.zero, Vector3.one * 0.12f);
-            }
-            PlayerHand.HeldLocal(shape, b, out var position, out var rotation, out float scale);
-            thing.transform.localScale = Vector3.one * scale;
-            thing.transform.SetLocalPositionAndRotation(position, rotation);
-            return anchor;
         }
 
         /// <summary>

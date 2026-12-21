@@ -16,7 +16,7 @@ namespace Stealth.Vehicles
         [SerializeField] internal int Seat;
 
         public override UseKind Kind => UseKind.CarSeat;   // (the server's seat toggle: pressed on one's own seat, one gets out)
-        public override bool FromSeat => true;
+        public override bool WorksFrom(bool seat) => seat;
         public override float Reach => 1.6f;
         public override float AimRadius => 0.32f;
         public override Transform ReachRoot => Car != null ? Car.transform : transform;
@@ -37,6 +37,8 @@ namespace Stealth.Vehicles
         public const float DoorOut = 0.5f, DoorUp = 0.42f;
 
         void Awake() => Index = Seat;
+
+        void Start() => FitAim(); // (the car has taken its side by now: the handle is beside the seat where it is)
 
         public override bool Usable(PlayerController player) => Car != null && player != null && Car.SeatOf(player.ClientId) == Seat;
 

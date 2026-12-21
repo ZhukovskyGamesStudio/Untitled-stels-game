@@ -36,7 +36,7 @@ namespace Stealth.Level
         /// </summary>
         public static float LampArea(PlanRoom r) => r.Type == RoomType.Workshop && r.Levels > 1 ? ShopLampArea : r.Levels <= 1 && EvenLit(r.Type) ? WorkLampArea : SparseLampArea;
 
-        /// <summary>The floor of a lamp where rooms are lit by pools with dark between them (m²): what the even fill counts a lamp as.</summary>
+        /// <summary>The floor of a lamp where rooms are lit by pools with dark between them (m²).</summary>
         public const float SparseLampArea = 70f;
 
         /// <summary>
@@ -53,19 +53,18 @@ namespace Stealth.Level
         public const float WorkRoomLight = 1.6f;
 
         /// <summary>
-        /// What each of the room's <paramref name="lamps"/> burns of its type's light (<see cref="For(RoomType, bool, float)"/>),
-        /// and what of a lone lamp the even fill counts it as. Only a work room that really hangs more lamps than the sparse
+        /// What each of the room's <paramref name="lamps"/> burns of its type's light (<see cref="For(RoomType, bool, float)"/>).
+        /// Only a work room that really hangs more lamps than the sparse
         /// rule gives is shared out: a small one keeps its single lamp whole, and however the grid rounds (four for three),
         /// the room's light is at most <see cref="WorkRoomLight"/> times the sparse rule's (a lamp never burns brighter than a
-        /// lone one) and its fill the sparse rule's.
+        /// lone one).
         /// </summary>
-        public static (float intensity, float fill) LampShare(PlanRoom r, int lamps)
+        public static float LampShare(PlanRoom r, int lamps)
         {
-            if (r.Levels > 1 || !EvenLit(r.Type)) return (1f, 1f);
+            if (r.Levels > 1 || !EvenLit(r.Type)) return 1f;
             int sparse = Mathf.Max(1, Mathf.RoundToInt(r.Area / SparseLampArea));
-            if (lamps <= sparse) return (1f, 1f);
-            float share = Mathf.Min(1f, WorkRoomLight * sparse / lamps);
-            return (share, sparse / (lamps * share));
+            if (lamps <= sparse) return 1f;
+            return Mathf.Min(1f, WorkRoomLight * sparse / lamps);
         }
 
         public const float ShopLampArea = 50f;

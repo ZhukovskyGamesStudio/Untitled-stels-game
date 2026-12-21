@@ -19,17 +19,21 @@ namespace Stealth.Level
 
         int m_Seat;
         string m_Shown;
+        bool m_Set; // (an empty seat shows null: m_Shown alone cannot tell it from never shown)
 
         /// <summary>Sets up the seat as the <paramref name="seat"/>-th round the fire.</summary>
         public void Setup(int seat)
         {
             m_Seat = seat;
             m_Shown = null;
+            m_Set = false;
             Show(null);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("CampSeat.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             PlayerController owner = null;
             foreach (var p in PlayerController.All)
                 if (p != null && p.IsSpawned && CampPlan.SeatOf(p.ClientId) == m_Seat) { owner = p; break; }
@@ -38,7 +42,8 @@ namespace Stealth.Level
 
         void Show(string nick)
         {
-            if (nick == m_Shown && m_Shown != null) return;
+            if (m_Set && nick == m_Shown) return;
+            m_Set = true;
             m_Shown = nick;
             if (Body != null) Body.SetActive(nick != null);
             if (Name != null) Name.text = nick ?? "";

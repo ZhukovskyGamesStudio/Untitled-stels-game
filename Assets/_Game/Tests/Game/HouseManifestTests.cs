@@ -64,7 +64,7 @@ namespace Stealth.Tests
                 Assert.Greater(c.Building.Length + c.Furniture.Length, 20, $"{f}: the palette's share of its versions");
             }
             // the palette lists hold the originals only: a family's version would pin the family in memory
-            var lists = styles.Building.Concat(styles.Furniture).Concat(styles.Robots).Concat(styles.Players).Concat(styles.Loot);
+            var lists = styles.Building.Concat(styles.Furniture).Concat(styles.Robots).Concat(styles.Loot);
             foreach (var m in lists)
                 StringAssert.DoesNotStartWith("Assets/_Game/Data/Styles/Families/", AssetDatabase.GetAssetPath(m), $"{m.name}: a family version in the style config");
             Assert.IsNotNull(styles.Kit, "the plain kit");

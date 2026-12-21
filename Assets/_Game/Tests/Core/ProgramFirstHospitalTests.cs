@@ -334,7 +334,7 @@ namespace Stealth.Tests
                 for (int i = 0; i < l.AutoDoors.Count; i++)
                 {
                     if (l.DoorLooks[i].Kind != DoorKind.Steel) continue;
-                    var way = l.Doorways.OrderBy(d => (d.Position - l.AutoDoors[i].position).sqrMagnitude).First();
+                    var way = l.DoorwayOf(i);
                     if (!way.Exterior && l.Rooms[way.RoomA].Type is not (RoomType.Utility or RoomType.Prison) && l.Rooms[way.RoomB].Type is not (RoomType.Utility or RoomType.Prison)) Assert.AreEqual(l.StorageDoor, i, $"{at}: a steel door inside that is not the storage room's, a plant room's or the prison's, between a {l.Rooms[way.RoomA].Type} and a {l.Rooms[way.RoomB].Type}");
                 }
                 foreach (var kind in new[] { TerminalKind.Hacking, TerminalKind.Cameras })

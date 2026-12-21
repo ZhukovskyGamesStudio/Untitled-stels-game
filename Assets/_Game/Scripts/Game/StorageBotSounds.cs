@@ -32,8 +32,10 @@ namespace Stealth.Game
 
         void OnEnable() => m_NextIdle = Time.time + StorageBotRules.SnoreEvery * 0.5f;
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("StorageBotSounds.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var bank = Sfx.Bank;
             if (bank == null) return;
             var pos = transform.position;

@@ -78,10 +78,10 @@ namespace Stealth.Dev
         /// <summary>The solved bounce times <paramref name="gi"/> and the exposure <paramref name="stops"/> up.</summary>
         internal static Action Balance(float gi, float stops)
         {
-            float was = RoomFillField.GIStrength, wasStops = VisualStyles.ExposureOffset;
-            RoomFillField.GIStrength = was * gi;
+            float was = RoomGIField.GIStrength, wasStops = VisualStyles.ExposureOffset;
+            RoomGIField.GIStrength = was * gi;
             VisualStyles.ExposureOffset = wasStops + stops;
-            return () => { RoomFillField.GIStrength = was; VisualStyles.ExposureOffset = wasStops; };
+            return () => { RoomGIField.GIStrength = was; VisualStyles.ExposureOffset = wasStops; };
         }
 
         /// <summary>
@@ -101,13 +101,13 @@ namespace Stealth.Dev
                 lamp.PoolCookie = cookie;
                 lamp.Refresh();
             }
-            RoomFillField.RereadSurfaces();
+            RoomGIField.RereadSurfaces();
             Debug.Log($"[AUTOTEST fixture] {old.Count} lamps of shape {shape}: straight down x{LightMath.PoolGain(LightSource.LampPool):0.00}, level {LightMath.PoolCookie(-0.03f, LightMath.SoftCeilingShare):0.00}, up {LightMath.PoolCookie(0.9f, LightMath.SoftCeilingShare):0.00}");
             return () =>
             {
                 LightMath.PanelShape = was;
                 foreach (var (lamp, tex) in old) if (lamp != null) { lamp.PoolCookie = tex; lamp.Refresh(); }
-                RoomFillField.RereadSurfaces();
+                RoomGIField.RereadSurfaces();
             };
         }
 
@@ -190,7 +190,7 @@ namespace Stealth.Dev
                 int n = 0;
                 foreach (var e in EquipmentLight.All)
                     foreach (var l in e.Lights)
-                        if (l != null) { l.intensity *= equip; n++; }
+                        if (l != null) { LightSource.SetIntensity(l, LightSource.IntensityOf(l) * equip); n++; }
                 Debug.Log($"[AUTOTEST tweak] {n} furniture lights x{equip}");
             }
         }

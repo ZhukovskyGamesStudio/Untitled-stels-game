@@ -21,20 +21,22 @@ namespace Stealth.Net
             NetSync.Set(m_PlayUntil, m_Item.PlayUntil);
         }
 
-        void LateUpdate()
-        {
-            if (IsSpawned && IsServer && m_Item.Shape == ItemCatalog.Speaker) PushState();
-        }
-
         public override void OnNetworkSpawn()
         {
-            if (IsServer) { PushState(); return; }
+            if (IsServer)
+            {
+                PushState();
+                m_Item.PlayingChanged += PushState; // (its look never changes once it lies in the house)
+                return;
+            }
             Pull();
             m_Shape.OnValueChanged += (_, _) => Pull();
             m_Color.OnValueChanged += (_, _) => Pull();
             m_PlayFrom.OnValueChanged += (_, _) => m_Item.ApplyPlaying(m_PlayFrom.Value, m_PlayUntil.Value);
             m_PlayUntil.OnValueChanged += (_, _) => m_Item.ApplyPlaying(m_PlayFrom.Value, m_PlayUntil.Value);
         }
+
+        public override void OnNetworkDespawn() => m_Item.PlayingChanged -= PushState;
 
         void Pull()
         {

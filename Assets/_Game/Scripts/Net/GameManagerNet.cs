@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Stealth.Game;
+using Stealth.Level;
 using Stealth.Player;
 using Unity.Netcode;
 using UnityEngine;
@@ -77,7 +78,7 @@ namespace Stealth.Net
         readonly NetworkVariable<sbyte> m_Chosen = new(-1);
         NetworkList<int> m_Opened;
         NetworkList<NetVote> m_Votes;
-        int m_PushedOpened = -1, m_PushedVotes = -1;
+        int m_PushedVotes = -1;
         /// <summary>What is typed on the code safes' keypads (CodeLock.Wire: one int a safe).</summary>
         NetworkList<int> m_SafeEntries;
         int m_PushedSafeEntries = -1;
@@ -141,7 +142,13 @@ namespace Stealth.Net
         public override void OnNetworkSpawn()
         {
             m_Game.Bind(this, IsServer);
-            if (IsServer) { PushState(); return; }
+            if (IsServer)
+            {
+                foreach (int key in m_Game.Opened) m_Opened.Add(key);
+                m_Game.Opened.Changed += SendOpened;
+                PushState();
+                return;
+            }
             Pull();
             m_Level.OnValueChanged += (_, _) => Pull();
             m_Quota.OnValueChanged += (_, _) => Pull();
@@ -153,7 +160,7 @@ namespace Stealth.Net
             m_GoAt.OnValueChanged += (_, _) => Pull();
             m_Chosen.OnValueChanged += (_, _) => Pull();
             PullOpened();
-            m_Opened.OnListChanged += _ => PullOpened();
+            m_Opened.OnListChanged += TakeOpened;
             PullSafeEntries();
             m_SafeEntries.OnListChanged += _ => PullSafeEntries();
             PullCamp();
@@ -161,9 +168,13 @@ namespace Stealth.Net
             PullVotes();
             m_Votes.OnListChanged += _ => PullVotes();
             PullStash();
-            m_Stash.OnListChanged += _ => PullStash();
-            m_Bench.OnListChanged += _ => PullStash();
-            foreach (var crate in m_Crates) crate.OnListChanged += _ => PullStash();
+            m_Stash.OnListChanged += _ => m_Game.Stash.ApplyReplicated(Entries(m_Stash));
+            m_Bench.OnListChanged += _ => m_Game.Bench.ApplyReplicated(Entries(m_Bench));
+            for (int i = 0; i < m_Crates.Length; i++)
+            {
+                int crate = i;
+                m_Crates[i].OnListChanged += _ => m_Game.Crates[crate].ApplyReplicated(Entries(m_Crates[crate]));
+            }
             m_Known.OnValueChanged += (_, _) => m_Game.Crafting.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
             m_LastCombine.OnValueChanged += (_, _) => m_Game.Crafting.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
             m_Game.Crafting.ApplyCrafting(m_Known.Value, m_LastCombine.Value);
@@ -201,15 +212,57 @@ namespace Stealth.Net
             m_Game.CarExtras.ApplyTeleportCharge(m_TeleportCharge.Value);
             m_Cassette.OnValueChanged += (_, v) => m_Game.CarExtras.ApplyCassette(v);
             m_Game.CarExtras.ApplyCassette(m_Cassette.Value);
-            m_Explored.OnListChanged += _ => PullExplored();
+            m_Explored.OnListChanged += TakeExplored;
         }
 
-        public override void OnNetworkDespawn() => m_Game.Unbind();
+        public override void OnNetworkDespawn()
+        {
+            m_Game.Opened.Changed -= SendOpened;
+            m_Game.Unbind();
+        }
 
+        /// <summary>Server: one thing of the house was opened or shut — that one key goes out, not the house's.</summary>
+        void SendOpened(int key)
+        {
+            if (m_Game.IsOpened(key)) m_Opened.Add(key);
+            else m_Opened.Remove(key);
+        }
+
+        /// <summary>Client: what came of the server's keys, one by one (the whole list only when it came whole).</summary>
+        void TakeOpened(NetworkListEvent<int> e)
+        {
+            switch (e.Type)
+            {
+                case NetworkListEvent<int>.EventType.Add:
+                case NetworkListEvent<int>.EventType.Insert:
+                    m_Game.ApplyOpened(e.Value, true);
+                    break;
+                case NetworkListEvent<int>.EventType.Remove:
+                case NetworkListEvent<int>.EventType.RemoveAt:
+                    m_Game.ApplyOpened(e.Value, false);
+                    break;
+                default:
+                    PullOpened();
+                    break;
+            }
+        }
+
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("GameManagerNet.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             if (IsSpawned && IsServer) PushState();
         }
+
+        /// <summary>The shredder's heap (a method of its own: its starts go as offsets from the heap's earliest, and that one travels into the packing — a piece of garbage every frame while it stood in <see cref="PushState"/>).</summary>
+        void PushShred()
+        {
+            double earliest = m_Game.Shredder.Started;
+            NetSync.SetList(m_Shred, ref m_PushedShred, m_Game.Shredder.Version, m_Game.Shredder.Pile, p => Stealth.Vehicles.Shredder.Pack(p, earliest));
+        }
+
+        // a method group makes a new delegate at every call: one made once
+        static readonly Func<InventoryEntry, NetInventoryEntry> s_FromEntry = NetInventoryEntry.From;
 
         public void PushState()
         {
@@ -226,23 +279,22 @@ namespace Stealth.Net
             NetSync.Set(m_LeaveAt, m_Game.LeaveAt);
             NetSync.Set(m_GoAt, m_Game.GoAt);
             NetSync.Set(m_Chosen, (sbyte)Mathf.Clamp(m_Game.ChosenLane, -1, 127));
-            NetSync.SetList(m_Opened, ref m_PushedOpened, m_Game.OpenedVersion, m_Game.Opened, k => k);
-            NetSync.SetList(m_SafeEntries, ref m_PushedSafeEntries, m_Game.SafeEntriesVersion, m_Game.SafeEntryWire, w => w);
+            // (the entries' iterator is made only when they changed, like the camp's packing)
+            if (m_PushedSafeEntries != m_Game.SafeEntriesVersion) NetSync.SetList(m_SafeEntries, ref m_PushedSafeEntries, m_Game.SafeEntriesVersion, m_Game.SafeEntryWire, w => w);
             if (m_PushedCamp != m_Game.Camp.Version) NetSync.SetList(m_Camp, ref m_PushedCamp, m_Game.Camp.Version, m_Game.Camp.Pack(), w => w);
             NetSync.SetList(m_Votes, ref m_PushedVotes, m_Game.Votes.Version, m_Game.Votes.All, v => new NetVote { Client = v.Key, Lane = (byte)v.Value });
             PushExplored();
-            NetSync.SetList(m_Stash, ref m_PushedStash, m_Game.Stash.Version, m_Game.Stash.Items, NetInventoryEntry.From);
-            NetSync.SetList(m_Bench, ref m_PushedBench, m_Game.Bench.Version, m_Game.Bench.Items, NetInventoryEntry.From);
+            NetSync.SetList(m_Stash, ref m_PushedStash, m_Game.Stash.Version, m_Game.Stash.Items, s_FromEntry);
+            NetSync.SetList(m_Bench, ref m_PushedBench, m_Game.Bench.Version, m_Game.Bench.Items, s_FromEntry);
             for (int i = 0; i < m_Crates.Length; i++)
-                NetSync.SetList(m_Crates[i], ref m_PushedCrates[i], m_Game.Crates[i].Version, m_Game.Crates[i].Items, NetInventoryEntry.From);
+                NetSync.SetList(m_Crates[i], ref m_PushedCrates[i], m_Game.Crates[i].Version, m_Game.Crates[i].Items, s_FromEntry);
             NetSync.Set(m_Known, m_Game.KnownRecipes);
             NetSync.Set(m_PartHouse, m_Game.PartHouse);
             NetSync.Set(m_Errand, m_Game.Errand < 0 ? -1 : m_Game.Errand + 8 * m_Game.ErrandTarget);
             NetSync.Set(m_LastCombine, m_Game.LastCombine);
             NetSync.SetList(m_Cargo, ref m_PushedCargo, m_Game.Cargo.Version, m_Game.Cargo.Items, c => c.Pack());
-            double shredBase = m_Game.Shredder.Started; // the starts go as offsets from the heap's earliest
-            NetSync.Set(m_ShredStart, shredBase);
-            NetSync.SetList(m_Shred, ref m_PushedShred, m_Game.Shredder.Version, m_Game.Shredder.Pile, p => Stealth.Vehicles.Shredder.Pack(p, shredBase));
+            NetSync.Set(m_ShredStart, m_Game.Shredder.Started);
+            if (m_PushedShred != m_Game.Shredder.Version) PushShred();
             NetSync.Set(m_DepartAt, m_Game.DepartAt);
             NetSync.Set(m_DriveFrom, m_Game.DriveFrom);
             NetSync.Set(m_DriveBranch, (sbyte)Mathf.Clamp(m_Game.DriveBranch, -1, 127));
@@ -277,10 +329,23 @@ namespace Stealth.Net
                 if (m_Explored[i + 1] != map.Chunk(i)) m_Explored[i + 1] = map.Chunk(i);
         }
 
+        /// <summary>Client: one stretch of the map the team has seen more of — that one is added; the whole map only when it came whole.</summary>
+        void TakeExplored(NetworkListEvent<ulong> e)
+        {
+            if (e.Type != NetworkListEvent<ulong>.EventType.Value || e.Index == 0) PullExplored();
+            else if (ExploredHere(out var map)) map.Merge(e.Index - 1, e.Value);
+        }
+
+        /// <summary>The replicated map is whole and of the house standing here.</summary>
+        bool ExploredHere(out ExplorationMap map)
+        {
+            map = m_Game.Exploration;
+            return map != null && m_Explored.Count == map.ChunkCount + 1 && m_Explored[0] == (uint)map.Seed;
+        }
+
         void PullExplored()
         {
-            var map = m_Game.Exploration;
-            if (map == null || m_Explored.Count != map.ChunkCount + 1 || m_Explored[0] != (uint)map.Seed) return;
+            if (!ExploredHere(out var map)) return;
             for (int i = 0; i < map.ChunkCount; i++) map.Merge(i, m_Explored[i + 1]);
         }
 
@@ -314,19 +379,17 @@ namespace Stealth.Net
 
         void PullStash()
         {
+            m_Game.Stash.ApplyReplicated(Entries(m_Stash));
+            m_Game.Bench.ApplyReplicated(Entries(m_Bench));
+            for (int i = 0; i < m_Crates.Length; i++) m_Game.Crates[i].ApplyReplicated(Entries(m_Crates[i]));
+        }
+
+        /// <summary>A grid's things as they came (one buffer for all of them: read at once).</summary>
+        List<InventoryEntry> Entries(NetworkList<NetInventoryEntry> list)
+        {
             m_Buffer.Clear();
-            foreach (var e in m_Stash) m_Buffer.Add(e.ToEntry());
-            m_Game.Stash.ApplyReplicated(m_Buffer);
-            m_Buffer.Clear();
-            foreach (var e in m_Bench) m_Buffer.Add(e.ToEntry());
-            m_Game.Bench.ApplyReplicated(m_Buffer);
-            for (int i = 0; i < m_Crates.Length; i++)
-            {
-                if (m_Crates[i] == null) continue;
-                m_Buffer.Clear();
-                foreach (var e in m_Crates[i]) m_Buffer.Add(e.ToEntry());
-                m_Game.Crates[i].ApplyReplicated(m_Buffer);
-            }
+            foreach (var e in list) m_Buffer.Add(e.ToEntry());
+            return m_Buffer;
         }
 
         readonly List<ulong> m_CargoBuffer = new();

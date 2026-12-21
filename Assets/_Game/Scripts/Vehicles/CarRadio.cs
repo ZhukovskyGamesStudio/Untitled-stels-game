@@ -32,6 +32,7 @@ namespace Stealth.Vehicles
 
         int m_Song = -2;
         float m_NextMuffle, m_Muffle = 1f;
+        float m_Volume = float.NaN; // what the source was last given
 
         /// <summary>The radio of the car now (only one car).</summary>
         public static CarRadio Active { get; private set; }
@@ -45,8 +46,10 @@ namespace Stealth.Vehicles
             m_Song = -2;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("CarRadio.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             var bank = Sfx.Bank;
             if (Source == null || !InRun || bank == null) return;
             int song = Upgrades.Level(CarUpgrade.Radio) > 0 ? View.Cassette : -1;
@@ -73,7 +76,8 @@ namespace Stealth.Vehicles
                 m_NextMuffle = Time.time + 0.5f;
                 m_Muffle = Sfx.Muffle(transform.position);
             }
-            Source.volume = Mathf.Clamp01(Tuning.Audio.Mix.Music * GameSettings.MusicVolume * Loudness * m_Muffle);
+            float volume = Mathf.Clamp01(Tuning.Audio.Mix.Music * GameSettings.MusicVolume * Loudness * m_Muffle);
+            if (volume != m_Volume) Source.volume = m_Volume = volume; // (only this writes it)
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

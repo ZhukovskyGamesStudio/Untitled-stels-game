@@ -8,7 +8,7 @@ namespace Stealth.Level
     /// in, and it locks again behind them (<see cref="AutoDoor.StorageLocked"/>, the server's <c>EscapeStorageServer</c>).
     /// Built on every peer with the house; its lamp and its click follow the door's replicated state.
     /// </summary>
-    public class ExitButton : Interactable
+    public class ExitButton : StateInteractable
     {
         [Tooltip("The button's cap: pressed in while the door is held open from inside.")]
         [SerializeField] internal Transform Cap;
@@ -37,7 +37,7 @@ namespace Stealth.Level
         }
 
         /// <summary>The door is held open from inside now.</summary>
-        public bool Pressed => Door >= 0 && World.IsOpened(OpenKeys.Escape(Door));
+        public bool Pressed => Door >= 0 && World.IsOpened(Key);
 
         public override string Prompt(PlayerController player, out bool available)
         {
@@ -45,9 +45,10 @@ namespace Stealth.Level
             return Loc.T("use.exit_button");
         }
 
-        void Update()
+        protected override int Key => OpenKeys.Escape(Door);
+
+        protected override void Follow()
         {
-            if (Index < 0) return;
             int on = Pressed ? 1 : 0;
             if (on == m_Shown) return;
             if (m_Shown >= 0 && on == 1) Audio.Sfx.At(Audio.Sfx.Bank == null ? null : Audio.Sfx.Bank.SwitchOn, Point, 1f, Audio.Sfx.Group.Items, 0.8f);

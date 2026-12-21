@@ -29,13 +29,42 @@ namespace Stealth.Level
         /// <summary>Shown only while the tunnel is empty (the basement's cap at the end of its short back stretch).</summary>
         [System.NonSerialized] internal GameObject HideWhileFollowing;
 
+        /// <summary>The basement's approach of a house that is up (it says so itself, <see cref="BecomeApproach"/>; the sewer's tunnel never is).</summary>
+        public static DriveTunnel Approach { get; private set; }
+
+        [System.NonSerialized] bool m_IsApproach;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Approach = null;
+
+        /// <summary>This one is the basement's approach (<see cref="BasementBuilder"/>): the arrival finds it without a search.</summary>
+        internal void BecomeApproach()
+        {
+            m_IsApproach = true;
+            if (isActiveAndEnabled) Approach = this;
+        }
+
+        void OnEnable()
+        {
+            if (m_IsApproach) Approach = this;
+        }
+
+        void OnDisable()
+        {
+            if (Approach == this) Approach = null;
+        }
+
         readonly Dictionary<int, GameObject> m_Cells = new();
+
+        (int lo, int hi)? m_Round; // the segments asked for last
 
         /// <summary>Keep the tunnel round local x (the car's, in this tunnel's frame).</summary>
         public void Follow(float x)
         {
             int lo = Mathf.Max(From, Mathf.FloorToInt((x - Behind) / SewerPlan.SegmentLength));
             int hi = Mathf.Min(To, Mathf.FloorToInt((x + Ahead) / SewerPlan.SegmentLength));
+            if (m_Round == (lo, hi)) return; // (the car is still in the same segment)
+            m_Round = (lo, hi);
             var gone = new List<int>();
             foreach (var k in m_Cells.Keys) if (k < lo - 2 || k > hi + 2) gone.Add(k);
             foreach (int k in gone) { Destroy(m_Cells[k]); m_Cells.Remove(k); }
@@ -49,6 +78,7 @@ namespace Stealth.Level
         {
             foreach (var go in m_Cells.Values) Destroy(go);
             m_Cells.Clear();
+            m_Round = null;
             if (HideWhileFollowing != null) HideWhileFollowing.SetActive(true);
         }
 

@@ -116,7 +116,7 @@ namespace Stealth.Tests
                 }
                 foreach (int flat in l.Rooms.Where(r => r.Flat >= 0).Select(r => r.Flat).Distinct())
                     Assert.AreEqual(1, entries.TryGetValue(flat, out int n) ? n : 0, $"{name}: flat {flat} has one door");
-                Assert.IsTrue(l.AutoDoors.Where((_, i) => l.FlatEntry(i)).Any(), $"{name}: the flats' doors are known to the builder");
+                Assert.IsTrue(l.AutoDoors.Any(d => DoorRules.IsFlatEntry(l, l.Doorways[d])), $"{name}: the flats' doors are known to the builder");
             }
         }
 
@@ -224,7 +224,7 @@ namespace Stealth.Tests
                 for (int i = 0; i < l.AutoDoors.Count; i++)
                 {
                     if (i == l.VaultDoor || i == l.StorageDoor || i == l.BoothDoor) continue; // (their own doors wherever they are)
-                    var d = DoorRules.DoorwayAt(l, l.AutoDoors[i].position);
+                    var d = l.DoorwayOf(i);
                     if (d.RoomA < 0 || d.RoomB < 0 || !l.InBasement(l.Plan.Rooms[d.RoomA]) || !l.InBasement(l.Plan.Rooms[d.RoomB])) continue;
                     Assert.AreEqual(DoorKind.Wood, DoorRules.Of(l, i).Kind, $"{name}: an old plain door between basement rooms, not a steel one");
                 }

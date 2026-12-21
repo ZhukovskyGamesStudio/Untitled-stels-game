@@ -20,6 +20,9 @@ namespace Stealth.UI
 
         UiPool<TeamMarkerView> m_Markers;
         UiPool<TeamRowView> m_TeamRows;
+        readonly WholeTexts m_Metres = new("hud.metres");
+        // a downed teammate's marker line, one per marker shown (made again only when the name or the metres change)
+        readonly List<LabelCache> m_DownLines = new();
 
         internal HudTeam(GameHUD hud)
         {
@@ -37,6 +40,7 @@ namespace Stealth.UI
         {
             m_TeamRows.Begin();
             m_Markers.Begin();
+            int downLines = 0;
             var cam = me.Camera;
             var size = m_Hud.Size;
             foreach (var p in PlayerController.All)
@@ -64,7 +68,10 @@ namespace Stealth.UI
                     var red = UiPalette.Danger.A(0.7f + 0.3f * Mathf.Sin(now * 6f));
                     foreach (var bar in m.CrossBars) bar.color = red;
                     m.Label.rectTransform.anchoredPosition = new Vector2(0f, -21f);
-                    Ui.Set(m.Label, $"{p.Nick} · {Loc.F("hud.metres", dist)}", UiPalette.Danger);
+                    if (downLines == m_DownLines.Count) m_DownLines.Add(new LabelCache());
+                    var line = m_DownLines[downLines++];
+                    string nick = p.Nick, metres = m_Metres.Of(dist);
+                    Ui.Set(m.Label, line.Track(0, 0, nick, metres) ? line.Keep($"{nick} · {metres}") : line.Text, UiPalette.Danger);
                 }
                 else if (vp.z > 0f && dist < 14f && !Physics.Linecast(cam.transform.position, head, Perception.SightMask, QueryTriggerInteraction.Ignore))
                 {

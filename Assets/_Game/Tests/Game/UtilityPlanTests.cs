@@ -106,7 +106,7 @@ namespace Stealth.Tests
             Assert.IsNotNull(sw, "it is used with E");
             Assert.IsNotNull(sw.Rocker, "its rocker shows the state");
             Assert.IsNotNull(sw.Led, "its lamp is found in the dark");
-            Assert.IsEmpty(art.LightSwitch.GetComponentsInChildren<Collider>(), "it stops nothing");
+            Assert.IsTrue(art.LightSwitch.GetComponentsInChildren<Collider>().All(c => c.isTrigger), "it stops nothing");
         }
 
         [Test]

@@ -49,8 +49,10 @@ namespace Stealth.Net
 
         public override void OnNetworkDespawn() => m_Inventory.Bind(null);
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("InventoryNet.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             if (IsSpawned && IsServer) PushState();
         }
 

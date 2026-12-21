@@ -64,7 +64,7 @@ namespace Stealth.Player
         /// <summary>Every peer: the dial this player turns shows where it stands, the right hand on its knob.</summary>
         internal void ShowDial()
         {
-            var safe = m_Player.Downed ? null : Items.SafeBox.Find(m_Player.DialSafe);
+            var safe = m_Player.Downed ? null : Items.SafeBox.ByIndex(m_Player.DialSafe);
             if (safe != null)
             {
                 safe.TurnDial(m_Player.DialTurn);

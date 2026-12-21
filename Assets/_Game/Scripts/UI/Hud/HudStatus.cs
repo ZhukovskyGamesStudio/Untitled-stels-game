@@ -117,6 +117,7 @@ namespace Stealth.UI
         }
 
         readonly List<int> m_HackedKinds = new();
+        int[] m_HackLayout = System.Array.Empty<int>(); // (the slots' kinds, laid out again every frame into the same buffer)
 
         /// <summary>
         /// The team's hack charges: the lightning's gauge in a house (one segment per slot, lit while free), and with the
@@ -147,18 +148,20 @@ namespace Stealth.UI
             }
             if (m_Hud.HackSlots == null) return;
             bool slots = HackSlotRules.Shown(inHouse, me != null && me.HoldsKeyboard); // only with the keyboard in the hand
-            var layout = HackSlotRules.Layout(slots ? Mathf.Min(max, m_Hud.HackSlots.Length) : 0, m_HackedKinds);
+            if (m_HackLayout.Length != m_Hud.HackSlots.Length) m_HackLayout = new int[m_Hud.HackSlots.Length];
+            var layout = m_HackLayout;
+            int count = HackSlotRules.Layout(slots ? Mathf.Min(max, m_Hud.HackSlots.Length) : 0, m_HackedKinds, layout);
             if (m_Hud.HackPanel != null)
             {
                 // no slots to show: no plate at all
-                bool any = layout.Length > 0;
+                bool any = count > 0;
                 if (m_Hud.HackPanel.gameObject.activeSelf != any) m_Hud.HackPanel.gameObject.SetActive(any);
-                float width = GameHUD.HackPad * 2f + layout.Length * GameHUD.HackStep;
+                float width = GameHUD.HackPad * 2f + count * GameHUD.HackStep;
                 if (any && !Mathf.Approximately(m_Hud.HackPanel.sizeDelta.x, width)) m_Hud.HackPanel.sizeDelta = new Vector2(width, m_Hud.HackPanel.sizeDelta.y);
             }
             for (int i = 0; i < m_Hud.HackSlots.Length; i++)
             {
-                bool shown = i < layout.Length;
+                bool shown = i < count;
                 Ui.Show(m_Hud.HackSlots[i], shown);
                 if (!shown) continue;
                 int kind = layout[i];

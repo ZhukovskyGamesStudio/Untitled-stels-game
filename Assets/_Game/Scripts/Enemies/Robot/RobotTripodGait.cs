@@ -38,6 +38,8 @@ namespace Stealth.Enemies
         }
 
         /// <summary>Its centre can go straight from one point to another: both on the navmesh, nothing between.</summary>
+        System.Func<Vector3, Vector3, bool> m_Clear;
+
         bool TripodClear(Vector3 from, Vector3 to)
         {
             if (!NavMesh.SamplePosition(to, out var end, 0.25f, m_Robot.Agent.areaMask)) return false;
@@ -55,7 +57,7 @@ namespace Stealth.Enemies
             // a new step only for a way worth it; a step begun is finished while it may move
             bool wants = way && (!standing || m_Robot.Agent.remainingDistance > s.WorthAStep);
             var goal = way ? m_Robot.Agent.steeringTarget : m_Robot.transform.position;
-            if (Walk.Tick(wants, goal, m_Robot.Agent.speed, dt, s, TripodClear))
+            if (Walk.Tick(wants, goal, m_Robot.Agent.speed, dt, s, m_Clear ??= TripodClear)) // (the method as a delegate once, not every frame)
             {
                 var at = Walk.Centre;
                 if (NavMesh.SamplePosition(at, out var hit, 0.6f, m_Robot.Agent.areaMask)) at.y = hit.position.y;

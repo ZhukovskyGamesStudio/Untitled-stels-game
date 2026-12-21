@@ -10,7 +10,6 @@ namespace Stealth.Configs
         public StyleTint Building = new();
         public StyleTint Furniture = new();
         public StyleTint Robots = new();
-        public StyleTint Players = new();
         public StyleTint Loot = new();
     }
 

@@ -49,7 +49,7 @@ namespace Stealth.Configs
         [SerializeField] internal float ThingChance;
 
         [Header("Players")]
-        [Tooltip("A rigged human (Player/HumanRig) shown instead of the player model; null = the style's player models")]
+        [Tooltip("The style's own rigged human (Player/HumanRig); null = the game's (StyleConfig.PlayerHumans)")]
         public GameObject PlayerRig;
 
         [Header("Materials (null = keep the house as it is)")]

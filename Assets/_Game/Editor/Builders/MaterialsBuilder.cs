@@ -15,9 +15,6 @@ namespace Stealth.EditorTools
     {
         internal static readonly Dictionary<string, Material> Mats = new();
 
-        /// <summary>Emission of loot: above the bloom threshold, like every glowing material.</summary>
-        const float LootGlow = 1.4f;
-
         internal static Material M(string name) =>
             Mats.TryGetValue(name, out var m) ? m : throw new KeyNotFoundException($"Material {name} is not registered in BuildMaterials");
 
@@ -194,7 +191,7 @@ namespace Stealth.EditorTools
 
         internal static void BuildMaterials()
         {
-            const string env = "Environment", props = "Props", robots = "Robots", player = "Player", fx = "FX";
+            const string env = "Environment", props = "Props", robots = "Robots", fx = "FX";
             Mat(env, "Wall", new Color(0.78f, 0.77f, 0.72f));
             Mat(env, "Floor", new Color(0.30f, 0.32f, 0.35f), smoothness: 0.45f);
             Mat(env, "Ceiling", new Color(0.86f, 0.86f, 0.84f));
@@ -427,10 +424,6 @@ namespace Stealth.EditorTools
             Mat(robots, "SensorGlow", new Color(0.2f, 0.85f, 1f), new Color(0.4f, 1.7f, 2.4f));
             Robot("LaserPost", new Color(0.15f, 0.15f, 0.17f), 0.6f, "powdercoat", 0.5f);
 
-            Mat(player, "PlayerBody", Color.white);
-            Mat(player, "PlayerAccent", new Color(0.9f, 0.78f, 0.65f));
-            Mat(player, "PlayerGlasses", new Color(0.05f, 0.05f, 0.06f), smoothness: 0.9f);
-
             Beam(Mat(fx, "Laser", LaserRed(0.4f, 1f), unlit: true), solid: true);
             // every prop's glass (cabinet doors, the shower, display cases, fume hoods) and the stairs' balustrades: thicker
             // than a window, so a little greener and a little more taken from the view (the colour was a blue film)
@@ -439,20 +432,6 @@ namespace Stealth.EditorTools
             Mat(fx, "Radio", new Color(1f, 0.6f, 0.2f), unlit: true);
             Mat(fx, "Stomp", new Color(1f, 0.75f, 0.25f), unlit: true);
             DangerBuilder.DangerMaterials();
-
-            for (int i = 0; i < ItemCatalog.Colors.Length; i++)
-            {
-                var c = ItemCatalog.Colors[i].Color;
-                var glow = c * (LootGlow / Mathf.Max(0.01f, c.maxColorComponent)); // brightest channel above 1: it blooms
-                var m = Mat("Items", $"Item_{i}", c, glow, smoothness: 0.55f); // loot glows: findable in dark rooms
-                // Colours are tuned in ItemsConfig: keep the materials in sync even without a full rebuild.
-                if (m.GetColor("_BaseColor") != c || m.GetColor("_EmissionColor") != glow)
-                {
-                    m.SetColor("_BaseColor", c);
-                    m.SetColor("_EmissionColor", glow);
-                    EditorUtility.SetDirty(m);
-                }
-            }
         }
 
         static readonly Dictionary<string, Sprite> s_Sprites = new();

@@ -96,7 +96,7 @@ namespace Stealth.Game
             At(u / Mathf.Max(1, columns) * b.Around, v / Mathf.Max(1, rows) * b.Along, b);
 
         /// <summary>
-        /// The turn that lays a thing modelled flat (StashCart: grid columns along +X, rows along −Z, up +Y) against a face:
+        /// The turn that lays a thing modelled flat (CartGrid: grid columns along +X, rows along −Z, up +Y) against a face:
         /// its +X along the face's <see cref="Spot.Across"/>, its rows along <see cref="Spot.Down"/>, its up out of the face.
         /// </summary>
         public static Quaternion Facing(in Spot spot) => Quaternion.LookRotation(-spot.Down, spot.Normal);

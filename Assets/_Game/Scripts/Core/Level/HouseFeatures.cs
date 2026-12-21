@@ -294,15 +294,18 @@ namespace Stealth.Level
                     var floor = Stealth.Items.LootPlanner.FloorSpots(l, new HashSet<int> { keyRoom.Id }, 1, 0.6f);
                     key = floor.Count > 0 ? floor[0] : keyRoom.Center + Vector3.up * 0.02f;
                 }
-                int door = l.EnsureDoor(d);
-                l.KeyDoors.Add(new KeyDoor { Door = door, Key = key.Value, Rooms = new List<int>(behind) });
+                l.KeyDoors.Add(new KeyDoor { Door = l.EnsureDoor(i), Key = key.Value, Rooms = new List<int>(behind) });
                 taken.UnionWith(behind);
             }
         }
 
         /// <summary>One of the rooms has a door to the street.</summary>
-        static bool HasStreetDoor(HousePlan plan, HashSet<int> rooms) => plan.Openings.Exists(o =>
-            o.Kind == EdgeType.Door && plan.Walls[o.Wall] is { Exterior: true, Floor: 0 } w && (rooms.Contains(w.RoomA) || rooms.Contains(w.RoomB)));
+        static bool HasStreetDoor(HousePlan plan, HashSet<int> rooms)
+        {
+            foreach (var o in plan.Openings)
+                if (o.Kind == EdgeType.Door && plan.Walls[o.Wall] is { Exterior: true, Floor: 0 } w && (rooms.Contains(w.RoomA) || rooms.Contains(w.RoomB))) return true;
+            return false;
+        }
 
         /// <summary>Furniture with an open top a thing lies on in plain sight.</summary>
         public static readonly HashSet<PropKind> OpenTops = new()
@@ -325,8 +328,7 @@ namespace Stealth.Level
             {
                 if (Mathf.Abs(p.Position.y - spot.y) > 2f) continue;
                 var local = Quaternion.Inverse(Quaternion.Euler(0f, p.RotationY, 0f)) * (spot - p.Position);
-                float scale = p.Scale > 0f ? p.Scale : 1f;
-                if (!PropFootprints.FootprintOf(p.Kind).Contains(new Vector2(local.x, local.z) / scale)) continue;
+                if (!PropFootprints.FootprintOf(p.Kind).Contains(new Vector2(local.x, local.z))) continue;
                 if (PropFootprints.Tall.Contains(p.Kind)) return false;
                 open |= OpenTops.Contains(p.Kind) && spot.y > p.Position.y + 0.3f;
             }
@@ -550,10 +552,9 @@ namespace Stealth.Level
             {
                 if (p.Kind != PropKind.CashShelf || l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id != l.VaultRoom) continue;
                 var rot = Quaternion.Euler(0f, p.RotationY, 0f);
-                float scale = p.Scale > 0f ? p.Scale : 1f;
                 foreach (var local in FurnishGeometry.CashShelfSpots)
                 {
-                    var at = p.Position + rot * (local * scale);
+                    var at = p.Position + rot * local;
                     bool taken = false;
                     foreach (var s in l.ItemSpots) if ((s - at).sqrMagnitude < 0.09f) { taken = true; break; }
                     if (!taken) spots.Add((at, p.RotationY));
@@ -683,9 +684,7 @@ namespace Stealth.Level
             var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.ObjectiveFinish, 1));
             if (l.Objective == ObjectiveKind.Vault)
             {
-                var d = l.Doorways[l.VaultDoorway];
-                int door = l.EnsureDoor(d);
-                l.VaultDoor = door;
+                l.VaultDoor = l.EnsureDoor(l.VaultDoorway);
             }
             if (l.Objective != ObjectiveKind.Hostage) return;
             for (int i = 0; i < l.Props.Count; i++)
@@ -741,231 +740,48 @@ namespace Stealth.Level
 
         // ------------------------------------------------------------------ the point of interest
 
-        /// <summary>
-        /// The location's own place: a meeting table, a reception desk or a kitchen counter (big enough to stand in for it)
-        /// becomes the robot programming console (office), the med table (hospital) or the workbench (garage); an apartment block
-        /// has no such place (its find is the shelter map). After the furniture.
-        /// </summary>
-        /// <summary>The smallest the point of interest is made to fit a piece's place, while a bigger piece is to be had.</summary>
-        public const float MinPointScale = 0.85f;
+        /// <summary>Closer than this to the team's way in a room is the last to get the point of interest, metres.</summary>
+        const float PointOfInterestAway = 8f;
 
         /// <summary>
-        /// Points of interest that are never made smaller (the garage's car upgrade station, 4.8 m with its gantry): put
-        /// where they fit whole — against the wall of the piece they replace, inside its room, clear of the other furniture
-        /// and of the doors. Shrunk to a tyre rack's footprint it was a toy among the furniture.
+        /// The rooms the location's own piece (<see cref="PointOfInterestKind"/>) may stand in, the best first: where its
+        /// location wants it (<see cref="HouseRules.PointOfInterestIn"/>), big rooms sooner, the ones by the way in last. The
+        /// furnisher stands it in the first of them with a wall for it, before the room's other pieces
+        /// (<see cref="Furnisher.FurnishRooms"/>). Not a way through, nor a room of another purpose of the house's.
         /// </summary>
-        public static readonly HashSet<PropKind> FullSize = new() { PropKind.Workbench };
-
-        /// <summary>
-        /// Whether a piece stands with a side at a wall: just past its footprint on one of its four sides (along its own axes)
-        /// the floor is not its room's. A tall point of interest is built to stand with its back to a wall — put in the place of a
-        /// bench in the middle of a locker room, its bare 2 m back faced the door (play of 2026-12-06).
-        /// </summary>
-        public static bool AtAWall(LevelLayout l, PropPlacement p, Rect foot)
+        internal static List<PlanRoom> PointOfInterestRooms(LevelLayout l)
         {
-            if (l.Plan == null) return true;
-            int floor = LevelLayout.FloorOf(p.Position.y + 0.1f);
-            var room = l.Plan.RoomAt(p.Position);
-            var turn = Quaternion.Euler(0f, p.RotationY, 0f);
-            const float past = 0.35f;
-            var probes = new[]
+            var rooms = new List<PlanRoom>();
+            if (PointOfInterestKind(LocationOf(l.Kind)) == null) return rooms;
+            var rules = HouseRules.For(LocationOf(l.Kind));
+            var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.PointOfInterest, 0));
+            var scores = new Dictionary<PlanRoom, float>();
+            foreach (var r in l.Rooms)
             {
-                new Vector3(foot.xMin - past, 0f, foot.center.y), new Vector3(foot.xMax + past, 0f, foot.center.y),
-                new Vector3(foot.center.x, 0f, foot.yMin - past), new Vector3(foot.center.x, 0f, foot.yMax + past),
-            };
-            foreach (var probe in probes)
-            {
-                var w = p.Position + turn * probe;
-                var c = HousePlan.CellOf(new Vector2(w.x, w.z));
-                if (l.Plan.KindAt(floor, c.x, c.y) != CellKind.Room || room == null || l.Plan.IdAt(floor, c.x, c.y) != room.Id) return true;
+                float roll = 1f + (float)rng.NextDouble(); // (one for every room: a room ruled out does not shift the others')
+                float want = rules.PointOfInterestIn(l, r);
+                if (want <= 0f || RoomTraits.Circulation(r.Type) || l.IsChargingRoom(r.Id)) continue;
+                if (r.Id == l.LobbyRoom || r.Id == l.VaultRoom || r.Id == l.HiddenRoom || r.Id == l.StorageRoom || r.Id == l.SealedRoom) continue;
+                if ((r.Center - l.HatchPosition).magnitude < PointOfInterestAway) want *= 0.1f;
+                scores[r] = want * roll * Mathf.Sqrt(Mathf.Min(r.Area, 40f));
+                rooms.Add(r);
             }
-            return false;
+            rooms.Sort((a, b) => scores[b] != scores[a] ? scores[b].CompareTo(scores[a]) : a.Id.CompareTo(b.Id));
+            return rooms;
         }
 
+        /// <summary>
+        /// The location's own place, stood by the furnisher: the robot programming console (office), the med table (hospital),
+        /// the car upgrade station (garage); an apartment block has none (its find is the shelter map). After the furniture.
+        /// </summary>
         public static void PointOfInterest(LevelLayout l)
         {
-            if (PointOfInterestKind(LocationOf(l.Kind)) is not PropKind kind) return;
-            var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.PointOfInterest, 0));
-            // a big piece of furniture with nothing standing on it stands in for the 2 m console / table / bench (not a desk
-            // or a counter: lamps and appliances stand on those, and desks climb up to high vents); smaller than the
-            // place — the place shrinks to its footprint
-            var need = PropFootprints.FootprintOf(kind);
-            // the place is tall (PropFootprints.Tall): never where it would stand in front of a window (a low piece may have)
-            var windows = LevelGeometry.WindowSpots(l);
-            bool AtWindow(Vector3 p)
-            {
-                foreach (var (w, _, _) in windows)
-                    if (LevelLayout.FloorOf(w.y) == LevelLayout.FloorOf(p.y + 0.1f) && new Vector2(w.x - p.x, w.z - p.z).magnitude < Mathf.Max(need.width, need.height) / 2f + 1.2f) return true;
-                return false;
-            }
-            // big enough first (a sofa's or a shelf's footprint shrank the medical table to a toy): at most a little smaller
-            // than the place, then away from the hatch where the house allows it (a small first house has no "far")
-            bool full = FullSize.Contains(kind);
-            // the furnisher stood it whole against a wall already (WallFurnisher.Station)
-            int placed = full ? l.Props.FindIndex(p => p.Kind == kind) : -1;
-            if (placed >= 0) { l.PointOfInterest = placed; return; }
-            if (full && PlaceWhole(l, kind, need, rng, AtWindow)) return;
-            // the hospital's medical table belongs where patients are treated (it stood in a staff lounge, in a sofa's
-            // place): whole, in the place of a piece at a wall of a treatment or consulting room, where one has the room
-            if (kind == PropKind.MedTable && PlaceWhole(l, kind, need, rng, AtWindow, TreatmentOver, r => Treatment(l, r))) return;
-            // big enough first, then a tall one with its back to a wall: big at a wall, a tall one whole in the place of any
-            // piece at a wall (the rooms whose consoles it took became charging rooms), big free, small at a wall, small free
-            bool tallOne = PropFootprints.Tall.Contains(kind);
-            if (Take(MinPointScale, true) || tallOne && PlaceWhole(l, kind, need, rng, AtWindow)) return;
-            foreach (float least in new[] { MinPointScale, 0f })
-            foreach (bool wall in new[] { true, false })
-                if ((least > 0f && wall) == false && Take(least, wall)) return;
-
-            bool Take(float least, bool wall)
-            {
-                foreach (float away in new[] { 6f, 2.5f })
-                // pieces that stand alone first: a table gives its place too, but its chairs stay around whatever replaces it
-                foreach (var wanted in new[] { PropKind.PingPongTable, PropKind.PoolTable, PropKind.SectionalSofa, PropKind.AirHockey, PropKind.ReceptionDesk,
-                             PropKind.Sofa, PropKind.StudioCouch, PropKind.Daybed, PropKind.BenchIsland, PropKind.MeetingTable, PropKind.ConferenceTable,
-                             PropKind.Shelf, PropKind.MetalShelving,
-                             PropKind.PokerTable, PropKind.ReadingTable, PropKind.DiningTable, PropKind.ConsoleDesk, PropKind.SupervisorDesk, PropKind.LabBench,
-                             PropKind.RobotTable, PropKind.WorkTable, PropKind.BarCounter, PropKind.MixingDesk, PropKind.Foosball, PropKind.Credenza,
-                             PropKind.AvCredenza, PropKind.HallBench, PropKind.DoctorDesk, PropKind.TireRack, PropKind.PaintRack })
-                {
-                    var options = new List<int>();
-                    for (int i = 0; i < l.Props.Count; i++)
-                        if (l.Props[i].Kind == wanted && !l.IsClimbPiece(l.Props[i].Position) && (l.Props[i].Position - l.HatchPosition).magnitude > away
-                            && (!PropFootprints.Tall.Contains(kind) || !AtWindow(l.Props[i].Position) && (!wall || AtAWall(l, l.Props[i], PropFootprints.FootprintOf(wanted))))) options.Add(i);
-                    var room = PropFootprints.FootprintOf(wanted);
-                    if (options.Count == 0 || Mathf.Min(1f, room.width / need.width, room.height / need.height) < least) continue;
-                    int pick = options[rng.Next(options.Count)];
-                    var p = l.Props[pick];
-                    var have = PropFootprints.FootprintOf(wanted);
-                    p.Kind = kind;
-                    p.Scale = Mathf.Min(1f, have.width / need.width, have.height / need.height);
-                    p.Position += Quaternion.Euler(0f, p.RotationY, 0f) * new Vector3(have.center.x - need.center.x * p.Scale, 0f, have.center.y - need.center.y * p.Scale);
-                    l.Props[pick] = p;
-                    l.PointOfInterest = pick;
-                    return true;
-                }
-                return false;
-            }
+            if (PointOfInterestKind(LocationOf(l.Kind)) is PropKind kind) l.PointOfInterest = l.Props.FindIndex(p => p.Kind == kind);
         }
-
-        /// <summary>The pieces a whole point of interest may take the place of (any that stands against a wall).</summary>
-        static readonly PropKind[] WholeOver =
-        {
-            PropKind.TireRack, PropKind.PaintRack, PropKind.WorkTable, PropKind.MetalShelving, PropKind.Shelf, PropKind.StorageRack,
-            PropKind.Credenza, PropKind.LabBench, PropKind.ConsoleDesk, PropKind.SupervisorDesk, PropKind.HallBench, PropKind.Sofa,
-            PropKind.ReceptionDesk, PropKind.BarCounter, PropKind.MeetingTable, PropKind.ConferenceTable, PropKind.DiningTable,
-        };
-
-        /// <summary>The pieces at a wall of a treatment room the medical table may take the place of (not the room's own: the doctor's desk, the couch).</summary>
-        static readonly PropKind[] TreatmentOver =
-        {
-            PropKind.MedicineCabinet, PropKind.Cabinet, PropKind.FilingCabinet, PropKind.SupplyShelf, PropKind.Shelf, PropKind.MedicationCart,
-            PropKind.PrivacyScreen, PropKind.MirrorSink, PropKind.GuestChair, PropKind.WeighingScale, PropKind.CoatRack, PropKind.Plant,
-            PropKind.Wheelchair, PropKind.IvStand, PropKind.VitalsMonitor, PropKind.LinenCart, PropKind.TrashBin, PropKind.MedWorkstation,
-        };
 
         /// <summary>A room where patients are treated (pure): a treatment room, or a hospital's consulting room.</summary>
         public static bool Treatment(LevelLayout l, PlanRoom r) =>
             r.Type == RoomType.Infirmary
             || (r.Type == RoomType.Office && l.PlanKind == HouseKind.Hospital && ClinicRooms.PracticeOf(l.Seed, r.Id) == Practice.Consulting);
-
-        /// <summary>
-        /// A <see cref="FullSize"/> point of interest at full size in the place of a piece (see <see cref="WholeAt"/>), away
-        /// from the hatch where it can be; false: nowhere whole (the caller falls back to a smaller one).
-        /// </summary>
-        static bool PlaceWhole(LevelLayout l, PropKind kind, Rect need, System.Random rng, System.Func<Vector3, bool> atWindow,
-            PropKind[] over = null, System.Func<PlanRoom, bool> inRoom = null)
-        {
-            over ??= WholeOver;
-            foreach (float away in new[] { 6f, 2.5f, 0f })
-            {
-                var options = new List<(int index, Vector3 at)>();
-                for (int i = 0; i < l.Props.Count; i++)
-                {
-                    var p = l.Props[i];
-                    if (System.Array.IndexOf(over, p.Kind) < 0 || l.IsClimbPiece(p.Position) || (p.Position - l.HatchPosition).magnitude <= away) continue;
-                    if (inRoom != null && (l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) is not PlanRoom its || !inRoom(its))) continue;
-                    // only a piece with its back to a wall (WholeAt lines the backs up: a plant or a drip stand out in the room
-                    // put the 2 m table in the middle of a treatment room)
-                    var foot = PropFootprints.FootprintOf(p.Kind);
-                    float s = p.Scale > 0f ? p.Scale : 1f;
-                    if (!AtAWall(l, p, new Rect(foot.x * s, foot.y * s, foot.width * s, foot.height * s))) continue;
-                    if (WholeAt(l, i, need) is not Vector3 at || (PropFootprints.Tall.Contains(kind) && atWindow(at))) continue;
-                    options.Add((i, at));
-                }
-                if (options.Count == 0) continue;
-                int first = rng.Next(options.Count);
-                for (int k = 0; k < options.Count; k++)
-                {
-                    var (pick, spot) = options[(first + k) % options.Count];
-                    var was = l.Props[pick];
-                    var piece = was;
-                    piece.Kind = kind;
-                    piece.Scale = 1f;
-                    piece.Position = spot;
-                    l.Props[pick] = piece;
-                    // among a room's own furniture (a treatment room's): never in front of what opens beside it
-                    if (inRoom != null && PropOpening.OpeningClashes(l).Exists(c => c.prop == pick || c.other == pick)) { l.Props[pick] = was; continue; }
-                    l.PointOfInterest = pick;
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// Where a whole piece of footprint <paramref name="need"/> stands in the place of prop <paramref name="index"/>, or
-        /// null if it does not fit (pure): its back against the same wall (the footprints' backs, local −Z, lined up), its
-        /// middle on the old piece's; every point of it in that piece's room, no other piece's footprint on it, no doorway
-        /// or hatch within reach of its front.
-        /// </summary>
-        public static Vector3? WholeAt(LevelLayout l, int index, Rect need)
-        {
-            var p = l.Props[index];
-            var have = PropFootprints.FootprintOf(p.Kind);
-            float s = p.Scale > 0f ? p.Scale : 1f;
-            var turn = Quaternion.Euler(0f, p.RotationY, 0f);
-            var at = p.Position + turn * new Vector3(have.center.x * s - need.center.x, 0f, have.yMin * s - need.yMin);
-            var room = l.Plan?.RoomAt(p.Position + Vector3.up * 0.3f);
-            if (room == null) return null;
-            // every point of it in the room (an L-shaped room's box is not the room)
-            const int n = 6;
-            for (int i = 0; i <= n; i++)
-                for (int k = 0; k <= 2; k++)
-                {
-                    var local = new Vector3(Mathf.Lerp(need.xMin, need.xMax, i / (float)n), 0.3f, Mathf.Lerp(need.yMin, need.yMax, k / 2f));
-                    var q = l.Plan.RoomAt(at + turn * local);
-                    if (q == null || q.Id != room.Id) return null;
-                }
-            var box = Box(at, turn, need, 1f);
-            for (int j = 0; j < l.Props.Count; j++)
-            {
-                if (j == index) continue;
-                var o = l.Props[j];
-                if (Mathf.Abs(o.Position.y - p.Position.y) > 1.5f) continue;
-                var ob = Box(o.Position, Quaternion.Euler(0f, o.RotationY, 0f), PropFootprints.FootprintOf(o.Kind), o.Scale > 0f ? o.Scale : 1f);
-                if (ob.Overlaps(Shrink(box, 0.03f))) return null;
-            }
-            var front = Shrink(box, -0.9f);                                // a step round it: doors open, hatches are reached
-            foreach (var d in l.AutoDoors)
-                if (Mathf.Abs(d.position.y - p.Position.y) < 1.5f && front.Contains(new Vector2(d.position.x, d.position.z))) return null;
-            foreach (var h in new[] { l.HatchPosition, l.ExitHatchPosition })
-                if (Mathf.Abs(h.y - p.Position.y) < 1.5f && front.Contains(new Vector2(h.x, h.z))) return null;
-            return at;
-        }
-
-        /// <summary>A footprint turned and placed, as a box in world x/z (its turn is in steps of 90° in a plan).</summary>
-        static Rect Box(Vector3 at, Quaternion turn, Rect foot, float scale)
-        {
-            float x0 = float.MaxValue, x1 = float.MinValue, z0 = float.MaxValue, z1 = float.MinValue;
-            foreach (var c in new[] { new Vector3(foot.xMin, 0f, foot.yMin), new Vector3(foot.xMax, 0f, foot.yMin), new Vector3(foot.xMin, 0f, foot.yMax), new Vector3(foot.xMax, 0f, foot.yMax) })
-            {
-                var w = at + turn * (c * scale);
-                x0 = Mathf.Min(x0, w.x); x1 = Mathf.Max(x1, w.x);
-                z0 = Mathf.Min(z0, w.z); z1 = Mathf.Max(z1, w.z);
-            }
-            return Rect.MinMaxRect(x0, z0, x1, z1);
-        }
-
-        static Rect Shrink(Rect r, float by) => Rect.MinMaxRect(r.xMin + by, r.yMin + by, r.xMax - by, r.yMax - by);
     }
 }

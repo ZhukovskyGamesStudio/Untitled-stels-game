@@ -32,6 +32,9 @@ namespace Stealth.Level
         public CampBuilding Building { get; private set; }
 
         int m_ShownLevel = -1;
+        MetaProgress m_LevelOf;          // whose counters, at which version, it was taken from
+        int m_LevelVersion;
+        MetaSettings m_LevelRules;
 
         public override UseKind Kind => UseKind.CampStand;
         public override float Reach => 2.4f;
@@ -58,7 +61,6 @@ namespace Stealth.Level
             s_Stands.Remove(this);
         }
 
-        /// <summary>The stand of <paramref name="building"/>, or null.</summary>
         /// <summary>
         /// A stand of <paramref name="building"/> within reach of <paramref name="position"/> (flat, its reach and a little more),
         /// or null. (By the place, not the first of its kind: another camp's stand, still standing, failed every pick here.)
@@ -72,12 +74,6 @@ namespace Stealth.Level
 
         /// <summary>How much farther than its reach a player may stand and still pick at a stand (the sheet stays open that far), metres.</summary>
         public const float PickSlack = 0.6f;
-
-        public static CampStand Of(CampBuilding building)
-        {
-            foreach (var s in Stands) if (s != null && s.Building == building) return s;
-            return null;
-        }
 
         /// <summary>What builds <paramref name="building"/>'s first level, as the board says it: «Исследуйте 1 дом».</summary>
         public static string GoalLine(CampBuilding building)
@@ -100,10 +96,21 @@ namespace Stealth.Level
             return available ? Loc.T(NameKey(Building)) : null;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("CampStand.Update");
         void Update()
         {
-            int level = LevelNow;
-            if (level == m_ShownLevel || Title == null) return;
+            using var frameMark = s_UpdateMark.Auto();
+            if (Title == null) return;
+            var camp = InRun ? Camp : null;
+            var rules = GameManager.CampRules;
+            int version = camp != null ? camp.Version : -1;
+            // the level follows the camp's counters alone: looked at again only when they have changed
+            if (m_ShownLevel >= 0 && camp == m_LevelOf && version == m_LevelVersion && rules == m_LevelRules) return;
+            m_LevelOf = camp;
+            m_LevelVersion = version;
+            m_LevelRules = rules;
+            int level = MetaRules.Level(Building, camp, rules);
+            if (level == m_ShownLevel) return;
             m_ShownLevel = level;
             Title.text = level > 0 ? Loc.T(NameKey(Building)) : "?";
             if (Goal != null) Goal.text = level > 0 ? "" : GoalLine(Building);

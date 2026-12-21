@@ -67,11 +67,11 @@ namespace Stealth.Level
         public static int Count(WardSettings s, int house) => Mathf.Min(s.MaxRooms, s.Rooms + Mathf.FloorToInt(house * s.RoomsPerHouse));
 
         /// <summary>
-        /// Places the wards: lasers (taken out of <paramref name="doors"/>, so no sliding door goes there), pressure plates
+        /// Places the wards: lasers (taken out of <paramref name="doors"/>, indices in <see cref="LevelLayout.Doorways"/>, so no sliding door goes there), pressure plates
         /// and motion sensors (<see cref="LevelLayout.RobotSpawns"/>), cameras (<see cref="LevelLayout.CameraSpots"/>).
         /// Returns the guarded rooms.
         /// </summary>
-        public static List<int> Place(LevelLayout l, List<LaserSpot> doors, WardSettings s, int movingLasersFromHouse)
+        public static List<int> Place(LevelLayout l, List<int> doors, WardSettings s, int movingLasersFromHouse)
         {
             s ??= new WardSettings();
             var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.Wards, 0));
@@ -92,20 +92,12 @@ namespace Stealth.Level
                 float y = LevelLayout.FloorY(room.Floor);
 
                 // the way in: a laser across the doorway, or a plate just inside it
-                int doorIndex = -1;
-                for (int i = 0; i < doors.Count; i++)
-                {
-                    var d = l.Plan.RoomAt(doors[i].Position + doors[i].Rotation * Vector3.forward * 0.6f + Vector3.up * 0.3f);
-                    var e = l.Plan.RoomAt(doors[i].Position - doors[i].Rotation * Vector3.forward * 0.6f + Vector3.up * 0.3f);
-                    if (d?.Id == room.Id || e?.Id == room.Id) { doorIndex = i; break; }
-                }
+                int doorIndex = doors.FindIndex(d => l.Doorways[d].RoomA == room.Id || l.Doorways[d].RoomB == room.Id);
                 bool vault = room.Id == l.VaultRoom; // its round door: no laser in it — the plate waits inside
                 if (doorIndex >= 0 && !vault && rng.NextDouble() < s.LaserChance)
                 {
-                    var spot = doors[doorIndex];
+                    l.LaserSpots.Add(new LaserSpot { Doorway = doors[doorIndex], Kind = (LaserPattern)rng.Next(l.LevelIndex >= movingLasersFromHouse ? 3 : 2) });
                     doors.RemoveAt(doorIndex);
-                    spot.Kind = (LaserPattern)rng.Next(l.LevelIndex >= movingLasersFromHouse ? 3 : 2);
-                    l.LaserSpots.Add(spot);
                     any = true;
                 }
                 else

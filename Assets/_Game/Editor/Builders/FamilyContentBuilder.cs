@@ -75,7 +75,6 @@ namespace Stealth.EditorTools
                 c.Building = Share(config.Building);
                 c.Furniture = Share(config.Furniture);
                 c.Robots = Share(config.Robots);
-                c.Players = Share(config.Players);
                 EditorUtility.SetDirty(c);
                 list[(int)f] = LoadableOf(c);
             }

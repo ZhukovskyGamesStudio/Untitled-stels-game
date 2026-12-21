@@ -63,35 +63,43 @@ namespace Stealth.Level
             foreach (var b in city.Solids)
                 if (b.Intersects(reach)) Block(Art.Fence, "Fence", b.center + lift, b.size);
             if (FrameBudget.Over) yield return true;
+            // the town in four meshes, a quarter round the house each: one of ~1.5 M vertices was filled, made and sent to
+            // the card in one step of up to 0.14 s on the drive (2026-12-21 play log); a quarter is a step of its own
             int slots = System.Enum.GetValues(typeof(CitySlot)).Length;
-            var verts = new List<Vector3>();
-            var normals = new List<Vector3>();
-            var uvs = new List<Vector2>();
-            var tris = new List<int>[slots];
-            for (int i = 0; i < slots; i++) tris[i] = new List<int>();
-            foreach (var b in city.Boxes) CityPlan.AddFaces(b, verts, normals, uvs, tris);
+            var centre = new Vector2(w / 2f, h / 2f);
+            var parts = new CityPart[Quarters];
+            for (int q = 0; q < Quarters; q++) parts[q] = new CityPart(slots);
+            foreach (var b in city.Boxes)
+            {
+                var p = parts[QuarterOf(b.Bounds.center, centre)];
+                CityPlan.AddFaces(b, p.Verts, p.Normals, p.Uvs, p.Tris);
+            }
             if (FrameBudget.Over) yield return true;
-            foreach (var step in AddCityModels(city, verts, normals, uvs, tris)) yield return step;
-            var mesh = new Mesh { name = "City", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-            mesh.SetVertices(verts);
-            mesh.SetNormals(normals);
-            mesh.SetUVs(0, uvs);
-            var used = new List<Material>();
-            var subs = new List<List<int>>();
-            for (int i = 0; i < slots; i++)
-                if (tris[i].Count > 0 && i < mats.Length && mats[i] != null) { used.Add(mats[i]); subs.Add(tris[i]); }
-            mesh.subMeshCount = subs.Count;
-            for (int i = 0; i < subs.Count; i++) mesh.SetTriangles(subs[i], i, false);
-            mesh.RecalculateBounds();
-            Meshes.Add(mesh);
-            if (FrameBudget.Over) yield return true;
-            // (playing: on the card only — nothing reads it back: no collider, the navmesh bakes from colliders; its copy in
-            // system memory was ~60 of the 122 MB this mesh of ~1.5 M vertices takes, P27. The tests read it: they keep it)
-            mesh.RecalculateUVDistributionMetrics(); // (mipmap streaming picks a texture's level by it: a mesh made here has none)
-            if (Application.isPlaying) mesh.UploadMeshData(true);
-            var go = Place(Art.CityPiece, "City", lift, Quaternion.identity);
-            go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            go.GetComponent<MeshRenderer>().sharedMaterials = used.ToArray();
+            foreach (var step in AddCityModels(city, parts, centre)) yield return step;
+            foreach (var part in parts)
+            {
+                if (part.Verts.Count == 0) continue;
+                if (FrameBudget.Over) yield return true;
+                var mesh = new Mesh { name = "City", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                mesh.SetVertices(part.Verts);
+                mesh.SetNormals(part.Normals);
+                mesh.SetUVs(0, part.Uvs);
+                var used = new List<Material>();
+                var subs = new List<List<int>>();
+                for (int i = 0; i < slots; i++)
+                    if (part.Tris[i].Count > 0 && i < mats.Length && mats[i] != null) { used.Add(mats[i]); subs.Add(part.Tris[i]); }
+                mesh.subMeshCount = subs.Count;
+                for (int i = 0; i < subs.Count; i++) mesh.SetTriangles(subs[i], i, false);
+                mesh.RecalculateBounds();
+                Meshes.Add(mesh);
+                // (playing: on the card only — nothing reads it back: no collider, the navmesh bakes from colliders; its copy in
+                // system memory was ~60 of the 122 MB the town's ~1.5 M vertices take, P27. The tests read it: they keep it)
+                mesh.RecalculateUVDistributionMetrics(); // (mipmap streaming picks a texture's level by it: a mesh made here has none)
+                if (Application.isPlaying) mesh.UploadMeshData(true);
+                var go = Place(Art.CityPiece, "City", lift, Quaternion.identity);
+                go.GetComponent<MeshFilter>().sharedMesh = mesh;
+                go.GetComponent<MeshRenderer>().sharedMaterials = used.ToArray();
+            }
             if (Art.CityLamp != null)
                 foreach (var p in city.Lamps) Place(Art.CityLamp, "CityLamp", p + lift, Quaternion.identity);
         }
@@ -104,7 +112,7 @@ namespace Stealth.Level
         /// <summary>The city models' vertices, normals and triangles, read once per game (they are assets: the same every house).</summary>
         static readonly Dictionary<Mesh, (Vector3[] v, Vector3[] n, int[] t)> s_CityMeshData = new();
 
-        IEnumerable<bool> AddCityModels(City city, List<Vector3> verts, List<Vector3> normals, List<Vector2> uvs, List<int>[] tris)
+        IEnumerable<bool> AddCityModels(City city, CityPart[] parts, Vector2 centre)
         {
             if (Art.CityMeshes == null || Art.CityMeshes.Length == 0) yield break;
             var models = new Dictionary<CityPropKind, CityMesh>();
@@ -116,6 +124,7 @@ namespace Stealth.Level
                 if (FrameBudget.Over) yield return true;
                 if (!models.TryGetValue(p.Kind, out var model)) continue;
                 var pose = p.Pose;
+                var part = parts[QuarterOf(pose.GetColumn(3), centre)];
                 for (int i = 0; i < model.Meshes.Length; i++)
                 {
                     var mesh = model.Meshes[i];
@@ -124,8 +133,28 @@ namespace Stealth.Level
                         cache[mesh] = data = (mesh.vertices, mesh.normals, mesh.triangles);
                     var slot = CityPlan.Resolve(i < model.Slots.Length ? model.Slots[i] : CitySlot.Metal, p);
                     var local = i < model.Locals.Length ? model.Locals[i] : Matrix4x4.identity;
-                    CityPlan.AddModel(data.v, data.n, data.t, pose * local, slot, verts, normals, uvs, tris);
+                    CityPlan.AddModel(data.v, data.n, data.t, pose * local, slot, part.Verts, part.Normals, part.Uvs, part.Tris);
                 }
+            }
+        }
+
+        /// <summary>How many meshes the town is: a quarter round the house each.</summary>
+        const int Quarters = 4;
+
+        /// <summary>The quarter round the house's middle a point of the town lies in.</summary>
+        static int QuarterOf(Vector3 at, Vector2 centre) => (at.x >= centre.x ? 1 : 0) + (at.z >= centre.y ? 2 : 0);
+
+        /// <summary>One quarter's mesh while it is filled: its vertices and a triangle list per slot (material).</summary>
+        internal sealed class CityPart
+        {
+            public readonly List<Vector3> Verts = new(), Normals = new();
+            public readonly List<Vector2> Uvs = new();
+            public readonly List<int>[] Tris;
+
+            public CityPart(int slots)
+            {
+                Tris = new List<int>[slots];
+                for (int i = 0; i < slots; i++) Tris[i] = new List<int>();
             }
         }
 

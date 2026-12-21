@@ -98,7 +98,7 @@ namespace Stealth.Tests
         public void TheModelsOnScreenHaveUvsForTheSurfaces()
         {
             var realistic = Styles.FamilyOf(ModelFamily.Realistic).Meshes;
-            var own = Styles.StyleModels.Where(m => m.Style == Styles.Default && m.Variant == -1).ToArray();
+            var own = Styles.StyleModels.Where(m => m.Style == Styles.Default).ToArray();
             foreach (var p in Set("Clean").Parts)
             {
                 var mesh = p.Mesh;
@@ -129,13 +129,12 @@ namespace Stealth.Tests
         [Test]
         public void TheStunnerIsAThingNotATintedGlowingPiece()
         {
-            var model = Visuals.Models[ItemCatalog.Stun];
+            var model = Visuals.Model(ItemCatalog.Stun);
             Assert.IsNotNull(model);
             var parts = model.GetComponentsInChildren<MeshRenderer>(true);
             Assert.GreaterOrEqual(parts.Select(r => r.sharedMaterial).Distinct().Count(), 5, "case, rubber, steel, copper, paint, glow");
             foreach (var r in parts)
                 Assert.AreEqual(r.name.StartsWith("Eye"), r.sharedMaterial.IsKeywordEnabled("_EMISSION"), r.name);
-            Assert.IsTrue(ItemCatalog.HasPhysics(ItemCatalog.Stun));
         }
 
         [Test]
@@ -152,8 +151,8 @@ namespace Stealth.Tests
                 }
             }
             foreach (int shape in new[] { (int)ItemCatalog.Book, ItemCatalog.Radio + 9 })
-                Assert.IsTrue(Visuals.Models[shape].GetComponentsInChildren<MeshRenderer>(true).Any(r => r.name.StartsWith("Body") && r.sharedMaterial.GetTexture("_BaseMap") != null),
-                    Visuals.Models[shape].name);
+                Assert.IsTrue(Visuals.Model(shape).GetComponentsInChildren<MeshRenderer>(true).Any(r => r.name.StartsWith("Body") && r.sharedMaterial.GetTexture("_BaseMap") != null),
+                    Visuals.Model(shape).name);
             var board = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Props/NoticeBoard.prefab").GetComponentsInChildren<MeshRenderer>(true).First(r => r.name.StartsWith("Accent"));
             Assert.AreEqual("Sheets", board.sharedMaterial.name);
             Assert.IsNotNull(board.sharedMaterial.GetTexture("_BaseMap"));
@@ -167,22 +166,17 @@ namespace Stealth.Tests
         public void LitSurfacesBounceTheirLightInTheDefaultStyleOnly()
         {
             var renderer = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRendererData>("Assets/Settings/PC_Renderer.asset");
-            var pass = renderer.rendererFeatures.OfType<UnityEngine.Rendering.Universal.FullScreenPassRendererFeature>().FirstOrDefault(f => f.name == "ScreenBounce");
-            Assert.IsNotNull(pass, "no bounce pass on the renderer");
+            var pass = renderer.rendererFeatures.OfType<UnityEngine.Rendering.Universal.FullScreenPassRendererFeature>().FirstOrDefault(f => f.name == "ContactShadows");
+            Assert.IsNotNull(pass, "no contact shadow pass on the renderer");
             Assert.IsTrue(pass.isActive);
-            Assert.AreEqual("Stealth/ScreenBounce", pass.passMaterial.shader.name);
-            Assert.AreEqual(UnityEngine.Rendering.Universal.FullScreenPassRendererFeature.InjectionPoint.BeforeRenderingTransparents, pass.injectionPoint, "glass and the gas are not lit twice");
+            Assert.AreEqual("Stealth/ContactShadows", pass.passMaterial.shader.name);
+            Assert.AreEqual(UnityEngine.Rendering.Universal.FullScreenPassRendererFeature.InjectionPoint.BeforeRenderingTransparents, pass.injectionPoint, "glass and the gas take no contact shadow");
             Assert.IsTrue((pass.requirements & UnityEngine.Rendering.Universal.ScriptableRenderPassInput.Normal) != 0 && (pass.requirements & UnityEngine.Rendering.Universal.ScriptableRenderPassInput.Depth) != 0);
             foreach (var style in Styles.Styles)
             {
-                if (style.name == "S16_Derelict") Assert.That(style.Grade.Bounce, Is.InRange(0f, 2f), "the default style may bounce light (off while the pass has no blur)");
-                else Assert.AreEqual(0f, style.Grade.Bounce, $"{style.name}: a drawn style has its own shading");
-                Assert.Greater(style.Grade.BounceReach, 1f);
-                // the steady half of it: a room's own lamps fill its shadows (RoomFill)
-                // (the even fill, or — since 2026-12-08 — the bounce solved per room in its place: RoomRadiosity)
-                if (style.name == "S16_Derelict") Assert.That(style.Grade.RoomFill + style.Grade.RoomGI, Is.InRange(0.3f, 3f), "the default style fills a lit room's shadows");
-                else Assert.AreEqual(0f, style.Grade.RoomFill + style.Grade.RoomGI, $"{style.name}: a drawn style has its own shading");
-                if (style.Grade.RoomGI > 0f) Assert.AreEqual(0f, style.Grade.RoomFill, $"{style.name}: the solved bounce takes the even fill's place; both would light a room twice");
+                // a room's own lamps fill its shadows: the bounce solved per room (RoomRadiosity)
+                if (style.name == "S16_Derelict") Assert.That(style.Grade.RoomGI, Is.InRange(0.3f, 3f), "the default style fills a lit room's shadows");
+                else Assert.AreEqual(0f, style.Grade.RoomGI, $"{style.name}: a drawn style has its own shading");
             }
             // (a dark room stays black with it: Stealth → Surface Room Pictures with DARK=1 prints the brightest pixel — 0)
         }

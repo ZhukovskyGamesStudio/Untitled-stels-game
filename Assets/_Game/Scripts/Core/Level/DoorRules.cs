@@ -98,11 +98,12 @@ namespace Stealth.Level
         }
 
         /// <summary>The kind of the inner door <paramref name="i"/> (index in <see cref="LevelLayout.AutoDoors"/>).</summary>
-        public static DoorKind KindOf(LevelLayout l, int i, Doorway d)
+        public static DoorKind KindOf(LevelLayout l, int i)
         {
             if (i == l.VaultDoor) return DoorKind.Vault;
             if (i == l.StorageDoor && StorageRooms.Locked(l)) return DoorKind.Storage;
             if (i == l.BoothDoor) return DoorKind.Vehicle;
+            var d = l.DoorwayOf(i);
             if (d.RoomA < 0 || d.RoomB < 0) return DoorKind.Slide;
             var a = l.Plan.Rooms[d.RoomA];
             var b = l.Plan.Rooms[d.RoomB];
@@ -182,15 +183,15 @@ namespace Stealth.Level
                 if (p.Kind != PropKind.Hatch) feet.Add((LevelLayout.FloorOf(p.Position.y), PropFootprints.FootAt(p.Kind, p.Position, p.RotationY)));
             for (int i = 0; i < l.AutoDoors.Count; i++)
             {
-                var pose = l.AutoDoors[i];
-                var d = DoorwayAt(l, pose.position);
-                var kind = KindOf(l, i, d);
+                var d = l.DoorwayOf(i);
+                var pose = new Pose(d.Position, d.Rotation);
+                var kind = KindOf(l, i);
                 if (!Hinged(kind))
                 {
                     l.DoorLooks.Add(new DoorSpec { Kind = kind });
                     continue;
                 }
-                float clear = LevelMetrics.ClearWidth(d.Width > 0.5f && d.Width < LevelMetrics.DoorWidth - 0.01f ? d.Width : LevelMetrics.DoorWidth);
+                float clear = LevelMetrics.ClearWidth(Mathf.Min(l.DoorWidthOf(i), LevelMetrics.DoorWidth));
                 int floor = LevelLayout.FloorOf(pose.position.y);
                 // which room lies on +Z of the pose
                 var plus = l.RoomAt(pose.position + pose.rotation * Vector3.forward * 0.6f + Vector3.up * 0.3f);
@@ -220,14 +221,6 @@ namespace Stealth.Level
                 foreach (var b in boxes) swept.Add((floor, b));
                 l.DoorLooks.Add(chosen);
             }
-        }
-
-        /// <summary>The doorway an auto door stands in.</summary>
-        public static Doorway DoorwayAt(LevelLayout l, Vector3 at)
-        {
-            foreach (var d in l.Doorways)
-                if ((d.Position - at).sqrMagnitude < 0.01f) return d;
-            return new Doorway { Kind = EdgeType.Door, Position = at, Width = LevelMetrics.DoorWidth, RoomA = -1, RoomB = -1 };
         }
 
         /// <summary>
@@ -298,9 +291,9 @@ namespace Stealth.Level
             {
                 var spec = l.DoorLooks[i];
                 if (!Hinged(spec.Kind)) continue;
-                var pose = l.AutoDoors[i];
-                var d = DoorwayAt(l, pose.position);
-                float clear = LevelMetrics.ClearWidth(d.Width > 0.5f && d.Width < LevelMetrics.DoorWidth - 0.01f ? d.Width : LevelMetrics.DoorWidth);
+                var d = l.DoorwayOf(i);
+                var pose = new Pose(d.Position, d.Rotation);
+                float clear = LevelMetrics.ClearWidth(Mathf.Min(l.DoorWidthOf(i), LevelMetrics.DoorWidth));
                 int floor = LevelLayout.FloorOf(pose.position.y);
                 var plus = l.RoomAt(pose.position + pose.rotation * Vector3.forward * 0.6f + Vector3.up * 0.3f);
                 var minus = l.RoomAt(pose.position - pose.rotation * Vector3.forward * 0.6f + Vector3.up * 0.3f);
@@ -324,27 +317,22 @@ namespace Stealth.Level
         public static DoorSpec Of(LevelLayout l, int i)
         {
             if (i >= 0 && i < l.DoorLooks.Count) return l.DoorLooks[i];
-            return new DoorSpec { Kind = KindOf(l, i, DoorwayAt(l, l.AutoDoors[i].position)) };
+            return new DoorSpec { Kind = KindOf(l, i) };
         }
 
         /// <summary>
-        /// Where a door's handle is, from a point beside its doorway (pure): the unit vector along the wall from the hinges to
-        /// the handle, or zero when no hinged door stands at <paramref name="center"/> (the light switch goes by the handle).
+        /// Where the handle of the door in a doorway (index in <see cref="LevelLayout.Doorways"/>, −1: none) is, from its middle
+        /// (pure): the unit vector along the wall from the hinges to the handle, or zero when no hinged door stands there (the
+        /// light switch goes by the handle).
         /// </summary>
-        public static Vector3 HandleWay(LevelLayout l, Vector3 center)
+        public static Vector3 HandleWay(LevelLayout l, int doorway)
         {
-            for (int i = 0; i < l.AutoDoors.Count && i < l.DoorLooks.Count; i++)
-            {
-                var pose = l.AutoDoors[i];
-                var a = pose.position - center;
-                a.y = 0f;
-                if (a.sqrMagnitude > 0.04f || Mathf.Abs(pose.position.y - center.y) > 1f) continue;
-                var spec = l.DoorLooks[i];
-                if (!Hinged(spec.Kind) || BothWays(spec.Kind)) return Vector3.zero;
-                var rot = pose.rotation * (spec.Back ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity);
-                return rot * (spec.HingeRight ? Vector3.left : Vector3.right);
-            }
-            return Vector3.zero;
+            int door = doorway < 0 ? -1 : l.AutoDoors.IndexOf(doorway);
+            if (door < 0 || door >= l.DoorLooks.Count) return Vector3.zero;
+            var spec = l.DoorLooks[door];
+            if (!Hinged(spec.Kind) || BothWays(spec.Kind)) return Vector3.zero;
+            var rot = l.Doorways[doorway].Rotation * (spec.Back ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity);
+            return rot * (spec.HingeRight ? Vector3.left : Vector3.right);
         }
     }
 }

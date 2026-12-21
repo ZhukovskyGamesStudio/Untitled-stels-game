@@ -296,7 +296,7 @@ namespace Stealth.Level
             l.WindowLimit = h.Building.WindowLimit(h.Seed); // the furniture keeps the windows clear: it must know which ones there are
             var watch = h.Watch;
             watch.Restart();
-            foreach (var r in l.Rooms) furnisher.FurnishRoom(r);
+            furnisher.FurnishRooms();
             furnisher.ZoneFurniture(); // the robots' machines and stock in the place of some pieces (Docs/HouseZones.md)
             Timing.Furnish += watch.ElapsedMilliseconds;
             watch.Restart();

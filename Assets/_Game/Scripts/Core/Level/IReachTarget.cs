@@ -7,7 +7,7 @@ namespace Stealth.Level
 {
     /// <summary>
     /// A thing the player works at with their hands (everything used with E — <see cref="Interactable"/> — and a safe's
-    /// dial, a terminal, a locked door's lock): what <see cref="ReachSearch.Nearest{T}"/> needs to find the one under the crosshair.
+    /// dial, a terminal, a locked door's lock): what <c>ReachSearch</c> needs to find the one under the crosshair.
     /// </summary>
     public interface IReachTarget
     {

@@ -75,7 +75,6 @@ namespace Stealth.Level
             var prefab = Art.Prop(p.Kind);
             if (prefab == null) return null;
             var go = Place(prefab, p.Kind.ToString(), p.Position, Quaternion.Euler(0, p.RotationY, 0));
-            if (p.Scale > 0f) go.transform.localScale = Vector3.one * p.Scale;
             RecordProp(go, p.Kind, LevelLayout.FloorOf(p.Position.y));
             if (go.TryGetComponent<Items.SafeBox>(out var safe))
             {

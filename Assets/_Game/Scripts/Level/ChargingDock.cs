@@ -1,5 +1,6 @@
 using Stealth.Configs;
 using Stealth.Enemies;
+using Stealth.Game;
 using UnityEngine;
 
 namespace Stealth.Level
@@ -55,7 +56,7 @@ namespace Stealth.Level
         /// <summary>How near its stand a resting robot counts as charging on this dock, metres (docks stand ≥ 1 m apart).</summary>
         const float OnStand = 0.4f;
 
-        float m_Phase;
+        float m_Phase, m_ShownGlow = -1f;
 
         /// <summary>Reads its room's power dial from the house's state; the overflow seen happen sets it on fire (seen at load: just dead).</summary>
         void LookAtPower()
@@ -64,7 +65,7 @@ namespace Stealth.Level
             if (layout == null) return;
             if (m_Terminal == -2) m_Terminal = ChargePower.TerminalOf(layout, layout.RoomOfDock(new Pose(transform.position, transform.rotation)));
             if (m_Terminal < 0) return;
-            m_Level = ChargePower.LevelOf(World.IsOpened, m_Terminal);
+            m_Level = ChargePower.LevelOf(World.State.Opened, m_Terminal);
             bool dead = World.IsOpened(OpenKeys.Overload(m_Terminal));
             if (dead && !m_Dead && m_DeadKnown && FirePrefab != null)
             {
@@ -76,8 +77,10 @@ namespace Stealth.Level
             m_DeadKnown = true;
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("ChargingDock.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (Glow == null || m_Block == null) return;
             if (Time.time >= m_NextLook)
             {
@@ -85,19 +88,16 @@ namespace Stealth.Level
                 LookAtPower();
                 m_Busy = false;
                 var stand = transform.position + transform.forward * ChargingRooms.DockStandOff;
-                foreach (var r in RobotController.Robots)
-                {
-                    if (r == null || !r.RestingShown) continue;
-                    var d = r.transform.position - stand;
-                    d.y = 0f;
-                    if (d.sqrMagnitude < OnStand * OnStand) { m_Busy = true; break; }
-                }
+                foreach (var d in Detector.Around(stand + Vector3.up * 0.5f, OnStand))
+                    if (d is RobotController r && r.RestingShown && FlatMath.SqrDistance(r.transform.position, stand) < OnStand * OnStand) { m_Busy = true; break; }
             }
             m_Charge = Mathf.MoveTowards(m_Charge, m_Busy ? 1f : 0f, Time.deltaTime * 2f);
             // its room's dial: dark at 0 % and dead once it burnt out, the charge's wave as fast as the power
             float rate = m_Dead ? 0f : ChargePower.Rate(m_Level);
             m_Phase += Time.deltaTime * Mathf.Max(0.25f, rate);
             float k = rate <= 0f ? 0f : Mathf.Lerp(Strength(m_Phase, false), Strength(m_Phase, true), m_Charge) * Mathf.Min(1.4f, 0.5f + 0.5f * rate);
+            if (k == m_ShownGlow) return; // (a free dock burns evenly: nothing to write)
+            m_ShownGlow = k;
             for (int i = 0; i < Glow.Length; i++)
             {
                 if (Glow[i] == null) continue;

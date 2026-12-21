@@ -63,8 +63,10 @@ namespace Stealth.Game
             StartCoroutine(Load());
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("Boot.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (m_Doing == null || Time.unscaledDeltaTime <= m_Longest) return;
             m_Longest = Time.unscaledDeltaTime;
             m_LongestIn = m_Doing;
@@ -132,6 +134,7 @@ namespace Stealth.Game
             yield return null;
             yield return null; // (the frame after it is the one that tells how long it took)
             m_Doing = null;
+            enabled = false; // (its Update only times the loading frames: none are left)
             Debug.Log($"[Boot] the whole game loaded behind the menu in {loaded:0.0} s, ready after {Time.realtimeSinceStartup - from:0.0} s; longest frame {m_Longest * 1000f:0} ms ({m_LongestIn})");
         }
 

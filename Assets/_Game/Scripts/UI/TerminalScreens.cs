@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Stealth.Game;
 using Stealth.Level;
 using Stealth.Player;
@@ -51,13 +52,26 @@ namespace Stealth.UI
         static readonly Vector3 Offstage = new(0f, -2000f, 0f);
 
         UiPool<HackRowView> m_HackRows;
+        // the hacking list's words, one pair per row shown (made again only when what they say changes)
+        readonly LabelCache m_HackTitle = new();
+        readonly List<(LabelCache name, LabelCache state)> m_HackTexts = new();
         float m_NextMaps;
+        Canvas[] m_MapCanvases;
 
         void Awake()
         {
             // the screens live in the world (on the terminals' monitors), not under the HUD's overlay canvas
-            foreach (var screen in MapScreens) Detach(screen);
+            m_MapCanvases = new Canvas[MapScreens.Length];
+            for (int i = 0; i < MapScreens.Length; i++)
+            {
+                Detach(MapScreens[i]);
+                m_MapCanvases[i] = MapScreens[i] != null ? MapScreens[i].GetComponent<Canvas>() : null;
+                ShowMap(i, false);
+                if (MapScreens[i] != null) MapScreens[i].gameObject.SetActive(true); // awake for good: only the canvas comes and goes
+                if (i < Maps.Length) Clip(i, false);
+            }
             Detach(HackScreen);
+            if (HackScreen != null) HackScreen.gameObject.SetActive(false);
             if (MapCamera != null)
             {
                 MapCamera.transform.SetParent(null, false);
@@ -71,7 +85,17 @@ namespace Stealth.UI
             screen.SetParent(null, false);
             // a root canvas of its own now: in the world (set only here — on a nested canvas it would be the HUD's mode)
             if (screen.TryGetComponent<Canvas>(out var canvas)) canvas.renderMode = RenderMode.WorldSpace;
-            screen.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// Floor <paramref name="i"/>'s map canvas drawn or not. Only its canvas is switched, its pieces stay awake: switched
+        /// off whole, every one of the map's ~1,800 pieces woke again and the canvas was rebuilt from nothing each time the
+        /// player came near a map terminal — 50–86 ms frames, and 27 ms ones going away (2026-12-21 play log).
+        /// </summary>
+        void ShowMap(int i, bool on)
+        {
+            var canvas = m_MapCanvases[i];
+            if (canvas != null && canvas.enabled != on) canvas.enabled = on;
         }
 
         void OnDestroy()
@@ -82,8 +106,10 @@ namespace Stealth.UI
             if (MapCamera != null) Destroy(MapCamera.gameObject);
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_LateUpdateMark = new("TerminalScreens.LateUpdate");
         void LateUpdate()
         {
+            using var frameMark = s_LateUpdateMark.Auto();
             var me = LocalPlayer;
             var gm = View;
             bool on = me != null && InRun && View.Phase == RunPhase.Playing;
@@ -156,8 +182,7 @@ namespace Stealth.UI
             }
             if (t == null || MapCamera == null || MapFeeds == null)
             {
-                for (int i = 0; i < MapScreens.Length; i++)
-                    if (MapScreens[i] != null && MapScreens[i].gameObject.activeSelf) MapScreens[i].gameObject.SetActive(false);
+                for (int i = 0; i < MapScreens.Length; i++) ShowMap(i, false);
                 if (MapCamera != null && MapCamera.enabled) MapCamera.enabled = false;
                 return;
             }
@@ -171,8 +196,8 @@ namespace Stealth.UI
                 for (int i = 0; i < MapScreens.Length; i++)
                 {
                     bool on = i < n && t.PictureFrame(i, out _, out _, out _);
-                    if (MapScreens[i] != null && MapScreens[i].gameObject.activeSelf != on) MapScreens[i].gameObject.SetActive(on);
-                    if (!on) continue;
+                    ShowMap(i, on);
+                    if (!on || MapScreens[i] == null) continue;
                     t.PictureFrame(i, out _, out var centre, out var size);
                     // a console: each floor on its own spot (a picture each); a kiosk: as they lie on its one screen
                     var at = Offstage + (t.OnKiosk ? new Vector3(centre.x, centre.y, 0f) : Vector3.right * (i * 2f));
@@ -234,24 +259,30 @@ namespace Stealth.UI
                 return;
             }
             m_HackRows ??= new UiPool<HackRowView>(HackRowTemplate, HackRows);
-            Ui.Set(HackTitle, Loc.F("hud.hack.title", t.Charges), t.Charges > 0 ? UiPalette.Etch : UiPalette.AlertText);
+            Ui.Set(HackTitle, m_HackTitle.Format("hud.hack.title", t.Charges), t.Charges > 0 ? UiPalette.Etch : UiPalette.AlertText);
             var list = me.TerminalTargets;
             int pick = list.Count > 0 ? Mathf.Clamp(me.TerminalIndex, 0, list.Count - 1) : -1;
             int rows = Mathf.Max(1, HackRowsShown);
             int start = HackListRules.FirstShown(pick, list.Count, rows);
             m_HackRows.Begin();
+            int slot = 0;
             for (int i = start; i < Mathf.Min(list.Count, start + rows); i++)
             {
                 var d = list[i];
                 if (d == null) continue;
                 var row = m_HackRows.Next();
+                if (slot == m_HackTexts.Count) m_HackTexts.Add((new LabelCache(), new LabelCache()));
+                var (nameText, stateText) = m_HackTexts[slot++];
                 bool picked = i == pick;
                 var icon = HackKindPictures != null && (int)d.Kind < HackKindPictures.Length ? HackKindPictures[(int)d.Kind] : null;
                 if (row.Icon.sprite != icon) row.Icon.sprite = icon;
                 row.Icon.color = d.IsHacked ? Color.white.A(0.4f) : Color.white;
-                Ui.Set(row.Name, HackListRules.Label(d.DisplayName, list, i, x => x.Kind), d.IsHacked ? UiPalette.EtchFaint : UiPalette.Etch);
+                int number = HackListRules.Place(list, i, x => x.Kind, out int total);
+                string name = nameText.Track((long)d.Kind, ((long)number << 32) | (uint)total) ? nameText.Keep(HackListRules.Label(d.DisplayName, number, total)) : nameText.Text;
+                Ui.Set(row.Name, name, d.IsHacked ? UiPalette.EtchFaint : UiPalette.Etch);
                 float share = picked && !d.IsHacked ? me.TerminalHackShare : 0f;
-                string state = d.IsHacked ? Loc.T("hud.terminal.hacked") : share > 0f ? $"{Mathf.RoundToInt(share * 100f)}%" : "";
+                int percent = Mathf.RoundToInt(share * 100f);
+                string state = d.IsHacked ? Loc.T("hud.terminal.hacked") : share > 0f ? stateText.Track(percent) ? stateText.Keep($"{percent}%") : stateText.Text : "";
                 Ui.Set(row.State, state, d.IsHacked ? UiPalette.EtchFaint : UiPalette.Ready);
                 // the pick: a cyan glow over the line (the white text stays readable on it)
                 var back = picked ? UiPalette.Glow.A(0.28f) : Color.clear;

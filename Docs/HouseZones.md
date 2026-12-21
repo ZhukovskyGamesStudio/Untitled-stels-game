@@ -109,10 +109,10 @@ The first attempt. Claude made every decision below. They are not the user's dec
   - Loot there is `DeadLootBonus` = 4: between living (0) and shop (6).
 - **Furniture** (`FurnitureZoner.cs`):
   - The house is first furnished as if there were no zones, then the `ZoneFurniture` pass **replaces** some items in place: the new item
-    fits into the footprint of the old one, back to the same wall. So walkability, windows, doors and the point of interest do not suffer
+    fits into the footprint of the old one, back to the same wall. So walkability, windows and doors do not suffer
     (the first attempt, adding groups, broke the robots' routes: twice as many groups were thrown out by the walkability check).
-  - These are not replaced: tables and counters (terminals and the point of interest are on them), sofas and shelving (the place of the
-    point of interest), crates with loot, the item by which a room is recognized (`SignaturesOf`: the meeting-room table, the post
+  - These are not replaced: desks (terminals are on them), tables, counters, sofas and big shelving, crates with loot, the location's
+    own piece (the point of interest), the item by which a room is recognized (`SignaturesOf`: the meeting-room table, the post
     counter), the hospital equipment and the garage machines; robot rooms, the safe, corridors, the garage boxes and the paint shop.
   - The new item is not taller than the old one where height matters (windows, wall-mounted items), and does not open where nothing
     opened before.

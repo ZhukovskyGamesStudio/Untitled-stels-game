@@ -11,7 +11,7 @@ using UnityEngine.InputSystem;
 namespace Stealth.Player
 {
     /// <summary>
-    /// The player: the body other players see: the style's rig, the legs, the model's pose (see <see cref="PlayerController"/>).
+    /// The player: the body other players see — the style's rigged human, where it stands and what it is busy with (see <see cref="PlayerController"/>).
     /// </summary>
     public sealed class PlayerBodyView
     {
@@ -26,13 +26,14 @@ namespace Stealth.Player
             m_Player = owner;
         }
 
-        float m_ModelSink;
+        /// <summary>How deep the body has sunk into the hatch, metres.</summary>
+        float m_Sink;
 
         GameObject m_RigPrefab;
 
         internal HumanRig Rig;
 
-        /// <summary>The template person the model and the rig are now (<see cref="Person"/> follows the look).</summary>
+        /// <summary>The template person the rig is now (<see cref="PlayerController.Person"/> follows the look).</summary>
         internal Department LookDepartment = (Department)(-1);
 
         internal HumanLook CurrentLook;
@@ -107,26 +108,23 @@ namespace Stealth.Player
         }
 
         /// <summary>
-        /// The style's rigged human (VisualStyles.PlayerRig) in place of the player model: swapped in and out when the style
-        /// changes, painted for the slot, a shadow only for the owner (like the model), posed every frame. Purely visual.
+        /// The style's rigged human (VisualStyles.PlayerRigFor): swapped when the style or the template person changes,
+        /// painted for the slot, posed every frame. Purely visual.
         /// </summary>
         void UpdateRig()
         {
             // another template person (the look came over the wire): its rig in place of this one
-            if (m_Player.Person != LookDepartment) m_Player.ApplyColor();
+            LookDepartment = m_Player.Person;
             var prefab = VisualStyles.PlayerRigFor(LookDepartment);
             if (prefab != m_RigPrefab)
             {
                 if (Rig != null) Object.Destroy(Rig.gameObject);
                 Rig = null;
-                if (m_Player.IsOwner) HidePlainHands(false);
                 m_RigPrefab = prefab;
-                if (m_Player.Model != null)
-                    foreach (var r in m_Player.Model.GetComponentsInChildren<Renderer>(true)) r.forceRenderingOff = prefab != null;
-                if (prefab != null && m_Player.Model != null)
+                if (prefab != null)
                 {
-                    var go = Object.Instantiate(prefab, m_Player.Model.parent);
-                    go.transform.SetLocalPositionAndRotation(m_Player.Model.localPosition, Quaternion.identity);
+                    var go = Object.Instantiate(prefab, m_Player.transform);
+                    go.transform.SetLocalPositionAndRotation(Vector3.down * m_Sink, Quaternion.identity);
                     Rig = go.GetComponent<HumanRig>();
                     // the look's outfit (its picks over the template person's own); later swaps repaint
                     m_BootsWorn = -1;
@@ -142,18 +140,17 @@ namespace Stealth.Player
             }
             UpdateBodyPose();
             m_Player.SafeCracking.ShowDial(); // (the safe's dial turns without a rig too)
-            if (!m_Player.IsOwner) UpdateOwnLook(); // (watched through its eyes or not: the plain model too)
             if (Rig == null) return;
             UpdateBootsWorn();
             UpdateOwnLook();
             float speed = m_Player.IsOwner ? m_Player.Motor.HorizontalSpeed : m_Player.RemoteSpeed;
             // the hand's thing: everyone sees it carried in the rig's right hand (the owner keeps the first-person one)
-            var held = m_Player.HeldThing != null ? m_Player.HeldThing.transform.parent : null;
+            var held = m_Player.HeldThing != null ? m_Player.HeldThing.parent : null;
             bool holding = held != null && held.gameObject.activeSelf;
             Rig.Held = m_Player.IsOwner && !BodyShown ? null : held; // (the owner's own too while the body is seen: the start screen)
             Rig.Cupped = m_Player.Hand.HeldShape >= 0 && Items.ItemCatalog.HeldPoseOf(m_Player.Hand.HeldShape).Compact;
             // the owner looks out of his own body: it hangs from his eyes, and its own right hand holds what the view
-            // holds, where the view holds it (the thing's anchor, or the flashlight's); a knocked-out teammate looking
+            // holds, where the view holds it (the thing's anchor); a knocked-out teammate looking
             // through these eyes sees the body under them the same way (not in a seat: there the rig moves the eyes, and
             // the watcher's camera follows the owner's own)
             bool inside = m_Player.IsOwner && !BodyShown;
@@ -164,19 +161,18 @@ namespace Stealth.Player
                 m_Player.Motor.BodyEyes = inside ? Rig.EyeHeight : 0f;
                 m_Player.Motor.BodyLean = inside ? Rig.ViewLean : Vector3.zero;
             }
-            bool torch = m_Player.ViewFlashlight != null && m_Player.ViewFlashlight.activeSelf;
             // One way for every eye: the thing hangs before the holder's eyes and his right hand takes it there by its
             // grip — in his own view (the anchor under the camera) and in everyone else's (the rig puts the anchor before
-            // its own head the same way: HumanRig.PlaceHeld). A thing without a grip: the old fist, carried before the chest.
-            var grip = holding && m_Player.Grips != null && m_Player.Hand.HeldModel != null ? m_Player.Grips.Of(m_Player.Hand.HeldShape) : null;
+            // its own head the same way: HumanRig.PlaceHeld).
+            var grip = holding && m_Player.Grips != null ? m_Player.Grips.Of(m_Player.Hand.HeldShape) : null;
             Rig.Hold = grip;
             Rig.HoldLeft = null;
-            Rig.Grip = inside ? holding ? held : torch ? m_Player.ViewFlashlight.transform : null : grip != null ? held : null;
+            Rig.Grip = grip != null ? held : null;
             m_Player.Hand.AnchorNow(out Rig.HeldAt, out Rig.HeldTurn);
             // hacking a robot or a sensor with the keyboard in the hand: the other hand types on it (a door, a lock, a
             // grille worked with the keyboard in hand is not typed at)
             Rig.Types = grip != null && m_Player.Pose == BodyPose.Work && m_Player.Hand.HeldShape is Items.ItemCatalog.Keyboard or Items.ItemCatalog.ProKeyboard && WorksOnDevice();
-            Rig.TypeOn = m_Player.HeldThing != null ? m_Player.HeldThing.transform : null;
+            Rig.TypeOn = m_Player.HeldThing;
             Rig.TypeBox = m_Player.Hand.HeldShape >= 0 ? PlayerHand.ModelBounds(m_Player.Hand.HeldShape) : default;
             Rig.TypeHand = m_Player.Grips != null ? m_Player.Grips.Typing : null;
             // the shelter map: open in both of the body's own hands (its sheet is the frame both grips are in)
@@ -191,13 +187,6 @@ namespace Stealth.Player
                 Rig.HeldAt = HeldGripRules.MapFromEyes;
                 Rig.HeldTurn = Quaternion.identity;
             }
-            if (m_Player.HeldMap != null && m_MapHandsHidden != (m_Player.Grips != null && m_Player.Grips.Map(false) != null))
-            {
-                // (the map's own plain hands and sleeves step aside for the body's)
-                m_MapHandsHidden = !m_MapHandsHidden;
-                foreach (var r in m_Player.HeldMap.GetComponentsInChildren<Renderer>(true))
-                    if (r.name.StartsWith("AccentHand") || r.name.StartsWith("AccentSleeve")) r.enabled = !m_MapHandsHidden;
-            }
             HoldTheWheel();
             HoldTheLadder();
             Rig.Wrapped = m_Player.Downed && m_Player.Captive == CaptiveKind.Cocoon;
@@ -206,7 +195,7 @@ namespace Stealth.Player
             m_Player.Captivity.DragRig();
             Rig.Passenger = m_Player.SeatIndex > 0;
             if (Rig.Passenger) Rig.SeatFloor = PlayerUseActions.ModelUnderSeat - TheCar.SeatHeight(m_Player.SeatIndex);
-            Rig.Pose(speed, m_Player.Crouching, m_Player.Downed, m_Player.IsOwner ? m_Player.Motor.Pitch : m_Player.LookPitch, m_Player.SeatIndex >= 0 || m_Player.Choosing, m_Player.Pose, m_ClimbSpeed, holding || (inside && torch), m_Player.ShownLookYaw);
+            Rig.Pose(speed, m_Player.Crouching, m_Player.Downed, m_Player.IsOwner ? m_Player.Motor.Pitch : m_Player.LookPitch, m_Player.SeatIndex >= 0 || m_Player.Choosing, m_Player.Pose, m_ClimbSpeed, holding, m_Player.ShownLookYaw);
         }
 
         /// <summary>
@@ -245,6 +234,22 @@ namespace Stealth.Player
         HumanWardrobe m_Wardrobe;
 
         int m_BootsWorn = -1;
+        (int version, int count) m_BootsFor = (-1, -1);
+        bool m_BootsOn;
+
+        // every frame: the backpack is asked again only when it changed
+        bool BootsOn()
+        {
+            var inv = m_Player.Inventory;
+            if (inv == null) return false;
+            var stamp = inv.Stamp;
+            if (stamp != m_BootsFor)
+            {
+                m_BootsFor = stamp;
+                m_BootsOn = inv.Backpack.Wears(Items.ItemCatalog.Boots);
+            }
+            return m_BootsOn;
+        }
 
         /// <summary>
         /// Boots (plain or jump boots) anywhere on the player are on their feet: the wardrobe's boots made for this person;
@@ -253,7 +258,7 @@ namespace Stealth.Player
         void UpdateBootsWorn()
         {
             if (m_Wardrobe == null) return;
-            int want = m_Player.Inventory != null && m_Player.Inventory.Backpack.Wears(Items.ItemCatalog.Boots) ? 1 : 0;
+            int want = BootsOn() ? 1 : 0;
             if (want == m_BootsWorn) return;
             m_BootsWorn = want;
             const string slot = "feet", boots = "boots";
@@ -278,9 +283,8 @@ namespace Stealth.Player
         {
             if (m_Player.IsOwner) return m_Player.HackTarget is Enemies.Detector;
             float reach = m_Player.HackReach + 0.6f;
-            foreach (var d in Enemies.Detector.All)
+            foreach (var d in Enemies.Detector.Around(m_Player.transform.position + Vector3.up * Level.ReachSearch.Middle, reach + 1f))
             {
-                if (d == null) continue;
                 var to = d.transform.position - m_Player.transform.position;
                 float vertical = Mathf.Abs(to.y);
                 to.y = 0f;
@@ -300,15 +304,15 @@ namespace Stealth.Player
             WidenBounds();
             Rig.ApplyLook(ShownLook);                                        // (the new renderers take the person's shapes too)
             PlayerPaint.Paint(Rig.transform, PlayerLooks.SlotOf(m_Player.ClientId), Clothes);
+            if (m_Player.Callouts.ShownCalling) m_Player.Callouts.ShowBody();
             if (!m_Player.IsOwner)
             {
                 if (m_OwnLook != -1) m_OwnLook = -2; // looked out of here once: the new renderers are drawn anew
                 return;
             }
-            if (!m_Player.Callouts.ShownCalling) foreach (var r in Rig.GetComponentsInChildren<Renderer>(true)) r.gameObject.layer = PlayerController.OwnBodyLayer;
+            foreach (var r in Rig.GetComponentsInChildren<Renderer>(true)) r.gameObject.layer = PlayerController.OwnBodyLayer;
             m_OwnLook = -1;
             UpdateOwnLook();
-            HidePlainHands(true);
         }
 
         int m_OwnLook = -1;
@@ -335,8 +339,6 @@ namespace Stealth.Player
             }
         }
 
-        bool m_MapHandsHidden;
-
         /// <summary>
         /// How the body is drawn for whoever looks out of it now — its owner, or a knocked-out teammate watching through
         /// its eyes (<see cref="WatchedHere"/>). Looking out of it: no head (a shadow only) and the skin without one
@@ -346,17 +348,13 @@ namespace Stealth.Player
         /// </summary>
         void UpdateOwnLook()
         {
-            if (m_Player.IsOwner && Rig == null) return; // (the owner's plain model: ShowOwnBody)
+            if (Rig == null) return;
             bool shown = m_Player.IsOwner ? BodyShown : !m_Player.WatchedHere;
             if (!m_Player.IsOwner && shown && m_OwnLook == -1) return; // never looked out of here: as the prefab has it
-            int look = (shown ? 1 : 0) | (m_Player.FlashlightOn && !shown ? 2 : 0) | (Rig != null ? 4 : 0);
+            int look = (shown ? 1 : 0) | (m_Player.FlashlightOn && !shown ? 2 : 0);
             if (look == m_OwnLook) return;
             m_OwnLook = look;
             bool beam = m_Player.FlashlightOn && !shown;
-            if (!m_Player.IsOwner) // the plain model, a shadow only like the owner's own (a style with a rigged human hides it anyway)
-                foreach (var r in m_Player.BodyRenderers)
-                    if (r != null) r.shadowCastingMode = shown ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
-            if (Rig == null) return;
             foreach (var r in Rig.GetComponentsInChildren<Renderer>(true))
             {
                 if (r == Rig.OwnSkin) { r.enabled = !shown; continue; }
@@ -367,20 +365,7 @@ namespace Stealth.Player
             }
         }
 
-        /// <summary>
-        /// Owner: the plain hands of the view (the prefab's mitten round the held thing, the flashlight's own hand and
-        /// sleeve) step aside for the rigged body's own right hand, which holds the thing in the view itself
-        /// (<see cref="HumanRig.Grip"/>); without a rigged body they are back.
-        /// </summary>
-        void HidePlainHands(bool hidden)
-        {
-            foreach (var plain in new[] { m_Player.HeldHand, m_Player.ViewFlashlight })
-                if (plain != null)
-                    foreach (var r in plain.GetComponentsInChildren<Renderer>(true))
-                        if (plain == m_Player.HeldHand || r.name.StartsWith("Body") || r.name.StartsWith("AccentSleeve")) r.enabled = !hidden;
-        }
-
-        internal float m_ClimbSpeed, m_LastPoseY, m_WorkingUntil, m_RungCarry, ClimbFeetAt;
+        internal float m_ClimbSpeed, m_LastPoseY, m_WorkingUntil, m_RungCarry;
 
         Vector4 m_HoldWas;
 
@@ -391,7 +376,6 @@ namespace Stealth.Player
             float climb = dt > 0f ? Mathf.Clamp((y - m_LastPoseY) / dt, -4f, 4f) : 0f;
             m_LastPoseY = y;
             m_ClimbSpeed = m_Player.Pose == BodyPose.Ladder ? Mathf.Lerp(m_ClimbSpeed, climb, 1f - Mathf.Exp(-12f * dt)) : 0f;
-            ClimbFeetAt = m_Player.Pose == BodyPose.Ladder ? ClimbFeetAt + climb * dt : 0f;
             if (!m_Player.IsOwner) return;
             // a rung of a ladder is heard by the robots (people hear each foot and hand on it: AudioDirector)
             if (m_Player.Pose != BodyPose.Ladder) m_RungCarry = 0f;
@@ -410,15 +394,12 @@ namespace Stealth.Player
 
         /// <summary>
         /// Owner: the view looks out of the own body — what is on its head is a shadow only, the rest is seen under the eyes
-        /// (the plain model, where a style has no rigged human, stays a shadow) — but watching a teammate while knocked out,
-        /// it lies there to be seen whole, like anyone's.
+        /// — but watching a teammate while knocked out, it lies there to be seen whole, like anyone's.
         /// </summary>
         internal void ShowOwnBody(bool shown)
         {
             if (shown == BodyShown) return;
             BodyShown = shown;
-            var mode = shown ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
-            foreach (var r in m_Player.BodyRenderers) if (r != null) r.shadowCastingMode = mode;
             UpdateOwnLook();
         }
 
@@ -435,13 +416,12 @@ namespace Stealth.Player
             {
                 m_MirrorParts.Clear();
                 m_MirrorWas.Clear();
-                if (!m_Player.IsOwner || BodyShown) return; // (seen whole already)
-                if (Rig != null) Rig.GetComponentsInChildren(true, m_MirrorParts);
-                else foreach (var r in m_Player.BodyRenderers) if (r != null) m_MirrorParts.Add(r);
+                if (!m_Player.IsOwner || BodyShown || Rig == null) return; // (seen whole already)
+                Rig.GetComponentsInChildren(true, m_MirrorParts);
                 foreach (var r in m_MirrorParts)
                 {
                     m_MirrorWas.Add((r.enabled, r.forceRenderingOff, r.shadowCastingMode));
-                    if (Rig != null && r == Rig.OwnSkin) { r.enabled = false; continue; }
+                    if (r == Rig.OwnSkin) { r.enabled = false; continue; }
                     r.forceRenderingOff = false;
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 }
@@ -460,62 +440,18 @@ namespace Stealth.Player
             m_MirrorWas.Clear();
         }
 
-        Transform m_LegL, m_LegR;
-
-        Quaternion m_LegRestL, m_LegRestR;
-
-        float m_StridePhase, m_LegSwing;
-
-        /// <summary>
-        /// The legs (parts BodyLegL / BodyLegR hanging from the hip) swing in step with the walk: one step per
-        /// <see cref="StepLength"/> metres, wider when running, still when standing, crouched lower, none in the hatch or lying.
-        /// </summary>
-        void SwingLegs(float speed)
-        {
-            if (m_LegL == null && m_Player.Model != null)
-                foreach (var t in m_Player.Model.GetComponentsInChildren<Transform>(true))
-                {
-                    if (t.name == "BodyLegL") { m_LegL = t; m_LegRestL = t.localRotation; }
-                    else if (t.name == "BodyLegR") { m_LegR = t; m_LegRestR = t.localRotation; }
-                }
-            if (m_LegL == null || m_LegR == null) return;
-            if (m_Player.SeatIndex >= 0)
-            {
-                // sitting: thighs forward
-                m_LegL.localRotation = Quaternion.Slerp(m_LegL.localRotation, m_LegRestL * Quaternion.Euler(-80f, 0f, 0f), 1f - Mathf.Exp(-10f * Time.deltaTime));
-                m_LegR.localRotation = Quaternion.Slerp(m_LegR.localRotation, m_LegRestR * Quaternion.Euler(-80f, 0f, 0f), 1f - Mathf.Exp(-10f * Time.deltaTime));
-                m_LegSwing = 0f;
-                return;
-            }
-            bool still = m_Player.Downed || m_Player.InHatch || speed < 0.3f;
-            float amplitude = still ? 0f : PlayerRules.LegSwing(speed, m_Player.Crouching);
-            m_LegSwing = Mathf.MoveTowards(m_LegSwing, amplitude, Time.deltaTime * 160f);
-            if (!still) m_StridePhase += speed / StepLength * Mathf.PI * Time.deltaTime;
-            else if (m_LegSwing <= 0.01f) m_StridePhase = 0f; // the next walk starts from the rest pose
-            float angle = Mathf.Sin(m_StridePhase) * m_LegSwing;
-            m_LegL.localRotation = m_LegRestL * Quaternion.Euler(angle, 0f, 0f);
-            m_LegR.localRotation = m_LegRestR * Quaternion.Euler(-angle, 0f, 0f);
-        }
-
-        /// <summary>Metres per step of the walking animation (the footstep sounds use the same length).</summary>
-        const float StepLength = 1.25f;
-
-        internal void UpdateModelPose()
+        internal void UpdateBody()
         {
             UpdateRig();
-            if (m_Player.Model == null) return;
-            m_ModelSink = Mathf.MoveTowards(m_ModelSink, m_Player.InHatch ? PlayerController.HatchDepth : 0f, Time.deltaTime * 4f);
-            if (m_Player.IsOwner) m_Player.Model.localPosition = Vector3.down * m_ModelSink;
-            float y = m_Player.Downed ? 0.35f : (m_Player.Crouching ? 0.65f : 1f);
-            m_Player.Model.localScale = new Vector3(1f, Mathf.MoveTowards(m_Player.Model.localScale.y, y, Time.deltaTime * 4f), 1f);
-            if (m_Player.IsOwner) SwingLegs(m_Player.Motor.HorizontalSpeed);
-            if (m_Player.IsOwner || Time.deltaTime <= 0f) { FollowRig(); return; }
+            m_Sink = Mathf.MoveTowards(m_Sink, m_Player.InHatch ? PlayerController.HatchDepth : 0f, Time.deltaTime * 4f);
+            if (!m_Player.IsOwner && Time.deltaTime > 0f) UpdateRemote();
+            FollowRig();
+        }
 
-            // Remote players: turn and tilt the head to the synced look and bob a little while walking.
+        /// <summary>Another player: the head's turn smoothed, and how fast the body walks, read off where it is.</summary>
+        void UpdateRemote()
+        {
             m_Player.ShownYaw = Mathf.Lerp(m_Player.ShownYaw, m_Player.LookYaw, 1f - Mathf.Exp(-12f * Time.deltaTime));
-            if (m_Player.HeadPivot != null)
-                m_Player.HeadPivot.localRotation = Quaternion.Slerp(m_Player.HeadPivot.localRotation,
-                    Quaternion.Euler(Mathf.Clamp(m_Player.LookPitch, -60, 60), m_Player.ShownYaw, 0), 1f - Mathf.Exp(-12f * Time.deltaTime));
             // (walking in the car: his own steps in it, not the car's road)
             SmoothCarSpot();
             var pos = m_Player.StepsAt;
@@ -525,12 +461,6 @@ namespace Stealth.Player
             float speed = delta.magnitude / Time.deltaTime;
             if (speed > 20f) speed = 0f; // teleport
             m_Player.RemoteSpeed = Mathf.Lerp(m_Player.RemoteSpeed, speed, 1f - Mathf.Exp(-10f * Time.deltaTime));
-            float walk = Mathf.Clamp01(m_Player.RemoteSpeed / 3.6f);
-            // the bob follows the steps: up at mid-stride, down when a foot lands (two per leg cycle)
-            m_Player.Model.localPosition = new Vector3(0, Mathf.Abs(Mathf.Cos(m_StridePhase)) * 0.035f * walk - m_ModelSink, 0);
-            m_Player.Model.localRotation = Quaternion.Euler(Mathf.Clamp(m_Player.RemoteSpeed * 0.6f, 0f, 4f), 0, Mathf.Sin(m_StridePhase) * 1.5f * walk);
-            SwingLegs(m_Player.RemoteSpeed);
-            FollowRig();
         }
 
         bool m_WasInCar;
@@ -544,21 +474,17 @@ namespace Stealth.Player
             m_WasInCar = m_Player.InCar;
         }
 
-        /// <summary>The style's rigged human sinks into the hatch with the model (it is a sibling of the model, not its child).</summary>
+        /// <summary>The rigged human at its place: the player's feet, sunk into the hatch, or on its seat.</summary>
         internal void FollowRig()
         {
-            // in the car every peer puts the model right on its seat (the synced position lags behind the moving car)
+            if (Rig == null) return;
+            // in the car every peer puts the body right on its seat (the synced position lags behind the moving car)
             var car = TheCar;
             int seat = m_Player.SeatIndex;
-            if (seat >= 0 && car.Seats[seat] != null && m_Player.Model != null)
-            {
-                m_Player.Model.SetPositionAndRotation(car.Seats[seat].position - Vector3.up * PlayerUseActions.ModelUnderSeat, car.transform.rotation);
-                m_Player.Model.localScale = Vector3.one;
-            }
+            if (seat >= 0 && car.Seats[seat] != null) Rig.transform.position = car.Seats[seat].position - Vector3.up * PlayerUseActions.ModelUnderSeat;
             // on the seat by the campfire while picking the look: the player stands on the seat's top, the sitting body
             // under it as in the car (its hips on the seat)
-            else if (m_Player.Choosing && m_Player.Model != null) m_Player.Model.localPosition = Vector3.down * (PlayerUseActions.ModelUnderSeat + m_ModelSink);
-            if (Rig != null && m_Player.Model != null) Rig.transform.localPosition = m_Player.Model.localPosition;
+            else Rig.transform.localPosition = Vector3.down * (m_Sink + (m_Player.Choosing ? PlayerUseActions.ModelUnderSeat : 0f));
         }
 
         internal void SyncLookPitch()

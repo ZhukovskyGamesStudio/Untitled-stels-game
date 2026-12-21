@@ -52,10 +52,7 @@ namespace Stealth.Tests
                 {
                     doors++;
                     Assert.IsFalse(l.LockedDoors.Contains(k.Door), "not a hackable lock too");
-                    var pose = l.AutoDoors[k.Door];
-                    int i = l.Doorways.FindIndex(d => (d.Position - pose.position).sqrMagnitude < 0.1f);
-                    Assert.GreaterOrEqual(i, 0);
-                    var without = HouseFeatures.Reach(l.Plan, l.Stairs, l.LobbyRoom, true, i);
+                    var without = HouseFeatures.Reach(l.Plan, l.Stairs, l.LobbyRoom, true, l.AutoDoors[k.Door]);
                     foreach (var r in k.Rooms) Assert.IsFalse(without.Contains(r), $"seed {seed}: room {r} is reached without the key door");
                     var keyRoom = l.Plan.RoomAt(k.Key + Vector3.up * 0.3f);
                     Assert.IsNotNull(keyRoom);
@@ -74,8 +71,7 @@ namespace Stealth.Tests
             var seen = new HashSet<Location>();
             for (int seed = 1; seed < 200; seed++) seen.Add(HouseFeatures.LocationOf(HouseKinds.Of(seed, 2)));
             Assert.AreEqual(5, seen.Count, "offices, hospitals, garages, apartment blocks and abandoned stations");
-            int tall = 0, backed = 0;
-            var loose = new List<string>();
+            int found = 0;
             foreach (var l in TestHouses.Sample)
             {
                 int seed = l.Seed;
@@ -84,25 +80,16 @@ namespace Stealth.Tests
                 {
                     Assert.GreaterOrEqual(l.PointOfInterest, 0, $"seed {seed} ({l.Kind})");
                     Assert.AreEqual(HouseFeatures.PointOfInterestKind(l.Location), l.Props[l.PointOfInterest].Kind);
-                }
-                if (l.PointOfInterest >= 0 && PropFootprints.Tall.Contains(l.Props[l.PointOfInterest].Kind))
-                {
-                    tall++;
-                    var p = l.Props[l.PointOfInterest];
-                    var f = PropFootprints.FootprintOf(p.Kind); // (as placed: scaled to the place it took; 0 = 1)
-                    float k = p.Scale > 0f ? p.Scale : 1f;
-                    if (HouseFeatures.AtAWall(l, p, new Rect(f.x * k, f.y * k, f.width * k, f.height * k))) backed++;
-                    else loose.Add($"{seed}/{l.LevelIndex} {l.Kind} {p.Kind} scale {k:0.00} in {l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Type}");
+                    // built to stand with its back to a wall (the console once stood in a locker room's middle, its bare back to the door)
+                    Assert.IsTrue(StandingPiece.BackToAWall(l, l.PointOfInterest), $"seed {seed} ({l.Kind}): its back is to a wall");
+                    Assert.IsNull(StandingPiece.Trouble(l, l.PointOfInterest), $"seed {seed} ({l.Kind})");
+                    found++;
                 }
                 Assert.Greater(l.Crates.Count, 0);
                 Assert.IsTrue(l.Crates.All(c => l.Props[c].Kind == PropKind.Crate));
                 Assert.Greater((l.ExitHatchPosition - l.HatchPosition).magnitude, 8f, $"seed {seed}: the exit is away from the entry");
             }
-            // the console is built to stand with its back to a wall (it stood in a locker room's middle, its bare back to the door)
-            Assert.Greater(tall, 0, "the sample has offices");
-            // (the rule prefers a wall and falls back to a big free place — HouseFeatures.PointOfInterest: of a sample of
-            // seven one may; the ceiling grid moved a duct grate and its desk, and one house's console took the fallback)
-            Assert.GreaterOrEqual(backed, Mathf.Min(tall * 0.9f, tall - 1), $"a tall point of interest stands at a wall: {backed} of {tall}; not: {string.Join("; ", loose)}");
+            Assert.Greater(found, 3, "the sample has offices, a hospital, a garage");
         }
 
         [Test]
@@ -211,14 +198,12 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void SoundsFromOtherFloorsAreMuffledAndLegsSwingWithSpeed()
+        public void SoundsFromOtherFloorsAreMuffled()
         {
             Assert.AreEqual(1f, AudioRules.FloorFactor(1.6f, 0.2f, 0.12f), "the same floor");
             Assert.AreEqual(0.12f, AudioRules.FloorFactor(1.6f, 1.6f + LevelMetrics.FloorHeight, 0.12f), 1e-4f, "one floor up");
             Assert.Less(AudioRules.FloorFactor(1.6f, 1.6f + 2 * LevelMetrics.FloorHeight, 0.12f), 0.02f, "two floors up");
             Assert.AreEqual(1f, AudioRules.FloorFactor(1.6f, 2.9f, 0.12f), "a ceiling robot of this floor");
-            Assert.Greater(PlayerRules.LegSwing(6f, false), PlayerRules.LegSwing(2f, false), "running: wider strides");
-            Assert.Less(PlayerRules.LegSwing(3f, true), PlayerRules.LegSwing(3f, false), "crouched: shorter");
             Assert.AreNotEqual(AudioRules.VoicePitch(RobotKind.Thumper), AudioRules.VoicePitch(RobotKind.Drone), "robots speak in their own voices");
         }
     

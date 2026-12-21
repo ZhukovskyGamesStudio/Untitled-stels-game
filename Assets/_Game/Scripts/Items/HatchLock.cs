@@ -23,7 +23,13 @@ namespace Stealth.Items
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => s_All.Clear();
+        static void ResetStatics()
+        {
+            s_All.Clear();
+            s_ByIndex.Clear();
+        }
+
+        static readonly Numbered<HatchLock> s_ByIndex = new();
 
         public int Index { get; private set; } = -1;
         public bool HasCode => Index >= 0;
@@ -33,11 +39,7 @@ namespace Stealth.Items
         public Transform Root => transform;
 
         /// <summary>The lock of this code-lock index now in the house, or null.</summary>
-        public static HatchLock Find(int index)
-        {
-            foreach (var l in s_All) if (l != null && l.Index == index) return l;
-            return null;
-        }
+        public static HatchLock Find(int index) => s_ByIndex.Of(index);
 
         /// <summary>Both of the hatch's locks are open (no hatch: false).</summary>
         public static bool BothOpen()
@@ -50,17 +52,40 @@ namespace Stealth.Items
         /// <summary>The house's code for this lock (every peer, with the level).</summary>
         public void Setup(int code)
         {
+            s_ByIndex.Drop(Index, this);
             Index = ConspiracyRoom.LockIndex(Mathf.Clamp(Part, 0, 1));
+            if (isActiveAndEnabled) s_ByIndex.Put(Index, this);
             Code = code;
             if (Pad != null)
             {
                 Pad.gameObject.SetActive(true);
                 Pad.Setup(this);
             }
+            Look();
         }
 
-        void OnEnable() => s_All.Add(this);
-        void OnDisable() => s_All.Remove(this);
+        void OnEnable()
+        {
+            s_All.Add(this);
+            s_ByIndex.Put(Index, this);
+            Look();
+        }
+
+        void OnDisable()
+        {
+            s_All.Remove(this);
+            s_ByIndex.Drop(Index, this);
+            m_Watch?.Stop();
+        }
+
+        Level.KeyWatch m_Watch;
+
+        void Look()
+        {
+            if (Index < 0) return;
+            (m_Watch ??= new Level.KeyWatch(this, Follow)).Set(OpenKeys.Safe(Index));
+            Follow();
+        }
 
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), EmissionId = Shader.PropertyToID("_EmissionColor");
         MaterialPropertyBlock m_Block;
@@ -79,9 +104,9 @@ namespace Stealth.Items
             Lamp.SetPropertyBlock(m_Block);
         }
 
-        void Update()
+        void Follow()
         {
-            if (Index >= 0 && Opened) ShowEntry(0, false);
+            if (Opened) ShowEntry(0, false);
         }
     }
 }

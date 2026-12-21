@@ -57,12 +57,12 @@ namespace Stealth.Level
             if (Beam == null) return;
             if (range > 0f) Beam.range = range;
             Beam.color = color;
-            Beam.intensity = intensity;
+            LightSource.SetIntensity(Beam, intensity);
             TintBulbs(color);
             if (Halo == null) return;
             var (haloIntensity, haloRange) = HaloFor(intensity, Beam.range);
             Halo.color = color;
-            Halo.intensity = haloIntensity;
+            LightSource.SetIntensity(Halo, haloIntensity);
             Halo.range = haloRange;
         }
 
@@ -74,7 +74,7 @@ namespace Stealth.Level
             foreach (var light in lamp.GetComponentsInChildren<Light>()) // (a lamp without the component: its lights as they are)
             {
                 light.color = color;
-                light.intensity = intensity;
+                LightSource.SetIntensity(light, intensity);
                 if (range > 0f) light.range = range;
             }
         }
@@ -83,11 +83,11 @@ namespace Stealth.Level
         public static void Scale(GameObject lamp, Color color, float share, float range = -1f)
         {
             if (lamp == null) return;
-            if (lamp.TryGetComponent<SewerLamp>(out var l) && l.Beam != null) l.Set(color, l.Beam.intensity * share, range);
+            if (lamp.TryGetComponent<SewerLamp>(out var l) && l.Beam != null) l.Set(color, LightSource.IntensityOf(l.Beam) * share, range);
             else foreach (var light in lamp.GetComponentsInChildren<Light>())
             {
                 light.color = color;
-                light.intensity *= share;
+                LightSource.SetIntensity(light, LightSource.IntensityOf(light) * share);
                 if (range > 0f) light.range = range;
             }
         }

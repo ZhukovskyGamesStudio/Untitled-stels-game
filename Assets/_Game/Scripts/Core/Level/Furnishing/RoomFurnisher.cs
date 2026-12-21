@@ -28,7 +28,28 @@ namespace Stealth.Level
             return grids;
         }
 
-        public void FurnishRoom(PlanRoom room)
+        /// <summary>The location's own piece, while the rooms it may stand in are furnished and none has taken it (<see cref="FurnishRooms"/>).</summary>
+        PropKind? m_Station;
+
+        /// <summary>
+        /// Every room of the house: first the ones the location's own piece may stand in, the best first, until one has it
+        /// (<see cref="HouseFeatures.PointOfInterestRooms"/>), then the rest in the plan's order.
+        /// </summary>
+        public void FurnishRooms()
+        {
+            m_Station = HouseFeatures.PointOfInterestKind(HouseFeatures.LocationOf(Layout.Kind));
+            var done = new HashSet<PlanRoom>();
+            foreach (var room in HouseFeatures.PointOfInterestRooms(Layout))
+            {
+                if (m_Station == null) break;
+                FurnishRoom(room);
+                done.Add(room);
+            }
+            m_Station = null;
+            foreach (var room in Layout.Rooms) if (!done.Contains(room)) FurnishRoom(room);
+        }
+
+        void FurnishRoom(PlanRoom room)
         {
             if (room.Area < 4f) return;
             HasPrinter = false;
@@ -80,7 +101,7 @@ namespace Stealth.Level
             // (SecuritySettings.*TerminalZones) — a camera terminal has no kiosk to fall back on: the staff lounges there keep one
             if (room.Type == RoomType.Lounge && room.Landmark == Landmark.None && Layout.PlanKind == HouseKind.Hospital && Layout.Zones != null && Layout.ZoneOf(room.Id) == DangerZone.Yellow)
                 Anchors.Anchor(room, AnchorOption.StaffDesk, 1, false, 0.8f);
-            WallFill.Station(room);
+            if (m_Station is PropKind own && WallFill.Station(room, own)) m_Station = null;
             if (climbLate) Climber.Climb(room);
             IslandFill.Islands(room, islands);
             if (room.Type == RoomType.Meeting) MeetingTable(room);

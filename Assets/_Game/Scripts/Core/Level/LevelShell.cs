@@ -65,6 +65,9 @@ namespace Stealth.Level
         public bool Squeeze { get; init; }
         /// <summary>The vault's round door or the lift's doorway: their own steel ring / portal, no trim, no reveals of the style.</summary>
         public bool Vault { get; init; }
+        /// <summary>The doorway it is (index in <see cref="LevelLayout.Doorways"/>), −1 for an opening of no house.</summary>
+        public int Doorway { get => m_DoorwayPlusOne - 1; init => m_DoorwayPlusOne = value + 1; }
+        readonly int m_DoorwayPlusOne; // (a struct starts as zeros: none)
         public int Floor;
     }
 

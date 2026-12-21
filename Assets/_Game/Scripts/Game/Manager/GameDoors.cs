@@ -20,6 +20,9 @@ namespace Stealth.Game
     /// </summary>
     public sealed class GameDoors
     {
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static StorageBot TheStorageBot => StorageBot.Active;
+
         readonly GameManager m_Game;
 
         internal GameDoors(GameManager owner)
@@ -38,8 +41,17 @@ namespace Stealth.Game
         internal void UpdateDoorsServer()
         {
             if (AutoDoor.Automatic) return;
-            foreach (var door in AutoDoor.All)
-                if (door != null && door.Spot >= 0 && !door.Vault && door.StepServer(Time.deltaTime)) PublishDoor(door);
+            // (the team's raccoon, on foot up in the house: the only one a door opens for without being asked)
+            var bot = TheStorageBot;
+            if (bot != null && !bot.InDuct && bot.transform.position.y > LevelLayout.Underground)
+                foreach (var zone in ReachSearch.Round(bot.transform.position))
+                    if (zone.Of is DoorHandle handle) handle.Door.WakeServer();
+            for (int i = AutoDoor.Busy.Count - 1; i >= 0; i--) // (backwards: one at rest leaves the list)
+            {
+                var door = AutoDoor.Busy[i];
+                if (door.Spot >= 0 && !door.Vault && door.StepServer(Time.deltaTime)) PublishDoor(door);
+                door.RestServer();
+            }
         }
 
         internal void PublishDoor(AutoDoor door)
@@ -47,7 +59,6 @@ namespace Stealth.Game
             m_Game.OpenedKeys.Remove(OpenKeys.DoorSwung(door.Spot, false));
             m_Game.OpenedKeys.Remove(OpenKeys.DoorSwung(door.Spot, true));
             if (door.State.Open) m_Game.OpenedKeys.Add(OpenKeys.DoorSwung(door.Spot, door.OpenedWay < 0f));
-            m_Game.OpenedVersion++;
         }
     }
 }

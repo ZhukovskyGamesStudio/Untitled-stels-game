@@ -297,7 +297,7 @@ namespace Stealth.Tests
         {
             float top = 0f;
             foreach (var c in go.GetComponentsInChildren<Collider>())
-                if (c.Raycast(new Ray(go.transform.position + new Vector3(x, 4f, z), Vector3.down), out var hit, 5f)) top = Mathf.Max(top, hit.point.y - go.transform.position.y);
+                if (!c.isTrigger && c.Raycast(new Ray(go.transform.position + new Vector3(x, 4f, z), Vector3.down), out var hit, 5f)) top = Mathf.Max(top, hit.point.y - go.transform.position.y);
             return top;
         }
 

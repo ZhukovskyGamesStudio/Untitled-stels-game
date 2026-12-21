@@ -7,20 +7,22 @@ namespace Stealth.Level
     /// The screens of the built house: their pictures fitted to each screen's face (<see cref="ScreenFaces"/>, again whenever
     /// a style swaps the furniture's models), the static and the "no signal" box each at a place of its own (a property
     /// block per screen — which also keeps them out of the merged furniture). The snow jumps a dozen times a second on the
-    /// screens in view (<see cref="Snow"/>: the user wants the TVs alive, 2026-12-04); the "no signal" boxes stand still
-    /// (<see cref="Drift"/>: moving across every room they drew the eye as if something were going on there). Picture only,
-    /// on every peer.
+    /// screens in view (the user wants the TVs alive, 2026-12-04: a frozen snow read as a broken picture); the "no signal"
+    /// boxes stand still (moving across every room they drew the eye as if something were going on there). Picture only, on
+    /// every peer.
     /// </summary>
     public static class LiveScreens
     {
-        /// <summary>How many times the noise texture repeats over a screen, how often it jumps and how often a "no signal" box moves, seconds.</summary>
-        public const float Tiling = 3f, Interval = 0.08f, DriftEvery = 4f;
+        /// <summary>How many times the noise texture repeats over a screen, how often it jumps, seconds.</summary>
+        public const float Tiling = 3f, Interval = 0.08f;
 
-        static readonly List<(Renderer r, ScreenLook look)> s_Screens = new();
+        static readonly Dictionary<Renderer, ScreenLook> s_Screens = new();
+        /// <summary>Those that show static, each with a number of its own (where its noise jumps).</summary>
+        static readonly List<(Renderer r, int number)> s_Snow = new();
         static readonly int StId = Shader.PropertyToID("_BaseMap_ST");
         static MaterialPropertyBlock s_Block;
-        static float s_Next, s_NextDrift;
-        static int s_Step, s_DriftStep;
+        static float s_Next;
+        static int s_Step;
 
         static LiveScreens() => Hook();
 
@@ -32,40 +34,26 @@ namespace Stealth.Level
             VisualStyles.GeometryChanged.Listen(Fit, Scope.App);
         }
 
-        /// <summary>Screens that move: static and "no signal".</summary>
-        public static int Count
-        {
-            get
-            {
-                int n = 0;
-                foreach (var (_, look) in s_Screens) if (Moves(look)) n++;
-                return n;
-            }
-        }
-
-        static bool Moves(ScreenLook look) => look is ScreenLook.Static or ScreenLook.NoSignal;
-
         public static void Clear()
         {
             s_Screens.Clear();
+            s_Snow.Clear();
             s_Displays.Clear();
         }
 
         /// <summary>What this screen shows, if it is one of the house's.</summary>
-        public static bool TryGet(Renderer r, out ScreenLook look)
-        {
-            foreach (var s in s_Screens)
-                if (s.r == r) { look = s.look; return true; }
-            look = default;
-            return false;
-        }
+        public static bool TryGet(Renderer r, out ScreenLook look) => s_Screens.TryGetValue(r, out look);
 
         public static void Add(Renderer r, ScreenLook look)
         {
             if (r == null) return;
-            s_Screens.Add((r, look));
+            s_Screens[r] = look;
             Fit(r);
-            if (look == ScreenLook.Static) Set(r, look, ScreenLooks.Jump(s_Screens.Count));
+            if (look == ScreenLook.Static)
+            {
+                s_Snow.Add((r, s_Screens.Count));
+                Set(r, look, ScreenLooks.Jump(s_Screens.Count));
+            }
             else if (look == ScreenLook.NoSignal) Set(r, look, ScreenLooks.Drift(s_Screens.Count));
         }
 
@@ -88,7 +76,7 @@ namespace Stealth.Level
         /// <summary>The screens' models were swapped: their pictures are fitted to the new faces.</summary>
         static void Fit()
         {
-            foreach (var (r, _) in s_Screens) Fit(r);
+            foreach (var r in s_Screens.Keys) Fit(r);
             s_Displays.RemoveAll(d => d.r == null);
             foreach (var (r, picture) in s_Displays) Fit(r, picture);
         }
@@ -107,26 +95,17 @@ namespace Stealth.Level
             if (fitted != mf.sharedMesh) mf.sharedMesh = fitted;
         }
 
-        /// <summary>The static screens' snow jumps (user, 2026-12-04: a frozen snow read as a broken picture).</summary>
-        public static readonly bool Snow = true;
-
-        /// <summary>The "no signal" boxes drift (off: decor that moves across a room draws the eye where nothing is).</summary>
-        public static readonly bool Drift = false;
-
-        /// <summary>One frame (called by the level's light budget, which runs wherever a house stands).</summary>
+        /// <summary>One frame (called by the level's light budget, which runs wherever a house stands): the snow of the static screens in view jumps.</summary>
         public static void Tick(float time)
         {
-            if (!(Snow || Drift) || s_Screens.Count == 0) return;
-            bool snow = Snow && !(time >= s_Next - Interval && time < s_Next), drift = Drift && !(time >= s_NextDrift - DriftEvery && time < s_NextDrift);
-            if (!snow && !drift) return;
-            if (snow) { s_Next = time + Interval; s_Step++; }
-            if (drift) { s_NextDrift = time + DriftEvery; s_DriftStep++; }
-            for (int i = s_Screens.Count - 1; i >= 0; i--)
+            if (s_Snow.Count == 0 || time >= s_Next - Interval && time < s_Next) return;
+            s_Next = time + Interval;
+            s_Step++;
+            for (int i = s_Snow.Count - 1; i >= 0; i--)
             {
-                var (r, look) = s_Screens[i];
-                if (r == null) { s_Screens.RemoveAt(i); continue; }
-                if (snow && look == ScreenLook.Static && r.isVisible) Set(r, look, ScreenLooks.Jump(s_Step * 7 + i));
-                else if (drift && look == ScreenLook.NoSignal) Set(r, look, ScreenLooks.Drift(s_DriftStep * 5 + i));
+                var (r, number) = s_Snow[i];
+                if (r == null) s_Snow.RemoveAt(i);
+                else if (r.isVisible) Set(r, ScreenLook.Static, ScreenLooks.Jump(s_Step * 7 + number));
             }
         }
 
@@ -144,11 +123,10 @@ namespace Stealth.Level
         static void ResetStatics()
         {
             s_Screens.Clear();
+            s_Snow.Clear();
             s_Block = default;
             s_Next = default;
-            s_NextDrift = default;
             s_Step = default;
-            s_DriftStep = default;
             s_Displays.Clear();
         }
     }

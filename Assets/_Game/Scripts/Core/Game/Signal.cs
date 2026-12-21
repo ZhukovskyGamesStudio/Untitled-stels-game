@@ -61,6 +61,40 @@ namespace Stealth
         public void Raise() { foreach (var h in m_Listeners.Current()) h(); }
     }
 
+    /// <summary>
+    /// A signal about one of many things, named by a number: whoever listens to a key hears of that key alone (one room's
+    /// lights, one door's lock), so a change costs only those it concerns.
+    /// </summary>
+    public sealed class KeySignal
+    {
+        readonly Dictionary<int, Listeners<Action>> m_ByKey = new();
+
+        public void Listen(int key, Action handler)
+        {
+            if (!m_ByKey.TryGetValue(key, out var listeners)) m_ByKey[key] = listeners = new Listeners<Action>();
+            listeners.Add(handler, Scope.App);
+        }
+
+        public void Unlisten(int key, Action handler)
+        {
+            if (!m_ByKey.TryGetValue(key, out var listeners)) return;
+            listeners.Remove(handler);
+            if (listeners.Count == 0) m_ByKey.Remove(key);
+        }
+
+        /// <summary>How many listen to the key now.</summary>
+        public int CountOf(int key) => m_ByKey.TryGetValue(key, out var listeners) ? listeners.Count : 0;
+
+        /// <summary>Tells those who listen to the key. They know nothing of each other: one that throws is logged, the rest are told all the same.</summary>
+        public void Raise(int key)
+        {
+            if (!m_ByKey.TryGetValue(key, out var listeners)) return;
+            foreach (var h in listeners.Current())
+                try { h(); }
+                catch (Exception e) { UnityEngine.Debug.LogException(e); }
+        }
+    }
+
     /// <summary>A <see cref="Signal"/> with one argument.</summary>
     public sealed class Signal<T>
     {

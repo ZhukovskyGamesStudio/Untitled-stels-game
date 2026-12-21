@@ -9,7 +9,7 @@ namespace Stealth.Level
     /// <see cref="JobStage.ClothesTaken"/>); every peer of the team then unlocks the item for good (<see cref="ClothesUnlocks"/>)
     /// and the hanger is left empty.
     /// </summary>
-    public class ClothesHanger : Interactable
+    public class ClothesHanger : StateInteractable
     {
         [Tooltip("The top on the hanger (shown for a top).")]
         [SerializeField] internal GameObject Top;
@@ -25,7 +25,7 @@ namespace Stealth.Level
         string m_Item;
         bool m_Taken;
 
-        static int TakenKey => OpenKeys.Stage(JobStage.ClothesTaken);
+        protected override int Key => OpenKeys.Stage(JobStage.ClothesTaken);
 
         /// <summary>The house's clothes (every peer, with the level).</summary>
         public void Setup(string item)
@@ -58,7 +58,7 @@ namespace Stealth.Level
             _ => new Color(0.2f, 0.27f, 0.38f),
         };
 
-        public override bool Usable(PlayerController player) => m_Item != null && !World.IsOpened(TakenKey);
+        public override bool Usable(PlayerController player) => m_Item != null && !World.IsOpened(Key);
 
         public override string Prompt(PlayerController player, out bool available)
         {
@@ -66,9 +66,9 @@ namespace Stealth.Level
             return available ? Loc.T("use.clothes_take") : null;
         }
 
-        void Update()
+        protected override void Follow()
         {
-            if (m_Item == null || m_Taken || !World.IsOpened(TakenKey)) return;
+            if (m_Item == null || m_Taken || !World.IsOpened(Key)) return;
             m_Taken = true;
             ClothesUnlocks.Unlock(m_Item); // (this computer's player: whoever is in the house when the team takes them)
             if (Top != null) Top.SetActive(false);

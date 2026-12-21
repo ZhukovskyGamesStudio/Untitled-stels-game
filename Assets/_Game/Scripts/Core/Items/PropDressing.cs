@@ -79,8 +79,7 @@ namespace Stealth.Items
             {
                 var p = l.Props[pi];
                 var rot = Quaternion.Euler(0f, p.RotationY, 0f);
-                float scale = p.Scale > 0f ? p.Scale : 1f;
-                Vector3 At(Vector3 local) => p.Position + rot * (local * scale);
+                Vector3 At(Vector3 local) => p.Position + rot * local;
                 var spots = spotsOf?.Invoke(p.Kind);
                 int onPiece = 0, room = spots != null ? l.RoomAt(p.Position + Vector3.up * 0.3f)?.Id ?? -1 : -1;
                 if (spots != null)

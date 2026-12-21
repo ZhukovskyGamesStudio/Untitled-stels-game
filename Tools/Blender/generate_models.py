@@ -34,8 +34,6 @@ def category(filename):
         return "Robots"
     if filename.startswith("sensor_") or filename in ("security_camera", "laser_emitter"):
         return "Sensors"
-    if filename == "player":
-        return "Player"
     if filename in ("hatch", "window", "ceiling_lamp", "exit_sign"):
         return "Level"
     return "Props"
@@ -154,37 +152,6 @@ def export(filename):
 
 
 # --------------------------------------------------------------------------- characters
-
-# Where a player's leg hangs from (x to the side, z up): the same in every style, so a style's leg mesh swings around
-# the same hip as the original's (the game swaps meshes by name and keeps the pivots).
-LEG_PIVOT = (0.11, 0.92)
-
-
-def set_pivot(obj, point):
-    """Moves the object's origin to `point` (world), leaving the geometry where it is."""
-    import mathutils
-    obj.data.transform(mathutils.Matrix.Translation((-point[0], -point[1], -point[2])))
-    obj.location = point
-    return obj
-
-
-def model_player():
-    merge("Body", [
-        cylinder(0.28, 1.0, (0, 0, 0.75), segments=12),          # torso
-        box((0.12, 0.12, 0.6), (-0.33, 0, 0.95)),                  # arms
-        box((0.12, 0.12, 0.6), (0.33, 0, 0.95)),
-    ])
-    merge("Accent", [
-        box((0.44, 0.16, 0.5), (0, 0.3, 0.95)),                     # backpack (behind, +Y)
-    ])
-    # Legs are separate parts hanging from the hip: the game swings them while walking (PlayerController).
-    for name, x in (("BodyLegL", -LEG_PIVOT[0]), ("BodyLegR", LEG_PIVOT[0])):
-        set_pivot(merge(name, [box((0.2, 0.22, 0.86), (x, 0, 0.43))]), (x, 0, LEG_PIVOT[1]))
-    # Head parts are separate objects so the game can tilt them (look direction of teammates).
-    merge("AccentHead", [box((0.36, 0.34, 0.34), (0, 0, 1.42))])
-    merge("EyeGlasses", [box((0.3, 0.04, 0.09), (0, -0.18, 1.47))])  # glasses strip, front
-    export("player")
-
 
 def model_robot_guard():
     """Bipedal guard robot with a big camera eye. Height ~2.0m."""
@@ -432,101 +399,6 @@ def model_window():
     export("window")
 
 
-# --------------------------------------------------------------------------- tetris items
-
-ITEM_CELL = 0.22
-SHAPES = {
-    "mono":   [(0, 0)],
-    "domino": [(0, 0), (1, 0)],
-    "tri_l":  [(0, 0), (1, 0), (0, 1)],
-    "tet_i":  [(0, 0), (1, 0), (2, 0), (3, 0)],
-    "tet_o":  [(0, 0), (1, 0), (0, 1), (1, 1)],
-    "tet_t":  [(0, 0), (1, 0), (2, 0), (1, 1)],
-    "tet_l":  [(0, 0), (0, 1), (0, 2), (1, 0)],
-    "tet_s":  [(0, 0), (1, 0), (1, 1), (2, 1)],
-    "shovel": [(0, 0), (0, 1), (0, 2), (0, 3)],                    # the shovel's piece in grids and the cart (ItemCatalog.Shovel, 1 x 4)
-    "flashlight": [(0, 0), (0, 1), (0, 2)],                       # ItemCatalog.Flashlight (1 x 3)
-    "battery": [(0, 0)],                                          # ItemCatalog.Battery
-    "book": [(0, 0), (1, 0), (0, 1), (1, 1)],                      # book, shape 16 (2 x 2)
-    "cans": [(0, 0), (1, 0), (0, 1), (1, 1)],                      # tins, shape 17 (2 x 2)
-    "screwdriver": [(0, 0), (0, 1), (0, 2)],                      # screwdriver, shape 18 (1 x 3)
-    "beltbag": [(0, 0), (1, 0), (0, 1), (1, 1)],                   # belt bag, shape 19 (2 x 2)
-    # more pickup items (their world models: items_more.py)
-    "radio": [(0, 0), (0, 1)],                                    # walkie-talkie (1 x 2)
-    "keyboard": [(0, 0), (1, 0), (2, 0)],                         # keyboard (3 x 1)
-    "tablet": [(0, 0), (1, 0), (0, 1), (1, 1)],                    # rugged tablet (2 x 2)
-    "medkit": [(0, 0), (1, 0), (0, 1), (1, 1)],                    # first-aid box (2 x 2)
-    "coffee": [(0, 0)],                                           # jar of coffee
-    "finder": [(0, 0), (0, 1)],                                   # fuel finder (1 x 2)
-    "boots": [(0, 0), (1, 0), (0, 1), (1, 1)],                     # pair of boots (2 x 2)
-    "tomatoes": [(0, 0)],                                         # tin of tomatoes
-    "chess": [(0, 0), (1, 0), (0, 1), (1, 1)],                     # folded chessboard (2 x 2)
-    "magazine": [(0, 0), (1, 0), (0, 1), (1, 1)],                  # magazine (2 x 2)
-    "pills": [(0, 0)],                                            # pills
-    "toothpaste": [(0, 0), (0, 1)],                               # toothpaste (1 x 2)
-    "tape": [(0, 0)],                                             # duct tape
-    "matches": [(0, 0)],                                          # matchbox
-    "toiletpaper": [(0, 0)],                                      # toilet roll
-    "applecore": [(0, 0)],                                        # apple core
-    "soap": [(0, 0)],                                             # soap
-    "gloves": [(0, 0), (0, 1)],                                   # work gloves (1 x 2)
-    "necklace": [(0, 0), (1, 0)],                                 # necklace (2 x 1)
-    "mop": [(0, 0), (0, 1), (0, 2), (0, 3)],                      # mop (1 x 4)
-    "plush": [(0, 0), (1, 0), (0, 1)],                             # teddy bear (L of 3)
-    "socks": [(0, 0), (0, 1)],                                    # rolled socks (1 x 2)
-    "ssd": [(0, 0)],                                              # SSD drive
-    "gamepad": [(0, 0), (1, 0)],                                  # game controller (2 x 1)
-    "gamekeyboard": [(0, 0), (1, 0), (2, 0)],                     # gaming keyboard (3 x 1)
-    "canister": [(0, 0), (1, 0), (0, 1), (1, 1)],                  # fuel canister (2 x 2)
-    "bandage": [(0, 0)],                                          # roll of bandages
-    # upgraded tools, gadgets, crafting parts and collectible chess pieces (items_more.py)
-    "proscrewdriver": [(0, 0), (0, 1), (0, 2)],                   # power screwdriver (1 x 3)
-    "prokeyboard": [(0, 0), (1, 0), (2, 0)],                      # mechanical keyboard with a radio (3 x 1)
-    "protablet": [(0, 0), (1, 0), (0, 1), (1, 1)],                 # upgraded rugged tablet (2 x 2)
-    "espresso": [(0, 0)],                                         # double espresso
-    "jumpboots": [(0, 0), (1, 0), (0, 1), (1, 1)],                 # spring boots (2 x 2)
-    "gasmask": [(0, 0), (1, 0), (0, 1), (1, 1)],                   # gas mask (2 x 2)
-    "hammer": [(0, 0), (0, 1), (0, 2), (0, 3)],                   # sledgehammer (1 x 4)
-    "robosensor": [(0, 0), (0, 1)],                               # floor motion sensor (1 x 2)
-    "chessdetector": [(0, 0), (0, 1)],                            # chess-piece detector (1 x 2)
-    "profinder": [(0, 0), (1, 0), (0, 1), (1, 1)],                 # upgraded fuel finder (2 x 2)
-    "blueprint": [(0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1)],  # blueprint sheet (3 x 2)
-    "circuit": [(0, 0), (1, 0)],                                  # circuit board (2 x 1)
-    "wires": [(0, 0)],                                            # bundle of wires
-    "chip": [(0, 0)],                                             # processor chip
-    "pawn_w": [(0, 0)], "pawn_b": [(0, 0)],                       # chess pieces, white and black
-    "knight_w": [(0, 0)], "knight_b": [(0, 0)],
-    "bishop_w": [(0, 0)], "bishop_b": [(0, 0)],
-    "rook_w": [(0, 0)], "rook_b": [(0, 0)],
-    "queen_w": [(0, 0), (0, 1)], "queen_b": [(0, 0), (0, 1)],     # (1 x 2)
-    "king_w": [(0, 0), (0, 1)], "king_b": [(0, 0), (0, 1)],       # (1 x 2)
-    "cassette": [(0, 0)],                                         # a cassette for the car's radio
-    "mouse": [(0, 0)],                                            # wired office mouse
-    "stethoscope": [(0, 0), (0, 1)],                              # stethoscope (1 x 2)
-    "reactor": [(x, y) for y in range(4) for x in range(4)],       # a reactor part (4 x 4)
-}
-
-
-def model_items():
-    c = ITEM_CELL
-    for name, cells in SHAPES.items():
-        cx = (min(x for x, _ in cells) + max(x for x, _ in cells)) / 2.0
-        cy = (min(y for _, y in cells) + max(y for _, y in cells)) / 2.0
-        # Shape lies flat on the ground: grid X -> Blender X, grid Y -> Blender -Y (Unity +Z).
-        pos = lambda x, y: ((x - cx) * c, -(y - cy) * c)  # noqa: E731
-        parts = [box((c * 0.96, c * 0.96, c * 0.96), (*pos(x, y), c / 2)) for x, y in cells]
-        # neighbouring cells are joined inside by a bridge (the shape is one piece, the cell gaps stay; the bridge
-        # stays within the two cells, so the cart still shows the item on its own cells only)
-        for x, y in cells:
-            for nx, ny in ((x + 1, y), (x, y + 1)):
-                if (nx, ny) in cells:
-                    (ax, ay), (bx, by) = pos(x, y), pos(nx, ny)
-                    size = (abs(bx - ax) + c * 0.5, abs(by - ay) + c * 0.5, c * 0.5)
-                    parts.append(box(size, ((ax + bx) / 2, (ay + by) / 2, c / 2)))
-        merge("Body", parts)
-        export("item_" + name)
-
-
 def model_robot_sweeper():
     """Floor cleaner on three wheels, ~0.55 m high. Its lidar puck sits under the body at ankle height (spins in game)."""
     merge("Body", [cylinder(0.38, 0.22, (0, 0, 0.44), segments=24), sphere(0.2, (0, 0.05, 0.56), segments=14)])
@@ -609,7 +481,6 @@ def model_exit_sign():
 
 if __name__ == "__main__":
     clear_scene()
-    model_player()
     model_robot_guard()
     model_robot_listener()
     model_security_camera()
@@ -651,5 +522,4 @@ if __name__ == "__main__":
     # (bean_bag: Tools/Blender/misc_designed.py)
     # (arcade_machine: Tools/Blender/game_room.py)
     model_safe()
-    model_items()
     print("DONE")

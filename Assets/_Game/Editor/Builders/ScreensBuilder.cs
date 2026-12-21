@@ -215,7 +215,7 @@ namespace Stealth.EditorTools
         /// The console's monitors one by one (<see cref="SecurityTerminal.Monitors"/>, <see cref="MonitorRules"/>): the model's
         /// three in an arc on the desk are cut apart (case, stand, screen each), and a row of three more stands over them on
         /// posts behind (for the cameras: a monitor each); each screen gets its frame for a canvas and the glowing screen
-        /// material; the kiosk's screen its frame too. A player's body goes through all of it (<see cref="PassableForPlayers"/>:
+        /// material; the kiosk's screen its frame too. A player's body goes through all of it (<see cref="LevelPrefabBuilder.PlayersPass"/>:
         /// the monitors stood in the way into the duct over the terminal). The camera terminal's feed camera and pictures.
         /// </summary>
         internal static void BuildTerminalMonitors(GameObject go, GameObject console, GameObject access, SecurityTerminal terminal, Material screenMat)
@@ -314,7 +314,7 @@ namespace Stealth.EditorTools
                 if (deskBack < float.MaxValue && monitorsBack < deskBack)
                     holder.transform.position += root.TransformVector(Vector3.forward * (deskBack - monitorsBack + 0.005f));
             }
-            go.GetComponent<PassableForPlayers>().Parts = holder.GetComponentsInChildren<MeshCollider>(true).Cast<Collider>().ToArray();
+            foreach (var c in holder.GetComponentsInChildren<MeshCollider>(true)) LevelPrefabBuilder.PlayersPass(c);
 
             var kiosk = access.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("EyeScreen"));
             if (kiosk != null)

@@ -76,7 +76,10 @@ namespace Stealth.Game
 
         public void Expire(float now)
         {
-            int removed = m_Pings.RemoveAll(p => now >= p.Until);
+            // (asked every frame: a loop, not RemoveAll with a lambda that captures the time)
+            int removed = 0;
+            for (int i = m_Pings.Count - 1; i >= 0; i--)
+                if (now >= m_Pings[i].Until) { m_Pings.RemoveAt(i); removed++; }
             if (removed > 0) Version++;
         }
 

@@ -55,13 +55,12 @@ namespace Stealth.Configs
         [SerializeField] internal Material[] Building = new Material[0];
         [SerializeField] internal Material[] Furniture = new Material[0];
         [SerializeField] internal Material[] Robots = new Material[0];
-        [SerializeField] internal Material[] Players = new Material[0];
         [SerializeField] internal Material[] Loot = new Material[0];
 
         [Header("Geometry (filled by the asset builder)")]
         [Tooltip("The plain architecture kit (a family's own is in its FamilyContent)")]
         [SerializeField] internal StyleKit Kit;
-        [Tooltip("Models designed for one style (Art/Models/Styles/PerStyle/<style>, Styles/Players)")]
+        [Tooltip("Models designed for one style (Art/Models/Styles/PerStyle/<style>)")]
         [SerializeField] internal StyleMeshes[] StyleModels = new StyleMeshes[0];
         [Tooltip("The models' own baked maps (rounded edges, detail, occlusion): whatever mesh a part shows is told its slice of them.")]
         [SerializeField] internal Stealth.Level.ShapeLibrary Shapes;

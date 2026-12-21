@@ -507,6 +507,7 @@ namespace Stealth.EditorTools
             ["chess"] = new[] { ("Body", new Color(0.32f, 0.17f, 0.08f), 0.6f, false), ("Accent", new Color(0.9f, 0.85f, 0.72f), 0.65f, false) },
             ["magazine"] = new[] { ("Body", Color.white, 0.75f, false), ("Accent", new Color(0.92f, 0.9f, 0.86f), 0.3f, false) }, // its cover: PrintCovers
             ["stun"] = new[] { ("Body", new Color(0.17f, 0.2f, 0.19f), 0.42f, false), ("Accent", new Color(0.05f, 0.05f, 0.052f), 0.25f, false), ("AccentSteel", new Color(0.6f, 0.62f, 0.64f), 0.65f, false), ("AccentCoil", new Color(0.72f, 0.36f, 0.18f), 0.6f, false), ("Trim", new Color(0.86f, 0.62f, 0.06f), 0.4f, false), ("Eye", new Color(0.1f, 0.85f, 0.95f), 0.6f, true) },
+            ["diamond"] = new[] { ("Body", new Color(0.75f, 0.92f, 1f), 0.95f, false) }, // poi.py: a cut gem, every facet its own glint (pale as on its picture)
             ["pills"] = new[] { ("Body", new Color(0.3f, 0.55f, 0.9f), 0.5f, false), ("Accent", new Color(0.78f, 0.8f, 0.82f), 0.75f, false) },
             ["toothpaste"] = new[] { ("Body", new Color(0.95f, 0.95f, 0.97f), 0.7f, false), ("Accent", new Color(0.15f, 0.4f, 0.85f), 0.65f, false) },
             ["tape"] = new[] { ("Body", new Color(0.5f, 0.52f, 0.54f), 0.5f, false), ("Accent", new Color(0.62f, 0.45f, 0.27f), 0.2f, false) },
@@ -664,8 +665,8 @@ namespace Stealth.EditorTools
             SetLayerRecursive(go, LevelMetrics.WorldTextLayer);
         }
 
-        /// <summary>The tools among the items: their meshes (one per shape) and the lure speaker's own model.</summary>
-        internal static void FillToolVisuals(ItemVisuals visuals)
+        /// <summary>Every thing's model and its backpack picture.</summary>
+        internal static void FillItemVisuals(ItemVisuals visuals)
         {
             var lure = Prefab($"{PrefabsDir}/Items/LureSpeakerModel.prefab", () =>
             {
@@ -759,7 +760,6 @@ namespace Stealth.EditorTools
             var cans = ItemModel("item_cans_model", "CansModel", "CanLabel", "CanTin", "CanTin");
             var screwdriver = ItemModel("item_screwdriver_model", "ScrewdriverModel", "ScrewHandle", "ShovelSteel", "ShovelSteel");
             var beltBag = ItemModel("item_beltbag_model", "BeltBagModel", "BagFabric", "BagStrap", "ShovelSteel", ("AccentZip", "ShovelSteel"));
-            var stun = GearModel("stun"); // the robots' stunner off the programming console (Tools/Blender/items_more.py)
             var icons = new Sprite[ItemCatalog.Shapes.Length];
             icons[ItemCatalog.Book] = ItemIcon("book");
             icons[ItemCatalog.Cans] = ItemIcon("cans");
@@ -776,114 +776,31 @@ namespace Stealth.EditorTools
             icons[ItemCatalog.Speaker] = ItemIcon("speaker");
             icons[ItemCatalog.ShelterMap] = ItemIcon("map");
             // the classes' tools, the starting items and the junk (Tools/Blender/items_more.py, item_icons.py)
-            var gear = new GameObject[ItemCatalog.Shapes.Length];
+            var models = new GameObject[ItemCatalog.Shapes.Length];
             for (int shape = ItemCatalog.Radio; shape < ItemCatalog.Shapes.Length; shape++)
             {
                 string id = ItemCatalog.Shapes[shape].Id;
-                gear[shape] = GearModel(id);
+                models[shape] = GearModel(id);
                 icons[shape] = ItemIcon(id);
             }
+            models[ItemCatalog.Diamond] = GearModel("diamond");
+            models[ItemCatalog.Stun] = GearModel("stun"); // the robots' stunner off the programming console (Tools/Blender/items_more.py)
+            models[ItemCatalog.Speaker] = lure;
+            models[ItemCatalog.Shovel] = shovel;
+            models[ItemCatalog.Flashlight] = flashlight;
+            models[ItemCatalog.Battery] = battery;
+            models[ItemCatalog.Key] = key;
+            models[ItemCatalog.CageKey] = cageKey;
+            models[ItemCatalog.ShelterMap] = map;
+            models[ItemCatalog.Book] = book;
+            models[ItemCatalog.Cans] = cans;
+            models[ItemCatalog.Screwdriver] = screwdriver;
+            models[ItemCatalog.BeltBag] = beltBag;
             SurfacesBuilder.PrintCovers();
-            var meshes = ItemCatalog.Shapes.Select(s =>
-            {
-                // the speaker's piece in a grid is a domino; the cage's key looks like the door keys; the shovel's piece in
-                // the cart is item_shovel (its own model shows in the world: Models)
-                return ItemPieceMesh(s.Id);
-            }).ToArray();
-            if (visuals.Meshes != null && visuals.Meshes.SequenceEqual(meshes) && visuals.Models != null && visuals.Models.Length == ItemCatalog.Shapes.Length
-                && visuals.Models[ItemCatalog.Speaker] == lure && visuals.Models[ItemCatalog.Stun] == stun && visuals.Models[ItemCatalog.Shovel] == shovel
-                && visuals.Models[ItemCatalog.Flashlight] == flashlight && visuals.Models[ItemCatalog.Battery] == battery
-                && visuals.Models[ItemCatalog.Key] == key && visuals.Models[ItemCatalog.CageKey] == cageKey && visuals.Models[ItemCatalog.ShelterMap] == map
-                && visuals.Models[ItemCatalog.Book] == book && visuals.Models[ItemCatalog.Cans] == cans
-                && visuals.Models[ItemCatalog.Screwdriver] == screwdriver && visuals.Models[ItemCatalog.BeltBag] == beltBag
-                && visuals.Icons != null && visuals.Icons.SequenceEqual(icons)
-                && Enumerable.Range(ItemCatalog.Radio, ItemCatalog.Shapes.Length - ItemCatalog.Radio).All(i => visuals.Models[i] == gear[i])) return;
-            visuals.Meshes = meshes;
-            visuals.Models = new GameObject[ItemCatalog.Shapes.Length];
-            visuals.Models[ItemCatalog.Speaker] = lure;
-            visuals.Models[ItemCatalog.Stun] = stun;
-            visuals.Models[ItemCatalog.Shovel] = shovel;
-            visuals.Models[ItemCatalog.Flashlight] = flashlight;
-            visuals.Models[ItemCatalog.Battery] = battery;
-            visuals.Models[ItemCatalog.Key] = key;
-            visuals.Models[ItemCatalog.CageKey] = cageKey;
-            visuals.Models[ItemCatalog.ShelterMap] = map;
-            visuals.Models[ItemCatalog.Book] = book;
-            visuals.Models[ItemCatalog.Cans] = cans;
-            visuals.Models[ItemCatalog.Screwdriver] = screwdriver;
-            visuals.Models[ItemCatalog.BeltBag] = beltBag;
-            for (int i = ItemCatalog.Radio; i < ItemCatalog.Shapes.Length; i++) visuals.Models[i] = gear[i];
+            if (visuals.Models != null && visuals.Models.SequenceEqual(models) && visuals.Icons != null && visuals.Icons.SequenceEqual(icons)) return;
+            visuals.Models = models;
             visuals.Icons = icons;
             EditorUtility.SetDirty(visuals);
-        }
-
-        /// <summary>
-        /// The mesh of a shape's piece (tinted grid pieces, the cargo a robot carries): the speaker's is a domino, the keys'
-        /// are their own models.
-        /// </summary>
-        static string ItemMeshFile(string id) => id switch
-        {
-            "speaker" => "item_domino",
-            "key" => "item_key_model",
-            "cagekey" => "item_cagekey_model",
-            "map" => "item_map_model",
-            _ => $"item_{id}",
-        };
-
-        /// <summary>
-        /// The mesh of a shape's piece in grids (the cart, a robot's cargo): its model file's, and for the shelter map its
-        /// folded model stretched over its 3 × 3 cells (the real packet is smaller than its place in the backpack).
-        /// </summary>
-        internal static Mesh ItemPieceMesh(string id)
-        {
-            if (id != "map")
-            {
-                var mesh = AssetDatabase.LoadAllAssetsAtPath(ModelPath(ItemMeshFile(id))).OfType<Mesh>().FirstOrDefault();
-                if (mesh != null) return mesh;
-                Debug.LogWarning($"[Builder] item_{id}.fbx missing: run Tools/Blender/generate_models.py (its SHAPES)");
-                return AssetDatabase.LoadAllAssetsAtPath(ModelPath("item_mono")).OfType<Mesh>().First();
-            }
-            string path = $"{Root}/Art/Models/Items/item_map_piece.asset";
-            var piece = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            bool fresh = piece == null;
-            if (fresh) piece = new Mesh();
-            // a flat folded packet over its 3 × 3 cells: its top a grid of 6 × 6 quads, a little bowed along the folds
-            const int n = 6;
-            float side = 3f * CartGrid.Cell * 0.96f, h = 0.035f;
-            var verts = new List<Vector3>();
-            var tris = new List<int>();
-            for (int z = 0; z <= n; z++)
-                for (int x = 0; x <= n; x++)
-                {
-                    float u = x / (float)n - 0.5f, v = z / (float)n - 0.5f;
-                    verts.Add(new Vector3(u * side, h + 0.008f * Mathf.Cos(u * Mathf.PI * 3f), v * side));
-                }
-            for (int z = 0; z < n; z++)
-                for (int x = 0; x < n; x++)
-                {
-                    int a = z * (n + 1) + x;
-                    tris.AddRange(new[] { a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2 });
-                }
-            // the four sides down to the floor
-            int top = verts.Count;
-            foreach (var (p0, p1) in new[] { (new Vector2(-1, -1), new Vector2(1, -1)), (new Vector2(1, -1), new Vector2(1, 1)), (new Vector2(1, 1), new Vector2(-1, 1)), (new Vector2(-1, 1), new Vector2(-1, -1)) })
-            {
-                int i = verts.Count;
-                verts.Add(new Vector3(p0.x * side / 2f, 0f, p0.y * side / 2f));
-                verts.Add(new Vector3(p1.x * side / 2f, 0f, p1.y * side / 2f));
-                verts.Add(new Vector3(p1.x * side / 2f, h, p1.y * side / 2f));
-                verts.Add(new Vector3(p0.x * side / 2f, h, p0.y * side / 2f));
-                tris.AddRange(new[] { i, i + 2, i + 1, i, i + 3, i + 2 });
-            }
-            piece.Clear();
-            piece.name = "item_map_piece";
-            piece.SetVertices(verts);
-            piece.SetTriangles(tris, 0);
-            piece.RecalculateNormals();
-            piece.RecalculateBounds();
-            if (fresh) AssetDatabase.CreateAsset(piece, path);
-            else EditorUtility.SetDirty(piece);
-            return piece;
         }
 
         /// <summary>The shelter map's paper, string and ink (its folded model and the one held open).</summary>

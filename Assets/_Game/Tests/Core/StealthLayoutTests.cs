@@ -51,10 +51,8 @@ namespace Stealth.Tests
                 foreach (var k in l.KeyDoors)
                 {
                     var keyRoom = l.Plan.RoomAt(k.Key + Vector3.up * 0.3f);
-                    var at = l.AutoDoors[k.Door].position;
-                    int near = -1;
-                    foreach (var d in l.Doorways)
-                        if ((d.Position - at).sqrMagnitude < 0.1f) near = k.Rooms.Contains(d.RoomA) ? d.RoomB : d.RoomA;
+                    var d = l.DoorwayOf(k.Door);
+                    int near = k.Rooms.Contains(d.RoomA) ? d.RoomB : d.RoomA;
                     if (keyRoom == null || near < 0) continue;
                     keys++;
                     if (l.RoomSteps[keyRoom.Id] > l.RoomSteps[near]) deeper++;

@@ -167,10 +167,8 @@ namespace Stealth.EditorTools
             bloom.intensity.Override(style.Grade.BloomIntensity);
             bloom.threshold.Override(style.Grade.BloomThreshold);
             VisualStyles.Reflect(profile, style.Grade.Reflections);
-            // BOUNCE=0: without the bounced light, to set the two side by side
-            VisualStyles.Bounce(float.TryParse(System.Environment.GetEnvironmentVariable("BOUNCE"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float bounce) ? bounce : style.Grade.Bounce, style.Grade.BounceReach);
-            // the room's fill, as a house would give it: one room of the plan under these four lamps (FILL=0: without)
-            RoomFillField.Strength = float.TryParse(System.Environment.GetEnvironmentVariable("FILL"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float fill) ? fill : style.Grade.RoomGI > 0f ? 0.45f : style.Grade.RoomFill; // (no solve in this tool: a style with the solved bounce gets the even fill it had before)
+            // the bounce a lit room has, the same everywhere: nothing is solved in this tool (GI=0: without; the number: how much)
+            RoomGIField.GIStrength = float.TryParse(System.Environment.GetEnvironmentVariable("GI"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float gi) ? gi : style.Grade.RoomGI;
             // CONTACT=0: without the contact shadows, to set the two side by side
             ContactShadows.Strength = float.TryParse(System.Environment.GetEnvironmentVariable("CONTACT"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float contact) ? contact : style.Grade.Contact;
             ContactShadows.Show(Object.FindObjectsByType<Light>().Where(l => l.name == "Lamp").Select(l => (l.transform.position, 1f)).ToList(), Vector3.zero);
@@ -178,8 +176,10 @@ namespace Stealth.EditorTools
             for (int cz = 0; cz < 12; cz++) for (int cx = 0; cx < 14; cx++) plan.Set(0, cx, cz, CellKind.Room, 0);
             plan.Rooms.Add(new PlanRoom { Id = 0, Area = 42f });
             bool lampsOff = System.Environment.GetEnvironmentVariable("DARK") == "1";
-            // (a room this size has two ceiling lamps in the game)
-            using var field = RoomFillField.Show(plan, new[] { RoomFill.Level(lampsOff ? Color.black : warm.linear * (2f * LightMath.RoomIntensity * dim), 42f, 1f) }, new Vector2(-3.5f, -3f));
+            // (the mean light the eye's adaptation takes for a lit room, in the lamps' colour)
+            var lit = warm.linear;
+            var glow = new Vector3(lit.r, lit.g, lit.b) * (lampsOff ? 0f : style.Grade.EyePivot * dim * 3f / Mathf.Max(lit.r + lit.g + lit.b, 1e-4f));
+            using var field = RoomGIField.Show(plan, glow, new Vector2(-3.5f, -3f));
             var volume = new GameObject("Volume").AddComponent<Volume>();
             volume.isGlobal = true;
             volume.sharedProfile = profile;
@@ -389,7 +389,7 @@ namespace Stealth.EditorTools
                     var visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>("Assets/_Game/Data/ItemVisuals.asset");
                     void Item(int shape, float x, float y, float z, float yaw)
                     {
-                        var go = Object.Instantiate(visuals.Models[shape]);
+                        var go = Object.Instantiate(visuals.Model(shape));
                         foreach (var l in go.GetComponentsInChildren<Light>(true)) l.enabled = false;
                         if (after) SurfaceSheet.Dress(go, config, style, null, true);
                         go.transform.SetPositionAndRotation(new Vector3(x, y, z), Quaternion.Euler(0f, yaw, 0f));
@@ -521,7 +521,7 @@ namespace Stealth.EditorTools
                                 // SURFVIEW=1: what the room's surfaces are, not how they are lit (the colour, smoothness and
                                 // metal the lighting is given, as LookDev's VIEWS; no post-processing: the picture holds them)
                                 string[] names = { "albedo", "smooth", "metal" };
-                                var passes = new[] { "_FxaaOff", "_BounceStrength", "_ContactStrength", "_RoomFillStrength" };
+                                var passes = new[] { "_FxaaOff", "_ContactStrength", "_RoomGIStrength" };
                                 var were = passes.Select(Shader.GetGlobalFloat).ToArray();
                                 Shader.SetGlobalFloat("_FxaaOff", 1f);
                                 for (int k = 1; k < passes.Length; k++) Shader.SetGlobalFloat(passes[k], 0f);

@@ -51,8 +51,10 @@ namespace Stealth.Level
 
         static float Frac(float x) => x - Mathf.Floor(x);
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("ElectricFire.Update");
         void Update()
         {
+            using var frameMark = s_UpdateMark.Auto();
             if (m_Start < 0f) return;
             float t = Time.time - m_Start;
             if (Glow != null)
