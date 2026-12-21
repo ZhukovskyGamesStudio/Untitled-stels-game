@@ -103,8 +103,8 @@ namespace Stealth.Level
         public readonly List<WallOpening> Openings = new();
         /// <summary>Renderers that are the wall itself (<see cref="AutoDoor.WallParts"/>): <see cref="StyleDecor"/> dresses them in the wall finish.</summary>
         public readonly List<MeshRenderer> WallParts = new();
-        /// <summary>Window centres and yaws (see <see cref="LevelGeometry.WindowSpots"/>).</summary>
-        public readonly List<(Vector3 pos, float yaw)> Windows = new();
+        /// <summary>Window centres, yaws and widths (see <see cref="LevelGeometry.WindowSpots"/>).</summary>
+        public readonly List<(Vector3 pos, float yaw, float width)> Windows = new();
         /// <summary>Furniture footprints for the map (x/z in metres, from the placed models).</summary>
         public readonly List<MapProp> Props = new();
     }

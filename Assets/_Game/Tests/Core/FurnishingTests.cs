@@ -32,7 +32,7 @@ namespace Stealth.Tests
             var most = new Dictionary<RoomType, float>
             {
                 [RoomType.Office] = 0.15f, [RoomType.OpenSpace] = 0.05f, [RoomType.Meeting] = 0.1f,
-                [RoomType.Server] = 0.12f, [RoomType.Lab] = 0.25f, [RoomType.Infirmary] = 0.25f,
+                [RoomType.Server] = 0.12f, [RoomType.Lab] = 0.25f, [RoomType.Infirmary] = 0.25f, [RoomType.Prison] = 0.1f,
             };
             foreach (var kv in rooms)
             {

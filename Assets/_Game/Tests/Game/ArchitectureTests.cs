@@ -319,12 +319,12 @@ namespace Stealth.Tests
                 float y = p.Position.y - LevelLayout.FloorOf(p.Position.y) * LevelMetrics.FloorHeight;
                 Assert.That(y, Is.InRange(1.3f, 1.8f), "posters hang at eye height");
             }
-            foreach (var (pos, _) in shell.Windows)
+            foreach (var (pos, _, width) in shell.Windows)
                 foreach (var p in walls.Concat(posters))
                 {
                     var local = p.Position - pos;
                     if (Mathf.Abs(Vector3.Dot(local, p.Rotation * Vector3.forward)) > 0.2f) continue; // another wall
-                    bool overlapX = Mathf.Abs(Vector3.Dot(local, p.Rotation * Vector3.right)) < p.Scale.x / 2f + LevelMetrics.WindowWidth / 2f - 0.01f;
+                    bool overlapX = Mathf.Abs(Vector3.Dot(local, p.Rotation * Vector3.right)) < p.Scale.x / 2f + width / 2f - 0.01f;
                     bool overlapY = Mathf.Abs(local.y) < p.Scale.y / 2f + LevelMetrics.WindowHeight / 2f - 0.01f;
                     Assert.IsFalse(overlapX && overlapY, $"a {p.Kind} covers the window at {pos}");
                 }
@@ -449,13 +449,13 @@ namespace Stealth.Tests
                     if (sameWall) Assert.Greater(along + 0.001f, o.Width / 2f + half - 0.0001f, $"{p.Kind} at {p.Position} (facing {p.Rotation * Vector3.forward}, {p.Scale.x:0.00} long) runs across the doorway at {o.Center} along {o.Along}");
                 }
             }
-            foreach (var (pos, _) in shell.Windows)
+            foreach (var (pos, _, width) in shell.Windows)
                 foreach (var p in pieces.Where(p => p.Kind == DecorKind.WallFinish))
                 {
                     var right = p.Rotation * Vector3.right;
                     var local = p.Position - pos;
                     if (Mathf.Abs(Vector3.Dot(local, p.Rotation * Vector3.forward)) > 0.2f) continue; // another wall
-                    bool overlapX = Mathf.Abs(Vector3.Dot(local, right)) < p.Scale.x / 2f + LevelMetrics.WindowWidth / 2f - 0.01f;
+                    bool overlapX = Mathf.Abs(Vector3.Dot(local, right)) < p.Scale.x / 2f + width / 2f - 0.01f;
                     bool overlapY = Mathf.Abs(local.y) < p.Scale.y / 2f + LevelMetrics.WindowHeight / 2f - 0.01f;
                     Assert.IsFalse(overlapX && overlapY, $"a wall finish covers the window at {pos}");
                 }

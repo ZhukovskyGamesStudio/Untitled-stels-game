@@ -90,6 +90,60 @@ namespace Stealth.Level
             finally { m_Only = null; }
         }
 
+        /// <summary>
+        /// A program-first hospital's rooms the passes above left bare (user, 2026-12-21: too many rooms read as empty) — small
+        /// and narrow, a way through a wall or two: an aisle an archive's width is enough in front of their walls, their own
+        /// set once more along every run until the furniture takes <see cref="LeastCover"/> of the floor, then the piece the
+        /// room is lined with (<see cref="LinedWith"/>: the sets have one or two of most things).
+        /// </summary>
+        internal void LineBare(PlanRoom room)
+        {
+            if (!Plan.FromBrief || room.Type is RoomType.Corridor or RoomType.Hall or RoomType.Archive || room.Claim == BriefClaim.Storage) return;
+            if (Cover(room) >= LeastCover) return;
+            Site.Lining = true;
+            try { Walker.BeginRoomWalk(room); }
+            finally { Site.Lining = false; }
+            var runs = RunsOf(room);
+            foreach (var (w, n) in runs)
+                if (AlongWall(room, w, n, ArchiveAisle - Facing, 6, false, () => Cover(room) >= LeastCover)) return;
+            m_Only = LinedWith(room.Type);
+            if (m_Only == null) return;
+            try
+            {
+                foreach (var (w, n) in runs)
+                    if (AlongWall(room, w, n, ArchiveAisle - Facing, 1, false, () => Cover(room) >= LeastCover)) return;
+            }
+            finally { m_Only = null; }
+        }
+
+        /// <summary>What a small room's walls are lined with where its set ran out (null: nothing of its own to repeat).</summary>
+        static PropKind? LinedWith(RoomType type) => type switch
+        {
+            RoomType.Storage => PropKind.StorageRack,
+            RoomType.CleanUtility => PropKind.PharmacySteelShelf,
+            RoomType.DirtyUtility => PropKind.LouvredCupboard,
+            RoomType.Kitchen => PropKind.KitchenCounter,
+            RoomType.Restroom => PropKind.ToiletStall,
+            RoomType.LockerRoom => PropKind.Lockers,
+            _ => null,
+        };
+
+        /// <summary>The share of a room's floor its furniture should take at least.</summary>
+        const float LeastCover = 0.18f;
+
+        /// <summary>The share of a room's floor its standing furniture takes.</summary>
+        float Cover(PlanRoom room)
+        {
+            float sum = 0f;
+            foreach (var kv in RoomCounts)
+            {
+                if (PropFootprints.OnWall.Contains(kv.Key)) continue;
+                var r = PropFootprints.FootprintOf(kv.Key);
+                sum += kv.Value * r.width * r.height;
+            }
+            return sum / Mathf.Max(1f, room.Area);
+        }
+
         readonly List<Rect> m_Probe = new();
 
         /// <summary>Set: <see cref="WallGroup"/> puts just this piece (one reserved before the room's own set, see <see cref="Station"/>).</summary>

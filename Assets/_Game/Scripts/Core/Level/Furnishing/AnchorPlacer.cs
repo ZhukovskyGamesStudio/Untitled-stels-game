@@ -57,6 +57,7 @@ namespace Stealth.Level
                 return;
             }
             if (room.Type == RoomType.Workshop) { WorkshopBays(room); return; }
+            if (room.Type == RoomType.Prison) { if (!Anchor(room, AnchorOption.Biggest, 1, false, 0.8f)) Anchor(room, AnchorOption.Smaller, 1, false, 0.7f); return; } // a bunk before all else
             if (room.Type == RoomType.Ward) { if (!Anchor(room, AnchorOption.Biggest, 1, false)) Anchor(room, AnchorOption.Smaller, 1, false); return; } // two beds, or one
             // the flats: the bed with its night tables (or the bed alone), the sofa (with its coffee table), the bath, then the
             // toilet and the basin, the hallway's shoe cabinet under the coat hooks

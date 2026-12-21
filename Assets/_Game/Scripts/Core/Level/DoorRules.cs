@@ -80,13 +80,13 @@ namespace Stealth.Level
             return (a == RoomType.FlatHall && b == RoomType.Corridor) || (b == RoomType.FlatHall && a == RoomType.Corridor);
         }
 
-        /// <summary>A doorway that always has its door (a flat's entry, a bathroom, a toilet, a bedroom, the plant room).</summary>
+        /// <summary>A doorway that always has its door (a flat's entry, a bathroom, a toilet, a bedroom, the plant room, the prison).</summary>
         public static bool Always(LevelLayout l, Doorway d)
         {
             if (d.Kind != EdgeType.Door || d.Exterior || d.RoomA < 0 || d.RoomB < 0) return false;
             if (IsFlatEntry(l, d)) return true;
             foreach (int id in new[] { d.RoomA, d.RoomB })
-                if (l.Plan.Rooms[id].Type is RoomType.Bathroom or RoomType.Restroom or RoomType.Bedroom or RoomType.Utility) return true;
+                if (l.Plan.Rooms[id].Type is RoomType.Bathroom or RoomType.Restroom or RoomType.Bedroom or RoomType.Utility or RoomType.Prison) return true;
             return false;
         }
 
@@ -108,7 +108,7 @@ namespace Stealth.Level
             var b = l.Plan.Rooms[d.RoomB];
             bool Either(System.Func<PlanRoom, bool> f) => f(a) || f(b);
             if (l.InBasement(a) && l.InBasement(b)) return DoorKind.Wood; // (the basement's: an old plain door, not the steel ones upstairs)
-            if (Either(r => r.Type is RoomType.Utility)) return DoorKind.Steel;
+            if (Either(r => r.Type is RoomType.Utility or RoomType.Prison)) return DoorKind.Steel;
             return HouseRules.Of(l).InnerDoor(l, d, a, b);
         }
 

@@ -244,12 +244,12 @@ namespace Stealth.Level
         /// <summary>
         /// Rooms that never get a way up: the walkways (corridors, halls, the lobby), the exit's room (its hatch), the robots'
         /// rooms (control, charging: their consoles and docks), storage, the workshop and its booth, a hospital unit's clean and
-        /// dirty utilities (shelving and a sluice, nothing chest-high to stand on), the hostage's room.
+        /// dirty utilities (shelving and a sluice, nothing chest-high to stand on), the hostage's room, the prison.
         /// </summary>
         static bool NoClimb(LevelLayout l, PlanRoom r)
         {
             if (r.Type is RoomType.Corridor or RoomType.Hall or RoomType.Lobby or RoomType.ControlRoom or RoomType.ChargingStation
-                or RoomType.Storage or RoomType.Workshop or RoomType.PaintBooth or RoomType.CleanUtility or RoomType.DirtyUtility) return true;
+                or RoomType.Storage or RoomType.Workshop or RoomType.PaintBooth or RoomType.CleanUtility or RoomType.DirtyUtility or RoomType.Prison) return true;
             if (l.ExitRoom == r.Id || r.Claim is BriefClaim.Charging or BriefClaim.MainJob) return true;
             foreach (var p in l.Props)
                 if (p.Kind is PropKind.Cage or PropKind.Hatch or PropKind.ShaftHatch && l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == r.Id) return true;

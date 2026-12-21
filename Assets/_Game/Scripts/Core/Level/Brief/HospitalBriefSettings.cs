@@ -16,7 +16,7 @@ namespace Stealth.Level
         [Tooltip("The game's rooms over the real ones (area): room for the furniture, for players and robots moving through (user, 2026-12-20: 1.5).")]
         [SerializeField] internal float RoomScale = 1.5f;
         [Tooltip("Share of a floor that is corridors, stair and lift cores and walls, not rooms (real hospitals: a third or more).")]
-        [Range(0.15f, 0.5f)] [SerializeField] internal float CirculationShare = 0.32f;
+        [Range(0.15f, 0.5f)] [SerializeField] internal float CirculationShare = 0.43f;
         [Tooltip("Share of a core department's floor area that is red: its inner rooms; the rooms where it meets the others stay workshop (user, 2026-12-20: 70–80%).")]
         [SerializeField] internal Vector2 CoreShare = new(0.7f, 0.8f);
         [Tooltip("The top floor's rooms over a full floor's (3 floors and more): a smaller top floor with roof terraces round it (user, 2026-12-20).")]
@@ -125,8 +125,8 @@ namespace Stealth.Level
             new(RoomType.Infirmary, 12f, 14f, 18f, 0f, DepthClass.Shallow, RoomNeeds.Window),
             new(RoomType.Ward, 24f, 30f, 34f, 0f, DepthClass.Standard, RoomNeeds.Window),
             new(RoomType.NurseStation, 10f, 12f, 16f, 0f, DepthClass.Shallow, RoomNeeds.Public),
-            new(RoomType.CleanUtility, 6f, 8f, 12f, 0f, DepthClass.Shallow, RoomNeeds.NoWindow | RoomNeeds.Staff),
-            new(RoomType.DirtyUtility, 6f, 8f, 10f, 0f, DepthClass.Shallow, RoomNeeds.NoWindow | RoomNeeds.Staff),
+            new(RoomType.CleanUtility, 9f, 11f, 14f, 0f, DepthClass.Shallow, RoomNeeds.NoWindow | RoomNeeds.Staff),
+            new(RoomType.DirtyUtility, 8f, 9f, 12f, 0f, DepthClass.Shallow, RoomNeeds.NoWindow | RoomNeeds.Staff),
             new(RoomType.Restroom, 5f, 6f, 10f, 0f, DepthClass.Shallow, RoomNeeds.NoWindow),
             new(RoomType.Pharmacy, 20f, 26f, 40f, 36f, DepthClass.Standard, RoomNeeds.NoWindow),
             new(RoomType.Imaging, 25f, 32f, 45f, 0f, DepthClass.Deep, RoomNeeds.NoWindow),
@@ -142,7 +142,8 @@ namespace Stealth.Level
             new(RoomType.IntensiveCare, 18f, 21f, 24f, 0f, DepthClass.Standard, RoomNeeds.Window),
             new(RoomType.Storage, 6f, 10f, 20f, 0f, DepthClass.Shallow, RoomNeeds.NoWindow),
             new(RoomType.Utility, 8f, 10f, 15f, 0f, DepthClass.Shallow, RoomNeeds.NoWindow),
-            new(RoomType.ControlRoom, 16f, 20f, 30f, 0f, DepthClass.Standard, RoomNeeds.NoWindow),
+            new(RoomType.ControlRoom, 18f, 22f, 30f, 0f, DepthClass.Standard, RoomNeeds.NoWindow),
+            new(RoomType.Prison, 14f, 16f, 20f, 0f, DepthClass.Standard, RoomNeeds.NoWindow), // (floor for four prisoners apart from each other)
         };
     }
 }

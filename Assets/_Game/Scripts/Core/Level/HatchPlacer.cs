@@ -106,9 +106,12 @@ namespace Stealth.Level
 
         /// <summary>A hatch's place by the walls of a room (see <see cref="HatchCorner"/>); false when the room has none.</summary>
         /// <summary>The sewer's passage can come under an exit hatch here (its shaft on the plan cell this snaps to).</summary>
-        public static bool ExitReachable(LevelLayout l, Vector3 p)
+        public static bool ExitReachable(LevelLayout l, Vector3 p) => ExitReachable(l.Cellar, p);
+
+        /// <summary>The same from a basement that lies so.</summary>
+        internal static bool ExitReachable(BasementFrame cellar, Vector3 p)
         {
-            var d = l.Cellar.ToLocal(OnCells(p, p));
+            var d = cellar.ToLocal(OnCells(p, p));
             return SewerPlan.PassageFits(new Vector2(d.x, d.z));
         }
 

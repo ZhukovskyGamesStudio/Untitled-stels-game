@@ -58,6 +58,44 @@ namespace Stealth.Level
             Loops();
         }
 
+        /// <summary>The openings <see cref="Passages"/> gave each room so far, and the size under which one is all its walls take, m² (three in a bigger one).</summary>
+        readonly Dictionary<int, int> m_Ways = new();
+        const float SmallRoom = 28f;
+
+        /// <summary>
+        /// The ways between a program-first hospital's rooms (<see cref="BuildingLevel"/>, whose rooms already have their doorway
+        /// onto the corridor): a second door for a room with the corridor on two sides of it (a loop's core: through it from
+        /// one corridor to the other), then the loops, vents and slots of the floor's budget between neighbours, so a run of
+        /// rooms is a way round the corridor.
+        /// </summary>
+        internal void Passages()
+        {
+            foreach (var kv in m_Pairs)
+                foreach (int wi in kv.Value)
+                    if (m_Plan.OpeningsOf(wi).Exists(o => o.Kind is EdgeType.Door or EdgeType.Open)) m_Done.Add(kv.Key);
+            foreach (var key in m_Pairs.Keys) m_Order.Add((key, 0f));
+            m_Order.Sort((p, q) => p.key.CompareTo(q.key));
+            SecondDoors();
+            Loops();
+        }
+
+        /// <summary>
+        /// A room of a program-first hospital other rooms may not open into: named by the brief (the vault, the locked store, the
+        /// hidden room…: one way in each), or shut by its work (a theatre, a scanner, the morgue, the pharmacy, the archive, a plant room); a bedroom, an intensive
+        /// care room, a nurse station and the utility rooms take a crawl way but no second door. And one with as many ways as
+        /// its walls take (its furniture stands along them).
+        /// </summary>
+        bool Shut(int room, EdgeType kind)
+        {
+            var r = m_Plan.Rooms[room];
+            if (m_Ways.TryGetValue(room, out int ways) && ways >= (r.Area < SmallRoom ? 1 : 3)) return true;
+            if (r.Claim is not (BriefClaim.None or BriefClaim.Landmark)) return true;
+            if (r.Type is RoomType.Storage) return false; // (a department's own; the locked one is named)
+            if (!OneDoor(r.Type)) return false;
+            return kind is EdgeType.Door or EdgeType.Breach
+                || r.Type is not (RoomType.Ward or RoomType.IntensiveCare or RoomType.NurseStation or RoomType.CleanUtility or RoomType.DirtyUtility);
+        }
+
         /// <summary>
         /// A building of blocks: a whole wall left open only between rooms that are open by nature (a scanner or a theatre
         /// stood open to the staff lounge); the rest get doors.
@@ -243,7 +281,7 @@ namespace Stealth.Level
         {
             var plan = m_Plan;
             var blocks = m_C.Blocks;
-            if (blocks == null || blocks.Scheme < BlockScheme.Racetrack || blocks.Scheme == BlockScheme.Sheds) return;
+            if (!m_Plan.FromBrief && (blocks == null || blocks.Scheme < BlockScheme.Racetrack || blocks.Scheme == BlockScheme.Sheds)) return;
             var second = m_C.Rng(0xD02, ApartmentOpenings.OpeningsFloor(m_C, m_Floor));
             foreach (var (key, _) in m_Order)
             {
@@ -252,7 +290,8 @@ namespace Stealth.Level
                 var rb = plan.Rooms[key.Item2];
                 if ((ra.Type == RoomType.Corridor) == (rb.Type == RoomType.Corridor) || ra.Cluster >= 0 || rb.Cluster >= 0) continue;
                 var room = ra.Type == RoomType.Corridor ? rb : ra;
-                if (OneDoor(room.Type) || room.Type is RoomType.Restroom or RoomType.ControlRoom or RoomType.Hall or RoomType.Lobby) continue;
+                if (m_Plan.FromBrief ? Shut(room.Id, EdgeType.Door) : OneDoor(room.Type)) continue;
+                if (room.Type is RoomType.Restroom or RoomType.ControlRoom or RoomType.Hall or RoomType.Lobby) continue;
                 if (second.NextDouble() > SecondDoorChance) continue;
                 Vector2? door = null;
                 foreach (int wi in m_Pairs[key])
@@ -304,7 +343,8 @@ namespace Stealth.Level
                 float bestScore = 0f;
                 foreach (var key in m_Pairs.Keys)
                 {
-                    if (IsStorage(plan, key) || links.TryGetValue(key.Item1, out var l1) && l1.Contains(key.Item2)) continue;
+                    if (plan.FromBrief ? Shut(key.Item1, kind) || Shut(key.Item2, kind) : IsStorage(plan, key)) continue;
+                    if (links.TryGetValue(key.Item1, out var l1) && l1.Contains(key.Item2)) continue;
                     if (!ApartmentOpenings.FlatAllows(plan, key, kind)) continue;
                     if (ApartmentOpenings.FlatOf(plan, key.Item1) >= 0 && ApartmentOpenings.FlatOf(plan, key.Item1) == ApartmentOpenings.FlatOf(plan, key.Item2)) continue; // a flat's rooms keep their walls for furniture: no loops inside
                     if (kind != EdgeType.Vent && kind != EdgeType.Squeeze && IsCirculation(plan, key.Item1) && IsCirculation(plan, key.Item2)) continue;
@@ -312,7 +352,8 @@ namespace Stealth.Level
                     if (kind is EdgeType.Vent or EdgeType.Squeeze or EdgeType.Hole or EdgeType.InnerWindow
                         && (plan.Rooms[key.Item1].Type == RoomType.ControlRoom || plan.Rooms[key.Item2].Type == RoomType.ControlRoom)) continue;
                     int d = Walk(links, key.Item1, key.Item2);
-                    if (d < (kind is EdgeType.Door or EdgeType.Breach ? 3 : 2)) continue; // a walked loop round one wall is no loop; a crawl may short-cut one
+                    // (a program-first hospital's corridor is one room a floor: two rooms off it are never more than two apart)
+                    if (d < (kind is EdgeType.Door or EdgeType.Breach && !plan.FromBrief ? 3 : 2)) continue; // a walked loop round one wall is no loop; a crawl may short-cut one
                     float score = d + (float)pick.NextDouble() * 3f;
                     // a crawl way into a room with one way in: the second approach a room to sneak into needs
                     // (walked loops keep to the long ones: a door next to a door is no loop)
@@ -324,7 +365,9 @@ namespace Stealth.Level
                     if (score > bestScore) { bestScore = score; best = key; }
                 }
                 if (bestScore <= 0f) break;
-                TryOpen(best, kind); // (no room for it there: never tried again either way)
+                if (TryOpen(best, kind) && plan.FromBrief)
+                    foreach (int r in new[] { best.Item1, best.Item2 }) m_Ways[r] = (m_Ways.TryGetValue(r, out int had) ? had : 0) + 1;
+                // (no room for it there: never tried again either way)
                 Link(links, best.Item1, best.Item2);
             }
         }

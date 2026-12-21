@@ -41,7 +41,7 @@ namespace Stealth.Level
             house != HouseKind.Hospital
             || k is not (PropKind.Desk or PropKind.StandingDesk or PropKind.ExecutiveDesk or PropKind.SupervisorDesk)
             || room is not (RoomType.Imaging or RoomType.Infirmary or RoomType.Ward or RoomType.Operating or RoomType.NurseStation or RoomType.Lab or RoomType.Office or RoomType.Morgue or RoomType.Pharmacy or RoomType.IntensiveCare or RoomType.Archive
-                or RoomType.CleanUtility or RoomType.DirtyUtility);
+                or RoomType.CleanUtility or RoomType.DirtyUtility or RoomType.Prison);
 
         public static int CapOf(PropKind k) => k switch
         {

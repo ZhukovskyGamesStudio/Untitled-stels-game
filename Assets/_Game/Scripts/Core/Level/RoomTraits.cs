@@ -15,16 +15,16 @@ namespace Stealth.Level
         /// </summary>
         public static bool Planned(RoomType t) => t is RoomType.Workshop or RoomType.PaintBooth or RoomType.Utility
             or RoomType.Ward or RoomType.NurseStation or RoomType.Operating or RoomType.Imaging or RoomType.Morgue or RoomType.Pharmacy or RoomType.IntensiveCare or RoomType.Archive
-            or RoomType.CleanUtility or RoomType.DirtyUtility
+            or RoomType.CleanUtility or RoomType.DirtyUtility or RoomType.Prison
             or RoomType.FlatHall or RoomType.Living or RoomType.Bedroom or RoomType.Bathroom;
 
         /// <summary>
         /// A room with a single door, a dead end: the storage room (it is locked), the shop's paint booth (sealed), the
-        /// plant room, the hospital's rooms (one way in, off the corridor).
+        /// plant room, the hospital's rooms (one way in, off the corridor), the prison.
         /// </summary>
         public static bool OneDoor(RoomType t) => t is RoomType.Storage or RoomType.PaintBooth or RoomType.Utility
             or RoomType.Ward or RoomType.NurseStation or RoomType.Operating or RoomType.Imaging or RoomType.Morgue or RoomType.Pharmacy or RoomType.IntensiveCare or RoomType.Archive
-            or RoomType.CleanUtility or RoomType.DirtyUtility;
+            or RoomType.CleanUtility or RoomType.DirtyUtility or RoomType.Prison;
 
         /// <summary>The hospital's rooms whose own pieces need their walls first (a ward's beds, a theatre's table, a scanner, the station's counter).</summary>
         public static bool Equipped(RoomType t) => t is RoomType.Ward or RoomType.Operating or RoomType.Imaging or RoomType.NurseStation or RoomType.Morgue or RoomType.Pharmacy or RoomType.IntensiveCare or RoomType.Archive;
@@ -41,10 +41,10 @@ namespace Stealth.Level
 
         /// <summary>
         /// No hatch, no vault and no cage in it: its floor is taken (a corridor, the storage room, the plant room, the
-        /// booth's car, the hospital's equipment, a hospital unit's shelved utilities).
+        /// booth's car, the hospital's equipment, a hospital unit's shelved utilities, the prison: its prisoners lie there).
         /// </summary>
         public static bool FloorTaken(RoomType t) => t is RoomType.Corridor or RoomType.Storage or RoomType.PaintBooth or RoomType.Utility
             or RoomType.Operating or RoomType.Imaging or RoomType.NurseStation or RoomType.Morgue or RoomType.Pharmacy or RoomType.IntensiveCare or RoomType.Archive
-            or RoomType.CleanUtility or RoomType.DirtyUtility;
+            or RoomType.CleanUtility or RoomType.DirtyUtility or RoomType.Prison;
     }
 }

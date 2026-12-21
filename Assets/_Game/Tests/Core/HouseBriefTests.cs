@@ -252,10 +252,14 @@ namespace Stealth.Tests
                 Assert.AreEqual(cores.Count, b.AllClaimed(BriefClaim.Charging).Count(), $"{name}: charging rooms outside cores");
                 var control = b.AllClaimed(BriefClaim.ControlRoom).ToList();
                 Assert.AreEqual(1, control.Count, $"{name}: control room");
-                Assert.AreEqual(DangerZone.Red, control[0].department.Danger, $"{name}: control room in a core");
+                Assert.AreEqual(DangerZone.Yellow, control[0].department.Danger, $"{name}: the control room where its terminals may stand");
                 var hidden = b.AllClaimed(BriefClaim.HiddenRoom).ToList();
                 Assert.AreEqual(1, hidden.Count, $"{name}: hidden room");
                 Assert.IsFalse(hidden[0].department.Core, $"{name}: hidden room in a core");
+                var prison = b.AllClaimed(BriefClaim.Prison).ToList();
+                Assert.AreEqual(1, prison.Count, $"{name}: prison");
+                Assert.AreEqual(RoomType.Prison, prison[0].room.Type, $"{name}: the prison's type");
+                Assert.IsFalse(prison[0].department.Core, $"{name}: the prison in a core");
                 Assert.IsFalse(Rooms(b).Any(r => r.Claim != BriefClaim.None && r.Optional), $"{name}: an optional room claimed (Fit may drop it)");
                 var firstCore = cores.OrderBy(c => System.Array.IndexOf(CoreOrder, c.Unit)).ThenBy(c => c.Order).First();
                 Assert.AreSame(firstCore, job[0].department, $"{name}: main job in the first core");

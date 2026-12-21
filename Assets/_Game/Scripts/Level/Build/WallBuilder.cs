@@ -21,8 +21,8 @@ namespace Stealth.Level
         /// <summary>Posts of the floor being built: by their place rounded to a centimetre (shared ends meet there), the exact place and the height.</summary>
         readonly Dictionary<Vector3, (Vector3 at, float height)> m_Posts = new();
 
-        /// <summary>Where windows cut the outer walls: wall index → positions along it (<see cref="LevelGeometry.WindowCuts"/>).</summary>
-        readonly Dictionary<int, List<float>> m_WindowCuts = new();
+        /// <summary>Where windows cut the outer walls: wall index → positions along it and widths (<see cref="LevelGeometry.WindowCuts"/>).</summary>
+        readonly Dictionary<int, List<(float at, float width)>> m_WindowCuts = new();
 
         /// <summary>Walls of the floor by their end points (cm keys): to find bent walls whose pieces meet at a shallow angle.</summary>
         readonly Dictionary<Vector3, List<int>> m_Ends = new();
@@ -191,16 +191,16 @@ namespace Stealth.Level
             m_Faces.StraightA = RunsOn(index, w.A);
             m_Faces.StraightB = RunsOn(index, w.B);
             // the cuts along the wall in order: the plan's openings and the windows (a real hole with glass in it)
-            var cuts = new List<(float at, int opening)>();
-            for (int k = 0; k < openings.Count; k++) cuts.Add((openings[k].At, k));
-            if (m_WindowCuts.TryGetValue(index, out var windows)) foreach (float at in windows) cuts.Add((at, -1));
+            var cuts = new List<(float at, int opening, float width)>();
+            for (int k = 0; k < openings.Count; k++) cuts.Add((openings[k].At, k, 0f));
+            if (m_WindowCuts.TryGetValue(index, out var windows)) foreach (var (at, width) in windows) cuts.Add((at, -1, width));
             cuts.Sort((x, y) => x.at.CompareTo(y.at));
             foreach (var cut in cuts)
             {
                 if (cut.opening < 0)
                 {
                     // a window: wall up to the sill, the hole (the Window prefab's glass fills it), wall above
-                    float w0 = cut.at - LevelMetrics.WindowWidth / 2f, w1 = cut.at + LevelMetrics.WindowWidth / 2f;
+                    float w0 = cut.at - cut.width / 2f, w1 = cut.at + cut.width / 2f;
                     float sillY = LevelMetrics.WindowCenterY - LevelMetrics.WindowHeight / 2f, topY = sillY + LevelMetrics.WindowHeight;
                     WallPiece(Art.WallBlock, a3 + d3 * from, a3 + d3 * w0, 0f, height);
                     m_Faces.RecordFaces(a3 + d3 * from, a3 + d3 * w0, 0f, height, w.Exterior, inner, cornerA, false, jointA && cornerA == false && from <= t / 2f + 0.001f);
@@ -370,10 +370,10 @@ namespace Stealth.Level
         /// </summary>
         internal void BuildFacade()
         {
-            foreach (var (p, yaw) in LevelGeometry.WindowSpots(Layout))
+            foreach (var (p, yaw, width) in LevelGeometry.WindowSpots(Layout))
             {
-                Place(Art.Window, "Window", p, Quaternion.Euler(0f, yaw, 0f));
-                Shell.Windows.Add((p, yaw));
+                Place(width < LevelMetrics.WindowWidth ? Art.WindowNarrow : Art.Window, "Window", p, Quaternion.Euler(0f, yaw, 0f));
+                Shell.Windows.Add((p, yaw, width));
             }
         }
 
@@ -384,8 +384,8 @@ namespace Stealth.Level
             m_WindowCuts.Clear();
             foreach (var cut in LevelGeometry.WindowCuts(l))
             {
-                if (!m_WindowCuts.TryGetValue(cut.wall, out var at)) m_WindowCuts[cut.wall] = at = new List<float>();
-                at.Add(cut.at);
+                if (!m_WindowCuts.TryGetValue(cut.wall, out var cuts)) m_WindowCuts[cut.wall] = cuts = new List<(float, float)>();
+                cuts.Add((cut.at, cut.width));
             }
         }
     }

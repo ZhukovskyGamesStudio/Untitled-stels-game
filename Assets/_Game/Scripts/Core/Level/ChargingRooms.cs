@@ -228,7 +228,7 @@ namespace Stealth.Level
         }
 
         /// <summary>The room has a way up to the ducts (planned before the rooms are taken: VentPlan keeps the robots' rooms clear of them).</summary>
-        static bool HasClimb(LevelLayout l, PlanRoom r)
+        internal static bool HasClimb(LevelLayout l, PlanRoom r)
         {
             foreach (var p in l.Props)
                 if (l.IsClimbPiece(p.Position) && l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == r.Id) return true;

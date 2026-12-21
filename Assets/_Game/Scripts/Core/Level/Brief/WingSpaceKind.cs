@@ -9,9 +9,9 @@ namespace Stealth.Level
         Lobby,
         /// <summary>A stair core: at the street wing's start on the back side (two stairs side by side), across each wing's far end.</summary>
         Stairs,
-        /// <summary>A lift core: the visitors' beside the lobby's stairs, the beds' at the start of the first wing back.</summary>
+        /// <summary>A lift core: the visitors' beside the lobby's stairs, the beds' at the start of the first wing off the street wing.</summary>
         Lift,
-        /// <summary>A corridor: each wing's along it, and the link through the street wing's back side to a wing back from it.</summary>
+        /// <summary>A corridor: each wing's along it (a loop's two and what crosses its core), and the links through a side of the street wing to the wings off it.</summary>
         Corridor,
         /// <summary>A room the brief did not ask for, where a floor has length to spare (a store, an office, a day room of its department).</summary>
         Filler,

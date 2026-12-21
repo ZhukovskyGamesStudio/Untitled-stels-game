@@ -122,16 +122,17 @@ namespace Stealth.Level
                 // who works in a room is a matter of its zone: staff in the green ones, guards from the yellow, the worst in the red
                 var zone = l.ZoneOf(room.Id);
                 RobotKind Pick() => RobotRoster.PickRobot(table, level, rng, zone, l.Kind, s.Roster, s.Danger.OwnZoneWeight);
+                bool Theirs(PlanRoom r) => l.IsChargingRoom(r.Id) || r.Type == RoomType.Prison;
                 var kind = fresh ? freshKinds[i] : Pick();
                 // workers haul loot to the storage room: no storage room, no workers
                 for (int k = 0; k < 6 && kind == RobotKind.Worker && l.StorageRoom < 0; k++) kind = Pick();
                 if (kind == RobotKind.Worker && l.StorageRoom < 0) kind = zone == DangerZone.Green ? RobotKind.Listener : RobotKind.Guard;
                 // the spider webs its room shut: not the guards' charging room (it took it over, docks and all — play of P47,
-                // 2026-12-05); the new roll only in that case, so other houses keep their robots
-                if (kind == RobotKind.Spider && l.IsChargingRoom(room.Id))
+                // 2026-12-05) nor their prison; the new roll only in that case, so other houses keep their robots
+                if (kind == RobotKind.Spider && Theirs(room))
                 {
-                    var others = rooms.FindAll(c => !l.IsChargingRoom(c.Id));
-                    if (others.Count == 0) others = open.FindAll(c => !l.IsChargingRoom(c.Id));
+                    var others = rooms.FindAll(c => !Theirs(c));
+                    if (others.Count == 0) others = open.FindAll(c => !Theirs(c));
                     if (others.Count > 0)
                     {
                         room = Weighted(others, rng, l, s.DeepRoomWeight);
@@ -296,7 +297,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// Doors in some of the remaining doorways (never together with a laser), more of them in flats and the hospital; a
-        /// flat's entry, a bathroom, a toilet, a bedroom and the plant room always have theirs.
+        /// flat's entry, a bathroom, a toilet, a bedroom, the plant room and the prison always have theirs.
         /// </summary>
         void SlidingDoors(List<LaserSpot> quiet)
         {
@@ -307,7 +308,7 @@ namespace Stealth.Level
             OwnDoors(l);
         }
 
-        /// <summary>Some of the doors are locked (own stream: the rest of the house does not shift). Never next to the lobby or of a lift's landing.</summary>
+        /// <summary>Some of the doors are locked (own stream: the rest of the house does not shift). Never next to the lobby, of a lift's landing or the prison's (a teammate walks in for the prisoner).</summary>
         void Locks()
         {
             var l = m_L;
@@ -319,6 +320,7 @@ namespace Stealth.Level
                 if (locks.NextDouble() >= m_B.LockedDoorChance || lobby || i == l.BoothDoor) continue;
                 var at = DoorRules.DoorwayAt(l, l.AutoDoors[i].position);
                 if (l.IsLiftLobby(at.RoomA) || l.IsLiftLobby(at.RoomB)) continue;
+                if (l.Plan.Rooms[at.RoomA].Type == RoomType.Prison || l.Plan.Rooms[at.RoomB].Type == RoomType.Prison) continue;
                 l.LockedDoors.Add(i);
             }
         }

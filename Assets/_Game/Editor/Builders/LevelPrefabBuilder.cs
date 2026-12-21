@@ -94,7 +94,8 @@ namespace Stealth.EditorTools
             var trofferDisc = Prefab($"{LevelPrefabs}/TrofferDisc.prefab", BuildTrofferDisc);
             var trofferBatten = Prefab($"{LevelPrefabs}/TrofferBatten.prefab", BuildTrofferBatten);
             var hatch = Prefab($"{LevelPrefabs}/Hatch.prefab", BuildHatch);
-            var window = Prefab($"{LevelPrefabs}/Window.prefab", BuildWindow);
+            var window = Prefab($"{LevelPrefabs}/Window.prefab", () => BuildWindow("Window", "window", LevelMetrics.WindowWidth));
+            var windowNarrow = Prefab($"{LevelPrefabs}/WindowNarrow.prefab", () => BuildWindow("WindowNarrow", "window_narrow", LevelMetrics.NarrowWindowWidth)); // (Tools/Blender/window_narrow.py)
             var exitSign = Prefab($"{LevelPrefabs}/ExitSign.prefab", BuildExitSign);
             var waySign = Prefab($"{LevelPrefabs}/WaySign.prefab", WayfindingBuilder.BuildWaySign);
             var floorSign = Prefab($"{LevelPrefabs}/FloorSign.prefab", WayfindingBuilder.BuildFloorSign);
@@ -344,6 +345,7 @@ namespace Stealth.EditorTools
                 art.VendingMachine = pVendingMachine;
             });
             // fields newer than the asset: filled without overwriting the rest
+            Link(levelArt, ref levelArt.WindowNarrow, windowNarrow);
             Link(levelArt, ref levelArt.RoomProbe, Prefab($"{LevelPrefabs}/RoomProbe.prefab", BuildRoomProbe));
             Link(levelArt, ref levelArt.LiveMirror, Prefab($"{LevelPrefabs}/LiveMirror.prefab", MirrorsBuilder.BuildLiveMirror));
             Link(levelArt, ref levelArt.BreachFrame, breach);
@@ -868,14 +870,14 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>Facade window; the glass lets the moonlight in (no shadow), the blinds stripe it.</summary>
-        static GameObject BuildWindow()
+        static GameObject BuildWindow(string name, string file, float width)
         {
-            var go = PropObject("Window", "window", "Blinds", "WindowFrame", "Window", collider: false);
+            var go = PropObject(name, file, "Blinds", "WindowFrame", "Window", collider: false);
             foreach (var r in Parts(go, "Eye")) r.shadowCastingMode = ShadowCastingMode.Off; // the moon shines in through it
             // the glass fills the wall's hole: bodies and items stop at it, sight and light pass (it is glass);
             // sound comes through muffled like a door
             var glass = go.AddComponent<BoxCollider>();
-            glass.size = new Vector3(LevelMetrics.WindowWidth, LevelMetrics.WindowHeight, LevelMetrics.WallThickness);
+            glass.size = new Vector3(width, LevelMetrics.WindowHeight, LevelMetrics.WallThickness);
             go.AddComponent<SoundBlocker>().Material = SoundMaterial.Door;
             return go;
         }

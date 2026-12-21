@@ -7,9 +7,9 @@ namespace Stealth.Level
     {
         public WingSpaceKind Kind { get; internal set; }
         public RectInt Rect { get; internal set; }
-        /// <summary>The wing it lies in (<see cref="BuildingPlan.Wings"/>; −1 for the court).</summary>
+        /// <summary>The wing it lies in (<see cref="BuildingPlan.Wings"/>; −1 for the court and the corridor past it).</summary>
         public int Wing { get; internal set; }
-        /// <summary>0 the wing's front side, 1 its back side (for the corridor and a core across the whole wing: 1).</summary>
+        /// <summary>0 the wing's front side, 1 its back side, 2 and 3 its core's rows (for the corridor and a core across the whole wing: 1).</summary>
         public int Side { get; internal set; }
         /// <summary>The room: the brief's (<see cref="WingSpaceKind.Room"/>, the court), or the plan's own (<see cref="WingSpaceKind.Filler"/>).</summary>
         public BriefRoom Room { get; internal set; }

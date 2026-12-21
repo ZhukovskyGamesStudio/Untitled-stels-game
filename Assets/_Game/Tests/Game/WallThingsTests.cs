@@ -105,11 +105,11 @@ namespace Stealth.Tests
                                                        Mathf.Abs(Vector3.Dot(p.Position - f.At(0f), f.Normal)) < 0.02f &&
                                                        Vector3.Dot(p.Position - f.A, f.Along) > size.x / 2f + 0.3f && Vector3.Dot(p.Position - f.A, f.Along) < f.Length - size.x / 2f - 0.3f),
                         $"seed {seed}: a {thing} at {p.Position} is not wholly on a wall");
-                    foreach (var (pos, _) in shell.Windows)
+                    foreach (var (pos, _, width) in shell.Windows)
                     {
                         var d = p.Position - pos;
                         if (Mathf.Abs(Vector3.Dot(d, n)) > 0.3f) continue;
-                        Assert.IsFalse(Mathf.Abs(Vector3.Dot(d, along)) < size.x / 2f + LevelMetrics.WindowWidth / 2f && Mathf.Abs(d.y) < size.y / 2f + LevelMetrics.WindowHeight / 2f,
+                        Assert.IsFalse(Mathf.Abs(Vector3.Dot(d, along)) < size.x / 2f + width / 2f && Mathf.Abs(d.y) < size.y / 2f + LevelMetrics.WindowHeight / 2f,
                             $"seed {seed}: a {thing} over the window at {pos}");
                     }
                     for (int j = 0; j < i; j++)

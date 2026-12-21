@@ -75,7 +75,7 @@ namespace Stealth.Level
             RoomTypes,       // rule enforcement and zoning (not where the location's plan typed the rooms)
             SpecialRooms,    // the main job, the storage room, the control room
             Ducts,           // the crawl ducts over the ceilings and the ways up to their grates
-            Zones,           // every room living, workshop, core or dead (the way out never the core), then the charging rooms by zone: the furniture follows it
+            Zones,           // every room living, workshop, core or dead (the way out never the core), then the charging rooms by zone and the prison: the furniture follows it
             Furnish,         // patrol points kept free, every room furnished, then walkable
             Guards,          // guards, devices, lasers, terminals (or the quiet house's own doors)
             Extras,          // key doors, crates, the point of interest, the main job's finish, the shelter map, the code safes' notes
@@ -203,7 +203,10 @@ namespace Stealth.Level
             // (the lid's hinge away from the side a climber steps off to; the basement's tunnel runs under the house)
             l.ShaftExit = HatchPlacer.ShaftExit(l.HatchPosition, entryRoom.Center);
             furnisher.Put(entryRoom, PropKind.ShaftHatch, l.HatchPosition, Mathf.Atan2(l.ShaftExit.x, l.ShaftExit.z) * Mathf.Rad2Deg);
-            l.BasementYaw = Basement.YawUnder(l.HatchPosition, new Rect(0f, 0f, l.SizeX, l.SizeZ));
+            // (a hospital's brief names the exit's room: the tunnel turned so its passage can come up there)
+            var named = l.Plan.Claimed(BriefClaim.Exit);
+            l.BasementYaw = Basement.YawUnder(l.HatchPosition, new Rect(0f, 0f, l.SizeX, l.SizeZ),
+                named == null ? null : f => HatchPlacer.TryHatchCorner(l, named, null, out _, q => HatchPlacer.ExitReachable(f, q)));
             l.BasementOrigin = Basement.Frame(l.HatchPosition, l.BasementYaw).Origin;
             l.EntryHatch = Basement.StashSpot(l.Cellar); // no hatch down there: where the team's stash is kept
             var exit = HatchPlacer.ExitRoom(l);
@@ -271,13 +274,25 @@ namespace Stealth.Level
             PlaceClimbs(h.L, h.Furnisher);
         }
 
+        /// <summary>
+        /// Half the square kept free round a patrol point, metres: in a program-first hospital's narrow rooms (3 m across) and in a prison just
+        /// the robot's width — the usual square took the middle of both long walls and left the room bare.
+        /// </summary>
+        static float PatrolRoom(LevelLayout l, Vector3 p)
+        {
+            var room = l.Plan.RoomAt(p + Vector3.up * 0.3f);
+            if (room is { Type: RoomType.Prison }) return 0.45f; // (its bunks along the walls of a small room)
+            if (!l.Plan.FromBrief) return 0.75f;
+            return room != null && !RoomTraits.Circulation(room.Type) && Mathf.Min(room.Bounds.width, room.Bounds.height) < 4.5f ? 0.45f : 0.75f;
+        }
+
         /// <summary>Patrol points (room centres and the middles of big rooms) kept free, every room furnished, then made walkable.</summary>
         static void Furnish(House h)
         {
             var l = h.L;
             var furnisher = h.Furnisher;
             PatrolPlan.Plan(l);
-            foreach (var p in l.PatrolPoints) furnisher.Reserve(LevelLayout.FloorOf(p.y), p, 0.75f);
+            foreach (var p in l.PatrolPoints) furnisher.Reserve(LevelLayout.FloorOf(p.y), p, PatrolRoom(l, p));
             l.WindowLimit = h.Building.WindowLimit(h.Seed); // the furniture keeps the windows clear: it must know which ones there are
             var watch = h.Watch;
             watch.Restart();
@@ -314,7 +329,10 @@ namespace Stealth.Level
         {
             DangerZones.Assign(h.L, h.Security.Danger);
             // the charging rooms by zone, so after the zones (the rooms test keeps every type)
-            if (!h.Building.EveryRoomType) ChargingRooms.Convert(h.L, h.Security.Charging);
+            if (!h.Building.EveryRoomType) {
+                ChargingRooms.Convert(h.L, h.Security.Charging);
+                Prison.Ensure(h.L); // (the robots' other room, after they took those for their docks)
+            }
         }
 
         /// <summary>The storage room's finish, key doors, crates, the point of interest, the main job's finish, the shelter map.</summary>
@@ -388,7 +406,7 @@ namespace Stealth.Level
                         var p = mid + n * (side * (face + depth)) + w.Dir * along;
                         var p3 = new Vector3(p.x, LevelLayout.FloorY(w.Floor) + 0.1f, p.y);
                         var here = plan.RoomAt(p3);
-                        if (here == null || here.Type is RoomType.Corridor or RoomType.IntensiveCare || (room != null && here != room) || l.NearStair(w.Floor, p3, 0.3f)) return false;
+                        if (here == null || here.Type is RoomType.Corridor or RoomType.IntensiveCare || plan.FromBrief && RoomTraits.OneDoor(here.Type) || (room != null && here != room) || l.NearStair(w.Floor, p3, 0.3f)) return false;
                         room = here;
                         // the space a doorway keeps free (Furnisher): a desk there would block the door
                         foreach (var other in plan.Openings)

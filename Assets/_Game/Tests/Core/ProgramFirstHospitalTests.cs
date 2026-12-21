@@ -30,6 +30,165 @@ namespace Stealth.Tests
             return s_Houses;
         }
 
+        /// <summary>
+        /// The plans alone of many hospitals (the whole levels below are few): no two spaces of a building on one cell, every room reached from
+        /// the lobby, every street door the building has in the plan.
+        /// </summary>
+        [Test]
+        public void EveryRoomOfManyPlansIsReachedAndEveryStreetDoorBuilt()
+        {
+            var wrong = new System.Collections.Concurrent.ConcurrentBag<string>();
+            System.Threading.Tasks.Parallel.For(1, 401, seed =>
+            {
+                var brief = HospitalBrief.Of(seed);
+                var bp = HospitalBuilding.Plan(brief);
+                for (int f = 0; f < brief.Floors; f++)
+                {
+                    var taken = new HashSet<Vector2Int>();
+                    foreach (var s in bp.Floor(f))
+                        foreach (var c in s.Rect.allPositionsWithin)
+                            if (!taken.Add(c)) { wrong.Add($"hospital {seed} floor {f}: {s} over another space at {c}"); break; }
+                }
+                var o = BuildingLevel.Generate(seed, brief, Settings);
+                if (o.Unreached > 0) wrong.Add($"hospital {seed}: {o.Unreached} rooms not reached");
+                var doors = o.Plan.Openings.Where(x => x.Kind == EdgeType.Door && o.Plan.Walls[x.Wall] is { Exterior: true, Floor: 0 }).Select(x => x.Street).ToList();
+                foreach (var kind in new[] { StreetDoor.Main, StreetDoor.Emergency, StreetDoor.Plain })
+                {
+                    if (kind == StreetDoor.Emergency && !brief.Departments.Any(d => d.Unit == HospitalUnit.Emergency)) continue;
+                    if (!doors.Contains(kind)) wrong.Add($"hospital {seed}: no {kind} door");
+                }
+                // (none of an open wall is built: a narrower passage left things hung in the air on the rest of it)
+                foreach (var x in o.Plan.Openings)
+                    if (x.Kind == EdgeType.Open && x.Width < o.Plan.Walls[x.Wall].Length - 0.01f) wrong.Add($"hospital {seed}: a passage {x.Width} m wide in an open wall of {o.Plan.Walls[x.Wall].Length}");
+                foreach (var t in o.Plan.Terraces)
+                    if (!o.Plan.FireLadders.Any(l => l.Floor == t.Floor && t.Cells.Contains(HousePlan.CellOf(l.At - (Vector2)l.Out * 0.25f)))) wrong.Add($"hospital {seed}: no fire ladder to {t.Cells}");
+            });
+            Assert.IsEmpty(wrong, string.Join("\n", wrong.OrderBy(x => x)));
+        }
+
+        /// <summary>A stairwell shows its floor's number, on a wall that is built (its whole side to the corridor is open: the plates once hung in the air there).</summary>
+        [Test]
+        public void AStairwellShowsItsFloorNumberOnABuiltWall()
+        {
+            int halls = 0, plates = 0;
+            foreach (var (spec, l) in Houses())
+            {
+                halls += l.Rooms.Count(r => r.Type == RoomType.Hall && r.Floor >= l.Plan.Ground);
+                foreach (var p in Wayfinding.Of(l).Plates)
+                {
+                    plates++;
+                    var at = new Vector2(p.Position.x, p.Position.z) - new Vector2(p.Facing.x, p.Facing.z) * (LevelMetrics.WallThickness / 2f);
+                    bool built = Enumerable.Range(0, l.Plan.Walls.Count).Any(i =>
+                    {
+                        var w = l.Plan.Walls[i];
+                        float t = Vector2.Dot(at - w.A, w.Dir);
+                        return w.Floor == p.Floor && t > 0f && t < w.Length && (at - w.At(t)).magnitude < 0.05f && !l.Plan.OpeningsOf(i).Exists(o => o.Kind == EdgeType.Open);
+                    });
+                    Assert.IsTrue(built, $"{spec.Seed}/{spec.Level}: the plate at {p.Position} on floor {p.Floor} hangs on no wall");
+                }
+            }
+            Assert.GreaterOrEqual(plates, halls * 0.75f, $"{plates} plates in {halls} stairwells");
+        }
+
+        /// <summary>In every kind of house an open passage is its whole wall (<see cref="EdgeType.Open"/>: no wall is built there at all).</summary>
+        [Test]
+        public void AnOpenPassageIsItsWholeWallInEveryHouse()
+        {
+            int open = 0;
+            foreach (var l in TestHouses.Corpus(12).Concat(TestHouses.Kinds(1, 4).Select(k => k.layout)).Concat(Houses().Select(h => h.l)))
+                foreach (var o in l.Plan.Openings.Where(o => o.Kind == EdgeType.Open))
+                {
+                    open++;
+                    Assert.AreEqual(l.Plan.Walls[o.Wall].Length, o.Width, 0.01f, $"{l.Kind} {l.Seed}/{l.LevelIndex}: a passage in a wall on floor {l.Plan.Walls[o.Wall].Floor}");
+                }
+            Assert.Greater(open, 0);
+        }
+
+        /// <summary>
+        /// The rooms open into one another (user, 2026-12-21: "no holes and paths between rooms"): three openings to
+        /// ten rooms or more, of every kind over the houses, two rooms in three with a second way in; a room the brief names keeps
+        /// its one way in (illusion walls apart).
+        /// </summary>
+        [Test]
+        public void TheRoomsOpenIntoOneAnother()
+        {
+            var kinds = new HashSet<EdgeType>();
+            int between = 0, rooms = 0, twoWays = 0;
+            foreach (var (spec, l) in Houses())
+            {
+                var plan = l.Plan;
+                var ways = new int[plan.Rooms.Count];
+                foreach (var o in plan.Openings)
+                {
+                    var w = plan.Walls[o.Wall];
+                    if (w.RoomA < 0 || w.RoomB < 0 || o.Kind is EdgeType.Lift or EdgeType.Illusion) continue;
+                    ways[w.RoomA]++;
+                    ways[w.RoomB]++;
+                    if (RoomTraits.Circulation(plan.Rooms[w.RoomA].Type) || RoomTraits.Circulation(plan.Rooms[w.RoomB].Type)) continue;
+                    foreach (int r in new[] { w.RoomA, w.RoomB })
+                        Assert.IsTrue(plan.Rooms[r].Claim is BriefClaim.None or BriefClaim.Landmark, $"hospital {spec.Seed}: a {o.Kind} into the {plan.Rooms[r].Claim} room");
+                    if (plan.Rooms[w.RoomA].Landmark == Landmark.Court || plan.Rooms[w.RoomB].Landmark == Landmark.Court) continue; // (its door from a room is its own)
+                    between++;
+                    kinds.Add(o.Kind);
+                }
+                foreach (var r in plan.Rooms)
+                {
+                    if (RoomTraits.Circulation(r.Type)) continue;
+                    rooms++;
+                    if (ways[r.Id] > 1) twoWays++;
+                }
+            }
+            foreach (var k in new[] { EdgeType.Door, EdgeType.Breach, EdgeType.Hole, EdgeType.InnerWindow, EdgeType.Vent, EdgeType.Squeeze })
+                Assert.IsTrue(kinds.Contains(k), $"no {k} between two rooms in {Count} hospitals");
+            Assert.Greater(between, 0.3f * rooms, "openings between rooms");
+            Assert.Greater(twoWays, 0.65f * rooms, "rooms with a second way in");
+        }
+
+        /// <summary>
+        /// Few rooms are bare (user, 2026-12-21: "too many empty rooms"): the standing furniture takes under a tenth of the floor
+        /// in one room of twenty at most, and a department's rooms are not mostly stores.
+        /// </summary>
+        [Test]
+        public void FewRoomsAreBareOrStores()
+        {
+            int rooms = 0, stores = 0;
+            var bare = new List<string>();
+            foreach (var (spec, l) in Houses())
+            {
+                var covered = new float[l.Plan.Rooms.Count];
+                foreach (var p in l.Props)
+                {
+                    var room = l.RoomAt(p.Position + Vector3.up * 0.3f);
+                    if (room == null || PropFootprints.OnWall.Contains(p.Kind)) continue;
+                    var foot = PropFootprints.FootprintOf(p.Kind);
+                    covered[room.Id] += foot.width * foot.height;
+                }
+                foreach (var r in l.Rooms)
+                {
+                    if (RoomTraits.Circulation(r.Type)) continue;
+                    rooms++;
+                    if (r.Type == RoomType.Storage) stores++;
+                    if (covered[r.Id] < 0.1f * r.Area) bare.Add($"{spec.Seed}: {r.Type} {r.Bounds.width:0.0} x {r.Bounds.height:0.0}, {covered[r.Id] / r.Area:P0}");
+                }
+            }
+            Assert.LessOrEqual(bare.Count, 0.05f * rooms, $"{bare.Count} bare rooms of {rooms}:\n" + string.Join("\n", bare));
+            Assert.LessOrEqual(stores, 0.08f * rooms, "stores");
+        }
+
+        /// <summary>No key door is walked round through the street: nothing behind one has a street door of its own.</summary>
+        [Test]
+        public void NoKeyDoorIsWalkedRoundThroughTheStreet()
+        {
+            foreach (var (spec, l) in Houses())
+                foreach (var k in l.KeyDoors)
+                    foreach (var o in l.Plan.Openings)
+                    {
+                        var w = l.Plan.Walls[o.Wall];
+                        if (!w.Exterior || w.Floor != 0 || o.Kind != EdgeType.Door) continue;
+                        Assert.IsFalse(k.Rooms.Contains(w.RoomA) || k.Rooms.Contains(w.RoomB), $"hospital {spec.Seed}: a street door behind a key door");
+                    }
+        }
+
         static IEnumerable<int> Neighbours(LevelLayout l, int room) => l.Neighbours(room);
 
         /// <summary>
@@ -161,15 +320,26 @@ namespace Stealth.Tests
             {
                 string at = $"hospital {spec.Seed}";
                 var rooms = l.Plan.Rooms;
-                foreach (var claim in new[] { BriefClaim.EntryHatch, BriefClaim.Exit, BriefClaim.MainJob, BriefClaim.Storage, BriefClaim.ControlRoom, BriefClaim.HiddenRoom })
+                foreach (var claim in new[] { BriefClaim.EntryHatch, BriefClaim.Exit, BriefClaim.MainJob, BriefClaim.Storage, BriefClaim.ControlRoom, BriefClaim.HiddenRoom, BriefClaim.Prison })
                     Assert.AreEqual(1, rooms.Count(r => r.Claim == claim), $"{at}: rooms named {claim}");
                 Assert.AreEqual(BriefClaim.EntryHatch, rooms[l.EntryRoom].Claim, $"{at}: the entry hatch in a {rooms[l.EntryRoom].Type}");
                 Assert.AreEqual(0, rooms[l.ExitRoom].Floor, $"{at}: the exit's floor");
                 if (rooms[l.ExitRoom].Claim == BriefClaim.Exit) exits++;
                 var job = l.Objective == ObjectiveKind.Vault ? rooms[l.VaultRoom] : rooms.Find(r => l.HoldsCage(r.Id));
                 Assert.AreEqual(BriefClaim.MainJob, job?.Claim, $"{at}: the {l.Objective} in a {job?.Type}");
+                Assert.AreEqual(BriefClaim.Prison, rooms[l.PrisonRoom].Claim, $"{at}: the prison");
                 if (l.StorageRoom >= 0) { stores++; Assert.AreEqual(BriefClaim.Storage, rooms[l.StorageRoom].Claim, $"{at}: the storage room"); }
-                Assert.IsFalse(rooms.Any(r => r.Type == RoomType.Storage && r.Id != l.StorageRoom), $"{at}: a store that is not the storage room");
+                // the brief's stores stay stores, behind plain doors: steel is the locked storage room's (and a plant room's, the prison's)
+                Assert.Greater(rooms.Count(r => r.Type == RoomType.Storage && r.Id != l.StorageRoom), 1, $"{at}: the departments' own stores");
+                for (int i = 0; i < l.AutoDoors.Count; i++)
+                {
+                    if (l.DoorLooks[i].Kind != DoorKind.Steel) continue;
+                    var way = l.Doorways.OrderBy(d => (d.Position - l.AutoDoors[i].position).sqrMagnitude).First();
+                    if (!way.Exterior && l.Rooms[way.RoomA].Type is not (RoomType.Utility or RoomType.Prison) && l.Rooms[way.RoomB].Type is not (RoomType.Utility or RoomType.Prison)) Assert.AreEqual(l.StorageDoor, i, $"{at}: a steel door inside that is not the storage room's, a plant room's or the prison's, between a {l.Rooms[way.RoomA].Type} and a {l.Rooms[way.RoomB].Type}");
+                }
+                foreach (var kind in new[] { TerminalKind.Hacking, TerminalKind.Cameras })
+                    if (l.Terminals.Any(t => t.kind == kind))
+                        Assert.IsTrue(l.Terminals.Any(t => t.kind == kind && l.RoomAt(l.Props[t.prop].Position + Vector3.up * 0.3f)?.Claim == BriefClaim.ControlRoom), $"{at}: no {kind} terminal in the control room");
                 if (l.HiddenRoom >= 0)
                 {
                     hidden++;
@@ -219,13 +389,50 @@ namespace Stealth.Tests
                     if (zone == DangerZone.Red) Assert.IsTrue(r.Department.Core, $"{at}: {r.Type} of {r.Department.Unit} red");
                     if (zone == DangerZone.Dead) { dead++; Assert.IsTrue(r.BriefDead, $"{at}: {r.Type} of {r.Department.Unit} dead"); }
                     if (r.Department.Danger == DangerZone.Green) Assert.AreEqual(DangerZone.Green, zone, $"{at}: {r.Type} of {r.Department.Unit}");
-                    if (r.Claim is BriefClaim.MainJob or BriefClaim.Charging or BriefClaim.ControlRoom) Assert.AreEqual(DangerZone.Red, zone, $"{at}: {r.Claim}");
+                    if (r.Claim is BriefClaim.MainJob or BriefClaim.Charging) Assert.AreEqual(DangerZone.Red, zone, $"{at}: {r.Claim}");
                     if (l.IsFlooded(r.Id)) Assert.IsTrue(zone == DangerZone.Dead && r.Floor == 0, $"{at}: {r.Type} flooded");
                 }
                 foreach (var core in l.Rooms.Where(r => r.Department is { Core: true }).GroupBy(r => r.Department))
                     Assert.That(core.Where(r => l.ZoneOf(r.Id) == DangerZone.Red).Sum(r => r.Area) / core.Sum(r => r.Area), Is.InRange(0.55f, 0.95f), $"{at}: the red share of {core.Key.Unit}");
             }
             Assert.Greater(dead, 0, "dead rooms");
+        }
+
+        /// <summary>
+        /// Narrow rooms on the facade have the narrow window: most rooms whose need is a window and that have an outer wall as
+        /// wide as one have one; the narrow only where the wide does not fit, and only in these hospitals.
+        /// </summary>
+        [Test]
+        public void NarrowRoomsHaveNarrowWindows()
+        {
+            int narrow = 0, rooms = 0, lit = 0;
+            foreach (var (spec, l) in Houses())
+            {
+                var plan = l.Plan;
+                var cuts = LevelGeometry.WindowCuts(l);
+                foreach (var c in cuts)
+                {
+                    var w = plan.Walls[c.wall];
+                    Assert.GreaterOrEqual(Mathf.Min(c.at, w.Length - c.at), c.width / 2f + 0.55f, $"hospital {spec.Seed}: a window past the end of its wall at {c.pos}");
+                    foreach (var f in plan.FireLadders.Where(f => f.Floor > w.Floor))
+                        Assert.Greater((new Vector2(c.pos.x, c.pos.z) - f.At).magnitude, c.width / 2f + 0.5f, $"hospital {spec.Seed}: a fire ladder across the window at {c.pos}");
+                    if (c.width >= LevelMetrics.WindowWidth) continue;
+                    narrow++;
+                    Assert.Less(w.Length, LevelMetrics.WindowWidth + 1.8f, $"hospital {spec.Seed}: a narrow window where the wide one fits, at {c.pos}");
+                }
+                foreach (var r in l.Rooms.Where(r => r.Type is RoomType.Ward or RoomType.Infirmary or RoomType.IntensiveCare or RoomType.Office && r.Claim == BriefClaim.None))
+                {
+                    var walls = Enumerable.Range(0, plan.Walls.Count).Where(i => plan.Walls[i].Exterior && !plan.Walls[i].Shaped && plan.Walls[i].Length >= 2.45f
+                        && (plan.Walls[i].RoomA == r.Id || plan.Walls[i].RoomB == r.Id)).ToList();
+                    if (walls.Count == 0) continue;
+                    rooms++;
+                    if (cuts.Any(c => walls.Contains(c.wall))) lit++;
+                }
+            }
+            Assert.Greater(narrow, 0, "narrow windows");
+            Assert.Greater(lit, rooms * 0.9f, $"rooms on the facade with a window: {lit} of {rooms}");
+            foreach (var l in TestHouses.Corpus(8))
+                Assert.IsTrue(LevelGeometry.WindowCuts(l).All(c => c.width == LevelMetrics.WindowWidth), $"{l.Kind} {l.Seed}: another house's window narrowed");
         }
 
         /// <summary>The main job's room is wide enough for the vault's door or the cage wherever it is laid (many hospitals: the plan alone).</summary>

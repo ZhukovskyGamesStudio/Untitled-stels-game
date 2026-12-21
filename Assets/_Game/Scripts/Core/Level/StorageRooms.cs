@@ -18,7 +18,7 @@ namespace Stealth.Level
         /// one door and nothing else), checked: its only way in is that door. A storage room that is not (the plan could not
         /// keep it a dead end) — or a second one — becomes an office. A hospital's brief names it
         /// (<see cref="BriefClaim.Storage"/>), in every hospital: that one is it where the house has a storage room
-        /// (<paramref name="wanted"/>), else an office.
+        /// (<paramref name="wanted"/>); a brief's other stores are the departments' own and stay stores, their doors like any other room's.
         /// </summary>
         public static void Plan(LevelLayout l, FeatureSettings s, bool wanted = false)
         {
@@ -30,7 +30,11 @@ namespace Stealth.Level
                 if (room.Type != RoomType.Storage) continue;
                 bool named = !plan.FromBrief || (wanted && room.Claim == BriefClaim.Storage);
                 int door = named && l.StorageRoom < 0 && Fits(l, room, rule) && all.Contains(room.Id) ? OnlyDoor(l, room.Id, all) : -1;
-                if (door < 0) { room.Type = RoomType.Office; continue; }
+                if (door < 0)
+                {
+                    if (!plan.FromBrief) room.Type = RoomType.Office;
+                    continue;
+                }
                 l.StorageRoom = room.Id;
                 l.StorageDoorway = door;
             }

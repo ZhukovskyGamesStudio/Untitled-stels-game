@@ -141,7 +141,8 @@ namespace Stealth.Level
         {
             if (Either(a, b, t => t is RoomType.Operating or RoomType.Morgue)) return DoorKind.ClinicSwing; // (swing doors: a trolley goes through)
             if (DoorRules.Circulation(a.Type) && DoorRules.Circulation(b.Type)) return DoorKind.ClinicSwing; // the corridor's dividing doors
-            if (Either(a, b, t => t is RoomType.Storage)) return DoorKind.Steel;
+            // steel is the locked storage room's; a department's own store has a door like the rooms beside it
+            if (Either(a, b, t => t is RoomType.Storage) && (!l.Plan.FromBrief || a.Id == l.StorageRoom || b.Id == l.StorageRoom)) return DoorKind.Steel;
             return DoorKind.Clinic;
         }
     }

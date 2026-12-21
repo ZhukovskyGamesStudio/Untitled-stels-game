@@ -109,14 +109,14 @@ namespace Stealth.Tests
             int officeSeed = Enumerable.Range(5, 50).First(x => HouseKinds.Of(x, 1) == HouseKind.Office);
             var s = TestHouses.Make(officeSeed, 1, onlyServers);
             // the locked storage room comes from the house's features, not from the weights
-            // (the plant room off the lobby is one of them, and the robots' charging room, taken over)
+            // (the plant room off the lobby is one of them, and the robots' charging room and prison, taken over)
             // (an office of blocks cuts its rooms before it types them: a room no server room's rule fits — too big, too
             // small — is plain: an office or open space)
             int servers = 0, plain = 0;
             foreach (var room in s.Rooms)
             {
                 Assert.IsTrue(room.Type is RoomType.Server or RoomType.Office or RoomType.OpenSpace or RoomType.Lobby or RoomType.Corridor or RoomType.Hall or RoomType.Storage
-                    or RoomType.Utility or RoomType.ChargingStation, room.Type.ToString());
+                    or RoomType.Utility or RoomType.ChargingStation or RoomType.Prison, room.Type.ToString());
                 if (room.Type == RoomType.Server) servers++;
                 else if (room.Type is RoomType.Office or RoomType.OpenSpace) plain++;
             }

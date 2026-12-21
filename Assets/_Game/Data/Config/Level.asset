@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Level
   m_EditorClassIdentifier: Stealth.Game::Stealth.Configs.LevelConfig
   Building:
+    ProgramFirstHospitals: 1
     RoomWeights:
     - Room: 1
       Weight: 28

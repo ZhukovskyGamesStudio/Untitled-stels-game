@@ -60,6 +60,8 @@ namespace Stealth.Level
         /// </summary>
         public const float InnerWindowWidth = 1.6f, InnerWindowSill = 0.9f, InnerWindowHeight = 1.25f;
         public const float WindowWidth = 2.4f;   // the window model's opening
+        /// <summary>The narrow window of a program-first hospital's narrow rooms (LevelArt.WindowNarrow), as high.</summary>
+        public const float NarrowWindowWidth = 1.2f;
         public const float WindowHeight = 1.2f;
         public const float WindowCenterY = 1.7f; // above the floor
         /// <summary>World-space text (route panels, the stash board): drawn after the style filter, so every style keeps it readable.</summary>

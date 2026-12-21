@@ -61,6 +61,10 @@ namespace Stealth.Tests
             }
         }
 
+        /// <summary>The room's type before the robots took it for their docks or their prison.</summary>
+        static RoomType Was(LevelLayout l, PlanRoom r) =>
+            l.ChargingFrom.TryGetValue(r.Id, out var was) ? was : r.Type == RoomType.Prison ? l.PrisonFrom ?? r.Type : r.Type;
+
         [Test]
         public void AFlatIsAHallwayABathroomAKitchenAndRooms()
         {
@@ -69,8 +73,8 @@ namespace Stealth.Tests
                 string name = $"{l.Seed}/{l.LevelIndex}";
                 foreach (var flat in l.Rooms.Where(r => r.Flat >= 0).GroupBy(r => r.Flat))
                 {
-                    // (the robots' charging room takes a room of a ground-floor flat: ChargingRooms, as the room it was)
-                    var types = flat.Select(r => l.ChargingFrom.TryGetValue(r.Id, out var was) ? was : r.Type).ToList();
+                    // (the robots' charging room and prison take rooms of the flats: each as the room it was)
+                    var types = flat.Select(r => Was(l, r)).ToList();
                     Assert.AreEqual(1, types.Count(t => t == RoomType.FlatHall), $"{name}: flat {flat.Key} has its hallway");
                     Assert.AreEqual(1, types.Count(t => t == RoomType.Bathroom), $"{name}: and its bathroom");
                     Assert.AreEqual(1, types.Count(t => t == RoomType.Living), $"{name}: and its living room");
@@ -150,7 +154,7 @@ namespace Stealth.Tests
             {
                 string name = $"{l.Seed}/{l.LevelIndex}";
                 string Floor(int f) => string.Join(";", l.Rooms.Where(r => r.Floor == f).OrderBy(r => r.Bounds.xMin).ThenBy(r => r.Bounds.yMin)
-                    .Select(r => $"{r.Type}@{r.Bounds.xMin:0.0},{r.Bounds.yMin:0.0},{r.Bounds.width:0.0}x{r.Bounds.height:0.0}"));
+                    .Select(r => $"{Was(l, r)}@{r.Bounds.xMin:0.0},{r.Bounds.yMin:0.0},{r.Bounds.width:0.0}x{r.Bounds.height:0.0}"));
                 // (the vault's doorway is widened and moved along its wall afterwards: the one door that may differ)
                 var vault = l.VaultDoorway >= 0 ? l.Doorways[l.VaultDoorway].Position : new Vector3(-99f, 0f, -99f);
                 bool AtVault(PlanOpening o) { var p = l.Plan.Walls[o.Wall].At(o.At); return new Vector2(p.x - vault.x, p.y - vault.z).magnitude < 1.5f; }

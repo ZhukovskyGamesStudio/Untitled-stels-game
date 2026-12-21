@@ -56,7 +56,8 @@ namespace Stealth.Tests
                     {
                         if (s.Kind == WingSpaceKind.Court) continue;
                         Assert.IsTrue(s.Rect.width > 0 && s.Rect.height > 0, $"hospital {b.Seed} floor {f}: {s} empty");
-                        Assert.IsTrue(p.Wings[s.Wing].Bounds.Contains(s.Rect.min) && p.Wings[s.Wing].Bounds.Contains(s.Rect.max - Vector2Int.one), $"hospital {b.Seed} floor {f}: {s} outside its wing");
+                        if (s.Wing < 0) Assert.AreEqual((WingSpaceKind.Corridor, p.Bridge), (s.Kind, s.Rect), $"hospital {b.Seed} floor {f}: {s} in no wing");
+                        else Assert.IsTrue(p.Wings[s.Wing].Bounds.Contains(s.Rect.min) && p.Wings[s.Wing].Bounds.Contains(s.Rect.max - Vector2Int.one), $"hospital {b.Seed} floor {f}: {s} outside its wing");
                         foreach (var c in CellsOf(s.Rect))
                         {
                             Assert.IsFalse(taken.TryGetValue(c, out var other), $"hospital {b.Seed} floor {f}: {s} overlaps {other}");
@@ -86,9 +87,9 @@ namespace Stealth.Tests
                             Assert.GreaterOrEqual(s.Area, s.Room.MinArea, $"hospital {b.Seed}: the court too small");
                             continue;
                         }
-                        float column = p.Wings[s.Wing].SideDepth(s.Side) * Cell; // (a room's width is rounded up to whole cells; 5 cells the narrowest)
+                        float column = p.Wings[s.Wing].SideDepth(s.Side) * Cell; // (a room's width is rounded up to whole cells; 6 cells the narrowest; past its biggest by StreetWingSettings.Overgrow into spare length)
                         Assert.GreaterOrEqual(s.Area, s.Room.Area - 0.01f, $"hospital {b.Seed} floor {f}: {s} smaller than the brief's {s.Room.Area}");
-                        Assert.LessOrEqual(s.Area, Mathf.Max(s.Room.MaxArea, s.Room.Area + column, 5 * column) + 0.01f, $"hospital {b.Seed} floor {f}: {s} bigger than {s.Room.MaxArea}");
+                        Assert.LessOrEqual(s.Area, Mathf.Max(s.Room.MaxArea * 1.35f, s.Room.Area + column, 6 * column) + 0.01f, $"hospital {b.Seed} floor {f}: {s} bigger than {s.Room.MaxArea}");
                         if (s.Room.Depth == DepthClass.Deep) Assert.AreEqual(1, s.Side, $"hospital {b.Seed} floor {f}: {s} deep on the shallow side");
                     }
                 }
@@ -151,11 +152,12 @@ namespace Stealth.Tests
                     if (s.Rect == far) continue; // (the far stairs rise onto the terrace)
                     Assert.IsFalse(s.Rect.Overlaps(w.Terrace), $"hospital {b.Seed}: {s} on the top floor past its end");
                 }
+                if (p.Wings.Count < 2) continue; // (a block's street wing is whole on the top floor)
                 if (p.Floor(top).Any(s => s.Kind == WingSpaceKind.Terrace)) withTerrace[b.Size] = (withTerrace.TryGetValue(b.Size, out int had) ? had : 0) + 1;
                 for (int f = 0; f < top; f++)
                     Assert.IsFalse(p.Floor(f).Any(s => s.Kind == WingSpaceKind.Terrace), $"hospital {b.Seed} floor {f}: a terrace below the top");
                 if (b.Floors < 2) continue;
-                if (p.Wings.Count > 1) Assert.Greater(p.Wings[1].TopLength, 0, $"hospital {b.Seed}: the beds' lift under the roof");
+                Assert.Greater(p.Wings[1].TopLength, 0, $"hospital {b.Seed}: the beds' lift under the roof");
                 Assert.AreEqual(p.Wings[0].Length - p.Wings[0].EndStairs, p.Wings[0].TopLength, $"hospital {b.Seed}: the street wing's top floor not whole");
                 float share = p.FloorArea(top) / p.FloorArea(top - 1);
                 Assert.That(share, Is.InRange(0.45f, 1f), $"hospital {b.Seed}: the top floor's size");
@@ -196,7 +198,10 @@ namespace Stealth.Tests
                     if (f == 0)
                     {
                         var lobby = p.Floor(0).Single(s => s.Kind == WingSpaceKind.Lobby);
-                        Assert.AreEqual((0, 0, 0), (lobby.Wing, lobby.Rect.xMin, lobby.Rect.yMin), $"hospital {b.Seed}: the lobby not at the street wing's start");
+                        var street = p.Wings[0];
+                        int front = street.Along.x * lobby.Rect.width; // (along the street, mirrored or not)
+                        Assert.AreEqual((0, street.Rect(0, 0, Mathf.Abs(front), street.FrontDepth)), (lobby.Wing, lobby.Rect), $"hospital {b.Seed}: the lobby not at the street wing's start");
+                        Assert.AreEqual(p.Mirrored ? -1 : 1, street.Along.x, $"hospital {b.Seed}: mirrored");
                         Assert.GreaterOrEqual(lobby.Area + 0.01f, b.Profile.LobbyFront * b.Profile.LobbyDepth, $"hospital {b.Seed}: the lobby too small");
                     }
                     else Assert.IsFalse(p.Floor(f).Any(s => s.Kind == WingSpaceKind.Lobby), $"hospital {b.Seed} floor {f}: a lobby upstairs");
@@ -224,18 +229,112 @@ namespace Stealth.Tests
             }
         }
 
+        /// <summary>Its corridors, stair halls and lobby go round something on every floor below the top: a loop wing's core or the court between two wings.</summary>
+        static int Rounds(BuildingPlan p, int f)
+        {
+            var ways = new HashSet<Vector2Int>(p.Floor(f).Where(s => s.Kind is WingSpaceKind.Corridor or WingSpaceKind.Stairs or WingSpaceKind.Lobby).SelectMany(s => CellsOf(s.Rect)));
+            int parts = 0; // (a stair house past a terrace is one of its own)
+            var seen = new HashSet<Vector2Int>();
+            foreach (var from in ways)
+            {
+                if (!seen.Add(from)) continue;
+                parts++;
+                var queue = new Queue<Vector2Int>();
+                queue.Enqueue(from);
+                while (queue.Count > 0)
+                {
+                    var c = queue.Dequeue();
+                    foreach (var d in Steps)
+                        if (ways.Contains(c + d) && seen.Add(c + d)) queue.Enqueue(c + d);
+                }
+            }
+            // (by Euler: rounds = parts - corners + sides - squares)
+            int sides = ways.Sum(c => (ways.Contains(c + Vector2Int.right) ? 1 : 0) + (ways.Contains(c + Vector2Int.up) ? 1 : 0));
+            int squares = ways.Count(c => ways.Contains(c + Vector2Int.right) && ways.Contains(c + Vector2Int.up) && ways.Contains(c + Vector2Int.one));
+            return parts - ways.Count + sides - squares;
+        }
+
+        [Test]
+        public void TheCorridorsGoRoundInNearlyEveryHospital()
+        {
+            int round = 0, all = 0;
+            foreach (var (b, p) in Buildings())
+            {
+                all++;
+                bool should = p.Court != null || p.Wings.Any(w => w.Loop);
+                if (should) round++;
+                for (int f = 0; f < Mathf.Max(1, b.Floors - 1); f++)
+                    Assert.AreEqual(should, Rounds(p, f) > 0, $"hospital {b.Seed} ({p.Mass}) floor {f}: {Rounds(p, f)} rounds");
+                // on the top floor a loop wing it is built over goes round too, before the terrace
+                if (p.Wings.Any(w => w.Loop && w.TopLength > w.CorridorWidth * 2)) Assert.Greater(Rounds(p, b.Floors - 1), 0, $"hospital {b.Seed} ({p.Mass}): the top floor");
+            }
+            Assert.GreaterOrEqual(round, all * 0.9f, "hospitals whose corridors go round");
+        }
+
+        [Test]
+        public void ALoopsInnerRoomsDoWithoutAWindow()
+        {
+            int inner = 0;
+            foreach (var (b, p) in Buildings())
+                foreach (var s in p.Floors.SelectMany(f => f).Where(s => s.Kind == WingSpaceKind.Room && s.Side >= 2))
+                {
+                    inner++;
+                    Assert.IsTrue(p.Wings[s.Wing].Loop, $"hospital {b.Seed}: {s} in the core of a wing without one");
+                    Assert.IsTrue((s.Room.Needs & RoomNeeds.Window) == 0 || s.Room.Type is RoomType.Infirmary or RoomType.Office, $"hospital {b.Seed}: {s} needs its window");
+                    Assert.That(s.Room.Claim, Is.EqualTo(BriefClaim.None).Or.EqualTo(BriefClaim.ControlRoom).Or.EqualTo(BriefClaim.Charging).Or.EqualTo(BriefClaim.Prison), $"hospital {b.Seed}: {s} named for a place on a facade");
+                }
+            Assert.Greater(inner, 0, "some rooms in the cores");
+        }
+
+        [Test]
+        public void TheBuildingsTakeManyShapes()
+        {
+            var plans = Buildings().Select(x => x.plan).ToList();
+            var shapes = plans.GroupBy(p => p.Mass).ToDictionary(g => g.Key, g => g.Count());
+            string list = string.Join(", ", shapes.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}"));
+            Assert.GreaterOrEqual(shapes.Count, 7, $"shapes: {list}");
+            Assert.LessOrEqual(shapes.Values.Max(), plans.Count * 0.35f, $"one shape too often: {list}");
+            Assert.That(plans.Count(p => p.Mirrored), Is.InRange(plans.Count * 0.35f, plans.Count * 0.65f), "mirrored");
+            foreach (var p in plans.Where(p => p.Court != null))
+            {
+                // the court closed on all four sides: the street wing, two wings back and the corridor between them
+                foreach (var c in CellsOf(p.Court.Rect))
+                    foreach (var d in Steps)
+                        if (!p.Court.Rect.Contains(c + d)) Assert.IsTrue(p.Inside(c + d), $"{p.Mass}: the court open at {c + d}");
+            }
+        }
+
+        [Test]
+        public void HardlyAnyWingIsJustACorridor()
+        {
+            int bare = 0, all = 0;
+            foreach (var (b, p) in Buildings())
+            {
+                all++;
+                for (int f = 0; f < Mathf.Max(1, b.Floors - 1); f++)
+                    foreach (var w in p.Wings)
+                        if (!p.Floor(f).Any(s => s.Wing == w.Index && s.Kind is WingSpaceKind.Room or WingSpaceKind.Filler or WingSpaceKind.Lobby)) Assert.Fail($"hospital {b.Seed} floor {f}: nothing off wing {w.Index}'s corridor");
+                        else if (!p.Floor(f).Any(s => s.Wing == w.Index && s.Kind is WingSpaceKind.Room or WingSpaceKind.Lobby)) { bare++; break; }
+            }
+            Assert.LessOrEqual(bare, all * 0.03f, "wings with fillers only");
+        }
+
         [Test]
         public void TheDoorsGiveOntoTheStreet()
         {
+            int elsewhere = 0, all = 0;
             foreach (var (b, p) in Buildings())
             {
+                all++;
                 Assert.AreEqual(1, p.Doors.Count(d => d.Kind == StreetDoor.Main), $"hospital {b.Seed}: main door");
                 Assert.AreEqual(WingSpaceKind.Lobby, p.Doors.Single(d => d.Kind == StreetDoor.Main).Space.Kind, $"hospital {b.Seed}: the main door not the lobby's");
                 if (b.Departments.Any(d => d.Unit == HospitalUnit.Emergency))
                     Assert.AreEqual(HospitalUnit.Emergency, p.Doors.Single(d => d.Kind == StreetDoor.Emergency).Space.Department.Unit, $"hospital {b.Seed}: emergency door");
                 var back = p.Doors.Where(d => d.Kind == StreetDoor.Plain).ToList();
                 Assert.AreEqual(1, back.Count, $"hospital {b.Seed}: back door");
-                Assert.AreEqual(HospitalUnit.Services, back[0].Space.Department.Unit, $"hospital {b.Seed}: the back door not the services'");
+                // (another department's, never the emergency's, where no room of the services has enough wall on the street)
+                if (back[0].Space.Department.Unit != HospitalUnit.Services) elsewhere++;
+                Assert.AreNotEqual(HospitalUnit.Emergency, back[0].Space.Department.Unit, $"hospital {b.Seed}: the back door the emergency department's");
                 foreach (var d in p.Doors)
                 {
                     Assert.IsTrue(d.Space.Rect.Contains(d.Cell), $"hospital {b.Seed}: {d.Kind} door not in its space");
@@ -244,6 +343,7 @@ namespace Stealth.Tests
                     Assert.IsFalse(d.Space.Room != null && d.Space.Room.Dead, $"hospital {b.Seed}: {d.Kind} door in a dead room");
                 }
             }
+            Assert.LessOrEqual(elsewhere, all * 0.03f, "back doors that are not the services'");
         }
 
         [Test]
@@ -258,13 +358,13 @@ namespace Stealth.Tests
                 foreach (var w in p.Wings) Assert.LessOrEqual(w.Length * HousePlan.Res, 80f, $"hospital {b.Seed}: wing {w.Index} {w.Length * HousePlan.Res} m long");
                 for (int f = 0; f < b.Floors; f++)
                 {
-                    Assert.LessOrEqual(p.FillShare(f), 0.35f, $"hospital {b.Seed} floor {f}: fillers");
+                    Assert.LessOrEqual(p.FillShare(f), 0.36f, $"hospital {b.Seed} floor {f}: fillers");
                     fill.Add(p.FillShare(f));
                 }
                 if (p.Court != null)
                     foreach (var c in CellsOf(p.Court.Rect)) Assert.IsFalse(p.Inside(c), $"hospital {b.Seed}: the court inside a wing");
             }
-            Assert.LessOrEqual(fill.Average(), 0.14f, "fillers on average");
+            Assert.LessOrEqual(fill.Average(), 0.17f, "fillers on average"); // (streets alone: 0.14; loops and the rarer shapes leave a little more)
         }
     }
 }

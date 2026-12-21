@@ -653,12 +653,14 @@ namespace Stealth.Level
 
         /// <summary>
         /// A floor number in every stairwell, on each floor from the ground up, on the wall of its door onto the floor beside
-        /// the door (the side with more wall, clear of other doorways and of the flights).
+        /// the door (the side with more wall, clear of other doorways and of the flights); a stairwell open to the floor along
+        /// that whole wall has it on the nearest of its other walls.
         /// </summary>
         static void Plates(WayPlan w, LevelLayout l)
         {
             var plan = l.Plan;
             var done = new HashSet<(int room, int floor)>();
+            var bare = new List<(int room, Doorway way)>();
             foreach (var d in l.Doorways)
             {
                 if (d.Floor < plan.Ground || d.Kind is not (EdgeType.Door or EdgeType.Open) || d.Exterior) continue;
@@ -708,21 +710,82 @@ namespace Stealth.Level
                             if (t + PlateHalfWidth > t0 && t - PlateHalfWidth < t1) { free = false; break; }
                         if (!free) continue;
                         var mid = a + dir * t + new Vector3(0f, y, 0f) + face;
-                        // what the plate takes: its width along the wall, a hand's depth out from it on its own side
-                        var centre = mid + facing * 0.08f;
-                        float halfX = Mathf.Abs(dir.x) * (PlateHalfWidth + 0.1f) + Mathf.Abs(dir.z) * 0.1f;
-                        float halfZ = Mathf.Abs(dir.z) * (PlateHalfWidth + 0.1f) + Mathf.Abs(dir.x) * 0.1f;
-                        var foot = new Rect(centre.x - halfX, centre.z - halfZ, 2f * halfX, 2f * halfZ);
-                        foreach (var st in l.Stairs)
-                            if ((st.Floor == d.Floor || st.Floor + 1 == d.Floor) && StairHoles.StairArea(st, 0.05f).Overlaps(foot)) { free = false; break; }
-                        if (!free) continue;
+                        if (OnFlights(l, d.Floor, PlateFoot(mid, facing, dir))) continue;
                         w.Plates.Add(new WayPlate { Floor = d.Floor, Position = mid, Facing = facing, Number = d.Floor - plan.Ground + 1 });
                         done.Add((hall, d.Floor));
                         break;
                     }
                     if (done.Contains((hall, d.Floor))) break;
                 }
+                if (!done.Contains((hall, d.Floor))) bare.Add((hall, d));
             }
+            foreach (var (hall, way) in bare)
+                if (!done.Contains((hall, way.Floor)) && PlateOnAnotherWall(w, l, hall, way)) done.Add((hall, way.Floor));
+        }
+
+        /// <summary>The number of a stairwell with no wall left beside its way in: on an inner wall of it with no doorway, clear of the flights and of what stands there, nearest the way in.</summary>
+        static bool PlateOnAnotherWall(WayPlan w, LevelLayout l, int hall, Doorway way)
+        {
+            var plan = l.Plan;
+            WayPlate? best = null;
+            float nearest = float.MaxValue;
+            for (int i = 0; i < plan.Walls.Count; i++)
+            {
+                var wall = plan.Walls[i];
+                if (wall.Floor != way.Floor || wall.Exterior || wall.Railing || wall.Shaped || wall.RoomA != hall && wall.RoomB != hall || plan.OpeningsOf(i).Count > 0) continue;
+                var dir = new Vector3(wall.Dir.x, 0f, wall.Dir.y);
+                var facing = new Vector3(-dir.z, 0f, dir.x);
+                float end = LevelMetrics.WallThickness + PlateHalfWidth;
+                for (float t = end; t <= wall.Length - end; t += 0.25f)
+                {
+                    var p = wall.At(t);
+                    // (the wall's side in the stairwell)
+                    if (!InRoom(plan, hall, way.Floor, p.x + facing.x * 0.3f, p.y + facing.z * 0.3f)) facing = -facing;
+                    if (!InRoom(plan, hall, way.Floor, p.x + facing.x * 0.3f, p.y + facing.z * 0.3f)) continue;
+                    var mid = new Vector3(p.x, LevelLayout.FloorY(way.Floor) + PlateY, p.y) + facing * (LevelMetrics.WallThickness / 2f + 0.006f);
+                    float far = new Vector2(mid.x - way.Position.x, mid.z - way.Position.z).sqrMagnitude;
+                    if (far >= nearest) continue;
+                    var foot = PlateFoot(mid, facing, dir);
+                    if (OnFlights(l, way.Floor, foot) || Hidden(l, way.Floor, foot)) continue;
+                    nearest = far;
+                    best = new WayPlate { Floor = way.Floor, Position = mid, Facing = facing, Number = way.Floor - plan.Ground + 1 };
+                }
+            }
+            if (best is not { } plate) return false;
+            w.Plates.Add(plate);
+            return true;
+        }
+
+        static bool InRoom(HousePlan plan, int room, int floor, float x, float z)
+        {
+            var c = HousePlan.CellOf(new Vector2(x, z));
+            return plan.InRange(floor, c.x, c.y) && plan.KindAt(floor, c.x, c.y) == CellKind.Room && plan.IdAt(floor, c.x, c.y) == room;
+        }
+
+        /// <summary>What a plate takes: its width along the wall, a hand's depth out from it on its own side.</summary>
+        static Rect PlateFoot(Vector3 mid, Vector3 facing, Vector3 dir)
+        {
+            var centre = mid + facing * 0.08f;
+            float halfX = Mathf.Abs(dir.x) * (PlateHalfWidth + 0.1f) + Mathf.Abs(dir.z) * 0.1f;
+            float halfZ = Mathf.Abs(dir.z) * (PlateHalfWidth + 0.1f) + Mathf.Abs(dir.x) * 0.1f;
+            return new Rect(centre.x - halfX, centre.z - halfZ, 2f * halfX, 2f * halfZ);
+        }
+
+        /// <summary>A flight of stairs, up from this floor or down from it, runs there.</summary>
+        static bool OnFlights(LevelLayout l, int floor, Rect foot)
+        {
+            foreach (var st in l.Stairs)
+                if ((st.Floor == floor || st.Floor + 1 == floor) && StairHoles.StairArea(st, 0.05f).Overlaps(foot)) return true;
+            return false;
+        }
+
+        /// <summary>Something tall stands there, or hangs there already.</summary>
+        static bool Hidden(LevelLayout l, int floor, Rect foot)
+        {
+            foreach (var p in l.Props)
+                if ((PropFootprints.Tall.Contains(p.Kind) || PropFootprints.OnWall.Contains(p.Kind)) && LevelLayout.FloorOf(p.Position.y + 0.1f) == floor
+                    && PropFootprints.FootAt(p.Kind, p.Position, p.RotationY).Overlaps(foot)) return true;
+            return false;
         }
     }
 }

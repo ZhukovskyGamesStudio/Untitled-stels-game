@@ -55,9 +55,9 @@ namespace Stealth.Level
             PropKind.EyeExamUnit, PropKind.VisionChart, PropKind.OpticalReception, PropKind.FrameDisplayWall, // (an eye clinic's own: the unit and its chart are the room)
         };
 
-        /// <summary>The room takes the furniture of its zone: not a corridor, a hospital floor's landmark (it stays what it is), the robots' own rooms, the intensive care and the archive (only their own pieces), the vault, the shop's bays and booth (the cars there are the robots' work already), nor the test house of every room type.</summary>
+        /// <summary>The room takes the furniture of its zone: not a corridor, a hospital floor's landmark (it stays what it is), the robots' own rooms, the intensive care, the archive and the prison (only their own pieces), the vault, the shop's bays and booth (the cars there are the robots' work already), nor the test house of every room type.</summary>
         bool Zoned(PlanRoom room) => Layout.Zones != null && Layout.Kind != HouseKind.TestRooms && !RoomTraits.Circulation(room.Type) && room.Landmark == Landmark.None
-            && room.Id != Layout.VaultRoom && room.Type is not (RoomType.ChargingStation or RoomType.Storage or RoomType.IntensiveCare or RoomType.Archive or RoomType.CleanUtility or RoomType.DirtyUtility)
+            && room.Id != Layout.VaultRoom && room.Type is not (RoomType.ChargingStation or RoomType.Storage or RoomType.IntensiveCare or RoomType.Archive or RoomType.CleanUtility or RoomType.DirtyUtility or RoomType.Prison)
             && !(Layout.PlanKind == HouseKind.Garage && room.Type is RoomType.Workshop or RoomType.PaintBooth);
 
         /// <summary>

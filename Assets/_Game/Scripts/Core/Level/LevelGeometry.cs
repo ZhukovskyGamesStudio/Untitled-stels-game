@@ -173,31 +173,37 @@ namespace Stealth.Level
         /// Windows along the straight outer walls (pure): every ~5 m where a window fits clear of the wall's ends and its
         /// openings; the yaw turns the window's interior side (local +Z) into the building.
         /// </summary>
-        public static List<(Vector3 pos, float yaw)> WindowSpots(LevelLayout l)
+        public static List<(Vector3 pos, float yaw, float width)> WindowSpots(LevelLayout l)
         {
-            var list = new List<(Vector3, float)>();
-            foreach (var c in WindowCuts(l)) list.Add((c.pos, c.yaw));
+            var list = new List<(Vector3, float, float)>();
+            foreach (var c in WindowCuts(l)) list.Add((c.pos, c.yaw, c.width));
             return list;
         }
 
-        /// <summary>The windows as cuts in the walls (pure): where (centre, yaw) and in which wall, how far along it.</summary>
-        public static List<(Vector3 pos, float yaw, int wall, float at)> WindowCuts(LevelLayout l)
+        /// <summary>The windows as cuts in the walls (pure): where (centre, yaw), in which wall, how far along it and how wide.
+        /// A program-first hospital's rooms are narrow along the facade: a wall too short for the wide window takes the narrow one
+        /// (<see cref="LevelMetrics.NarrowWindowWidth"/>).</summary>
+        public static List<(Vector3 pos, float yaw, int wall, float at, float width)> WindowCuts(LevelLayout l)
         {
-            var list = new List<(Vector3, float, int, float)>();
+            var list = new List<(Vector3, float, int, float, float)>();
             var roomOf = new List<int>(); // the room each window lights (a kitchen keeps one when windows are few)
             var plan = l.Plan;
-            const float spacing = 5f, clear = LevelMetrics.WindowWidth / 2f + 0.9f;
+            const float spacing = 5f, side = 0.9f, narrowSide = 0.6f; // (the least wall beside a window: a wide one, a narrow one)
             for (int i = 0; i < plan.Walls.Count; i++)
             {
                 var w = plan.Walls[i];
-                if (!w.Exterior || w.Shaped || w.Railing || w.Floor < plan.Ground || w.Length < LevelMetrics.WindowWidth + 1.8f) continue; // (under the ground: none)
+                if (!w.Exterior || w.Shaped || w.Railing || w.Floor < plan.Ground) continue; // (under the ground: none)
+                bool narrow = plan.FromBrief && w.Length < LevelMetrics.WindowWidth + 2f * side;
+                float width = narrow ? LevelMetrics.NarrowWindowWidth : LevelMetrics.WindowWidth, beside = narrow ? narrowSide : side;
+                if (w.Length < width + 2f * beside) continue;
+                float clear = width / 2f + beside - (narrow ? 0.001f : 0f); // (a wall just long enough takes a narrow one in its middle)
                 var d = w.Dir;
                 var n = new Vector2(-d.y, d.x);
                 var mid = w.At(w.Length / 2f);
                 var c = HousePlan.CellOf(mid + n * (HousePlan.Res * 0.5f));
                 var k = plan.KindAt(w.Floor, c.x, c.y);
                 if (k != CellKind.Room && k != CellKind.Void) n = -n;
-                int count = Mathf.Max(1, Mathf.FloorToInt((w.Length - 1.8f) / spacing));
+                int count = Mathf.Max(1, Mathf.FloorToInt((w.Length - 2f * side) / spacing));
                 var openings = plan.OpeningsOf(i);
                 for (int j = 0; j < count; j++)
                 {
@@ -206,27 +212,30 @@ namespace Stealth.Level
                     foreach (var o in openings) if (Mathf.Abs(o.At - at) < o.Width / 2f + clear) free = false;
                     if (!free) continue;
                     var p = w.At(at);
+                    // nor behind a fire ladder going up past it to a roof terrace
+                    if (plan.FireLadders.Exists(f => f.Floor > w.Floor && Mathf.Abs(Vector2.Dot(p - f.At, (Vector2)f.Out)) < 0.5f
+                        && Mathf.Abs(Vector2.Dot(p - f.At, f.Along)) < (width + PlanFireLadder.Gap) / 2f)) continue;
                     // a window opens into a room (or an atrium), never into a pocket behind a slanted or round wall
                     var inside = HousePlan.CellOf(p + n * (HousePlan.Res * 0.5f));
                     var ik = plan.KindAt(w.Floor, inside.x, inside.y);
                     if (ik != CellKind.Room && ik != CellKind.Void) continue;
                     // never behind a staircase (its flights and balusters stood across the glass)
                     bool stair = false;
-                    foreach (float u in new[] { -LevelMetrics.WindowWidth / 2f, 0f, LevelMetrics.WindowWidth / 2f })
+                    foreach (float u in new[] { -width / 2f, 0f, width / 2f })
                     {
                         var q = p + d * u + n * 0.3f;
                         stair |= l.NearStair(w.Floor, new Vector3(q.x, 0f, q.y), 0.2f);
                     }
                     if (stair) continue;
-                    // nobody looks into a restroom, a changing room, the vault, the hidden room or the robots' own rooms from the street; a storeroom has none either: its
+                    // nobody looks into a restroom, a changing room, the vault, the hidden room, the prison or the robots' own rooms from the street; a storeroom has none either: its
                     // racks stand along every wall, as a hospital's clean and dirty utilities' shelves and sinks do (a storeroom alone in its block had windows on three walls and no rack — play of 2026-12-06)
                     if (ik == CellKind.Room)
                     {
                         int id = plan.IdAt(w.Floor, inside.x, inside.y);
-                        if (id == l.VaultRoom || id == l.HiddenRoom || (id >= 0 && id < plan.Rooms.Count && plan.Rooms[id].Claim is BriefClaim.MainJob or BriefClaim.Charging or BriefClaim.ControlRoom) || (id >= 0 && id < plan.Rooms.Count && plan.Rooms[id].Type is RoomType.Restroom or RoomType.LockerRoom or RoomType.Storage or RoomType.PaintBooth or RoomType.Workshop or RoomType.Utility or RoomType.Operating or RoomType.Imaging or RoomType.Morgue or RoomType.Pharmacy or RoomType.Archive or RoomType.CleanUtility or RoomType.DirtyUtility or RoomType.Bathroom or RoomType.FlatHall)) continue; // the hall's street wall is its doors; theatres, X-ray rooms and the morgue are shut in
+                        if (id == l.VaultRoom || id == l.HiddenRoom || (id >= 0 && id < plan.Rooms.Count && plan.Rooms[id].Claim is BriefClaim.MainJob or BriefClaim.Charging or BriefClaim.ControlRoom) || (id >= 0 && id < plan.Rooms.Count && plan.Rooms[id].Type is RoomType.Restroom or RoomType.LockerRoom or RoomType.Storage or RoomType.PaintBooth or RoomType.Workshop or RoomType.Utility or RoomType.Operating or RoomType.Imaging or RoomType.Morgue or RoomType.Pharmacy or RoomType.Archive or RoomType.CleanUtility or RoomType.DirtyUtility or RoomType.Prison or RoomType.Bathroom or RoomType.FlatHall)) continue; // the hall's street wall is its doors; theatres, X-ray rooms and the morgue are shut in
                     }
                     roomOf.Add(plan.IdAt(w.Floor, inside.x, inside.y));
-                    list.Add((new Vector3(p.x, LevelLayout.FloorY(w.Floor) + LevelMetrics.WindowCenterY, p.y), Mathf.Atan2(n.x, n.y) * Mathf.Rad2Deg, i, at));
+                    list.Add((new Vector3(p.x, LevelLayout.FloorY(w.Floor) + LevelMetrics.WindowCenterY, p.y), Mathf.Atan2(n.x, n.y) * Mathf.Rad2Deg, i, at, width));
                 }
             }
             if (l.WindowLimit >= 0 && list.Count > l.WindowLimit)
@@ -248,7 +257,7 @@ namespace Stealth.Level
                 keep.InsertRange(0, first);
                 keep.RemoveRange(l.WindowLimit, keep.Count - l.WindowLimit);
                 keep.Sort();
-                var picked = new List<(Vector3, float, int, float)>();
+                var picked = new List<(Vector3, float, int, float, float)>();
                 foreach (int i in keep) picked.Add(list[i]);
                 return picked;
             }

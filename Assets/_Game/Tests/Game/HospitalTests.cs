@@ -92,7 +92,7 @@ namespace Stealth.Tests
                 Assert.Greater(l.Rooms.Count(r => r.Type == RoomType.Infirmary && r.Floor == 0), 1, $"{name}: examination rooms in the admissions");
                 for (int f = 1; f < l.Floors; f++)
                 {
-                    Assert.GreaterOrEqual(l.Rooms.Count(r => r.Type == RoomType.Ward && r.Floor == f), 4, $"{name}: patient rooms on floor {f}");
+                    Assert.GreaterOrEqual(l.Rooms.Count(r => (r.Type == RoomType.Ward || r.Type == RoomType.Prison && l.PrisonFrom == RoomType.Ward) && r.Floor == f), 4, $"{name}: patient rooms on floor {f}");
                     Assert.LessOrEqual(l.Rooms.Count(r => r.Type == RoomType.NurseStation && r.Floor == f), 1, $"{name}: one nurse station at most on floor {f}");
                     stations += l.Rooms.Count(r => r.Type == RoomType.NurseStation && r.Floor == f); wardFloors++;
                 }

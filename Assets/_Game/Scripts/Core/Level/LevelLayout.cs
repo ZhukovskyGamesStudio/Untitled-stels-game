@@ -28,7 +28,9 @@ namespace Stealth.Level
         Archive,
         // a hospital unit's support rooms beside its nurse station or its theatres (BlockRoomTypes.TypeHospital): the clean
         // utility (supplies, linen, the sterile store) and the dirty utility (the sluice: sink, bins, the soiled linen)
-        CleanUtility, DirtyUtility }
+        CleanUtility, DirtyUtility,
+        // the robots' prison: a room of its own in every house, with bunks and a toilet, where the guards take whoever they knock out (Prison)
+        Prison }
     /// <summary>
     /// Vent = a wall with a low crawl hole: crouching players fit, robots (2 m) do not. Squeeze = a narrow slot at full
     /// height: a player squeezes through sideways, robots (navmesh agents 1 m wide) do not fit.
@@ -499,6 +501,8 @@ namespace Stealth.Level
         public readonly Dictionary<int, int> OverloadRooms = new();
         /// <summary>Where the servants keep knocked-out players (<see cref="Prison"/>): its room (−1 none) and the spots on its floor.</summary>
         internal int PrisonRoom = -1;
+        /// <summary>What the prison's room was before the robots took it (<see cref="Prison.Ensure"/>); null: it was built as one, or is still what it was.</summary>
+        internal RoomType? PrisonFrom;
         public readonly List<Vector3> PrisonSpots = new();
         /// <summary>Rooms guarded by traps (<see cref="Wards"/>), new enemy mode.</summary>
         public readonly List<int> WardedRooms = new();

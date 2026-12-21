@@ -256,12 +256,14 @@ namespace Stealth.Level
                 behind.ExceptWith(graph.Reach(l.LobbyRoom, i));
                 if (behind.Count == 0 || behind.Count > s.KeyRegionRooms || behind.Contains(l.LobbyRoom) || behind.Overlaps(taken)) continue;
                 if (i == l.VaultDoorway || (l.VaultRoom >= 0 && behind.Contains(l.VaultRoom))) continue; // the vault has a lock of its own
+                if (behind.Contains(l.PrisonRoom)) continue; // a teammate has to walk in for the prisoner
                 if (behind.Contains(l.EntryRoom)) continue; // the team comes up in there: never locked in (a plant room on a corridor)
                 if (i == l.StorageDoorway || (l.StorageRoom >= 0 && behind.Contains(l.StorageRoom))) continue; // so has the storage room
                 // no room two storeys high behind it: from a gallery above a player drops in past the door — and is shut in
                 bool atrium = false;
                 foreach (int r in behind) atrium |= plan.Rooms[r].Levels > 1 || l.IsLiftLobby(r); // (nor a lift's landing: one rides up into it)
                 if (atrium) continue;
+                if (HasStreetDoor(plan, behind)) continue; // (nor a room of the back door: a player walks round through the gas)
                 var d = l.Doorways[i];
                 // the key: a room on this side, not the lobby, far from the door; on a table if there is one
                 var keyRooms = new List<PlanRoom>();
@@ -297,6 +299,10 @@ namespace Stealth.Level
                 taken.UnionWith(behind);
             }
         }
+
+        /// <summary>One of the rooms has a door to the street.</summary>
+        static bool HasStreetDoor(HousePlan plan, HashSet<int> rooms) => plan.Openings.Exists(o =>
+            o.Kind == EdgeType.Door && plan.Walls[o.Wall] is { Exterior: true, Floor: 0 } w && (rooms.Contains(w.RoomA) || rooms.Contains(w.RoomB)));
 
         /// <summary>Furniture with an open top a thing lies on in plain sight.</summary>
         public static readonly HashSet<PropKind> OpenTops = new()
@@ -788,7 +794,7 @@ namespace Stealth.Level
             var windows = LevelGeometry.WindowSpots(l);
             bool AtWindow(Vector3 p)
             {
-                foreach (var (w, _) in windows)
+                foreach (var (w, _, _) in windows)
                     if (LevelLayout.FloorOf(w.y) == LevelLayout.FloorOf(p.y + 0.1f) && new Vector2(w.x - p.x, w.z - p.z).magnitude < Mathf.Max(need.width, need.height) / 2f + 1.2f) return true;
                 return false;
             }

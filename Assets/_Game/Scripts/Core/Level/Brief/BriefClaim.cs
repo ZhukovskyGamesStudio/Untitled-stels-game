@@ -21,6 +21,8 @@ namespace Stealth.Level
         Charging,
         /// <summary>The room behind illusion walls.</summary>
         HiddenRoom,
+        /// <summary>The robots' prison, in a workshop department, upstairs where there is one: where the guards take whoever they knock out (<see cref="Level.Prison"/>).</summary>
+        Prison,
         /// <summary>The floor's landmark on its main corridor (<see cref="BriefRoom.Landmark"/> says which).</summary>
         Landmark,
     }

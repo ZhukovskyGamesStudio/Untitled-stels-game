@@ -191,7 +191,7 @@ and the moon; where the light does not reach, it is completely dark (there is no
 Robots talk over the radio (they call their neighbours to check a place), and a "?" and a "!" are visible above them.
 For the first 8 seconds of a level the sensors are off.
 
-**Zones and danger.** The rooms of a house are green (staff only, almost no traps), yellow (guards, traps) and red (the worst and the best loot); the path from the entrance to the exit never goes through a red one. The house clock is danger: alarms, hacks and falls move it forward, reinforcements arrive by it, and after a set minute — armed guards. The car's servants (alarm, radio) carry a fallen player to the prison — the robots' charging room; renegades do not raise the alarm and live on their own (the spider hangs you in a cocoon). One hit and you lie down, you will not get up yourself: an ally lifts you by holding E, a carrier can be hacked so it drops the body.
+**Zones and danger.** The rooms of a house are green (staff only, almost no traps), yellow (guards, traps) and red (the worst and the best loot); the path from the entrance to the exit never goes through a red one. The house clock is danger: alarms, hacks and falls move it forward, reinforcements arrive by it, and after a set minute — armed guards. The car's servants (alarm, radio) carry a fallen player to the prison — a cell of its own in every house; renegades do not raise the alarm and live on their own (the spider hangs you in a cocoon). One hit and you lie down, you will not get up yourself: an ally lifts you by holding E, a carrier can be hacked so it drops the body.
 
 ## Hand-off points for the colleague
 

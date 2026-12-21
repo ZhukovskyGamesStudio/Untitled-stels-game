@@ -10,7 +10,8 @@ namespace Stealth.Level
     /// floor one room, the stair cores halls, a lift's place its sealed well, a niche sealed, the court a room open to the
     /// roof), the staircases in the halls from floor to floor (two places a core, used in turn: <see cref="Square"/>), the vent risers (<see cref="RiserPlanner"/>), the
     /// walls, then the doorways: every room one onto the corridor (open for the lobby, the landmarks, the nurse stations and
-    /// the stair halls), the lifts', the court's into a room beside it, the street doors where the building has them.
+    /// the stair halls), the lifts', the court's into a room beside it, the street doors where the building has them, then the ways between
+    /// neighbouring rooms (<see cref="FloorDoorways.Passages"/>: second doors, breaches, holes, windows without glass, vents, slots).
     /// The top floor's terraces (<see cref="PlanTerrace"/>): the roof of the floor below, outside, a door onto each from the
     /// top floor's corridor beside it, a wing's far stairs rising onto it in a stair house (their hall on the top floor, its
     /// door onto it), and a fire ladder up to it from the street (<see cref="PlanFireLadder"/>).
@@ -37,6 +38,7 @@ namespace Stealth.Level
                 c.Wings.Add(r);
                 foreach (var p in r.allPositionsWithin) c.Footprint[p.x, p.y] = true;
             }
+            foreach (var p in bp.Bridge.allPositionsWithin) c.Footprint[p.x, p.y] = true;
 
             // the rooms, floor by floor
             var corridors = new int[floors];
@@ -113,13 +115,19 @@ namespace Stealth.Level
             foreach (var r in plan.Rooms)
             {
                 if (r.Type == RoomType.Corridor) continue;
-                if (r.Id == court) { Doorway(plan, r.Id, Beside(plan, r, bp), EdgeType.Door, stairZones); continue; }
+                if (r.Id == court)
+                {
+                    foreach (int beside in Beside(plan, r)) if (Doorway(plan, r.Id, beside, EdgeType.Door, stairZones)) break;
+                    continue;
+                }
                 int corridor = corridors[r.Floor];
-                bool open = r.Type is RoomType.Lobby or RoomType.Hall or RoomType.NurseStation || r.Landmark is Landmark.Cafe or Landmark.WaitingHall;
+                if (r.Type == RoomType.Hall) { HallWays(plan, r.Id, corridor); continue; }
+                bool open = r.Type is RoomType.Lobby or RoomType.NurseStation || r.Landmark is Landmark.Cafe or Landmark.WaitingHall;
                 Doorway(plan, r.Id, corridor, open ? EdgeType.Open : EdgeType.Door, stairZones);
             }
             LiftPlanner.Doorways(c);
             foreach (var d in bp.Doors) StreetDoorway(plan, d, stairZones);
+            for (int f = 0; f < floors; f++) new FloorDoorways(c, o, f, stairZones).Passages(); // (the ways from room to room)
             foreach (var t in plan.Terraces)
             {
                 // onto the terrace: from the corridors and the stair halls beside it (a stair house's, the top floor's corridor)
@@ -171,7 +179,7 @@ namespace Stealth.Level
             // the place's span along the wing (u) and which side it is on
             var a = s.Rect;
             int u0 = Along(w, a), du = Mathf.Abs(w.Along.x) * a.width + Mathf.Abs(w.Along.y) * a.height;
-            int v = s.Side == 0 ? w.FrontDepth - WellDeep : w.FrontDepth + w.CorridorWidth;
+            int v = s.Side == 0 ? w.FrontDepth - WellDeep : w.SideFrom(1);
             return new PlanLift { Well = w.Rect(u0, v, du, WellDeep), Out = s.Side == 0 ? w.Across : -w.Across, Beds = s.Wing > 0 };
         }
 
@@ -205,34 +213,62 @@ namespace Stealth.Level
             return (square, origin, corner, w.Across.y != 0); // (flipped: the flights run along z, across the street wing)
         }
 
-        /// <summary>The court's way in: the ground-floor room beside it of its department (else any), the one with the most wall with it.</summary>
-        static int Beside(HousePlan plan, PlanRoom court, BuildingPlan bp)
+        /// <summary>The rooms the court's way in may be from, the best first: the ground-floor ones beside it, its department's before the rest, those with the most wall with it first; one a second door spoils (a scanner, a bedroom) only where there is no other, one the brief names never.</summary>
+        static List<int> Beside(HousePlan plan, PlanRoom court)
         {
-            int best = -1;
-            float score = 0f;
+            var rooms = new List<(int room, float score)>();
             foreach (var w in plan.Walls)
             {
                 if (w.Floor != court.Floor || !(w.RoomA == court.Id || w.RoomB == court.Id)) continue;
                 int other = w.RoomA == court.Id ? w.RoomB : w.RoomA;
                 if (other < 0 || plan.Rooms[other].Type is RoomType.Corridor or RoomType.Hall) continue;
-                float s = w.Length + (plan.Rooms[other].Unit == court.Unit ? 100f : 0f);
-                if (s > score) { score = s; best = other; }
+                if (plan.Rooms[other].Claim is not (BriefClaim.None or BriefClaim.Landmark)) continue;
+                float s = w.Length + (plan.Rooms[other].Unit == court.Unit ? 100f : 0f) - (RoomTraits.OneDoor(plan.Rooms[other].Type) ? 1000f : 0f);
+                int known = rooms.FindIndex(r => r.room == other);
+                if (known < 0) rooms.Add((other, s));
+                else if (s > rooms[known].score) rooms[known] = (other, s);
             }
-            return best;
+            rooms.Sort((a, b) => a.score != b.score ? b.score.CompareTo(a.score) : a.room.CompareTo(b.room));
+            return rooms.ConvertAll(r => r.room);
         }
 
-        /// <summary>A doorway between two rooms in the longest wall between them (an open one across most of it), clear of the stairs.</summary>
-        static void Doorway(HousePlan plan, int a, int b, EdgeType kind, List<(int floor, Rect area)> stairZones)
+        /// <summary>A doorway between two rooms in the longest wall between them (an open one across all of it), clear of the stairs; false: none fits.</summary>
+        static bool Doorway(HousePlan plan, int a, int b, EdgeType kind, List<(int floor, Rect area)> stairZones)
         {
-            if (a < 0 || b < 0) return;
+            if (a < 0 || b < 0) return false;
             var walls = new List<int>();
             for (int i = 0; i < plan.Walls.Count; i++)
                 if (plan.Walls[i].Separates(a, b) && !plan.Walls[i].Shaped) walls.Add(i);
-            Door(plan, walls, kind, stairZones);
+            return Door(plan, walls, kind, stairZones);
         }
 
-        /// <summary>A doorway in the longest of these walls it fits in (an open one across most of it), clear of the stairs.</summary>
-        static void Door(HousePlan plan, List<int> walls, EdgeType kind, List<(int floor, Rect area)> stairZones)
+        /// <summary>A stair hall open to every corridor that ends at it (a loop wing's two: it closes them into one round).</summary>
+        static void HallWays(HousePlan plan, int hall, int corridor)
+        {
+            for (int i = 0; i < plan.Walls.Count; i++)
+            {
+                var w = plan.Walls[i];
+                if (w.Separates(hall, corridor) && !w.Shaped) Open(plan, i);
+            }
+        }
+
+        /// <summary>
+        /// An open passage takes its whole wall: none of it is built, so none of it may be left for the furnishing to hang things
+        /// on (play of 2026-12-21: a sanitizer in the air where a passage 6 m wide stood in a wall of 23). False: too short a wall.
+        /// </summary>
+        static bool Open(HousePlan plan, int wall)
+        {
+            float length = plan.Walls[wall].Length;
+            if (length < DoorWidth + 0.4f) return false;
+            plan.Openings.Add(new PlanOpening { Wall = wall, Kind = EdgeType.Open, At = length / 2f, Width = length });
+            return true;
+        }
+
+        /// <summary>
+        /// A doorway in the longest of these walls it fits in (an open one across all of it), clear of the stairs; a narrow door
+        /// where no wall has room for the wide one. False: none fits.
+        /// </summary>
+        static bool Door(HousePlan plan, List<int> walls, EdgeType kind, List<(int floor, Rect area)> stairZones)
         {
             walls.Sort((x, y) => plan.Walls[y].Length.CompareTo(plan.Walls[x].Length));
             foreach (int i in walls)
@@ -240,30 +276,43 @@ namespace Stealth.Level
                 var w = plan.Walls[i];
                 if (kind == EdgeType.Open)
                 {
-                    float width = Mathf.Min(w.Length - 0.4f, 6f);
-                    if (width < DoorWidth) continue;
-                    plan.Openings.Add(new PlanOpening { Wall = i, Kind = EdgeType.Open, At = w.Length / 2f, Width = width });
-                    return;
+                    if (!Open(plan, i)) continue;
+                    return true;
                 }
                 if (w.Length < DoorWidth + 2f * PlanGenerator.DoorMargin)
                 {
                     // a narrow room (its wall onto the corridor under 3.6 m): a narrow door in the middle of it
                     if (w.Length < NarrowDoorWidth + 0.8f || !plan.FreeOn(i, w.Length / 2f, NarrowDoorWidth, 0.4f)) continue;
                     plan.Openings.Add(new PlanOpening { Wall = i, Kind = EdgeType.Door, At = w.Length / 2f, Width = NarrowDoorWidth });
-                    return;
+                    return true;
                 }
-                // the middle, then along the wall a metre at a time either way
-                float mid = Mathf.Round(w.Length) / 2f;
-                for (int k = 0; k < 2 * (int)w.Length; k++)
+                if (Along(i, 1f, DoorWidth, PlanGenerator.DoorMargin)) return true;
+            }
+            if (kind == EdgeType.Open) return false;
+            foreach (int i in walls) if (Along(i, 0.5f, NarrowDoorWidth, 0.4f)) return true; // (a stair beside it takes the wide door's places)
+            // (a room beside a stair hall: the stair stands behind the wall between them, its approach is not on this wall)
+            foreach (int i in walls)
+                if (!IsHall(plan, plan.Walls[i].RoomA) && !IsHall(plan, plan.Walls[i].RoomB) && Along(i, 0.5f, NarrowDoorWidth, 0.4f, true)) return true;
+            return false;
+
+            // the middle, then along the wall a step at a time either way
+            bool Along(int i, float step, float width, float margin, bool pastStair = false)
+            {
+                var w = plan.Walls[i];
+                float mid = Mathf.Round(w.Length) / 2f, clear = width / 2f + 0.3f;
+                for (int k = 0; k < 2 * (int)(w.Length / step); k++)
                 {
-                    float at = mid + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2);
-                    if (at < DoorWidth / 2f + PlanGenerator.DoorMargin || at > w.Length - DoorWidth / 2f - PlanGenerator.DoorMargin) continue;
-                    if (!plan.FreeOn(i, at, DoorWidth, PlanGenerator.DoorMargin) || StairHoles.NearStair(stairZones, w.Floor, w, at - 1.2f, at + 1.2f)) continue;
-                    plan.Openings.Add(new PlanOpening { Wall = i, Kind = EdgeType.Door, At = at, Width = DoorWidth });
-                    return;
+                    float at = mid + (k % 2 == 0 ? step : -step) * ((k + 1) / 2);
+                    if (at < width / 2f + margin || at > w.Length - width / 2f - margin) continue;
+                    if (!plan.FreeOn(i, at, width, margin) || !pastStair && StairHoles.NearStair(stairZones, w.Floor, w, at - clear, at + clear)) continue;
+                    plan.Openings.Add(new PlanOpening { Wall = i, Kind = EdgeType.Door, At = at, Width = width });
+                    return true;
                 }
+                return false;
             }
         }
+
+        static bool IsHall(HousePlan plan, int room) => room >= 0 && plan.Rooms[room].Type == RoomType.Hall;
 
         /// <summary>A door from a room onto a terrace beside it, in the longest wall between them (narrow in a corridor's end), clear of the stairs.</summary>
         static void TerraceDoorway(HousePlan plan, int room, PlanTerrace t, List<(int floor, Rect area)> stairZones)
@@ -282,7 +331,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// A terrace's fire ladder: on one of its open sides over a facade that runs down to the street (not over the court,
-        /// another wing or a street door), its middle first, then along it a metre at a time.
+        /// another wing or a street door), its middle first, then along it half a metre at a time.
         /// </summary>
         static void FireLadder(HousePlan plan, PlanTerrace t)
         {
@@ -294,9 +343,9 @@ namespace Stealth.Level
                 float line = (alongX ? (o.y < 0 ? r.yMin : r.yMax) : (o.x < 0 ? r.xMin : r.xMax)) * HousePlan.Res;
                 float lo = (alongX ? r.xMin : r.yMin) * HousePlan.Res, hi = (alongX ? r.xMax : r.yMax) * HousePlan.Res;
                 float mid = Mathf.Round(lo + hi) / 2f;
-                for (int k = 0; k <= (int)(hi - lo); k++)
+                for (int k = 0; k <= 2 * (int)(hi - lo); k++)
                 {
-                    float a = mid + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2);
+                    float a = mid + (k % 2 == 0 ? 0.5f : -0.5f) * ((k + 1) / 2);
                     if (a - PlanFireLadder.Gap / 2f < lo + 0.5f || a + PlanFireLadder.Gap / 2f > hi - 0.5f) continue;
                     var ladder = new PlanFireLadder { Floor = t.Floor, At = alongX ? new Vector2(a, line) : new Vector2(line, a), Out = o };
                     if (!ClearBelow(plan, ladder)) continue;
@@ -355,7 +404,7 @@ namespace Stealth.Level
                 {
                     float at = near + (k % 2 == 0 ? 0.5f : -0.5f) * ((k + 1) / 2);
                     if (at < lo || at > hi) continue;
-                    if (!plan.FreeOn(i, at, width, margin) || StairHoles.NearStair(stairZones, 0, w, at - 1.2f, at + 1.2f)) continue;
+                    if (!plan.FreeOn(i, at, width, margin) || IsHall(plan, room) && StairHoles.NearStair(stairZones, 0, w, at - 1.2f, at + 1.2f)) continue; // (only a stair of its own: one behind the next wall is not in its way)
                     plan.Openings.Add(new PlanOpening { Wall = i, Kind = EdgeType.Door, At = at, Width = width, Street = d.Kind });
                     return;
                 }

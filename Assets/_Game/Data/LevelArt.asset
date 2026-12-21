@@ -2202,6 +2202,7 @@ MonoBehaviour:
   RoomProbe: {fileID: 8357434794057584293, guid: 830f3ce40084505429f80762159b54e2, type: 3}
   LiveMirror: {fileID: 7445876714736774027, guid: f394e13056f08d34dbeb8a8ae0593071, type: 3}
   Window: {fileID: 4495771386970161459, guid: 967f1d0b7a2b1c94a83916401c9e616b, type: 3}
+  WindowNarrow: {fileID: 3171584282581650970, guid: 02ae62e97037a4e48a9cbd847f695d0e, type: 3}
   ExitSign: {fileID: 2646149919273994552, guid: d1da7179ff9da3546ba2242ecb0387f1, type: 3}
   WaySign: {fileID: 5330788499500974889, guid: 57515115ccb73b54e935dd1f2672d216, type: 3}
   FloorSign: {fileID: 5574906210694915867, guid: addcdc4ff928b844dbac9d0223dcaa55, type: 3}

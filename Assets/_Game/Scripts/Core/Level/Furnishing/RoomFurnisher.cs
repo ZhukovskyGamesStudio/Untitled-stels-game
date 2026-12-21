@@ -16,10 +16,10 @@ namespace Stealth.Level
         {
             var grids = new RectGrid[Plan.Floors];
             for (int f = 0; f < grids.Length; f++) grids[f] = new RectGrid();
-            foreach (var (pos, yaw, _, _) in LevelGeometry.WindowCuts(Layout))
+            foreach (var (pos, yaw, _, _, width) in LevelGeometry.WindowCuts(Layout))
             {
                 var q = Quaternion.Euler(0f, yaw, 0f);
-                Vector3 inward = q * Vector3.forward, along = q * Vector3.right * (LevelMetrics.WindowWidth / 2f + 0.1f);
+                Vector3 inward = q * Vector3.forward, along = q * Vector3.right * (width / 2f + 0.1f);
                 Vector3 a = pos - along, c = pos + along + inward * WindowDepth;
                 int floor = LevelLayout.FloorOf(pos.y - LevelMetrics.WindowCenterY + 0.3f);
                 if (floor < 0 || floor >= grids.Length) continue;
@@ -91,6 +91,7 @@ namespace Stealth.Level
             if (room.Type != RoomType.Corridor) WallFill.Walls(room); // a second pass fills the gaps the first left
             CornerFill.Corners(room);
             WallFill.Sparse(room);
+            WallFill.LineBare(room);
         }
 
         /// <summary>

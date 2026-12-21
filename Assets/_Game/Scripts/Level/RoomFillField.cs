@@ -156,17 +156,17 @@ namespace Stealth.Level
         /// A window as the solve's glowing pieces (pure): <paramref name="center"/> on the wall's line, <paramref name="yaw"/>
         /// turning its inner side (+z) into the building (LevelGeometry.WindowSpots).
         /// </summary>
-        public static void GlowsOf(Vector3 center, float yaw, List<RoomRadiosity.Glow> into)
+        public static void GlowsOf(Vector3 center, float yaw, List<RoomRadiosity.Glow> into, float width = LevelMetrics.WindowWidth)
         {
             var inward = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
             var along = Vector3.Cross(Vector3.up, inward);
-            int nx = Mathf.Max(1, Mathf.RoundToInt(LevelMetrics.WindowWidth / GlowPiece)), ny = Mathf.Max(1, Mathf.RoundToInt(LevelMetrics.WindowHeight / GlowPiece));
-            float w = LevelMetrics.WindowWidth / nx, h = LevelMetrics.WindowHeight / ny;
+            int nx = Mathf.Max(1, Mathf.RoundToInt(width / GlowPiece)), ny = Mathf.Max(1, Mathf.RoundToInt(LevelMetrics.WindowHeight / GlowPiece));
+            float w = width / nx, h = LevelMetrics.WindowHeight / ny;
             for (int j = 0; j < ny; j++)
                 for (int i = 0; i < nx; i++)
                     into.Add(new RoomRadiosity.Glow
                     {
-                        Position = center + along * ((i + 0.5f) * w - LevelMetrics.WindowWidth * 0.5f) + Vector3.up * ((j + 0.5f) * h - LevelMetrics.WindowHeight * 0.5f) + inward * GlowInset,
+                        Position = center + along * ((i + 0.5f) * w - width * 0.5f) + Vector3.up * ((j + 0.5f) * h - LevelMetrics.WindowHeight * 0.5f) + inward * GlowInset,
                         Normal = inward,
                         Area = w * h,
                     });
@@ -455,12 +455,12 @@ namespace Stealth.Level
             // the windows, each in the room it opens into (their glow stays in that room: it is too weak to matter beyond a passage)
             var glows = new List<RoomRadiosity.Glow>[n];
             int windows = 0;
-            foreach (var (center, yaw) in LevelGeometry.WindowSpots(m_Layout))
+            foreach (var (center, yaw, width) in LevelGeometry.WindowSpots(m_Layout))
             {
                 var inside = center + Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * (HousePlan.Res * 0.5f);
                 int room = plan.SpaceAt(Mathf.Clamp(LevelLayout.FloorOf(center.y), 0, plan.Floors - 1), new Vector2(inside.x, inside.z));
                 if (room < 0 || room >= n) continue;
-                GlowsOf(center, yaw, glows[room] ??= new List<RoomRadiosity.Glow>());
+                GlowsOf(center, yaw, glows[room] ??= new List<RoomRadiosity.Glow>(), width);
                 windows++;
             }
             var keys = new List<int>[n];

@@ -414,7 +414,7 @@ namespace Stealth.Tests
                 int seed = layout.Seed;
                 var spots = LevelGeometry.WindowSpots(layout);
                 Assert.Greater(spots.Count, 10, "windows along the facades");
-                foreach (var (pos, yaw) in spots)
+                foreach (var (pos, yaw, _) in spots)
                 {
                     var inward = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
                     int f = LevelLayout.FloorOf(pos.y - 1.7f);

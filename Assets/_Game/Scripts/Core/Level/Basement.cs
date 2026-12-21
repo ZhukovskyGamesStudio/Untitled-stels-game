@@ -71,8 +71,11 @@ namespace Stealth.Level
         /// <summary>The frame whose shaft comes up at <paramref name="shaft"/> (the lobby's floor), turned by <paramref name="yaw"/>.</summary>
         public static BasementFrame Frame(Vector3 shaft, float yaw) => new(shaft - Quaternion.Euler(0f, yaw, 0f) * Shaft, yaw);
 
-        /// <summary>The way the tunnel runs (one of four) so that it stays under the house as much as it can.</summary>
-        public static float YawUnder(Vector3 shaft, Rect house)
+        /// <summary>
+        /// The way the tunnel runs (one of four) so that it stays under the house as much as it can — of those that
+        /// <paramref name="fits"/>, where any does (the exit's room not over the tunnel).
+        /// </summary>
+        public static float YawUnder(Vector3 shaft, Rect house, System.Func<BasementFrame, bool> fits = null)
         {
             float best = 0f, most = -1f;
             foreach (float yaw in new[] { 0f, 90f, 180f, 270f })
@@ -83,6 +86,7 @@ namespace Stealth.Level
                 var r = Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.z, b.z), Mathf.Max(a.x, b.x), Mathf.Max(a.z, b.z));
                 float w = Mathf.Min(r.xMax, house.xMax) - Mathf.Max(r.xMin, house.xMin), h = Mathf.Min(r.yMax, house.yMax) - Mathf.Max(r.yMin, house.yMin);
                 float under = w > 0f && h > 0f ? w * h : 0f;
+                if (fits != null && fits(f)) under += 1e6f; // (more than any house)
                 if (under > most + 0.01f) { most = under; best = yaw; }
             }
             return best;

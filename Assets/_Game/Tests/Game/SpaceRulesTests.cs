@@ -27,7 +27,7 @@ namespace Stealth.Tests
             {
                 var windows = LevelGeometry.WindowCuts(l);
                 Assert.IsNotEmpty(windows);
-                foreach (var (pos, yaw, _, _) in windows)
+                foreach (var (pos, yaw, _, _, width) in windows)
                 {
                     var q = Quaternion.Euler(0f, yaw, 0f);
                     Vector3 inward = q * Vector3.forward, along = q * Vector3.right;
@@ -44,7 +44,7 @@ namespace Stealth.Tests
                         var d = p.Position - pos;
                         float depth = Vector3.Dot(d, inward);
                         if (depth < -0.1f || depth > 0.7f) continue; // not standing at this wall
-                        float overlap = LevelMetrics.WindowWidth / 2f + halfAlong - Mathf.Abs(Vector3.Dot(d, along));
+                        float overlap = width / 2f + halfAlong - Mathf.Abs(Vector3.Dot(d, along));
                         Assert.Less(overlap, 0.05f, $"seed {l.Seed}: a {p.Kind} at {p.Position} covers the window at {pos}");
                     }
                 }
@@ -55,11 +55,11 @@ namespace Stealth.Tests
         public void NoStaircaseStandsBeforeAWindow()
         {
             foreach (var l in TestHouses.Sample)
-                foreach (var (pos, yaw, _, _) in LevelGeometry.WindowCuts(l))
+                foreach (var (pos, yaw, _, _, width) in LevelGeometry.WindowCuts(l))
                 {
                     var q = Quaternion.Euler(0f, yaw, 0f);
                     int floor = LevelLayout.FloorOf(pos.y - LevelMetrics.WindowCenterY + 0.3f);
-                    foreach (float u in new[] { -LevelMetrics.WindowWidth / 2f, 0f, LevelMetrics.WindowWidth / 2f })
+                    foreach (float u in new[] { -width / 2f, 0f, width / 2f })
                         Assert.IsFalse(l.NearStair(floor, pos + q * new Vector3(u, 0f, 0.3f), 0.1f), $"seed {l.Seed}: a staircase before the window at {pos}");
                 }
         }
@@ -68,7 +68,7 @@ namespace Stealth.Tests
         public void RestroomsVaultsAndChangingRoomsHaveNoWindows()
         {
             foreach (var l in TestHouses.Sample)
-                foreach (var (pos, yaw, _, _) in LevelGeometry.WindowCuts(l))
+                foreach (var (pos, yaw, _, _, width) in LevelGeometry.WindowCuts(l))
                 {
                     var inside = pos + Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * 0.4f;
                     inside.y = LevelLayout.FloorY(LevelLayout.FloorOf(pos.y - LevelMetrics.WindowCenterY + 0.3f)) + 0.3f;

@@ -21,6 +21,7 @@ namespace Stealth.Level
             [RoomType.Meeting] = new[] { PropKind.MeetingTable, PropKind.RoundTable, PropKind.ConferenceTable },
             [RoomType.Lab] = new[] { PropKind.LabBench, PropKind.RobotTable, PropKind.WorkTable, PropKind.ClinicBench },
             [RoomType.Infirmary] = new[] { PropKind.HospitalBed, PropKind.ExamTable },
+            [RoomType.Prison] = new[] { PropKind.BunkBed },
         };
 
         /// <summary>The pieces a consulting room and an on-call room are known by (instead of the office's desks).</summary>

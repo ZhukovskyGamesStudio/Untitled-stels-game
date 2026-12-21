@@ -34,43 +34,49 @@ namespace Stealth.Level
                 int want = area >= SecondArea ? 2 : 1;
                 for (int n = 0; n < want; n++)
                 {
-                    var best = (score: float.MinValue, riser: default(PlanRiser), room: (PlanRoom)null, rect: default(RectInt));
-                    foreach (var r in plan.Rooms)
-                    {
-                        if (r.Floor != f + 1 || r.Levels != 1 || !Plain(r.Type) || r.Area < KeepArea + StripArea) continue;
-                        var b = r.Bounds;
-                        if (Mathf.Min(b.width, b.height) < KeepAcross + 1.5f) continue;
-                        var rc = Rectangle(plan, r);
-                        if (rc.width == 0) continue;
-                        int x0 = Mathf.FloorToInt(b.xMin / VentPlan.Res), x1 = Mathf.CeilToInt(b.xMax / VentPlan.Res);
-                        int z0 = Mathf.FloorToInt(b.yMin / VentPlan.Res), z1 = Mathf.CeilToInt(b.yMax / VentPlan.Res);
-                        for (int x = x0; x < x1; x++)
-                            for (int z = z0; z < z1; z++)
-                                foreach (var dir in Dirs)
-                                foreach (var (from, to) in Across)
-                                {
-                                    var riser = new PlanRiser { Floor = f, Low = new Vector2Int(x, z) - dir, Dir = dir, AcrossFrom = from, AcrossTo = to };
-                                    if (!Fits(c, riser, r, rc)) continue;
-                                    var mid = Middle(riser);
-                                    if (Taken(plan, f, mid)) continue;
-                                    float score = (float)rng.NextDouble() + Mathf.Min(StairsFrom(c, f, mid), 30f) * 0.1f + Mathf.Min(r.Area, 80f) * 0.02f;
-                                    if (score > best.score) best = (score, riser, r, rc);
-                                }
-                    }
-                    if (best.room == null)
-                    {
-                        if (c.RiserRuns && Run(c, f, rng)) continue;
-                        break;
-                    }
-                    foreach (var p in Strip(best.riser, best.rect)) plan.Set(f + 1, p.x, p.y, CellKind.Pocket, -1); // (nobody's: walls round it)
-                    // the room's rectangle (its patrol stops, the hatch's corners) without the strip
-                    var room = best.room;
-                    room.Rects.Clear();
-                    room.Rects.AddRange(LevelGeometry.Rectangles(plan.NX, plan.NZ, (x, z) => plan.KindAt(room.Floor, x, z) == CellKind.Room && plan.IdAt(room.Floor, x, z) == room.Id));
-                    RoomShaper.Summarize(plan, room);
-                    plan.Risers.Add(best.riser);
+                    // (a strip along the facade takes a room's windows: a program-first hospital's bedrooms only when nothing else holds it)
+                    if (!Place(c, f, rng, !c.RiserRuns) && !(c.RiserRuns && Place(c, f, rng, true))) break;
                 }
             }
+        }
+
+        /// <summary>One more slope from storey <paramref name="f"/>, in a room of the next or a row of them (wards only where <paramref name="wards"/>); false: no place.</summary>
+        static bool Place(PlanContext c, int f, System.Random rng, bool wards)
+        {
+            var plan = c.Plan;
+            var best = (score: float.MinValue, riser: default(PlanRiser), room: (PlanRoom)null, rect: default(RectInt));
+            foreach (var r in plan.Rooms)
+            {
+                if (r.Type == RoomType.Ward && !wards) continue;
+                if (r.Floor != f + 1 || r.Levels != 1 || !Plain(r.Type) || r.Area < KeepArea + StripArea) continue;
+                var b = r.Bounds;
+                if (Mathf.Min(b.width, b.height) < KeepAcross + 1.5f) continue;
+                var rc = Rectangle(plan, r);
+                if (rc.width == 0) continue;
+                int x0 = Mathf.FloorToInt(b.xMin / VentPlan.Res), x1 = Mathf.CeilToInt(b.xMax / VentPlan.Res);
+                int z0 = Mathf.FloorToInt(b.yMin / VentPlan.Res), z1 = Mathf.CeilToInt(b.yMax / VentPlan.Res);
+                for (int x = x0; x < x1; x++)
+                    for (int z = z0; z < z1; z++)
+                        foreach (var dir in Dirs)
+                        foreach (var (from, to) in Across)
+                        {
+                            var riser = new PlanRiser { Floor = f, Low = new Vector2Int(x, z) - dir, Dir = dir, AcrossFrom = from, AcrossTo = to };
+                            if (!Fits(c, riser, r, rc)) continue;
+                            var mid = Middle(riser);
+                            if (Taken(plan, f, mid)) continue;
+                            float score = (float)rng.NextDouble() + Mathf.Min(StairsFrom(c, f, mid), 30f) * 0.1f + Mathf.Min(r.Area, 80f) * 0.02f;
+                            if (score > best.score) best = (score, riser, r, rc);
+                        }
+            }
+            if (best.room == null) return c.RiserRuns && Run(c, f, rng, wards);
+            foreach (var p in Strip(best.riser, best.rect)) plan.Set(f + 1, p.x, p.y, CellKind.Pocket, -1); // (nobody's: walls round it)
+            // the room's rectangle (its patrol stops, the hatch's corners) without the strip
+            var room = best.room;
+            room.Rects.Clear();
+            room.Rects.AddRange(LevelGeometry.Rectangles(plan.NX, plan.NZ, (x, z) => plan.KindAt(room.Floor, x, z) == CellKind.Room && plan.IdAt(room.Floor, x, z) == room.Id));
+            RoomShaper.Summarize(plan, room);
+            plan.Risers.Add(best.riser);
+            return true;
         }
 
         static readonly Vector2Int[] Dirs = { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
@@ -250,9 +256,9 @@ namespace Stealth.Level
         /// <summary>
         /// A slope whose strip runs along a facade through a row of rooms (<see cref="PlanContext.RiserRuns"/>): each room
         /// it crosses gives up the strip along its whole length on that facade (it stays a rectangle, a little shallower), the
-        /// row's two ends as a single room's. The best of them by the same score is sealed off; false: none fits.
+        /// row's two ends as a single room's. The best of them by the same score is sealed off (one through no ward unless <paramref name="wards"/>); false: none fits.
         /// </summary>
-        static bool Run(PlanContext c, int f, System.Random rng)
+        static bool Run(PlanContext c, int f, System.Random rng, bool wards)
         {
             var plan = c.Plan;
             var best = (score: float.MinValue, riser: default(PlanRiser), rooms: (List<PlanRoom>)null, from: 0, to: 0);
@@ -263,6 +269,7 @@ namespace Stealth.Level
                     {
                         var riser = new PlanRiser { Floor = f, Low = new Vector2Int(x, z) - dir, Dir = dir, AcrossFrom = af, AcrossTo = at };
                         if (!RowFits(c, riser, out var rooms, out int from, out int to)) continue;
+                        if (!wards && rooms.Exists(r => r.Type == RoomType.Ward)) continue;
                         var mid = Middle(riser);
                         if (Taken(plan, f, mid)) continue;
                         float score = (float)rng.NextDouble() + Mathf.Min(StairsFrom(c, f, mid), 30f) * 0.1f - rooms.Count * 0.5f;

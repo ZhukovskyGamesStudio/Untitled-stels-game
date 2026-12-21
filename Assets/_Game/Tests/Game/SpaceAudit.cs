@@ -68,7 +68,7 @@ namespace Stealth.Tests
                     }
                     int lowCount = 0;
                     // --- 1. furniture over windows
-                    foreach (var (pos, yaw) in shell.Windows)
+                    foreach (var (pos, yaw, width) in shell.Windows)
                     {
                         var inward = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
                         var along = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
@@ -80,7 +80,7 @@ namespace Stealth.Tests
                             float halfAlong = Mathf.Abs(along.x) > 0.5f ? p.b.extents.x : p.b.extents.z;
                             float halfDeep = Mathf.Abs(along.x) > 0.5f ? p.b.extents.z : p.b.extents.x;
                             if (depth - halfDeep > 0.75f || depth + halfDeep < -0.2f) continue;        // not at this wall
-                            float overlap = LevelMetrics.WindowWidth / 2f + halfAlong - Mathf.Abs(Vector3.Dot(d, along));
+                            float overlap = width / 2f + halfAlong - Mathf.Abs(Vector3.Dot(d, along));
                             if (overlap < 0.05f) continue;
                             float over = Mathf.Min(p.b.max.y, top) - Mathf.Max(p.b.min.y, sill);
                             if (over < 0.08f) continue;                                                // stays under the sill

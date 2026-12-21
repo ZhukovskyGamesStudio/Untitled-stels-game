@@ -149,9 +149,11 @@ namespace Stealth.Tests
             foreach (var spot in m_Layout.ItemSpots)
             {
                 // Spots on desks / shelves are above the floor: there must be walkable floor of the same storey nearby.
+                // (1.8 m along the floor is 1.9 m from a player's eyes to a desk's top, inside PlayerRules.LookReach; the navmesh is
+                // a robot's, twice a player's width, and stops short of a desk with its chair)
                 int floor = LevelLayout.FloorOf(spot.y);
                 var atFloor = new Vector3(spot.x, LevelLayout.FloorY(floor), spot.z);
-                Assert.IsTrue(NavMesh.SamplePosition(atFloor, out var hit, 1.5f, NavMesh.AllAreas), $"seed {seed}: item at {spot} unreachable");
+                Assert.IsTrue(NavMesh.SamplePosition(atFloor, out var hit, 1.8f, NavMesh.AllAreas), $"seed {seed}: item at {spot} unreachable");
                 Assert.AreEqual(floor, LevelLayout.FloorOf(hit.position.y), $"item at {spot} is reachable from its own floor");
             }
         }

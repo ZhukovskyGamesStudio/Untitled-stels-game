@@ -114,8 +114,7 @@ namespace Stealth.Level
                     Add(RoomType.Infirmary, first ? p.Exams : Mathf.Max(4, p.Exams - 2));
                     if (first) { Add(RoomType.Pharmacy); Add(RoomType.Utility); Add(RoomType.Restroom, 2, RoomNeeds.Public); }
                     else Add(RoomType.Restroom);
-                    Add(RoomType.CleanUtility);
-                    if (first) Add(RoomType.DirtyUtility);
+                    if (first) { Add(RoomType.CleanUtility); Add(RoomType.DirtyUtility); }
                     Add(RoomType.Office, 1, RoomNeeds.Optional);
                     break;
                 case HospitalUnit.Diagnostics:
@@ -123,7 +122,6 @@ namespace Stealth.Level
                     if (p.Character != HospitalCharacter.Teaching) Add(RoomType.Lab);
                     Add(RoomType.Office);
                     Add(RoomType.Restroom);
-                    Add(RoomType.Storage, 1, RoomNeeds.Optional);
                     break;
                 case HospitalUnit.Services:
                     Add(RoomType.Morgue);
@@ -133,7 +131,6 @@ namespace Stealth.Level
                     Add(RoomType.Kitchen);
                     Add(RoomType.Storage);
                     Add(RoomType.Restroom);
-                    Add(RoomType.Storage, 1, RoomNeeds.Optional);
                     break;
                 case HospitalUnit.Emergency:
                     Add(RoomType.Infirmary, p.Character == HospitalCharacter.Acute ? 4 : 3);
@@ -166,19 +163,17 @@ namespace Stealth.Level
                     Add(RoomType.LockerRoom);
                     Add(RoomType.CleanUtility); // (the sterile store)
                     Add(RoomType.DirtyUtility);
-                    Add(RoomType.Storage, 1, RoomNeeds.Optional);
                     break;
                 case HospitalUnit.Labs:
                     Add(RoomType.Lab, Mathf.Max(2, p.Labs));
                     Add(RoomType.Office);
                     Add(RoomType.Storage);
-                    Add(RoomType.CleanUtility);
                     break;
                 default: // the administration
-                    Add(RoomType.Office, 4);
+                    Add(RoomType.Office, 3);
                     Add(RoomType.Meeting);
                     Add(RoomType.Restroom);
-                    Add(RoomType.Office, 2, RoomNeeds.Optional);
+                    Add(RoomType.Office, 1, RoomNeeds.Optional);
                     break;
             }
             return d;
@@ -263,6 +258,9 @@ namespace Stealth.Level
         /// <summary>A department that may lie on the ground floor beside the lobby's own: the administration, labs, more clinics, a ward (a rehabilitation ward on the garden).</summary>
         static bool MayBeLow(HospitalUnit u) => u is HospitalUnit.Admin or HospitalUnit.Labs or HospitalUnit.Outpatients or HospitalUnit.Ward;
 
+        /// <summary>A department that is more of the same when the house is bigger (the theatres and the back of the house last).</summary>
+        static bool Grows(HospitalUnit u) => u is not (HospitalUnit.Services or HospitalUnit.Theatres);
+
         /// <summary>The room a department has more of when the house is to be bigger.</summary>
         static RoomType MainRoom(HospitalUnit u) => u switch
         {
@@ -271,7 +269,8 @@ namespace Stealth.Level
             HospitalUnit.IntensiveCare => RoomType.IntensiveCare,
             HospitalUnit.Labs => RoomType.Lab,
             HospitalUnit.Diagnostics => RoomType.Imaging,
-            HospitalUnit.Services or HospitalUnit.Theatres => RoomType.Storage,
+            HospitalUnit.Theatres => RoomType.Infirmary, // (the anaesthetic rooms)
+            HospitalUnit.Services => RoomType.Lounge, // (the staff's)
             _ => RoomType.Office,
         };
 
@@ -442,7 +441,8 @@ namespace Stealth.Level
         /// <summary>
         /// The rooms the level names: the entry hatch's plant room and the exit's wet room, the storage room, the main job in
         /// the first core (a room of its own, the size of a vault: a core's big rooms are full of their machines), a charging room
-        /// in every core, the control room in another core (or the main job's), the hidden room in a workshop department upstairs.
+        /// in every core, the control room in a workshop department below the top floor (its consoles — the camera and the hacking
+        /// terminal — stand in the workshop's zone only, <see cref="SecuritySettings.ZonesOf"/>), the hidden room in one upstairs, the prison in one (every hospital has it).
         /// </summary>
         static void Claims(HouseBrief brief, RoomMaker rooms, System.Random rng)
         {
@@ -468,11 +468,19 @@ namespace Stealth.Level
             {
                 cores[0].Rooms.Add(Claimed(rooms.MainJob(), BriefClaim.MainJob));
                 foreach (var c in cores) c.Rooms.Add(Claimed(rooms.Charging(), BriefClaim.Charging));
-                (cores.Count > 1 ? cores[1] : cores[0]).Rooms.Add(Claimed(rooms.Make(RoomType.ControlRoom), BriefClaim.ControlRoom));
             }
             var yellow = brief.Departments.FindAll(d => d.Floor > 0 && !d.Core);
             var hidden = yellow.Count > 0 ? yellow[rng.Next(yellow.Count)] : brief.Departments.Find(d => d.Unit == HospitalUnit.Services);
             hidden?.Rooms.Add(Claimed(rooms.Make(RoomType.Storage), BriefClaim.HiddenRoom));
+            // (not on the smaller top floor; never the lobby's department, which is green)
+            var staff = brief.Departments.FindAll(d => d.Floor < brief.Floors - 1 && !d.Core && !(d.Floor == 0 && d.Unit == HospitalUnit.Outpatients));
+            if (staff.Count > 0) staff[rng.Next(staff.Count)].Rooms.Add(Claimed(rooms.Make(RoomType.ControlRoom), BriefClaim.ControlRoom));
+            // the prison: always, upstairs where a workshop department is (a teammate has a way to go), below the smaller top floor
+            var upstairs = staff.FindAll(d => d.Floor > 0);
+            if (upstairs.Count > 0) staff = upstairs;
+            if (staff.Count == 0) staff = brief.Departments.FindAll(d => !d.Core);
+            if (staff.Count == 0) staff = brief.Departments;
+            staff[rng.Next(staff.Count)].Rooms.Add(Claimed(rooms.Make(RoomType.Prison), BriefClaim.Prison));
         }
 
         static BriefRoom Claimed(BriefRoom r, BriefClaim claim)
@@ -483,13 +491,13 @@ namespace Stealth.Level
 
         /// <summary>
         /// The building's area into the size's range and the floors alike (one footprint for all, the top one smaller): the
-        /// optional rooms go while it is too big, and a smaller top floor's while its rooms at their smallest are still too many for it (the biggest first); every room grows or shrinks between its smallest and biggest
+        /// optional rooms go while it is too big, and a smaller top floor's — then some of its ward's bedrooms — while its rooms at their smallest are still too many for it (the biggest first); every room grows or shrinks between its smallest and biggest
         /// to bring the building into range; then each floor's rooms grow or shrink so every floor is as full for its size
         /// (<see cref="EvenFloors"/>). Where that is not enough — the building under its smallest, or the floors still more than
         /// <see cref="FloorSpread"/> apart — a department's main room (optional) is added on the full floor least full (never the
         /// smaller top one, which may stay smaller still: its terraces bigger), to the
         /// department there that has been given the fewest so far (one that grows by its own rooms — beds, consulting rooms,
-        /// labs, offices — before the theatres and the back of the house, which would only get stores), never past the building's biggest; last the whole shrunk to the
+        /// labs, offices — before the theatres and the back of the house), never past the building's biggest; last the whole shrunk to the
         /// biggest once more (should evening a floor stuck at its rooms' smallest have pushed it over).
         /// </summary>
         static void Fit(HouseBrief brief, HospitalSizeSpec spec, HospitalBriefSettings s, RoomMaker rooms)
@@ -507,6 +515,17 @@ namespace Stealth.Level
                 from.Rooms.Remove(drop);
                 return true;
             }
+            // (a smaller top floor's ward gives up bedrooms where its floor has nothing optional left, down to a half of a ward's)
+            bool DropBedroom(int floor)
+            {
+                foreach (var d in brief.Departments)
+                {
+                    if (d.Floor != floor || d.Unit != HospitalUnit.Ward) continue;
+                    var beds = d.Rooms.FindAll(r => r.Type == RoomType.Ward && r.Claim == BriefClaim.None && !r.Dead);
+                    if (beds.Count > Mathf.Max(1, spec.WardRooms / 2)) return d.Rooms.Remove(beds[beds.Count - 1]);
+                }
+                return false;
+            }
             while (Building() > spec.Area.y && DropOptional(-1)) { }
             Scale(brief, -1, spec.Area.y / k, shrink: true);
             Scale(brief, -1, spec.Area.x / k, shrink: false);
@@ -523,7 +542,7 @@ namespace Stealth.Level
                     heavyFill = Mathf.Max(heavyFill, fill);
                 }
                 int top = brief.Floors - 1;
-                if (FullFloors(brief) <= top && FloorFill(brief, top, s) > heavyFill * FloorSpread && DropOptional(top)) continue;
+                if (FullFloors(brief) <= top && FloorFill(brief, top, s) > lightFill * FloorSpread && (DropOptional(top) || DropBedroom(top))) continue;
                 bool small = Building() < spec.Area.x;
                 bool uneven = heavyFill > lightFill * FloorSpread;
                 if (!small && !uneven) break;
@@ -532,7 +551,7 @@ namespace Stealth.Level
                 {
                     if (d.Floor != light) continue;
                     int n = given.TryGetValue(d, out int g) ? g : 0, best = to != null && given.TryGetValue(to, out int bg) ? bg : 0;
-                    bool grows = MainRoom(d.Unit) != RoomType.Storage, toGrows = to != null && MainRoom(to.Unit) != RoomType.Storage;
+                    bool grows = Grows(d.Unit), toGrows = to != null && Grows(to.Unit);
                     if (to == null || grows && !toGrows || grows == toGrows && (n < best || n == best && d.Area < to.Area)) to = d;
                 }
                 if (to == null) break;

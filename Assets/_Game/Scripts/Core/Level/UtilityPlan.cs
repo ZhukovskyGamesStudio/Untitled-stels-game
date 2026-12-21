@@ -97,10 +97,10 @@ namespace Stealth.Level
                 var d = new Vector2(o.Center.x - p.x, o.Center.z - p.z);
                 if (d.magnitude < o.Width / 2f + half + margin + T) return false;
             }
-            foreach (var (pos, _) in shell.Windows)
+            foreach (var (pos, _, width) in shell.Windows)
             {
                 if (Mathf.Abs(pos.y - f.A.y - LevelMetrics.WindowCenterY) > 1f) continue;
-                if (new Vector2(pos.x - p.x, pos.z - p.z).magnitude < LevelMetrics.WindowWidth / 2f + half + margin + T) return false;
+                if (new Vector2(pos.x - p.x, pos.z - p.z).magnitude < width / 2f + half + margin + T) return false;
             }
             return true;
         }

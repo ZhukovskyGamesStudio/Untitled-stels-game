@@ -12,8 +12,8 @@ namespace Stealth.Level
     {
         internal const float T = LevelMetrics.WallThickness;
 
-        /// <summary>Window holes in the finishes and the strips (the frame overhangs the opening by 6 cm).</summary>
-        internal const float WindowHalfWidth = LevelMetrics.WindowWidth / 2f + 0.08f;
+        /// <summary>How far past its opening a window's hole in the finishes and the strips reaches, each side (the frame overhangs it by 6 cm).</summary>
+        internal const float WindowMargin = 0.08f;
 
         internal const float WindowBottom = LevelMetrics.WindowCenterY - LevelMetrics.WindowHeight / 2f - 0.08f;
 
@@ -164,15 +164,16 @@ namespace Stealth.Level
                 holes.Add((u - o.Width / 2f, u + o.Width / 2f));
             }
             if (!f.Exterior) { holes.Sort((a, b) => a.Item1.CompareTo(b.Item1)); return holes; }
-            foreach (var (pos, _) in shell.Windows)
+            foreach (var (pos, _, width) in shell.Windows)
             {
                 if (LevelLayout.FloorOf(pos.y - LevelMetrics.WindowCenterY) != f.Floor) continue;
                 var d = new Vector3(pos.x - f.A.x, 0f, pos.z - f.A.z);
                 float across = Vector3.Dot(d, f.Normal);
                 if (Mathf.Abs(across) > 0.2f) continue;
                 float u = Vector3.Dot(d, dir);
-                if (u < -WindowHalfWidth || u > f.Length + WindowHalfWidth) continue;
-                holes.Add((u - WindowHalfWidth, u + WindowHalfWidth));
+                float half = width / 2f + WindowMargin;
+                if (u < -half || u > f.Length + half) continue;
+                holes.Add((u - half, u + half));
             }
             holes.Sort((a, b) => a.Item1.CompareTo(b.Item1));
             return holes;

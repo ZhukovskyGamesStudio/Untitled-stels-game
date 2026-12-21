@@ -312,7 +312,7 @@ namespace Stealth.Level
                 l.Flooded[r.Id] = wet;
             }
 
-            static bool Needed(PlanRoom r) => r.Claim is BriefClaim.MainJob or BriefClaim.Charging or BriefClaim.ControlRoom;
+            static bool Needed(PlanRoom r) => r.Claim is BriefClaim.MainJob or BriefClaim.Charging;
         }
 
         /// <summary>

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using Stealth.Enemies;
 using Stealth.Level;
@@ -123,6 +124,35 @@ namespace Stealth.Tests
                 foreach (var p in l.PrisonSpots)
                     Assert.AreEqual(l.PrisonRoom, l.RoomAt(p + Vector3.up * 0.3f)?.Id ?? -1, $"seed {l.Seed}: the spot {p} is in the prison's room");
             }
+        }
+
+        /// <summary>The prison is a room of its own in every house of every kind: one, a shut cell with a door of its own nobody locks and a bunk (but in the odd room whose doors leave no wall for it), never behind a key door.</summary>
+        [Test]
+        public void EveryHousesPrisonIsACell()
+        {
+            int houses = 0;
+            var bunkless = new List<string>();
+            // (the conspiracy theorist's houses: the prison was once their boarded-up room)
+            var theorists = new[] { (509418115, 3), (750635458, 2), (1122989332, 2) }.Select(k => LevelGenerator.Generate(k.Item1, k.Item2, conspiracy: true));
+            foreach (var l in TestHouses.Corpus(12).Concat(TestHouses.Kinds(1, 4).Select(k => k.layout)).Concat(theorists))
+            {
+                if (l.Kind == HouseKind.TestRooms) continue;
+                string at = $"{l.Kind} {l.Seed}";
+                Assert.AreEqual(1, l.Rooms.Count(r => r.Type == RoomType.Prison), $"{at}: prisons");
+                Assert.AreEqual(RoomType.Prison, l.Rooms[l.PrisonRoom].Type, at);
+                Assert.AreNotEqual(l.SealedRoom, l.PrisonRoom, $"{at}: the boarded-up room");
+                Assert.AreNotEqual(DangerZone.Dead, l.ZoneOf(l.PrisonRoom), $"{at}: the renegades'");
+                foreach (int i in l.LockedDoors)
+                {
+                    var d = DoorRules.DoorwayAt(l, l.AutoDoors[i].position);
+                    Assert.IsFalse(d.RoomA == l.PrisonRoom || d.RoomB == l.PrisonRoom, $"{at}: a lock on the prison");
+                }
+                houses++;
+                if (!l.Props.Any(p => p.Kind == PropKind.BunkBed && l.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == l.PrisonRoom)) bunkless.Add($"{at}: {l.Rooms[l.PrisonRoom].Bounds}");
+                Assert.IsFalse(l.Plan.Openings.Any(o => o.Kind == EdgeType.Open && l.Plan.Walls[o.Wall] is var w && (w.RoomA == l.PrisonRoom || w.RoomB == l.PrisonRoom)), $"{at}: an open front");
+                Assert.IsFalse(l.KeyDoors.Any(k => k.Rooms.Contains(l.PrisonRoom)), $"{at}: a key door before the prison");
+            }
+            Assert.LessOrEqual(bunkless.Count, houses * 0.1f, "prisons without a bunk:\n" + string.Join("\n", bunkless));
         }
 
         [Test]

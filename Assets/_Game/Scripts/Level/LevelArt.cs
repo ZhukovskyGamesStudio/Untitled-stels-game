@@ -132,6 +132,8 @@ namespace Stealth.Level
         [SerializeField] internal GameObject LiveMirror;
         [Tooltip("Facade window: frame, glass, blinds on the interior side (local +Z).")]
         [SerializeField] internal GameObject Window;
+        [Tooltip("The narrow facade window (LevelMetrics.NarrowWindowWidth), for a program-first hospital's narrow rooms.")]
+        [SerializeField] internal GameObject WindowNarrow;
         [Tooltip("Green exit sign over every door, with a small light: the only light in a dark room besides the lamps.")]
         [SerializeField] internal GameObject ExitSign;
         [Tooltip("A hospital's sign hung at a corridor fork: departments, stairs, the way out, with arrows (WaySign)")]
