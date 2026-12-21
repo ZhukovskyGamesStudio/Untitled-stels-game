@@ -1,6 +1,4 @@
 using Stealth.Configs;
-using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 using UnityEngine;
 
 namespace Stealth.Level
@@ -78,8 +76,6 @@ namespace Stealth.Level
             SetPass(false);
         }
 
-        static ScriptableRendererFeature s_Pass;
-        static bool s_Looked;
         // what the globals were last set to (-1 / null: not yet this Play)
         static int s_On = -1;
         static Vector4? s_Box, s_Params, s_Colour, s_SkyParams;
@@ -88,33 +84,12 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Reset()
         {
-            s_Pass = null;
-            s_Looked = false;
             s_On = -1;
             s_Box = s_Params = s_Colour = s_SkyParams = null;
             s_Sky = null;
         }
 
-        /// <summary>
-        /// The renderer's "GasFog" feature on or off: off, the frame skips its full-screen pass and its copy of the image
-        /// (with _GasOn 0 it drew the image unchanged). Only in the player — in the editor the switch would be saved into
-        /// the renderer asset — and not while a measurement pins the passes.
-        /// </summary>
-        static void SetPass(bool on)
-        {
-            if (Application.isEditor || Stealth.Game.DevFlags.PinnedPasses) return;
-            if (!s_Looked)
-            {
-                s_Looked = true;
-                if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset asset)
-                    foreach (var data in asset.rendererDataList)
-                    {
-                        if (data == null) continue;
-                        foreach (var f in data.rendererFeatures)
-                            if (f != null && f.name == "GasFog") s_Pass = f;
-                    }
-            }
-            if (s_Pass != null && s_Pass.isActive != on) s_Pass.SetActive(on);
-        }
+        /// <summary>The renderer's "GasFog" feature on or off: off, the frame skips its full-screen pass and its copy of the image (with _GasOn 0 it drew the image unchanged).</summary>
+        static void SetPass(bool on) => PassSwitch.Set("GasFog", on);
     }
 }

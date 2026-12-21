@@ -28,9 +28,17 @@ namespace Stealth.Level
             {
                 s_Strength = Mathf.Clamp01(value);
                 Shader.SetGlobalFloat(StrengthId, s_Strength);
+                SetPass();
             }
         }
         static float s_Strength;
+        static int s_Count;
+
+        /// <summary>
+        /// The pass on only while it darkens something: with no lamp or no strength its shader hands the image back as it
+        /// was (the same thresholds as ContactShadows.shader), and the frame skips the pass and its copy of the image.
+        /// </summary>
+        static void SetPass() => PassSwitch.Set("ContactShadows", s_Strength > 0.001f && s_Count > 0);
 
         /// <summary>The lamps to walk towards (pure): the burning ones nearest the camera, at most <see cref="Lamps"/>, within <see cref="Reach"/>.</summary>
         public static int Choose(IReadOnlyList<(Vector3 at, float light)> lamps, Vector3 camera, Vector4[] into)
@@ -81,6 +89,8 @@ namespace Stealth.Level
             int n = Choose(lamps, camera, s_Lamps);
             Shader.SetGlobalVectorArray(LampsId, s_Lamps);
             Shader.SetGlobalInt(CountId, n);
+            s_Count = n;
+            SetPass();
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
@@ -89,6 +99,7 @@ namespace Stealth.Level
         {
             s_Near.Clear();
             s_Strength = default;
+            s_Count = default;
             s_All.Clear();
             s_ListedAt = default;
             s_Listed = s_ListedShown = default;

@@ -199,9 +199,29 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TwoSidedOrNonCastingPartsAreLeftAlone()
+        public void ADoorsTwoSidedFrameCastsFromTheCacheItsTwoSidedLeafLive()
         {
+            // (a door's frame casts by both faces: the cache draws both, ShadowCacheFeature — before, every door frame in a
+            // lamp's reach was drawn live into each of its faces every frame; a leaf stays live: in the cache it would
+            // spoil its lamps' faces at every opening)
             m_Part.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided;
+            ShadowRests.Track(m_Owner.transform, 0f);
+            ShadowRests.Step(5f);
+            Assert.AreEqual(0, m_Part.gameObject.layer, "a two-sided part is no thing's own");
+            ShadowRests.TrackFrame(m_Owner.transform, new[] { m_Part.transform }, 0f);
+            ShadowRests.Step(5f);
+            Assert.AreEqual(0, m_Part.gameObject.layer, "a two-sided leaf casts live");
+            ShadowRests.Forget();
+            ShadowRests.TrackFrame(m_Owner.transform, new Transform[0], 0f);
+            ShadowRests.Step(5f);
+            Assert.AreEqual(ShadowCache.Layer, m_Part.gameObject.layer, "a two-sided frame part, still: cast from the cache");
+            m_Part.enabled = false; // (hidden: the door says so — its own stir looks at its frame too)
+            ShadowRests.Stir(m_Owner.AddComponent<BoxCollider>());
+            ShadowRests.Step(5.1f);
+            Assert.AreEqual(0, m_Part.gameObject.layer, "a frame part hidden is out of the cache");
+            m_Part.enabled = true;
+            ShadowRests.Forget();
+            m_Part.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             ShadowRests.Track(m_Owner.transform, 0f);
             ShadowRests.Step(5f);
             Assert.AreEqual(0, m_Part.gameObject.layer);

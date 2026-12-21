@@ -591,6 +591,15 @@ namespace Stealth.Level
             return watches || moved || told; // (once more after its last move: its lock hangs on the shut leaf again)
         }
 
+        /// <summary>The parts of the door that move or come and go — its leaves, the vault's wheel, the padlocks and lock units (the rest is its frame: <see cref="ShadowRests.TrackFrame"/>).</summary>
+        internal Transform[] MovingParts()
+        {
+            var list = new List<Transform> { PanelA, PanelB, Swing, SwingB, Wheel };
+            if (Padlocks != null) list.AddRange(Padlocks);
+            if (LockUnits != null) foreach (var u in LockUnits) if (u != null) list.Add(u.transform);
+            return list.ToArray();
+        }
+
         /// <summary>The lock's look: padlocks while a hackable lock holds the door and its hinged leaf is <paramref name="shut"/>, lamps' colour.</summary>
         void ShowLock(bool locked, bool shut)
         {

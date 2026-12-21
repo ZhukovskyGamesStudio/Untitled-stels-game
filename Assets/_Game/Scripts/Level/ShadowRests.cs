@@ -71,14 +71,22 @@ namespace Stealth.Level
         /// <summary>The house's doors and storage furniture as wholes, every other part of its furniture on its own.</summary>
         static void Gather(Transform root, float now)
         {
-            foreach (var d in AutoDoor.All) if (d != null && d.transform.IsChildOf(root)) Track(d, now);
+            foreach (var d in AutoDoor.All)
+                if (d != null && d.transform.IsChildOf(root))
+                {
+                    Track(d, now);
+                    TrackFrame(d, d.MovingParts(), now);
+                }
             foreach (var s in Items.Storage.All) if (s != null && s.transform.IsChildOf(root)) Track(s, now);
             foreach (var prop in ActiveLevel.Props) if (prop != null) TrackParts(prop, now);
         }
 
-        /// <summary>Whether a part casts for itself, one-sided (a two-sided caster keeps casting live, a merged one casts through its batch).</summary>
-        static bool Casts(MeshRenderer r) =>
-            r.shadowCastingMode is ShadowCastingMode.On or ShadowCastingMode.ShadowsOnly && !PropBatches.IsMerged(r)
+        /// <summary>Whether a part casts for itself, one-sided (a two-sided one only as a door's frame, <see cref="TrackFrame"/>; a merged one casts through its batch).</summary>
+        static bool Casts(MeshRenderer r) => Casts(r, false);
+
+        static bool Casts(MeshRenderer r, bool twoSided) =>
+            (twoSided ? r.shadowCastingMode == ShadowCastingMode.TwoSided : r.shadowCastingMode is ShadowCastingMode.On or ShadowCastingMode.ShadowsOnly)
+            && !PropBatches.IsMerged(r)
             && r.name != StillLamps.AnchorName // (a lamp's own speck must stay live: it keeps the lamp its shadow map)
             && r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null;
 
@@ -89,6 +97,29 @@ namespace Stealth.Level
             foreach (var r in owner.GetComponentsInChildren<MeshRenderer>(true))
                 if (Casts(r)) parts.Add(r);
             Follow(owner, parts.ToArray(), false, now);
+        }
+
+        /// <summary>
+        /// A door's frame: its two-sided parts (jambs, head, casings — they cast by both faces, ShadowCacheFeature draws both)
+        /// that are under none of its <paramref name="moving"/> parts, as a thing of its own under the door's transform. It
+        /// never moves, so it settles once and stays in the cache while the leaves swing — the door's stir looks at it too
+        /// (<see cref="Stir"/>), and only a frame part that really changed takes it out. The two-sided leaves cast live as
+        /// before: a leaf in the cache would draw its lamps' faces anew at every opening and closing.
+        /// </summary>
+        internal static void TrackFrame(Component door, Transform[] moving, float now)
+        {
+            var parts = new List<MeshRenderer>();
+            foreach (var r in door.GetComponentsInChildren<MeshRenderer>(true))
+                if (Casts(r, true) && !Under(r.transform, moving)) parts.Add(r);
+            Follow(door.transform, parts.ToArray(), false, now);
+        }
+
+        static bool Under(Transform part, Transform[] moving)
+        {
+            if (moving != null)
+                foreach (var m in moving)
+                    if (m != null && part.IsChildOf(m)) return true;
+            return false;
         }
 
         /// <summary>
@@ -140,7 +171,9 @@ namespace Stealth.Level
         /// </summary>
         public static void Stir(Component owner)
         {
-            if (owner != null && s_Known.TryGetValue(owner, out var t)) t.Stirred = true;
+            if (owner == null) return;
+            if (s_Known.TryGetValue(owner, out var t)) t.Stirred = true;
+            if (owner is not Transform && s_Known.TryGetValue(owner.transform, out var frame)) frame.Stirred = true; // (a door's frame, TrackFrame)
         }
 
         static readonly List<MeshRenderer> s_Told = new();

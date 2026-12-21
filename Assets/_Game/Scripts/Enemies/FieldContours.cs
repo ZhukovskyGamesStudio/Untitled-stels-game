@@ -144,14 +144,14 @@ namespace Stealth.Enemies
             m_Fans = new NativeArray<Fan>(MaxFields, Allocator.Persistent);
             m_Buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, m_Maps.Length, sizeof(float) * 4) { name = "FieldMaps" };
             Shader.SetGlobalBuffer(MapsId, m_Buffer);
-            Shader.SetGlobalFloat(CountId, 0f);
+            SetCount(0);
         }
 
         void OnDisable()
         {
             m_Job.Complete();
             m_Pending = false;
-            Shader.SetGlobalFloat(CountId, 0f);
+            SetCount(0);
             if (m_Commands.IsCreated) m_Commands.Dispose();
             if (m_Hits.IsCreated) m_Hits.Dispose();
             if (m_Maps.IsCreated) m_Maps.Dispose();
@@ -167,7 +167,7 @@ namespace Stealth.Enemies
             using var frameMark = s_LateUpdateMark.Auto();
             ReadCast();
             var cam = SceneQuery.ViewCamera();
-            if (cam == null) { Shader.SetGlobalFloat(CountId, 0f); return; }
+            if (cam == null) { SetCount(0); return; }
             var eyes = cam.transform.position;
             GatherNear(eyes);
             AssignSlots();
@@ -264,7 +264,14 @@ namespace Stealth.Enemies
                 Shader.SetGlobalVectorArray(MapPosId, m_MapPos);
                 Shader.SetGlobalVectorArray(MapDirId, m_MapDir);
             }
+            SetCount(n);
+        }
+
+        /// <summary>How many fields the pass draws; with none it is switched off (it would only copy the image back: FieldContour.shader).</summary>
+        static void SetCount(int n)
+        {
             Shader.SetGlobalFloat(CountId, n);
+            PassSwitch.Set("FieldContours", n > 0);
         }
 
         /// <summary>One batch of rays for every near field's map, from its pose now; read the next frame.</summary>
