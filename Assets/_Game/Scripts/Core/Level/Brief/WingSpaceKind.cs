@@ -7,7 +7,7 @@ namespace Stealth.Level
         Room,
         /// <summary>The ground floor's lobby, on the street at the street wing's start.</summary>
         Lobby,
-        /// <summary>A stair core: at the street wing's start on the back side, across each wing's far end.</summary>
+        /// <summary>A stair core: at the street wing's start on the back side (two stairs side by side), across each wing's far end.</summary>
         Stairs,
         /// <summary>A lift core: the visitors' beside the lobby's stairs, the beds' at the start of the first wing back.</summary>
         Lift,

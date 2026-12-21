@@ -12,10 +12,10 @@ namespace Stealth.Level
         [SerializeField] internal Vector3 Depths = new(5f, 6.5f, 9f);
         [Tooltip("The narrowest a room is along the corridor, m (a door and a bit of wall either side).")]
         [SerializeField] internal float MinRoomWidth = 2.5f;
-        [Tooltip("A stair core's length along the wing, m (at its start on the back side, across the corridor from the lobby, and across its far end).")]
+        [Tooltip("A stair core's length along the wing, m: across a wing's far end (its two stairs at its two ends, used floor by floor in turn); the street wing's start core on the back side, across the corridor from the lobby, is twice as long (its two stairs side by side).")]
         [SerializeField] internal float StairWidth = 4f;
         [Tooltip("A lift core's length along the wing, m (the visitors' beside the start's stairs, the beds' at the start of the first wing back).")]
-        [SerializeField] internal float LiftWidth = 2.5f;
+        [SerializeField] internal float LiftWidth = 3f;
         [Tooltip("The longest a wing should be, m: a floor's departments longer than this take another wing back from the street wing (up to three).")]
         [SerializeField] internal float MaxWingLength = 55f;
         [Tooltip("Open ground between two wings back from the street wing, m (the light court's width when it lies there).")]

@@ -138,11 +138,14 @@ namespace Stealth.Level
         sealed class Kit
         {
             public readonly StreetWingSettings S;
-            public readonly int Stairs, Lift, MinWidth, Gap, Filler;
+            /// <summary>A wing's far stair core along it; the street wing's start core, two stairs side by side (used floor by floor in turn).</summary>
+            public readonly int Stairs, Core;
+            public readonly int Lift, MinWidth, Gap, Filler;
             public Kit(StreetWingSettings s)
             {
                 S = s;
                 Stairs = Cells(s.StairWidth);
+                Core = 2 * Stairs;
                 Lift = Cells(s.LiftWidth);
                 MinWidth = Cells(s.MinRoomWidth);
                 Gap = Cells(s.WingGap);
@@ -175,7 +178,7 @@ namespace Stealth.Level
         /// <summary>About where a wing's rooms start: the street wing after its lobby and core, the first wing back after the beds' lift.</summary>
         static int Start(int floor, int wing, int lobby, Kit k) => wing switch
         {
-            0 => ((floor == 0 ? lobby : 0) + k.Stairs + k.Lift) / 2,
+            0 => ((floor == 0 ? lobby : 0) + k.Core + k.Lift) / 2,
             1 => k.Lift / 2,
             _ => 0,
         };
@@ -189,7 +192,7 @@ namespace Stealth.Level
         {
             var least = new float[wings];
             int width = k.S.Cells(DepthClass.Standard) + Cells(k.S.CorridorWidth) + k.S.Cells(DepthClass.Deep);
-            if (wings > 1) least[0] = k.Stairs + k.Lift + (wings - 1) * width + (wings - 2) * k.Gap + k.Stairs;
+            if (wings > 1) least[0] = k.Core + k.Lift + (wings - 1) * width + (wings - 2) * k.Gap + k.Stairs;
             for (int w = 1; w < wings; w++) least[w] = Cells(k.S.MinWingLength);
             return least;
         }
@@ -361,7 +364,7 @@ namespace Stealth.Level
                 foreach (var (_, r) in groups[f][0]) len += Estimate(r, k);
                 estimate = Mathf.Max(estimate, len);
             }
-            int first = k.Stairs + k.Lift; // (the start's core: no corridor to a wing back through it)
+            int first = k.Core + k.Lift; // (the start's core: no corridor to a wing back through it)
             int need = first + (back - 1) * k.Gap;
             for (int w = 1; w <= back; w++) need += plan.Wings[w].Width;
             int length = Mathf.Max(Mathf.CeilToInt(estimate), need + k.Stairs);
@@ -445,8 +448,8 @@ namespace Stealth.Level
             if (wing.Index == 0)
             {
                 if (floor == 0) front.Fix(0, lobby, WingSpaceKind.Lobby);
-                back.Fix(0, k.Stairs, WingSpaceKind.Stairs);
-                back.Fix(k.Stairs, k.Stairs + k.Lift, WingSpaceKind.Lift);
+                back.Fix(0, k.Core, WingSpaceKind.Stairs);
+                back.Fix(k.Core, k.Core + k.Lift, WingSpaceKind.Lift);
                 for (int w = 1; w < plan.Wings.Count; w++)
                 {
                     var other = plan.Wings[w];
@@ -496,9 +499,9 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// How far the top floor is built over each wing (<see cref="BuildingWing.TopLength"/>): as far as its rooms on it go, the
-        /// street wing also past the corridor to each wing back the top floor is built over (the first always is: its beds' lift),
-        /// all of it where the terrace would be narrower than a room. A house of one floor is all top.
+        /// How far the top floor is built over each wing (<see cref="BuildingWing.TopLength"/>): over all the street wing (its far
+        /// stairs are the top floor's second way down, far from the first), over a wing back as far as its rooms on it go, all
+        /// of it where the terrace would be narrower than a room. A house of one floor is all top.
         /// </summary>
         static void Tops(BuildingPlan plan, Side[,] top, Kit k)
         {
@@ -507,11 +510,8 @@ namespace Stealth.Level
             {
                 var wing = wings[w];
                 int full = wing.Length - k.Stairs;
-                if (top == null) { wing.TopLength = full; continue; }
+                if (top == null || w == 0) { wing.TopLength = full; continue; } // (the street wing's far stairs: the top floor's second way down)
                 int end = Mathf.Max(top[w, 0].End, top[w, 1].End);
-                if (w == 0)
-                    for (int v = 1; v < wings.Count; v++)
-                        if (wings[v].TopLength > 0) end = Mathf.Max(end, wings[v].Origin.x + wings[v].FrontDepth + wings[v].CorridorWidth);
                 for (int side = 0; side < 2; side++) // (no fixed place cut by the terrace)
                     foreach (var (from, to, _) in top[w, side].Fixed)
                         if (from < end && to > end) end = to;

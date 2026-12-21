@@ -103,6 +103,9 @@ namespace Stealth.Level
             var building = h.Building;
             var (area, floors) = building.SizeOf(h.Kind, h.Seed);
             if (building.Hospital) building.Profile = HospitalProfile.Of(h.Seed); // (its settings are this house's own copy: HouseKinds.Apply)
+            // a hospital laid out program first: its brief decides its floors (and the profile it rolled); one plan, no attempts
+            var brief = building.Hospital && building.ProgramFirstHospitals ? HospitalBrief.Of(h.Seed, building) : null;
+            if (brief != null) { floors = brief.Floors; building.Profile = brief.Profile; }
             if (building.Apartments) floors++; // its basement under the ground floor (HousePlan.Ground)
             // what the house is made of comes first: its rooms, their types and sizes (corridors not counted); the plan is
             // then laid out to hold them. A storage room (it brings the workers) is decided here, from the house's own stream.
@@ -113,11 +116,12 @@ namespace Stealth.Level
             // corner) is thrown away and the next variant of the same house is drawn (deterministic: attempt by attempt).
             var watch = h.Watch;
             watch.Restart();
-            int attempts = building.HasRoomLimits ? 64 : 16;
+            int attempts = brief != null ? 1 : building.HasRoomLimits ? 64 : 16;
             for (int attempt = 0; attempt < attempts; attempt++)
             {
                 int planSeed = attempt == 0 ? h.Seed : LevelRandom.Mix(h.Seed, Salt.PlanAttempt, attempt);
-                var o = PlanGenerator.Generate(planSeed, floors, RoomProgram.Make(planSeed, floors, roomArea, building, h.Storage), building);
+                var o = brief != null ? BuildingLevel.Generate(h.Seed, brief, building)
+                    : PlanGenerator.Generate(planSeed, floors, RoomProgram.Make(planSeed, floors, roomArea, building, h.Storage), building);
                 var l = h.L = new LevelLayout
                 {
                     Seed = h.Seed,
@@ -139,7 +143,7 @@ namespace Stealth.Level
                 HouseRules.Of(l).AfterDoorways(l);
                 l.HatchPosition = HatchPlacer.EntryHatch(l);
                 long planMs = watch.ElapsedMilliseconds;
-                bool countOk = building.RoomCountOk(BuildingSettings.CountRooms(l)) && building.RoomAreasOk(l) && building.CorridorsOk(l) && building.TypesOk(l)
+                bool countOk = brief != null || building.RoomCountOk(BuildingSettings.CountRooms(l)) && building.RoomAreasOk(l) && building.CorridorsOk(l) && building.TypesOk(l)
                     && (attempt >= WaysUpAttempts || !building.Hospital || WaysUpOk(o.Plan, o.Stairs, building));
                 h.Checker = o.Unreached == 0 && countOk ? new Furnisher(l, new System.Random(0)) : null;
                 bool ok = h.Checker != null && h.Checker.Unreached().Count == 0;

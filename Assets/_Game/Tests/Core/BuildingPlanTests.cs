@@ -156,6 +156,7 @@ namespace Stealth.Tests
                     Assert.IsFalse(p.Floor(f).Any(s => s.Kind == WingSpaceKind.Terrace), $"hospital {b.Seed} floor {f}: a terrace below the top");
                 if (b.Floors < 2) continue;
                 if (p.Wings.Count > 1) Assert.Greater(p.Wings[1].TopLength, 0, $"hospital {b.Seed}: the beds' lift under the roof");
+                Assert.AreEqual(p.Wings[0].Length - p.Wings[0].EndStairs, p.Wings[0].TopLength, $"hospital {b.Seed}: the street wing's top floor not whole");
                 float share = p.FloorArea(top) / p.FloorArea(top - 1);
                 Assert.That(share, Is.InRange(0.45f, 1f), $"hospital {b.Seed}: the top floor's size");
                 if (!smaller.ContainsKey(b.Size)) smaller[b.Size] = new List<float>();
@@ -163,9 +164,9 @@ namespace Stealth.Tests
             }
             foreach (var (size, shares) in smaller)
             {
+                if (size == HospitalSize.Small) continue; // (the brief keeps a house of two floors' top floor whole: the ground floor has the lobby besides)
                 Assert.GreaterOrEqual(withTerrace.TryGetValue(size, out int with) ? with : 0, shares.Count * 0.8f, $"{size}: houses with a terrace");
-                // (the brief keeps a house of two floors' top floor whole: the ground floor has the lobby besides)
-                Assert.LessOrEqual(shares.Average(), size == HospitalSize.Small ? 0.97f : 0.85f, $"{size}: the top floor's size on average");
+                Assert.LessOrEqual(shares.Average(), 0.85f, $"{size}: the top floor's size on average");
             }
         }
 

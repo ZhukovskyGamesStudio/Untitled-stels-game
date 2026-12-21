@@ -192,13 +192,15 @@ stack. So:
 - the top floor is smaller than the ones below (built): the floors below the top set the footprint, the top floor's rooms
   fill the wings in order — the street wing first, each as far as the floors below make it, 2 m short of it
   (`TopSlack`: what it lays out may come out longer than it estimates), a department cut only where that saves more than a
-  split costs — and each wing past them (`BuildingWing.TopLength`) is a roof terrace (`WingSpaceKind.Terrace`) up to its
-  far stairs, which rise onto it as a stair house; a wing may have no top floor at all (its terrace reached through the
+  split costs — and the street wing is built over whole all the same (its far stairs are the top floor's second way down,
+  far from the first), what its rooms leave filler; each wing back past its rooms (`BuildingWing.TopLength`) is a roof
+  terrace (`WingSpaceKind.Terrace`) up to its far stairs, which rise onto it as a stair house; a wing back may have no top
+  floor at all (its terrace reached through the
   corridor to it or over the next terrace), except the first wing back, whose beds' lift always comes up; a terrace
-  narrower than a room is built over. The top floor comes out about three quarters of the one below in a medium
-  hospital, two thirds in a large one (a tenth of it filler), as the brief's top floor at `TopFloorShare` asked; a small
-  hospital's two floors hold about as much each (the brief keeps the top floor of two whole, the ground floor having the
-  lobby besides), so its top floor is nine tenths of the ground floor, a terrace over a wing's end. The terrace is a place to cross: open air, a different view, the way round
+  narrower than a room is built over. The top floor comes out about four fifths of the one below in a medium
+  hospital, seven tenths in a large one (about a seventh of it filler), as the brief's top floor at `TopFloorShare` asked; a
+  small hospital's two floors hold about as much each (the brief keeps the top floor of two whole, the ground floor having
+  the lobby besides), so its top floor is as big as the ground floor, seldom a terrace. The terrace is a place to cross: open air, a different view, the way round
   to the far stairs; `LevelBuilder` builds a roof over the part of a floor with nothing above it and a parapet round the
   terrace (stage 4). The brief puts on the top floor the departments that fit what is left (theatres, labs,
   administration).
@@ -266,8 +268,21 @@ tests, then its hospital-only parts go.
 3b. **The smaller top floor** — built as a plan: the top floor fills the wings in order, roof terraces past it with the far
    stairs rising onto them (`BuildingPlanTests.TheTopFloorIsSmallerItsTerracesAtTheWingsFarEnds`); the parapets and roofs
    are stage 4's.
-4. **Into the level**: the building turned into a `HousePlan` (rooms, walls, doors onto the corridors, stairs, lifts, the vent
-   risers), hatches, zones and claims read from the brief; the switch on for hospitals.
+4. **Into the level** — 4a built behind a switch (`BuildingSettings.ProgramFirstHospitals`, off): `BuildingLevel` turns the
+   building into the level's `HousePlan` one cell for one — each space a room with its brief type, department and
+   landmark, a floor's corridors one room, the stair cores halls — a stair wherever the hall above is one, at a core's two
+   places floor by floor in turn (a far core's two facade ends; the street wing's start core, twice a far core's length,
+   its two halves), against the facade, its flights running in — a lift's place sealed round its well (`PlanLift`, its doors by `LiftPlanner.Doorways`),
+   niches sealed, the court a room open to the roof, the vent risers by `RiserPlanner`; doorways: one per room onto the
+   corridor (narrow where its wall there is under 3.6 m; open for the lobby, the stair halls, the nurse stations, the café and the waiting
+   hall), the court's into the room beside it of its department, the street doors at the building's. `LevelGenerator` takes
+   the brief's floors and profile and draws that one plan (no attempts, no fallback); every later level step runs on it as
+   on today's, but the plan has no vents, slots, second doors or loops yet (one way into each room).
+   `ProgramFirstHospitalTests` (whole levels: every room reached, stairs in their halls, lifts, the main door, the brief's
+   rooms). Left for 4b: the terraces walkable (a floor, a parapet, the far stairs rising onto them; today their stairs stop
+   below and the top floor is outside there), the builder's roofs over a floor with nothing above, vent risers in every
+   hospital (a wing's narrow rooms on the facade seldom take the 7 m slope: one in six has none), hatches, zones and
+   claims read from the brief; then the switch on.
 5. **Loop wings**.
 6. **The old hospital path removed**: the spine carving, `TypeHospital`, the hospital exceptions in the level steps; the floor
    tests turned into fact tests. Shared code stays.

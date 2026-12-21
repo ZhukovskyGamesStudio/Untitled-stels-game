@@ -47,6 +47,8 @@ namespace Stealth.Level
         public CeilingGridSettings Ceiling = new();
         [Tooltip("A hospital's brief: its sizes, its rooms' real sizes and the scale the game draws them at (Docs/ProgramFirstGenerator.md).")]
         [SerializeField] internal HospitalBriefSettings HospitalBrief = new();
+        [Tooltip("A hospital is laid out program first: its brief from the seed, the building round it (BuildingLevel; Docs/ProgramFirstGenerator.md, stage 4 — off until it is played).")]
+        [SerializeField] internal bool ProgramFirstHospitals;
 
         [Header("Passages")]
         [Tooltip("Share of the main passages that are open arches instead of doors.")]
