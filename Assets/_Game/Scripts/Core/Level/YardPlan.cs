@@ -86,6 +86,12 @@ namespace Stealth.Level
                 site.Doors.Add(new YardDoor { At = at, Out = n, Width = d.Width, Street = d.Street });
             }
             site.Keep.AddRange(l.ShaftHoles);
+            foreach (var f in plan.FireLadders) // (the foot of a fire ladder up to a roof terrace: nothing stands in front of it)
+            {
+                var a = f.At - f.Along * (PlanFireLadder.Gap / 2f);
+                var b = f.At + f.Along * (PlanFireLadder.Gap / 2f) + (Vector2)f.Out * 2f;
+                site.Keep.Add(Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y)));
+            }
             return site;
         }
     }

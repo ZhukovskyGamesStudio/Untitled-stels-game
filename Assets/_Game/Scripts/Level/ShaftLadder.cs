@@ -3,8 +3,9 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// A ladder up a shaft into the house (prefab Level/ShaftLadder at the basement's foot, and the passage's end in the
-    /// sewer under the exit hatch; the lid's prefab has one at its top, unused): a ladder like any other — walk into it (or step out over the open shaft from above) and you are
+    /// A ladder up a shaft into the house (prefab Level/ShaftLadder at the basement's foot, the passage's end in the sewer
+    /// under the exit hatch, the conspiracy room's hatch; the lid's prefab has one at its top, unused), or a fire ladder up a
+    /// hospital's facade to a roof terrace (no lid, floor on one side of its top: <see cref="FloorSide"/>): a ladder like any other — walk into it (or step out over the open shaft from above) and you are
     /// on it; W climbs the way you look — looking up, up; looking down, down — and S the other way, Jump lets go
     /// (<see cref="PlayerController"/>, its ladder mode). Off at the bottom when
     /// you reach the floor, off at the top onto the lobby's floor when the lid is open (<see cref="ShaftHatch"/>; shut, your
@@ -15,7 +16,7 @@ namespace Stealth.Level
         [Tooltip("The lobby's end of the ladder (else its foot in the basement): only the foot carries the ladder's data.")]
         [SerializeField] internal bool Top;
 
-        /// <summary>The ladders set up now (their feet): the entry's shaft to the basement, the exit's to the passage in the sewer.</summary>
+        /// <summary>The ladders set up now (their feet): the entry's shaft to the basement, the exit's to the passage in the sewer, the sealed room's, the fire ladders.</summary>
         public static readonly System.Collections.Generic.List<ShaftLadder> All = new();
 
         /// <summary>The ladder whose column a body at <paramref name="feet"/> is on (within reach of its rungs), or null.</summary>
@@ -34,8 +35,17 @@ namespace Stealth.Level
             return null;
         }
 
-        /// <summary>The key of the lid over its top (<see cref="OpenKeys"/>): off at the top only through it open.</summary>
+        /// <summary>The key of the lid over its top (<see cref="OpenKeys"/>): off at the top only through it open (<see cref="NoLid"/>: none, a fire ladder's).</summary>
         public int LidKey { get; private set; } = OpenKeys.Shaft;
+
+        /// <summary>A ladder with no lid over its top (a fire ladder up the facade): always open.</summary>
+        public const int NoLid = -1;
+
+        /// <summary>The way to the floor from its top, flat unit (a fire ladder's: onto the terrace), or zero: floor all round its hole.</summary>
+        public Vector3 FloorSide { get; private set; }
+
+        /// <summary>Its top is open: no lid, or the lid open.</summary>
+        public bool Open => LidKey == NoLid || World.IsOpened(LidKey);
 
         /// <summary>Where a climber is held (x, z) and how far up it goes: from the basement's road to the lobby's floor.</summary>
         public Vector3 Column { get; private set; }
@@ -54,11 +64,12 @@ namespace Stealth.Level
         public float ShaftHalf { get; private set; } = Basement.ShaftHalf;
 
         /// <summary>Sets it up from the climb (<see cref="Basement.ClimbPath"/>: foot, the ladder's bottom, its top, the lobby's floor) and the shaft's hole.</summary>
-        public void Setup(Vector3[] path, Vector3 shaft, int lidKey)
+        public void Setup(Vector3[] path, Vector3 shaft, int lidKey, Vector3 floorSide = default)
         {
             if (Top || path == null || path.Length < 4) return;
             Shaft = shaft;
             LidKey = lidKey;
+            FloorSide = floorSide;
             Column = path[1];
             Bottom = path[1].y;
             TopY = path[2].y;

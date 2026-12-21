@@ -14,18 +14,20 @@ namespace Stealth.Level
         /// The room of the exit hatch, on the ground floor and far from the entry (the team has to cross the house): where a
         /// building's drains are — a restroom, a kitchen, a locker room — among the farthest rooms, else the farthest room;
         /// in the auto repair shop its workshop (the oil separator's chamber in the floor). Never the lobby, the hidden room,
-        /// a corridor, the storage room or the paint booth.
+        /// a corridor, the storage room or the paint booth. A hospital's brief names it (<see cref="BriefClaim.Exit"/>): that room,
+        /// if a hatch fits it and the ducts reach it.
         /// </summary>
         internal static PlanRoom ExitRoom(LevelLayout l, System.Func<Vector3, bool> spot = null, bool generic = false)
         {
             // the crawl ducts must reach it (VentPlan): a room with a ceiling of its own and a void over it
             var reach = VentPlan.VoidReach(l, l.LobbyRoom);
             if (!generic && HouseRules.Of(l).ExitRoom(l, reach) is PlanRoom own) return own;
+            if (!generic && l.Plan.Claimed(BriefClaim.Exit) is PlanRoom named && TryHatchCorner(l, named, null, out _, spot) && VentPlan.CanReach(l, named, reach)) return named;
             PlanRoom best = null, wet = null;
             float far = -1f, farWet = -1f;
             foreach (var r in l.Rooms)
             {
-                if (r.Floor != 0 || r.Id == l.LobbyRoom || r.Id == l.HiddenRoom || (RoomTraits.FloorTaken(r.Type) && !Below(l, r)) || r.Area < 10f) continue; // (the booth: its car; the theatres, imaging and the station: their equipment)
+                if (r.Floor != 0 || r.Id == l.LobbyRoom || r.Id == l.HiddenRoom || (RoomTraits.FloorTaken(r.Type) && !Below(l, r)) || r.Area < 10f || r.ClaimedBut(BriefClaim.Exit)) continue; // (the booth: its car; the theatres, imaging and the station: their equipment)
                 if (l.NearStair(0, r.Center, 1.4f) || l.IsLiftLobby(r.Id)) continue;
                 if (!TryHatchCorner(l, r, null, out _, spot)) continue; // no place by its walls (all doorways and open sides)
                 float d = (r.Center - l.HatchPosition).magnitude;
@@ -44,12 +46,13 @@ namespace Stealth.Level
         static bool Below(LevelLayout l, PlanRoom r) =>
             r.Floor < l.Ground && r.Type == RoomType.Utility && !r.Bounds.Contains(new Vector2(l.HatchPosition.x, l.HatchPosition.z));
 
-        /// <summary>The entry hatch: in the plant room's corner (the lobby's, where a house has no plant room).</summary>
+        /// <summary>The entry hatch: in the plant room's corner (the brief's, where it names one; the lobby's, where a house has no plant room).</summary>
         internal static Vector3 EntryHatch(LevelLayout l)
         {
-            PlanRoom room = l.Lobby;
+            var room = l.Plan.Claimed(BriefClaim.EntryHatch);
             foreach (var r in l.Rooms)
-                if (r.Type == RoomType.Utility && r.Floor == 0) { room = r; break; }
+                if (room == null && r.Type == RoomType.Utility && r.Floor == 0) room = r;
+            room ??= l.Lobby;
             return OnCells(HatchCorner(l, room, null), room.Center);
         }
 

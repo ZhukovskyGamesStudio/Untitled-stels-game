@@ -8,6 +8,11 @@ namespace Stealth.Level
     /// </summary>
     public sealed class CityBuilder : SiteBuilder
     {
+        /// <summary>The city's fire ladder's rails from its origin, metres along its −x (Tools/Blender/street.py: rails at x 0.78–1.22).</summary>
+        const float FireLadderOffset = 1f;
+        /// <summary>The city's fire ladder's height, metres (its storey and 5 cm over: street.py's ST was 4.1 when it was exported).</summary>
+        const float FireLadderHeight = 4.15f;
+
         public CityBuilder(BuildSite site) : base(site) { }
 
         /// <summary>The city round the yard (<see cref="CityPlan"/>): one mesh, a submesh per material, and the street lamps' lights.</summary>
@@ -35,6 +40,17 @@ namespace Stealth.Level
             }
             // the house's own plot: paths from the doors, car parks, lawns, trees, a hedge or a fence, lamps (YardPlan)
             YardPlan.Make(YardSite.Of(Layout, front, city.Lot), city, Stealth.Configs.Tuning.LevelOf(Layout.Kind).Yard);
+            // the fire ladders up the facade to the roof terraces: the city's, a storey a piece (the rungs a metre along the model's
+            // −x from its origin on the wall's face: its rails centred on the ladder)
+            foreach (var l in Plan.FireLadders)
+            {
+                var n = new Vector3(l.Out.x, 0f, l.Out.y);
+                var right = Vector3.Cross(Vector3.up, n);
+                var face = new Vector3(l.At.x, 0f, l.At.y) + n * (LevelMetrics.WallThickness / 2f) + right * FireLadderOffset;
+                for (int k = 0; k < l.Floor; k++)
+                    city.Props.Add(new CityProp(CityPropKind.FireLadder, face + Vector3.up * LevelLayout.FloorY(k), Stealth.Game.FlatMath.Yaw(n),
+                        new Vector3(1f, LevelMetrics.FloorHeight / FireLadderHeight, 1f))); // (stretched to the house's storey: no gap between pieces)
+            }
             // the shafts (down to the basement, down from the exit hatch) go through the asphalt under the block
             foreach (var hole in Layout.ShaftHoles) CityPlan.CutHole(city, hole);
             // over a basement: nothing of the street under the house (its asphalt would close the stairs down)

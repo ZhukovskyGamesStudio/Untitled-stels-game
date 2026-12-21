@@ -9,7 +9,7 @@ namespace Stealth.Level
     {
         [Tooltip("Charging rooms in the workshop (yellow): its guards rest there, the workshop's robots charge there.")]
         [SerializeField] internal int YellowRooms = 1;
-        [Tooltip("Charging rooms in the core (red): the core's robots charge only there; guards may too.")]
+        [Tooltip("Charging rooms in the core (red): the core's robots charge only there; guards may too. A hospital laid out program first has one in each of its cores instead.")]
         [SerializeField] internal int RedRooms = 1;
         [Tooltip("The smallest room the robots take for a charging room, m² (docks all round its walls, a way through).")]
         [SerializeField] internal float MinArea = 24f;
@@ -117,7 +117,7 @@ namespace Stealth.Level
     /// <summary>
     /// The robots' charging rooms (pure, own stream), made in two steps, as the robots made them: <see cref="Convert"/>
     /// picks rooms the humans used for machines — a server room, a lab, a copy room (an office if the house has none of
-    /// those) — one in the workshop and one in the core (<see cref="ChargingSettings"/>), big ones, and takes them over
+    /// those) — one in the workshop and one in the core (<see cref="ChargingSettings"/>; a hospital's brief: one in every core), big ones, and takes them over
     /// (<see cref="RoomType.ChargingStation"/>, <see cref="LevelLayout.ChargingFrom"/> remembers what each was); the
     /// furnisher then fills each with what the robots built — charging docks all round, battery stacks, a generator, cable
     /// masses — around one piece the humans left (<see cref="Remnant"/>). After the furniture <see cref="Docks"/> reads the
@@ -160,14 +160,24 @@ namespace Stealth.Level
         /// <summary>
         /// Picks the rooms and takes them over (after the zones, before the furniture): the workshop's, then the core's —
         /// each in its zone, the biggest machine room first. Not the lobby, the vault, the hidden room, the storage room,
-        /// the exit's room, the hostage's room, nor a room on the stairs or with a way up to the ducts. Returns how many.
+        /// the exit's room, the hostage's room, nor a room on the stairs or with a way up to the ducts. A hospital's brief names
+        /// one in each core (<see cref="BriefClaim.Charging"/>): those first, whatever the settings' number, then the zones
+        /// still short of theirs. Returns how many.
         /// </summary>
         public static int Convert(LevelLayout l, ChargingSettings s = null)
         {
             s ??= new ChargingSettings();
-            int made = 0;
-            for (int i = 0; i < s.YellowRooms; i++) made += Take(l, s, DangerZone.Yellow, i) != null ? 1 : 0;
-            for (int i = 0; i < s.RedRooms; i++) made += Take(l, s, DangerZone.Red, i) != null ? 1 : 0;
+            int made = 0, yellow = 0, red = 0;
+            foreach (var r in l.Plan.Rooms)
+            {
+                if (r.Claim != BriefClaim.Charging || r.Id == l.VaultRoom || l.HoldsCage(r.Id)) continue;
+                TakeOver(l, r);
+                made++;
+                if (l.ZoneOf(r.Id) == DangerZone.Red) red++;
+                else yellow++;
+            }
+            for (int i = yellow; i < s.YellowRooms; i++) made += Take(l, s, DangerZone.Yellow, i) != null ? 1 : 0;
+            for (int i = red; i < s.RedRooms; i++) made += Take(l, s, DangerZone.Red, i) != null ? 1 : 0;
             return made;
         }
 
@@ -188,7 +198,7 @@ namespace Stealth.Level
                 // the apartment block's floors above the ground are one typical floor: the robots take a room down below
                 if (!HouseRules.Of(l).ChargingRoomOn(l, r)) continue;
                 if (r.Id == l.LobbyRoom || r.Id == l.VaultRoom || r.Id == l.HiddenRoom || r.Id == l.StorageRoom || l.IsChargingRoom(r.Id)) continue;
-                if (l.ExitRoom == r.Id) continue;
+                if (l.ExitRoom == r.Id || r.ClaimedBut(BriefClaim.Charging)) continue;
                 bool onStairs = false;
                 foreach (var st in l.Stairs) onStairs |= st.Room == r.Id || st.RoomAbove == r.Id;
                 if (onStairs || l.HoldsCage(r.Id) || HasClimb(l, r)) continue;
@@ -206,10 +216,15 @@ namespace Stealth.Level
             }
             if (best == null) return null;
             if (l.ZoneOf(best.Id) != zone) l.Zones[best.Id] = zone; // (the basement's room of the third pass: the robots live there now)
-            l.ChargingFrom[best.Id] = best.Type;
-            best.Type = RoomType.ChargingStation;
-            l.ChargingRooms.Add(best.Id);
+            TakeOver(l, best);
             return best;
+        }
+
+        static void TakeOver(LevelLayout l, PlanRoom r)
+        {
+            l.ChargingFrom[r.Id] = r.Type;
+            r.Type = RoomType.ChargingStation;
+            l.ChargingRooms.Add(r.Id);
         }
 
         /// <summary>The room has a way up to the ducts (planned before the rooms are taken: VentPlan keeps the robots' rooms clear of them).</summary>

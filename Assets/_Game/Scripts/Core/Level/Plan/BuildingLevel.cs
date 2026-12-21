@@ -11,7 +11,9 @@ namespace Stealth.Level
     /// roof), the staircases in the halls from floor to floor (two places a core, used in turn: <see cref="Square"/>), the vent risers (<see cref="RiserPlanner"/>), the
     /// walls, then the doorways: every room one onto the corridor (open for the lobby, the landmarks, the nurse stations and
     /// the stair halls), the lifts', the court's into a room beside it, the street doors where the building has them.
-    /// The top floor's terraces are open roof here (none of it is built yet: no parapet, the far stairs stop below it).
+    /// The top floor's terraces (<see cref="PlanTerrace"/>): the roof of the floor below, outside, a door onto each from the
+    /// top floor's corridor beside it, a wing's far stairs rising onto it in a stair house (their hall on the top floor, its
+    /// door onto it), and a fire ladder up to it from the street (<see cref="PlanFireLadder"/>).
     /// </summary>
     internal static class BuildingLevel
     {
@@ -23,9 +25,9 @@ namespace Stealth.Level
         {
             var bp = HospitalBuilding.Plan(brief);
             int floors = brief.Floors;
-            var c = new PlanContext { Seed = seed, Floors = floors, B = b };
+            var c = new PlanContext { Seed = seed, Floors = floors, B = b, RiserRuns = true };
             int nx = bp.NX + bp.NX % 2, nz = bp.NZ + bp.NZ % 2; // (whole metres: the ducts' grid is a metre a cell)
-            var plan = c.Plan = new HousePlan(floors, nx, nz) { Ground = 0 };
+            var plan = c.Plan = new HousePlan(floors, nx, nz) { Ground = 0, FromBrief = true };
             c.Footprint = new bool[nx, nz];
             var o = new PlanGenerator.Output { Plan = plan, Mass = bp.Mass, Scheme = "wings", Lobby = -1 };
             foreach (var w in bp.Wings)
@@ -51,7 +53,8 @@ namespace Stealth.Level
                             Seal(plan, f, s.Rect);
                             break;
                         case WingSpaceKind.Terrace:
-                            break; // (the roof of the floor below: outside the top floor)
+                            plan.Terraces.Add(new PlanTerrace { Floor = f, Cells = s.Rect }); // (the roof of the floor below: outside the top floor)
+                            break;
                         case WingSpaceKind.Lift:
                             Seal(plan, f, s.Rect);
                             if (f == 0)
@@ -61,8 +64,7 @@ namespace Stealth.Level
                                 c.LiftCores.Add(new LiftCore { Landing = lift.Well, Shafts = s.Rect, Out = lift.Out, Beds = lift.Beds }); // (the risers keep off it)
                             }
                             break;
-                        case WingSpaceKind.Stairs:
-                            if (f == floors - 1 && Roofed(bp, s) == false) break; // (a wing's far stairs under its terrace stop below it)
+                        case WingSpaceKind.Stairs: // (a wing's far stairs under its terrace: their hall on the top floor a stair house on it)
                             halls.Add((f, s.Rect, Add(plan, f, s.Rect, RoomType.Hall, RoomShape.Hall, HospitalUnit.None, Landmark.None), s));
                             break;
                         case WingSpaceKind.Corridor:
@@ -73,11 +75,11 @@ namespace Stealth.Level
                             o.Lobby = Add(plan, f, s.Rect, RoomType.Lobby, RoomShape.Rect, HospitalUnit.None, Landmark.None);
                             break;
                         case WingSpaceKind.Court:
-                            court = Add(plan, f, s.Rect, RoomType.Lounge, RoomShape.Rect, s.Department.Unit, Landmark.Court, floors);
+                            court = Add(plan, f, s.Rect, RoomType.Lounge, RoomShape.Rect, s.Department.Unit, Landmark.Court, floors, s);
                             c.CourtRooms.Add(court);
                             break;
                         default: // a room of the brief or a filler
-                            Add(plan, f, s.Rect, s.Room.Type, RoomShape.Rect, s.Department.Unit, s.Room.Landmark);
+                            Add(plan, f, s.Rect, s.Room.Type, RoomShape.Rect, s.Department.Unit, s.Room.Landmark, 1, s);
                             break;
                     }
                 }
@@ -118,16 +120,24 @@ namespace Stealth.Level
             }
             LiftPlanner.Doorways(c);
             foreach (var d in bp.Doors) StreetDoorway(plan, d, stairZones);
+            foreach (var t in plan.Terraces)
+            {
+                // onto the terrace: from the corridors and the stair halls beside it (a stair house's, the top floor's corridor)
+                foreach (var r in plan.Rooms)
+                    if (r.Floor == t.Floor && r.Type is RoomType.Corridor or RoomType.Hall) TerraceDoorway(plan, r.Id, t, stairZones);
+                FireLadder(plan, t);
+            }
 
             OpeningPlanner.Depths(plan, o);
             o.Unreached = OpeningPlanner.Unreached(plan, o).Count;
             return o;
         }
 
-        /// <summary>A new room of these cells (several storeys high: the floors above have a void over it).</summary>
-        static int Add(HousePlan plan, int f, RectInt rect, RoomType type, RoomShape shape, HospitalUnit unit, Landmark landmark, int levels = 1)
+        /// <summary>A new room of these cells (several storeys high: the floors above have a void over it), with its department and what the brief names it for.</summary>
+        static int Add(HousePlan plan, int f, RectInt rect, RoomType type, RoomShape shape, HospitalUnit unit, Landmark landmark, int levels = 1, WingSpace of = null)
         {
-            var room = new PlanRoom { Id = plan.Rooms.Count, Floor = f, Type = type, Shape = shape, Unit = unit, Landmark = landmark, Levels = levels };
+            var room = new PlanRoom { Id = plan.Rooms.Count, Floor = f, Type = type, Shape = shape, Unit = unit, Landmark = landmark, Levels = levels,
+                Department = of?.Department, Claim = of?.Room?.Claim ?? BriefClaim.None, BriefDead = of?.Room is { Dead: true } };
             plan.Rooms.Add(room);
             Grow(plan, room, rect);
             return room.Id;
@@ -218,6 +228,12 @@ namespace Stealth.Level
             var walls = new List<int>();
             for (int i = 0; i < plan.Walls.Count; i++)
                 if (plan.Walls[i].Separates(a, b) && !plan.Walls[i].Shaped) walls.Add(i);
+            Door(plan, walls, kind, stairZones);
+        }
+
+        /// <summary>A doorway in the longest of these walls it fits in (an open one across most of it), clear of the stairs.</summary>
+        static void Door(HousePlan plan, List<int> walls, EdgeType kind, List<(int floor, Rect area)> stairZones)
+        {
             walls.Sort((x, y) => plan.Walls[y].Length.CompareTo(plan.Walls[x].Length));
             foreach (int i in walls)
             {
@@ -247,6 +263,73 @@ namespace Stealth.Level
                     return;
                 }
             }
+        }
+
+        /// <summary>A door from a room onto a terrace beside it, in the longest wall between them (narrow in a corridor's end), clear of the stairs.</summary>
+        static void TerraceDoorway(HousePlan plan, int room, PlanTerrace t, List<(int floor, Rect area)> stairZones)
+        {
+            var walls = new List<int>();
+            for (int i = 0; i < plan.Walls.Count; i++)
+            {
+                var w = plan.Walls[i];
+                if (w.Floor != t.Floor || !w.Exterior || w.Shaped || Mathf.Max(w.RoomA, w.RoomB) != room) continue;
+                var mid = w.At(w.Length / 2f);
+                var n = new Vector2(-w.Dir.y, w.Dir.x) * (HousePlan.Res / 2f);
+                if (t.Cells.Contains(HousePlan.CellOf(mid + n)) || t.Cells.Contains(HousePlan.CellOf(mid - n))) walls.Add(i);
+            }
+            Door(plan, walls, EdgeType.Door, stairZones);
+        }
+
+        /// <summary>
+        /// A terrace's fire ladder: on one of its open sides over a facade that runs down to the street (not over the court,
+        /// another wing or a street door), its middle first, then along it a metre at a time.
+        /// </summary>
+        static void FireLadder(HousePlan plan, PlanTerrace t)
+        {
+            var r = t.Cells;
+            foreach (var o in new[] { new Vector2Int(0, -1), new Vector2Int(0, 1), new Vector2Int(-1, 0), new Vector2Int(1, 0) })
+            {
+                // the side's line (world) and its length
+                bool alongX = o.x == 0;
+                float line = (alongX ? (o.y < 0 ? r.yMin : r.yMax) : (o.x < 0 ? r.xMin : r.xMax)) * HousePlan.Res;
+                float lo = (alongX ? r.xMin : r.yMin) * HousePlan.Res, hi = (alongX ? r.xMax : r.yMax) * HousePlan.Res;
+                float mid = Mathf.Round(lo + hi) / 2f;
+                for (int k = 0; k <= (int)(hi - lo); k++)
+                {
+                    float a = mid + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2);
+                    if (a - PlanFireLadder.Gap / 2f < lo + 0.5f || a + PlanFireLadder.Gap / 2f > hi - 0.5f) continue;
+                    var ladder = new PlanFireLadder { Floor = t.Floor, At = alongX ? new Vector2(a, line) : new Vector2(line, a), Out = o };
+                    if (!ClearBelow(plan, ladder)) continue;
+                    plan.FireLadders.Add(ladder);
+                    return;
+                }
+            }
+        }
+
+        /// <summary>
+        /// The air in front of a fire ladder is open down to the street (2 m out, a metre either way of it, every floor up to
+        /// the terrace's), the terrace's edge behind it, and no street door within 4 m of it (its canopy).
+        /// </summary>
+        static bool ClearBelow(HousePlan plan, PlanFireLadder l)
+        {
+            var o = (Vector2)l.Out;
+            for (float s = -1f; s <= 1f; s += HousePlan.Res)
+            {
+                var edge = l.At + l.Along * s;
+                if (!plan.IsTerrace(l.Floor, HousePlan.CellOf(edge - o * 0.25f).x, HousePlan.CellOf(edge - o * 0.25f).y)) return false;
+                for (float d = 0.25f; d < 2f; d += HousePlan.Res)
+                {
+                    var c = HousePlan.CellOf(edge + o * d);
+                    for (int f = 0; f <= l.Floor; f++) if (plan.KindAt(f, c.x, c.y) != CellKind.Outside || plan.IsTerrace(f, c.x, c.y)) return false;
+                }
+            }
+            foreach (var op in plan.Openings)
+            {
+                var w = plan.Walls[op.Wall];
+                // (4 m: an entrance's canopy reaches 3.3 m either side of its door: EntrancePorch)
+                if (w.Floor == 0 && w.Exterior && op.Kind == EdgeType.Door && (w.At(op.At) - l.At).magnitude < 4f + op.Width / 2f) return false;
+            }
+            return true;
         }
 
         /// <summary>

@@ -104,7 +104,7 @@ namespace Stealth.Level
             var (area, floors) = building.SizeOf(h.Kind, h.Seed);
             if (building.Hospital) building.Profile = HospitalProfile.Of(h.Seed); // (its settings are this house's own copy: HouseKinds.Apply)
             // a hospital laid out program first: its brief decides its floors (and the profile it rolled); one plan, no attempts
-            var brief = building.Hospital && building.ProgramFirstHospitals ? HospitalBrief.Of(h.Seed, building) : null;
+            var brief = building.Hospital && building.ProgramFirstHospitals ? HospitalBrief.Of(h.Seed, building, h.Security.Danger) : null;
             if (brief != null) { floors = brief.Floors; building.Profile = brief.Profile; }
             if (building.Apartments) floors++; // its basement under the ground floor (HousePlan.Ground)
             // what the house is made of comes first: its rooms, their types and sizes (corridors not counted); the plan is

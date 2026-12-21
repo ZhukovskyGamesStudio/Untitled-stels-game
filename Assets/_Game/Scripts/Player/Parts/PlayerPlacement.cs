@@ -204,7 +204,7 @@ namespace Stealth.Player
                     fromAbove = !m_Player.Motor.Grounded && feet.y > ladder.Bottom + LadderMath.FellFrom;
                 }
                 // from the floor above: out over the open hole, the ladder holds the body (nothing reaches for it at the edge)
-                else if (LadderMath.GetsOnFromAbove(feet, ladder.Shaft, ladder.ShaftHalf, World.IsOpened(ladder.LidKey)))
+                else if (LadderMath.GetsOnFromAbove(feet, ladder.Shaft, ladder.ShaftHalf, ladder.Open))
                     m_Player.Climbing = fromAbove = true;
                 if (!m_Player.Climbing) return;
                 ClimbingOut = false;
@@ -218,7 +218,7 @@ namespace Stealth.Player
                 var rise = LadderMath.ClimbOut(feet, ladder.Shaft.y, dt);
                 if (rise.sqrMagnitude > 1e-8f && Time.time < m_ClimbOutSince + 3f) { m_Player.Controller.Move(rise); return; }
                 var wish = m_Player.transform.forward * input.Move.y + m_Player.transform.right * input.Move.x;
-                m_Player.Controller.Move(LadderMath.StepOff(wish, dt));
+                m_Player.Controller.Move(LadderMath.StepOff(wish, dt, ladder.FloorSide));
                 var state = LadderMath.AtTop(m_Player.transform.position, ladder.Shaft, ladder.ShaftHalf, input.Jump);
                 if (state != LadderMath.TopState.Standing)
                 {
@@ -234,7 +234,7 @@ namespace Stealth.Player
             float climb = input.Move.y * m_LadderWay;
             m_Player.Controller.Move(LadderMath.Step(feet, ladder.Column, climb, dt));
             feet = m_Player.transform.position;
-            if (climb > 0.1f && LadderMath.OffAtTop(feet.y, ladder.TopY, World.IsOpened(ladder.LidKey)))
+            if (climb > 0.1f && LadderMath.OffAtTop(feet.y, ladder.TopY, ladder.Open))
             {
                 ClimbingOut = true;
                 m_ClimbOutSince = Time.time;

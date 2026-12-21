@@ -56,6 +56,15 @@ namespace Stealth.Level
         public HospitalUnit Unit { get; init; }
         /// <summary>A hospital: the floor's landmark on its main corridor, open to it (<see cref="Level.Landmark"/>; None elsewhere).</summary>
         public Landmark Landmark { get; init; }
+        /// <summary>A hospital laid out program first: the brief's department the room is in (a filler too), null elsewhere and for the corridors, the halls and the lobby.</summary>
+        internal BriefDepartment Department { get; init; }
+        /// <summary>What the brief names the room for (<see cref="BriefClaim"/>; None in every other house): the level steps read it.</summary>
+        public BriefClaim Claim { get; init; }
+        /// <summary>The brief's dead room (<see cref="BriefRoom.Dead"/>): the renegades', if the house has them (<see cref="DangerZones"/>).</summary>
+        internal bool BriefDead { get; init; }
+
+        /// <summary>Another step's by the brief: a step looking for a room of its own (not by its claim, <paramref name="mine"/>) passes it by.</summary>
+        internal bool ClaimedBut(BriefClaim mine) => Claim != BriefClaim.None && Claim != mine;
     }
 
     /// <summary>
@@ -151,6 +160,55 @@ namespace Stealth.Level
         }
     }
 
+    /// <summary>
+    /// A roof terrace (a hospital's top floor past its rooms: <see cref="BuildingLevel"/>): the roof of the floor below to walk
+    /// on, outside on its floor (the street's gas), a railing round its open edges.
+    /// </summary>
+    public struct PlanTerrace
+    {
+        public int Floor;
+        public RectInt Cells;
+    }
+
+    /// <summary>
+    /// A fire ladder up the facade from the street to a roof terrace: its rungs against the outer wall at <see cref="At"/>
+    /// (on the wall's line, world x, z), climbed like the shaft's ladder (<see cref="Path"/>), a gap in the terrace's railing
+    /// over it.
+    /// </summary>
+    public struct PlanFireLadder
+    {
+        /// <summary>The terrace's floor (the ladder's top).</summary>
+        public int Floor;
+        public Vector2 At { get; init; }
+        /// <summary>Out of the house (unit, x/z).</summary>
+        public Vector2Int Out { get; init; }
+
+        /// <summary>The rungs from the wall's outer face, metres (the city's fire ladder: Tools/Blender/street.py).</summary>
+        public const float Rungs = 0.33f;
+        /// <summary>The gap in the railing over it, metres along the wall.</summary>
+        public const float Gap = 1.6f;
+
+        /// <summary>Along the wall (unit: the out turned left).</summary>
+        public Vector2 Along => new(-Out.y, Out.x);
+
+        /// <summary>Where a climber is held (x, z): out from the rungs by <see cref="LadderMath.ColumnToRungs"/>.</summary>
+        public Vector2 Column => At + (Vector2)Out * (WallThickness / 2f + Rungs + LadderMath.ColumnToRungs);
+
+        /// <summary>The top's "shaft": the open air over the ladder at the terrace's floor (its middle; half its side <see cref="Basement.ShaftHalf"/>).</summary>
+        public Vector3 Shaft => new(Column.x, LevelLayout.FloorY(Floor), Column.y);
+
+        /// <summary>The climb (as <see cref="Basement.ClimbPath"/>): the foot in the street, the ladder's bottom and top, a step onto the terrace.</summary>
+        public Vector3[] Path()
+        {
+            var c = Column;
+            var o = (Vector2)Out;
+            var foot = c + o * 0.6f;
+            var exit = At - o * 0.9f;
+            float top = LevelLayout.FloorY(Floor);
+            return new[] { new Vector3(foot.x, 0f, foot.y), new Vector3(c.x, 0.1f, c.y), new Vector3(c.x, top, c.y), new Vector3(exit.x, top + 0.05f, exit.y) };
+        }
+    }
+
     /// <summary>A doorway, an open passage, a vent or a slot cut into a wall.</summary>
     public struct PlanOpening
     {
@@ -206,6 +264,16 @@ namespace Stealth.Level
         /// hatches come up). The floors below it are under the ground: no windows, no doors out, the street a floor up.
         /// </summary>
         public int Ground;
+
+        /// <summary>Laid out program first (<see cref="BuildingLevel"/>): its rooms know their departments, its zones come from them.</summary>
+        internal bool FromBrief;
+
+        /// <summary>The first room the brief names for this, null none.</summary>
+        internal PlanRoom Claimed(BriefClaim claim)
+        {
+            foreach (var r in Rooms) if (r.Claim == claim) return r;
+            return null;
+        }
 
         public HousePlan(int floors, int nx, int nz)
         {
@@ -263,6 +331,16 @@ namespace Stealth.Level
         public readonly List<PlanBalcony> Balconies = new();
         /// <summary>The sloped ducts from a storey's void up to the next one's (<see cref="RiserPlanner"/>).</summary>
         public readonly List<PlanRiser> Risers = new();
+        /// <summary>The roof terraces (a hospital's top floor) and the fire ladders up to them.</summary>
+        public readonly List<PlanTerrace> Terraces = new();
+        public readonly List<PlanFireLadder> FireLadders = new();
+
+        /// <summary>A cell of a floor is a roof terrace's.</summary>
+        public bool IsTerrace(int f, int x, int z)
+        {
+            foreach (var t in Terraces) if (t.Floor == f && t.Cells.Contains(new Vector2Int(x, z))) return true;
+            return false;
+        }
 
         public bool IsFloor(int f, Vector2 p)
         {

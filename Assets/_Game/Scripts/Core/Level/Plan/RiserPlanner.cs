@@ -9,7 +9,8 @@ namespace Stealth.Level
     /// rises through a room of the upper storey, so the plan seals a strip of that room along one of its walls (pocket cells
     /// of nobody's: walls round them) before the walls and doorways are derived. A strip is laid in a plain room big enough
     /// to lose it, far from the stairs, where both voids may hold a duct at its ends (<see cref="VentPlan"/> joins them to
-    /// each storey's tree); its own stream per storey.
+    /// each storey's tree); its own stream per storey. A program-first hospital's (<see cref="PlanContext.RiserRuns"/>): where
+    /// no one room holds it, through a row of rooms along a facade (<see cref="Run"/>).
     /// </summary>
     internal static class RiserPlanner
     {
@@ -56,7 +57,11 @@ namespace Stealth.Level
                                     if (score > best.score) best = (score, riser, r, rc);
                                 }
                     }
-                    if (best.room == null) break;
+                    if (best.room == null)
+                    {
+                        if (c.RiserRuns && Run(c, f, rng)) continue;
+                        break;
+                    }
                     foreach (var p in Strip(best.riser, best.rect)) plan.Set(f + 1, p.x, p.y, CellKind.Pocket, -1); // (nobody's: walls round it)
                     // the room's rectangle (its patrol stops, the hatch's corners) without the strip
                     var room = best.room;
@@ -82,6 +87,14 @@ namespace Stealth.Level
         /// </summary>
         static bool Plain(RoomType t) => !RoomTraits.Circulation(t) && !RoomTraits.Planned(t) && !RoomTraits.OneDoor(t)
             && t is not (RoomType.Operating or RoomType.Imaging or RoomType.IntensiveCare or RoomType.Morgue or RoomType.Pharmacy or RoomType.NurseStation or RoomType.Archive);
+
+        /// <summary>
+        /// A room of a row a strip may run through: its door is on the corridor across from the facade (a program-first
+        /// hospital's), so a ward, a store or a utility room gives up its facade side all the same; not a way through, nor one
+        /// fitted round its machines.
+        /// </summary>
+        static bool RowPlain(RoomType t) => !RoomTraits.Circulation(t)
+            && t is not (RoomType.Operating or RoomType.Imaging or RoomType.IntensiveCare or RoomType.Morgue or RoomType.Pharmacy or RoomType.NurseStation or RoomType.Archive or RoomType.Workshop or RoomType.PaintBooth);
 
         /// <summary>The middle of a slope (world x, z).</summary>
         static Vector2 Middle(PlanRiser s)
@@ -184,6 +197,17 @@ namespace Stealth.Level
                 }
             float strip = (hi - lo) * (s1 - s0) * HousePlan.Res * HousePlan.Res;
             if (r.Area - strip < KeepArea) return false;
+            return Clear(c, s);
+        }
+
+        /// <summary>
+        /// Both voids hold a duct along the slope and at its two ends, no end of it on another slope or another's on it, and
+        /// it is far enough from the stairs.
+        /// </summary>
+        static bool Clear(PlanContext c, PlanRiser s)
+        {
+            var plan = c.Plan;
+            int f = s.Floor;
             // both voids hold a duct along the slope and at its two ends
             if (!Void(c, f, s.Low)) return false;
             for (int k = 0; k < PlanRiser.Run; k++)
@@ -221,6 +245,123 @@ namespace Stealth.Level
                         if ((floor == f || floor + 1 == f || floor == f + 1) && Grown(hall, 2 * M).Contains(p)) return false;
                 }
             return true;
+        }
+
+        /// <summary>
+        /// A slope whose strip runs along a facade through a row of rooms (<see cref="PlanContext.RiserRuns"/>): each room
+        /// it crosses gives up the strip along its whole length on that facade (it stays a rectangle, a little shallower), the
+        /// row's two ends as a single room's. The best of them by the same score is sealed off; false: none fits.
+        /// </summary>
+        static bool Run(PlanContext c, int f, System.Random rng)
+        {
+            var plan = c.Plan;
+            var best = (score: float.MinValue, riser: default(PlanRiser), rooms: (List<PlanRoom>)null, from: 0, to: 0);
+            for (int x = 0; x < plan.NX / M; x++)
+                for (int z = 0; z < plan.NZ / M; z++)
+                    foreach (var dir in Dirs)
+                    foreach (var (af, at) in Across)
+                    {
+                        var riser = new PlanRiser { Floor = f, Low = new Vector2Int(x, z) - dir, Dir = dir, AcrossFrom = af, AcrossTo = at };
+                        if (!RowFits(c, riser, out var rooms, out int from, out int to)) continue;
+                        var mid = Middle(riser);
+                        if (Taken(plan, f, mid)) continue;
+                        float score = (float)rng.NextDouble() + Mathf.Min(StairsFrom(c, f, mid), 30f) * 0.1f - rooms.Count * 0.5f;
+                        if (score > best.score) best = (score, riser, rooms, from, to);
+                    }
+            if (best.rooms == null) return false;
+            var s = best.riser;
+            bool alongX = s.Dir.x != 0;
+            int col = (alongX ? s.Low.y : s.Low.x) * M;
+            for (int a = best.from; a < best.to; a++)
+                for (int w = s.AcrossFrom; w <= s.AcrossTo; w++)
+                {
+                    var p = alongX ? new Vector2Int(a, col + w) : new Vector2Int(col + w, a);
+                    plan.Set(f + 1, p.x, p.y, CellKind.Pocket, -1);
+                }
+            foreach (var room in best.rooms)
+            {
+                room.Rects.Clear();
+                room.Rects.AddRange(LevelGeometry.Rectangles(plan.NX, plan.NZ, (px, pz) => plan.KindAt(room.Floor, px, pz) == CellKind.Room && plan.IdAt(room.Floor, px, pz) == room.Id));
+                RoomShaper.Summarize(plan, room);
+            }
+            plan.Risers.Add(s);
+            return true;
+        }
+
+        /// <summary>
+        /// A slope's strip over a row of plain rectangular rooms of the upper storey, flush with the same facade in each: the
+        /// rooms it crosses and the strip's span along (plan cells: the rooms' whole lengths).
+        /// </summary>
+        static bool RowFits(PlanContext c, PlanRiser s, out List<PlanRoom> rooms, out int from, out int to)
+        {
+            var plan = c.Plan;
+            rooms = new List<PlanRoom>();
+            from = int.MaxValue;
+            to = int.MinValue;
+            int f = s.Floor;
+            bool alongX = s.Dir.x != 0;
+            int a0 = int.MaxValue, a1 = int.MinValue;
+            for (int k = 0; k < PlanRiser.Run; k++)
+            {
+                var d = s.Slope(k);
+                int a = (alongX ? d.x : d.y) * M;
+                a0 = Mathf.Min(a0, a);
+                a1 = Mathf.Max(a1, a + M);
+            }
+            int col = (alongX ? s.Low.y : s.Low.x) * M;
+            int s0 = col + s.AcrossFrom, s1 = col + s.AcrossTo + 1;
+            // the slope's cells: rooms' floor, each room once
+            var ids = new HashSet<int>();
+            for (int a = a0; a < a1; a++)
+                for (int w = s0; w < s1; w++)
+                {
+                    var p = alongX ? new Vector2Int(a, w) : new Vector2Int(w, a);
+                    if (plan.KindAt(f + 1, p.x, p.y) != CellKind.Room) return false;
+                    int id = plan.IdAt(f + 1, p.x, p.y);
+                    if (ids.Add(id)) rooms.Add(plan.Rooms[id]);
+                }
+            if (rooms.Count < 2) return false; // (one room: the single room's slope, tried first)
+            bool? low = null;
+            foreach (var r in rooms)
+            {
+                if (r.Levels != 1 || !RowPlain(r.Type)) return false;
+                var rc = Rectangle(plan, r);
+                if (rc.width == 0) return false;
+                int lo = alongX ? rc.xMin : rc.yMin, hi = alongX ? rc.xMax : rc.yMax;
+                int wlo = alongX ? rc.yMin : rc.xMin, whi = alongX ? rc.yMax : rc.xMax;
+                if (s0 < wlo || s1 > whi) return false;
+                bool onLow = s0 == wlo;
+                if (!onLow && s1 != whi) return false;
+                if (low.HasValue && low.Value != onLow) return false; // (all on the same facade)
+                low = onLow;
+                int outside = onLow ? wlo - 1 : whi;
+                for (int a = lo; a < hi; a++)
+                {
+                    var o = alongX ? new Vector2Int(a, outside) : new Vector2Int(outside, a);
+                    if (plan.KindAt(f + 1, o.x, o.y) != CellKind.Outside) return false;
+                }
+                if ((whi - wlo - (s1 - s0)) * HousePlan.Res < KeepAcross) return false;
+                if (r.Area - (hi - lo) * (s1 - s0) * HousePlan.Res * HousePlan.Res < KeepArea) return false;
+                from = Mathf.Min(from, lo);
+                to = Mathf.Max(to, hi);
+            }
+            // the row's two ends take a piece of the end walls: a neighbour met there still meets its room beside the strip
+            foreach (int end in new[] { from - 1, to })
+                for (int w = s0; w < s1; w++)
+                {
+                    var e = alongX ? new Vector2Int(end, w) : new Vector2Int(w, end);
+                    if (plan.KindAt(f + 1, e.x, e.y) != CellKind.Room) continue;
+                    int id = plan.IdAt(f + 1, e.x, e.y);
+                    bool still = false;
+                    for (int v = w - 8; v < w + 8 && !still; v++)
+                    {
+                        if (v >= s0 && v < s1) continue;
+                        var o = alongX ? new Vector2Int(end, v) : new Vector2Int(v, end);
+                        still = plan.KindAt(f + 1, o.x, o.y) == CellKind.Room && plan.IdAt(f + 1, o.x, o.y) == id;
+                    }
+                    if (!still) return false;
+                }
+            return Clear(c, s);
         }
 
         static RectInt Grown(RectInt r, int by) => new(r.xMin - by, r.yMin - by, r.width + 2 * by, r.height + 2 * by);

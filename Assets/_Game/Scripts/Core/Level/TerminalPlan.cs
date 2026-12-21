@@ -29,7 +29,7 @@ namespace Stealth.Level
             PlanRoom best = null;
             foreach (var r in l.Rooms)
             {
-                if (r.Type != RoomType.Office || r.Levels != 1 || r.Area < 16f || r.Area > 60f) continue;
+                if (r.Type != RoomType.Office || r.ClaimedBut(BriefClaim.ControlRoom) || r.Levels != 1 || r.Area < 16f || r.Area > 60f) continue;
                 if (r.Id == l.LobbyRoom || r.Id == l.VaultRoom || r.Id == l.HiddenRoom || r.Id == l.StorageRoom || r.Id == exit) continue;
                 if (best == null || Mathf.Abs(r.Area - 32f) < Mathf.Abs(best.Area - 32f)) best = r;
             }

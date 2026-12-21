@@ -441,8 +441,8 @@ namespace Stealth.Level
 
         /// <summary>
         /// The rooms the level names: the entry hatch's plant room and the exit's wet room, the storage room, the main job in
-        /// the first core (its biggest room), a charging room in every core, the control room in another core (or the main
-        /// job's), the hidden room in a workshop department upstairs.
+        /// the first core (a room of its own, the size of a vault: a core's big rooms are full of their machines), a charging room
+        /// in every core, the control room in another core (or the main job's), the hidden room in a workshop department upstairs.
         /// </summary>
         static void Claims(HouseBrief brief, RoomMaker rooms, System.Random rng)
         {
@@ -454,7 +454,9 @@ namespace Stealth.Level
             }
             Name(HospitalUnit.Outpatients, RoomType.Utility, BriefClaim.EntryHatch);
             Name(HospitalUnit.Services, RoomType.Restroom, BriefClaim.Exit);
-            Name(HospitalUnit.Services, RoomType.Storage, BriefClaim.Storage);
+            var services = brief.Departments.Find(d => d.Unit == HospitalUnit.Services);
+            int store = services?.Rooms.FindIndex(r => r.Type == RoomType.Storage && r.Claim == BriefClaim.None && !r.Optional) ?? -1;
+            if (store >= 0) services.Rooms[store] = Claimed(rooms.Storage(), BriefClaim.Storage); // (its own size)
             foreach (var d in brief.Departments) foreach (var r in d.Rooms) if (r.Landmark != Landmark.None) r.Claim = BriefClaim.Landmark;
             var cores = brief.Departments.FindAll(d => d.Core);
             cores.Sort((a, b) =>
@@ -464,10 +466,8 @@ namespace Stealth.Level
             });
             if (cores.Count > 0)
             {
-                BriefRoom biggest = null;
-                foreach (var r in cores[0].Rooms) if (r.Claim == BriefClaim.None && !r.Optional && (biggest == null || r.Area > biggest.Area)) biggest = r;
-                if (biggest != null) biggest.Claim = BriefClaim.MainJob;
-                foreach (var c in cores) c.Rooms.Add(Claimed(rooms.Make(RoomType.Storage), BriefClaim.Charging));
+                cores[0].Rooms.Add(Claimed(rooms.MainJob(), BriefClaim.MainJob));
+                foreach (var c in cores) c.Rooms.Add(Claimed(rooms.Charging(), BriefClaim.Charging));
                 (cores.Count > 1 ? cores[1] : cores[0]).Rooms.Add(Claimed(rooms.Make(RoomType.ControlRoom), BriefClaim.ControlRoom));
             }
             var yellow = brief.Departments.FindAll(d => d.Floor > 0 && !d.Core);
@@ -483,7 +483,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// The building's area into the size's range and the floors alike (one footprint for all, the top one smaller): the
-        /// optional rooms go while it is too big (the biggest first); every room grows or shrinks between its smallest and biggest
+        /// optional rooms go while it is too big, and a smaller top floor's while its rooms at their smallest are still too many for it (the biggest first); every room grows or shrinks between its smallest and biggest
         /// to bring the building into range; then each floor's rooms grow or shrink so every floor is as full for its size
         /// (<see cref="EvenFloors"/>). Where that is not enough — the building under its smallest, or the floors still more than
         /// <see cref="FloorSpread"/> apart — a department's main room (optional) is added on the full floor least full (never the
@@ -496,16 +496,18 @@ namespace Stealth.Level
         {
             float k = 1f / (1f - Mathf.Clamp(s.CirculationShare, 0.15f, 0.5f));
             float Building() => brief.RoomArea * k;
-            while (Building() > spec.Area.y)
+            bool DropOptional(int floor) // (−1: of all floors)
             {
                 BriefDepartment from = null;
                 BriefRoom drop = null;
                 foreach (var d in brief.Departments)
                     foreach (var r in d.Rooms)
-                        if (r.Optional && r.Claim == BriefClaim.None && (drop == null || r.Area > drop.Area)) { drop = r; from = d; }
-                if (drop == null) break;
+                        if ((floor < 0 || d.Floor == floor) && r.Optional && r.Claim == BriefClaim.None && (drop == null || r.Area > drop.Area)) { drop = r; from = d; }
+                if (drop == null) return false;
                 from.Rooms.Remove(drop);
+                return true;
             }
+            while (Building() > spec.Area.y && DropOptional(-1)) { }
             Scale(brief, -1, spec.Area.y / k, shrink: true);
             Scale(brief, -1, spec.Area.x / k, shrink: false);
             var given = new Dictionary<BriefDepartment, int>();
@@ -520,6 +522,8 @@ namespace Stealth.Level
                     if (fill < lightFill) { lightFill = fill; light = f; }
                     heavyFill = Mathf.Max(heavyFill, fill);
                 }
+                int top = brief.Floors - 1;
+                if (FullFloors(brief) <= top && FloorFill(brief, top, s) > heavyFill * FloorSpread && DropOptional(top)) continue;
                 bool small = Building() < spec.Area.x;
                 bool uneven = heavyFill > lightFill * FloorSpread;
                 if (!small && !uneven) break;
@@ -638,6 +642,19 @@ namespace Stealth.Level
 
             public BriefRoom Landmark(Landmark mark) => Sized(RoomType.Lounge, mark == Stealth.Level.Landmark.Court ? m_S.CourtArea : m_S.LandmarkArea,
                 Mathf.Max(LandmarkFurnishMin, RoomRules.MinArea(RoomType.Lounge, m_Rules)), DepthClass.Deep, RoomNeeds.Public);
+
+            /// <summary>The main job's room: an office (what it stays in a house too early for a job), shut in like a vault.</summary>
+            public BriefRoom MainJob() => Sized(RoomType.Office, m_S.MainJobArea, RoomRules.MinArea(RoomType.Office, m_Rules), DepthClass.Standard, RoomNeeds.NoWindow);
+
+            /// <summary>The locked storage room, bigger than a department's store.</summary>
+            public BriefRoom Storage()
+            {
+                var real = m_S.RoomOf(RoomType.Storage);
+                return Sized(RoomType.Storage, m_S.StorageArea, RoomRules.MinArea(RoomType.Storage, m_Rules), DepthClass.Standard, real.Needs);
+            }
+
+            /// <summary>A charging room: an office till the robots take it (<see cref="ChargingRooms.Convert"/>).</summary>
+            public BriefRoom Charging() => Sized(RoomType.Office, m_S.ChargingArea, RoomRules.MinArea(RoomType.Office, m_Rules), DepthClass.Standard, RoomNeeds.NoWindow);
 
             BriefRoom Sized(RoomType type, Vector3 real, float least, DepthClass depth, RoomNeeds needs)
             {

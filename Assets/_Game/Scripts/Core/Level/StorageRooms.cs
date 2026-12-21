@@ -16,7 +16,9 @@ namespace Stealth.Level
         /// <summary>
         /// Before the furniture: the storage room of the house's room program (<see cref="RoomProgram"/>; the plan gave it
         /// one door and nothing else), checked: its only way in is that door. A storage room that is not (the plan could not
-        /// keep it a dead end) — or a second one — becomes an office.
+        /// keep it a dead end) — or a second one — becomes an office. A hospital's brief names it
+        /// (<see cref="BriefClaim.Storage"/>), in every hospital: that one is it where the house has a storage room
+        /// (<paramref name="wanted"/>), else an office.
         /// </summary>
         public static void Plan(LevelLayout l, FeatureSettings s, bool wanted = false)
         {
@@ -26,7 +28,8 @@ namespace Stealth.Level
             foreach (var room in plan.Rooms)
             {
                 if (room.Type != RoomType.Storage) continue;
-                int door = l.StorageRoom < 0 && Fits(l, room, rule) && all.Contains(room.Id) ? OnlyDoor(l, room.Id, all) : -1;
+                bool named = !plan.FromBrief || (wanted && room.Claim == BriefClaim.Storage);
+                int door = named && l.StorageRoom < 0 && Fits(l, room, rule) && all.Contains(room.Id) ? OnlyDoor(l, room.Id, all) : -1;
                 if (door < 0) { room.Type = RoomType.Office; continue; }
                 l.StorageRoom = room.Id;
                 l.StorageDoorway = door;
@@ -39,7 +42,7 @@ namespace Stealth.Level
             float bestScore = float.MaxValue;
             foreach (var room in plan.Rooms)
             {
-                if (!all.Contains(room.Id) || !Fits(l, room, rule) || Exterior(l, room.Id)) continue;
+                if (!all.Contains(room.Id) || !Fits(l, room, rule) || Exterior(l, room.Id) || room.ClaimedBut(BriefClaim.Storage)) continue;
                 if (room.Type == RoomType.Utility || room.Flat >= 0 || room.Landmark != Landmark.None) continue; // the drain's plant room; a flat's rooms are its own; a hospital floor's landmark
                 int door = OnlyDoor(l, room.Id, all);
                 if (door < 0) continue;

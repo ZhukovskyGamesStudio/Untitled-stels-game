@@ -250,7 +250,7 @@ namespace Stealth.Level
         {
             if (r.Type is RoomType.Corridor or RoomType.Hall or RoomType.Lobby or RoomType.ControlRoom or RoomType.ChargingStation
                 or RoomType.Storage or RoomType.Workshop or RoomType.PaintBooth or RoomType.CleanUtility or RoomType.DirtyUtility) return true;
-            if (l.ExitRoom == r.Id) return true;
+            if (l.ExitRoom == r.Id || r.Claim is BriefClaim.Charging or BriefClaim.MainJob) return true;
             foreach (var p in l.Props)
                 if (p.Kind is PropKind.Cage or PropKind.Hatch or PropKind.ShaftHatch && l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == r.Id) return true;
             return false;

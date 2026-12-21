@@ -15,7 +15,7 @@ the office — a desk with jammers (`Programmer`, stun cubes by player), the car
 the hospital — the first-aid post (`MedTable`: cures every trauma — `TraumaRules.Heal(…, Cure.All)`, once per house — `OpenKeys.Med`), the apartment block — a hidden map to the shelter
 (`ShelterMap`, below). The desk, the bench and the first-aid post — `LevelLayout.PointOfInterest` (`HouseFeatures.PointOfInterestKind`): they stand in place of a big desk/sofa/shelving,
 shrunk to its dimensions by `PropPlacement.Scale`, but first the furniture is looked for that needs almost no shrinking (`HouseFeatures.MinPointScale` = 0.85: a first-aid post in place of a sofa or shelving was toy-sized); the apartment block has no such object; the office — more and more valuable loot
-(`LootSettings.OfficeItems/OfficeBonus`). **The hidden room** (`HideRoom`: surrounded by rooms, entrances `EdgeType.Illusion` from each
+(`LootSettings.OfficeItems/OfficeBonus`). **The hidden room** (`HideRoom`: surrounded by rooms — or the one a hospital's brief names, on its facade with no window — entrances `EdgeType.Illusion` from each
 neighbor; `LevelArt.IllusionBlock` — a wall without a collider with a NotWalkable volume; the map and `HousePlan.SightShare` do not see through it;
 the robot walkability check does not require it). **Key doors** (`KeyDoors`: the door is the only way into 1–3 rooms; the key is an item
 `ItemCatalog.Key` in another room, only on an open surface (`HouseFeatures.OnOpenTop`: a desk, a counter, a bench; not in a cabinet and not on a shelf of shelving) or on the floor; `AutoDoor.NeedsKey`, `KeyLock`). **Crates** (`Crates`: shelving/pallet/boxes → `SearchCrate`,

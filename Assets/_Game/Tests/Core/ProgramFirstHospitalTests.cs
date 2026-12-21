@@ -9,7 +9,8 @@ namespace Stealth.Tests
     /// <summary>
     /// Hospitals laid out program first (<see cref="BuildingSettings.ProgramFirstHospitals"/>: the brief, the building,
     /// <see cref="BuildingLevel"/>; Docs/ProgramFirstGenerator.md, stage 4) go through the whole level generator: every room
-    /// reached, the floors joined by stairs in their halls, the lifts onto corridors, the street doors, the rooms of the brief.
+    /// reached, the floors joined by stairs in their halls, the lifts onto corridors, the street doors, the rooms of the brief,
+    /// the roof terraces, the hatches, the zones and the special rooms where the brief names them.
     /// </summary>
     public class ProgramFirstHospitalTests
     {
@@ -30,6 +31,233 @@ namespace Stealth.Tests
         }
 
         static IEnumerable<int> Neighbours(LevelLayout l, int room) => l.Neighbours(room);
+
+        /// <summary>
+        /// A roof terrace (the top floor past its rooms) is walked onto and climbed to: the roof of the floor below under it,
+        /// outside on its floor (the street's gas) while the room beside it is inside, a door onto it from the top floor's
+        /// corridor and one from the stair house its wing's far stairs rise into, a railing along its open edges but over its
+        /// fire ladder, whose foot stands in the street with the air above it open up to the terrace.
+        /// </summary>
+        [Test]
+        public void TheTerracesAreWalkedOntoFromInsideAndClimbedToFromTheStreet()
+        {
+            int terraces = 0;
+            foreach (var (spec, l) in Houses())
+            {
+                var plan = l.Plan;
+                foreach (var t in plan.Terraces)
+                {
+                    terraces++;
+                    string at = $"hospital {spec.Seed}: terrace {t.Cells}";
+                    Assert.AreEqual(l.Floors - 1, t.Floor, at);
+                    foreach (var c in t.Cells.allPositionsWithin)
+                    {
+                        Assert.AreEqual(CellKind.Outside, plan.KindAt(t.Floor, c.x, c.y), at);
+                        Assert.AreNotEqual(CellKind.Outside, plan.KindAt(t.Floor - 1, c.x, c.y), $"{at}: the roof of the floor below");
+                    }
+                    var mid = HousePlan.CellCenter(t.Cells.x + t.Cells.width / 2, t.Cells.y + t.Cells.height / 2);
+                    Assert.IsFalse(l.IsInside(new Vector3(mid.x, LevelLayout.FloorY(t.Floor) + 1f, mid.y)), $"{at}: the gas out there");
+                    Assert.IsTrue(l.IsInside(new Vector3(mid.x, LevelLayout.FloorY(t.Floor - 1) + 1f, mid.y)), $"{at}: inside under it");
+                    // the doors onto it: a corridor's and a stair house's (a hall a stair rises into)
+                    var onto = new List<PlanRoom>();
+                    foreach (var o in plan.Openings)
+                    {
+                        var w = plan.Walls[o.Wall];
+                        if (w.Floor != t.Floor || !w.Exterior || o.Kind != EdgeType.Door) continue;
+                        var m = w.At(o.At);
+                        var n = new Vector2(-w.Dir.y, w.Dir.x) * (HousePlan.Res / 2f);
+                        if (t.Cells.Contains(HousePlan.CellOf(m + n)) || t.Cells.Contains(HousePlan.CellOf(m - n))) onto.Add(plan.Rooms[Mathf.Max(w.RoomA, w.RoomB)]);
+                    }
+                    Assert.IsTrue(onto.Any(r => r.Type == RoomType.Corridor), $"{at}: a door from the corridor");
+                    Assert.IsTrue(onto.Any(r => r.Type == RoomType.Hall && l.Stairs.Any(s => s.RoomAbove == r.Id)), $"{at}: a door from its stair house");
+                    // its fire ladder: its foot in the street, the air in front of it open from the street to the terrace
+                    var ladders = plan.FireLadders.Where(f => f.Floor == t.Floor && t.Cells.Contains(HousePlan.CellOf(f.At - (Vector2)f.Out * 0.25f))).ToList();
+                    Assert.AreEqual(1, ladders.Count, $"{at}: a fire ladder");
+                    var path = ladders[0].Path();
+                    Assert.IsFalse(l.IsInside(path[0]), $"{at}: the ladder's foot in the street");
+                    Assert.AreEqual(LevelLayout.FloorY(t.Floor), path[2].y, 1e-3f, $"{at}: up to the terrace");
+                    Assert.IsTrue(t.Cells.Contains(HousePlan.CellOf(new Vector2(path[3].x, path[3].z))), $"{at}: off onto the terrace");
+                    for (int f = 0; f <= t.Floor; f++)
+                    {
+                        var c = HousePlan.CellOf(new Vector2(path[1].x, path[1].z));
+                        Assert.AreEqual(CellKind.Outside, plan.KindAt(f, c.x, c.y), $"{at}: the ladder's column in the open on floor {f}");
+                    }
+                    // the railing: along its open sides, none over the ladder
+                    var rails = TerraceRails.Of(plan).Where(r => r.floor == t.Floor).ToList();
+                    Assert.IsNotEmpty(rails, $"{at}: a railing");
+                    foreach (var (_, a, b) in rails)
+                    {
+                        float d = SegmentDistance(ladders[0].At, a, b);
+                        Assert.Greater(d, PlanFireLadder.Gap / 2f - 0.01f, $"{at}: no railing over the ladder");
+                    }
+                }
+            }
+            Assert.Greater(terraces, 0, "some hospitals have terraces");
+        }
+
+        /// <summary>
+        /// Every storey's crawl void joins the next one's: a sloped duct up from every floor (the wings' rooms are narrow along
+        /// the facade, so a slope's strip may run through a row of them: <see cref="PlanContext.RiserRuns"/>), each sealed off
+        /// on the upper floor along a facade.
+        /// </summary>
+        [Test]
+        public void EveryFloorsDuctsRiseToTheNext()
+        {
+            foreach (var (spec, l) in Houses())
+                for (int f = 0; f + 1 < l.Floors; f++)
+                {
+                    var risers = l.Plan.Risers.Where(r => r.Floor == f).ToList();
+                    Assert.IsNotEmpty(risers, $"hospital {spec.Seed}: a slope from floor {f}");
+                    Assert.IsTrue(Enumerable.Range(0, l.Plan.Risers.Count).Any(i => l.Plan.Risers[i].Floor == f && VentPlan.Open(l, i)),
+                        $"hospital {spec.Seed}: a slope from floor {f} joins both storeys' ducts");
+                    foreach (var r in risers)
+                        for (int k = 0; k < PlanRiser.Run; k++)
+                        {
+                            var d = r.Slope(k);
+                            Assert.IsTrue(Enumerable.Range(r.AcrossFrom, r.AcrossTo - r.AcrossFrom + 1).Any(w =>
+                            {
+                                var p = r.Dir.x != 0 ? new Vector2Int(d.x * 2, d.y * 2 + w) : new Vector2Int(d.x * 2 + w, d.y * 2);
+                                return l.Plan.KindAt(f + 1, p.x, p.y) == CellKind.Pocket;
+                            }), $"hospital {spec.Seed}: the slope from floor {f} sealed off upstairs at {d}");
+                        }
+                }
+        }
+
+        /// <summary>
+        /// Inside is the point's own floor's (a terrace is outside over a room): in every house of the corpus — every kind,
+        /// the apartment block over its basement too — a room's floor is inside from its floor up to a standing camera's
+        /// height, the street beside the house outside.
+        /// </summary>
+        [Test]
+        public void InsideIsTheFloorsOwnInEveryKindOfHouse()
+        {
+            foreach (var l in TestHouses.Corpus(12))
+            {
+                foreach (var r in l.Rooms)
+                {
+                    var c = r.Center;
+                    if (r.Rects.Count > 0)
+                    {
+                        var cell = r.Rects[0].center;
+                        c = new Vector3(cell.x * HousePlan.Res, 0f, cell.y * HousePlan.Res);
+                    }
+                    foreach (float h in new[] { 0.1f, 1.7f, 2.4f })
+                        Assert.IsTrue(l.IsInside(new Vector3(c.x, LevelLayout.FloorY(r.Floor) + h, c.z)), $"{l.Kind} {l.Seed}: {r.Type} on floor {r.Floor}, {h} m up");
+                }
+                Assert.IsFalse(l.IsInside(new Vector3(-5f, LevelLayout.FloorY(l.Plan.Ground) + 1f, -5f)), $"{l.Kind} {l.Seed}: the street");
+            }
+        }
+
+        /// <summary>
+        /// The level's steps take the rooms the brief names (<see cref="BriefClaim"/>): the entry hatch and the main job always,
+        /// the exit but in the odd hospital the sewer's passage does not reach its room, the storage room and the hidden room where
+        /// the house has them, a charging room in every core.
+        /// </summary>
+        [Test]
+        public void TheLevelTakesTheRoomsTheBriefNames()
+        {
+            int exits = 0, hidden = 0, stores = 0;
+            foreach (var (spec, l) in Houses())
+            {
+                string at = $"hospital {spec.Seed}";
+                var rooms = l.Plan.Rooms;
+                foreach (var claim in new[] { BriefClaim.EntryHatch, BriefClaim.Exit, BriefClaim.MainJob, BriefClaim.Storage, BriefClaim.ControlRoom, BriefClaim.HiddenRoom })
+                    Assert.AreEqual(1, rooms.Count(r => r.Claim == claim), $"{at}: rooms named {claim}");
+                Assert.AreEqual(BriefClaim.EntryHatch, rooms[l.EntryRoom].Claim, $"{at}: the entry hatch in a {rooms[l.EntryRoom].Type}");
+                Assert.AreEqual(0, rooms[l.ExitRoom].Floor, $"{at}: the exit's floor");
+                if (rooms[l.ExitRoom].Claim == BriefClaim.Exit) exits++;
+                var job = l.Objective == ObjectiveKind.Vault ? rooms[l.VaultRoom] : rooms.Find(r => l.HoldsCage(r.Id));
+                Assert.AreEqual(BriefClaim.MainJob, job?.Claim, $"{at}: the {l.Objective} in a {job?.Type}");
+                if (l.StorageRoom >= 0) { stores++; Assert.AreEqual(BriefClaim.Storage, rooms[l.StorageRoom].Claim, $"{at}: the storage room"); }
+                Assert.IsFalse(rooms.Any(r => r.Type == RoomType.Storage && r.Id != l.StorageRoom), $"{at}: a store that is not the storage room");
+                if (l.HiddenRoom >= 0)
+                {
+                    hidden++;
+                    Assert.AreEqual(BriefClaim.HiddenRoom, rooms[l.HiddenRoom].Claim, $"{at}: the hidden room");
+                    var ways = l.Plan.Openings.Where(o => l.Plan.Walls[o.Wall].RoomA == l.HiddenRoom || l.Plan.Walls[o.Wall].RoomB == l.HiddenRoom).ToList();
+                    Assert.IsNotEmpty(ways, $"{at}: ways into the hidden room");
+                    Assert.IsTrue(ways.All(o => o.Kind == EdgeType.Illusion), $"{at}: the hidden room's ways in are illusions");
+                    foreach (var o in ways)
+                    {
+                        var p = l.Plan.Walls[o.Wall].At(o.At);
+                        Assert.IsFalse(l.NearStair(l.Plan.Walls[o.Wall].Floor, new Vector3(p.x, 0f, p.y), 0.5f), $"{at}: an illusion onto a stair");
+                    }
+                    Assert.IsTrue(HouseFeatures.Reach(l.Plan, l.Stairs, l.LobbyRoom, true).Contains(l.HiddenRoom), $"{at}: the players' way into the hidden room");
+                    Assert.IsFalse(LevelGeometry.WindowCuts(l).Any(w => l.Plan.Walls[w.wall].RoomA == l.HiddenRoom || l.Plan.Walls[w.wall].RoomB == l.HiddenRoom), $"{at}: a window into the hidden room");
+                }
+                foreach (var key in l.KeyDoors)
+                    Assert.IsFalse(key.Rooms.Contains(l.EntryRoom), $"{at}: the team locked in where it comes up");
+                foreach (var r in rooms.Where(r => r.Claim == BriefClaim.Charging))
+                {
+                    Assert.IsTrue(l.IsChargingRoom(r.Id), $"{at}: the robots' room {r.Id} not taken");
+                    Assert.IsTrue(l.ChargingDocks.Any(d => l.RoomOfDock(d) == r.Id), $"{at}: no dock in room {r.Id}");
+                }
+                Assert.AreEqual(l.Floors - 1, l.ChargingRooms.Count(r => l.ZoneOf(r) == DangerZone.Red), $"{at}: a charging room in every core");
+            }
+            Assert.GreaterOrEqual(exits, Count - 2, "exits in the brief's room");
+            Assert.Greater(hidden, 0, "hospitals with a hidden room");
+            Assert.Greater(stores, 0, "hospitals with a storage room");
+        }
+
+        /// <summary>
+        /// A room's zone is its department's: the lobby's department green, the workshop's yellow or dead, a core's red by its
+        /// share with the rooms the level needs of it (its edge workshop), no corridor red, the way out past the red rooms.
+        /// </summary>
+        [Test]
+        public void TheZonesAreTheDepartments()
+        {
+            int dead = 0;
+            foreach (var (spec, l) in Houses())
+            {
+                string at = $"hospital {spec.Seed}";
+                Assert.IsTrue(DangerZones.WayOutAvoidsRed(l), $"{at}: the way out");
+                Assert.AreEqual(DangerZone.Green, l.ZoneOf(l.LobbyRoom), $"{at}: the lobby");
+                foreach (var r in l.Rooms)
+                {
+                    var zone = l.ZoneOf(r.Id);
+                    if (r.Department == null) { Assert.That(zone, Is.EqualTo(DangerZone.Green).Or.EqualTo(DangerZone.Yellow), $"{at}: {r.Type} on floor {r.Floor}"); continue; }
+                    if (zone == DangerZone.Red) Assert.IsTrue(r.Department.Core, $"{at}: {r.Type} of {r.Department.Unit} red");
+                    if (zone == DangerZone.Dead) { dead++; Assert.IsTrue(r.BriefDead, $"{at}: {r.Type} of {r.Department.Unit} dead"); }
+                    if (r.Department.Danger == DangerZone.Green) Assert.AreEqual(DangerZone.Green, zone, $"{at}: {r.Type} of {r.Department.Unit}");
+                    if (r.Claim is BriefClaim.MainJob or BriefClaim.Charging or BriefClaim.ControlRoom) Assert.AreEqual(DangerZone.Red, zone, $"{at}: {r.Claim}");
+                    if (l.IsFlooded(r.Id)) Assert.IsTrue(zone == DangerZone.Dead && r.Floor == 0, $"{at}: {r.Type} flooded");
+                }
+                foreach (var core in l.Rooms.Where(r => r.Department is { Core: true }).GroupBy(r => r.Department))
+                    Assert.That(core.Where(r => l.ZoneOf(r.Id) == DangerZone.Red).Sum(r => r.Area) / core.Sum(r => r.Area), Is.InRange(0.55f, 0.95f), $"{at}: the red share of {core.Key.Unit}");
+            }
+            Assert.Greater(dead, 0, "dead rooms");
+        }
+
+        /// <summary>The main job's room is wide enough for the vault's door or the cage wherever it is laid (many hospitals: the plan alone).</summary>
+        [Test]
+        public void TheMainJobsRoomIsWideEnough()
+        {
+            for (int seed = 1; seed <= 150; seed++)
+                foreach (var floor in HospitalBuilding.Plan(HospitalBrief.Of(seed)).Floors)
+                    foreach (var s in floor.Where(s => s.Room?.Claim == BriefClaim.MainJob))
+                        Assert.GreaterOrEqual(Mathf.Min(s.Rect.width, s.Rect.height) * HousePlan.Res, 3.5f, $"hospital {seed}: {s}");
+        }
+
+        /// <summary>With the zones off everything is workshop and the claims still hold; a house too early for red and dead rooms has none.</summary>
+        [Test]
+        public void AHospitalWithoutCoresOrZonesKeepsItsRooms()
+        {
+            var key = TestHouses.FirstKeys(HouseKind.Hospital, 1, seed => 2 + seed % 4).First();
+            var off = LevelGenerator.Generate(key.Seed, key.Level, Settings, new SecuritySettings { Danger = new DangerSettings { Enabled = false } });
+            Assert.IsTrue(off.Rooms.All(r => off.ZoneOf(r.Id) == DangerZone.Yellow), "zones off");
+            var early = LevelGenerator.Generate(key.Seed, key.Level, Settings, new SecuritySettings { Danger = new DangerSettings { RedFromHouse = 99, DeadFromHouse = 99 } });
+            Assert.IsFalse(early.Rooms.Any(r => early.ZoneOf(r.Id) is DangerZone.Red or DangerZone.Dead), "too early for a core and the dead");
+            foreach (var l in new[] { off, early })
+                Assert.IsTrue(l.Rooms.Where(r => r.Claim == BriefClaim.Charging).All(r => l.IsChargingRoom(r.Id)), "the robots still take their rooms");
+        }
+
+        /// <summary>The distance from a point to a segment.</summary>
+        static float SegmentDistance(Vector2 p, Vector2 a, Vector2 b)
+        {
+            var ab = b - a;
+            float t = ab.sqrMagnitude < 1e-6f ? 0f : Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+            return (p - (a + ab * t)).magnitude;
+        }
 
         [Test]
         public void EveryRoomIsReachedFromTheLobby()
@@ -55,7 +283,7 @@ namespace Stealth.Tests
             foreach (var (spec, l) in Houses())
             {
                 for (int f = 0; f + 1 < l.Floors; f++)
-                    Assert.GreaterOrEqual(l.Stairs.Count(s => s.Floor == f), f + 2 < l.Floors ? 2 : 1, $"hospital {spec.Seed}: stairs up from floor {f}");
+                    Assert.GreaterOrEqual(l.Stairs.Count(s => s.Floor == f), 2, $"hospital {spec.Seed}: stairs up from floor {f}");
                 foreach (var s in l.Stairs)
                 {
                     Assert.AreEqual(RoomType.Hall, l.Plan.Rooms[s.Room].Type, $"hospital {spec.Seed}: a stair in a hall");

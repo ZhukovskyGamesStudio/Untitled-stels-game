@@ -218,12 +218,12 @@ namespace Stealth.Level
                         stair |= l.NearStair(w.Floor, new Vector3(q.x, 0f, q.y), 0.2f);
                     }
                     if (stair) continue;
-                    // nobody looks into a restroom, a changing room or the vault from the street; a storeroom has none either: its
+                    // nobody looks into a restroom, a changing room, the vault, the hidden room or the robots' own rooms from the street; a storeroom has none either: its
                     // racks stand along every wall, as a hospital's clean and dirty utilities' shelves and sinks do (a storeroom alone in its block had windows on three walls and no rack — play of 2026-12-06)
                     if (ik == CellKind.Room)
                     {
                         int id = plan.IdAt(w.Floor, inside.x, inside.y);
-                        if (id == l.VaultRoom || (id >= 0 && id < plan.Rooms.Count && plan.Rooms[id].Type is RoomType.Restroom or RoomType.LockerRoom or RoomType.Storage or RoomType.PaintBooth or RoomType.Workshop or RoomType.Utility or RoomType.Operating or RoomType.Imaging or RoomType.Morgue or RoomType.Pharmacy or RoomType.Archive or RoomType.CleanUtility or RoomType.DirtyUtility or RoomType.Bathroom or RoomType.FlatHall)) continue; // the hall's street wall is its doors; theatres, X-ray rooms and the morgue are shut in
+                        if (id == l.VaultRoom || id == l.HiddenRoom || (id >= 0 && id < plan.Rooms.Count && plan.Rooms[id].Claim is BriefClaim.MainJob or BriefClaim.Charging or BriefClaim.ControlRoom) || (id >= 0 && id < plan.Rooms.Count && plan.Rooms[id].Type is RoomType.Restroom or RoomType.LockerRoom or RoomType.Storage or RoomType.PaintBooth or RoomType.Workshop or RoomType.Utility or RoomType.Operating or RoomType.Imaging or RoomType.Morgue or RoomType.Pharmacy or RoomType.Archive or RoomType.CleanUtility or RoomType.DirtyUtility or RoomType.Bathroom or RoomType.FlatHall)) continue; // the hall's street wall is its doors; theatres, X-ray rooms and the morgue are shut in
                     }
                     roomOf.Add(plan.IdAt(w.Floor, inside.x, inside.y));
                     list.Add((new Vector3(p.x, LevelLayout.FloorY(w.Floor) + LevelMetrics.WindowCenterY, p.y), Mathf.Atan2(n.x, n.y) * Mathf.Rad2Deg, i, at));

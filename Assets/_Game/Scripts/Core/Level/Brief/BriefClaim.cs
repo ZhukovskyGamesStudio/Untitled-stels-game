@@ -7,7 +7,7 @@ namespace Stealth.Level
     public enum BriefClaim : byte
     {
         None,
-        /// <summary>The plant room off the lobby: the entry hatch (today <see cref="HatchPlacer.EntryHatch"/>).</summary>
+        /// <summary>The plant room by the lobby, on its corridor: the entry hatch (<see cref="HatchPlacer.EntryHatch"/>).</summary>
         EntryHatch,
         /// <summary>The wet room on the ground floor, far from the entry, the crawl ducts can reach: the exit hatch.</summary>
         Exit,

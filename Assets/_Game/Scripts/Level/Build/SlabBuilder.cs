@@ -13,6 +13,7 @@ namespace Stealth.Level
         /// <summary>
         /// The slab under floor <paramref name="f"/> (the ground slab for floor 0): everywhere the floor has rooms or
         /// pockets, minus the holes of stairs arriving from below; atriums (voids) have none. Cells merge into rectangles.
+        /// Where the floor below reaches further, its roof (a roof terrace's floor: <see cref="PlanTerrace"/>).
         /// </summary>
         internal void BuildSlab(int f)
         {
@@ -42,6 +43,22 @@ namespace Stealth.Level
             bool Duct(int x, int z) => net != null && net.Hollow.Contains(new Vector2Int(x, z));
             foreach (var r in LevelGeometry.Rectangles(plan.NX, plan.NZ, (x, z) => Solid(x, z) && !Duct(x, z) && !Slope(x, z)))
                 SlabPiece(f == 0 ? "Floor" : "Slab", Art.FloorSlab, r, y, thick, f, true);
+            if (f >= 1)
+            {
+                // a floor smaller than the one below: over the rest the roof of the floor below — a roof terrace's walked on
+                // (the slab's, the navmesh bakes it), the rest the roof's
+                bool Under(int x, int z)
+                {
+                    if (plan.KindAt(f, x, z) != CellKind.Outside || plan.KindAt(f - 1, x, z) is not (CellKind.Room or CellKind.Pocket or CellKind.Void)) return false;
+                    var c = HousePlan.CellCenter(x, z);
+                    foreach (var h in holes) if (h.Contains(c)) return false; // (a lift's shaft goes on up: never roofed under its cab)
+                    return true;
+                }
+                foreach (var r in LevelGeometry.Rectangles(plan.NX, plan.NZ, (x, z) => Under(x, z) && plan.IsTerrace(f, x, z)))
+                    SlabPiece("Terrace", Art.FloorSlab, r, y, thick, f, false);
+                foreach (var r in LevelGeometry.Rectangles(plan.NX, plan.NZ, (x, z) => Under(x, z) && !plan.IsTerrace(f, x, z)))
+                    SlabPiece("Roof", Art.Roof, r, y, thick, f, false);
+            }
             if (net != null) DuctPieces(Art.FloorSlab, net, (x, z) => Solid(x, z) && Duct(x, z), f, LevelLayout.FloorY(f));
             SlopePieces(Art.FloorSlab, boardOnly, deckOnly, f, LevelLayout.FloorY(f));
         }

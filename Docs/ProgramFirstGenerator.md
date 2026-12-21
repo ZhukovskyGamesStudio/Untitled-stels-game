@@ -84,16 +84,16 @@ unit, floor, order, zone, core share) hold their rooms (`BriefRoom`: type, small
   outpatients first, the back of the house last. Danger per department: the outpatients round the lobby living (green); N − 1
   core (red) departments for a hospital of N floors (two floors: one core, four floors: three, as today's
   `DangerSettings.HospitalSpread` has), one on every upper floor (theatres, intensive care, labs, a ward… first), the first of
-  them holding the main job; the rest workshop (yellow); by `DeadChance`, up to two dead parts of up to three unclaimed rooms
+  them holding the main job, in a room of its own; the rest workshop (yellow); by `DeadChance`, up to two dead parts of up to three unclaimed rooms
   each, at the far end of the back of the house and of the last workshop department upstairs (`DeadParts`, `DeadPartRooms`,
-  `DeadShare`; `DeadFromHouse` needs the house's number, which the brief does not take yet). With zones off the house is all
+  `DeadShare`; the zones step drops them, and the red, in a house before `DeadFromHouse` and `RedFromHouse`). With zones off the house is all
   yellow, but the cores are still chosen: the main job and the robots' rooms are in them. A core takes 70–80% of its department's floor area: its inner rooms; the rooms where the
   department meets its neighbours and the main corridor's mouth stay yellow, so a core is entered through a workshop edge.
   `DangerZones` stays for the other kinds; only the choice moves from rooms to departments.
 - **Claims**: rooms the level needs, named here instead of found later:
-  - the entry hatch's plant room off the lobby (today `HatchPlacer.EntryHatch`);
-  - the exit room: a wet room on the ground floor, far from the entry, which the crawl ducts can reach (today
-    `HatchPlacer.ExitRoom`); the way from the entry to the exit never crosses a core department;
+  - the entry hatch's plant room by the lobby, its door on the corridor (`HatchPlacer.EntryHatch`);
+  - the exit room: a wet room on the ground floor, far from the entry, which the crawl ducts can reach
+    (`HatchPlacer.ExitRoom`); the way from the entry to the exit never crosses a core department;
   - the main job (vault or the hostage's cage), the storage room, the robots' control and charging rooms, the hidden room;
   - the landmark per floor (café, waiting hall, light court), in the floor's first department that is no core.
   Later steps read the claims instead of filtering rooms with their own exceptions (`ChargingRooms`, `StorageRooms`,
@@ -279,10 +279,21 @@ tests, then its hospital-only parts go.
    the brief's floors and profile and draws that one plan (no attempts, no fallback); every later level step runs on it as
    on today's, but the plan has no vents, slots, second doors or loops yet (one way into each room).
    `ProgramFirstHospitalTests` (whole levels: every room reached, stairs in their halls, lifts, the main door, the brief's
-   rooms). Left for 4b: the terraces walkable (a floor, a parapet, the far stairs rising onto them; today their stairs stop
-   below and the top floor is outside there), the builder's roofs over a floor with nothing above, vent risers in every
-   hospital (a wing's narrow rooms on the facade seldom take the 7 m slope: one in six has none), hatches, zones and
-   claims read from the brief; then the switch on.
+   rooms).
+   4b, built: the terraces walkable (user, 2026-12-21: gas out there like the street, a fire ladder down from each, robots
+   go out on them) — `HousePlan.Terraces`, the floor below's roof under them, railings round their open edges
+   (`TerraceRails`), a door onto each from the top floor's corridor and from its stair house (the wing's far stairs rise into
+   a hall on the top floor), a fire ladder up from the street (`PlanFireLadder`, a lid-less `ShaftLadder`, the city's fire
+   ladder for its rungs), `LevelLayout.IsInside` by the point's own floor; the builder's roofs over any floor with less
+   above it; vent risers between every floor pair (`PlanContext.RiserRuns`: a slope's strip through a row of rooms along a
+   facade where no one room holds it; every pair of 100 hospitals has one, `ProgramFirstHospitalTests` checks its 12).
+   The brief read by the level steps: a room knows its department and claim (`PlanRoom.Claim`, `HousePlan.Claimed`); the
+   entry hatch, the exit (another room where the sewer's passage cannot come under it: 4 of 100 hospitals), the main job (vault
+   or cage), the storage room, the hidden room (on its facade, no window in it), a charging room in every core (the settings'
+   yellow one found as before) go to their claimed rooms, and no other step takes one; the zones are the departments'
+   (`DangerZones.FromBrief`), the house's number still deciding whether there are red and dead rooms. For it the brief
+   gives the main job, the charging rooms and the storage room rooms of their own size (`MainJobArea`, `ChargingArea`,
+   `StorageArea`), not the core's biggest room: a theatre's floor is taken by its table. Left: the switch on.
 5. **Loop wings**.
 6. **The old hospital path removed**: the spine carving, `TypeHospital`, the hospital exceptions in the level steps; the floor
    tests turned into fact tests. Shared code stays.
@@ -290,4 +301,3 @@ tests, then its hospital-only parts go.
 ## Open questions
 
 - The size table's numbers (floors, departments, areas) are a first guess, to be tuned by playtests.
-- Whether a terrace is also a way in or out from outside (a hatch, a ladder): decided in stage 4; in 3b it is a place to cross.

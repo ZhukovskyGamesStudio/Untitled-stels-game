@@ -154,6 +154,9 @@ namespace Stealth.Level
         /// stairs) loses its doors, and every neighbour gets an entrance into it covered by an illusion of a wall
         /// (<see cref="EdgeType.Illusion"/>: players walk through, robots do not, the map does not see through). Only if
         /// the rest of the house stays connected for the robots. Returns the room id or -1. Before the furniture.
+        /// A hospital's brief names the room (<see cref="BriefClaim.HiddenRoom"/>): that one, on its facade (its wall there has no
+        /// window: <see cref="LevelGeometry.WindowCuts"/>), its illusions towards every neighbour but the other rooms the brief names and
+        /// the stair halls (a stair or its hole may lie right behind the wall), narrow where its wall is short.
         /// </summary>
         public static int HideRoom(LevelLayout l, FeatureSettings s)
         {
@@ -162,8 +165,11 @@ namespace Stealth.Level
             if (rng.NextDouble() >= s.HiddenRoomChance) return -1;
             var plan = l.Plan;
             var candidates = new List<PlanRoom>();
+            var named = plan.Claimed(BriefClaim.HiddenRoom);
+            if (named != null) candidates.Add(named);
             foreach (var r in plan.Rooms)
             {
+                if (named != null) break;
                 if (r.Id == l.LobbyRoom || r.Levels > 1 || RoomTraits.Circulation(r.Type) || r.Type == RoomType.Storage || r.Landmark != Landmark.None) continue;
                 if (r.Area < s.HiddenRoomMinArea || r.Area > s.HiddenRoomMaxArea || HasStair(l, r.Id)) continue;
                 bool enclosed = true;
@@ -193,13 +199,15 @@ namespace Stealth.Level
                 for (int i = 0; i < plan.Walls.Count; i++)
                 {
                     var w = plan.Walls[i];
-                    if ((w.RoomA != r.Id && w.RoomB != r.Id) || w.Shaped || w.Length < LevelMetrics.DoorWidth + 1.0f) continue;
+                    if ((w.RoomA != r.Id && w.RoomB != r.Id) || w.Shaped || w.Length < (named != null ? LevelMetrics.NarrowDoorWidth + 0.8f : LevelMetrics.DoorWidth + 1.0f)) continue;
                     int other = w.RoomA == r.Id ? w.RoomB : w.RoomA;
+                    if (other < 0 || w.Exterior || plan.Rooms[other].Claim != BriefClaim.None || (named != null && plan.Rooms[other].Type == RoomType.Hall)) continue; // (the vault, the storage: one way in each)
                     if (!best.TryGetValue(other, out int b) || plan.Walls[b].Length < w.Length) best[other] = i;
                 }
                 if (best.Count == 0) continue;
                 foreach (var wall in best.Values)
-                    openings.Add(new PlanOpening { Wall = wall, Kind = EdgeType.Illusion, At = plan.Walls[wall].Length / 2f, Width = LevelMetrics.DoorWidth });
+                    openings.Add(new PlanOpening { Wall = wall, Kind = EdgeType.Illusion, At = plan.Walls[wall].Length / 2f,
+                        Width = plan.Walls[wall].Length < LevelMetrics.DoorWidth + 1.0f ? LevelMetrics.NarrowDoorWidth : LevelMetrics.DoorWidth });
                 var saved = new List<PlanOpening>(plan.Openings);
                 plan.Openings.Clear();
                 plan.Openings.AddRange(openings);
@@ -248,6 +256,7 @@ namespace Stealth.Level
                 behind.ExceptWith(graph.Reach(l.LobbyRoom, i));
                 if (behind.Count == 0 || behind.Count > s.KeyRegionRooms || behind.Contains(l.LobbyRoom) || behind.Overlaps(taken)) continue;
                 if (i == l.VaultDoorway || (l.VaultRoom >= 0 && behind.Contains(l.VaultRoom))) continue; // the vault has a lock of its own
+                if (behind.Contains(l.EntryRoom)) continue; // the team comes up in there: never locked in (a plant room on a corridor)
                 if (i == l.StorageDoorway || (l.StorageRoom >= 0 && behind.Contains(l.StorageRoom))) continue; // so has the storage room
                 // no room two storeys high behind it: from a gallery above a player drops in past the door — and is shut in
                 bool atrium = false;
@@ -330,7 +339,8 @@ namespace Stealth.Level
         /// is a door, locked until three lock panels on the walls of the nearest rooms outside are solved (one each:
         /// <see cref="VaultGame"/>), treasure in its middle — or a hostage — a cage in the middle of a big room, its key
         /// carried by one of the guards (<see cref="FinishObjective"/>). Which one comes from the seed; if it does not fit
-        /// the house, the other. Own random stream.
+        /// the house, the other. Own random stream. A hospital's brief names the room (<see cref="BriefClaim.MainJob"/>): either job
+        /// there first, then anywhere.
         /// </summary>
         public static void PlanObjective(LevelLayout l, FeatureSettings s, Furnisher furnisher, bool conspiracy = false)
         {
@@ -339,11 +349,13 @@ namespace Stealth.Level
             if (conspiracy && ConspiracyRoom.Plan(l, new System.Random(LevelRandom.Mix(l.Seed, Salt.Conspiracy, 1)), furnisher)) { l.Objective = ObjectiveKind.Conspiracy; return; }
             if (l.LevelIndex < s.ObjectivesFromHouse) return;
             var rng = ObjectiveRandom(l.Seed, l.LevelIndex, s, out bool vaultFirst);
-            foreach (bool vault in vaultFirst ? new[] { true, false } : new[] { false, true })
-            {
-                if (vault && PlanVault(l, s, rng, furnisher)) { l.Objective = ObjectiveKind.Vault; return; }
-                if (!vault && PlanCage(l, s, rng, furnisher)) { l.Objective = ObjectiveKind.Hostage; return; }
-            }
+            var named = l.Plan.Claimed(BriefClaim.MainJob);
+            foreach (var room in named != null ? new[] { named, null } : new PlanRoom[] { null })
+                foreach (bool vault in vaultFirst ? new[] { true, false } : new[] { false, true })
+                {
+                    if (vault && PlanVault(l, s, rng, furnisher, room)) { l.Objective = ObjectiveKind.Vault; return; }
+                    if (!vault && PlanCage(l, s, rng, furnisher, room)) { l.Objective = ObjectiveKind.Hostage; return; }
+                }
         }
 
         /// <summary>Whether the house tries a vault before a hostage (the seed's choice, before the plan says what fits).</summary>
@@ -381,7 +393,7 @@ namespace Stealth.Level
         }
 
         internal static bool Plain(LevelLayout l, PlanRoom r) =>
-            r.Id != l.LobbyRoom && r.Id != l.SealedRoom && r.Id != l.HiddenRoom && r.Id != ExitRoomId(l) && r.Levels == 1 && r.Landmark == Landmark.None &&
+            !r.ClaimedBut(BriefClaim.MainJob) && r.Id != l.LobbyRoom && r.Id != l.SealedRoom && r.Id != l.HiddenRoom && r.Id != ExitRoomId(l) && r.Levels == 1 && r.Landmark == Landmark.None &&
             !RoomTraits.Circulation(r.Type) && !RoomTraits.FloorTaken(r.Type) && !HasStair(l, r.Id);
 
         /// <summary>
@@ -461,7 +473,7 @@ namespace Stealth.Level
             return true;
         }
 
-        static bool PlanVault(LevelLayout l, FeatureSettings s, System.Random rng, Furnisher furnisher)
+        static bool PlanVault(LevelLayout l, FeatureSettings s, System.Random rng, Furnisher furnisher, PlanRoom only)
         {
             var plan = l.Plan;
             var graph = new RoomGraph(plan, l.Stairs, Passage.Players);
@@ -482,7 +494,7 @@ namespace Stealth.Level
                 int v = 0;
                 foreach (int id in behind) v = id;
                 var room = plan.Rooms[v];
-                if (!Plain(l, room) || room.Area < s.VaultArea.x || room.Area > s.VaultArea.y || HasPockets(plan, room) || !OnlyWayIn(plan, v, i)) continue;
+                if ((only != null && room != only) || !Plain(l, room) || room.Area < s.VaultArea.x || room.Area > s.VaultArea.y || HasPockets(plan, room) || !OnlyWayIn(plan, v, i)) continue;
                 var w = plan.Walls[plan.Openings[i].Wall];
                 int outside = w.RoomA == v ? w.RoomB : w.RoomA;
                 var (oldOpening, oldDoorway) = (plan.Openings[i], l.Doorways[i]);
@@ -612,20 +624,22 @@ namespace Stealth.Level
             return best >= 0f;
         }
 
-        static bool PlanCage(LevelLayout l, FeatureSettings s, System.Random rng, Furnisher furnisher)
+        static bool PlanCage(LevelLayout l, FeatureSettings s, System.Random rng, Furnisher furnisher, PlanRoom only)
         {
             var plan = l.Plan;
             var options = new List<PlanRoom>();
             foreach (var r in plan.Rooms)
             {
-                if (!Plain(l, r) || r.Area < s.HostageMinArea) continue;
+                if ((only != null && r != only) || !Plain(l, r) || r.Area < s.HostageMinArea) continue;
                 var c = r.Center;
                 bool fits = plan.RoomAt(c + Vector3.up * 0.3f)?.Id == r.Id;
                 float reach = (CageSize / 2f + 0.6f) * 1.42f;
                 for (int k = 0; k < 8 && fits; k++)
                 {
                     float a = k * Mathf.PI / 4f;
-                    var p = c + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * reach;
+                    // (the brief's room is narrower, on a corridor: the cage's corners as far, its sides' middles only the way past it)
+                    float far = only != null && k % 2 == 0 ? CageSize / 2f + 0.6f : reach;
+                    var p = c + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * far;
                     fits = plan.RoomAt(p + Vector3.up * 0.3f)?.Id == r.Id && plan.IsFloor(r.Floor, new Vector2(p.x, p.z));
                 }
                 foreach (var d in l.Doorways)

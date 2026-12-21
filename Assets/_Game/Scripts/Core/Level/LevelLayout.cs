@@ -675,8 +675,11 @@ namespace Stealth.Level
             if (WardArea.width > 0f && p.y > WardY - 1f && WardArea.Contains(new Vector2(p.x, p.z))) return true;     // and its nurse's ward
             if (Basement.Contains(Cellar, p)) return true;
             if (Plan == null) return false;
-            // (a balcony is outside: the gas is out there too, its clock runs as on the street)
-            return Plan.IsInside(new Vector2(p.x, p.z));
+            // (a balcony is outside: the gas is out there too, its clock runs as on the street; so is a roof terrace — a floor
+            // smaller than the one below: inside is the point's own floor's, from its height)
+            int f = Mathf.Clamp(FloorOf(p.y), 0, Plan.Floors - 1);
+            var c = HousePlan.CellOf(new Vector2(p.x, p.z));
+            return Plan.KindAt(f, c.x, c.y) is CellKind.Room or CellKind.Pocket or CellKind.Void;
         }
 
         /// <summary>

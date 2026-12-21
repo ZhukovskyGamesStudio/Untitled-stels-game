@@ -356,6 +356,13 @@ namespace Stealth.Tests
             var walk = LadderMath.StepOff(new Vector3(0f, 1f, 1f), dt);
             Assert.AreEqual(0f, walk.y, "the height held");
             Assert.AreEqual(LadderMath.StepOffSpeed * dt, walk.magnitude, 1e-5f);
+            // a fire ladder's top has floor on one side only (the terrace): sideways or back is open air, never stepped onto
+            var terrace = Vector3.left;
+            Assert.AreEqual(Vector3.zero, LadderMath.StepOff(Vector3.forward, dt, terrace), "sideways off a fire ladder: held");
+            Assert.AreEqual(Vector3.zero, LadderMath.StepOff(Vector3.right, dt, terrace), "back off it: held");
+            var on = LadderMath.StepOff(new Vector3(-1f, 0f, 1f).normalized, dt, terrace);
+            Assert.AreEqual(0f, on.z, 1e-6f, "towards the terrace only");
+            Assert.Less(on.x, 0f);
         }
 
         [Test]

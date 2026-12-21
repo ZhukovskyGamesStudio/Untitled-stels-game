@@ -85,6 +85,15 @@ namespace Stealth.Tests
                     Assert.That(r.Area, Is.InRange(r.MinArea - 0.01f, r.MaxArea + 0.01f), where);
                     Assert.GreaterOrEqual(r.MinArea, RoomRules.MinArea(r.Type, building.RoomTypeRules) - 0.01f, where);
                     if (r.Landmark != Landmark.None) continue;
+                    if (r.Claim is BriefClaim.MainJob or BriefClaim.Charging or BriefClaim.Storage)
+                    {
+                        // sizes of their own: a vault, a room of docks, a storage room the level steps take
+                        var f = new FeatureSettings();
+                        if (r.Claim == BriefClaim.MainJob) Assert.That(new[] { r.MinArea, r.MaxArea }, Is.All.InRange(f.HostageMinArea, f.VaultArea.y), where);
+                        if (r.Claim == BriefClaim.Charging) Assert.GreaterOrEqual(r.MinArea, new ChargingSettings().MinArea, where);
+                        if (r.Claim == BriefClaim.Storage) Assert.LessOrEqual(r.MaxArea, RoomRules.For(RoomType.Storage, building.RoomTypeRules).Area.y, where);
+                        continue;
+                    }
                     var real = s.RoomOf(r.Type);
                     Assert.GreaterOrEqual(r.MinArea, Mathf.Max(real.Real.x * s.RoomScale, real.FurnishMin) - 0.01f, where);
                     Assert.LessOrEqual(r.MinArea, Mathf.Max(real.Real.z * s.RoomScale, real.FurnishMin, RoomRules.MinArea(r.Type, building.RoomTypeRules)) + 0.01f, where);

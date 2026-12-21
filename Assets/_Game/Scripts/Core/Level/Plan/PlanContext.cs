@@ -39,6 +39,11 @@ namespace Stealth.Level
         public readonly List<RectInt> LinkBlocks = new();    // cells
         public readonly List<RectInt> LinkCorridors = new(); // cells
         public System.Random Rng(int channel, int k = 0) => new(LevelRandom.Mix(Seed, channel, k));
+        /// <summary>
+        /// A slope's strip may run along a facade through a row of rooms (<see cref="RiserPlanner"/>: a program-first
+        /// hospital's wings, whose rooms are too narrow along it for one to hold a slope).
+        /// </summary>
+        internal bool RiserRuns;
         /// <summary>The floor being zoned: which sides of a rectangle (W, E, S, N) lie on a corridor, hall or lobby.</summary>
         internal System.Func<RectInt, bool[]> Front;
     }

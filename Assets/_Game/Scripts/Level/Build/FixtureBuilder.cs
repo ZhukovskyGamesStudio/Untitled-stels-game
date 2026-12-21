@@ -227,6 +227,22 @@ namespace Stealth.Level
         }
 
         /// <summary>
+        /// The fire ladders up to the roof terraces (<see cref="PlanFireLadder"/>): the climb's data on a shaft ladder with no
+        /// lid (its rungs are the city's fire ladder: <see cref="CityBuilder"/>).
+        /// </summary>
+        internal void BuildFireLadders()
+        {
+            if (Art.ShaftLadder == null) return;
+            for (int i = 0; i < Plan.FireLadders.Count; i++)
+            {
+                var l = Plan.FireLadders[i];
+                var path = l.Path();
+                var foot = Place(Art.ShaftLadder, $"FireLadder_{i}", path[0], Quaternion.identity);
+                if (foot.TryGetComponent<ShaftLadder>(out var ladder)) ladder.Setup(path, l.Shaft, ShaftLadder.NoLid, new Vector3(-l.Out.x, 0f, -l.Out.y));
+            }
+        }
+
+        /// <summary>
         /// The conspiracy theorist's room (<see cref="ConspiracyRoom"/>): the hatch in the floor upstairs with its two code
         /// locks, the ladder under it (its rungs under the lid's hinge) and the ladder's data, the clothes on their hanger.
         /// </summary>

@@ -89,7 +89,7 @@ namespace Stealth.Tests
                     Assert.AreNotEqual(l.PrisonRoom, id, $"seed {l.Seed}: the prison has its own room");
                 }
                 Assert.LessOrEqual(yellow, s.YellowRooms, $"seed {l.Seed}");
-                Assert.LessOrEqual(red, s.RedRooms, $"seed {l.Seed}");
+                Assert.LessOrEqual(red, Mathf.Max(s.RedRooms, l.Rooms.Count(r => r.Claim == BriefClaim.Charging)), $"seed {l.Seed}"); // (a hospital's brief: one a core)
                 // (a garage's core is its paint booth, an apartment block's a flat or two: no room there for many docks)
                 if (!BigCore(l)) { houses--; continue; }
                 if (yellow > 0 && red > 0) both++;

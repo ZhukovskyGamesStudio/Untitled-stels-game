@@ -102,7 +102,8 @@ namespace Stealth.Level
     /// offices' servers…); the workshop (yellow) is the rooms nearest the core; the living part (green) is the rest, the
     /// entry and its neighbours always. The rooms of the shortest way from the entry to the exit are never red. Then a few
     /// out-of-the-way rooms far from the core turn dead (ruined or flooded, <see cref="LevelLayout.Flooded"/>). Last, a gallery
-    /// over a workshop's hall takes the hall's zone (<see cref="Galleries"/>).
+    /// over a workshop's hall takes the hall's zone (<see cref="Galleries"/>). A hospital laid out program first has them from
+    /// its brief instead (<see cref="FromBrief"/>): a department's zone is its rooms'.
     /// </summary>
     public static class DangerZones
     {
@@ -134,6 +135,12 @@ namespace Stealth.Level
             var safe = WayOut(l, graph, steps, entry);
             var calm = new HashSet<int> { entry };
             foreach (int r in graph.Neighbours(entry)) calm.Add(r);
+            if (l.Plan.FromBrief)
+            {
+                FromBrief(l, s, safe, calm);
+                Galleries(l, safe, calm);
+                return;
+            }
 
             int deepest = 1;
             foreach (int d in steps) deepest = Mathf.Max(deepest, d);
@@ -250,6 +257,62 @@ namespace Stealth.Level
 
             DeadParts(l, s, graph, safe, calm, fromCore, total);
             Galleries(l, safe, calm);
+        }
+
+        /// <summary>
+        /// The zones of a hospital's brief: each room its department's — the lobby and the living department green, the
+        /// workshop departments yellow, a core's inner rooms red (its claimed rooms, then the ones farthest from the floor's
+        /// other departments and from its stairs' halls, up to its share of its floor area: a core is entered through a workshop edge) — the
+        /// corridors and stair halls yellow but the ones by the entry; the brief's dead rooms dead, a department's part on the ground
+        /// floor flooded by chance. The house's number still decides whether it has a core and dead rooms at all; the way out is
+        /// never red nor dead.
+        /// </summary>
+        static void FromBrief(LevelLayout l, DangerSettings s, HashSet<int> safe, HashSet<int> calm)
+        {
+            var rooms = l.Plan.Rooms;
+            var cores = new List<BriefDepartment>();
+            foreach (var r in rooms)
+            {
+                var d = r.Department;
+                l.Zones[r.Id] = calm.Contains(r.Id) || r.Id == l.LobbyRoom || d is { Danger: DangerZone.Green } ? DangerZone.Green : DangerZone.Yellow;
+                if (d is { Core: true } && !cores.Contains(d)) cores.Add(d);
+            }
+            if (l.LevelIndex >= s.RedFromHouse)
+                foreach (var d in cores)
+                {
+                    var own = rooms.FindAll(r => r.Department == d && r.Landmark == Landmark.None && !safe.Contains(r.Id) && !calm.Contains(r.Id));
+                    float total = 0f, red = 0f;
+                    foreach (var r in rooms) if (r.Department == d) total += r.Area;
+                    var inner = new Dictionary<int, float>();
+                    foreach (var r in own)
+                    {
+                        float edge = float.MaxValue; // to the nearest room that is not the core's: another department's, a stair hall
+                        foreach (var o in rooms)
+                            if (o.Floor == r.Floor && o.Department != d && o.Type != RoomType.Corridor) edge = Mathf.Min(edge, (o.Center - r.Center).magnitude);
+                        inner[r.Id] = (Needed(r) ? 1000f : 0f) + edge;
+                    }
+                    own.Sort((a, b) => inner[a.Id] != inner[b.Id] ? inner[b.Id].CompareTo(inner[a.Id]) : a.Id.CompareTo(b.Id));
+                    foreach (var r in own)
+                    {
+                        if (!Needed(r) && red + r.Area * 0.5f > d.CoreShare * total) break;
+                        l.Zones[r.Id] = DangerZone.Red;
+                        red += r.Area;
+                    }
+                }
+            // (the storage room and a main job that found no place in the brief's room stay where they are: never dead)
+            if (l.LevelIndex < s.DeadFromHouse) return;
+            var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.DeadZones, 0));
+            var flooded = new Dictionary<BriefDepartment, bool>();
+            foreach (var r in rooms)
+            {
+                if (!r.BriefDead || safe.Contains(r.Id) || calm.Contains(r.Id) || r.Id == l.EntryRoom || r.Id == l.ExitRoom || r.Id == l.VaultRoom
+                    || r.Id == l.StorageRoom || r.Id == l.HiddenRoom || r.Id == l.SealedRoom || l.HoldsCage(r.Id)) continue;
+                if (!flooded.TryGetValue(r.Department, out bool wet)) flooded[r.Department] = wet = r.Floor == 0 && rng.NextDouble() < s.FloodChance;
+                l.Zones[r.Id] = DangerZone.Dead;
+                l.Flooded[r.Id] = wet;
+            }
+
+            static bool Needed(PlanRoom r) => r.Claim is BriefClaim.MainJob or BriefClaim.Charging or BriefClaim.ControlRoom;
         }
 
         /// <summary>

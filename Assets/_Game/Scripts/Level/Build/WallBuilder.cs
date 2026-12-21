@@ -73,6 +73,9 @@ namespace Stealth.Level
                 if (Plan.Walls[i].Floor == f) Wall(i);
             const float t = LevelMetrics.WallThickness;
             float y = LevelLayout.FloorY(f);
+            // the roof terraces' railings round their open edges (a gap over a fire ladder)
+            foreach (var (floor, a, b) in TerraceRails.Of(Plan))
+                if (floor == f) RailingPiece(new Vector3(a.x, y, a.y), new Vector3(b.x, y, b.y));
             foreach (var kv in m_Posts)
             {
                 // a post between two pieces of a bent wall turns with them: its faces run on with the wall's, no cube sticks out;
@@ -270,6 +273,15 @@ namespace Stealth.Level
                     // the street door's +Z out of the house: its leaves swing outwards (the apartment block's: thick steel with an
                     // intercom, the shop's: steel, else glass leaves); a door-and-a-half's hinges on either jamb, by the house's seed
                     var outward = inner.Count > 0 ? -inner[0] : along * Vector3.forward;
+                    var beyond = HousePlan.CellOf(new Vector2(mid.x + outward.x * 0.5f, mid.z + outward.z * 0.5f));
+                    if (Plan.IsTerrace(CurrentFloor, beyond.x, beyond.y))
+                    {
+                        // a door out onto a roof terrace: the street door's kind, its leaves swinging out
+                        m_Doors.OuterDoor(Place(Art.ExteriorDoor != null ? Art.ExteriorDoor : Art.AutoDoor, "TerraceDoor", mid, Quaternion.LookRotation(outward)));
+                        from = o1;
+                        cornerA = false;
+                        continue;
+                    }
                     if (CurrentFloor > Layout.Ground)
                     {
                         // a balcony's door (glazed leaves opening into the room) and the balcony outside

@@ -32,6 +32,14 @@ namespace Stealth.Level
         [Tooltip("The light court on the ground floor: real floor area, m² (smallest, usual, biggest; times the room scale). Today's plans give it 48–120 m², about 72.")]
         [SerializeField] internal Vector3 CourtArea = new(36f, 50f, 80f);
 
+        [Tooltip("The main job's room (a vault, or the hostage's cage in its middle) in the first core: real floor area, m² (smallest, usual, biggest; times the room scale). A vault is at most 45 m² (FeatureSettings.VaultArea); on a wing's deep side (9 m) under 33 m² is too narrow for its door.")]
+        [SerializeField] internal Vector3 MainJobArea = new(22f, 23f, 26f);
+        [Tooltip("The robots' charging room in each core: real floor area, m² (smallest, usual, biggest; times the room scale). The robots take no room under 24 m² (ChargingSettings.MinArea).")]
+        [SerializeField] internal Vector3 ChargingArea = new(17f, 20f, 28f);
+
+        [Tooltip("The locked storage room: real floor area, m² (smallest, usual, biggest; times the room scale) — wide enough across a deep side of a wing (RoomRules: no strip), at most 40 m² in the game.")]
+        [SerializeField] internal Vector3 StorageArea = new(20f, 22f, 26f);
+
         /// <summary>What a hospital of this size holds (the first listed for a size not in the table).</summary>
         internal HospitalSizeSpec SpecOf(HospitalSize size)
         {

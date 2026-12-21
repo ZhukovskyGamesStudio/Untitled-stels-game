@@ -118,10 +118,15 @@ namespace Stealth.Level
             return rise > 0.005f ? Vector3.up * Mathf.Min(rise, Speed * dt) : Vector3.zero;
         }
 
-        /// <summary>Standing on the top of the ladder, one frame: the walk the player asks for (flat, at a step's pace), the height held.</summary>
-        public static Vector3 StepOff(Vector3 wish, float dt)
+        /// <summary>
+        /// Standing on the top of the ladder, one frame: the walk the player asks for (flat, at a step's pace), the height held.
+        /// A ladder with floor on one side only (a fire ladder up a facade: <paramref name="floor"/>, unit, towards it; zero:
+        /// floor all round the hole) steps off only that way — sideways or back is open air a storey or more up.
+        /// </summary>
+        public static Vector3 StepOff(Vector3 wish, float dt, Vector3 floor = default)
         {
             wish.y = 0f;
+            if (floor != Vector3.zero) wish = floor * Mathf.Max(0f, Vector3.Dot(wish, floor));
             return Vector3.ClampMagnitude(wish, 1f) * (StepOffSpeed * dt);
         }
 

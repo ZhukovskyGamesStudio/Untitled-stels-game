@@ -621,7 +621,8 @@ namespace Stealth.Level
             WingSpace emergency = null, back = null;
             foreach (var s in ground)
             {
-                if (s.Kind != WingSpaceKind.Room || s.Room.Dead || !Facade(plan, s, out _, out _)) continue;
+                // (no door from the street into a room the level needs: the storage room and the vault have one way in, the hatches' rooms are shut)
+                if (s.Kind != WingSpaceKind.Room || s.Room.Dead || s.Room.Claim != BriefClaim.None || !Facade(plan, s, out _, out _)) continue;
                 if (s.Department.Unit == HospitalUnit.Emergency && emergency == null) emergency = s;
                 if (s.Department.Unit == HospitalUnit.Services) back = s;
             }
