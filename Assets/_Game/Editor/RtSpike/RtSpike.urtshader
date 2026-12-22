@@ -1,0 +1,414 @@
+// The ray tracing spike of 2026-12-22 (reports/Own lamp lighting system.md): the ceiling fixtures' own light on every
+// surface the eye sees, each fixture a rectangle, what hides it found by rays — on Unity's UnifiedRayTracing, so the same
+// code runs on DXR hardware (D3D12) and on its compute BVH (D3D11). A look and cost tool: Editor/RtSpike/RtSpike.cs.
+#include "Packages/com.unity.render-pipelines.core/Runtime/UnifiedRayTracing/TraceRayAndQueryHit.hlsl"
+
+UNIFIED_RT_DECLARE_ACCEL_STRUCT(_AccelStruct);
+
+#define MAX_NEAR 64
+#define FIXTURE_STRIDE 4
+
+int _Width, _Height, _OriginX, _OriginY;
+float4 _Frustum;                 // the view's left, right, bottom, top at one metre
+float4x4 _CamToWorld;
+// 0: the surface alone (three rays: the point and its normal); 1: every fixture in reach, _Samples rays each;
+// 2: _Samples rays a pixel, each to a fixture picked by how much it would give; 3: 1 read at the corners of a grid in
+// space and blended (a baked volume of what each fixture sees); 4: 1 at the corners of a grid on the surface (a lightmap);
+// 5: the light after one bounce off grey surfaces alone, _Samples paths; 6: 2 and 5 together; 7: a baked volume read
+// without rays (the light itself kept at each corner for the six axes); 8: a bake's texel list (below); 9: the first step
+// of a bake as a picture — the house's shell (an instance marked with bit 23) read as mode 4 at _Cell, what stands in
+// it as mode 7 at _CellB
+int _Mode, _Samples, _Frame, _FixtureCount, _Neighbours;
+float _Cell, _CellB, _Albedo;
+// (the cell the grid modes read: mode 9 picks it by what the pixel lies on)
+static float g_Cell;
+// how much less often a picked ray (modes 2, 5, 6) goes to a fixture of another room than its light alone would send it
+// (1: by its light alone; 0.1: ten times less often, the sum stays right; 0: never, the light through doorways is lost)
+float _OtherRooms;
+// a fixture: its face's middle (w: reach), half along x, half along z, its floor's y, -; its radiance; its room (x, z from - to)
+StructuredBuffer<float4> _Fixtures;
+RWTexture2D<float4> _Out;        // rgb: the light arriving (irradiance), a: rays traced
+// mode 8, a bake as a level's load would run it: a thread is a texel of a list, not a pixel of a view.
+// a texel: its place (w: its room's first fixture), its normal (w: how many fixtures its room has)
+StructuredBuffer<float4> _Texels;
+int _TexelBase, _TexelCount;
+
+uint Pcg(inout uint s)
+{
+    s = s * 747796405u + 2891336453u;
+    uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+    return (w >> 22u) ^ w;
+}
+float Rnd(inout uint s) { return (Pcg(s) >> 8) * (1.0 / 16777216.0); }
+
+UnifiedRT::Ray CameraRay(float2 pixel)
+{
+    float2 uv = pixel / float2(_Width, _Height);
+    float3 dir = float3(lerp(_Frustum.x, _Frustum.y, uv.x), lerp(_Frustum.z, _Frustum.w, uv.y), -1.0);
+    UnifiedRT::Ray ray;
+    ray.origin = mul(_CamToWorld, float4(0.0, 0.0, 0.0, 1.0)).xyz;
+    ray.direction = normalize(mul((float3x3)_CamToWorld, dir));
+    ray.tMin = 0.05;
+    ray.tMax = 500.0;
+    return ray;
+}
+
+float3 EdgeTerm(float3 a, float3 b)
+{
+    float3 x = cross(a, b);
+    float l = length(x);
+    return l > 1e-7 ? x * (acos(clamp(dot(a, b), -1.0, 1.0)) / l) : float3(0.0, 0.0, 0.0);
+}
+
+// The vector whose dot with a surface's normal is what a unit-radiance rectangle sends it (no clipping at the horizon).
+float3 RectVector(float3 P, float3 c, float hx, float hz)
+{
+    float3 v0 = normalize(c + float3(-hx, 0.0, -hz) - P), v1 = normalize(c + float3(hx, 0.0, -hz) - P);
+    float3 v2 = normalize(c + float3(hx, 0.0, hz) - P), v3 = normalize(c + float3(-hx, 0.0, hz) - P);
+    float3 F = 0.5 * (EdgeTerm(v0, v1) + EdgeTerm(v1, v2) + EdgeTerm(v2, v3) + EdgeTerm(v3, v0));
+    return dot(F, c - P) < 0.0 ? -F : F;
+}
+
+bool InReach(int k, float3 P)
+{
+    float4 c = _Fixtures[k * FIXTURE_STRIDE], h = _Fixtures[k * FIXTURE_STRIDE + 1], room = _Fixtures[k * FIXTURE_STRIDE + 3];
+    if (P.y < h.z || P.y > c.y - 0.002) return false; // (under its floor, or above its face)
+    if (P.x > room.x && P.x < room.z && P.z > room.y && P.z < room.w) return true;
+    float2 d = P.xz - c.xz;
+    return _Neighbours != 0 && dot(d, d) < c.w * c.w;
+}
+
+// The share of fixture k's face that a point sees, by n rays.
+float Seen(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, float3 from, int k, int n, inout uint seed, inout float rays)
+{
+    float4 c = _Fixtures[k * FIXTURE_STRIDE], h = _Fixtures[k * FIXTURE_STRIDE + 1];
+    int side = max(1, (int)round(sqrt((float)n)));
+    bool grid = side * side == n;
+    float open = 0.0;
+    for (int s = 0; s < n; s++)
+    {
+        float2 u = float2(Rnd(seed), Rnd(seed));
+        if (grid) u = (float2(s % side, s / side) + u) / side;
+        float3 q = c.xyz + float3((u.x * 2.0 - 1.0) * h.x * 0.96, -0.01, (u.y * 2.0 - 1.0) * h.y * 0.96);
+        float3 d = q - from;
+        float len = length(d);
+        UnifiedRT::Ray ray;
+        ray.origin = from;
+        ray.direction = d / len;
+        ray.tMin = 0.0;
+        ray.tMax = max(len - 0.02, 0.0);
+        rays += 1.0;
+        if (!UnifiedRT::TraceRayAnyHit(info, accel, 0xFFFFFFFF, ray, UnifiedRT::kRayFlagNone)) open += 1.0;
+    }
+    return open / n;
+}
+
+bool Blocked(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, float3 a, float3 b, inout float rays)
+{
+    float3 d = b - a;
+    float len = length(d);
+    if (len < 1e-4) return false;
+    UnifiedRT::Ray ray;
+    ray.origin = a;
+    ray.direction = d / len;
+    ray.tMin = 0.0;
+    ray.tMax = len;
+    rays += 1.0;
+    return UnifiedRT::TraceRayAnyHit(info, accel, 0xFFFFFFFF, ray, UnifiedRT::kRayFlagNone);
+}
+
+// Every fixture in reach of a point: what it sends a surface there facing N, what hides it by `samples` rays (0: nothing hides it).
+float3 Direct(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, float3 P, float3 N, int samples, inout uint seed, inout float rays)
+{
+    float3 E = 0.0;
+    float3 from = P + N * 0.02;
+    for (int k = 0; k < _FixtureCount; k++)
+    {
+        if (!InReach(k, P)) continue;
+        float4 c = _Fixtures[k * FIXTURE_STRIDE], h = _Fixtures[k * FIXTURE_STRIDE + 1];
+        float3 L = _Fixtures[k * FIXTURE_STRIDE + 2].rgb;
+        float3 e = L * max(0.0, dot(N, RectVector(P, c.xyz, h.x, h.y)));
+        if (max(e.r, max(e.g, e.b)) < 2e-3) continue;
+        E += e * (samples > 0 ? Seen(info, accel, from, k, samples, seed, rays) : 1.0);
+    }
+    return E;
+}
+
+// `samples` rays in all, each to a fixture picked by what it would send unhidden.
+float3 DirectPicked(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, float3 P, float3 N, int samples, inout uint seed, inout float rays)
+{
+    float3 e[MAX_NEAR];
+    float w[MAX_NEAR];
+    int id[MAX_NEAR];
+    int m = 0;
+    float W = 0.0;
+    for (int k = 0; k < _FixtureCount && m < MAX_NEAR; k++)
+    {
+        if (!InReach(k, P)) continue;
+        float4 c = _Fixtures[k * FIXTURE_STRIDE], h = _Fixtures[k * FIXTURE_STRIDE + 1];
+        float3 ek = _Fixtures[k * FIXTURE_STRIDE + 2].rgb * max(0.0, dot(N, RectVector(P, c.xyz, h.x, h.y)));
+        float wk = dot(ek, float3(0.2126, 0.7152, 0.0722));
+        if (wk < 2e-3) continue;
+        float4 room = _Fixtures[k * FIXTURE_STRIDE + 3];
+        if (!(P.x > room.x && P.x < room.z && P.z > room.y && P.z < room.w)) wk *= _OtherRooms;
+        if (wk <= 0.0) continue;
+        e[m] = ek; w[m] = wk; id[m] = k; W += wk; m++;
+    }
+    if (m == 0) return 0.0;
+    float3 from = P + N * 0.02;
+    float3 E = 0.0;
+    for (int s = 0; s < samples; s++)
+    {
+        float u = Rnd(seed) * W;
+        int j = 0;
+        while (j < m - 1 && u > w[j]) { u -= w[j]; j++; }
+        E += e[j] * (W / w[j]) * Seen(info, accel, from, id[j], 1, seed, rays);
+    }
+    return E / samples;
+}
+
+// As Direct, what each fixture sees read at the eight corners of a grid in space and blended (a corner the point cannot see counts for nothing).
+float3 DirectVolume(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, float3 P, float3 N, int samples, inout uint seed, inout float rays)
+{
+    float3 from = P + N * 0.02;
+    float3 g = from / g_Cell - 0.5;
+    float3 base = floor(g), f = g - base;
+    float3 corner[8];
+    float weight[8];
+    float total = 0.0;
+    for (int i = 0; i < 8; i++)
+    {
+        float3 o = float3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
+        corner[i] = (base + o + 0.5) * g_Cell;
+        float3 t = lerp(1.0 - f, f, o);
+        weight[i] = Blocked(info, accel, from, corner[i], rays) ? 0.0 : t.x * t.y * t.z;
+        total += weight[i];
+    }
+    float3 E = 0.0;
+    for (int k = 0; k < _FixtureCount; k++)
+    {
+        if (!InReach(k, P)) continue;
+        float4 c = _Fixtures[k * FIXTURE_STRIDE], h = _Fixtures[k * FIXTURE_STRIDE + 1];
+        float3 e = _Fixtures[k * FIXTURE_STRIDE + 2].rgb * max(0.0, dot(N, RectVector(P, c.xyz, h.x, h.y)));
+        if (max(e.r, max(e.g, e.b)) < 2e-3) continue;
+        float seen = 0.0;
+        if (total > 1e-4)
+        {
+            for (int j = 0; j < 8; j++)
+                if (weight[j] > 0.0) seen += weight[j] * Seen(info, accel, corner[j], k, samples, seed, rays);
+            seen /= total;
+        }
+        else seen = Seen(info, accel, from, k, samples, seed, rays);
+        E += e * seen;
+    }
+    return E;
+}
+
+// A baked volume as a machine without rays reads it: each corner of the grid keeps the fixtures' light there for the six
+// axes (what hides each fixture found by `samples` rays when it is baked); a pixel blends the eight corners around a point
+// lifted half a cell off its surface, each by how far it stands to the surface's own side, and takes the axes its normal
+// faces. A corner buried in a wall, a slab or a cabinet (a short ray from it meets the back of a face) counts for nothing.
+float3 DirectVolumePlain(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, float3 P, float3 N, int samples, inout uint seed, inout float rays)
+{
+    float3 at = P + N * (0.5 * g_Cell);
+    float3 g = at / g_Cell - 0.5;
+    float3 base = floor(g), f = g - base;
+    float3 n2 = N * N;
+    float3 E = 0.0;
+    float total = 0.0;
+    for (int i = 0; i < 8; i++)
+    {
+        float3 o = float3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
+        float3 c = (base + o + 0.5) * g_Cell;
+        float3 t = lerp(1.0 - f, f, o);
+        float3 to = c - P;
+        float side = dot(to, N) / max(length(to), 1e-4) * 0.5 + 0.5;
+        float wt = t.x * t.y * t.z * (side * side + 0.02);
+        if (wt < 1e-5) continue;
+        bool buried = false;
+        for (int a = 0; a < 6 && !buried; a++)
+        {
+            UnifiedRT::Ray probe;
+            probe.origin = c;
+            probe.direction = float3(a == 0, a == 2, a == 4) - float3(a == 1, a == 3, a == 5);
+            probe.tMin = 0.0;
+            probe.tMax = max(g_Cell, 0.3);
+            rays += 1.0;
+            UnifiedRT::Hit hit = UnifiedRT::TraceRayClosestHit(info, accel, 0xFFFFFFFF, probe, UnifiedRT::kRayFlagNone);
+            if (hit.IsValid() && !hit.isFrontFace) buried = true;
+        }
+        if (buried) continue;
+        float3 e = 0.0;
+        for (int k = 0; k < _FixtureCount; k++)
+        {
+            if (!InReach(k, c)) continue;
+            float4 fc = _Fixtures[k * FIXTURE_STRIDE], h = _Fixtures[k * FIXTURE_STRIDE + 1];
+            float3 F = RectVector(c, fc.xyz, h.x, h.y);
+            // (the three axes the normal faces, each by the square of the normal's part along it: an ambient cube)
+            float3 ax = max(0.0, F * sign(N));
+            float3 got = _Fixtures[k * FIXTURE_STRIDE + 2].rgb * dot(ax, n2);
+            if (max(got.r, max(got.g, got.b)) < 2e-3) continue;
+            e += got * Seen(info, accel, c, k, samples, seed, rays);
+        }
+        E += wt * e;
+        total += wt;
+    }
+    return total > 1e-5 ? E / total : Direct(info, accel, P, N, samples, seed, rays);
+}
+
+// As Direct, read at the four corners of a grid on the surface and blended (a lightmap of that texel).
+float3 DirectTexels(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, float3 P, float3 N, int samples, inout uint seed, inout float rays)
+{
+    // (the lattice stands still on a wall or a floor: the normal found from three rays is off by a milliradian or so,
+    // and tangents from it, times a coordinate of tens of metres, moved the lattice by centimetres from pixel to pixel)
+    float3 an = abs(N);
+    float3 Nl = an.x > 0.999 ? float3(sign(N.x), 0.0, 0.0) : an.y > 0.999 ? float3(0.0, sign(N.y), 0.0) : an.z > 0.999 ? float3(0.0, 0.0, sign(N.z)) : N;
+    float3 T = normalize(cross(Nl, abs(Nl.y) < 0.9 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0)));
+    float3 B = cross(Nl, T);
+    float2 st = float2(dot(P, T), dot(P, B)) / g_Cell - 0.5;
+    float2 base = floor(st), f = st - base;
+    float3 from = P + N * 0.02;
+    float3 E = 0.0;
+    float total = 0.0;
+    for (int i = 0; i < 4; i++)
+    {
+        float2 o = float2(i & 1, (i >> 1) & 1);
+        float2 d = (base + o + 0.5 - (st + 0.5)) * g_Cell;
+        float3 at = P + T * d.x + B * d.y;
+        float2 t = lerp(1.0 - f, f, o);
+        float wt = t.x * t.y;
+        if (wt < 1e-4 || Blocked(info, accel, from, at + N * 0.02, rays)) continue;
+        E += wt * Direct(info, accel, at, N, samples, seed, rays);
+        total += wt;
+    }
+    return total > 1e-4 ? E / total : Direct(info, accel, P, N, samples, seed, rays);
+}
+
+// The fixtures' light after one bounce off grey surfaces: `samples` rays over the hemisphere (by cosine); where one
+// lands, the fixtures' light there by one picked ray (the normal there from two rays beside it).
+float3 Bounce(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, float3 P, float3 N, int samples, inout uint seed, inout float rays)
+{
+    float3 from = P + N * 0.02;
+    float3 T = normalize(cross(N, abs(N.y) < 0.9 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0)));
+    float3 B = cross(N, T);
+    float3 sum = 0.0;
+    for (int s = 0; s < samples; s++)
+    {
+        float u1 = Rnd(seed), phi = 6.2831853 * Rnd(seed);
+        float r = sqrt(u1);
+        float3 d = normalize(T * (r * cos(phi)) + B * (r * sin(phi)) + N * sqrt(max(1.0 - u1, 0.0)));
+        float3 t1 = normalize(cross(d, abs(d.y) < 0.9 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0)));
+        float3 t2 = cross(d, t1);
+        UnifiedRT::Ray ray;
+        ray.origin = from;
+        ray.tMin = 0.0;
+        ray.tMax = 200.0;
+        ray.direction = d;
+        UnifiedRT::Hit h0 = UnifiedRT::TraceRayClosestHit(info, accel, 0xFFFFFFFF, ray, UnifiedRT::kRayFlagNone);
+        rays += 1.0;
+        if (!h0.IsValid()) continue;
+        float3 Q = from + d * h0.hitDistance;
+        float3 d1 = normalize(d + t1 * 0.003), d2 = normalize(d + t2 * 0.003);
+        ray.direction = d1;
+        UnifiedRT::Hit h1 = UnifiedRT::TraceRayClosestHit(info, accel, 0xFFFFFFFF, ray, UnifiedRT::kRayFlagNone);
+        ray.direction = d2;
+        UnifiedRT::Hit h2 = UnifiedRT::TraceRayClosestHit(info, accel, 0xFFFFFFFF, ray, UnifiedRT::kRayFlagNone);
+        rays += 2.0;
+        float3 Nq = -d;
+        if (h1.IsValid() && h2.IsValid())
+        {
+            float3 a = from + d1 * h1.hitDistance - Q, b = from + d2 * h2.hitDistance - Q;
+            float3 n = cross(a, b);
+            float reach = 0.03 * h0.hitDistance + 0.002;
+            if (dot(n, n) > 1e-20 && length(a) < reach && length(b) < reach) Nq = normalize(n);
+        }
+        if (dot(Nq, d) > 0.0) Nq = -Nq;
+        sum += _Albedo * DirectPicked(info, accel, Q, Nq, 1, seed, rays);
+    }
+    return sum / samples;
+}
+
+// A texel of the bake: its room's fixtures, each by _Samples rays (rgb: the light that arrives, a: rays traced).
+float4 BakeTexel(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, int t, inout uint seed)
+{
+    float4 a = _Texels[t * 2], b = _Texels[t * 2 + 1];
+    float3 P = a.xyz, N = b.xyz;
+    int first = (int)a.w, count = (int)b.w;
+    float3 from = P + N * 0.02;
+    float3 E = 0.0;
+    float rays = 0.0;
+    for (int k = first; k < first + count; k++)
+    {
+        float4 c = _Fixtures[k * FIXTURE_STRIDE], h = _Fixtures[k * FIXTURE_STRIDE + 1];
+        float3 e = _Fixtures[k * FIXTURE_STRIDE + 2].rgb * max(0.0, dot(N, RectVector(P, c.xyz, h.x, h.y)));
+        if (max(e.r, max(e.g, e.b)) < 2e-3) continue;
+        E += e * Seen(info, accel, from, k, _Samples, seed, rays);
+    }
+    return float4(E, rays);
+}
+
+void RayGenExecute(UnifiedRT::DispatchInfo dispatchInfo)
+{
+    uint2 pixel = dispatchInfo.dispatchThreadID.xy + uint2(_OriginX, _OriginY);
+    UnifiedRT::RayTracingAccelStruct accel = UNIFIED_RT_GET_ACCEL_STRUCT(_AccelStruct);
+    uint seed = (pixel.x * 1973u + pixel.y * 9277u + (uint)_Frame * 26699u) | 1u;
+    Pcg(seed);
+    g_Cell = _Cell;
+    if (_Mode == 8)
+    {
+        int t = _TexelBase + (int)(dispatchInfo.dispatchThreadID.y * (uint)_Width + dispatchInfo.dispatchThreadID.x);
+        seed ^= (uint)t * 2654435761u;
+        float4 baked = float4(0.0, 0.0, 0.0, 0.0);
+        if (t < _TexelCount) baked = BakeTexel(dispatchInfo, accel, t, seed);
+        _Out[dispatchInfo.dispatchThreadID.xy] = baked;
+        return;
+    }
+    float rays = 3.0;
+
+    UnifiedRT::Ray r0 = CameraRay(pixel + 0.5), r1 = CameraRay(pixel + float2(0.85, 0.5)), r2 = CameraRay(pixel + float2(0.5, 0.85));
+    UnifiedRT::Hit h0 = UnifiedRT::TraceRayClosestHit(dispatchInfo, accel, 0xFFFFFFFF, r0, UnifiedRT::kRayFlagNone);
+    UnifiedRT::Hit h1 = UnifiedRT::TraceRayClosestHit(dispatchInfo, accel, 0xFFFFFFFF, r1, UnifiedRT::kRayFlagNone);
+    UnifiedRT::Hit h2 = UnifiedRT::TraceRayClosestHit(dispatchInfo, accel, 0xFFFFFFFF, r2, UnifiedRT::kRayFlagNone);
+    float3 E = 0.0;
+    if (h0.IsValid())
+    {
+        float3 P = r0.origin + r0.direction * h0.hitDistance;
+        float3 N = -r0.direction;
+        if (h1.IsValid() && h2.IsValid())
+        {
+            float3 a = r1.origin + r1.direction * h1.hitDistance - P, b = r2.origin + r2.direction * h2.hitDistance - P;
+            float3 n = cross(a, b);
+            float reach = 0.02 * h0.hitDistance + 0.002;
+            if (dot(n, n) > 1e-20 && length(a) < reach && length(b) < reach) N = normalize(n);
+        }
+        if (dot(N, r0.direction) > 0.0) N = -N;
+        if (_Mode == 0) E = N * 0.5 + 0.5;
+        else if (_Mode == 1) E = Direct(dispatchInfo, accel, P, N, _Samples, seed, rays);
+        else if (_Mode == 2) E = DirectPicked(dispatchInfo, accel, P, N, _Samples, seed, rays);
+        else if (_Mode == 3) E = DirectVolume(dispatchInfo, accel, P, N, _Samples, seed, rays);
+        else if (_Mode == 4) E = DirectTexels(dispatchInfo, accel, P, N, _Samples, seed, rays);
+        else if (_Mode == 5) E = Bounce(dispatchInfo, accel, P, N, _Samples, seed, rays);
+        else if (_Mode == 7) E = DirectVolumePlain(dispatchInfo, accel, P, N, _Samples, seed, rays);
+        else if (_Mode == 9)
+        {
+            // (the shell by where the point lies, not by what it belongs to — a floor is laid of pieces of any size: on
+            // its room's floor facing up, or on the room's rectangle facing in)
+            bool shell = false;
+            for (int k = 0; k < _FixtureCount && !shell; k++)
+            {
+                float4 room = _Fixtures[k * FIXTURE_STRIDE + 3];
+                float floorY = _Fixtures[k * FIXTURE_STRIDE + 1].z + 0.3;
+                if (P.x < room.x || P.x > room.z || P.z < room.y || P.z > room.w || P.y < floorY - 0.1 || P.y > floorY + 3.5) continue;
+                float edge = min(min(P.x - room.x, room.z - P.x), min(P.z - room.y, room.w - P.z));
+                // (no stop at the first room found: the rectangle of a room that is not one covers its neighbours)
+                shell = (N.y > 0.99 && P.y < floorY + 0.15) || (abs(N.y) < 0.05 && edge < 0.3);
+            }
+            g_Cell = shell ? _Cell : _CellB;
+            if (shell) E = DirectTexels(dispatchInfo, accel, P, N, _Samples, seed, rays);
+            else E = DirectVolumePlain(dispatchInfo, accel, P, N, _Samples, seed, rays);
+        }
+        else E = DirectPicked(dispatchInfo, accel, P, N, _Samples, seed, rays) + Bounce(dispatchInfo, accel, P, N, _Samples, seed, rays);
+    }
+    float4 now = float4(E, rays);
+    _Out[pixel] = _Frame > 0 ? lerp(_Out[pixel], now, 1.0 / (_Frame + 1.0)) : now;
+}
