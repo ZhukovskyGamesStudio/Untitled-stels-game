@@ -73,23 +73,24 @@ namespace Stealth.Dev
             DevFlags.FreezeRobots = true;
             Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
             Me.Cheats.RequestCheat(Cheat.Invisible, true);
-            MeshBatcher.RawBuffers = Arg("-rawmeshes") != null; // (the house built next)
-            var kind = System.Enum.TryParse<HouseKind>(Arg("-housekind"), out var k) ? k : HouseKind.Hospital;
-            Log($"rtproof: {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, compute shaders {SystemInfo.supportsComputeShaders}; the batcher asks for raw buffers: {MeshBatcher.RawBuffers}");
-            yield return new WaitForSeconds(6f);
-            var before = ActiveLevel.Layout;
-            GameManager.Instance.StartHouseServer(kind);
-            float t0 = Time.realtimeSinceStartup;
-            while ((ActiveLevel.Layout == null || ActiveLevel.Layout == before) && Time.realtimeSinceStartup - t0 < 60f) yield return null;
-            yield return new WaitForSeconds(12f);
-            var layout = ActiveLevel.Layout;
-            if (layout == null || layout == before) { MeshBatcher.RawBuffers = false; Log("rtproof: FAILED - the house did not load"); yield break; }
-            // (the props and the decor are merged in budgeted steps after the house stands: the structure wants the whole of it)
-            t0 = Time.realtimeSinceStartup;
-            while (!(ActiveLevel.Ready && PropBatches.Complete) && Time.realtimeSinceStartup - t0 < 60f) yield return null;
-            Log($"rtproof: house ready {ActiveLevel.Ready}, props merged {PropBatches.Complete} ({PropBatches.Merged} renderers into {PropBatches.Renderers})");
+            // (the switch is set inside: whatever stops the scenario from here on, the next house is built as the game builds it)
             try
             {
+                MeshBatcher.RawBuffers = Arg("-rawmeshes") != null; // (the house built next)
+                var kind = System.Enum.TryParse<HouseKind>(Arg("-housekind"), out var k) ? k : HouseKind.Hospital;
+                Log($"rtproof: {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, compute shaders {SystemInfo.supportsComputeShaders}; the batcher asks for raw buffers: {MeshBatcher.RawBuffers}");
+                yield return new WaitForSeconds(6f);
+                var before = ActiveLevel.Layout;
+                GameManager.Instance.StartHouseServer(kind);
+                float t0 = Time.realtimeSinceStartup;
+                while ((ActiveLevel.Layout == null || ActiveLevel.Layout == before) && Time.realtimeSinceStartup - t0 < 60f) yield return null;
+                yield return new WaitForSeconds(12f);
+                var layout = ActiveLevel.Layout;
+                if (layout == null || layout == before) { Log("rtproof: FAILED - the house did not load"); yield break; }
+                // (the props and the decor are merged in budgeted steps after the house stands: the structure wants the whole of it)
+                t0 = Time.realtimeSinceStartup;
+                while (!(ActiveLevel.Ready && PropBatches.Complete) && Time.realtimeSinceStartup - t0 < 60f) yield return null;
+                Log($"rtproof: house ready {ActiveLevel.Ready}, props merged {PropBatches.Complete} ({PropBatches.Merged} renderers into {PropBatches.Renderers})");
                 var steps = Steps(layout);
                 while (true)
                 {

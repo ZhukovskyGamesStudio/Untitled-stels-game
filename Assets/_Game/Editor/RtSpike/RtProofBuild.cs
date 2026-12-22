@@ -48,6 +48,8 @@ namespace Stealth.EditorTools
                     if (!defines.Contains("INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND")) { Debug.LogError("[RtProof] the project settings lack the define: the player would have no ray tracing library"); ok = false; }
                     // (never into the development player's own folder, and never a content build: this is a scripts-only build into a copy)
                     else if (string.IsNullOrWhiteSpace(System.Environment.GetEnvironmentVariable("PLAYERDIR"))) { Debug.LogError("[RtProof] PLAYERDIR is not set: the proof's player goes into a folder of its own"); ok = false; }
+                    else if (OwnFolderOfAVariant(System.Environment.GetEnvironmentVariable("PLAYERDIR"))) { Debug.LogError("[RtProof] PLAYERDIR is a build variant's own folder: the proof's player goes into a copy"); ok = false; }
+                    else if (!string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("CLEANCONTENT"))) { Debug.LogError("[RtProof] CLEANCONTENT is set: this would become a full content and player build"); ok = false; }
                     else if (!ContentBuild.IsComplete(BuildVariant.Development)) { Debug.LogError("[RtProof] no finished development content: this would become a full content and player build"); ok = false; }
                     else ok = AssetBuilder.BuildPlayerWindows(BuildVariant.Development, true);
                 }
@@ -55,6 +57,15 @@ namespace Stealth.EditorTools
             catch (System.Exception e) { Debug.LogException(e); ok = false; }
             Debug.Log($"[RtProof] build: {(ok ? "ok" : "FAILED")}");
             BatchExit.Quit(ok ? 0 : 1);
+        }
+
+        /// <summary>Builds/Dev, Builds/Release…: the folders the game's own players are built into, which the proof never writes.</summary>
+        static bool OwnFolderOfAVariant(string dir)
+        {
+            string full = System.IO.Path.GetFullPath(dir).TrimEnd('\\', '/');
+            foreach (var v in BuildVariants.All)
+                if (string.Equals(full, System.IO.Path.GetFullPath(BuildVariants.Folder(v)).TrimEnd('\\', '/'), System.StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
 
         static bool Bundle()
