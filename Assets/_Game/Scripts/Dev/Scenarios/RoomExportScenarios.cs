@@ -353,6 +353,43 @@ namespace Stealth.Dev
             }, null, 3);
         }
 
+        /// <summary>
+        /// The scenario "routes" (2026-12-22, the picture test of reports/Own lamp lighting system.md): which of the causes
+        /// the code audit names shows in a lamp-lit room. The same eye, one thing changed at a time: as now; matte things
+        /// reflecting their room (reflections and SSR are off below smoothness 0.6), at the style's strength and in full;
+        /// the neutral curve; the screen's occlusion off the lamps' own light; every occlusion off (the screen's, the
+        /// models' baked shading in their colour, the contact band, the corner dirt); a grid fixture's light from a point
+        /// instead of its face; none of the fixtures' own part (their faces' light and their highlights: with the one before, what the highlights are); the lamps' own light alone (no bounce); every lamp
+        /// in view shadowed (the budget as "unlimited"), then all but one (the rest bare, carried or off). `-export` writes the room out for the path tracer as "roomexport" does.
+        /// </summary>
+        internal IEnumerator RoutesScenario()
+        {
+            string[] all = { "" };
+            Action NoOcclusion() => Both(SsaoParam("Intensity", 0f), Mat(all, "_ShapeShade", v => 0f), Mat(all, "_Contact", v => 0f), Mat(all, "_Corners", v => 0f));
+            Action Budget(float units)
+            {
+                float was = DevFlags.ShadowBudget;
+                DevFlags.ShadowBudget = units;
+                return () => DevFlags.ShadowBudget = was;
+            }
+            return RoomShots("routes", Arg("-export") != null, new (string, Func<Action>)[]
+            {
+                ("a_now", () => null),
+                ("b_matte_reflects", () => MirrorsOnMatte()),
+                ("c_matte_reflects_full", () => Both(MirrorsOnMatte(), ProbesAt(1f))),
+                ("d_neutral_curve", () => NeutralGrade()),
+                ("e_occlusion_off_direct", () => SsaoParam("DirectLightingStrength", 0f)),
+                ("f_occlusion_none", NoOcclusion),
+                ("g_fixture_as_point", () => Global("_StealthRectDiffuseOff", 1f)),
+                ("h_no_fixture_part", () => Global("_StealthRectsOff", 1f)),
+                // (the room's solved light off: in a room of carried fixtures that takes their own light with it, so only an
+                // old-lamp room shows "the lamps' own light alone" here)
+                ("i_room_field_off", () => Bounce(0f)),
+                ("j_all_shadowed", () => Budget(55f)),
+                ("k_few_shadowed", () => Budget(1.5f)),
+            }, null, 0, 2);
+        }
+
         /// <summary>The scenario "now": the room as the game draws it, from three of its corners.</summary>
         internal IEnumerator NowScenario() => RoomShots("now", false, new (string, Func<Action>)[] { ("now", () => null) }, null, 0, 3);
 
@@ -785,6 +822,39 @@ namespace Stealth.Dev
                     }
                 }
                 else e.cookie = light.cookie != null ? light.cookie.name : "";
+                scene.lights.Add(e);
+            }
+            // the fixtures the room's solved light carries (RoomLight.CarriedNow: no Light drawn for them) light the room all
+            // the same: without them the path tracer lit a grid room with the one or two fixtures that had lights of their
+            // own (found 2026-12-22: a lab of 12 fixtures rendered with 1)
+            foreach (var lamp in RoomLight.All)
+            {
+                if (lamp == null || lamp.Dead || lamp.Output.maxColorComponent <= 0f) continue;
+                var own = lamp.Lamp != null ? lamp.Lamp : lamp.GetComponentInChildren<Light>(true);
+                if (own != null && own.enabled && own.gameObject.activeInHierarchy && own.intensity > 0f && scene.lights.Any(x => x.roomLamp && (new Vector3(x.position[0], x.position[1], x.position[2]) - own.transform.position).sqrMagnitude < 1e-4f)) continue;
+                var at = own != null ? own.transform.position : lamp.transform.position;
+                float range = own != null ? own.range : 8f;
+                var reach = box;
+                reach.Expand(2f * Mathf.Min(range, 6f));
+                if (!reach.Contains(at)) continue;
+                // (as bright as a fixture drawn as a light: LightSource.Show gives that one the look's scale and the pool's
+                // share over RoomLight.Output, as PanelLights.Write gives the carried ones in the game's own shading)
+                var o = lamp.Output * (LightSource.VisualScale * (LightSource.LampPool > 0f ? LightMath.PoolGain(LightSource.LampPool) : 1f));
+                float power = Mathf.Max(o.maxColorComponent, 1e-6f);
+                var e = new ExLight
+                {
+                    name = lamp.name + " (carried)", type = LightType.Point.ToString(), position = F(at), forward = F(Vector3.right), color = new[] { o.r / power, o.g / power, o.b / power },
+                    intensity = power, range = range, spotAngle = 30f, innerSpotAngle = 21.8f, shadows = true, roomLamp = true, room = lamp.Room,
+                    cookie = "pool", up = LightMath.SoftCeilingShare, shape = LightMath.PanelShape,
+                };
+                var panels = (lamp.Panels ?? Array.Empty<Renderer>()).Where(p => p != null).ToList();
+                if (panels.Count > 0)
+                {
+                    var pb = panels[0].bounds;
+                    foreach (var p in panels) pb.Encapsulate(p.bounds);
+                    e.panelCenter = F(pb.center);
+                    e.panelSize = F(pb.size);
+                }
                 scene.lights.Add(e);
             }
             File.WriteAllText(Path.Combine(dir, "scene.json"), JsonUtility.ToJson(scene, true));

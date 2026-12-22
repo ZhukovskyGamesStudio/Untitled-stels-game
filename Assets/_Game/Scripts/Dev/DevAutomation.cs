@@ -708,6 +708,7 @@ namespace Stealth.Dev
             m_Scenarios["area"] = RoomExport.AreaScenario;
             m_Scenarios["cost"] = RoomExport.CostScenario;
             m_Scenarios["now"] = RoomExport.NowScenario;
+            m_Scenarios["routes"] = RoomExport.RoutesScenario;
 #if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
             m_Scenarios["rtproof"] = new RtProofScenarios(this).RtProofScenario;
 #endif
