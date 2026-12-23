@@ -343,7 +343,8 @@ def model_lab_island():
     long sides are fronts, the ends square so the next module butts on: one long top, one duct, one run of shelves).
 
     The real thing (the references of 2026-12-08: an open-plan hospital lab, a research lab's island benches): a
-    pale grey phenolic-resin worktop 25 mm thick on a light grey powder-coated C-frame (square legs on levelling feet,
+    phenolic-resin worktop 25 mm thick (pale grey there; dark grey in the game since 2026-12-23, the fronts blue: the
+    colours are the part rules in SurfacesBuilder) on a light grey powder-coated C-frame (square legs on levelling feet,
     rails under the top, a low rail), white suspended units hung on it each side — a pedestal of three drawers and a
     one-door cupboard, swapped end for end on the other side — a knee space for a stool between them closed by a
     modesty panel down the middle; along the top's middle a service duct with sockets, and two uprights carrying two
@@ -355,7 +356,7 @@ def model_lab_island():
     What reads at 3-5 m, and down a row: the light slab over the white units with the dark knee space between them,
     the uprights and the two lipped shelves crowded with glass and coloured caps above it, repeated module after module."""
     rng = random.Random(23)
-    P = parts("Trim", "AccentFrame", "AccentFoot", "Body", "TrimPull", "AccentPanel", "AccentDuct", "AccentDevice",
+    P = parts("Trim", "AccentFrame", "AccentFoot", "Body", "BodyFront", "TrimPull", "AccentPanel", "AccentDuct", "AccentDevice",
               "AccentShelf", "AccentRack", "AccentTube", "AccentVial", *CAPS, "AccentAmber", "AccentGlass",
               "AccentPlastic", "AccentLiquid", "AccentBox", "AccentDark", "Eye")
     L, D, top = 1.80, 1.50, 0.92
@@ -375,7 +376,8 @@ def model_lab_island():
     # the knee space between them (a stool's place, Furnisher: LabIslandStool)
     # (the front side's units open, Items.Storage: a hollow carcass, the drawers BodyDrawer{n} with their trays, the
     # cupboard's door BodyDoor{n}, a pull riding on its part as TrimPullDrawer{n} / TrimPullDoor{n}; Storage moves a
-    # piece's parts one way, so the +Y side's units stay shut)
+    # piece's parts one way, so the +Y side's units stay shut: their fronts are one part, BodyFront, so both sides'
+    # fronts take the fronts' colour — the part rules "LabIsland/BodyD" and "LabIsland/BodyFront")
     cz0, cz1, fz0, fz1 = 0.22, top - 0.075, 0.226, 0.828
     n = 0
     for sy in (-1, 1):
@@ -398,7 +400,7 @@ def model_lab_island():
                         P[f"TrimPullDrawer{n}"] = pull(xc, z - 0.045, fy, out=sy, length=0.18, r=0.0065)
                         n += 1
                     else:
-                        add(P, "Body", front)
+                        add(P, "BodyFront", front)
                         add(P, "TrimPull", *pull(xc, z - 0.045, fy, out=sy, length=0.18, r=0.0065))
                     z -= h + 0.004
             else:
@@ -410,7 +412,7 @@ def model_lab_island():
                     P[f"TrimPullDoor{n}"] = handle
                     n += 1
                 else:
-                    add(P, "Body", front)
+                    add(P, "BodyFront", front)
                     add(P, "TrimPull", *handle)
     # ---- the spine: the service duct end to end (sockets on both faces), two uprights, two lipped shelves, the top rail
     add(P, "AccentDuct", s.rbox((L - 0.004, 0.16, 0.12), (0, 0, top - 0.005 + 0.06), r=0.012, seg=2))

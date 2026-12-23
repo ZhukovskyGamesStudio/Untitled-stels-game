@@ -24,6 +24,20 @@
 #   l3_night     m2 after hours: the ceiling off, the strips at 40 %, cabinets and screens, a street lamp through the windows
 #   l3_plain     l3's light on the game's own materials (no m1, no m2): what the lighting does alone
 # The picture goes through AgX at the game's exposure (the game's "agx" shots are its neighbours on the sheet).
+# Design experiments (2026-12-22): ROOMREF_DESIGNS=<json file> names more variants, {name: design}. Each is the game's
+# own materials under the fixtures as rectangles, bounced (b_area), with the room's lighting and finishes changed:
+#   ceiling     the room's own fixtures, as a share of what they give now (default 1)
+#   on          which of them burn, by their number in the export's order (default all); the rest are dark sheets
+#   kelvin      their colour as a black body's (default: the game's colour); fixtures {"3": {gain, kelvin}} one by one
+#   others, others_kelvin   the same for every other room's lamps
+#   extras      lamps added: [{type area|spot|point, at, aim, size, watts, kelvin|color, deg, blend, radius, spread, seen}]
+#   materials   finishes changed: [{match (a part of the name, "=name" the whole), part (only the meshes whose name begins
+#               with it: "BodyDrawer" — put such a rule before the material's own), color (the colour seen: the map's average is divided out), mul, rough,
+#               band {below (metres over the floor), color}}]
+#   haze        the air scatters light: its density per metre (0.02 a faint mist)
+#   flags       this file's recipes: task (the glass cabinets lit inside), glow (screens light), street, response, wear
+# A design is saved three times: at the game's exposure, _auto (the camera exposes for the room: its average to
+# middle grey, within 1 stop down and 4 up of the game's), and _autoc (the same with the contrast look).
 import bpy, hashlib, json, math, os, sys
 import numpy as np
 from mathutils import Vector, Matrix
@@ -39,7 +53,15 @@ os.makedirs(OUT, exist_ok=True)
 scene_data = json.load(open(os.path.join(SRC, "scene.json"), encoding="utf-8"))
 # another eye for the same room: ROOMREF_EYE="x,y,z,tx,ty,tz" (where it stands and what it looks at, Unity's axes),
 # ROOMREF_TAG names its pictures (cycles_<variant>_<tag>.png)
+# ROOMREF_FLAT=1: the measuring pass takes every plain surface as an even matt sheet of its mean colour (the solve's view)
+# ROOMREF_BOUNCES=n: the measuring pass (ROOMREF_SAMPLES) counts the first n bounces only, to set beside the game's solve
+#   of as many rounds (roomexport ROUNDS=n NOTAIL=1); a pass through glass counts as one, so what lies behind glass is short
 TAG = os.environ.get("ROOMREF_TAG", "")
+BOUNCES = int(os.environ.get("ROOMREF_BOUNCES") or 0)
+# ROOMREF_CAUSTICS=0: the measuring pass without the light that metal and gloss mirror onto the room (as until 2026-12-23)
+# ROOMREF_BLACK=name,name: in the measuring pass the materials of these names send nothing back and let nothing through
+#   (the room without what they return: an outer window's share is the difference to the pass with them)
+BLACK = [n for n in os.environ.get("ROOMREF_BLACK", "").split(",") if n]
 if os.environ.get("ROOMREF_EYE"):
     v = [float(x) for x in os.environ["ROOMREF_EYE"].split(",")]
     look = np.array(v[3:6]) - np.array(v[0:3])
@@ -93,6 +115,59 @@ RESPONSE = [
     ("_oak", dict(gain=1.3)),
     ("Real_DarkWood", dict(gain=1.3)),
 ]
+
+
+DESIGNS = json.load(open(os.environ["ROOMREF_DESIGNS"], encoding="utf-8")) if os.environ.get("ROOMREF_DESIGNS") else {}
+for _name, _d in DESIGNS.items():
+    RECIPES[_name] = set(_d.get("flags", ()))
+OFF = 0.002  # a fixture that does not burn: a dark sheet in its housing
+
+
+WHITE_BALANCE = float(os.environ.get("ROOMREF_WB", "4300"))  # (0: none, colours as against daylight)
+WHITE_BALANCE = max(WHITE_BALANCE, 2000.0) if WHITE_BALANCE > 0 else 0.0  # (a black body under 1900 K has no blue to balance by)
+
+
+def kelvin_rgb(k, balanced=True):
+    """A black body's colour (linear, as bright to the eye as white 1,1,1), after Tanner Helland's fit."""
+    t = k / 100.0
+    r = 255.0 if t <= 66 else 329.698727446 * (t - 60) ** -0.1332047592
+    g = 99.4708025861 * math.log(t) - 161.1195681661 if t <= 66 else 288.1221695283 * (t - 60) ** -0.0755148492
+    b = 255.0 if t >= 66 else (0.0 if t <= 19 else 138.5177312231 * math.log(t - 10) - 305.0447927307)
+    c = [min(max(v, 0.0), 255.0) / 255.0 for v in (r, g, b)]
+    c = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+    if balanced and WHITE_BALANCE:  # as a camera set for WHITE_BALANCE sees it: that temperature comes out white
+        c = [v / w for v, w in zip(c, kelvin_rgb(WHITE_BALANCE, False))]
+    lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    return [v / lum for v in c]
+
+
+def luminance(c):
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+
+def override_of(variant, name, part=None):
+    """The design's change to a material; one that names a `part` is only for the meshes whose name begins with it."""
+    for o in DESIGNS.get(variant, {}).get("materials", ()):
+        if ("part" in o) != (part is not None) or (part is not None and not part.startswith(o["part"])):
+            continue
+        if (name == o["match"][1:]) if o["match"].startswith("=") else (o["match"] in name):
+            return o
+    return None
+
+
+PART_MATERIALS = {}
+
+
+def part_material(variant, materials, mi, mesh_name):
+    """A mesh's material: the shared one, or a copy of its own where the design changes that part (a drawer's front)."""
+    m = scene_data["materials"][mi]
+    over = override_of(variant, m["name"], mesh_name)
+    if over is None:
+        return materials[mi]
+    key = (variant, mi, id(over))
+    if key not in PART_MATERIALS:
+        PART_MATERIALS[key] = build_material(m, mi, variant, mesh_name)
+    return PART_MATERIALS[key]
 
 
 def response_of(name):
@@ -194,7 +269,7 @@ def tex_mean(name):
     return MEANS[name]
 
 
-def build_material(m, index, variant):
+def build_material(m, index, variant, part=None):
     mat = bpy.data.materials.new(f"{index:03d}_{m['name']}")
     mat.use_nodes = True
     nt = mat.node_tree
@@ -213,6 +288,32 @@ def build_material(m, index, variant):
             base[:3] = [c * WHITE / seen for c in base[:3]]
     if variant in ("e_albedo", "f_design") and OLD_FINISHES and m["name"] in ALBEDO:
         base[:3] = [c * ALBEDO[m["name"]] for c in base[:3]]
+    over = override_of(variant, m["name"], part) or override_of(variant, m["name"])
+    band = None
+    if over:
+        seen_by = tex_mean(m["baseMap"]) if m.get("baseMap") else 1.0  # (the map multiplies the tint: a design names the colour seen)
+        if "color" in over:
+            base[:3] = [c / seen_by for c in over["color"]]
+        if "mul" in over:
+            k = over["mul"] if isinstance(over["mul"], list) else [over["mul"]] * 3
+            base[:3] = [c * f for c, f in zip(base, k)]
+        if "rough" in over:
+            change = dict(change, rough=over["rough"])
+        if over.get("band"):  # another colour up to a height over the floor (a dado)
+            geo = N("ShaderNodeNewGeometry")
+            xyz = N("ShaderNodeSeparateXYZ")
+            L(geo.outputs["Position"], xyz.inputs[0])
+            low = N("ShaderNodeMath")
+            low.operation = "LESS_THAN"
+            L(xyz.outputs["Z"], low.inputs[0])
+            low.inputs[1].default_value = scene_data["floorY"] + over["band"]["below"]
+            pick = N("ShaderNodeMix")
+            pick.data_type = "RGBA"
+            L(low.outputs[0], pick.inputs[0])
+            pick.inputs[6].default_value = (base[0], base[1], base[2], 1)
+            bc = [c / seen_by for c in over["band"]["color"]]
+            pick.inputs[7].default_value = (bc[0], bc[1], bc[2], 1)
+            band = pick.outputs[2]
     tile = m.get("tile") or [1, 1, 0, 0]
     mapping = None
 
@@ -237,8 +338,13 @@ def build_material(m, index, variant):
         mul.blend_type = "MULTIPLY"
         mul.inputs[0].default_value = 1
         L(t.outputs["Color"], mul.inputs[6])
-        mul.inputs[7].default_value = (base[0], base[1], base[2], 1)
+        if band is not None:
+            L(band, mul.inputs[7])
+        else:
+            mul.inputs[7].default_value = (base[0], base[1], base[2], 1)
         color = mul.outputs[2]
+    elif band is not None:
+        color = band
     rough = None
     smooth = m.get("smoothness", 0.5) * change.get("gain", 1.0)
     metal = m.get("metallic", 0.0)
@@ -431,7 +537,19 @@ def stand_in():
     return m
 
 
-def build_meshes(materials, panels=(), as_game=False, dark=False):
+DROPPED, HIDDEN = [0], [0]  # glowing lamp faces taken out from under area lamps; whole meshes hidden there
+STRAY = [0]  # glowing ceiling panels' faces with no exported lamp under them, shown switched off
+
+
+def build_meshes(materials, panels=(), as_game=False, dark=False, stray_off=False, lit=None, variant=None):
+    """panels: the boxes of the fixtures shown as rectangles (their glowing faces go); lit: of every fixture that burns."""
+    lit = panels if lit is None else lit
+    DROPPED[0] = HIDDEN[0] = STRAY[0] = 0
+    unlit = next((i for i, m in enumerate(scene_data["materials"]) if m["name"].startswith("LampPanel") and not materials[i]["glows"]), None)
+    if unlit is None:
+        unlit = next((i for i, m in enumerate(scene_data["materials"]) if m["name"].startswith("Lamp") and not materials[i]["glows"]), None)
+    if unlit is None:
+        print("ROOMREF: no unlit lamp material in the export: dead panels, if any, stay glowing")
     path = os.path.join(SRC, "meshes.bin")
     raw = np.memmap(path, dtype=np.uint8, mode="r")
     count = 0
@@ -451,20 +569,54 @@ def build_meshes(materials, panels=(), as_game=False, dark=False):
         idx = np.frombuffer(raw, dtype="<i4", count=ni, offset=off + nv * 32).reshape(-1, 3)[:, ::-1]  # (mirrored: the winding turns)
         co = co[:, [0, 2, 1]]
         no = no[:, [0, 2, 1]]
+        face_mi = np.repeat(np.array(e["materials"], dtype=np.int64), np.array(e["counts"], dtype=np.int64) // 3)
+        if len(face_mi) != len(idx):
+            face_mi = None
+        covered = False
+        if face_mi is not None:
+            lampish = {mi for mi in set(e["materials"]) if mi >= 0 and materials[mi]["glows"] and scene_data["materials"][mi]["name"].startswith("Lamp")}
+            if lampish:
+                glowing = np.isin(face_mi, list(lampish))
+                c = co[idx].mean(axis=1)
+
+                def within(boxes):
+                    inside = np.zeros(len(idx), dtype=bool)
+                    for lo, hi in boxes:
+                        inside |= np.all((c >= np.array(lo) - 0.06) & (c <= np.array(hi) + 0.06), axis=1)
+                    return inside
+
+                drop = glowing & within(panels)
+                # (a ceiling panel's face only: a table lamp's shade or bulb has no room lamp's box and is no dead panel)
+                paneled = np.isin(face_mi, [mi for mi in lampish if scene_data["materials"][mi]["name"].startswith("LampPanel")])
+                stray = paneled & ~within(lit)
+                if stray_off and unlit is not None and stray.any():
+                    # the export holds no lamp for these: in the game they give no light, and their glow is put out per object
+                    face_mi = np.where(stray, unlit, face_mi)
+                    STRAY[0] += int(stray.sum())
+                if drop.all():
+                    covered = True
+                elif drop.any():
+                    idx, face_mi = idx[~drop], face_mi[~drop]
+                    DROPPED[0] += int(drop.sum())
         me = bpy.data.meshes.new(e["name"])
         me.from_pydata(co.tolist(), [], idx.tolist())
         layer = me.uv_layers.new(name="UVMap")
         layer.data.foreach_set("uv", uv[idx.ravel()].ravel())
         slots = []
         face_mat = np.zeros(len(idx), dtype=np.int32)
-        at = 0
-        for mi, n in zip(e["materials"], e["counts"]):
-            if mi not in slots:
-                slots.append(mi)
-            face_mat[at:at + n // 3] = slots.index(mi)
-            at += n // 3
+        if face_mi is not None:
+            uniq, face_mat = np.unique(face_mi, return_inverse=True)
+            slots = [int(v) for v in uniq]
+            face_mat = face_mat.astype(np.int32)
+        else:
+            at = 0
+            for mi, n in zip(e["materials"], e["counts"]):
+                if mi not in slots:
+                    slots.append(mi)
+                face_mat[at:at + n // 3] = slots.index(mi)
+                at += n // 3
         for mi in slots:
-            me.materials.append(materials[mi] if mi >= 0 else stand_in())
+            me.materials.append(part_material(variant, materials, mi, e["name"]) if mi >= 0 else stand_in())
         me.polygons.foreach_set("material_index", face_mat)
         me.polygons.foreach_set("use_smooth", np.ones(len(idx), dtype=bool))
         me.update()
@@ -482,9 +634,10 @@ def build_meshes(materials, panels=(), as_game=False, dark=False):
             elif not e.get("shadows", True):
                 ob.visible_shadow = False
         # a glowing diffuser or halo casts no shadow of its lamp
-        if all(mi >= 0 and (materials[mi]["glows"] or not materials[mi]["opaque"]) for mi in slots) and not e.get("shadowOnly"):
+        # (by the materials it came with: a dead panel's face shown switched off is still a diffuser in a batch of them)
+        if all(mi >= 0 and (materials[mi]["glows"] or not materials[mi]["opaque"]) for mi in e["materials"]) and not e.get("shadowOnly"):
             ob.visible_shadow = False
-            lamp = all(scene_data["materials"][mi]["name"].startswith("Lamp") for mi in slots)
+            lamp = all(scene_data["materials"][mi]["name"].startswith("Lamp") for mi in e["materials"])
             if dark and lamp and in_room(((co.min(axis=0) + co.max(axis=0)) * 0.5)[[0, 2, 1]]):
                 ob.hide_render = True  # (the room's ceiling is off: its lamps' glow and halo with it)
             if panels and lamp:
@@ -496,6 +649,10 @@ def build_meshes(materials, panels=(), as_game=False, dark=False):
                         all(mid[k][1][a] - 0.06 <= co[owner == k].mean(axis=0)[a] <= mid[k][2][a] + 0.06 for a in range(3))
                         for k in set(owner.tolist())):
                     ob.hide_render = True  # (the area lamp is the diffuser now)
+                    HIDDEN[0] += 1
+            if panels and lamp and covered and not ob.hide_render:
+                ob.hide_render = True
+                HIDDEN[0] += 1
         count += 1
     return count
 
@@ -603,17 +760,36 @@ POINT_WATTS = 4 * math.pi * math.pi  # a Unity point light of intensity 1 lights
 def build_lights(variant, area_per_intensity):
     room = scene_data["room"]
     made = []
+    design = DESIGNS.get(variant)
+    fixture = 0
+    burning = 0
     for e in scene_data["lights"]:
         color = e["color"]
         pos = to_blender(e["position"])
         panel = e.get("panelSize") and max(e["panelSize"]) > 0.05
-        physical = physical_lamps(variant)
+        # (a lamp outside the exported box stays as the game draws it, cut at its range: the walls and floors that would
+        # stop its light are not in the export, and without the cut it lit the room through them)
+        physical = physical_lamps(variant) and in_room(e["position"])
         if panel:
             pc, ps = e["panelCenter"], e["panelSize"]
             under = Vector((pc[0], pc[2], pc[1] - ps[1] * 0.5 - 0.015))
         mine = e["room"] == scene_data["room"] if "room" in e else in_room(e["position"])
         own = CEILING.get(variant, 1.0) if mine else 1.0  # (the room's own ceiling, dimmed or off)
-        if (variant == "f_design" or "louvre" in RECIPES.get(variant, ())) and e.get("roomLamp") and panel:
+        if design is not None:
+            own = design.get("ceiling", 1.0) if mine else design.get("others", 1.0)
+            kelvin = design.get("kelvin") if mine else design.get("others_kelvin")
+            if mine and e.get("roomLamp") and panel:
+                one = design.get("fixtures", {}).get(str(fixture), {})
+                if design.get("on") is not None and fixture not in design["on"]:
+                    own = 0.0
+                own *= one.get("gain", 1.0)
+                kelvin = one.get("kelvin", kelvin)
+                fixture += 1
+                burning += own > OFF
+            if kelvin:
+                color = [c * luminance(e["color"]) for c in kelvin_rgb(kelvin)]
+            own = max(own, OFF)
+        if (variant == "f_design" or "louvre" in RECIPES.get(variant, ())) and e.get("roomLamp") and panel and in_room(e["position"]):
             # two louvred strips in the diffuser's place: the same light straight down in all, little of it sideways
             long_x = ps[0] >= ps[2]
             fitted = variant != "f_design"  # (f_design: the old single panel's strips, as they were rendered then)
@@ -654,7 +830,7 @@ def build_lights(variant, area_per_intensity):
         else:
             data = bpy.data.lights.new(e["name"], "POINT")
         data.shadow_soft_size = 0.0
-        data.energy = e["intensity"] * POINT_WATTS
+        data.energy = e["intensity"] * POINT_WATTS * (own if design is not None else 1.0)
         data.color = color
         for owner, attr in ((data, "use_shadow"), (getattr(data, "cycles", None), "cast_shadow")):
             try:
@@ -674,7 +850,40 @@ def build_lights(variant, area_per_intensity):
         made += task_strips(TASK.get(variant, 1.0)) + cabinet_lights()
     if "street" in flags:
         made += street_lamps()
+    if design is not None:
+        added = [extra_lamp(x) for x in design.get("extras", ())]
+        made += added
+        print(f"ROOMREF {variant}: {burning} of the room's {fixture} fixtures burn at {design.get('ceiling', 1.0):.2f}, {len(added)} lamps added ({sum(o.data.energy for o in added):.0f} W)")
     return made
+
+
+def extra_lamp(x):
+    """A design's added lamp (Unity's axes; an area lamp lies level and shines down unless it is aimed)."""
+    kind = x.get("type", "area")
+    name = x.get("name", "Extra")
+    if kind == "area":
+        data = bpy.data.lights.new(name, "AREA")
+        data.shape = "RECTANGLE"
+        data.size, data.size_y = x["size"]
+        if x.get("spread"):
+            data.spread = math.radians(x["spread"])
+    elif kind == "spot":
+        data = bpy.data.lights.new(name, "SPOT")
+        data.spot_size = math.radians(x.get("deg", 40.0))
+        data.spot_blend = x.get("blend", 0.3)
+        data.shadow_soft_size = x.get("radius", 0.03)
+    else:
+        data = bpy.data.lights.new(name, "POINT")
+        data.shadow_soft_size = x.get("radius", 0.03)
+    data.energy = x["watts"]
+    data.color = kelvin_rgb(x["kelvin"]) if x.get("kelvin") else x.get("color", (1.0, 1.0, 1.0))
+    ob = bpy.data.objects.new(name, data)
+    ob.location = to_blender(x["at"])
+    if x.get("aim"):
+        ob.rotation_euler = (to_blender(x["aim"]) - to_blender(x["at"])).to_track_quat("-Z", "Y").to_euler()
+    ob.visible_camera = bool(x.get("seen", False))
+    bpy.context.collection.objects.link(ob)
+    return ob
 
 
 def area_lamp(name, at, size_x, size_y, watts, color):
@@ -905,14 +1114,36 @@ def render(variant, area_per_intensity):
     sc = bpy.context.scene
     setup_render(sc, variant == "a_direct")
     materials = [build_material(m, i, variant) for i, m in enumerate(scene_data["materials"])]
-    panels = []
-    if physical_lamps(variant):
-        for e in scene_data["lights"]:
-            if e.get("roomLamp") and e.get("panelSize") and max(e["panelSize"]) > 0.05:
-                c, h = to_blender(e["panelCenter"]), to_blender(e["panelSize"]) * 0.5
-                panels.append(((c.x - h.x, c.y - h.y, c.z - h.z), (c.x + h.x, c.y + h.y, c.z + h.z)))
-    n = build_meshes(materials, panels, as_game=variant.startswith("a_"), dark=CEILING.get(variant, 1.0) < 0.01)
+    # (a panel that glows in the export with no lamp of its own is a dead one: the game puts its glow out per object, and
+    # here it lit the room — three dead panels of four in the lab of 2026-12-22)
+    panels, lit = [], []
+    for e in scene_data["lights"]:
+        if e.get("roomLamp") and e.get("panelSize") and max(e["panelSize"]) > 0.05:
+            c, h = to_blender(e["panelCenter"]), to_blender(e["panelSize"]) * 0.5
+            box = ((c.x - h.x, c.y - h.y, c.z - h.z), (c.x + h.x, c.y + h.y, c.z + h.z))
+            lit.append(box)
+            if physical_lamps(variant) and in_room(e["position"]):
+                panels.append(box)
+    n = build_meshes(materials, panels, variant=variant, as_game=variant.startswith("a_") and variant not in DESIGNS, dark=CEILING.get(variant, 1.0) < 0.01 or DESIGNS.get(variant, {}).get("ceiling", 1.0) < 0.01,
+                     stray_off=True, lit=lit)
+    print(f"ROOMREF {variant}: glowing lamp faces under area lamps: {HIDDEN[0]} meshes hidden, {DROPPED[0]} faces taken out of others; "
+          f"{STRAY[0]} glowing lamp faces with no lamp shown switched off")
     lights = build_lights(variant, area_per_intensity)
+    haze = DESIGNS.get(variant, {}).get("haze")
+    if haze:
+        lo, hi = to_blender(scene_data["boundsMin"]), to_blender(scene_data["boundsMax"])
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5, (lo.z + hi.z) * 0.5))
+        air = bpy.context.object
+        air.scale = (hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)
+        mat = bpy.data.materials.new("air")
+        mat.use_nodes = True
+        mat.node_tree.nodes.clear()
+        out = mat.node_tree.nodes.new("ShaderNodeOutputMaterial")
+        vol = mat.node_tree.nodes.new("ShaderNodeVolumeScatter")
+        vol.inputs["Density"].default_value = haze
+        vol.inputs["Anisotropy"].default_value = 0.35
+        mat.node_tree.links.new(vol.outputs["Volume"], out.inputs["Volume"])
+        air.data.materials.append(mat)
     cam = bpy.data.cameras.new("eye")
     cam.sensor_fit = "VERTICAL"
     cam.angle_y = math.radians(scene_data["fov"])
@@ -957,9 +1188,149 @@ def render(variant, area_per_intensity):
     sc.render.filepath = os.path.join(OUT, f"cycles_{variant}{'_' + TAG if TAG else ''}.png")
     print(f"ROOMREF {variant}: {n} meshes, {len(materials)} materials, {len(lights)} lights, {SAMPLES} samples, exposure {sc.view_settings.exposure:.2f}")
     bpy.ops.render.render(write_still=True)
+    if variant in DESIGNS:
+        # the same picture as a camera that exposes for the room would take it, plain and with the contrast look
+        stem = os.path.join(OUT, f"cycles_{variant}{'_' + TAG if TAG else ''}")
+        result = bpy.data.images["Render Result"]
+        game = sc.view_settings.exposure
+        sc.view_settings.view_transform = "Raw"
+        sc.view_settings.exposure = 0.0
+        sc.render.image_settings.file_format = "OPEN_EXR"
+        result.save_render(stem + "_lin.exr", scene=sc)
+        img = bpy.data.images.load(stem + "_lin.exr")
+        px = np.array(img.pixels[:]).reshape(-1, 4)
+        lum = px[:, 0] * 0.2126 + px[:, 1] * 0.7152 + px[:, 2] * 0.0722
+        lum = np.sort(lum)[len(lum) // 20: -len(lum) // 20]
+        key = float(np.exp(np.log(np.maximum(lum, 1e-4)).mean()))
+        bpy.data.images.remove(img)
+        os.remove(stem + "_lin.exr")
+        auto = min(max(math.log2(0.18 / max(key, 1e-4)), game - 1.0), game + 4.0)
+        sc.view_settings.view_transform = "AgX"
+        sc.view_settings.exposure = auto
+        sc.render.image_settings.file_format = "PNG"
+        sc.render.image_settings.color_depth = "8"
+        result.save_render(stem + "_auto.png", scene=sc)
+        for look in ("AgX - Medium High Contrast", "Medium High Contrast"):
+            try:
+                sc.view_settings.look = look
+                break
+            except Exception:
+                pass
+        result.save_render(stem + "_autoc.png", scene=sc)
+        sc.view_settings.look = "None"
+        sc.view_settings.exposure = game
+        print(f"ROOMREF {variant}: the room's average {key:.4f} -> exposure {auto:+.2f} stops (the game has {game:+.2f})")
     if os.environ.get("KEEP_BLEND"):
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f"room_{variant}.blend"))
     print(f"ROOMREF {variant}: saved {sc.render.filepath}")
+    if os.environ.get("ROOMREF_SAMPLES") and scene_data.get("samples"):
+        measure(variant, materials)
+
+
+def measure(variant, materials):
+    """The light on what the eye sees, set beside the game's own at the export's samples (ROOMREF_SAMPLES=1).
+
+    Every surface answers the camera as a white matt sheet and every other ray as itself, so the picture is the light that
+    falls on it (in the game's units: a lamp of intensity 1 gives 0.25 at 2 m) and the bounce stays the room's own. Glass
+    lets the camera through. The tracer's direct light has the glowing faces' in it (screens, lamp faces), the game's has
+    them in its bounce. Rendered with every bounce, then with none; read at each sample's pixel; saved as
+    samples_<variant>.json and printed by kind of surface: the game's drawn lights + its carried fixtures against the
+    tracer's direct light, the game's bounce (the probes without the carried part) against the tracer's."""
+    sc = bpy.context.scene
+    for m, mat in zip(scene_data["materials"], materials):
+        nt = mat.node_tree if mat is not None and mat.use_nodes else None
+        out = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL" and n.is_active_output), None) if nt else None
+        if out is None or not out.inputs["Surface"].is_linked:
+            continue
+        own = out.inputs["Surface"].links[0].from_socket
+        # (ROOMREF_FLAT=1: every plain surface answers light as the game's solve takes it — an even matt sheet of the
+        # finish's mean colour, no sheen, no relief: what of a difference is the materials' own)
+        if os.environ.get("ROOMREF_FLAT") and m.get("queue", 2000) < 2500 and not m.get("emission") and not m.get("shader", "").endswith("/Unlit"):
+            even = nt.nodes.new("ShaderNodeBsdfDiffuse")
+            k = tex_mean(m["baseMap"]) if m.get("baseMap") else 1.0
+            even.inputs["Color"].default_value = (min(m["baseColor"][0] * k, 1), min(m["baseColor"][1] * k, 1), min(m["baseColor"][2] * k, 1), 1)
+            even.inputs["Roughness"].default_value = 0.0
+            own = even.outputs[0]
+        if m["name"] in BLACK:
+            print("ROOMREF black:", m["name"])
+            none = nt.nodes.new("ShaderNodeBsdfDiffuse")
+            none.inputs["Color"].default_value = (0, 0, 0, 1)
+            own = none.outputs[0]
+        path, mix = nt.nodes.new("ShaderNodeLightPath"), nt.nodes.new("ShaderNodeMixShader")
+        if m.get("queue", 2000) > 2500 and not m.get("cutout"):
+            seen = nt.nodes.new("ShaderNodeBsdfTransparent")
+        else:
+            seen = nt.nodes.new("ShaderNodeBsdfDiffuse")
+        seen.inputs["Color"].default_value = (1, 1, 1, 1)
+        nt.links.new(path.outputs["Is Camera Ray"], mix.inputs[0])
+        nt.links.new(own, mix.inputs[1])
+        nt.links.new(seen.outputs[0], mix.inputs[2])
+        nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    sc.view_settings.view_transform = "Raw"
+    sc.view_settings.look = "None"
+    sc.view_settings.exposure = 0.0
+    sc.render.image_settings.file_format = "OPEN_EXR"
+    sc.render.image_settings.color_depth = "32"
+    w, h = sc.render.resolution_x, sc.render.resolution_y
+    kx, ky = w / scene_data["width"], h / scene_data["height"]
+    light = {}
+    # (numbers, not a picture: no denoiser to smear them, no clamp to take bounce away; the window's middle value below)
+    sc.cycles.use_denoising = False
+    sc.cycles.sample_clamp_indirect = 0.0
+    # (and the light metal and gloss mirror onto the room — "caustics", off for the pictures as noise: without it steel
+    # sends nothing on, and a morgue's bounce read a third short; ROOMREF_CAUSTICS=0: as it was measured until 2026-12-23)
+    sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = os.environ.get("ROOMREF_CAUSTICS", "1") != "0"
+    for name, direct in (("all", False), ("direct", True)):
+        sc.cycles.max_bounces, sc.cycles.diffuse_bounces, sc.cycles.glossy_bounces = (0, 0, 0) if direct else (BOUNCES, BOUNCES, min(BOUNCES, 6)) if BOUNCES > 0 else (12, 8, 6)
+        sc.render.filepath = os.path.join(OUT, f"_light_{variant}{'_' + TAG if TAG else ''}_{name}.exr")
+        bpy.ops.render.render(write_still=True)
+        img = bpy.data.images.load(sc.render.filepath)
+        px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1, :, :3]  # (rows from the top, as the samples count them)
+        bpy.data.images.remove(img)
+        got = []
+        for s in scene_data["samples"]:
+            x, y = int(s["x"] * kx), int(s["y"] * ky)
+            got.append(np.median(px[max(0, y - 2):y + 3, max(0, x - 2):x + 3].reshape(-1, 3), axis=0))
+        light[name] = np.array(got)
+    lo, hi = np.array(scene_data["boundsMin"]) + (2.5, 0, 2.5), np.array(scene_data["boundsMax"]) - (2.5, 0, 2.5)  # (the export's margin round the room)
+    floor, top = scene_data["floorY"], scene_data["floorY"] + scene_data["wallHeight"]
+    rows, table = [], {}
+    faces = [(e["panelCenter"], e["panelSize"]) for e in scene_data["lights"] if e.get("panelSize") and max(e["panelSize"]) > 0.05]
+    for i, s in enumerate(scene_data["samples"]):
+        p, n = np.array(s["position"]), np.array(s["normal"])
+        thing = s.get("on", "").split("/")[-1]
+        inside = lo[0] - 0.2 < p[0] < hi[0] + 0.2 and lo[2] - 0.2 < p[2] < hi[2] + 0.2
+        at_wall = min(p[0] - lo[0], hi[0] - p[0], p[2] - lo[2], hi[2] - p[2]) < 0.2
+        height = p[1] - floor
+        if not inside:
+            kind = "beyond the room"
+        elif thing in ("Window", "GrilleMounted") or "Glass" in thing:
+            kind = "(glass and grilles)"  # (the game's ray stops at them, the tracer's picture is of what is behind)
+        elif n[1] < -0.9 and any(abs(p[0] - c[0]) < h[0] * 0.5 + 0.1 and abs(p[2] - c[2]) < h[2] * 0.5 + 0.1 and abs(p[1] - c[1]) < 0.3 for c, h in faces):
+            kind = "(lamp faces)"
+        elif n[1] > 0.9:
+            kind = "floor" if height < 0.1 else "tops of things"
+        elif n[1] < -0.9:
+            kind = "ceiling" if p[1] > top - 0.15 else "undersides"
+        elif abs(n[1]) < 0.3 and at_wall:
+            kind = "wall, under 0.7 m" if height < 0.7 else "wall, 0.7-1.4 m" if height < 1.4 else "wall, 1.4-2.1 m" if height < 2.1 else "wall, over 2.1 m"
+        elif abs(n[1]) < 0.3:
+            kind = "fronts of things"
+        else:
+            kind = "slanted"
+        g = lambda key: float(np.mean(s[key]))
+        ours_direct, ours_bounce = g("drawn") + g("direct"), g("total") - g("direct")
+        theirs_all, theirs_direct = float(light["all"][i].mean()), float(light["direct"][i].mean())
+        rows.append({"x": s["x"], "y": s["y"], "kind": kind, "on": s.get("on", ""), "position": s["position"], "normal": s["normal"],
+                     "game_drawn": g("drawn"), "game_carried": g("direct"), "game_bounce": ours_bounce,
+                     "traced_direct": theirs_direct, "traced_bounce": theirs_all - theirs_direct})
+        table.setdefault(kind, []).append((ours_direct, theirs_direct, ours_bounce, theirs_all - theirs_direct, g("drawn"), g("direct")))
+    json.dump(rows, open(os.path.join(OUT, f"samples_{variant}{'_' + TAG if TAG else ''}.json"), "w"), indent=1)
+    print(f"ROOMREF light {variant}: kind of surface, samples | direct: game (drawn + carried), traced, game/traced | bounce: game, traced, game/traced | all: game/traced")
+    for kind in sorted(table):
+        t = np.array(table[kind]).mean(0)
+        print(f"ROOMREF light {variant}: {kind:18s} {len(table[kind]):4d} | {t[0]:.3f} ({t[4]:.3f} + {t[5]:.3f})  {t[1]:.3f}  {t[0] / max(t[1], 1e-6):.2f} | "
+              f"{t[2]:.3f}  {t[3]:.3f}  {t[2] / max(t[3], 1e-6):.2f} | {(t[0] + t[2]) / max(t[1] + t[3], 1e-6):.2f}")
 
 
 area = calibrate()

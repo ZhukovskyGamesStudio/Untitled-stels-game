@@ -880,10 +880,10 @@ MonoBehaviour:
     Material: {fileID: 2100000, guid: ea0503f7103649640b7382dba021cf58, type: 2}
     Tile: 1.5
   - Room: 2
-    Material: {fileID: 2100000, guid: 1de1362aa0677cc46b506d5f2b7de4b8, type: 2}
+    Material: {fileID: 2100000, guid: 16dfa71f6fc53e043a00aea995f2a88a, type: 2}
     Tile: 1.5
   - Room: 2
-    Material: {fileID: 2100000, guid: 16dfa71f6fc53e043a00aea995f2a88a, type: 2}
+    Material: {fileID: 2100000, guid: 1de1362aa0677cc46b506d5f2b7de4b8, type: 2}
     Tile: 1.5
   - Room: 2
     Material: {fileID: 2100000, guid: 2b668f6c6493abd42a916f1b0b55c410, type: 2}
@@ -913,10 +913,10 @@ MonoBehaviour:
     Material: {fileID: 2100000, guid: ea0503f7103649640b7382dba021cf58, type: 2}
     Tile: 1.5
   - Room: 8
-    Material: {fileID: 2100000, guid: 1de1362aa0677cc46b506d5f2b7de4b8, type: 2}
+    Material: {fileID: 2100000, guid: 16dfa71f6fc53e043a00aea995f2a88a, type: 2}
     Tile: 1.5
   - Room: 8
-    Material: {fileID: 2100000, guid: 16dfa71f6fc53e043a00aea995f2a88a, type: 2}
+    Material: {fileID: 2100000, guid: 1de1362aa0677cc46b506d5f2b7de4b8, type: 2}
     Tile: 1.5
   - Room: 8
     Material: {fileID: 2100000, guid: 2b668f6c6493abd42a916f1b0b55c410, type: 2}
@@ -976,16 +976,16 @@ MonoBehaviour:
     Material: {fileID: 2100000, guid: 1de1362aa0677cc46b506d5f2b7de4b8, type: 2}
     Tile: 1.5
   - Room: 19
-    Material: {fileID: 2100000, guid: 16dfa71f6fc53e043a00aea995f2a88a, type: 2}
-    Tile: 1.5
+    Material: {fileID: 2100000, guid: c80e4f99d15ef5643aa641f3cfbe4fa8, type: 2}
+    Tile: 2
   - Room: 19
     Material: {fileID: 2100000, guid: ea0503f7103649640b7382dba021cf58, type: 2}
     Tile: 1.5
   - Room: 19
-    Material: {fileID: 2100000, guid: 1de1362aa0677cc46b506d5f2b7de4b8, type: 2}
+    Material: {fileID: 2100000, guid: 16dfa71f6fc53e043a00aea995f2a88a, type: 2}
     Tile: 1.5
   - Room: 19
-    Material: {fileID: 2100000, guid: 16dfa71f6fc53e043a00aea995f2a88a, type: 2}
+    Material: {fileID: 2100000, guid: 1de1362aa0677cc46b506d5f2b7de4b8, type: 2}
     Tile: 1.5
   - Room: 19
     Material: {fileID: 2100000, guid: 2b668f6c6493abd42a916f1b0b55c410, type: 2}
@@ -1006,10 +1006,10 @@ MonoBehaviour:
     Material: {fileID: 2100000, guid: ea0503f7103649640b7382dba021cf58, type: 2}
     Tile: 1.5
   - Room: 24
-    Material: {fileID: 2100000, guid: 1de1362aa0677cc46b506d5f2b7de4b8, type: 2}
+    Material: {fileID: 2100000, guid: 16dfa71f6fc53e043a00aea995f2a88a, type: 2}
     Tile: 1.5
   - Room: 24
-    Material: {fileID: 2100000, guid: 16dfa71f6fc53e043a00aea995f2a88a, type: 2}
+    Material: {fileID: 2100000, guid: 1de1362aa0677cc46b506d5f2b7de4b8, type: 2}
     Tile: 1.5
   - Room: 24
     Material: {fileID: 2100000, guid: 2b668f6c6493abd42a916f1b0b55c410, type: 2}
@@ -1039,8 +1039,8 @@ MonoBehaviour:
     Material: {fileID: 2100000, guid: 1de1362aa0677cc46b506d5f2b7de4b8, type: 2}
     Tile: 1.5
   - Room: 27
-    Material: {fileID: 2100000, guid: 16dfa71f6fc53e043a00aea995f2a88a, type: 2}
-    Tile: 1.5
+    Material: {fileID: 2100000, guid: c80e4f99d15ef5643aa641f3cfbe4fa8, type: 2}
+    Tile: 2
   - Room: 28
     Material: {fileID: 2100000, guid: 996489e1a01f88d4e80957a9458dc9e7, type: 2}
     Tile: 2
@@ -1093,7 +1093,7 @@ MonoBehaviour:
     Material: {fileID: 2100000, guid: 16dfa71f6fc53e043a00aea995f2a88a, type: 2}
     Tile: 1.5
   - Room: 36
-    Material: {fileID: 2100000, guid: 7df3a04bf1343514a8f8c734d391130a, type: 2}
+    Material: {fileID: 2100000, guid: c704602667aa4f44c898586e4c65528d, type: 2}
     Tile: 1.2
   - Room: 36
     Material: {fileID: 2100000, guid: 88d7100d2f0a27142ae64ce9885b8d17, type: 2}
@@ -1105,10 +1105,10 @@ MonoBehaviour:
     Material: {fileID: 2100000, guid: ea0503f7103649640b7382dba021cf58, type: 2}
     Tile: 1.5
   - Room: 37
-    Material: {fileID: 2100000, guid: 1de1362aa0677cc46b506d5f2b7de4b8, type: 2}
+    Material: {fileID: 2100000, guid: 16dfa71f6fc53e043a00aea995f2a88a, type: 2}
     Tile: 1.5
   - Room: 37
-    Material: {fileID: 2100000, guid: 16dfa71f6fc53e043a00aea995f2a88a, type: 2}
+    Material: {fileID: 2100000, guid: 1de1362aa0677cc46b506d5f2b7de4b8, type: 2}
     Tile: 1.5
   - Room: 37
     Material: {fileID: 2100000, guid: 2b668f6c6493abd42a916f1b0b55c410, type: 2}
@@ -1150,15 +1150,9 @@ MonoBehaviour:
     LightScale: 1
     LampGlow: 1
   Light:
-    Kelvin: 5000
-    Tint: 2
+    Kelvin: 4000
+    Tint: 0
     Rooms:
-    - Room: 24
-      Kelvin: 4000
-      Tint: 0
-    - Room: 25
-      Kelvin: 4000
-      Tint: 0
     - Room: 26
       Kelvin: 5500
       Tint: -1
@@ -1168,3 +1162,4 @@ MonoBehaviour:
     - Room: 33
       Kelvin: 5500
       Tint: 4
+    Adapted: 5000

@@ -235,6 +235,7 @@ namespace Stealth.Tests
                 [RoomType.ControlRoom] = new[] { PropKind.MonitorWall, PropKind.ConsoleDesk,
                     PropKind.MapBoard, PropKind.RadioRack, PropKind.OperatorChair, PropKind.SupervisorDesk, PropKind.AlarmPanel },
                 [RoomType.Lab] = new[] { PropKind.LabBench, PropKind.DentalLabBench, PropKind.GlazingBench, PropKind.PartsCabinet, PropKind.RobotArm,
+                    PropKind.ClinicBench, PropKind.LabIsland, PropKind.BiosafetyCabinet, PropKind.BloodAnalyser, // (a hospital's clinical lab: ClinicLabFurnishing)
                     PropKind.FumeHood, PropKind.Printer3d, PropKind.ComponentShelf, PropKind.RobotTable, PropKind.ScopeCart },
                 [RoomType.NapRoom] = new[] { PropKind.SleepPod, PropKind.Hammock, PropKind.BeanBag,
                     PropKind.BunkBed, PropKind.Daybed, PropKind.CurtainDivider, PropKind.FloorCushions, PropKind.NightTable },
@@ -243,7 +244,8 @@ namespace Stealth.Tests
                 [RoomType.LockerRoom] = new[] { PropKind.Lockers, PropKind.ShowerStall, PropKind.Bench,
                     PropKind.TowelShelf, PropKind.LaundryCart, PropKind.BenchIsland, PropKind.WeighingScale, PropKind.ShoeRack },
                 [RoomType.Infirmary] = new[] { PropKind.HospitalBed, PropKind.MedicineCabinet, PropKind.PrivacyScreen, PropKind.DentalChair, PropKind.DentalCounter, PropKind.EyeExamUnit, PropKind.TrialLensCabinet,
-                    PropKind.ExamTable, PropKind.Wheelchair, PropKind.IvStand, PropKind.DoctorDesk, PropKind.DefibCabinet },
+                    PropKind.ExamTable, PropKind.Wheelchair, PropKind.IvStand, PropKind.DoctorDesk, PropKind.DefibCabinet,
+                    PropKind.PatientRecliner, PropKind.InstrumentTable }, // (a general hospital's infusion and procedure rooms: TreatmentFurnishing)
                 [RoomType.GameRoom] = new[] { PropKind.PoolTable, PropKind.Foosball, PropKind.PingPongTable, PropKind.DartBoard, PropKind.BarCounter, PropKind.ArcadeMachine,
                     PropKind.AirHockey, PropKind.PokerTable, PropKind.Jukebox, PropKind.Pinball, PropKind.GamingCorner },
             };

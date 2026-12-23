@@ -55,7 +55,8 @@ namespace Stealth.Level
             float Reagents() => s.Single(PropKind.ReagentShelf, PropFootprints.FootprintOf(PropKind.ReagentShelf).width + 0.05f);
             float Freezer() => s.Single(PropKind.LabFreezer, PropFootprints.FootprintOf(PropKind.LabFreezer).width + 0.05f);
             float Analyser() => s.Single(PropKind.BloodAnalyser, PropFootprints.FootprintOf(PropKind.BloodAnalyser).width + 0.05f);
-            float Supplies() { s.Single(PropKind.SupplyShelf, 1.05f); s.Item(s.P(R(-0.3f, 0.3f), PropFootprints.BackOf(PropKind.SupplyShelf), 0.915f)); return 1.05f; }
+            // (steel shelving with boxed stock, not the office's shelf of copy paper and toner: 2026-12-22)
+            float Supplies() { s.Single(PropKind.PharmacySteelShelf, 1.05f); s.Item(s.P(R(-0.3f, 0.3f), PropFootprints.BackOf(PropKind.PharmacySteelShelf), 1.1f)); return 1.05f; }
             if (roll >= 92 && roll < 97) return ClinicRooms.AdvancedDesk(s, Rng); // (the results read at the workstation)
             switch (ClinicRooms.LabLayoutOf(Layout.Seed, room.Id))
             {

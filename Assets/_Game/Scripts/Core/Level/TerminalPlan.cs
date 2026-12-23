@@ -57,7 +57,8 @@ namespace Stealth.Level
             l.Props[prop] = p;
         }
 
-        /// <summary>What a map terminal's kiosk may stand in place of when no desk is left (<see cref="LevelLayout.KioskTerminals"/>).</summary>
+        /// <summary>What a map terminal's kiosk may stand in place of when no desk is left (<see cref="LevelLayout.KioskTerminals"/>);
+        /// in a lab, a tall cupboard too (<see cref="Place"/>).</summary>
         internal static readonly PropKind[] KioskSpots = { PropKind.Armchair, PropKind.Cabinet, PropKind.Credenza, PropKind.Wardrobe }; // (as deep as the kiosk's foot, 0.6 m: a bookshelf left it in the wall)
 
         internal static void Place(LevelLayout l, SecuritySettings s)
@@ -94,7 +95,11 @@ namespace Stealth.Level
                 if (spares != null) return spares;
                 spares = new List<int>();
                 for (int i = 0; i < l.Props.Count; i++)
-                    if (System.Array.IndexOf(KioskSpots, l.Props[i].Kind) >= 0 && (l.Props[i].Position - l.HatchPosition).magnitude > HatchPlacer.HatchClear
+                    // (a clinic lab's tall cupboard too: it stands where the lab's filing cabinet did — without it the labs of a
+                    // dental clinic's core had no spot left and its charging rooms lost their terminal)
+                    if ((System.Array.IndexOf(KioskSpots, l.Props[i].Kind) >= 0
+                            || (l.Props[i].Kind == PropKind.LouvredCupboard && l.Plan.RoomAt(l.Props[i].Position + Vector3.up * 0.3f)?.Type == RoomType.Lab))
+                        && (l.Props[i].Position - l.HatchPosition).magnitude > HatchPlacer.HatchClear
                         && !l.IsClimbPiece(l.Props[i].Position) && l.Plan.RoomAt(l.Props[i].Position + Vector3.up * 0.3f)?.Id != l.LobbyRoom) spares.Add(i);
                 return spares;
             }

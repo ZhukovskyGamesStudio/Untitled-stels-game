@@ -5,6 +5,10 @@ glazed partition between two chairs of an open-plan surgery (dental_partition). 
 The look (a modern, clean private practice): white and pale grey high-gloss cabinetry with slim steel bar handles, a
 seamless white solid-surface worktop, brushed steel, a soft mint glass splashback, frosted glass in thin aluminium.
 
+Colours are the game's, not this file's (the part rules in SurfacesBuilder): since 2026-12-22 the casework is off-white
+carcasses with pigeon-blue door and drawer fronts, wood tops on the dry benches and grey tops where it is wet; the
+words below still describe the first, all-white look.
+
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/hospital_dental_cabinets.py -- Assets/_Game/Art/Models [--only a,b]
       (every file lands in <root>/Props/<name>.fbx; SHAPEBAKE=dental_counter,dental_cart,dental_partition bakes their maps)
 Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet.png <model.fbx> --floor --shading

@@ -42,6 +42,8 @@ float4 _RoomHeightGrid;                 // the map's corner in the world (x, z),
 float4 _RoomHeightScale;                // the tallest height it holds, floor to floor, a texel in metres, storeys (0: no map)
 float _StealthShadeOff;                 // (global, look tools: 1 = furniture shades nothing of the carried fixtures, to compare)
 float _StealthSkyOff;                   // (global, look tools: 1 = furniture hides nothing of the room's bounced light, to compare)
+float _RoomGIGloss;                     // (global, look tools: 0–1 = what does not mirror its room turns back that share of the room's solved light its gloss would; 0 in the game)
+float _RoomGIMetal;                     // (global, look tools: 0–1 = a rough mirror, dull steel, is no darker than that light; 0 in the game)
 // The bodies near the eye (BodyShades.cs: players, robots), as capsules: the light the room carries has no shadow map, so a
 // body took nothing of it and seemed to float over the floor. Per body, three: the axis's lower end (w the radius), its
 // upper end (w how much it shades: it fades in with nearness), its room's rectangle (x, z from – to).
@@ -622,6 +624,27 @@ bool StealthAdditionalLight(uint i, InputData inputData, half4 shadowMask, Ambie
     if (!IsMatchingLightLayer(light, meshRenderingLayers)) return false;
     half NdotL = saturate(dot((half3)inputData.normalWS, light.direction)); // (as LightingPhysicallyBased: a half3 normal)
     if (!(light.distanceAttenuation > 0.0) || (needFacing && !(NdotL > 0.0))) return false;
+    // A short spot with no shadow map (a desk lamp, equipment's working light) is shut in by the plan's walls: standing
+    // by one it lit the next room's floor and corner (RoomGI.hlsl, LightGrid.WallBetween). The ifs are nested: the
+    // compiler would walk the cells for every lamp otherwise (&& does not stop early).
+    UNITY_BRANCH
+    if (_LampWallRange > 0.0 && GetAdditionalLightShadowParams(lightIndex).w < 0.0)
+    {
+#if USE_STRUCTURED_BUFFER_FOR_LIGHT_DATA
+        float4 lampAt = _AdditionalLightsBuffer[lightIndex].position;
+        float4 lampFade = _AdditionalLightsBuffer[lightIndex].attenuation;
+#else
+        float4 lampAt = _AdditionalLightsPosition[lightIndex];
+        float4 lampFade = _AdditionalLightsAttenuation[lightIndex];
+#endif
+        // (x is 1 / range² on a desktop; z is a spot's 1 / (cos inner − cos outer), 0 for a point light; a directional light has no place)
+        UNITY_BRANCH
+        if (lampAt.w > 0.5 && lampFade.z > 0.0 && lampFade.x * _LampWallRange * _LampWallRange >= 0.999)
+        {
+            UNITY_BRANCH
+            if (StealthWallBetween(inputData.positionWS, normalize(inputData.geometricNormalWS), lampAt.xyz)) return false;
+        }
+    }
     // (the cookie before the shadow: where it is black only a fixture's own faces can light the surface — StealthLitByFace)
     real3 cookieColor = SampleAdditionalLightCookie(lightIndex, inputData.positionWS);
     UNITY_BRANCH
@@ -786,6 +809,10 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     // surface — a point's cosine over its distance squared; the weight only shares the shade out)
     float3 carried = 0;
     float shadeLit = 0, shadeAll = 0;
+    // (the share the furniture hides is weighed and walked by the surface itself, not by its grain: with the mapped normal
+    // a bump that turned from every fixture had no fixture to be hidden from and stayed lit, the next one was shaded —
+    // salt on every pack and shelf back inside a cupboard, play of 2026-12-22)
+    float3 flatN = normalize(inputData.geometricNormalWS);
     float3 shadeFrom = 0;                                              // (the fixtures' mean direction, as each lights this surface)
     UNITY_BRANCH
     if (rects)
@@ -813,13 +840,13 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
                         float3 toRect = rd * rsqrt(max(d2, 1e-6));
                         float NoL = saturate(dot(N, toRect));
                         float window = saturate(1.0 - rf * rf);
-                        float weight = NoL * window * window / max(d2, 0.05);
+                        float weight = saturate(dot(flatN, toRect)) * window * window / max(d2, 0.05);
                         float share = 0.0;
                         UNITY_BRANCH
                         if (glossy && _StealthRectsOff < 3.5) share = StealthRectShare(r, P, basis, invM, false);
                         float open = 1.0;
                         UNITY_BRANCH
-                        if (shade && (weight > 0.02 || share > 1e-3)) open = StealthFurnitureShade(P, N, rc.xyz, 2.0 * _StealthRects[r * 5 + 1].x);
+                        if (shade && (weight > 0.02 || share > 1e-3)) open = StealthFurnitureShade(P, flatN, rc.xyz, 2.0 * _StealthRects[r * 5 + 1].x);
                         float3 rgb = _StealthRects[r * 5 + 3].rgb;
                         weight *= dot(rgb, 0.3333);
                         shadeAll += weight;
@@ -851,6 +878,27 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     {
         float3 direct = min(RoomGIDirectAt(P, N), bounce);
         bounce = (bounce - direct) * (sky * bodies.x) + direct * ((shadeAll > 0.0 ? shadeLit / shadeAll : 1.0) * bodies.y);
+    }
+    // An experiment of 2026-12-23, off in the game (both strengths 0). What does not mirror its room (its reflections are
+    // off: RoomProbes.Mirrors) turned back none of the light that comes from all round — the diffuse part gives up its
+    // gloss's share (1 − specAlbedo) and nothing took it: a dark floor seen at a low angle lost a quarter of its light, a
+    // white wall a twentieth. With _RoomGIGloss it turns back the room's solved light from about where its lobe looks,
+    // under the same furniture's shade as the diffuse part. Where the carried fixtures have highlights of their own
+    // (above: roughness under 0.8) only the bounce counts here. With _RoomGIMetal a rough mirror (dull steel) is no darker
+    // than that light: its room's picture is taken from the room's middle and knows nothing of where the steel stands.
+    // (Two more reads of the room's probes a pixel: if it stays, RoomGIRead should hand out its cube once.)
+    UNITY_BRANCH
+    if (_RoomGIGloss + _RoomGIMetal > 0.0 && dot(inputData.bakedGI, 1.0) > 1e-4)
+    {
+        // (read a step off the surface along its normal, as its diffuse light is: along the lobe a floor seen low down
+        // would read the cell past the wall; the fixtures' part from the same point, or a jamb standing in a wall kept it)
+        float3 around = RoomGIReadFrom(P, N, dominant, false, true);
+        UNITY_BRANCH
+        if (rects && b.perceptualRoughness < 0.8) around -= min(RoomGIReadFrom(P, N, dominant, true, true), around);
+        around *= saturate(dot(bounce, 1.0) / dot(inputData.bakedGI, 1.0));
+        // (the material's own switch, as URP reads it: the keyword is a number in some of the shaders that include this)
+        if (!UseEnvironmentReflections()) reflection += around * _RoomGIGloss;
+        else reflection = lerp(reflection, max(reflection, around), _RoomGIMetal * smoothstep(0.35, 0.7, b.perceptualRoughness));
     }
     float3 color = bounce * b.diffuse * (1.0 - b.specAlbedo) * lerp(ao, StealthMultiBounce(ao, b.diffuse), 0.5) // (the whole of it lifted a pale floor's corners to nothing)
         + reflection * b.specAlbedo * b.energy * specOcclusion;

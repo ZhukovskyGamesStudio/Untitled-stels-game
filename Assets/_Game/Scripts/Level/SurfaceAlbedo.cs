@@ -6,7 +6,8 @@ namespace Stealth.Level
 {
     /// <summary>
     /// The colour a material's surface reflects, as the lighting gets it (linear albedo): its base colour times its base
-    /// texture's average, read back once from the GPU and kept (the player's textures cannot be read on the CPU). For the
+    /// texture's average, read back once from the GPU and kept (the player's textures cannot be read on the CPU); of a
+    /// see-through material only what is not see-through, and the little its glass sends back. For the
     /// room's solved bounce light (<see cref="RoomRadiosity.Surfaces"/>), picture only. Main thread.
     /// </summary>
     public static class SurfaceAlbedo
@@ -30,7 +31,21 @@ namespace Stealth.Level
             var c = m.HasProperty(BaseColorId) ? m.GetColor(BaseColorId).linear : Color.white;
             var t = AverageOf(m.HasProperty(BaseMapId) ? m.GetTexture(BaseMapId) : null);
             a = new Vector3(Mathf.Clamp01(c.r * t.r), Mathf.Clamp01(c.g * t.g), Mathf.Clamp01(c.b * t.b));
+            // (a see-through material — a window's pane, water, a machine's pane, a web: the light that goes through is
+            // not sent back. Glass drawn opaque, like a door's satin panes, is not asked here: by its name a piece's
+            // colour leaves it out)
+            if (SeeThrough(m)) a = Through(a, c.a * t.a);
             return s_Known[m] = a;
+        }
+
+        /// <summary>The material lets what is behind it show (it is drawn after the opaque things, blended).</summary>
+        public static bool SeeThrough(Material m) => m != null && m.renderQueue >= (int)RenderQueue.Transparent;
+
+        /// <summary>A see-through surface's albedo (pure): its colour where it is not see-through (<paramref name="alpha"/>), the glass's own little elsewhere.</summary>
+        public static Vector3 Through(Vector3 colour, float alpha)
+        {
+            float solid = Mathf.Clamp01(alpha);
+            return colour * solid + Vector3.one * (RoomRadiosity.GlassReflects * (1f - solid));
         }
 
         /// <summary>Forgets what it read (a new style or house: materials may be gone).</summary>
@@ -56,10 +71,11 @@ namespace Stealth.Level
             if (!request.hasError)
             {
                 var data = request.GetData<float>();
-                double r = 0, g = 0, b = 0;
+                double r = 0, g = 0, b = 0, a = 0;
                 int n = data.Length / 4;
-                for (int i = 0; i < n; i++) { r += data[i * 4]; g += data[i * 4 + 1]; b += data[i * 4 + 2]; }
-                if (n > 0) c = new Color((float)(r / n), (float)(g / n), (float)(b / n), 1f);
+                for (int i = 0; i < n; i++) { r += data[i * 4]; g += data[i * 4 + 1]; b += data[i * 4 + 2]; a += data[i * 4 + 3]; }
+                // (the alpha too: how much of a see-through material is there at all — a web's threads)
+                if (n > 0) c = new Color((float)(r / n), (float)(g / n), (float)(b / n), (float)(a / n));
             }
             RenderTexture.ReleaseTemporary(rt);
             return s_Average[tex] = c;

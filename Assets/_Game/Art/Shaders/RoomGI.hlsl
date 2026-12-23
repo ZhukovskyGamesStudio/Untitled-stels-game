@@ -37,6 +37,56 @@ bool GIOpen(int f, int2 c, int2 step)
     return (GICell(f, low) & (step.x != 0 ? GI_BLOCK_X : GI_BLOCK_Z)) == 0u;
 }
 
+#define GI_OPEN_UP 0x20000000u
+#define GI_INSIDE 0x10000000u
+#define GI_SLANTED 0x08000000u
+#define GI_WALK_STEPS 16
+#define GI_IN_WALL 0.12
+
+float _LampWallRange; // metres: a lamp with no shadow map and a range up to this is shut in by the plan's walls (0: none is) — RoomGIField.ShutShortLamps
+
+// the +x or +z side of a cell is shut (off the plan: shut)
+bool GISideShut(int f, int2 c, uint side) { return !GIInside(f, c) || (GICell(f, c) & side) != 0u; }
+
+// A wall or a slab of the plan stands between a surface's point and a lamp — LightGrid.WallBetween, line for line (the tests
+// hold the rule there): the cells are walked from the point's, asked a little off the surface along its normal, to the
+// lamp's, along the straight line on the plan. For the short spots without a shadow map (a desk lamp, equipment's working
+// light): by a wall they lit the next room's floor and corner. Nothing is said where either end is off the plan or outside
+// the rooms, by a slanted wall, and of a lamp that hangs in a wall itself (the exit sign over a door lights both rooms).
+bool StealthWallBetween(float3 p, float3 n, float3 lamp)
+{
+    if (_RoomGIGrid.z < 0.5) return false;
+    float3 q = p + n * _RoomGIHeights.z;
+    int f = (int)floor(q.y / _RoomGIHeights.x), fl = (int)floor(lamp.y / _RoomGIHeights.x);
+    float2 a = (q.xz - _RoomGIOrigin.xy) * _RoomGIGrid.w, b = (lamp.xz - _RoomGIOrigin.xy) * _RoomGIGrid.w;
+    int2 c = (int2)floor(a), to = (int2)floor(b);
+    if (!GIInside(f, c) || !GIInside(fl, to)) return false;
+    uint from = GICell(f, c), goal = GICell(fl, to);
+    if ((from & goal & GI_INSIDE) == 0u || ((from | goal) & GI_SLANTED) != 0u) return false;
+    float2 u = b - to;
+    if ((u.x < GI_IN_WALL && GISideShut(fl, to - int2(1, 0), GI_BLOCK_X)) || (u.x > 1.0 - GI_IN_WALL && GISideShut(fl, to, GI_BLOCK_X))
+        || (u.y < GI_IN_WALL && GISideShut(fl, to - int2(0, 1), GI_BLOCK_Z)) || (u.y > 1.0 - GI_IN_WALL && GISideShut(fl, to, GI_BLOCK_Z))) return false;
+    if (f != fl)
+    {
+        if (abs(f - fl) > 1 || (GICell(min(f, fl), c) & GI_OPEN_UP) == 0u) return true;
+        f = fl;
+    }
+    int2 dir = int2(b.x >= a.x ? 1 : -1, b.y >= a.y ? 1 : -1);
+    float2 inv = 1.0 / max(abs(b - a), 1e-5);
+    float2 next = float2(dir.x > 0 ? c.x + 1 - a.x : a.x - c.x, dir.y > 0 ? c.y + 1 - a.y : a.y - c.y) * inv;
+    [loop] for (int i = 0; i < GI_WALK_STEPS && (c.x != to.x || c.y != to.y) && min(next.x, next.y) < 0.999; i++)
+    {
+        bool alongX = next.x < next.y;
+        int2 step = alongX ? int2(dir.x, 0) : int2(0, dir.y);
+        if (!GIInside(f, c + step)) return false;
+        if ((GICell(f, c + step) & GI_SLANTED) != 0u) return false;
+        if ((GICell(f, min(c, c + step)) & (alongX ? GI_BLOCK_X : GI_BLOCK_Z)) != 0u) return true;
+        c += step;
+        next += alongX ? float2(inv.x, 0.0) : float2(0.0, inv.y);
+    }
+    return false;
+}
+
 // (the square of what is packed, in its own steps: GIScale makes light of it, once for the whole read)
 float3 GIRaw(uint c)
 {
@@ -70,16 +120,18 @@ float3 GILayer(int home, int2 to, bool openX, bool openZ, bool openD, float2 t, 
     return lerp(lerp(c, cx, t.x), lerp(cz, cd, t.x), t.y);
 }
 
-float3 RoomGIRead(float3 p, float3 n, bool direct)
+// (`off`: the way the read point steps off the surface, its normal; `n`: the way the light is asked for; `move`: a face
+// standing in a wall reads the eye's side)
+float3 RoomGIReadFrom(float3 p, float3 off, float3 n, bool direct, bool move)
 {
     if (_RoomGIStrength <= 0.0 || _RoomGIGrid.z < 0.5) return 0;
-    float3 q = p + n * _RoomGIHeights.z;
+    float3 q = p + off * _RoomGIHeights.z;
     int f = (int)floor(q.y / _RoomGIHeights.x);
     // A face standing in a wall (a window's frame, a jamb, a door's lining): asked off itself along its normal it can land
     // on the wall's far side or outside the house — a frame seen from a lit corridor went black. There it reads the side
     // the eye looks from: a seen point has nothing between it and the eye, so a step that way stays where the eye is.
     // (Only the read point moves, before the cell is found once; the direct read, `direct` a constant, has no use for it.)
-    if (!direct)
+    if (move)
     {
         float2 g0 = (q.xz - _RoomGIOrigin.xy) * _RoomGIGrid.w;
         int2 c0 = (int2)floor(g0);
@@ -117,6 +169,8 @@ float3 RoomGIRead(float3 p, float3 n, bool direct)
     if (k > 0.0) e1 = GILayer(at + storey, to, openX, openZ, openD, t, side, sq, direct);
     return lerp(e0, e1, k) * GIScale() * _RoomGIStrength;
 }
+
+float3 RoomGIRead(float3 p, float3 n, bool direct) { return RoomGIReadFrom(p, n, n, direct, !direct); }
 
 float3 RoomGIAt(float3 p, float3 n) { return RoomGIRead(p, n, false); }
 // (of that, the light straight from the fixtures the room carries)

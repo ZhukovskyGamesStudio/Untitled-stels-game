@@ -27,7 +27,7 @@ namespace Stealth.Level
         /// <summary>The pieces a consulting room and an on-call room are known by (instead of the office's desks).</summary>
         static readonly PropKind[] ConsultingSignatures = { PropKind.DoctorDesk }, OnCallSignatures = { PropKind.Daybed },
             RecordsSignatures = { PropKind.MedWorkstation, PropKind.FilingCabinet }, DentalSignatures = { PropKind.DentalChair },
-            EyeSignatures = { PropKind.EyeExamUnit }, DentalLabSignatures = { PropKind.DentalLabBench }, OpticalLabSignatures = { PropKind.GlazingBench };
+            EyeSignatures = { PropKind.EyeExamUnit }, TreatmentSignatures = { PropKind.ExamTable, PropKind.PatientRecliner }, DentalLabSignatures = { PropKind.DentalLabBench }, OpticalLabSignatures = { PropKind.GlazingBench };
 
         /// <summary>
         /// The pieces that make this room what it is (pure; null: its type has none): <see cref="Signatures"/> by its type,
@@ -36,8 +36,8 @@ namespace Stealth.Level
         public static PropKind[] SignaturesOf(LevelLayout l, PlanRoom room)
         {
             if (!Signatures.TryGetValue(room.Type, out var kinds)) return null;
-            if (l.PlanKind == HouseKind.Hospital && room.Type == RoomType.Infirmary && ClinicRooms.SpecialtyOf(l.Seed) != HospitalSpecialty.General)
-                return ClinicRooms.SpecialtyOf(l.Seed) == HospitalSpecialty.Dental ? DentalSignatures : EyeSignatures;
+            if (l.PlanKind == HouseKind.Hospital && room.Type == RoomType.Infirmary)
+                return ClinicRooms.SpecialtyOf(l.Seed) switch { HospitalSpecialty.Dental => DentalSignatures, HospitalSpecialty.Eye => EyeSignatures, _ => TreatmentSignatures };
             if (l.PlanKind == HouseKind.Hospital && room.Type == RoomType.Lab && ClinicRooms.SpecialtyOf(l.Seed) != HospitalSpecialty.General)
                 return ClinicRooms.SpecialtyOf(l.Seed) == HospitalSpecialty.Dental ? DentalLabSignatures : OpticalLabSignatures;
             if (l.PlanKind != HouseKind.Hospital || room.Type != RoomType.Office) return kinds;

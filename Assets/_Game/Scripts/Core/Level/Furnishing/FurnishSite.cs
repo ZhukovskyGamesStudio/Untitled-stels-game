@@ -35,6 +35,8 @@ namespace Stealth.Level
         internal bool HasFridge;
         /// <summary>A table stands in this room already (a kitchen gets one: a small one if the big one did not fit).</summary>
         internal bool HasTable;
+        /// <summary>How many times this room's wall passes have asked for its missing table (a hospital kitchen's: StaffFurnishing.KitchenWall).</summary>
+        internal int TableTries;
         /// <summary>What the morgue being furnished is (<see cref="ClinicRooms.MorgueLayoutOf"/>).</summary>
         internal MorgueLayout MorgueKind;
         /// <summary>How many autopsy tables (the suite) or trolleys (the cold room) the row is being tried with: three, two, one.</summary>
@@ -56,6 +58,10 @@ namespace Stealth.Level
         internal LabLayout LabKind;
         /// <summary>What the office being furnished is (a hospital's; <see cref="ClinicRooms.PracticeOf"/>).</summary>
         internal Practice CurrentPractice;
+        /// <summary>What the treatment room being furnished is (a general hospital's; <see cref="ClinicRooms.TreatmentKindOf"/>).</summary>
+        internal TreatmentKind Treatment;
+        /// <summary>What the lounge being furnished is (a hospital's; <see cref="ClinicRooms.LoungeOf"/>).</summary>
+        internal ClinicLounge Lounge;
         /// <summary>The charging room being furnished got its generator.</summary>
         internal bool GeneratorPlaced;
         /// <summary>The room's free-standing group without its extras (<see cref="IslandPlacer"/>): the second try where the whole group does not fit.</summary>

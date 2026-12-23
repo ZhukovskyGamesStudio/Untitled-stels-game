@@ -49,6 +49,28 @@ namespace Stealth.Level
         public const int DentalPanoramic = 0, DentalCbct = 1, EyeOct = 0, EyeFundus = 1, EyePerimeter = 2;
         /// <summary>A dental or eye clinic's recovery room (<see cref="DaySurgeryFurnishing"/>): three recliners side by side, two, one.</summary>
         public const int Recliners = 0;
+        /// <summary>
+        /// A general hospital's treatment room (<see cref="TreatmentFurnishing"/>; <see cref="AnchorPlacer"/>, TreatmentRoom): the couch
+        /// bay (an examination room's: the couch along a wall behind its screen, the stool, the monitor; a procedure room's: the couch
+        /// head to the wall, the instrument table, the stool, the drip, the monitor); the doctor's desk with a chair for the patient,
+        /// then without; the counter with its sink and the glazed cupboard, then alone; the basin; the infusion room's recliners
+        /// (three side by side, two, one); the nurse's computer on wheels.
+        /// </summary>
+        public const int TreatCouch = 0, TreatDesk = 1, TreatDeskBare = 2, TreatCounter = 3, TreatCounterBare = 4, TreatBasin = 5, TreatRecliners = 6, TreatCart = 9;
+        /// <summary>
+        /// A procedure room whose bay fitted nowhere (its couch then stands along a wall, <see cref="Signature"/>): the instrument
+        /// table at a wall with the drip beside it, or alone; and the glazed cupboard alone where no counter fits. (Past
+        /// <see cref="Signature"/> and the two options after it, which the signature pass asks for.)
+        /// </summary>
+        public const int TreatInstruments = 13, TreatInstrumentsBare = 14, TreatCupboard = 15;
+        /// <summary>
+        /// A hospital's lounge (<see cref="ClinicLoungeFurnishing"/>; <see cref="AnchorPlacer"/>, ClinicLoungeRoom; after <see cref="StaffDesk"/>): the
+        /// television with armchairs before it, then alone; the kitchenette, then its short half; a sofa; waiting seats (two rows end
+        /// to end, one); the staff's lockers.
+        /// </summary>
+        public const int LoungeTv = 1, LoungeTvBare = 2, LoungeKitchen = 3, LoungeKitchenSmall = 4, LoungeSofa = 5, LoungeSeats = 6, LoungeSeatsOne = 7, LoungeLockers = 8;
+        /// <summary>A hospital's dirty utility (<see cref="UtilityRoomFurnishing"/>): the sluice's steel sink.</summary>
+        public const int Sluice = 0;
         /// <summary>A flat's bathroom: the bath, then the toilet with the basin.</summary>
         public const int Bath = 0, ToiletBasin = 1;
         /// <summary>A hospital floor's landmark (<see cref="LandmarkFurnishing"/>): the café's counter with its fridge, then without (also standing free); the waiting hall's television and seats, then the seats alone.</summary>

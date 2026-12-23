@@ -34,7 +34,7 @@ namespace Stealth.Level
             var light = Stealth.Configs.Tuning.Perception.Illumination;
             var white = mood != null ? mood.Lamp(light.LampWhite) : light.LampWhite;
             var (kelvin, tint) = VisualStyles.Look?.Light?.Of(type) ?? (0f, 0f); // (the house's kind of tubes, where its look names them)
-            if (kelvin > 0f) white = LampColour.White(kelvin, tint * 0.001f, light.LampAdapted);
+            if (kelvin > 0f) white = LampColour.White(kelvin, tint * 0.001f, VisualStyles.Look.Light.AdaptedOr(light.LampAdapted));
             color = RoomLighting.Unified(color, white, light.LampUnify);
             litColor = RoomLighting.Unified(litColor, white, light.LampUnify);
             bool dead = zone == DangerZone.Dead;

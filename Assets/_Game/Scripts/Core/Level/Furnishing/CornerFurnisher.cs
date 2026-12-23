@@ -54,6 +54,7 @@ namespace Stealth.Level
                     PropKind Pick(params PropKind[] kinds) => kinds[Rng.Next(kinds.Length)];
                     var kind = Layout.InBasement(room) ? Pick(PropKind.Boxes, PropKind.DrumPair, PropKind.HandTruck) : room.Type switch
                     {
+                        RoomType.Lounge when Clinic => Pick(PropKind.Plant, PropKind.PlanterLarge, PropKind.TrashBin), // (no floor lamps in a hospital)
                         RoomType.Lounge => Pick(PropKind.FloorLamp, PropKind.Plant, PropKind.PlanterLarge),
                         RoomType.Lobby => Pick(PropKind.FloorLamp, PropKind.PlanterLarge, PropKind.UmbrellaStand),
                         RoomType.Hall => Pick(PropKind.PlanterLarge, PropKind.UmbrellaStand, PropKind.Plant),
@@ -75,6 +76,7 @@ namespace Stealth.Level
                         RoomType.Studio => Pick(PropKind.MicStand, PropKind.FloorLamp, PropKind.GuitarStand, PropKind.AmpCabinet),
                         RoomType.Infirmary when Dental => Pick(PropKind.Plant, PropKind.DentalCart, PropKind.TrashBin),
                         RoomType.Infirmary when Eye => Pick(PropKind.Plant, PropKind.TrashBin),
+                        RoomType.Infirmary when General => Pick(PropKind.TrashBin, PropKind.Plant, PropKind.LinenCart),
                         RoomType.Infirmary => Pick(PropKind.PrivacyScreen, PropKind.Plant, PropKind.IvStand, PropKind.Wheelchair),
                         RoomType.GameRoom => Pick(PropKind.BarStool, PropKind.BeanBag),
                         RoomType.LockerRoom => Pick(PropKind.TrashBin, PropKind.LaundryCart, PropKind.WeighingScale),

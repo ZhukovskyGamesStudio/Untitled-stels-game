@@ -56,9 +56,12 @@ namespace Stealth.Level
             HasFridge = false;
             LabRowsPlaced = false;
             HasTable = false;
+            TableTries = 0;
             RoomCounts.Clear();
             CapScale = room.Area > 70f ? 2 : 1;
             CurrentPractice = ClinicRooms.PracticeOf(Layout.Seed, room.Id);
+            Treatment = ClinicRooms.TreatmentKindOf(Layout.Seed, room);
+            Lounge = ClinicRooms.LoungeOf(Layout.Seed, room);
             Windows ??= WindowStrips();
             Walker.BeginRoomWalk(room);
             if (room.Id == Layout.VaultRoom) { VaultRoom(room); return; }
@@ -83,36 +86,43 @@ namespace Stealth.Level
                 RoomType.Library => Mathf.Max(1, Mathf.RoundToInt(room.Area / 14f)),
                 RoomType.CopyRoom => room.Area > 14f ? 1 : 0,
                 RoomType.ControlRoom => room.Area > 20f ? 1 : 0,
-                RoomType.Lab when Dental || Eye => room.Area > 30f ? 1 : 0, // (a clinic's lab: its benches along the walls, two back to back in a big one)
+                RoomType.Lab when Dental || Eye => room.Area > 55f ? 2 : room.Area > 30f ? 1 : 0, // (a clinic's lab: its benches along the walls, two back to back in a big one, twice in a hall)
                 RoomType.Lab => Mathf.Max(1, Mathf.RoundToInt(room.Area / 16f)),
                 RoomType.NapRoom => room.Area > 16f ? 1 : 0,
                 RoomType.Studio => room.Area > 14f ? 1 : 0,
                 RoomType.LockerRoom => Mathf.Max(1, Mathf.RoundToInt(room.Area / 18f)),
                 RoomType.Infirmary when Dental => 0, // (the chair is the room's middle: AnchorPlacer.DentalSurgery)
                 RoomType.Infirmary when Eye => 0, // (the lane from the unit to its chart stays open: AnchorPlacer.EyeRoom)
+                RoomType.Infirmary when General => 0, // (its couch, desk or recliners stand at its walls, the middle is the way round them: AnchorPlacer.TreatmentRoom)
                 RoomType.Infirmary => room.Area > 16f ? 1 : 0,
                 RoomType.GameRoom => Mathf.Max(1, Mathf.RoundToInt(room.Area / 15f)),
                 RoomType.Workshop => Mathf.RoundToInt(room.Area / 70f), // tyres, an engine, the drain cart: the walkway behind the bays stays open
                 RoomType.ChargingStation => room.Area > 34f ? 1 : 0, // battery stacks back to back (the generator came with the anchors)
                 _ => 0,
             };
-            Anchors.Anchor(room);
             // a hospital's desks are doctors' (no PC: BelongsIn); its terminals want a plain desk in their zone, the workshop
             // (SecuritySettings.*TerminalZones) — a camera terminal has no kiosk to fall back on: the staff lounges there keep one
+            // (before the lounge's own groups, as it stood before they came: a kitchenette and lockers leave a small room no wall for it)
             if (room.Type == RoomType.Lounge && room.Landmark == Landmark.None && Layout.PlanKind == HouseKind.Hospital && Layout.Zones != null && Layout.ZoneOf(room.Id) == DangerZone.Yellow)
                 Anchors.Anchor(room, AnchorOption.StaffDesk, 1, false, 0.8f);
+            Anchors.Anchor(room);
             if (m_Station is PropKind own && WallFill.Station(room, own)) m_Station = null;
             if (climbLate) Climber.Climb(room);
+            WalkReport.BeginAnchor();
             IslandFill.Islands(room, islands);
             if (room.Type == RoomType.Meeting) MeetingTable(room);
             if ((room.Type == RoomType.Kitchen || room.Landmark == Landmark.Cafe) && !HasTable) IslandFill.SmallTable(room);
+            // (the room audit's trace: what the tries of the room's middle, then of its walls, failed on)
+            if (WalkReport.TraceRefusals) WalkReport.RefuseAnchor($"#{room.Id} {room.Type} floor {room.Floor}, islands and tables");
             Signature(room);
+            WalkReport.BeginAnchor();
             WallFill.Walls(room);
             WallFill.LineArchive(room);
             if (room.Type != RoomType.Corridor) WallFill.Walls(room); // a second pass fills the gaps the first left
             CornerFill.Corners(room);
             WallFill.Sparse(room);
             WallFill.LineBare(room);
+            if (WalkReport.TraceRefusals) WalkReport.RefuseAnchor($"#{room.Id} {room.Type} floor {room.Floor}, wall groups");
         }
 
         /// <summary>

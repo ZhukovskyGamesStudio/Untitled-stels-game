@@ -498,8 +498,8 @@ MonoBehaviour:
     Material: {fileID: 2100000, guid: 2b668f6c6493abd42a916f1b0b55c410, type: 2}
     Tile: 1.2
   - Room: 4
-    Material: {fileID: 2100000, guid: ea0503f7103649640b7382dba021cf58, type: 2}
-    Tile: 1.5
+    Material: {fileID: 2100000, guid: c704602667aa4f44c898586e4c65528d, type: 2}
+    Tile: 1.2
   - Room: 5
     Material: {fileID: 2100000, guid: 5be744fe041cf444c88ca1c9ef4250ec, type: 2}
     Tile: 1.2

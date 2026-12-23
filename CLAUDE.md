@@ -149,6 +149,7 @@ room level — `Tests/Game/RoomsTestHouses.cs`): each is generated once per run,
 - `m_Name`, `s_Name`, public members and constants — `PascalCase`; comments and identifiers in English, player text by keys (ru + en).
 - As little text on screen as possible: keys go in the hint stack, interactivity is a reticle icon.
 - A bug you find — fix it and, where possible, cover it with a test.
+- **Review before build** (every session, since 2026-12-22): after a change, first a review by a fresh subagent and the fixes it confirms, only then a build (`Tools/dev.sh cycle`, `player`, an asset or content rebuild). Never start a build before or beside the review: a build of code that is about to change is wasted time. A compile or a filtered test run is not a build.
 - **No bad examples**: an agent copies what it sees. One way to do each thing; a rule without a check is a wish, a test pins it (`ConventionTests`: the list of old exceptions only shrinks). Skills and `Docs/` describe only the present; a stale name in them fails `DocDriftTests` (the list — `python Tools/doc_drift.py`). The debt — the "Consistency" section of `Docs/Backlog.md`.
 
 ## Hand-off points for the colleague

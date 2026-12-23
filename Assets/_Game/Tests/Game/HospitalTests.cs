@@ -451,6 +451,46 @@ namespace Stealth.Tests
         };
 
         /// <summary>
+        /// 2026-12-22, the pilot lab: a dental clinic's 42 m² lab stood with one bench, no stool and a bare middle — the
+        /// technician's stool before a bench's drawers refused the whole bench group (PropOpening.Shoved), and the walk check
+        /// held the room's very centre free (WalkGuard.IslandOnCentre). Its storage was the office's (filing cabinets, a shelf
+        /// of copy paper).
+        /// </summary>
+        [Test]
+        public void AClinicsLabHasItsBenchesWithStoolsAndSomethingInItsMiddle()
+        {
+            int labs = 0, benches = 0, stools = 0, big = 0, middle = 0, fitted = 0;
+            var seen = new System.Text.StringBuilder();
+            foreach (var l in TestHouses.First(HouseKind.Hospital, 30, seed => 1 + seed % 4))
+            {
+                var specialty = ClinicRooms.SpecialtyOf(l.Seed);
+                if (specialty == HospitalSpecialty.General) continue;
+                var bench = specialty == HospitalSpecialty.Dental ? PropKind.DentalLabBench : PropKind.GlazingBench;
+                foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Lab && r.Id != l.VaultRoom && r.Id != l.HiddenRoom))
+                {
+                    var mine = l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r).ToList();
+                    int b = mine.Count(p => p.Kind == bench), s = mine.Count(p => p.Kind == PropKind.OperatorStool);
+                    // a bench standing free: its whole footprint over 0.9 m inside the room's bounds (its outline, in a plain rectangle)
+                    var inner = FurnishGeometry.Grow(r.Bounds, -0.9f);
+                    bool free = mine.Any(p => p.Kind == bench && inner.Contains(PropFootprints.FootAt(p.Kind, p.Position, p.RotationY).min) && inner.Contains(PropFootprints.FootAt(p.Kind, p.Position, p.RotationY).max));
+                    labs++;
+                    benches += b;
+                    stools += s;
+                    if (r.Area > 30f && r.Bounds.width >= 6f && r.Bounds.height >= 6f) { big++; if (free) middle++; }
+                    if (mine.Any(p => p.Kind is PropKind.WallCabinet or PropKind.DentalCounter or PropKind.LouvredCupboard or PropKind.PharmacySteelShelf)) fitted++;
+                    seen.AppendLine($"{l.Seed}/{l.LevelIndex} {specialty}: lab {r.Id} {r.Area:0} m² ({r.Bounds.width:0.0}x{r.Bounds.height:0.0}): {b} benches, {s} stools, free bench {free}");
+                    Assert.IsFalse(mine.Any(p => p.Kind == PropKind.SupplyShelf), $"{l.Seed}/{l.LevelIndex}: lab {r.Id} has the office's supply shelf (copy paper and toner)");
+                }
+            }
+            Assert.Greater(labs, 3, "no clinic labs in the test hospitals");
+            Assert.Greater(big, 0, $"no clinic lab of 6 m across among the test hospitals:\n{seen}");
+            Assert.GreaterOrEqual(benches, 2 * labs, $"a clinic lab has two benches on average:\n{seen}");
+            Assert.GreaterOrEqual(2 * stools, benches, $"a stool for every second bench at least ({stools} stools, {benches} benches):\n{seen}");
+            Assert.GreaterOrEqual(2 * middle, big, $"half the labs of 6 m across and more have a bench standing free in their middle ({middle} of {big}):\n{seen}");
+            Assert.GreaterOrEqual(4 * fitted, 3 * labs, $"three labs in four have fitted storage — wall cupboards, tall cupboards or stock shelving ({fitted} of {labs}):\n{seen}");
+        }
+
+        /// <summary>
         /// A dental or eye clinic's lab, imaging, theatres and wards are its own: the dental laboratory's benches or the optician's
         /// glazing benches, the panoramic X-ray or the eye diagnostics, the oral-surgery chair or the cataract microscope under the
         /// theatre lamps, recovery recliners instead of beds — and no general hospital holds a recliner.

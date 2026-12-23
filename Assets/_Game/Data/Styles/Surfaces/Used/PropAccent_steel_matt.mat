@@ -155,7 +155,7 @@ Material:
     - _ShapeUv: 1
     - _SheenVary: 0.65
     - _SmoothLift: 0
-    - _Smoothness: 0.65322495
+    - _Smoothness: 0.65322345
     - _SmoothnessTextureChannel: 0
     - _SmudgeSheen: 1
     - _Smudges: 0.4

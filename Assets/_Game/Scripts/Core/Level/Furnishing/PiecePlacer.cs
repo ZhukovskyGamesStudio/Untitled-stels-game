@@ -12,6 +12,16 @@ namespace Stealth.Level
     {
         public PiecePlacer(FurnishSite site) : base(site) { }
 
+        /// <summary>(The trace's: which kept rectangle a footprint lies on — its size and middle.)</summary>
+        string KeptAt(int floor, Rect r)
+        {
+            var hit = new List<Rect>();
+            KeepClear[floor].Query(r, hit);
+            foreach (var k in hit)
+                if (k.Overlaps(r)) return $"[{k.width:0.0}x{k.height:0.0} at {k.center.x:0.0},{k.center.y:0.0}]";
+            return "[?]";
+        }
+
         internal bool Clear(int floor, Rect r, float gap)
         {
             var g = Grow(r, gap);
@@ -24,7 +34,7 @@ namespace Stealth.Level
         internal bool TryCommit(PlanRoom room, PieceBatch b, float gap = 0.04f, float aisle = 0f, Vector3? front = null, float ahead = Aisle)
         {
             int f = room.Floor;
-            if (HasFridge && b.Pieces.Exists(p => p.Kind == PropKind.Fridge)) return false; // one fridge a kitchen
+            if (HasFridge && b.Pieces.Exists(p => p.Kind == PropKind.Fridge)) return WalkReport.No("a second fridge"); // one fridge a kitchen
             var rects = CommitRects;
             rects.Clear();
             // windows: a tall piece in front of one fails the group; a thing hung on the wall there is left out of it
@@ -37,7 +47,7 @@ namespace Stealth.Level
                     if ((!tall && !hangs) || !Windows[f].Overlaps(PropFootprints.FootAt(p.Kind, p.Pos, p.Yaw))) continue;
                     // (an intensive care bed's curtain runs on a ceiling track: over a window it is left out, not the bed with it)
                     if (tall && p.Kind == PropKind.BedCurtain && room.Type == RoomType.IntensiveCare && i > 0) { b.Pieces.RemoveAt(i); continue; }
-                    if (tall || i == 0) return false;
+                    if (tall || i == 0) return WalkReport.No("before a window");
                     b.Pieces.RemoveAt(i);
                 }
             // what the house would not have (a hospital's arcade machine, its robot arm)
@@ -45,7 +55,7 @@ namespace Stealth.Level
             if (room.Id != Layout.VaultRoom)
                 foreach (var p in b.Pieces)
                     if (!PropBelonging.Belongs(Layout.PlanKind, p.Kind) || !PropBelonging.BelongsIn(Layout.PlanKind, room.Type, p.Kind)
-                        || (Layout.InBasement(room) && !PropBelonging.InBasement(p.Kind))) return false;
+                        || (Layout.InBasement(room) && !PropBelonging.InBasement(p.Kind))) return WalkReport.No("does not belong here");
             // one water cooler, one clock… per room
             foreach (var p in b.Pieces)
             {
@@ -55,7 +65,7 @@ namespace Stealth.Level
                 if (p.Kind == PropKind.SortingTable && room.Type == RoomType.Archive) cap = 2; // (the vent climb's step besides the one in the middle)
                 int n = RoomCounts.TryGetValue(p.Kind, out int have) ? have : 0;
                 foreach (var q in b.Pieces) if (q.Kind == p.Kind) n++;
-                if (n > cap * CapScale) return false;
+                if (n > cap * CapScale) return WalkReport.No("over the room's cap");
             }
             foreach (var p in b.Pieces)
             {
@@ -63,18 +73,19 @@ namespace Stealth.Level
                 if (!p.Solid)
                 {
                     var hung = PropFootprints.FootAt(p.Kind, p.Pos, p.Yaw);
-                    if (KeepClear[f].Overlaps(Grow(hung, 0.06f)) || Taken[f].Overlaps(Grow(hung, -0.02f))) return false; // a thin thing: a margin round it
-                    if (!Inside.OnFloor(f, room.Id, PropFootprints.HungSpan(p.Kind, p.Pos, p.Yaw), PropFootprints.WallClear)) return false; // its ends off the side walls
+                    if (KeepClear[f].Overlaps(Grow(hung, 0.06f)) || Taken[f].Overlaps(Grow(hung, -0.02f))) return WalkReport.No("hung over a doorway or a piece"); // a thin thing: a margin round it
+                    if (!Inside.OnFloor(f, room.Id, PropFootprints.HungSpan(p.Kind, p.Pos, p.Yaw), PropFootprints.WallClear)) return WalkReport.No("hung off the wall's end"); // its ends off the side walls
                     continue;
                 }
                 var r = PropFootprints.FootAt(p.Kind, p.Pos, p.Yaw);
-                if (!Inside.OnFloor(f, room.Id, r, PropFootprints.WallClear) || !Clear(f, r, gap)) return false;
+                if (!Inside.OnFloor(f, room.Id, r, PropFootprints.WallClear)) return WalkReport.No("off the room's floor");
+                if (!Clear(f, r, gap)) return WalkReport.No(!WalkReport.TraceRefusals ? null : KeepClear[f].Overlaps(r) ? $"{p.Kind} on a kept spot {KeptAt(f, r)}" : $"{p.Kind} on a piece");
                 if (front is Vector3 n)
                 {
                     // a walkway in front of a group along a wall: nothing placed there already, and still the room's floor
                     var way = Rect.MinMaxRect(Mathf.Min(r.xMin, r.xMin + n.x * ahead), Mathf.Min(r.yMin, r.yMin + n.z * ahead),
                                               Mathf.Max(r.xMax, r.xMax + n.x * ahead), Mathf.Max(r.yMax, r.yMax + n.z * ahead));
-                    if (Taken[f].Overlaps(way)) return false;
+                    if (Taken[f].Overlaps(way)) return WalkReport.No("a piece in its walkway");
                 }
                 rects.Add(r);
             }
@@ -85,10 +96,10 @@ namespace Stealth.Level
                 // an aisle to the other furniture and most of one to the walls; the kept spots (a doorway's own depth,
                 // the square a patrol stands on) only need a step: an aisle more around them kept every table out of
                 // a room under 7 × 5 m
-                if (Taken[f].Overlaps(Grow(all, aisle)) || KeepClear[f].Overlaps(Grow(all, 0.3f)) || !Inside.OnFloor(f, room.Id, all, aisle * 0.7f)) return false;
+                if (Taken[f].Overlaps(Grow(all, aisle)) || KeepClear[f].Overlaps(Grow(all, 0.3f)) || !Inside.OnFloor(f, room.Id, all, aisle * 0.7f)) return WalkReport.No("no aisle round it");
             }
-            if (!Openings.RoomToOpen(room, b)) return false; // doors and drawers: room to open, nothing put in the way of those already there
-            if (rects.Count > 0 && !Walker.StaysWalkable(room, rects)) return false;
+            if (!Openings.RoomToOpen(room, b)) return WalkReport.No("no room to open"); // doors and drawers: room to open, nothing put in the way of those already there
+            if (rects.Count > 0 && !Walker.StaysWalkable(room, rects)) return WalkReport.No("cuts the room's walk");
             // pieces of one group may touch each other, but not other groups
             int group = GroupCount++;
             foreach (var p in b.Pieces)

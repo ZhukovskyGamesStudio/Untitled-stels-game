@@ -32,6 +32,8 @@ RWTexture2D<float4> _Out;        // rgb: the light arriving (irradiance), a: ray
 // a texel: its place (w: its room's first fixture), its normal (w: how many fixtures its room has)
 StructuredBuffer<float4> _Texels;
 int _TexelBase, _TexelCount;
+// mode 8: a fixture that would give a texel less than this is not asked (the timed bake: 2e-3; a reference: 0, every one)
+float _BakeCut;
 
 uint Pcg(inout uint s)
 {
@@ -328,7 +330,8 @@ float3 Bounce(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct acc
     return sum / samples;
 }
 
-// A texel of the bake: its room's fixtures, each by _Samples rays (rgb: the light that arrives, a: rays traced).
+// A texel of the bake: its room's fixtures, each by _Samples rays (rgb: the light that arrives, a: rays traced);
+// _Samples 0: nothing hides them (the same light with no shadow, to tell a fixture's shape from what stands in its way).
 float4 BakeTexel(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, int t, inout uint seed)
 {
     float4 a = _Texels[t * 2], b = _Texels[t * 2 + 1];
@@ -340,9 +343,11 @@ float4 BakeTexel(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct 
     for (int k = first; k < first + count; k++)
     {
         float4 c = _Fixtures[k * FIXTURE_STRIDE], h = _Fixtures[k * FIXTURE_STRIDE + 1];
+        if (P.y > c.y - 0.002) continue; // (level with its face or above it: a face lights only what is under it — the ceiling it is set in gets nothing)
         float3 e = _Fixtures[k * FIXTURE_STRIDE + 2].rgb * max(0.0, dot(N, RectVector(P, c.xyz, h.x, h.y)));
-        if (max(e.r, max(e.g, e.b)) < 2e-3) continue;
-        E += e * Seen(info, accel, from, k, _Samples, seed, rays);
+        float most = max(e.r, max(e.g, e.b));
+        if (most <= 0.0 || most < _BakeCut) continue;
+        E += e * (_Samples > 0 ? Seen(info, accel, from, k, _Samples, seed, rays) : 1.0);
     }
     return float4(E, rays);
 }

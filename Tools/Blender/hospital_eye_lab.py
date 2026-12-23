@@ -2,6 +2,10 @@
 glazing workbench (glazing_bench), the lens edging machine on its cabinet (lens_edger) and the wall rack of job trays
 (lens_tray_rack). Brief: Logs/designed/specialty/brief.md, section 3.
 
+Colours are the game's, not this file's (the part rules in SurfacesBuilder): since 2026-12-22 the casework is off-white
+carcasses with pigeon-blue door and drawer fronts, wood tops on the dry benches and grey tops where it is wet; the
+words below still describe the first, all-white look.
+
 How they are made (the eye clinic's look: white and cool pale grey cabinetry, satin black and brushed steel on the
 instruments; medical equipment is moulded off-white plastic with pale grey and satin black details):
 - the glazing bench is two white laminate drawer pedestals with a knee space between them under a 30 mm pale grey

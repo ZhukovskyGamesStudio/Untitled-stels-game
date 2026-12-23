@@ -235,8 +235,9 @@ namespace Stealth.Level
 
         void AdmissionsIsland(GroupSpot s, double roll)
         {
-            // the admissions desk (where no wall took it), rows of waiting seats back to back
-            if (roll < 0.45 && !HasReception())
+            // the admissions desk where no wall took it — whatever the roll: a lobby without its reception came by the luck
+            // of the house's rolls (HospitalBuildingTests) —, then rows of waiting seats back to back
+            if (!HasReception())
             {
                 s.Add(PropKind.ReceptionDesk, s.P(0, 0), s.Face);
                 s.Add(PropKind.Chair, s.P(0, -0.85f), s.Face);

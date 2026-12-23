@@ -47,10 +47,19 @@ namespace Stealth.Level
             }
         }
 
+        /// <summary>
+        /// A hospital kitchen's missing table: the wall passes' first tries all ask for it (some 10 m of wall, a try every
+        /// 0.25 m), after them these of 100 rolls (the rest go on down the roll table).
+        /// </summary>
+        const int KitchenTableTries = 40, KitchenTableRolls = 34;
+
         float KitchenWall(GroupSpot s, int roll)
         {
             if (!HasFridge) return s.Single(PropKind.Fridge, 0.75f); // every kitchen has its fridge
-            if (!HasTable)
+            // (a hospital's pantry asks for it at its first tries, then on a third of the rolls only: where its doors' and the
+            // robots' kept floor left the table no wall, every group of the wall passes was this one, refused — the room stood
+            // with a sink and a fridge)
+            if (!HasTable && (!Clinic || TableTries++ < KitchenTableTries || roll < KitchenTableRolls))
             {   // and its table: by the wall, a chair on each side of it
                 var table = s.P(0, 0.5f + WallGap);
                 s.Add(PropKind.RoundTable, table, 0);
@@ -97,7 +106,8 @@ namespace Stealth.Level
             { s.Single(PropKind.PantryCabinet, 0.95f); s.Item(s.P(0, PropFootprints.BackOf(PropKind.PantryCabinet), 1.315f)); return 0.95f; }
         }
 
-        float KitchenAnchor(GroupSpot s, int option)
+        /// <summary>The kitchen run by <paramref name="option"/> (the whole run, its shorter half, the sink and the fridge); a hospital's staff room takes the two smaller ones.</summary>
+        internal static float KitchenAnchor(GroupSpot s, int option)
         {
             switch (option)
             {

@@ -43,6 +43,110 @@ namespace Stealth.Tests
             Assert.AreEqual((0, 1), (grid.RoomAt(0, Wall, 3), grid.RoomAt(0, Wall + 1, 3)));
         }
 
+        [Test]
+        public void AShortLampByAWallDoesNotLightTheRoomBehindIt()
+        {
+            var grid = new LightGrid(TwoRooms(true)); // (a passage 2 m wide in the middle of the wall at x = 4 m: z from 1 to 3)
+            var lamp = new Vector3(3.8f, 1.2f, 0.4f); // (in the first room, a hand from the wall, by the corner)
+            Vector3 up = Vector3.up, left = Vector3.left, right = Vector3.right;
+            Assert.IsFalse(grid.WallBetween(new Vector3(2f, 0f, 0.6f), up, lamp), "its own room's floor");
+            Assert.IsFalse(grid.WallBetween(new Vector3(3.9f, 1f, 0.3f), left, lamp), "its own side of the wall");
+            Assert.IsTrue(grid.WallBetween(new Vector3(4.6f, 0f, 0.4f), up, lamp), "the floor behind the wall");
+            Assert.IsTrue(grid.WallBetween(new Vector3(4.1f, 1.5f, 0.4f), right, lamp), "the wall's far face");
+            Assert.IsTrue(grid.WallBetween(new Vector3(5f, 1.5f, 0.05f), Vector3.forward, lamp), "the side wall of the room behind, by the corner");
+            // through the open passage light goes; and the line that misses it does not
+            var byPassage = new Vector3(3.5f, 1.2f, 2f);
+            Assert.IsFalse(grid.WallBetween(new Vector3(5f, 0f, 2f), up, byPassage), "straight through the passage");
+            Assert.IsTrue(grid.WallBetween(new Vector3(4.3f, 0f, 3.9f), up, byPassage), "round the passage's jamb");
+            // a door is shut for these lamps
+            var shut = new LightGrid(TwoRooms(false));
+            Assert.IsTrue(shut.WallBetween(new Vector3(5f, 0f, 2f), up, byPassage));
+            // off the plan nothing is said: the yard's lamps are not ours to shut
+            Assert.IsFalse(grid.WallBetween(new Vector3(-1f, 0f, 2f), up, byPassage));
+            Assert.IsFalse(grid.WallBetween(new Vector3(5f, 0f, 2f), up, new Vector3(9f, 1f, 2f)));
+            // the storey below (a plan of one floor: off it) and the bits the shader reads
+            Assert.IsFalse(grid.WallBetween(new Vector3(2f, -1f, 2f), up, byPassage));
+            Assert.AreNotEqual(0u, grid.Cells[0] & LightGrid.Inside);
+            Assert.AreEqual(0u, grid.Cells[0] & LightGrid.Slanted);
+            // a lamp on the cells' lines or their corner: the walk ends at the lamp, not past it
+            foreach (var node in new[] { new Vector3(3f, 1.2f, 2f), new Vector3(3f, 1.2f, 2.2f), new Vector3(2.8f, 1.2f, 2f) })
+                foreach (var at in new[] { new Vector3(2.25f, 0f, 2.75f), new Vector3(3.6f, 0f, 1.3f), new Vector3(1.2f, 0f, 0.3f), new Vector3(3.9f, 0f, 3.9f) })
+                    Assert.IsFalse(grid.WallBetween(at, up, node), $"a lamp at {node} and its own room's floor at {at}");
+            // a lamp in the wall itself (the exit sign over a door) lights both rooms
+            var sign = new Vector3(4f, 2.2f, 0.6f);
+            Assert.IsFalse(grid.WallBetween(new Vector3(3f, 0f, 0.6f), up, sign));
+            Assert.IsFalse(grid.WallBetween(new Vector3(5f, 0f, 0.6f), up, sign));
+            Assert.IsFalse(grid.WallBetween(new Vector3(5f, 0f, 0.6f), up, new Vector3(4.04f, 2.2f, 0.6f)));
+            Assert.IsTrue(grid.WallBetween(new Vector3(5f, 0f, 0.6f), up, new Vector3(3.9f, 1.2f, 0.6f)), "a lamp on the wall's face is in its room");
+        }
+
+        /// <summary>A slab is a wall too: a short lamp a storey up does not light the room under it, and lights its own.</summary>
+        [Test]
+        public void AShortLampAStoreyUpIsShutByTheSlab()
+        {
+            var plan = new HousePlan(2, 16, 8);
+            for (int f = 0; f < 2; f++)
+                for (int z = 0; z < 8; z++)
+                    for (int x = 0; x < 16; x++) plan.Set(f, x, z, CellKind.Room, f);
+            plan.Rooms.Add(new PlanRoom { Id = 0, Area = 32f });
+            plan.Rooms.Add(new PlanRoom { Id = 1, Floor = 1, Area = 32f });
+            plan.DeriveWalls();
+            var grid = new LightGrid(plan);
+            float storey = LevelMetrics.FloorHeight;
+            Assert.IsTrue(grid.WallBetween(new Vector3(2f, 0f, 2f), Vector3.up, new Vector3(2f, storey + 1.2f, 2f)), "the slab between");
+            Assert.IsTrue(grid.WallBetween(new Vector3(2f, 1.2f, 2f), Vector3.right, new Vector3(3f, storey + 1.2f, 2.6f)));
+            Assert.IsFalse(grid.WallBetween(new Vector3(2f, storey, 2f), Vector3.up, new Vector3(3f, storey + 1.2f, 2.6f)), "its own storey");
+        }
+
+        /// <summary>The shader's copy of the walk (RoomGI.hlsl) has the grid's numbers.</summary>
+        [Test]
+        public void TheShadersWalkHasTheGridsNumbers()
+        {
+            string hlsl = System.IO.File.ReadAllText("Assets/_Game/Art/Shaders/RoomGI.hlsl");
+            StringAssert.Contains($"#define GI_INSIDE 0x{LightGrid.Inside:X8}u", hlsl);
+            StringAssert.Contains($"#define GI_SLANTED 0x{LightGrid.Slanted:X8}u", hlsl);
+            StringAssert.Contains($"#define GI_OPEN_UP 0x{LightGrid.OpenUp:X8}u", hlsl);
+            StringAssert.Contains($"#define GI_BLOCK_X 0x{LightGrid.BlockX:X8}u", hlsl);
+            StringAssert.Contains($"#define GI_BLOCK_Z 0x{LightGrid.BlockZ:X8}u", hlsl);
+            StringAssert.Contains($"#define GI_WALK_STEPS {LightGrid.WalkSteps}", hlsl);
+            StringAssert.Contains(System.FormattableString.Invariant($"#define GI_IN_WALL {LightGrid.InWall}"), hlsl);
+        }
+
+        [Test]
+        public void InAHouseAShortLampIsShutByEveryWallOnItsRowAndByNothingElse()
+        {
+            foreach (var (seed, level) in new[] { (7, 3), (42, 5), (99991, 4) })
+            {
+                var plan = TestHouses.Get(seed, level).Plan;
+                var grid = new LightGrid(plan);
+                var rng = new System.Random(5);
+                int asked = 0, shut = 0;
+                for (int n = 0; n < 6000; n++)
+                {
+                    // a lamp in the middle of a room's cell and a point of the floor on its row or its column, up to 3 m off
+                    int f = rng.Next(plan.Floors), x = rng.Next(plan.NX), z = rng.Next(plan.NZ), reach = rng.Next(1, 7);
+                    bool alongX = rng.Next(2) == 0;
+                    int ax = alongX ? x + (rng.Next(2) == 0 ? reach : -reach) : x, az = alongX ? z : z + (rng.Next(2) == 0 ? reach : -reach);
+                    if (ax < 0 || az < 0 || ax >= plan.NX || az >= plan.NZ) continue;
+                    if (grid.RoomAt(f, x, z) < 0 || grid.RoomAt(f, ax, az) < 0) continue;
+                    bool open = true, slanted = false;
+                    for (int k = Mathf.Min(ax, x); k <= Mathf.Max(ax, x); k++) slanted |= (grid.Cells[(f * plan.NZ + z) * plan.NX + k] & LightGrid.Slanted) != 0u;
+                    for (int k = Mathf.Min(az, z); k <= Mathf.Max(az, z); k++) slanted |= (grid.Cells[(f * plan.NZ + k) * plan.NX + x] & LightGrid.Slanted) != 0u;
+                    if (slanted) continue;
+                    for (int k = Mathf.Min(ax, x); k < Mathf.Max(ax, x) && open; k++) open = grid.Opens(f, k, z, 1, 0);
+                    for (int k = Mathf.Min(az, z); k < Mathf.Max(az, z) && open; k++) open = grid.Opens(f, x, k, 0, 1);
+                    float y = f * LevelMetrics.FloorHeight;
+                    var lamp = new Vector3((x + 0.5f) * HousePlan.Res, y + 1.2f, (z + 0.5f) * HousePlan.Res);
+                    var at = new Vector3((ax + 0.2f + 0.6f * (float)rng.NextDouble()) * HousePlan.Res, y, (az + 0.2f + 0.6f * (float)rng.NextDouble()) * HousePlan.Res);
+                    asked++;
+                    if (!open) shut++;
+                    Assert.AreEqual(!open, grid.WallBetween(at, Vector3.up, lamp), $"seed {seed}: a lamp at cell {x},{z} of floor {f} and the floor at cell {ax},{az}");
+                }
+                Assert.Greater(asked, 500, $"seed {seed}");
+                Assert.Greater(shut, 20, $"seed {seed}");
+            }
+        }
+
         /// <summary>RoomGI.hlsl reads the bits themselves: they say what <see cref="LightGrid.Opens"/> does.</summary>
         [Test]
         public void TheShadersBitsSayTheSame()

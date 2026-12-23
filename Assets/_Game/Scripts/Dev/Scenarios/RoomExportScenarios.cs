@@ -39,7 +39,7 @@ using Object = UnityEngine.Object;
 namespace Stealth.Dev
 {
     /// <summary>
-    /// Autopilot scenarios of the picture's light and surfaces (see <see cref="DevAutomation"/>): RoomExportScenario, ValueScenario, OcclusionScenario, GiSwitchScenario, TaskLightScenario, AreaScenario, CostScenario, NowScenario, AuditScenario, FinishScenario.
+    /// Autopilot scenarios of the picture's light and surfaces (see <see cref="DevAutomation"/>): RoomExportScenario, ValueScenario, OcclusionScenario, GiSwitchScenario, TaskLightScenario, AreaScenario, CostScenario, NowScenario, RoomGlossScenario, AuditScenario, FinishScenario.
     /// </summary>
     public sealed class RoomExportScenarios : DevScenarioSet
     {
@@ -65,10 +65,10 @@ namespace Stealth.Dev
 
         /// <summary>
         /// What the hospital's finishes are multiplied by to be as they were before 2026-12-08, near white (the floor 0.66,
-        /// the walls 0.8): they are now as bright as real ones (a vinyl floor ~0.33, painted walls ~0.56) — the path traced
+        /// the walls 0.8): they are now as bright as real ones (a vinyl floor ~0.28 since 2026-12-22, painted walls ~0.6) — the path traced
         /// room's "e_albedo".
         /// </summary>
-        internal static readonly Dictionary<string, float> OldFinishes = new() { ["Clinic_Floor"] = 2f, ["Clinic_Wall"] = 1f / 0.7f, ["Clinic_WardWall"] = 1f / 0.7f, ["Theatre_Wall"] = 1f / 0.7f };
+        internal static readonly Dictionary<string, float> OldFinishes = new() { ["Clinic_Floor"] = 2.4f, ["Clinic_Wall"] = 1f / 0.7f, ["Clinic_WardWall"] = 1f / 0.7f, ["Theatre_Wall"] = 1f / 0.7f };
 
         /// <summary>
         /// The scenario "value": the path traced room (roomexport) said the picture was flat because the finishes were near
@@ -390,6 +390,36 @@ namespace Stealth.Dev
             }, null, 0, 2);
         }
 
+        /// <summary>
+        /// The scenario "roomgloss" (2026-12-23): does the light a matt surface's gloss should turn back explain why floors,
+        /// wall bases and furniture are darker than the traced room (the solver-brightness finding)? What does not mirror its
+        /// room reflects nothing of the light from all round today. The same eye: as now; matt surfaces turning back the
+        /// room's solved light (`_RoomGIGloss`, SurfaceLighting.hlsl); rough mirrors no darker than it too (`_RoomGIMetal`:
+        /// the steel sink black in shade); that alone; the earlier try, the room's picture on matt surfaces; then under the
+        /// neutral curve with the whole bounce — the traced picture's neighbours — as now, with both, and each of the two
+        /// without any occlusion (what is left of the gap then is not the gloss). KINDS, AT (stand at such a piece),
+        /// EXPORT=1 writes the room out for the path tracer as "roomexport" does.
+        /// </summary>
+        internal IEnumerator RoomGlossScenario()
+        {
+            string[] all = { "" };
+            Action NoOcclusion() => Both(SsaoParam("Intensity", 0f), Mat(all, "_ShapeShade", v => 0f), Mat(all, "_Contact", v => 0f), Mat(all, "_Corners", v => 0f));
+            Action Gloss(float matt, float metal) => Both(Global("_RoomGIGloss", matt), Global("_RoomGIMetal", metal));
+            Action Traced() => Both(NeutralGrade(), GIMode(0), Bounce(1f));
+            return RoomShots("roomgloss", !string.IsNullOrEmpty(Opt("export")), new (string, Func<Action>)[]
+            {
+                ("a_now", () => null),
+                ("b_gloss", () => Gloss(1f, 0f)),
+                ("c_gloss_metal", () => Gloss(1f, 1f)),
+                ("d_metal", () => Gloss(0f, 1f)),
+                ("e_matte_mirrors", () => MirrorsOnMatte()),
+                ("f_agx", Traced),
+                ("g_agx_gloss", () => Both(Traced(), Gloss(1f, 1f))),
+                ("h_agx_no_occlusion", () => Both(Traced(), NoOcclusion())),
+                ("i_agx_gloss_no_occlusion", () => Both(Traced(), Gloss(1f, 1f), NoOcclusion())),
+            }, null, 0, 2);
+        }
+
         /// <summary>The scenario "now": the room as the game draws it, from three of its corners.</summary>
         internal IEnumerator NowScenario() => RoomShots("now", false, new (string, Func<Action>)[] { ("now", () => null) }, null, 0, 3);
 
@@ -528,6 +558,17 @@ namespace Stealth.Dev
             Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
             Me.Cheats.RequestCheat(Cheat.Invisible, true);
             MeshBatcher.KeepReadable = export; // (the house built next keeps its merged meshes in system memory: the export reads them)
+            // (PROBEBACK=0: the sideways light gathered at the probe itself, as until 2026-12-23; other metres — to compare)
+            if (float.TryParse(Opt("probeback"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float probeBack)) RoomRadiosity.Back = probeBack;
+            RoomRadiosity.NoTail = !string.IsNullOrEmpty(Opt("notail")); // (NOTAIL=1: the bounce as it was solved until 2026-12-22, to compare)
+            // (GIMODE=1: the rooms solved without their furniture, 2: without their finishes' colours too; NODRESS=1: no light of
+            // screens, equipment or windows — to see what each gives the room against a traced picture)
+            if (int.TryParse(Opt("gimode"), out int giMode)) RoomGIField.GIMode = giMode;
+            // (ROUNDS=n: the solve's rounds — 1 is the first bounce alone; with NOTAIL=1 the bounces one by one, beside a
+            // picture traced with as many (ROOMREF_BOUNCES). WINDOWALBEDO=0..1: the grey of an outer window's part of its wall)
+            if (int.TryParse(Opt("rounds"), out int giRounds)) RoomRadiosity.Rounds = giRounds;
+            if (float.TryParse(Opt("windowalbedo"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float pane)) RoomGIField.WindowAlbedo = pane;
+            RoomGIField.ShutGlassDoors = !string.IsNullOrEmpty(Opt("shutglass")); // (SHUTGLASS=1: no bounce through the doors of glass)
             var kind = Enum.TryParse<HouseKind>(Arg("-housekind"), out var k) ? k : HouseKind.Hospital;
             var want = (Arg("-kinds") ?? "Lab").Split(',');
             int corner = int.TryParse(Arg("-corner"), out int cn) ? cn : 0;
@@ -544,9 +585,10 @@ namespace Stealth.Dev
             // (with -at: a room that holds such a piece, if any of the kind does)
             string at = Opt("at");
             bool Holds(PlanRoom r) => !string.IsNullOrEmpty(at) && l.Props.Any(p => p.Kind.ToString().IndexOf(at, StringComparison.OrdinalIgnoreCase) >= 0 && l.RoomAt(p.Position) == r);
-            var room = l.Rooms.Where(r => want.Contains(r.Type.ToString()) && r.Levels == 1 && r.Id < lit.Length && lit[r.Id])
+            bool dark = !string.IsNullOrEmpty(Opt("dark")); // (DARK=1: a room of the kind with its lamps off — what comes in from next door)
+            var room = l.Rooms.Where(r => want.Contains(r.Type.ToString()) && r.Levels == 1 && r.Id < lit.Length && lit[r.Id] != dark)
                 .OrderByDescending(Holds).ThenByDescending(r => r.Area).FirstOrDefault();
-            if (room == null) { Log($"roomexport: no lit room of the kind; the house has {string.Join(", ", l.Rooms.GroupBy(r => r.Type).Select(g => $"{g.Key} x{g.Count()}"))}"); yield break; }
+            if (room == null) { Log($"roomexport: no {(dark ? "dark" : "lit")} room of the kind; the house has {string.Join(", ", l.Rooms.GroupBy(r => r.Type).Select(g => $"{g.Key} x{g.Count()}"))}"); yield break; }
             var from = CornersOf(l, room).Skip(corner).FirstOrDefault();
             if (from == default) from = CornersOf(l, room).FirstOrDefault();
             var target = room.Center + Vector3.up * 0.9f;
@@ -559,6 +601,8 @@ namespace Stealth.Dev
             LookFrom(from, target);
             Log($"roomexport: house seed {l.Seed}, room {room.Type} {room.Id}, {room.Area:0} m², bounds {room.Bounds}, floor {room.Floor}");
             yield return new WaitForSeconds(2.5f);
+            // (after the eye has come up into the house: the style writes the screens' glow again while it does)
+            if (!string.IsNullOrEmpty(Opt("nodress"))) { Dressing(false); yield return new WaitForSeconds(3f); }
             foreach (var (name, on) in variants)
             {
                 var undo = on();
@@ -613,6 +657,27 @@ namespace Stealth.Dev
             yield return new WaitForSeconds(3f);
             try { ExportRoom(l, room, dir); }
             catch (Exception e) { Log($"roomexport: FAIL — {e}"); }
+            // (the solve's own account of the room: where its lamps' light lands, what its surfaces send on)
+            var balance = RoomGIField.BalanceOf(room.Id, out int burning, out float given);
+            if (balance != null)
+            {
+                float lands = 0f, sent = 0f;
+                for (int b = 0; b < balance.GetLength(0); b++) { lands += balance[b, 1]; sent += balance[b, 2]; }
+                Log(FormattableString.Invariant($"roomexport: solve, {burning} lamps giving {given:0.00}: {lands:0.00} lands, {sent:0.00} is sent on; gi mode {RoomGIField.GIMode}, tail {!RoomRadiosity.NoTail}, rounds {RoomRadiosity.Rounds}, window {RoomGIField.WindowAlbedo:0.##}, probes back {RoomRadiosity.Back:0.###}, glass door sides {RoomGIField.GlassDoorSides}"));
+                for (int b = 0; b < balance.GetLength(0); b++)
+                    Log(FormattableString.Invariant($"roomexport: solve, {RoomRadiosity.Room.BalanceKinds[b]}: {balance[b, 0]:0.0} m², {balance[b, 1]:0.000} lands, {balance[b, 2]:0.000} sent on"));
+            }
+            // (the same in finer bands, with what each sends in one bounce to the ceiling at five places off the lamp:
+            // Logs/onelamp/landing.py casts the same at the exported meshes)
+            var offsets = new[] { new Vector2(-0.6f, 0f), new Vector2(-1.2f, 0.6f), new Vector2(-2.2f, 0f), new Vector2(-3.5f, 1f), new Vector2(-4.5f, -2f) };
+            var bands = RoomGIField.BandsOf(room.Id, offsets, out var lampAt);
+            if (bands != null)
+            {
+                Log($"roomexport: read, {RoomGIField.LastSolveInfo}");
+                Log(FormattableString.Invariant($"roomexport: bands, lamp at {lampAt.x:0.00}, {lampAt.y:0.00}, {lampAt.z:0.00}: area, lands, sent on, then to the ceiling at each place"));
+                for (int b = 0; b < bands.GetLength(0); b++)
+                    Log(FormattableString.Invariant($"roomexport: band {RoomRadiosity.Room.BandNames[b]}: {bands[b, 0]:0.0} m², {bands[b, 1]:0.000}, {bands[b, 2]:0.000} | {bands[b, 3]:0.0000} {bands[b, 4]:0.0000} {bands[b, 5]:0.0000} {bands[b, 6]:0.0000} {bands[b, 7]:0.0000}"));
+            }
             DevFlags.NoStreaming = streamed;
             MeshBatcher.KeepReadable = false;
             Log("roomexport: done");
@@ -634,8 +699,16 @@ namespace Stealth.Dev
             public bool shadows, roomLamp;
             public int room;
         }
+        /// <summary>
+        /// A point of the room seen through one pixel (from the top left), and the light the game puts on it there, linear, as
+        /// lamps give it: <c>total</c> — what the room's probes carry (the bounce and the carried fixtures' own light),
+        /// <c>direct</c> — the carried fixtures' part of it, <c>drawn</c> — the lights the engine draws (inverse square, range,
+        /// cone or cookie, cosine; none through a collider between). The path tracer reads its own light at the same pixel.
+        /// </summary>
+        [Serializable] class ExSample { public int x, y; public float[] position, normal, total, direct, drawn; public string on; }
         [Serializable] class ExScene
         {
+            public List<ExSample> samples = new();
             public int seed, room, width, height;
             public string roomType, tonemap;
             public float[] boundsMin, boundsMax, eye, forward, up, ambient;
@@ -857,6 +930,45 @@ namespace Stealth.Dev
                 }
                 scene.lights.Add(e);
             }
+            // the game's light at a grid of points the eye sees, to set beside the path tracer's at the same pixels
+            const int Across = 48, Down = 27;
+            // (a lamp the light budget has put out stays enabled with nothing to light: a panel's light is in the probes then)
+            var drawnLights = Object.FindObjectsByType<Light>().Where(x => x != null && x.enabled && x.gameObject.activeInHierarchy && x.intensity > 0f && x.cullingMask != 0
+                && (x.type == LightType.Point || x.type == LightType.Spot) && x.GetComponentInParent<Stealth.Player.PlayerController>() == null).ToList();
+            int still = ~LevelMetrics.MovingMask; // (players, robots and loose things are not in the export)
+            for (int sy = 0; sy < Down; sy++)
+                for (int sx = 0; sx < Across; sx++)
+                {
+                    var pixel = new Vector3((sx + 0.5f) / Across * Screen.width, (sy + 0.5f) / Down * Screen.height, 0f);
+                    if (!Physics.Raycast(cam.ScreenPointToRay(pixel), out var hit, 60f, still, QueryTriggerInteraction.Ignore)) continue;
+                    if (!RoomGIField.LightAt(hit.point, hit.normal, out var total, out var direct)) continue;
+                    var drawn = Vector3.zero;
+                    var off = hit.point + hit.normal * 0.03f;
+                    foreach (var light in drawnLights)
+                    {
+                        var to = light.transform.position - hit.point;
+                        float dist = to.magnitude, facing = Vector3.Dot(hit.normal, to) / Mathf.Max(dist, 1e-4f);
+                        if (facing <= 0f || dist >= light.range) continue;
+                        float shape = light.type == LightType.Spot ? LightMath.SpotFactor(Vector3.Angle(-to, light.transform.forward), light.innerSpotAngle, light.spotAngle)
+                            : !lampOf.TryGetValue(light, out var lamp) || light.cookie == null ? 1f
+                            : light.cookie == lamp.PoolCookie ? LightMath.PoolCookie(-to.y / dist, LightMath.SoftCeilingShare)
+                            : LightMath.Cookie(-to.y / dist, light.cookie == lamp.Cookie ? 0f : LightMath.SoftCeilingShare);
+                        // (the engine's fade: inverse square, cut smoothly at the range — with no nearest distance)
+                        float far = dist * dist / (light.range * light.range), window = Mathf.Clamp01(1f - far * far);
+                        float e = light.intensity * window * window / Mathf.Max(dist * dist, 1e-4f) * shape * facing;
+                        // (a lamp drawn without a shadow map is hidden by nothing; the line stops short of the lamp: its own fitting is no shadow)
+                        if (e <= 1e-5f || (light.shadows != LightShadows.None
+                            && Physics.Linecast(off, light.transform.position - to / dist * Mathf.Min(0.25f, dist * 0.5f), still, QueryTriggerInteraction.Ignore))) continue;
+                        var c = light.color.linear;
+                        if (light.useColorTemperature) c *= Mathf.CorrelatedColorTemperatureToRGB(light.colorTemperature);
+                        drawn += new Vector3(c.r, c.g, c.b) * e;
+                    }
+                    scene.samples.Add(new ExSample
+                    {
+                        x = Mathf.FloorToInt(pixel.x), y = Screen.height - 1 - Mathf.FloorToInt(pixel.y), position = F(hit.point), normal = F(hit.normal),
+                        total = F(total), direct = F(direct), drawn = F(drawn), on = hit.collider.transform.parent != null ? $"{hit.collider.transform.parent.name}/{hit.collider.name}" : hit.collider.name,
+                    });
+                }
             File.WriteAllText(Path.Combine(dir, "scene.json"), JsonUtility.ToJson(scene, true));
             Log($"roomexport: {scene.meshes.Count} meshes ({scene.meshes.Sum(m => m.indices / 3)} triangles), {scene.materials.Count} materials, {textures.Count} textures, {scene.lights.Count} lights ({scene.lights.Count(x => x.roomLamp && x.room == room.Id)} lamps of the room); {unread} meshes not read, {outside} with nothing in the box → {dir}");
         }

@@ -57,6 +57,7 @@ namespace Stealth.Level
         static readonly HashSet<PropKind> Shoved = new()
         {
             PropKind.Chair, PropKind.MeetingChair, PropKind.OperatorChair, PropKind.BarStool,
+            PropKind.OperatorStool, // (a technician's stool before a bench's drawers: without it a clinic lab's bench groups were refused whenever a stool came with them)
             PropKind.TrashBin, PropKind.PaperBin, PropKind.SanitaryBin,
         };
 

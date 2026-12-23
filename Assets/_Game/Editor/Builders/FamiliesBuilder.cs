@@ -237,16 +237,19 @@ namespace Stealth.EditorTools
             // blotches and its floors and ceilings flat (play of P46, 2026-12-05)
             // (as bright as real ones — painted walls reflect about 0.55, a vinyl floor a third: they were 0.8 and 0.66, and
             // every lit room of the hospital an even white box; KitFinishTests holds the floors to it)
-            SurfacesBuilder.WallPaint("Clinic_Wall", "B7C9C4", 0.12f);
+            // (the clinic's paint a warm off-white and the theatres' panels a neutral white, as bright as they were: both were
+            // mint — B7C9C4, C4D1CA — over a blue-grey and a mint floor, so a room was one hue from floor to ceiling and its
+            // white furniture had nothing to stand against; the lighting design test of 2026-12-22)
+            SurfacesBuilder.WallPaint("Clinic_Wall", "CFCDC3", 0.12f);
             SurfacesBuilder.WallPaint("Clinic_WardWall", "CFC4B2", 0.12f);
-            SurfacesBuilder.WallPaint("Theatre_Wall", "C4D1CA", 0.25f);
+            SurfacesBuilder.WallPaint("Theatre_Wall", "CDD1CF", 0.25f);
             SurfacesBuilder.Finish("Clinic_Guard", "vinyl", "99B5C7", StyleKitBuilder.KitPart.Wall, gloss: 0.1f);
             // a hospital's sheet vinyl is polished: the ceiling panels lie in it as long soft streaks (smoothness 0.78: a
             // satin to semi-gloss floor finish, as it was at the texture's 0.52 × 1.5) — at 1.2 the floor read as matt and nothing of the lamps showed in it (rendering report,
             // step 7). The streak is all but even: with the relief's slow waves at 0.25 and the texture's sheen swinging
             // 0.46–0.58 the floor read as wet with dark patches (play of 2026-12-10)
-            SurfacesBuilder.Finish("Clinic_Floor", "vinyl", "959DA1", StyleKitBuilder.KitPart.Floor, gloss: 0.6f);
-            SurfacesBuilder.Finish("Theatre_Floor", "vinyl", "8CB3A6", StyleKitBuilder.KitPart.Floor, gloss: 0.6f);
+            SurfacesBuilder.Finish("Clinic_Floor", "vinyl", "8A9195", StyleKitBuilder.KitPart.Floor, gloss: 0.6f);
+            SurfacesBuilder.Finish("Theatre_Floor", "vinyl", "8AA39B", StyleKitBuilder.KitPart.Floor, gloss: 0.6f); // (greyer than its 8CB3A6: that mint tinted the whole room through its bounce, white walls and ceiling too)
             foreach (var n in new[] { "Clinic_Floor", "Theatre_Floor" })
                 {
                 var polished = AssetDatabase.LoadAssetAtPath<Material>($"{StyleKitBuilder.KitMaterialsDir}/{n}.mat");

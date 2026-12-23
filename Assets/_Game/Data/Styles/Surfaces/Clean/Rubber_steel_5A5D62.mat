@@ -143,7 +143,7 @@ Material:
     - _QueueOffset: 0
     - _ReceiveFog: 1
     - _ReceiveShadows: 1
-    - _Relief: 0.8
+    - _Relief: 0.3
     - _ReliefTile: 1.6
     - _RoomHeight: 2.75
     - _Scratches: 0.45754516

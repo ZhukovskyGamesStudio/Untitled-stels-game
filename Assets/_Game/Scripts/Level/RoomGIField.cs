@@ -32,6 +32,32 @@ namespace Stealth.Level
         }
         static float s_GIStrength;
 
+        static readonly int LampWallRangeId = Shader.PropertyToID("_LampWallRange");
+
+        /// <summary>
+        /// The short spots that have no shadow map (<see cref="LightGrid.ShortLamp"/>) are shut in by the plan's walls
+        /// (StealthWallBetween in the surfaces' shader). Off only for a comparison (scenario "leaks").
+        /// </summary>
+        public static bool ShutShortLamps
+        {
+            get => s_ShutShortLamps;
+            set
+            {
+                s_ShutShortLamps = value;
+                Shader.SetGlobalFloat(LampWallRangeId, value ? LightGrid.ShortLamp : 0f);
+            }
+        }
+        static bool s_ShutShortLamps = true;
+
+        /// <summary>What that rule says of a point of the world and a lamp — a wall or a slab of the plan between them (scenario "leaks"; false with no house).</summary>
+        public static bool WallBetween(Vector3 point, Vector3 normal, Vector3 lamp)
+        {
+            var field = s_Bound;
+            if (field == null || field.m_Grid == null) return false;
+            var corner = new Vector3(field.m_Origin.x, 0f, field.m_Origin.y);
+            return field.m_Grid.WallBetween(point - corner, normal, lamp - corner);
+        }
+
         /// <summary>
         /// What a window gives its room at night (linear, as bright as a surface standing in it would be lit; black =
         /// none): the town's glow behind the blinds, soft and without a shadow's edge (StyleSky.WindowGlow). It is part
@@ -185,6 +211,18 @@ namespace Stealth.Level
         }
         static int s_GIMode;
         static int s_Reread;
+        /// <summary>
+        /// Development: the grey (linear albedo) an outer window's part of its wall has in the solve instead of its own
+        /// (<see cref="RoomRadiosity.WindowAlbedo"/>); under 0 (the default): its own. To measure what the glass and the
+        /// blinds send back beside a traced room (0.6: as wall, as until 2026-12-23). Set before the house is read (the
+        /// room export's WINDOWALBEDO).
+        /// </summary>
+        public static float WindowAlbedo = -1f;
+        /// <summary>Development: no bounced light through the doors of glass (as until 2026-12-23), to compare. Set before the house is read (the room export's SHUTGLASS=1).</summary>
+        public static bool ShutGlassDoors;
+        /// <summary>The cell sides of the house's glass doors the last read found (the room export prints it).</summary>
+        public static int GlassDoorSides => s_Bound != null ? s_Bound.m_GlassDoors : 0;
+        int m_GlassDoors;
         /// <summary>Development: the surfaces' colours changed under a standing house — read them and solve again.</summary>
         public static void RereadSurfaces() => s_Reread++;
 
@@ -246,6 +284,135 @@ namespace Stealth.Level
             level = levels[room];
             // (every lamp of the room as it burns now — grid panels, carried or keys, and plain lamps: ten times a second)
             lampsOn = field.m_Burning != null && room < field.m_Burning.Length && field.m_Burning[room];
+            return true;
+        }
+
+        /// <summary>
+        /// Development: where the light of a room's burning ceiling lamps lands in the solve and what its surfaces send on
+        /// (<see cref="RoomRadiosity.Room.Balance"/>), each lamp at the colour it burns with now; the lamps counted and
+        /// their whole light (π × intensity for a flat panel: what the solve's surfaces can get at most). Null: no solve.
+        /// </summary>
+        public static float[,] BalanceOf(int room, out int lamps, out float given)
+        {
+            var burning = BurningIn(room, out given);
+            lamps = burning?.Count ?? 0;
+            return burning == null ? null : s_Bound.m_GiRooms[room].Balance(burning);
+        }
+
+        /// <summary>
+        /// Development: <see cref="BalanceOf"/> in finer bands (<see cref="RoomRadiosity.Room.Bands"/>), with what each
+        /// band sends in one bounce to points of the room's ceiling: <paramref name="offsets"/> (x, z) from its first
+        /// burning lamp, <paramref name="lampAt"/>. Null: no solve, or no lamp burns there.
+        /// </summary>
+        public static float[,] BandsOf(int room, IReadOnlyList<Vector2> offsets, out Vector3 lampAt)
+        {
+            lampAt = default;
+            var burning = BurningIn(room, out _);
+            if (burning == null || burning.Count == 0) return null;
+            lampAt = burning[0].Position;
+            float ceiling = Mathf.Floor(lampAt.y / LevelMetrics.FloorHeight) * LevelMetrics.FloorHeight + LevelMetrics.WallHeight - 0.02f;
+            var points = new List<Vector3>();
+            foreach (var o in offsets) points.Add(new Vector3(lampAt.x + o.x, ceiling, lampAt.z + o.y));
+            return s_Bound.m_GiRooms[room].Bands(burning, points, Vector3.down);
+        }
+
+        /// <summary>A room's burning ceiling lamps as the solve takes them, at the colour they burn with now, and their whole light; null: no solve.</summary>
+        static List<RoomRadiosity.Lamp> BurningIn(int room, out float given)
+        {
+            given = 0f;
+            var field = s_Bound;
+            var plan = field?.m_Layout?.Plan;
+            if (plan == null || field.m_GiRooms == null || room < 0 || room >= field.m_GiRooms.Length) return null;
+            var burning = new List<RoomRadiosity.Lamp>();
+            foreach (var lamp in RoomLight.All)
+            {
+                if (lamp == null || lamp.Lamp == null || lamp.Dead) continue;
+                var at = lamp.Lamp.transform.position;
+                if (plan.SpaceAt(Mathf.Clamp(LevelLayout.FloorOf(at.y - 0.5f), 0, plan.Floors - 1), new Vector2(at.x, at.z)) != room) continue;
+                var output = lamp.Output;
+                if (output.maxColorComponent <= 1e-4f) continue;
+                var unit = UnitOf(lamp);
+                unit.Color = new Vector3(output.r, output.g, output.b);
+                burning.Add(unit);
+                given += Mathf.PI * (output.r + output.g + output.b) / 3f * (unit.Pool > 0f ? LightMath.PoolGain(unit.Pool) : 1f);
+            }
+            return burning;
+        }
+
+        /// <summary>
+        /// A ceiling lamp for the solve, in the light's own shape, at unit colour: the colour it burns with is multiplied
+        /// in when it is shown. The shape is the cookie the lamp is drawn with — RoomLight.Apply, LightMath.PoolCookie: a
+        /// flat panel's cosine, 2.26 of an even lamp's light straight down, none level with it or up; taken as an even
+        /// point the floor's bounce came out too weak and the walls' too strong.
+        /// </summary>
+        static RoomRadiosity.Lamp UnitOf(RoomLight lamp)
+        {
+            var light = lamp.Lamp;
+            bool spot = light.type == LightType.Spot;
+            bool pooled = !spot && LightSource.LampPool > 0f && lamp.PoolCookie != null;
+            bool soft = pooled || (LightSource.CeilingGlow > 0f && lamp.SoftCookie != null);
+            return new RoomRadiosity.Lamp
+            {
+                Position = light.transform.position,
+                Color = Vector3.one,
+                Range = light.range,
+                Outer = spot ? light.spotAngle : 0f,
+                Inner = spot ? light.innerSpotAngle : 0f,
+                Fixture = !spot,
+                Up = soft ? LightMath.SoftCeilingShare : 0f,
+                Pool = pooled ? LightSource.LampPool : 0f,
+            };
+        }
+
+        /// <summary>
+        /// The room's light on a surface as the surfaces' shader reads it (RoomGI.hlsl's RoomGIRead: the same cells, heights
+        /// and weights, without its step toward the eye for a face standing in a wall): <paramref name="total"/> — all the
+        /// probes carry there, <paramref name="direct"/> — of that, what comes straight from the fixtures the room carries.
+        /// Linear, as lamps give light, times <see cref="GIStrength"/>. Development (the room export's samples, set beside
+        /// the path tracer's); false outside the house's rooms or before a solve.
+        /// </summary>
+        public static bool LightAt(Vector3 point, Vector3 normal, out Vector3 total, out Vector3 direct)
+        {
+            total = direct = Vector3.zero;
+            var field = s_Bound;
+            var grid = field?.m_Grid;
+            if (grid == null || field.m_GiProbes == null || s_GIStrength <= 0f) return false;
+            var q = point + normal * LightGrid.NormalOffset;
+            int f = Mathf.FloorToInt(q.y / LevelMetrics.FloorHeight);
+            float gx = (q.x - field.m_Origin.x) / HousePlan.Res, gz = (q.z - field.m_Origin.y) / HousePlan.Res;
+            int x = Mathf.FloorToInt(gx), z = Mathf.FloorToInt(gz);
+            if (grid.RoomAt(f, x, z) < 0) return false;
+            float h = q.y - f * LevelMetrics.FloorHeight;
+            // (in the slab there is none, unless an atrium goes on up)
+            if (h > LevelMetrics.WallHeight + 0.15f && (grid.Cells[RoomRadiosity.CellIndex(grid, f, x, z)] & LightGrid.OpenUp) == 0u) return true;
+            float tx = gx - x - 0.5f, tz = gz - z - 0.5f;
+            int sx = tx >= 0f ? 1 : -1, sz = tz >= 0f ? 1 : -1;
+            tx = Mathf.Abs(tx);
+            tz = Mathf.Abs(tz);
+            bool openX = grid.Opens(f, x, z, sx, 0), openZ = grid.Opens(f, x, z, 0, sz);
+            bool openD = (openX && grid.Opens(f, x + sx, z, 0, sz)) || (openZ && grid.Opens(f, x, z + sz, sx, 0));
+            var heights = RoomRadiosity.Heights;
+            int lo = h < heights[1] ? 0 : 1;
+            float k = Mathf.Clamp01((h - heights[lo]) / (heights[lo + 1] - heights[lo]));
+            var sq = Vector3.Scale(normal, normal);
+            int ax = normal.x >= 0f ? 0 : 1, ay = normal.y >= 0f ? 2 : 3, az = normal.z >= 0f ? 4 : 5;
+            // (one probe, the ambient cube: each axis weighed by the normal's square along it)
+            Vector3 Probe(uint[] from, int layer, int cx, int cz)
+            {
+                int at = RoomRadiosity.ProbeIndex(grid, f, layer, cx, cz) * RoomRadiosity.Axes;
+                return RoomRadiosity.Unpack(from[at + ax]) * sq.x + RoomRadiosity.Unpack(from[at + ay]) * sq.y + RoomRadiosity.Unpack(from[at + az]) * sq.z;
+            }
+            Vector3 Layer(uint[] from, int layer)
+            {
+                var c = Probe(from, layer, x, z);
+                var cx = openX ? Probe(from, layer, x + sx, z) : c;
+                var cz = openZ ? Probe(from, layer, x, z + sz) : c;
+                var cd = openD ? Probe(from, layer, x + sx, z + sz) : (cx + cz) * 0.5f;
+                return Vector3.Lerp(Vector3.Lerp(c, cx, tx), Vector3.Lerp(cz, cd, tx), tz);
+            }
+            Vector3 Read(uint[] from) => from == null ? Vector3.zero : Vector3.Lerp(Layer(from, lo), Layer(from, lo + 1), k) * s_GIStrength;
+            total = Read(field.m_GiProbes);
+            direct = Vector3.Min(Read(field.m_GiDirect), total);
             return true;
         }
 
@@ -331,6 +498,12 @@ namespace Stealth.Level
         bool m_SurfaceStale;
         int m_Finishes, m_Furnished;
         float m_ReadMs;
+        /// <summary>
+        /// The heights the furniture's parts are met at from above, a cell's points in a row; where the lowest part met at
+        /// each point starts; whose paint is met (kept between reads: a house is read a few times as it fills).
+        /// </summary>
+        float[] m_Heights, m_Lows;
+        int[] m_Owners;
         float m_RetryAt; // after a failed solve: try again then, not every frame
         int m_Faults;
         const int MaxFaults = 3;
@@ -473,24 +646,7 @@ namespace Stealth.Level
                     carried[room].Add(new List<RoomRadiosity.Lamp>());
                     groups++;
                 }
-                // (in the light's own shape, at unit colour: the colour it burns with is multiplied in when it is shown.
-                // The shape is the cookie the lamp is drawn with — RoomLight.Apply, LightMath.PoolCookie: a flat panel's
-                // cosine, 2.26 of an even lamp's light straight down, none level with it or up; taken as an even point the
-                // floor's bounce came out too weak and the walls' too strong)
-                bool spot = light.type == LightType.Spot;
-                bool pooled = !spot && LightSource.LampPool > 0f && lamp.PoolCookie != null;
-                bool soft = pooled || (LightSource.CeilingGlow > 0f && lamp.SoftCookie != null);
-                var unit = new RoomRadiosity.Lamp
-                {
-                    Position = at,
-                    Color = Vector3.one,
-                    Range = light.range,
-                    Outer = spot ? light.spotAngle : 0f,
-                    Inner = spot ? light.innerSpotAngle : 0f,
-                    Fixture = !spot,
-                    Up = soft ? LightMath.SoftCeilingShare : 0f,
-                    Pool = pooled ? LightSource.LampPool : 0f,
-                };
+                var unit = UnitOf(lamp);
                 lamps[room][g].Add(unit);
                 // (a ceiling grid's panels: those without a Light of their own light the probes themselves; one with a
                 // Light does while the light budget has it out — Recombine)
@@ -644,6 +800,14 @@ namespace Stealth.Level
                     }
                     parts.Beyond[r] = beyond.ToArray();
                     parts.In[r] = new Vector3[beyond.Count][][];
+                    // (a room joined only by a door of glass: no lamp's own light is counted through its panes — the lamps
+                    // with a light are drawn through them, the panels nothing draws are not)
+                    var clear = new bool[beyond.Count];
+                    for (int k = 0; k < room.LinkCount; k++)
+                    {
+                        int b = beyond.IndexOf(room.LinkTo(k).room);
+                        if (b >= 0 && room.LinkShare(k) >= 1f) clear[b] = true;
+                    }
                     var solve = new List<RoomRadiosity.Room.Part>();
                     var where = new List<(int b, int g)>();
                     for (int b = 0; b < beyond.Count; b++)
@@ -658,7 +822,7 @@ namespace Stealth.Level
                             {
                                 var (other, theirs) = room.LinkTo(k);
                                 if (other != beyond[b] || theirs < 0 || theirs >= from[g].Length) continue;
-                                incoming[k] = from[g][theirs];
+                                incoming[k] = from[g][theirs] * room.LinkShare(k);
                                 lit |= incoming[k].sqrMagnitude > 1e-10f;
                             }
                             if (!lit) continue;
@@ -678,7 +842,7 @@ namespace Stealth.Level
                             // a lit room open to a corridor lights the corridor's floor at its edge, as robots count it)
                             var local = parts.In[r][b][g];
                             var beyondCarried = carried[beyond[b]][g];
-                            if (beyondCarried.Count > 0)
+                            if (beyondCarried.Count > 0 && clear[b])
                             {
                                 var with = local ?? new Vector3[size];
                                 if (room.Spill(grid, beyondCarried, with)) local = with;
@@ -1004,7 +1168,27 @@ namespace Stealth.Level
                         list.Add(i);
                     }
             }
+            // the outer windows: no finish lies over one, and it is no wall — its part of the wall sends back what its
+            // blinds and glass do (RoomRadiosity.WindowAlbedo). A wall's piece is a cell wide and about WallStep tall, a
+            // window covers some of it: the piece is that much the window's grey.
+            var panes = new List<(Vector3 center, Vector3 inward, float width)>();
+            foreach (var (center, yaw, width) in LevelGeometry.WindowSpots(m_Layout))
+                panes.Add((center, Quaternion.Euler(0f, yaw, 0f) * Vector3.forward, width));
+            float paneGrey = WindowAlbedo >= 0f ? WindowAlbedo : RoomRadiosity.WindowAlbedo;
+            // (a storey's pieces; the lower storey of a hall of several is cut a little taller, its windows' share 2 % short)
+            float pieceHeight = LevelMetrics.WallHeight / Mathf.Max(1, Mathf.RoundToInt(LevelMetrics.WallHeight / RoomRadiosity.WallStep));
             Vector3? Finish(Vector3 p, Vector3 n)
+            {
+                var own = Own(p, n);
+                if (Mathf.Abs(n.y) > 0.5f) return own;
+                foreach (var (center, inward, width) in panes)
+                {
+                    float cover = RoomRadiosity.WindowCover(p - center, n, inward, width, res, pieceHeight);
+                    if (cover > 0f) return Vector3.Lerp(own ?? Vector3.one * RoomRadiosity.WallAlbedo, Vector3.one * paneGrey, cover);
+                }
+                return own;
+            }
+            Vector3? Own(Vector3 p, Vector3 n)
             {
                 int x = Mathf.FloorToInt(p.x / res), z = Mathf.FloorToInt(p.z / res);
                 if (x < 0 || z < 0 || x >= grid.NX || z >= grid.NZ || !byCell.TryGetValue(Cell(FloorOfY(p.y), x, z), out var list)) return null;
@@ -1022,10 +1206,26 @@ namespace Stealth.Level
                 return null;
             }
 
-            // the furniture: every solid box of a placed piece marks the cells under it, the piece's paint its colour
+            // the furniture: every solid part of a placed piece is met from straight above at a lattice of points; a cell those
+            // points mostly cover is a box as high as what is met there on the average, the colour what is seen from above
+            const int side = RoomRadiosity.TopSamples, per = side * side;
+            float step = res / side;
             var bottom = new float[grid.Count];
             var top = new float[grid.Count];
             var albedo = new Vector3[grid.Count];
+            if (m_Heights == null || m_Heights.Length != grid.Count * per)
+            {
+                m_Heights = new float[grid.Count * per];
+                m_Lows = new float[grid.Count * per];
+                m_Owners = new int[grid.Count * per];
+            }
+            else { Array.Clear(m_Heights, 0, m_Heights.Length); Array.Clear(m_Owners, 0, m_Owners.Length); }
+            float[] heights = m_Heights; // (over the storey's floor; 0: nothing met)
+            float[] lows = m_Lows;       // (where the lowest part met there starts, over the floor; read only where something is met)
+            int[] owners = m_Owners;     // (whose paint is met there: its place in paints, from 1)
+            var paints = new List<Vector3>();
+            var touched = new List<int>();
+            var down = new Ray(Vector3.zero, Vector3.down);
             int furnished = 0;
             m_Screens.Clear();
             m_Standing.Clear();
@@ -1036,7 +1236,7 @@ namespace Stealth.Level
                 else StandingOf(prop, m_Standing);
                 // (a lamp: it would shut its own light in; a bench or a fridge with working lights is furniture like any other)
                 if ((prop.GetComponentInChildren<Light>(true) != null && prop.GetComponentInChildren<EquipmentLight>(true) == null) || prop.GetComponentInChildren<RoomLight>(true) != null) continue;
-                Vector3? paint = null;
+                int paint = 0;
                 foreach (var col in prop.GetComponentsInChildren<Collider>())
                 {
                     if (col == null || !col.enabled || col.isTrigger) continue;
@@ -1044,26 +1244,48 @@ namespace Stealth.Level
                     int f = FloorOfY(b.min.y + 0.1f);
                     float y0 = f * LevelMetrics.FloorHeight;
                     if (b.max.y - y0 < 0.25f || b.min.y - y0 > LevelMetrics.WallHeight * 0.8f) continue; // (low things on the floor, things on the ceiling; a desk's thin top counts)
-                    for (int x = Mathf.Max(0, Mathf.CeilToInt(b.min.x / res - 0.5f)); x <= Mathf.Min(grid.NX - 1, Mathf.FloorToInt(b.max.x / res - 0.5f)); x++)
-                        for (int z = Mathf.Max(0, Mathf.CeilToInt(b.min.z / res - 0.5f)); z <= Mathf.Min(grid.NZ - 1, Mathf.FloorToInt(b.max.z / res - 0.5f)); z++)
+                    float from = b.max.y + 0.05f, reach = b.size.y + 0.1f, low = Mathf.Max(b.min.y - y0, 0f);
+                    int x1 = Mathf.Min(grid.NX * side - 1, Mathf.FloorToInt(b.max.x / step - 0.5f)), z1 = Mathf.Min(grid.NZ * side - 1, Mathf.FloorToInt(b.max.z / step - 0.5f));
+                    for (int sx = Mathf.Max(0, Mathf.CeilToInt(b.min.x / step - 0.5f)); sx <= x1; sx++)
+                        for (int sz = Mathf.Max(0, Mathf.CeilToInt(b.min.z / step - 0.5f)); sz <= z1; sz++)
                         {
-                            int c = Cell(f, x, z);
+                            int x = sx / side, z = sz / side;
                             if (grid.RoomAt(f, x, z) < 0) continue;
-                            paint ??= PaintOf(prop);
-                            if (top[c] <= bottom[c]) { bottom[c] = b.min.y; top[c] = b.max.y; albedo[c] = paint.Value; furnished++; }
-                            else
-                            {
-                                if (b.max.y > top[c]) albedo[c] = paint.Value; // (the top one's colour: it is what the light sees)
-                                bottom[c] = Mathf.Min(bottom[c], b.min.y);
-                                top[c] = Mathf.Max(top[c], b.max.y);
-                            }
+                            down.origin = new Vector3((sx + 0.5f) * step, from, (sz + 0.5f) * step);
+                            if (!col.Raycast(down, out var hit, reach)) continue;
+                            int c = Cell(f, x, z), s = c * per + (sz - z * side) * side + sx - x * side;
+                            // (top is only a mark here: the cell is met; its heights come below, when every piece is in)
+                            if (top[c] == 0f) { top[c] = 1f; touched.Add(c); }
+                            if (heights[s] == 0f || low < lows[s]) lows[s] = low;
+                            float h = Mathf.Max(hit.point.y - y0, 0.001f);
+                            if (h <= heights[s]) continue;
+                            if (paint == 0) { paints.Add(PaintOf(prop)); paint = paints.Count; }
+                            heights[s] = h;
+                            owners[s] = paint;
                         }
                 }
             }
-            var things = new RoomRadiosity.Surfaces { Finish = Finish, Bottom = bottom, Top = top, Albedo = albedo };
+            foreach (int c in touched)
+            {
+                int f = c / (grid.NX * grid.NZ), z = c % (grid.NX * grid.NZ) / grid.NX, x = c % grid.NX;
+                int walls = (grid.Opens(f, x, z, -1, 0) ? 0 : 1) | (grid.Opens(f, x, z, 1, 0) ? 0 : 2) | (grid.Opens(f, x, z, 0, -1) ? 0 : 4) | (grid.Opens(f, x, z, 0, 1) ? 0 : 8);
+                float h = RoomRadiosity.TopOf(heights, c * per, walls);
+                if (h <= 0f) { top[c] = 0f; continue; } // (a corner of something: no box)
+                top[c] = f * LevelMetrics.FloorHeight + h;
+                bottom[c] = f * LevelMetrics.FloorHeight + RoomRadiosity.BottomOf(heights, lows, c * per);
+                var sum = Vector3.zero;
+                int met = 0;
+                for (int i = c * per; i < (c + 1) * per; i++)
+                    if (owners[i] > 0) { sum += paints[owners[i] - 1]; met++; }
+                albedo[c] = sum / met;
+                furnished++;
+            }
+            var glassDoors = ShutGlassDoors ? null : GlassDoors(m_Layout, grid);
+            m_GlassDoors = s_GIMode == 2 ? 0 : glassDoors?.Count ?? 0;
+            var things = new RoomRadiosity.Surfaces { Finish = Finish, Bottom = bottom, Top = top, Albedo = albedo, Panes = glassDoors };
             try { m_GiTask?.Wait(); } // (none runs: ReadSurfaces waits for it; kept for safety)
             catch (AggregateException e) { Debug.LogException(e); }
-            if (s_GIMode == 1) things = new RoomRadiosity.Surfaces { Finish = Finish };
+            if (s_GIMode == 1) things = new RoomRadiosity.Surfaces { Finish = Finish, Panes = glassDoors };
             m_GiRooms = RoomRadiosity.Build(grid, m_Layout.Plan.Rooms.Count, s_GIMode == 2 ? null : things);
             LastBiggestRoom = 0;
             for (int i = 0; i < m_GiRooms.Length; i++) LastBiggestRoom = Mathf.Max(LastBiggestRoom, m_GiRooms[i].PatchCount);
@@ -1075,11 +1297,61 @@ namespace Stealth.Level
             if (s_Bound == this) FurnitureHeights.Bake(ActiveLevel.Props, m_Origin, grid.NX * res, grid.NZ * res, grid.Floors);
         }
 
-        /// <summary>A piece's colour: its drawn materials' albedos weighed by the size of the parts that wear them (lights, screens and glass left out).</summary>
+        /// <summary>
+        /// The house's doors of glass between two rooms, as the solve takes them (<see cref="RoomRadiosity.Surfaces.Panes"/>):
+        /// the sliding doors whose panes cast no shadow — the lamps' own light is drawn through them shut, so the bounced
+        /// light follows, as much as the panes' share of the doorway and their satin glass let by. Not in a house
+        /// furnished as derelict: its leaf is a steel plate. Read off the doors as built (main thread).
+        /// </summary>
+        static Dictionary<(int f, int x, int z, int axis), (float passes, float returns)> GlassDoors(LevelLayout layout, LightGrid grid)
+        {
+            if (layout?.Plan == null || VisualStyles.HouseFamily == Stealth.Configs.ModelFamily.Derelict) return null;
+            Dictionary<(int, int, int, int), (float, float)> panes = null;
+            var sides = new List<(int x, int z, int axis)>();
+            for (int i = 0; i < layout.AutoDoors.Count && i < layout.DoorLooks.Count; i++)
+            {
+                if (layout.DoorLooks[i].Kind != DoorKind.Slide) continue;
+                var d = layout.DoorwayOf(i);
+                if (d.RoomA < 0 || d.RoomB < 0 || d.Wall < 0 || d.Wall >= layout.Plan.Walls.Count || layout.Plan.Walls[d.Wall].Shaped) continue;
+                var door = AutoDoor.ByIndex(i);
+                if (door == null) continue;
+                float glass = 0f;
+                foreach (var r in door.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (r.shadowCastingMode != ShadowCastingMode.Off || !r.gameObject.name.StartsWith("Glass")) continue;
+                    if (r.sharedMaterial == null || !r.sharedMaterial.name.Contains("Glass")) continue;
+                    if (!r.TryGetComponent<MeshFilter>(out var mesh) || mesh.sharedMesh == null) continue;
+                    // (a pane is thin: its face is its two longer sides — the leaf may stand along x or z, shut or slid
+                    // aside; a leaf's two panes are one mesh, the rail between them counted in: 5 % over)
+                    var s = r.bounds.size;
+                    glass += s.x * s.y * s.z / Mathf.Max(1e-4f, Mathf.Min(s.x, Mathf.Min(s.y, s.z)));
+                }
+                if (glass <= 0f) continue;
+                sides.Clear();
+                RoomRadiosity.DoorSides(d.Position, d.Rotation * Vector3.right, d.Width, sides);
+                // (only the sides between the door's own two rooms: on a short wall the clear width may reach past its end)
+                sides.RemoveAll(c =>
+                {
+                    int a = grid.RoomAt(d.Floor, c.x, c.z), b = grid.RoomAt(d.Floor, c.axis == 0 ? c.x + 1 : c.x, c.axis == 0 ? c.z : c.z + 1);
+                    return !((a == d.RoomA && b == d.RoomB) || (a == d.RoomB && b == d.RoomA));
+                });
+                if (sides.Count == 0) continue;
+                float share = Mathf.Min(RoomRadiosity.SatinPasses, glass * RoomRadiosity.SatinPasses / (sides.Count * HousePlan.Res * LevelMetrics.DoorHeight));
+                panes ??= new Dictionary<(int, int, int, int), (float, float)>();
+                foreach (var c in sides) panes[(d.Floor, c.x, c.z, c.axis)] = (share, RoomRadiosity.GlassDoorAlbedo);
+            }
+            return panes;
+        }
+
+        /// <summary>
+        /// A piece's colour: its drawn materials' albedos weighed by the size of the parts that wear them. Lights, screens
+        /// and what is seen through are left out (what stands behind a pane or a cover sends the light back, taken as the
+        /// rest of the piece); a piece of nothing else is what its panes send back.
+        /// </summary>
         static Vector3 PaintOf(GameObject prop)
         {
-            var sum = Vector3.zero;
-            float weight = 0f;
+            Vector3 sum = Vector3.zero, clearSum = Vector3.zero;
+            float weight = 0f, clearWeight = 0f;
             foreach (var r in prop.GetComponentsInChildren<MeshRenderer>(true))
             {
                 var mats = r.sharedMaterials;
@@ -1091,11 +1363,12 @@ namespace Stealth.Level
                     if (m == null) continue;
                     var name = m.name;
                     if (name.Contains("Glow") || name.Contains("Eye") || name.Contains("Screen") || name.Contains("Glass") || name.Contains("Shadow") || name.Contains("Lit")) continue;
+                    if (SurfaceAlbedo.SeeThrough(m)) { clearSum += SurfaceAlbedo.Of(m) * w; clearWeight += w; continue; }
                     sum += SurfaceAlbedo.Of(m) * w;
                     weight += w;
                 }
             }
-            return weight > 0f ? sum / weight : Vector3.one * 0.4f;
+            return weight > 0f ? sum / weight : clearWeight > 0f ? clearSum / clearWeight : Vector3.one * 0.4f;
         }
 
         /// <summary>The holes in the slabs the stairs go up through (the light of the room below reaches up them).</summary>
@@ -1138,6 +1411,7 @@ namespace Stealth.Level
             Shader.SetGlobalBuffer(CellsId, m_Buffer);
             Shader.SetGlobalVector(GridId, new Vector4(m_Grid.NX, m_Grid.NZ, m_Grid.Floors, 1f / HousePlan.Res));
             Shader.SetGlobalVector(HeightsId, new Vector4(LevelMetrics.FloorHeight, LevelMetrics.WallHeight + 0.05f, LightGrid.NormalOffset, 0f));
+            Shader.SetGlobalFloat(LampWallRangeId, s_ShutShortLamps ? LightGrid.ShortLamp : 0f);
             m_GiRooms = RoomRadiosity.Build(m_Grid, plan.Rooms.Count);
             LastBiggestRoom = 0;
             for (int i = 0; i < m_GiRooms.Length; i++) LastBiggestRoom = Mathf.Max(LastBiggestRoom, m_GiRooms[i].PatchCount);
@@ -1179,6 +1453,8 @@ namespace Stealth.Level
             m_GiDirect = null;
             m_GiRooms = null;
             m_GiProbes = null;
+            m_Heights = m_Lows = null;
+            m_Owners = null;
             m_Parts = m_Solving = null;
             m_WasSettled = false;
             m_Recombine.Clear();
@@ -1199,11 +1475,14 @@ namespace Stealth.Level
         {
             s_EyeRoom = default;
             s_GIStrength = default;
+            s_ShutShortLamps = true;
             WindowGlow = ScreenGlow = default;
             NoMoonBounce = NoStandingBounce = default;
             LastSlowRooms = LastSolveInfo = "";
             MoonBounce = 1f;
             s_GIMode = s_Reread = default;
+            WindowAlbedo = -1f;
+            ShutGlassDoors = false;
             LastSolveMs = default;
             LastBiggestRoom = Solves = default;
             s_Bound = default;

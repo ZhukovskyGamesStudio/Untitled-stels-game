@@ -54,7 +54,8 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// A hospital's finishes after the first (mint paint over the blue guard band), one a house (<see cref="HospitalProfile.FinishOf"/>):
-        /// warm cream over a brown band and beige vinyl; white over sage and warm terrazzo; white over slate blue and blue vinyl;
+        /// warm cream over a brown band and beige vinyl; white over sage and warm terrazzo; white over slate blue and blue vinyl
+        /// (the rooms: sage over blue vinyl, white over grey: a wall and its floor are two colours, FinishContrastTests);
         /// an old building's white over green tiles and grey floor tiles. The wards and the staff rooms the same, softer.
         /// </summary>
         static void ClinicFinishes(RoomType t, List<RoomLook> looks, List<RoomFloor> floors)
@@ -66,8 +67,8 @@ namespace Stealth.EditorTools
             }
             bool way = t is RoomType.Corridor or RoomType.Lobby or RoomType.NurseStation;
             Add("Clinic_WardWall", "Paint_Band", 1f, 1f, "Fin_VinylBeige", 1.5f);
-            if (way) Add("Paint_White", "Paint_Sage", 1.2f, 2.5f, "Fin_TerrazzoWarm", 2f); else Add("Paint_Sage", "Clinic_Guard", 1f, 2f, "Fin_Vinyl", 1.5f);
-            if (way) Add("Paint_White", "Paint_Slate", 1.2f, 2.5f, "Fin_VinylBlue", 1.5f); else Add("Paint_White", "Clinic_Guard", 1f, 2f, "Fin_VinylBlue", 1.5f);
+            if (way) Add("Paint_White", "Paint_Sage", 1.2f, 2.5f, "Fin_TerrazzoWarm", 2f); else Add("Paint_Sage", "Clinic_Guard", 1f, 2f, "Fin_VinylBlue", 1.5f);
+            if (way) Add("Paint_White", "Paint_Slate", 1.2f, 2.5f, "Fin_VinylBlue", 1.5f); else Add("Paint_White", "Clinic_Guard", 1f, 2f, "Fin_Vinyl", 1.5f);
             if (way) Add("Paint_White", "Fin_TileGreen", 1.4f, 0.6f, "Fin_FloorTileGrey", 1.2f); else Add("Clinic_Wall", "Fin_TileWhite", 1.2f, 0.6f, "Fin_FloorTileBeige", 1.2f);
         }
 
@@ -217,9 +218,9 @@ namespace Stealth.EditorTools
                         {
                             // by what the archive is (ClinicRooms.ArchiveLayoutOf, in its order: DecorLooks.LookPick): the
                             // chart room's clinic paint over the guard band and blue vinyl; the compact store's slate paint over
-                            // grey floor tiles; the box store's painted block under a bare concrete ceiling over grey epoxy
+                            // dark floor tiles; the box store's painted block under a bare concrete ceiling over grey epoxy
                             looks.Add(Room(t, "Clinic_Wall", 2f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f)); floors.Add(Under(t, "Fin_VinylBlue", 1.5f));
-                            looks.Add(Room(t, "Paint_Slate", 2.5f, null, 0f, "Clinic_Ceiling", 1.2f)); floors.Add(Under(t, "Fin_FloorTileGrey", 1.2f));
+                            looks.Add(Room(t, "Paint_Slate", 2.5f, null, 0f, "Clinic_Ceiling", 1.2f)); floors.Add(Under(t, "Fin_FloorTileDark", 1.2f));
                             looks.Add(Room(t, "Fin_BlockPainted", 1.2f, "Fin_BlockGrey", 1.2f, "Ceiling_Concrete", 3f, 1.2f)); floors.Add(Under(t, "Shop_Floor", 2f));
                             continue;
                         }
@@ -255,11 +256,11 @@ namespace Stealth.EditorTools
                             floors.Add(Under(t, "Real_Laminate", 2f));
                         }
                         // an eye clinic's (third): the examination rooms in slate paint (a dim room for the charts and the
-                        // slit lamp) over the clinic's guard band and blue vinyl; the optician's shop in white over herringbone
+                        // slit lamp) over the clinic's guard band and warm terrazzo (blue vinyl under slate blue was one colour); the optician's shop in white over herringbone
                         if (t == RoomType.Infirmary)
                         {
                             looks.Add(Room(t, "Paint_Slate", 2.5f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));
-                            floors.Add(Under(t, "Fin_VinylBlue", 1.5f));
+                            floors.Add(Under(t, "Fin_TerrazzoWarm", 2f));
                         }
                         if (t == RoomType.Lobby)
                         {
@@ -268,16 +269,16 @@ namespace Stealth.EditorTools
                         }
                         if (t is RoomType.Infirmary or RoomType.Lobby) ClinicFinishes(t, looks, floors); // (a general hospital's, after the clinics' own)
                         // the clinics' imaging (second the dental clinic's, third the eye clinic's: DecorLooks.LookPick): the X-ray
-                        // room in white paint over the guard band and grey vinyl; the eye diagnostics dim, in slate over blue vinyl
+                        // room in white paint over the guard band and grey vinyl; the eye diagnostics dim, in slate over warm terrazzo
                         if (t == RoomType.Imaging)
                         {
                             looks.Add(Room(t, "Paint_White", 2.5f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));
                             floors.Add(Under(t, "Fin_Vinyl", 1.5f));
                             looks.Add(Room(t, "Paint_Slate", 2.5f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));
-                            floors.Add(Under(t, "Fin_VinylBlue", 1.5f));
+                            floors.Add(Under(t, "Fin_TerrazzoWarm", 2f));
                         }
                     }
-                    h.Grade.Temperature = 0f; // (cold lamps now: HouseLight)
+                    h.Grade.Temperature = 0f; // (the lamps carry the colour now: HouseLight)
                     h.Grade.Saturation = -3f;
                     h.Air.AmbientTint = new Color(0.97f, 1f, 1.03f);
                     break;
@@ -331,7 +332,7 @@ namespace Stealth.EditorTools
                             case RoomType.Kitchen:
                                 looks.Add(Room(t, "Home_KitchenWall", 2f, "Home_KitchenTile", 1.5f, "Home_Ceiling", 2f, 1.2f)); floors.Add(Under(t, "Home_KitchenFloor", 1.2f));
                                 looks.Add(Room(t, "Paint_White", 2.5f, "Fin_SubwayWhite", 1.5f, "Home_Ceiling", 2f, 0.6f)); floors.Add(Under(t, "Fin_FloorTileBeige", 1.2f));
-                                looks.Add(Room(t, "Paint_Sage", 2.5f, "Fin_TileCream", 1.4f, "Home_Ceiling", 2f, 0.6f)); floors.Add(Under(t, "Fin_VinylBeige", 1.5f));
+                                looks.Add(Room(t, "Paint_Sage", 2.5f, "Fin_TileCream", 1.4f, "Home_Ceiling", 2f, 0.6f)); floors.Add(Under(t, "Fin_FloorTileDark", 1.2f));
                                 break;
                             case RoomType.Bathroom:
                                 looks.Add(Room(t, "Home_BathTile", 1.2f, null, 0f, "Home_Ceiling", 2f)); floors.Add(Under(t, "Home_BathFloor", 0.8f));
@@ -395,8 +396,8 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// The kind of tubes each house has (research_notes/per-house-look.md): a cool hospital with warmer wards and cold
-        /// theatres, 840 office tubes a little green, warm flats off a tube-lit stairwell, a garage's old green tubes with a
+        /// The kind of tubes each house has (research_notes/per-house-look.md): a hospital in a warm white (4000 K to an eye
+        /// held at 5000 K) with cold theatres, 840 office tubes a little green, warm flats off a tube-lit stairwell, a garage's old green tubes with a
         /// warm office, the sodium-amber store of a warehouse, a cold data hall, the abandoned station's drifting tubes.
         /// The identity is in the light: the grades of these houses no longer warm or cool the picture.
         /// </summary>
@@ -410,7 +411,7 @@ namespace Stealth.EditorTools
                 case HouseKind.Headquarters: h.Light = new HouseLight { Kelvin = 3500, Tint = 0, Rooms = new[] { Lamp(RoomType.Lobby, 3000, 0), Lamp(RoomType.Meeting, 3000, 0) } }; break;
                 case HouseKind.DataCenter: h.Light = new HouseLight { Kelvin = 5500, Tint = 0, Rooms = new[] { Lamp(RoomType.Server, 6000, 0) } }; break;
                 case HouseKind.Warehouse: h.Light = new HouseLight { Kelvin = 4200, Tint = 2, Rooms = new[] { Lamp(RoomType.Storage, 2200, 0) } }; break;
-                case HouseKind.Hospital: h.Light = new HouseLight { Kelvin = 5000, Tint = 2, Rooms = new[] { Lamp(RoomType.Ward, 4000, 0), Lamp(RoomType.NurseStation, 4000, 0), Lamp(RoomType.Operating, 5500, -1), Lamp(RoomType.Imaging, 5500, 0), Lamp(RoomType.Morgue, 5500, 4) } }; break;
+                case HouseKind.Hospital: h.Light = new HouseLight { Kelvin = 4000, Tint = 0, Adapted = 5000, Rooms = new[] { Lamp(RoomType.Operating, 5500, -1), Lamp(RoomType.Imaging, 5500, 0), Lamp(RoomType.Morgue, 5500, 4) } }; break;
                 case HouseKind.Garage: h.Light = new HouseLight { Kelvin = 4500, Tint = 5, Rooms = new[] { Lamp(RoomType.Office, 3200, 0), Lamp(RoomType.Lounge, 3200, 0), Lamp(RoomType.Kitchen, 3200, 0) } }; break;
                 case HouseKind.Apartments: h.Light = new HouseLight { Kelvin = 2900, Tint = 0, Rooms = new[] { Lamp(RoomType.Corridor, 4000, 4), Lamp(RoomType.Lobby, 4000, 4), Lamp(RoomType.Hall, 4000, 4), Lamp(RoomType.Living, 2700, 0), Lamp(RoomType.Bedroom, 2700, 0), Lamp(RoomType.Bathroom, 3000, 0), Lamp(RoomType.Kitchen, 3000, 0) } }; break;
                 case HouseKind.Abandoned: h.Light = new HouseLight { Kelvin = 4300, Tint = 6, Rooms = new[] { Lamp(RoomType.Lab, 5000, 3), Lamp(RoomType.Server, 5500, 0) } }; break;

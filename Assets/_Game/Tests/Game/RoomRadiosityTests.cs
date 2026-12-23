@@ -65,6 +65,61 @@ namespace Stealth.Tests
                         Assert.AreEqual(Vector3.zero, Probe(grid, probes, layer, x, 3, axis), $"room 1, cell {x}, layer {layer}, axis {axis}");
         }
 
+        /// <summary>
+        /// The solve runs a few rounds, and in a pale room every bounce still carries most of the one before it: what the
+        /// rounds leave out is added as the tail of the series, by the room's own ratio. A short solve with the tail is the
+        /// long solve; without it the room's bounce is a fifth and more short (ceilings some 20 levels too dark against a
+        /// path traced room, 2026-12-22).
+        /// </summary>
+        [Test]
+        public void TheBouncesAfterTheLastRoundAreCountedToo()
+        {
+            Assert.AreEqual(0f, RoomRadiosity.Tail(0f));
+            Assert.AreEqual(1f, RoomRadiosity.Tail(0.5f), 1e-5f);
+            Assert.AreEqual(RoomRadiosity.Tail(RoomRadiosity.MaxGain), RoomRadiosity.Tail(1f), "a room of mirrors still ends");
+            var plan = TwoRooms();
+            var grid = new LightGrid(plan);
+            float floor = RoomRadiosity.FloorAlbedo, wall = RoomRadiosity.WallAlbedo, ceiling = RoomRadiosity.CeilingAlbedo;
+            try
+            {
+                // (a pale room: the rounds leave the most out)
+                RoomRadiosity.FloorAlbedo = 0.5f;
+                RoomRadiosity.WallAlbedo = 0.8f;
+                RoomRadiosity.CeilingAlbedo = 0.85f;
+                Vector3 gain = default;
+                // (a new room each time: a room keeps the ratio it measured in its first solve)
+                Vector3[] Solved(int rounds, bool tail)
+                {
+                    RoomRadiosity.Rounds = rounds;
+                    RoomRadiosity.NoTail = !tail;
+                    var room = RoomRadiosity.Build(grid, plan.Rooms.Count)[0];
+                    var light = new Vector3[room.ProbeCount * RoomRadiosity.Axes];
+                    Assert.IsTrue(room.Solve(new[] { LampOver(1.5f, 2f) }, null, light, null));
+                    gain = room.Gain;
+                    return light;
+                }
+                var whole = Solved(40, false);
+                var cut = Solved(RoomRadiosity.Bounces, false);
+                var closed = Solved(RoomRadiosity.Bounces, true);
+                Assert.Greater(gain.x, 0.5f, "a pale room keeps most of a bounce");
+                Assert.Less(gain.x, RoomRadiosity.MaxGain);
+                float Sum(Vector3[] light) => light.Sum(e => e.x + e.y + e.z);
+                Assert.Less(Sum(cut), 0.85f * Sum(whole), "the rounds alone leave much of a pale room's bounce out");
+                Assert.AreEqual(Sum(whole), Sum(closed), 0.06f * Sum(whole), "with the tail a short solve is the long one");
+                float most = whole.Max(e => e.x);
+                for (int i = 0; i < whole.Length; i++)
+                    if (whole[i].x > 0.3f * most) Assert.AreEqual(whole[i].x, closed[i].x, 0.2f * whole[i].x, $"probe value {i}");
+            }
+            finally
+            {
+                RoomRadiosity.FloorAlbedo = floor;
+                RoomRadiosity.WallAlbedo = wall;
+                RoomRadiosity.CeilingAlbedo = ceiling;
+                RoomRadiosity.Rounds = RoomRadiosity.Bounces;
+                RoomRadiosity.NoTail = false;
+            }
+        }
+
         /// <summary>The light budget takes panels in and out as the player walks: what each gives the probes is worked out once, at unit colour, and added up (RoomGIField).</summary>
         [Test]
         public void PanelsWorkedOutOneByOneAddUpToAllOfThem()
@@ -601,6 +656,244 @@ namespace Stealth.Tests
                 Assert.Greater(fast[0].Max(v => v.x), 0.01f, "the first room is lit");
                 for (int r = 0; r < fast.Length; r++) CollectionAssert.AreEqual(slow[r], fast[r], $"room {r} of a {plan.NX}×{plan.NZ} plan");
             }
+        }
+
+        [Test]
+        public void ACellsBoxIsAsHighAsWhatMostlyCoversIt()
+        {
+            const int n = RoomRadiosity.TopSamples * RoomRadiosity.TopSamples;
+            var heights = new float[3 * n];
+            // a bench's top over the whole cell, a lamp's arm over a tenth of it: the bench's height, hardly raised
+            for (int i = 0; i < n; i++) heights[i] = i < 3 ? 1.45f : 0.9f;
+            float bench = RoomRadiosity.TopOf(heights, 0);
+            Assert.That(bench, Is.GreaterThan(0.9f).And.LessThan(1.0f), "a thin part over a bench must not lift its box to its own height");
+            // a stool's corner: under half of the cell
+            for (int i = 0; i < n / 2; i++) heights[n + i] = 0.5f;
+            Assert.That(RoomRadiosity.TopOf(heights, n), Is.EqualTo(0f), "a cell under half covered is no box");
+            // just over half: a box as high as what is there
+            for (int i = 0; i <= n / 2; i++) heights[2 * n + i] = 0.75f;
+            Assert.That(RoomRadiosity.TopOf(heights, 2 * n), Is.EqualTo(0.75f).Within(1e-4f));
+        }
+
+        [Test]
+        public void ALockerAgainstAWallIsABoxThoughTheWallTakesTwoRowsOfItsCell()
+        {
+            const int side = RoomRadiosity.TopSamples, n = side * side;
+            var heights = new float[n];
+            var lows = new float[n];
+            // the wall on the cell's −z side: the locker stands on the three rows off it, four points of five along the wall
+            for (int row = RoomRadiosity.WallRows; row < side; row++)
+                for (int col = 0; col < 4; col++) heights[row * side + col] = 2f;
+            Assert.That(RoomRadiosity.TopOf(heights, 0), Is.EqualTo(0f), "12 points of 25: no box in the open");
+            Assert.That(RoomRadiosity.TopOf(heights, 0, 4), Is.EqualTo(2f).Within(1e-4f), "12 points of the 15 off the wall: a box");
+            // one wall leaves 15 points: 8 of them make a box, 7 do not
+            System.Array.Clear(heights, 0, n);
+            for (int i = 0; i < 7; i++) heights[n - 1 - i] = 2f;
+            Assert.That(RoomRadiosity.TopOf(heights, 0, 4), Is.EqualTo(0f), "7 points of 15");
+            heights[n - 8] = 2f;
+            Assert.That(RoomRadiosity.TopOf(heights, 0, 4), Is.EqualTo(2f).Within(1e-4f), "8 points of 15");
+            // between two walls a point's width is left: five points at least, whatever the share
+            System.Array.Clear(heights, 0, n);
+            for (int i = 0; i < 4; i++) heights[i] = 2f;
+            Assert.That(RoomRadiosity.TopOf(heights, 0, 3), Is.EqualTo(0f), "four points are no box");
+            heights[4] = 2f;
+            Assert.That(RoomRadiosity.TopOf(heights, 0, 3), Is.EqualTo(2f).Within(1e-4f), "five are");
+            // a cupboard on the wall (from 1.4 m) with a bench's end under three of its points: a box well off the floor
+            for (int i = 0; i < n; i++) { heights[i] = 2.1f; lows[i] = i < 3 ? 0f : 1.4f; }
+            Assert.That(RoomRadiosity.BottomOf(heights, lows, 0), Is.GreaterThan(1.2f).And.LessThan(1.4f));
+        }
+
+        /// <summary>
+        /// The rounds are bounces one by one (development: the room export's ROUNDS, set beside a picture traced with as
+        /// many): one round leaves the room its first bounce alone, every further one adds less than the one before.
+        /// </summary>
+        [Test]
+        public void EachRoundIsOneMoreBounce()
+        {
+            var plan = TwoRooms();
+            var grid = new LightGrid(plan);
+            try
+            {
+                float Sum(int rounds)
+                {
+                    RoomRadiosity.Rounds = rounds;
+                    RoomRadiosity.NoTail = true;
+                    var room = RoomRadiosity.Build(grid, plan.Rooms.Count)[0];
+                    var light = new Vector3[room.ProbeCount * RoomRadiosity.Axes];
+                    Assert.IsTrue(room.Solve(new[] { LampOver(1.5f, 2f) }, null, light, null));
+                    return light.Sum(e => e.x);
+                }
+                float one = Sum(1), two = Sum(2), three = Sum(3);
+                Assert.Greater(one, 0f, "the first bounce alone lights the room");
+                Assert.AreEqual(one, Sum(0), 1e-4f * one, "no solve runs less than one round");
+                Assert.Greater(two, one * 1.05f);
+                Assert.Greater(three, two);
+                Assert.Less(three - two, two - one, "each bounce carries less than the one before");
+            }
+            finally
+            {
+                RoomRadiosity.Rounds = RoomRadiosity.Bounces;
+                RoomRadiosity.NoTail = false;
+            }
+        }
+
+        /// <summary>
+        /// An outer window is no wall: its part of the wall sends back what its blinds and glass do, and a wall's piece
+        /// the window half covers is half the window's. Glass on furniture sends back only what of it is not see-through.
+        /// </summary>
+        [Test]
+        public void AWindowSendsBackWhatItsBlindsAndGlassDo()
+        {
+            Assert.That(RoomRadiosity.WindowAlbedo, Is.InRange(0.15f, 0.3f), "far under a painted wall's");
+            Assert.Less(RoomRadiosity.WindowAlbedo, 0.5f * RoomRadiosity.WallAlbedo);
+            // a storey's wall in four pieces, the window's middle 1.7 m up: the rows' middles lie −1.36, −0.67, 0.02 and 0.71 m from it
+            float piece = LevelMetrics.WallHeight / 4f;
+            float covered = 0f;
+            for (int row = 0; row < 4; row++)
+                for (int cell = -4; cell <= 4; cell++)
+                    covered += RoomRadiosity.WindowCover(cell * 0.5f + 0.1f, (row + 0.5f) * piece - LevelMetrics.WindowCenterY, LevelMetrics.WindowWidth, 0.5f, piece) * 0.5f * piece;
+            Assert.AreEqual(LevelMetrics.WindowWidth * LevelMetrics.WindowHeight, covered, 1e-3f, "the pieces' shares are the window, whole");
+            Assert.AreEqual(0f, RoomRadiosity.WindowCover(0f, (0.5f * piece) - LevelMetrics.WindowCenterY, LevelMetrics.WindowWidth, 0.5f, piece), "the wall under the sill is wall");
+            Assert.AreEqual(1f, RoomRadiosity.WindowCover(0f, 0f, LevelMetrics.WindowWidth, 0.5f, piece), 1e-5f);
+            Assert.AreEqual(0f, RoomRadiosity.WindowCover(LevelMetrics.WindowWidth, 0f, LevelMetrics.WindowWidth, 0.5f, piece), "the wall beside it too");
+
+            // whose wall a piece is: the window looks +z into its room, the piece 2 cm before the wall's line
+            Vector3 into = Vector3.forward, near = new Vector3(0.1f, 0f, 0.02f);
+            Assert.AreEqual(1f, RoomRadiosity.WindowCover(near, into, into, LevelMetrics.WindowWidth, 0.5f, piece), 1e-5f);
+            Assert.AreEqual(0f, RoomRadiosity.WindowCover(new Vector3(0.1f, 0f, -0.02f), -into, into, LevelMetrics.WindowWidth, 0.5f, piece), "the wall's other face is the street's");
+            Assert.AreEqual(0f, RoomRadiosity.WindowCover(new Vector3(0.1f, 0f, 0.52f), into, into, LevelMetrics.WindowWidth, 0.5f, piece), "the next wall along is not the window's");
+            Assert.AreEqual(0f, RoomRadiosity.WindowCover(near, Vector3.right, into, LevelMetrics.WindowWidth, 0.5f, piece), "nor a wall across it");
+            Assert.AreEqual(0f, RoomRadiosity.WindowCover(near + Vector3.up * LevelMetrics.FloorHeight, into, into, LevelMetrics.WindowWidth, 0.5f, piece), "nor the storey above");
+            // (turned a quarter: the window looks +x, the wall runs along z)
+            Assert.AreEqual(1f, RoomRadiosity.WindowCover(new Vector3(0.02f, 0f, -0.3f), Vector3.right, Vector3.right, LevelMetrics.WindowWidth, 0.5f, piece), 1e-5f);
+            Assert.AreEqual(0f, RoomRadiosity.WindowCover(new Vector3(0.02f, 0f, -1.6f), Vector3.right, Vector3.right, LevelMetrics.WindowWidth, 0.5f, piece));
+
+            var white = Vector3.one * 0.9f;
+            Assert.AreEqual(0.9f, SurfaceAlbedo.Through(white, 1f).x, 1e-5f, "what is not see-through is paint");
+            Assert.AreEqual(RoomRadiosity.GlassReflects, SurfaceAlbedo.Through(white, 0f).x, 1e-5f, "clear glass sends back a little");
+            Assert.That(SurfaceAlbedo.Through(white, 0.25f).x, Is.InRange(0.25f, 0.3f));
+        }
+
+        /// <summary>
+        /// A shut door of glass between two rooms lets the bounced light through as a window between rooms does — its
+        /// panes' share of it, and only where the door stands; to the grid the doorway stays shut.
+        /// </summary>
+        [Test]
+        public void AGlassDoorLetsItsShareOfTheBounceThrough()
+        {
+            var plan = TwoRooms();
+            var grid = new LightGrid(plan);
+            // the wall between the rooms runs along z at x = 4 m; a door 1.8 m wide in it, its middle at z = 2 m
+            var sides = new System.Collections.Generic.List<(int x, int z, int axis)>();
+            RoomRadiosity.DoorSides(new Vector3(4f, 0f, 2f), Vector3.forward, 1.8f, sides);
+            CollectionAssert.AreEqual(new[] { (7, 2, 0), (7, 3, 0), (7, 4, 0), (7, 5, 0) }, sides, "the cell sides in the door's clear width (1.6 m)");
+            sides.Clear();
+            RoomRadiosity.DoorSides(new Vector3(2f, 0f, 4f), Vector3.right, 1.8f, sides);
+            CollectionAssert.AreEqual(new[] { (2, 7, 1), (3, 7, 1), (4, 7, 1), (5, 7, 1) }, sides, "and of a door in a wall along x");
+
+            RoomRadiosity.Room[] With(float share, float returns = 0f)
+            {
+                var panes = new System.Collections.Generic.Dictionary<(int f, int x, int z, int axis), (float passes, float returns)>();
+                for (int z = 2; z <= 5; z++) panes[(0, 7, z, 0)] = (share, returns);
+                return RoomRadiosity.Build(grid, plan.Rooms.Count, new RoomRadiosity.Surfaces { Panes = panes });
+            }
+            Vector3 Beyond(RoomRadiosity.Room[] rooms)
+            {
+                var probes = ProbesOf(grid);
+                var through = new Vector3[rooms[0].LinkCount];
+                rooms[0].Solve(new[] { LampOver(2f, 2f) }, null, probes, through);
+                var incoming = new Vector3[rooms[1].LinkCount];
+                for (int k = 0; k < incoming.Length; k++)
+                {
+                    var (other, theirs) = rooms[1].LinkTo(k);
+                    Assert.AreEqual(0, other);
+                    incoming[k] = through[theirs] * rooms[1].LinkShare(k);
+                }
+                rooms[1].Solve(new RoomRadiosity.Lamp[0], incoming, probes, new Vector3[rooms[1].LinkCount]);
+                return Probe(grid, probes, 1, 9, 3, 1); // (beside the door, facing it)
+            }
+
+            Assert.AreEqual(0, RoomRadiosity.Build(grid, plan.Rooms.Count)[0].LinkCount, "no door of glass: the wall is shut");
+            var half = With(0.5f);
+            Assert.Greater(half[0].LinkCount, 0);
+            Assert.AreEqual(half[0].LinkCount, half[1].LinkCount, "the door is the same hole on both sides");
+            Assert.AreEqual(4 * 3, half[0].LinkCount, "four cells wide, the door's height in three pieces: the wall over it stays wall");
+            for (int k = 0; k < half[1].LinkCount; k++) Assert.AreEqual(0.5f, half[1].LinkShare(k));
+            Assert.IsFalse(grid.Opens(0, 7, 3, 1, 0), "the grid's doorway stays shut: no lamp is drawn through it for this");
+            var clear = Beyond(With(1f));
+            var dim = Beyond(half);
+            Assert.Greater(clear.x, 0.002f, "the room beyond is lit through the door");
+            Assert.AreEqual(0.5f, dim.x / clear.x, 0.04f, "by the panes' share");
+
+            // what the door does not let through it partly sends back into the lit room, and no more gets through for that
+            Vector3 Before(RoomRadiosity.Room[] rooms, out Vector3 reached)
+            {
+                var probes = ProbesOf(grid);
+                var through = new Vector3[rooms[0].LinkCount];
+                rooms[0].Solve(new[] { LampOver(2f, 2f) }, null, probes, through);
+                reached = through[0];
+                return Probe(grid, probes, 1, 6, 3, 0); // (in the lit room, a step before the door, facing it)
+            }
+            var black = Before(With(0.5f), out var reachedBlack);
+            var grey = Before(With(0.5f, 0.5f), out var reachedGrey);
+            Assert.Greater(grey.x, black.x * 1.02f, "the door's own share comes back");
+            Assert.AreEqual(reachedBlack.x, reachedGrey.x, reachedBlack.x * 0.2f, "what reaches the door is the room's light, not the door's own");
+            // and in the room beyond the door sends on all that came through: its own share is of that room's light only
+            var beyondGrey = Beyond(With(0.5f, 0.5f));
+            Assert.GreaterOrEqual(beyondGrey.x, dim.x * 0.98f, "what came through is not dimmed by what the door sends back");
+            Assert.Less(beyondGrey.x, dim.x * 1.35f);
+        }
+
+        /// <summary>
+        /// A wall reads the probe of the cell before it, and its light is gathered half a cell back, at the wall, not at
+        /// the probe: the lit floor at its foot counts (gathered at the probe that strip lay edge-on or behind, and
+        /// walls came out short). The same on all four sides.
+        /// </summary>
+        [Test]
+        public void AWallsLightCountsTheFloorAtItsFoot()
+        {
+            var plan = TwoRooms();
+            var grid = new LightGrid(plan);
+            // room 0 is 4 × 4 m; a lamp over the cell at the foot of a wall, and what that wall reads at the floor's height
+            float Read(float back, float lampX, float lampZ, int x, int z, int axis)
+            {
+                RoomRadiosity.Back = back;
+                try
+                {
+                    // (the values as solved, not packed for the card: the four walls must agree to a thousandth)
+                    var solved = RoomRadiosity.Build(grid, plan.Rooms.Count)[0];
+                    var light = new Vector3[solved.ProbeCount * RoomRadiosity.Axes];
+                    solved.Solve(new[] { LampOver(lampX, lampZ) }, null, light, null);
+                    int at = Enumerable.Range(0, solved.ProbeCount).First(i => solved.ProbeOf(i) == RoomRadiosity.ProbeIndex(grid, 0, 0, x, z));
+                    return light[at * RoomRadiosity.Axes + axis].x;
+                }
+                finally { RoomRadiosity.Back = RoomRadiosity.ProbeBack; }
+            }
+            // (the wall at x = 0 looks along +x: axis 0; at x = 4 along −x: 1; at z = 0 along +z: 4; at z = 4 along −z: 5)
+            var walls = new (float lampX, float lampZ, int x, int z, int axis)[]
+            {
+                (0.25f, 2.25f, 0, 4, 0), (3.75f, 2.25f, 7, 4, 1), (2.25f, 0.25f, 4, 0, 4), (2.25f, 3.75f, 4, 7, 5),
+            };
+            float first = 0f;
+            foreach (var w in walls)
+            {
+                float now = Read(RoomRadiosity.ProbeBack, w.lampX, w.lampZ, w.x, w.z, w.axis);
+                float before = Read(0f, w.lampX, w.lampZ, w.x, w.z, w.axis);
+                Assert.Greater(now, 0.01f, $"axis {w.axis}");
+                Assert.Greater(now, before * 1.3f, $"axis {w.axis}: gathered at the probe, the floor under it gave the wall nothing");
+                Assert.Less(now, before * 2.2f, $"axis {w.axis}");
+                if (first == 0f) first = now;
+                else Assert.AreEqual(first, now, first * 0.001f, $"axis {w.axis}: the four walls of a square room read alike");
+            }
+            // a face a cell further in has that strip of floor behind it
+            Assert.Greater(Read(RoomRadiosity.ProbeBack, 0.25f, 2.25f, 0, 4, 0), Read(RoomRadiosity.ProbeBack, 0.25f, 2.25f, 1, 4, 0));
+
+            // the share itself: nothing from behind the face or from a patch that looks away, and as the two cosines say
+            Assert.AreEqual(0f, RoomRadiosity.Room.Falls(0.25f, 0f, 1f, -1f));
+            Assert.AreEqual(0f, RoomRadiosity.Room.Falls(0.25f, -0.5f, 1f, -1f));
+            Assert.AreEqual(0f, RoomRadiosity.Room.Falls(0.25f, 0.5f, 1f, 0.2f));
+            // (a patch of 0.25 m² 2 m straight before the face, facing it: 0.25 ÷ (π 4 + 0.25))
+            Assert.AreEqual(0.25f / (Mathf.PI * 4f + 0.25f), RoomRadiosity.Room.Falls(0.25f, 2f, 4f, -2f), 1e-6f);
         }
     }
 }

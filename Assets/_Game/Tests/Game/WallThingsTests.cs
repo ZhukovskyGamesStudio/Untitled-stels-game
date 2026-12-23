@@ -36,6 +36,8 @@ namespace Stealth.Tests
             CollectionAssert.DoesNotContain(WallThings.For(HouseKind.Office, RoomType.Office), WallThing.Family);
             CollectionAssert.Contains(WallThings.For(HouseKind.Garage, RoomType.Workshop), WallThing.TinSign);
             CollectionAssert.Contains(WallThings.For(HouseKind.Hospital, RoomType.Corridor), WallThing.Health);
+            CollectionAssert.Contains(WallThings.For(HouseKind.Hospital, RoomType.Lab), WallThing.Health, "a clinical lab's walls are a clinic's");
+            CollectionAssert.DoesNotContain(WallThings.For(HouseKind.Office, RoomType.Lab), WallThing.Health, "an office's lab keeps the plant room's signs");
             CollectionAssert.Contains(WallThings.For(HouseKind.Business, RoomType.Corridor), WallThing.EvacPlan);
         }
 

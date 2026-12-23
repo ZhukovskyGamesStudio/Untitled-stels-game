@@ -44,6 +44,7 @@ namespace Stealth.Dev
         KindRoomsScenarios m_KindRoomsPart;
         LampsScenarios m_LampsPart;
         LeaksScenarios m_LeaksPart;
+        CloseupsScenarios m_CloseupsPart;
         LegsScenarios m_LegsPart;
         LivePerfRunsScenarios m_LivePerfRunsPart;
         LookShotsScenarios m_LookShotsPart;
@@ -101,6 +102,7 @@ namespace Stealth.Dev
         public KindRoomsScenarios KindRooms => m_KindRoomsPart ??= new KindRoomsScenarios(this);
         public LampsScenarios Lamps => m_LampsPart ??= new LampsScenarios(this);
         public LeaksScenarios Leaks => m_LeaksPart ??= new LeaksScenarios(this);
+        public CloseupsScenarios Closeups => m_CloseupsPart ??= new CloseupsScenarios(this);
         public LegsScenarios Legs => m_LegsPart ??= new LegsScenarios(this);
         public LivePerfRunsScenarios LivePerfRuns => m_LivePerfRunsPart ??= new LivePerfRunsScenarios(this);
         public LookShotsScenarios LookShots => m_LookShotsPart ??= new LookShotsScenarios(this);
@@ -667,6 +669,7 @@ namespace Stealth.Dev
             m_Scenarios["detect"] = Detect.DetectScenario;
             m_Scenarios["darkbox"] = DarkBox.DarkBoxScenario;
             m_Scenarios["leaks"] = Leaks.LeaksScenario;
+            m_Scenarios["closeups"] = Closeups.CloseupsScenario;
             m_Scenarios["bench"] = Bench.BenchScenario;
             m_Scenarios["frame"] = FrameShots.FrameScenario;
             m_Scenarios["isolate"] = Isolate.IsolateScenario;
@@ -709,6 +712,7 @@ namespace Stealth.Dev
             m_Scenarios["cost"] = RoomExport.CostScenario;
             m_Scenarios["now"] = RoomExport.NowScenario;
             m_Scenarios["routes"] = RoomExport.RoutesScenario;
+            m_Scenarios["roomgloss"] = RoomExport.RoomGlossScenario;
 #if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
             m_Scenarios["rtproof"] = new RtProofScenarios(this).RtProofScenario;
 #endif

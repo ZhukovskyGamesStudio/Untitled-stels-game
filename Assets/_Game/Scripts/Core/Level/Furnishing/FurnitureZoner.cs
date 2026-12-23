@@ -87,6 +87,9 @@ namespace Stealth.Level
                 // what makes the room that room stays (the meeting room's table, the station's counter): the robots use it
                 // and so does what a room has only one of (its bath, its toilet, its bed, its stove)
                 if (PropBelonging.CapOf(p.Kind) == 1 || (RoomSignatures.SignaturesOf(Layout, room) is PropKind[] own && System.Array.IndexOf(own, p.Kind) >= 0)) continue;
+                // a general hospital's procedure room is its couch with the instrument table by it: the table swapped for a
+                // drum or a crate left a couch in a store (its couch stays as the room's signature)
+                if (General && room.Type == RoomType.Infirmary && p.Kind == PropKind.InstrumentTable) continue;
                 var zone = Layout.ZoneOf(room.Id);
                 double chance = zone switch { DangerZone.Red => CoreMachines, DangerZone.Yellow => WorkshopStock, DangerZone.Dead => DeadJunk, _ => 0.0 };
                 if (ZoneRng.NextDouble() >= chance) continue;
