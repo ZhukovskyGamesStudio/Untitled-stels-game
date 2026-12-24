@@ -32,6 +32,9 @@ RWTexture2D<float4> _Out;        // rgb: the light arriving (irradiance), a: ray
 // a texel: its place (w: its room's first fixture), its normal (w: how many fixtures its room has)
 StructuredBuffer<float4> _Texels;
 int _TexelBase, _TexelCount;
+int _PlanNX, _PlanNZ, _GridZ, _LayerBase; // mode 11: the plan's cells along x and z, the grid's points along z, this dispatch's first layer
+float4 _GridMin;                 // mode 11: the corner of the storey's grid (its first point stands half a cell in)
+int _Axis;                       // mode 10: 0 - a surface facing anywhere, 1..5 - one facing +x, -x, +y, +z, -z
 // mode 8: a fixture that would give a texel less than this is not asked (the timed bake: 2e-3; a reference: 0, every one)
 float _BakeCut;
 
@@ -352,6 +355,106 @@ float4 BakeTexel(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct 
     return float4(E, rays);
 }
 
+// Mode 10, a point of a shadow grid, in the air (what a bake at load would store for a 3D texture): r - the share of its
+// fixtures' light that arrives at a surface there facing _Axis (each fixture weighed by what it sends such a surface;
+// _Axis 0: a surface turned to the fixture), g - that weight (0: no fixture lights such a surface), b - which of the six
+// probes (+x, -x, +y, -y, +z, -z, a cell and a half long) met something, as bits; -1 when one met a back face: the point
+// lies inside a solid, and its value is to be taken from its neighbours; a - rays.
+float4 BakeCell(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, int t, inout uint seed)
+{
+    float4 a = _Texels[t * 2], b = _Texels[t * 2 + 1];
+    float3 P = a.xyz;
+    int first = (int)a.w, count = (int)b.w;
+    float rays = 0.0, met = 0.0;
+    for (int s = 0; s < 6; s++)
+    {
+        UnifiedRT::Ray probe;
+        probe.origin = P;
+        probe.direction = float3(s == 0, s == 2, s == 4) - float3(s == 1, s == 3, s == 5);
+        probe.tMin = 0.0;
+        probe.tMax = _Cell * 1.5;
+        rays += 1.0;
+        UnifiedRT::Hit hit = UnifiedRT::TraceRayClosestHit(info, accel, 0xFFFFFFFF, probe, UnifiedRT::kRayFlagNone);
+        if (!hit.IsValid()) continue;
+        if (!hit.isFrontFace) return float4(0.0, 0.0, -1.0, rays);
+        met += (float)(1 << s);
+    }
+    float3 facing = float3(_Axis == 1, _Axis == 3, _Axis == 4) - float3(_Axis == 2, 0.0, _Axis == 5);
+    float sum = 0.0, got = 0.0;
+    for (int k = first; k < first + count; k++)
+    {
+        float4 c = _Fixtures[k * FIXTURE_STRIDE], h = _Fixtures[k * FIXTURE_STRIDE + 1];
+        if (P.y > c.y - 0.002) continue;
+        float3 F = RectVector(P, c.xyz, h.x, h.y);
+        float w = dot(_Fixtures[k * FIXTURE_STRIDE + 2].rgb, float3(0.2126, 0.7152, 0.0722)) * (_Axis == 0 ? length(F) : max(0.0, dot(facing, F)));
+        if (!(w > 0.0)) continue;
+        sum += w;
+        got += w * Seen(info, accel, P, k, max(_Samples, 1), seed, rays);
+    }
+    return float4(sum > 0.0 ? got / sum : 0.0, sum, met, rays);
+}
+
+float Across(float wp, float gp, float wm, float gm, bool solidPlus, bool solidMinus, float any)
+{
+    if (solidMinus && !solidPlus && wp > 0.0) { wm = 0.0; gm = 0.0; }
+    else if (solidPlus && !solidMinus && wm > 0.0) { wp = 0.0; gp = 0.0; }
+    return wp + wm > 0.0 ? (gp + gm) / (wp + wm) : any;
+}
+
+// Mode 11, a storey of the whole house's shadow grid, as a bake at load would make it for a 3D texture: thread x - a point
+// along x, thread y - along z, layer after layer upwards. A point asks the fixtures of the room its plan cell belongs to
+// (_Texels, a plan cell each: x - the room's first fixture, y - how many). Out: the share of their light that arrives at
+// a surface there facing up (r), across x (g), across z (b) - the side that faces away from the solid the point stands
+// by, both sides by their weights where there is none or two -, and a: 1 when the point has a value (0: inside a solid,
+// outside every room, or lit by nothing; its value is to be taken from its neighbours).
+float4 BakeHouse(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, uint2 id, inout uint seed)
+{
+    int z = (int)(id.y % (uint)_GridZ), layer = _LayerBase + (int)(id.y / (uint)_GridZ);
+    float3 P = _GridMin.xyz + (float3(id.x, layer, z) + 0.5) * _Cell;
+    int cx = (int)floor(P.x / 0.5), cz = (int)floor(P.z / 0.5);
+    if (cx < 0 || cz < 0 || cx >= _PlanNX || cz >= _PlanNZ) return float4(0.0, 0.0, 0.0, 0.0);
+    float4 own = _Texels[cz * _PlanNX + cx];
+    int first = (int)own.x, count = (int)own.y;
+    if (count <= 0) return float4(0.0, 0.0, 0.0, 0.0);
+    float rays = 0.0;
+    int met = 0;
+    for (int s = 0; s < 6; s++)
+    {
+        UnifiedRT::Ray probe;
+        probe.origin = P;
+        probe.direction = float3(s == 0, s == 2, s == 4) - float3(s == 1, s == 3, s == 5);
+        probe.tMin = 0.0;
+        probe.tMax = _Cell * 1.5;
+        UnifiedRT::Hit hit = UnifiedRT::TraceRayClosestHit(info, accel, 0xFFFFFFFF, probe, UnifiedRT::kRayFlagNone);
+        if (!hit.IsValid()) continue;
+        if (!hit.isFrontFace) return float4(0.0, 0.0, 0.0, 0.0);
+        met |= 1 << s;
+    }
+    float wAny = 0.0, gAny = 0.0;
+    float3 wp = 0.0, gp = 0.0, wm = 0.0, gm = 0.0; // (a surface facing +x, +y, +z; one facing -x, -y, -z)
+    for (int k = first; k < first + count; k++)
+    {
+        float4 c = _Fixtures[k * FIXTURE_STRIDE], h = _Fixtures[k * FIXTURE_STRIDE + 1];
+        if (P.y > c.y - 0.002) continue;
+        float3 F = RectVector(P, c.xyz, h.x, h.y);
+        float l = dot(_Fixtures[k * FIXTURE_STRIDE + 2].rgb, float3(0.2126, 0.7152, 0.0722));
+        float w = l * length(F);
+        if (!(w > 0.0)) continue;
+        float seen = Seen(info, accel, P, k, max(_Samples, 1), seed, rays);
+        wAny += w;
+        gAny += w * seen;
+        wp += l * max(F, 0.0);
+        gp += l * max(F, 0.0) * seen;
+        wm += l * max(-F, 0.0);
+        gm += l * max(-F, 0.0) * seen;
+    }
+    if (!(wAny > 0.0)) return float4(0.0, 0.0, 0.0, 0.0);
+    float any = gAny / wAny;
+    return float4(wp.y > 0.0 ? gp.y / wp.y : any,
+        Across(wp.x, gp.x, wm.x, gm.x, (met & 1) != 0, (met & 2) != 0, any),
+        Across(wp.z, gp.z, wm.z, gm.z, (met & 16) != 0, (met & 32) != 0, any), 1.0);
+}
+
 void RayGenExecute(UnifiedRT::DispatchInfo dispatchInfo)
 {
     uint2 pixel = dispatchInfo.dispatchThreadID.xy + uint2(_OriginX, _OriginY);
@@ -359,12 +462,23 @@ void RayGenExecute(UnifiedRT::DispatchInfo dispatchInfo)
     uint seed = (pixel.x * 1973u + pixel.y * 9277u + (uint)_Frame * 26699u) | 1u;
     Pcg(seed);
     g_Cell = _Cell;
-    if (_Mode == 8)
+    if (_Mode == 11)
+    {
+        seed ^= (uint)_LayerBase * 2654435761u;
+        _Out[dispatchInfo.dispatchThreadID.xy] = BakeHouse(dispatchInfo, accel, dispatchInfo.dispatchThreadID.xy, seed);
+        return;
+    }
+    if (_Mode == 8 || _Mode == 10)
     {
         int t = _TexelBase + (int)(dispatchInfo.dispatchThreadID.y * (uint)_Width + dispatchInfo.dispatchThreadID.x);
         seed ^= (uint)t * 2654435761u;
         float4 baked = float4(0.0, 0.0, 0.0, 0.0);
-        if (t < _TexelCount) baked = BakeTexel(dispatchInfo, accel, t, seed);
+        // (an if, not ?: — the compiler runs both sides of ?: and picks one, and each side traces rays)
+        if (t < _TexelCount)
+        {
+            if (_Mode == 8) baked = BakeTexel(dispatchInfo, accel, t, seed);
+            else baked = BakeCell(dispatchInfo, accel, t, seed);
+        }
         _Out[dispatchInfo.dispatchThreadID.xy] = baked;
         return;
     }
