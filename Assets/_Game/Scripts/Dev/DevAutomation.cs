@@ -68,6 +68,7 @@ namespace Stealth.Dev
         GridScenarios m_GridPart;
         LayoutsScenarios m_LayoutsPart;
         MirrorsScenarios m_MirrorsPart;
+        FaultsScenarios m_FaultsPart;
         RoomExportScenarios m_RoomExportPart;
         SheensScenarios m_SheensPart;
         SkyScenarios m_SkyPart;
@@ -126,6 +127,7 @@ namespace Stealth.Dev
         public GridScenarios Grid => m_GridPart ??= new GridScenarios(this);
         public LayoutsScenarios Layouts => m_LayoutsPart ??= new LayoutsScenarios(this);
         public MirrorsScenarios Mirrors => m_MirrorsPart ??= new MirrorsScenarios(this);
+        public FaultsScenarios Faults => m_FaultsPart ??= new FaultsScenarios(this);
         public RoomExportScenarios RoomExport => m_RoomExportPart ??= new RoomExportScenarios(this);
         public SheensScenarios Sheens => m_SheensPart ??= new SheensScenarios(this);
         public SkyScenarios Sky => m_SkyPart ??= new SkyScenarios(this);
@@ -691,6 +693,7 @@ namespace Stealth.Dev
             m_Scenarios["stall"] = Camp.StallScenario;
             m_Scenarios["walkrec"] = WalkRecord.WalkRecordScenario;
             m_Scenarios["mirrors"] = Mirrors.MirrorsScenario;
+            m_Scenarios["faults"] = Faults.FaultsScenario;
             m_Scenarios["gi"] = Gi.GiScenario;
             m_Scenarios["grade"] = Gi.GradeScenario;
             m_Scenarios["panels"] = Gi.PanelsScenario;

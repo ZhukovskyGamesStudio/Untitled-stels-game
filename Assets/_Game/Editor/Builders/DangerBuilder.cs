@@ -116,25 +116,33 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// The material of a cloud's puffs: lit particles (the room's lamps light the smoke: in a dark room it is dark),
-        /// alpha blended, the puff sheet as its picture; the colour comes from each particle.
+        /// The material of a cloud's puffs: the room's light and its lamps light the smoke (in a dark room it is dark),
+        /// counted once a puff, at its middle, by the shader Stealth/Cloud — URP's lit particles asked every lamp's shadow at
+        /// every pixel of every puff, 6 ms of a frame seen from inside a cloud; alpha blended (premultiplied in the
+        /// shader), the puff sheet as its picture; the colour comes from each particle.
         /// </summary>
         internal static Material CloudMaterial(string name)
         {
             var mat = FamiliesBuilder.LitAsset($"{MaterialsDir}/FX/{name}.mat");
-            var particles = Shader.Find("Universal Render Pipeline/Particles/Lit");
-            if (particles != null) mat.shader = particles;
+            var cloud = Shader.Find(CloudShader);
+            if (cloud == null) throw new System.InvalidOperationException($"The shader {CloudShader} is missing: a cloud's puffs would be drawn pink");
+            mat.shader = cloud;
+            foreach (var keyword in mat.shaderKeywords) mat.DisableKeyword(keyword); // (URP's particle keywords of an older build of it)
             mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{SpritesDir}/SmokePuff.png"));
             mat.SetColor("_BaseColor", Color.white);
-            mat.SetFloat("_Smoothness", 0f);
-            mat.SetFloat("_Metallic", 0f);
-            Translucent(mat);
-            // URP's particles take alpha blending premultiplied (what its own check gives a fresh material): a rebuild
-            // of an old one keeps the keyword, so the colour must not be multiplied by alpha a second time
-            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
-            mat.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            EditorUtility.SetDirty(mat);
             return mat;
         }
+
+        /// <summary>The shader of a cloud's puffs (Art/Shaders/Cloud.shader).</summary>
+        internal const string CloudShader = "Stealth/Cloud";
+
+        /// <summary>What a cloud's particles send that shader: it lights a puff at its middle (the Center stream, after the UV).</summary>
+        internal static readonly System.Collections.Generic.List<ParticleSystemVertexStream> CloudStreams = new()
+        {
+            ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.Center,
+        };
 
         /// <summary>A patch a robot leaves: a puddle (the model scaled to its radius) or a cloud (particles).</summary>
         internal static HazardView BuildPatch(string name, HazardKind kind)
@@ -230,6 +238,7 @@ namespace Stealth.EditorTools
                 pr.renderMode = ParticleSystemRenderMode.Billboard;
                 pr.sortMode = ParticleSystemSortMode.Distance;
                 pr.sharedMaterial = CloudMaterial(smokeKind ? "SmokeCloud" : "GasCloud");
+                pr.SetActiveVertexStreams(CloudStreams);
                 pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 pr.receiveShadows = true;
                 view.Cloud = ps;

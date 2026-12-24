@@ -264,14 +264,24 @@ namespace Stealth.Level
                 // No ambient occlusion: its oblique near plane is not the plane the occlusion's depth sums assume
                 var ao = Ssao();
                 if (ao != null && ao.isActive) { ao.SetActive(false); m_SsaoMuted = true; }
+                MuteEyeGlow();
                 // nor screen reflections (their thickness test reads depth the same way) and smoothing (the view smooths the frame)
                 foreach (var f in MirrorSkips())
                     if (f.isActive) { f.SetActive(false); m_MirrorMuted.Add(f); }
+                // Without its shadow a lamp of another room lights the mirror's room through the wall: with the room's own
+                // light off the mirror showed it lit (2026-12-24). Such a lamp lights nothing in the mirror's picture; what
+                // it bounces in through a doorway still comes with the room's solved light.
+                // (a room's lamps alone, Sharpable: a flashlight or a robot's beam in the doorway keeps its light)
+                var plan = ActiveLevel.Layout?.Plan;
+                int room = LiveMirror.Room;
+                var own = plan != null && room >= 0 && room < plan.Rooms.Count ? plan.Rooms[room] : null;
+                var box = own != null ? BoxOf(own) : default;
                 foreach (var e in m_Lights)
                 {
                     if (e.Light == null || e.Light.shadows == LightShadows.None) continue;
                     m_Muted.Add((e.Light, e.Light.shadows, e.Light.cullingMask));
                     e.Light.shadows = LightShadows.None;
+                    if (own != null && e.Sharpable && !LightsMirror(e.Room, e.Transform.position, e.Light.range, own.Id, box)) e.Light.cullingMask = 0;
                 }
                 return;
             }
@@ -279,6 +289,7 @@ namespace Stealth.Level
             // whole view twice, a depth-normals prepass for it, in a 128-pixel blurred picture that cannot show it)
             var ssao = Ssao();
             if (ssao != null && ssao.isActive) { ssao.SetActive(false); m_SsaoMuted = true; }
+            MuteEyeGlow();
             var eye = camera.transform.position;
             float sight = camera.farClipPlane;
             foreach (var e in m_Lights)
@@ -291,6 +302,21 @@ namespace Stealth.Level
                 if (shadowed) e.Light.shadows = LightShadows.None;
                 if (hidden) e.Light.cullingMask = e.Mask;
             }
+        }
+
+        /// <summary>
+        /// The faint light at the player's own eyes (PlayerController.EyeGlow) is for the eye's view alone: it hangs 0.6 m
+        /// behind the eyes and casts no shadow, so a mirror showed the wall behind the player brightly lit in a room with
+        /// its light off (2026-12-24: the mirror's picture of three dark rooms was 30–55 % darker without it), and a room's
+        /// reflection picture taken with the player inside kept a lit patch. Not in a mirror's or a probe's picture.
+        /// </summary>
+        void MuteEyeGlow()
+        {
+            var player = LocalPlayer;
+            var glow = player != null ? player.EyeGlow : null;
+            if (glow == null || !glow.enabled || glow.cullingMask == 0) return;
+            m_Muted.Add((glow, glow.shadows, glow.cullingMask));
+            glow.cullingMask = 0;
         }
 
         void AfterCamera(UnityEngine.Rendering.ScriptableRenderContext context, Camera camera)
@@ -460,6 +486,15 @@ namespace Stealth.Level
             }
             return false;
         }
+
+        /// <summary>
+        /// Whether a lamp that lost its shadow for the live mirror's picture may light it (pure): a lamp of the mirror's own
+        /// room, one of no room (not on the plan), and one whose light does not reach the mirror's room (<paramref name="box"/>,
+        /// as <see cref="BoxOf"/>) — it lights only what the mirror shows of other rooms. A lamp of another room that
+        /// reaches would light the mirror's room through the wall.
+        /// </summary>
+        public static bool LightsMirror(int lampRoom, Vector3 lamp, float range, int room, Bounds box) =>
+            lampRoom == room || lampRoom < 0 || box.SqrDistance(lamp) >= range * range;
 
         /// <summary>
         /// Whether a room counts as in view for <see cref="Leaks"/> and <see cref="Queue"/> (pure): when the eye's rays reach

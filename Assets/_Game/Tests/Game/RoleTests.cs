@@ -239,5 +239,39 @@ namespace Stealth.Tests
             Assert.AreEqual(1f, HazardView.Share(5f, 5f));
             Assert.Less(HazardView.Share(9.8f, 0.2f), 0.5f);
         }
+
+        /// <summary>
+        /// A cloud's puffs take their light once each, at their middle (Stealth/Cloud): URP's lit particles asked every
+        /// lamp's shadow at every pixel of every puff, and a cloud seen from inside cost 6 ms of a 1080p frame (scenario
+        /// "faults"). The shader reads the middle from the particles' Center stream, right after the UV.
+        /// </summary>
+        [Test]
+        public void ACloudsPuffsAreLitOnceEach()
+        {
+            var wanted = new[] { ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.Center };
+            foreach (string prefab in new[] { "GasCloud", "SmokeCloud", "ElectricFire" })
+            {
+                var go = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/FX/{prefab}.prefab");
+                Assert.IsNotNull(go, prefab);
+                int clouds = 0;
+                foreach (var r in go.GetComponentsInChildren<ParticleSystemRenderer>(true))
+                {
+                    if (r.sharedMaterial == null || r.sharedMaterial.shader.name != "Stealth/Cloud") continue;
+                    clouds++;
+                    var streams = new List<ParticleSystemVertexStream>();
+                    r.GetActiveVertexStreams(streams);
+                    CollectionAssert.AreEqual(wanted, streams, $"{prefab}/{r.name}: the shader would read a puff's middle from the wrong place");
+                }
+                Assert.Greater(clouds, 0, $"{prefab}: no cloud of puffs");
+            }
+            foreach (string name in new[] { "GasCloud", "SmokeCloud" })
+            {
+                var mat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Game/Art/Materials/FX/{name}.mat");
+                Assert.IsNotNull(mat, name);
+                Assert.AreEqual("Stealth/Cloud", mat.shader.name, $"{name}: lit at every pixel again");
+                Assert.AreEqual((int)UnityEngine.Rendering.RenderQueue.Transparent, mat.renderQueue, name);
+                Assert.IsNotNull(mat.GetTexture("_BaseMap"), $"{name}: no puff picture");
+            }
+        }
     }
 }
