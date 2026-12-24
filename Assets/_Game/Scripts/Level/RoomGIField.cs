@@ -848,7 +848,9 @@ namespace Stealth.Level
                             // a lit room open to a corridor lights the corridor's floor at its edge, as robots count it)
                             var local = parts.In[r][b][g];
                             var beyondCarried = carried[beyond[b]][g];
-                            if (beyondCarried.Count > 0 && clear[b])
+                            // (with the doors' map that light is in the map, as every fixture's is: LampBake — not
+                            // when the bake gave up and the light is solved again as the game has it)
+                            if (beyondCarried.Count > 0 && clear[b] && !(LampBake.Doors && LampBake.Unhidden))
                             {
                                 var with = local ?? new Vector3[size];
                                 if (room.Spill(grid, beyondCarried, with)) local = with;

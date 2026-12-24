@@ -12,8 +12,9 @@ namespace Stealth.Level
     /// The GPU side of the house's baked lamp shadows (<see cref="LampBake"/> feeds it; a test feeds it a room of its
     /// own): the software ray tracer's structure of the meshes given to it, the fixtures, and the map — one 3D texture,
     /// four bytes a point of <see cref="LampBakeGrid"/> — baked a box at a time (Art/Shaders/LampBake.urtshader) and
-    /// filled where a point has no value of its own (LampBakeFill.compute). Needs compute shaders; nothing here waits
-    /// for the GPU.
+    /// filled where a point has no value of its own (LampBakeFill.compute). With doors (<see cref="LampBakeDoors"/>) a
+    /// second map of the same size: the light through each room's openings from the rooms behind them. Needs compute
+    /// shaders; nothing here waits for the GPU.
     /// </summary>
     public sealed class LampBaker : IDisposable
     {
@@ -25,6 +26,8 @@ namespace Stealth.Level
             /// <summary>0: it does not burn, the room's share is found without it.</summary>
             internal float Weight;
             internal int Room;
+            /// <summary>Its light's range (the doors' pass fades it as the lamp is drawn; 0: no light through a door).</summary>
+            internal float Range;
         }
 
         /// <summary>Rays a fixture from a point: a 4 × 4 grid over its face (the measured design).</summary>
@@ -40,7 +43,8 @@ namespace Stealth.Level
             FromId = Shader.PropertyToID("_From"), ToId = Shader.PropertyToID("_To"), FromYId = Shader.PropertyToID("_FromY"), ToYId = Shader.PropertyToID("_ToY"),
             SizeXId = Shader.PropertyToID("_SizeX"), SizeLayersId = Shader.PropertyToID("_SizeLayers"), SizeZId = Shader.PropertyToID("_SizeZ"),
             GridXId = Shader.PropertyToID("_GridX"), GridLayersId = Shader.PropertyToID("_GridLayers"), GridZId = Shader.PropertyToID("_GridZ"),
-            LastId = Shader.PropertyToID("_Last");
+            LastId = Shader.PropertyToID("_Last"), ModeId = Shader.PropertyToID("_Mode"), DoorMostId = Shader.PropertyToID("_DoorMost"),
+            SidesId = Shader.PropertyToID("_Sides"), CellSidesId = Shader.PropertyToID("_CellSides"), IdsId = Shader.PropertyToID("_Ids");
 
         const GraphicsBuffer.Target Raw = GraphicsBuffer.Target.Raw;
 
@@ -51,14 +55,18 @@ namespace Stealth.Level
         IRayTracingShader m_Shader;
         IRayTracingAccelStruct m_Accel;
         readonly Dictionary<Mesh, bool> m_Meshes = new();
-        GraphicsBuffer m_Scratch, m_Fixtures, m_Cells;
-        RenderTexture m_Map, m_Slab;
+        GraphicsBuffer m_Scratch, m_Fixtures, m_Cells, m_Sides, m_CellSides;
+        RenderTexture m_Map, m_Slab, m_DoorMap;
+        readonly Dictionary<int, Vector2Int> m_Runs = new(); // (each room's run of fixtures, as SetFixtures laid them)
+        readonly bool m_Doors;
         int m_Fill = -1, m_Frame;
         uint m_NextId;
 
         public LampBakeGrid Grid => m_Grid;
         /// <summary>The map: x, storey × layers + layer, z; r, g, b the share for a surface facing up, across x, across z.</summary>
         public RenderTexture Map => m_Map;
+        /// <summary>The doors' map (null without doors): r, g, b the light through the room's openings for a surface facing up, across x, across z (<see cref="LampBakeDoors.Encode"/>), a the opening's byte.</summary>
+        public RenderTexture DoorMap => m_DoorMap;
         /// <summary>Submeshes in the structure, their triangles; submeshes whose mesh a compute shader cannot read (they cast nothing here).</summary>
         public int Instances { get; private set; }
         public long Triangles { get; private set; }
@@ -76,11 +84,12 @@ namespace Stealth.Level
             return null;
         }
 
-        public LampBaker(LampBakeKit kit, LampBakeGrid grid, LightGrid plan)
+        public LampBaker(LampBakeKit kit, LampBakeGrid grid, LightGrid plan, bool doors = false)
         {
             m_Kit = kit;
             m_Grid = grid;
             m_Plan = plan;
+            m_Doors = doors;
             try
             {
                 var resources = new RayTracingResources
@@ -95,6 +104,12 @@ namespace Stealth.Level
                 m_Slab = Volume("LampBake slab", grid.NX, grid.Layers, grid.NZ);
                 // (a storey's plan cells: the first fixture and the count of each cell's room, filled by SetFixtures)
                 m_Cells = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Mathf.Max(1, plan.NX * plan.NZ * plan.Floors), sizeof(uint)) { name = "LampBake cells" };
+                // (the kernel names the openings' buffers in either pass: without doors, one empty entry each)
+                if (doors) m_DoorMap = Volume("LampBake doors", grid.NX, grid.NY, grid.NZ);
+                m_CellSides = new GraphicsBuffer(GraphicsBuffer.Target.Structured, doors ? m_Cells.count : 1, sizeof(uint)) { name = "LampBake cells' sides" };
+                m_CellSides.SetData(new uint[m_CellSides.count]);
+                m_Sides = new GraphicsBuffer(GraphicsBuffer.Target.Structured, 3, 16) { name = "LampBake sides" };
+                m_Sides.SetData(new Vector4[3]);
             }
             catch { Dispose(); throw; } // (a device that gives up half way keeps none of it)
         }
@@ -175,7 +190,8 @@ namespace Stealth.Level
             {
                 m_Fixtures?.Dispose();
                 m_Fixtures = new GraphicsBuffer(GraphicsBuffer.Target.Structured, n * 2, 16) { name = "LampBake fixtures" };
-                var range = new Dictionary<int, Vector2Int>();
+                var range = m_Runs;
+                range.Clear();
                 for (int i = 0; i < fixtures.Count; i++)
                 {
                     int room = fixtures[i].Room;
@@ -196,9 +212,49 @@ namespace Stealth.Level
             {
                 var f = fixtures[i];
                 data[i * 2] = new Vector4(f.Face.x, f.Face.y, f.Face.z, f.HalfX);
-                data[i * 2 + 1] = new Vector4(f.HalfZ, f.Weight, 0f, 0f);
+                data[i * 2 + 1] = new Vector4(f.HalfZ, f.Weight, f.Range, 0f);
+            }
+            // (the doors' pass counts a room's fixtures in the strongest one's weight: LampBakeDoors.Entry gives the rest)
+            foreach (var run in m_Runs.Values)
+            {
+                float most = 0f;
+                for (int i = run.x; i < run.x + run.y; i++) most = Mathf.Max(most, fixtures[i].Weight);
+                if (most <= 0f) continue;
+                for (int i = run.x; i < run.x + run.y; i++) data[i * 2 + 1].w = fixtures[i].Weight / most;
             }
             m_Fixtures.SetData(data);
+        }
+
+        /// <summary>
+        /// The openings the doors' map is baked with, <b>sorted by the room they light</b> (<see cref="LampBakeDoors.Sides"/>),
+        /// after <see cref="SetFixtures"/> (a side names the run of fixtures of the room behind it). Only a baker made with doors.
+        /// </summary>
+        public void SetDoors(IReadOnlyList<LampBakeDoors.Side> sides)
+        {
+            if (!m_Doors) throw new InvalidOperationException("this baker was made without doors");
+            int n = Mathf.Max(1, sides.Count);
+            m_Sides?.Dispose();
+            m_Sides = new GraphicsBuffer(GraphicsBuffer.Target.Structured, n * 3, 16) { name = "LampBake sides" };
+            var data = new Vector4[n * 3];
+            var range = new Dictionary<int, Vector2Int>();
+            for (int i = 0; i < sides.Count; i++)
+            {
+                var s = sides[i];
+                if (i > 0 && sides[i - 1].Room > s.Room) throw new ArgumentException("the sides are not sorted by room");
+                range[s.Room] = range.TryGetValue(s.Room, out var had) ? new Vector2Int(had.x, had.y + 1) : new Vector2Int(i, 1);
+                m_Runs.TryGetValue(s.Behind, out var behind);
+                data[i * 3] = new Vector4(s.Centre.x, s.Centre.y, s.Along.x, s.Along.y);
+                data[i * 3 + 1] = new Vector4(s.Half, s.Low, s.High, s.Byte);
+                data[i * 3 + 2] = new Vector4(behind.x, behind.y, 0f, 0f);
+            }
+            m_Sides.SetData(data);
+            var cells = new uint[m_CellSides.count];
+            for (int f = 0; f < m_Plan.Floors; f++)
+                for (int z = 0; z < m_Plan.NZ; z++)
+                    for (int x = 0; x < m_Plan.NX; x++)
+                        if (range.TryGetValue(m_Plan.RoomAt(f, x, z), out var own))
+                            cells[(f * m_Plan.NZ + z) * m_Plan.NX + x] = (uint)Mathf.Min(own.x, 0xFFFF) | (uint)Mathf.Min(own.y, 0xFFFF) << 16;
+            m_CellSides.SetData(cells);
         }
 
         /// <summary>Bakes a box of points (no more than the structure was built for, or after <see cref="Shrink"/> <see cref="RoomDispatch"/>).</summary>
@@ -212,6 +268,12 @@ namespace Stealth.Level
         void Bake(CommandBuffer cmd, LampBakeGrid.Box box)
         {
             if (box.Points <= 0) return;
+            Bake(cmd, box, 0, m_Map);
+            if (m_DoorMap != null) Bake(cmd, box, 1, m_DoorMap);
+        }
+
+        void Bake(CommandBuffer cmd, LampBakeGrid.Box box, int mode, RenderTexture into)
+        {
             var min = m_Grid.SlabMin(box.Storey);
             m_Shader.SetAccelerationStructure(cmd, "_AccelStruct", m_Accel);
             m_Shader.SetIntParam(cmd, SamplesId, Rays);
@@ -228,7 +290,11 @@ namespace Stealth.Level
             m_Shader.SetVectorParam(cmd, GridMinId, new Vector4(min.x, min.y, min.z, m_Grid.Cell));
             m_Shader.SetBufferParam(cmd, FixturesId, m_Fixtures);
             m_Shader.SetBufferParam(cmd, CellsId, m_Cells);
-            m_Shader.SetTextureParam(cmd, OutId, m_Map);
+            m_Shader.SetIntParam(cmd, ModeId, mode);
+            m_Shader.SetFloatParam(cmd, DoorMostId, LampBakeDoors.Most);
+            m_Shader.SetBufferParam(cmd, SidesId, m_Sides);
+            m_Shader.SetBufferParam(cmd, CellSidesId, m_CellSides);
+            m_Shader.SetTextureParam(cmd, OutId, into);
             // (laid flat: a thread's y counts the box's points along z, layer after layer)
             m_Shader.Dispatch(cmd, m_Scratch, (uint)box.Size.x, (uint)(box.Size.z * box.Size.y), 1);
         }
@@ -246,13 +312,17 @@ namespace Stealth.Level
             if (box.Points <= 0) return;
             if (m_Fill < 0) m_Fill = m_Kit.Fill.FindKernel("Fill");
             int slab = box.Storey * m_Grid.Layers;
-            FillPass(cmd, m_Map, slab, m_Slab, 0, m_Grid.Wider(box), false);
-            FillPass(cmd, m_Slab, 0, m_Map, slab, box, true);
+            FillPass(cmd, m_Map, slab, m_Slab, 0, m_Grid.Wider(box), false, false);
+            FillPass(cmd, m_Slab, 0, m_Map, slab, box, true, false);
+            if (m_DoorMap == null) return;
+            FillPass(cmd, m_DoorMap, slab, m_Slab, 0, m_Grid.Wider(box), false, true);
+            FillPass(cmd, m_Slab, 0, m_DoorMap, slab, box, true, true);
         }
 
-        void FillPass(CommandBuffer cmd, RenderTexture from, int fromY, RenderTexture to, int toY, LampBakeGrid.Box box, bool last)
+        void FillPass(CommandBuffer cmd, RenderTexture from, int fromY, RenderTexture to, int toY, LampBakeGrid.Box box, bool last, bool ids)
         {
             var fill = m_Kit.Fill;
+            cmd.SetComputeIntParam(fill, IdsId, ids ? 1 : 0);
             cmd.SetComputeTextureParam(fill, m_Fill, FromId, from);
             cmd.SetComputeTextureParam(fill, m_Fill, ToId, to);
             cmd.SetComputeIntParam(fill, FromYId, fromY);
@@ -287,13 +357,16 @@ namespace Stealth.Level
             m_Scratch?.Dispose();
             m_Fixtures?.Dispose();
             m_Cells?.Dispose();
-            m_Scratch = m_Fixtures = m_Cells = null;
+            m_Sides?.Dispose();
+            m_CellSides?.Dispose();
+            m_Scratch = m_Fixtures = m_Cells = m_Sides = m_CellSides = null;
             m_Accel?.Dispose();
             m_Context?.Dispose();
             m_Accel = null;
             m_Context = null;
             Drop(ref m_Map);
             Drop(ref m_Slab);
+            Drop(ref m_DoorMap);
         }
 
         static void Drop(ref RenderTexture rt)

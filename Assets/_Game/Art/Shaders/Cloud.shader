@@ -1,4 +1,4 @@
-// (lighting includes as of 2026-12-24a: RoomGI.hlsl - a line to change when only an include did, so that builds see it)
+// (lighting includes as of 2026-12-24b: RoomGI.hlsl - a line to change when only an include did, so that builds see it)
 // A cloud's puffs (a robot's gas, smoke): each lit once, at its middle, not at each pixel. URP's lit particles asked every
 // lamp's shadow map at every pixel of every puff — a hundred sheets over the whole screen when the player stands in the
 // cloud: 6 ms of a 1080p frame (scenario "faults", 2026-12-24). Here a puff takes, at its middle (its corners reach under
@@ -110,8 +110,22 @@ Shader "Stealth/Cloud"
                     UNITY_BRANCH
                     if (lampAt.w > 0.5)
                     {
+                        // (with the doors' map a ceiling fixture has no shadow map either: its own room's baked share
+                        // for what faces up, nothing in another room — the light through a doorway is CloudLight's)
+                        bool fixture = false;
                         UNITY_BRANCH
-                        if (StealthWallBetween(p, float3(0.0, 0.0, 0.0), lampAt.xyz)) return 0;
+                        if (_LampBake > 2.5)
+                        {
+                            float room;
+                            fixture = StealthLampBakeFixture(lampAt, room);
+                        }
+                        UNITY_BRANCH
+                        if (fixture) light *= StealthLampBakeOpen(lampAt, p, float3(0.0, 1.0, 0.0));
+                        else
+                        {
+                            UNITY_BRANCH
+                            if (StealthWallBetween(p, float3(0.0, 0.0, 0.0), lampAt.xyz)) return 0;
+                        }
                     }
                 }
                 else light *= LampShadow(lightIndex, p, lamp.direction);
@@ -135,6 +149,10 @@ Shader "Stealth/Cloud"
                         + RoomGIReadFrom(p, 0, float3(0, 0, 1), true, false) + RoomGIReadFrom(p, 0, float3(0, 0, -1), true, false);
                     light -= min(direct * (1.0 / 6.0), light) * (1.0 - StealthLampBakeShare(p, float3(0, 1, 0)));
                 }
+                // (and the next rooms' fixtures' light through the doorways, from whichever side it comes: as a lamp's)
+                UNITY_BRANCH
+                if (_LampBake > 2.5)
+                    light += StealthLampBakeDoorLight(p, float3(0.0, 1.0, 0.0), float3(0.577, 0.577, 0.577), StealthLampBakeCell(p).x) * CLOUD_LAMP_SHARE;
                 light += 0.5 * (SampleSH(half3(0, 1, 0)) + SampleSH(half3(0, -1, 0)));
 #if defined(_ADDITIONAL_LIGHTS)
                 float3 lamps = 0;

@@ -1,4 +1,4 @@
-// (lighting includes as of 2026-12-24a: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl - a line to change when only an include did, so that builds see it)
+// (lighting includes as of 2026-12-24b: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl - a line to change when only an include did, so that builds see it)
 // The players' skin (AssetBuilder.HumanMaps): URP's Lit with the skin's paint — stubble, freckles, lips, the shadow round
 // the eyes, one of four brows — laid over its albedo from baked masks, as much as the player's person has (SkinInput.hlsl).
 Shader "Stealth/Skin"

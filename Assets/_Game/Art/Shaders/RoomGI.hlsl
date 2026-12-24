@@ -187,25 +187,39 @@ float4 _LampBakeGrid;                   // the plan's corner in the world (x, z)
 float4 _LampBakeSize;                   // points along x, layers a storey, points along z, storeys
 float4 _LampBakePlan;                   // plan cells along x, along z, plan cells a metre, floor to floor
 float4 _LampBakeTune;                   // the map is read this many cells off the surface, the room this many metres off it, a light's height may be this far from its cell's
-float _LampBake;                        // 0: none, the game as it was; 1: a room's own fixtures read the map; 2: and a fixture without a shadow map stops at the plan's walls (a frame-cost run)
-float _LampBakeShow;                    // (global, look tools: 1 = the surfaces show the share they read, 2 = their room's colour)
+float _LampBake;                        // 0: none, the game as it was; 1: a room's own fixtures read the map; 2: and a fixture without a shadow map stops at the plan's walls (a frame-cost run); 3 and up: a fixture lights its own room alone, the rooms behind its doorways take its light from the doors' map
+// The light through the doorways (LampBakeDoors.cs, step 3 of the render plan): a second map on the same grid — what
+// comes through the room's openings from the fixtures of the rooms behind them, for a surface facing up (r), across x
+// (g), across z (b), square-rooted, and the byte of the opening most of it came through (a; 0 none) — and a table (x that
+// byte, y the lit room's colour) of what that opening gives now: the room behind as it burns, its door as far as it is open.
+TEXTURE3D(_LampBakeDoorTex);            // (rgb read with sampler_LinearClamp, the byte loaded)
+TEXTURE2D(_LampBakeDoors);              // (loaded)
+float _LampBakeShow;                    // (global, look tools: 1 = the surfaces show the share they read, 2 = their room's colour, 3 = the light through the doorways alone)
 
 // The share of its room's fixtures' light that arrives at a surface, from the house's baked map — LampBakeGrid.ReadAt and
 // Share, line for line (the tests hold the rule there): read half a cell off the surface, inside its own storey's slab of
 // layers (two storeys' lie next to each other in the texture); each of the point's three values by the square of the
 // normal's part along it. Above or below the slab (a duct, a stair's upper flight, the basement) nothing is baked: all of it.
-float StealthLampBakeShare(float3 P, float3 N)
+// Where the maps are read for a surface (in points: x, the storeys' layers one over another, z): half a cell off it, inside
+// its own storey's slab of layers. False above or below the slab: nothing is baked there.
+bool StealthLampBakeAt(float3 P, float3 N, out float3 at)
 {
     float cell = _LampBakeGrid.w, layers = _LampBakeSize.y;
     float3 q = P + N * (_LampBakeTune.x * cell);
     float storey = clamp(floor((q.y + cell) / _LampBakePlan.w), 0.0, _LampBakeSize.w - 1.0);
     float layer = (q.y - storey * _LampBakePlan.w + cell) * _LampBakeGrid.z;
+    at = float3((q.x - _LampBakeGrid.x) * _LampBakeGrid.z, storey * layers + clamp(layer, 0.5, layers - 0.5), (q.z - _LampBakeGrid.y) * _LampBakeGrid.z);
+    return layer >= -0.5 && layer <= layers + 0.5;
+}
+
+float StealthLampBakeShare(float3 P, float3 N)
+{
     float share = 1.0;
+    float3 at;
     UNITY_BRANCH
-    if (layer >= -0.5 && layer <= layers + 0.5)
+    if (StealthLampBakeAt(P, N, at))
     {
-        float3 uvw = float3((q.x - _LampBakeGrid.x) * _LampBakeGrid.z, storey * layers + clamp(layer, 0.5, layers - 0.5), (q.z - _LampBakeGrid.y) * _LampBakeGrid.z)
-            / float3(_LampBakeSize.x, layers * _LampBakeSize.w, _LampBakeSize.z);
+        float3 uvw = at / float3(_LampBakeSize.x, _LampBakeSize.y * _LampBakeSize.w, _LampBakeSize.z);
         float3 s = SAMPLE_TEXTURE3D_LOD(_LampBakeTex, sampler_LinearClamp, uvw, 0).rgb;
         float up = max(N.y, 0.0);
         float3 w = float3(up * up, N.x * N.x, N.z * N.z);
@@ -215,9 +229,73 @@ float StealthLampBakeShare(float3 P, float3 N)
     return share;
 }
 
+// The plan cell a place stands in (LampBakeRooms.Table): x its room's colour, y the height byte of a ceiling fixture's light there.
+float2 StealthLampBakeCell(float3 at)
+{
+    float storey = clamp(floor(at.y / _LampBakePlan.w), 0.0, _LampBakeSize.w - 1.0);
+    float2 c = floor((at.xz - _LampBakeGrid.xy) * _LampBakePlan.z);
+    float2 cell = 0.0;
+    UNITY_BRANCH
+    if (c.x >= 0.0 && c.y >= 0.0 && c.x < _LampBakePlan.x && c.y < _LampBakePlan.y)
+        cell = round(LOAD_TEXTURE3D(_LampBakeRooms, int3((int)c.x, (int)storey, (int)c.y)).rg * 255.0);
+    return cell;
+}
+
+// A lamp at lampAt (w 0: a directional light, nowhere) is a ceiling fixture's light: it hangs where the table says one
+// does, at its height.
+bool StealthLampBakeFixture(float4 lampAt, out float room)
+{
+    float2 cell = StealthLampBakeCell(lampAt.xyz);
+    float storey = clamp(floor(lampAt.y / _LampBakePlan.w), 0.0, _LampBakeSize.w - 1.0);
+    room = cell.x;
+    return lampAt.w > 0.5 && cell.y > 0.5 && abs(lampAt.y - storey * _LampBakePlan.w - cell.y * (_LampBakePlan.w / 255.0)) < _LampBakeTune.z;
+}
+
+// The light a surface in a room (its colour in the table) gets through the room's openings from the fixtures of the rooms
+// behind them, as they burn and as their doors stand now — LampBakeDoors.Light and Entry, line for line: the map's three
+// values, each by the normal's part along it (flatN places the read, N weighs it), times the table's entry of the opening
+// the nearest point names. Diffuse light only.
+float3 StealthLampBakeDoorLight(float3 P, float3 flatN, float3 N, float room)
+{
+    float3 light = 0.0;
+    float3 at;
+    UNITY_BRANCH
+    if (room > 0.5 && StealthLampBakeAt(P, flatN, at))
+    {
+        float3 size = float3(_LampBakeSize.x, _LampBakeSize.y * _LampBakeSize.w, _LampBakeSize.z);
+        float door = round(LOAD_TEXTURE3D(_LampBakeDoorTex, int3(clamp(at, 0.0, size - 1.0))).a * 255.0);
+        UNITY_BRANCH
+        if (door > 0.5)
+        {
+            float3 s = SAMPLE_TEXTURE3D_LOD(_LampBakeDoorTex, sampler_LinearClamp, at / size, 0).rgb;
+            float3 w = float3(max(N.y, 0.0), abs(N.x), abs(N.z));
+            light = LOAD_TEXTURE2D(_LampBakeDoors, int2((int)door, (int)room)).rgb * dot(w, s * s);
+        }
+    }
+    return light;
+}
+
+// What a lamp at lampAt (w 0: a directional light) keeps of its light at a place, for a shader with a light loop of its
+// own (hair): all of it, but with the doors' map (_LampBake 3 and up) a ceiling fixture — which draws no shadow map then —
+// lights its own room alone, by the share the baked map leaves it there.
+float StealthLampBakeOpen(float4 lampAt, float3 p, float3 n)
+{
+    float open = 1.0;
+    UNITY_BRANCH
+    if (_LampBake > 2.5)
+    {
+        float room;
+        UNITY_BRANCH
+        if (StealthLampBakeFixture(lampAt, room))
+            open = abs(room - StealthLampBakeCell(p + n * _LampBakeTune.y).x) < 0.5 ? StealthLampBakeShare(p, n) : 0.0;
+    }
+    return open;
+}
+
 // The room's light at a place, for what does not shade the room's fixtures itself (skin, hair, a cloud's puff): with the
 // baked lamp shadows on, the probes carry their fixtures' straight light unhidden (RoomRadiosity.Room.Direct), and the
-// map's share hides it here. (A surface does the same in StealthFragmentPBR, with the bodies' shade too.)
+// map's share hides it here; with the doors' map, the light through the room's doorways comes on top. (A surface does
+// the same in StealthFragmentPBR, with the bodies' shade too.)
 float3 RoomGIHidden(float3 p, float3 n, float3 light)
 {
     UNITY_BRANCH
@@ -225,6 +303,8 @@ float3 RoomGIHidden(float3 p, float3 n, float3 light)
     {
         float3 direct = min(RoomGIDirectAt(p, n), light);
         light -= direct * (1.0 - StealthLampBakeShare(p, n));
+        UNITY_BRANCH
+        if (_LampBake > 2.5) light += StealthLampBakeDoorLight(p, n, n, StealthLampBakeCell(p + n * _LampBakeTune.y).x);
     }
     return light;
 }

@@ -18,8 +18,19 @@ int _BoxSizeZ;                   // the box's points along z (a thread's y count
 int _CellBase;                   // where this storey's plan cells start in _Cells
 int _SlabY;                      // the storey's first layer in the texture
 float4 _GridMin;                 // the corner of the storey's slab of points (its first point stands half a cell in); w: the cell
-// a fixture: the middle of its face, half of it along x; half along z, its weight (what a square metre of it sends; 0: it does not burn)
+// a fixture: the middle of its face, half of it along x; half along z, its weight (what a square metre of it sends; 0: it
+// does not burn), its light's range, its weight over the strongest of its room (the unit the doors' pass counts in)
 StructuredBuffer<float4> _Fixtures;
+// The doors' pass (_Mode 1; LampBakeDoors.cs, step 3 of the render plan): the light a point gets through its room's
+// openings from the fixtures of the rooms behind them.
+int _Mode;                       // 0: the room's own fixtures' share; 1: the light through the room's openings
+float _DoorMost;                 // the most light a point keeps (LampBakeDoors.Most)
+#define SIDE_STRIDE 3
+// an opening seen from the room it lights: its middle on the plan (x, z) and the wall's direction; half its width, the
+// heights a way through it lies between, its byte; the first fixture of the room behind and how many they are
+StructuredBuffer<float4> _Sides;
+// a plan cell (storey after storey): its room's first side (the low 16 bits) and how many they are (the high 16)
+StructuredBuffer<uint> _CellSides;
 // a plan cell (storey after storey): its room's first fixture (the low 16 bits) and how many they are (the high 16)
 StructuredBuffer<uint> _Cells;
 // Out: the share of the fixtures' light that arrives at a surface there facing up (r), across x (g), across z (b) — the
@@ -74,6 +85,120 @@ float Seen(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel,
         if (!UnifiedRT::TraceRayAnyHit(info, accel, 0xFFFFFFFF, ray, UnifiedRT::kRayFlagNone)) open += 1.0;
     }
     return open / n;
+}
+
+// The way from a point to a place on a fixture's face goes through an opening (LampBakeDoors.Passes, line for line).
+bool Through(float3 from, float3 to, float4 s0, float4 s1)
+{
+    float2 d = to.xz - from.xz, n = float2(-s0.w, s0.z);
+    float across = dot(d, n);
+    if (abs(across) < 1e-5) return false;
+    float t = dot(s0.xy - from.xz, n) / across;
+    if (t <= 0.0 || t >= 1.0) return false;
+    float2 hit = from.xz + d * t;
+    float y = from.y + (to.y - from.y) * t;
+    return abs(dot(hit - s0.xy, s0.zw)) <= s1.x && y >= s1.y && y <= s1.z;
+}
+
+// The share of fixture k's face that a point sees through an opening, by n rays (a ray that does not go through it is not cast).
+float SeenThrough(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, float3 from, int k, int n, float4 s0, float4 s1, inout uint seed)
+{
+    float4 c = _Fixtures[k * FIXTURE_STRIDE], h = _Fixtures[k * FIXTURE_STRIDE + 1];
+    int side = max(1, (int)round(sqrt((float)n)));
+    bool grid = side * side == n;
+    float open = 0.0;
+    for (int s = 0; s < n; s++)
+    {
+        float2 u = float2(Rnd(seed), Rnd(seed));
+        if (grid) u = (float2(s % side, s / side) + u) / side;
+        float3 q = float3(c.x + (u.x * 2.0 - 1.0) * c.w * 0.96, c.y - 0.01, c.z + (u.y * 2.0 - 1.0) * h.x * 0.96);
+        if (!Through(from, q, s0, s1)) continue;
+        float3 d = q - from;
+        float len = length(d);
+        UnifiedRT::Ray ray;
+        ray.origin = from;
+        ray.direction = d / len;
+        ray.tMin = 0.0;
+        ray.tMax = max(len - 0.02, 0.0);
+        if (!UnifiedRT::TraceRayAnyHit(info, accel, 0xFFFFFFFF, ray, UnifiedRT::kRayFlagNone)) open += 1.0;
+    }
+    return open / n;
+}
+
+// What a surface across an axis keeps of the light from either side: the side that faces away from the solid the point
+// stands by; with none or two, the brighter.
+float Facing(float plus, float minus, bool solidPlus, bool solidMinus)
+{
+    if (solidMinus && !solidPlus) return plus;
+    if (solidPlus && !solidMinus) return minus;
+    return max(plus, minus);
+}
+
+// Out, the doors' pass: the light that comes through the room's openings, over _DoorMost and square-rooted, for a surface
+// facing up (r), across x (g), across z (b); a: the byte of the opening most of it came through (0: none; 1: the point is
+// inside a solid — LampBakeFill.compute gives it its neighbours').
+float4 BakeDoors(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, int3 at, inout uint seed)
+{
+    float cell = _GridMin.w;
+    float3 P = _GridMin.xyz + (float3(at) + 0.5) * cell;
+    int cx = (int)floor((P.x - _GridMin.x) / _PlanCell), cz = (int)floor((P.z - _GridMin.z) / _PlanCell);
+    if (cx < 0 || cz < 0 || cx >= _PlanNX || cz >= _PlanNZ) return float4(0.0, 0.0, 0.0, 0.0);
+    uint own = _CellSides[_CellBase + cz * _PlanNX + cx];
+    int first = (int)(own & 0xFFFFu), count = (int)(own >> 16);
+    if (count <= 0) return float4(0.0, 0.0, 0.0, 0.0); // (a room with no opening: nothing comes, nothing to fill)
+    int met = 0;
+    for (int s = 0; s < 6; s++)
+    {
+        UnifiedRT::Ray probe;
+        probe.origin = P;
+        probe.direction = float3(s == 0, s == 2, s == 4) - float3(s == 1, s == 3, s == 5);
+        probe.tMin = 0.0;
+        probe.tMax = cell * 1.5;
+        UnifiedRT::Hit hit = UnifiedRT::TraceRayClosestHit(info, accel, 0xFFFFFFFF, probe, UnifiedRT::kRayFlagNone);
+        if (!hit.IsValid()) continue;
+        if (!hit.isFrontFace) return float4(0.0, 0.0, 0.0, 1.0);
+        met |= 1 << s;
+    }
+    float3 ep = 0.0, em = 0.0; // (a surface facing +x, +y, +z; one facing -x, -y, -z)
+    float best = 0.0, mark = 0.0;
+    for (int o = first; o < first + count; o++)
+    {
+        float4 s0 = _Sides[o * SIDE_STRIDE], s1 = _Sides[o * SIDE_STRIDE + 1], s2 = _Sides[o * SIDE_STRIDE + 2];
+        if (!(s1.w > 0.5)) continue;
+        float2 n = float2(-s0.w, s0.z);
+        float mine = dot(s0.xy - P.xz, n);
+        float through = 0.0;
+        int from = (int)s2.x, to = from + (int)s2.y;
+        for (int k = from; k < to; k++)
+        {
+            float4 c = _Fixtures[k * FIXTURE_STRIDE], h = _Fixtures[k * FIXTURE_STRIDE + 1];
+            if (!(h.w > 0.0) || P.y > c.y - 0.002) continue;
+            float3 toC = c.xyz - P;
+            float d2 = dot(toC, toC), r2 = h.z * h.z;
+            if (!(d2 < r2)) continue;
+            // (the middle of the face on the wall's other side, and its way through the wall no further from the
+            // opening than the face is wide: every ray to the face crosses the wall nearer to that way than that)
+            float across = dot(toC.xz, n);
+            if (abs(across) < 1e-5) continue;
+            float t = mine / across;
+            if (t <= 0.0 || t >= 1.0) continue;
+            float along = dot(P.xz + toC.xz * t - s0.xy, s0.zw);
+            if (abs(along) > s1.x + length(float2(c.w, h.x))) continue;
+            float seen = SeenThrough(info, accel, P, k, max(_Samples, 1), s0, s1, seed);
+            if (!(seen > 0.0)) continue;
+            // (the lamp's own fade to its range, as it is drawn: URP's window)
+            float fade = d2 / r2;
+            fade = saturate(1.0 - fade * fade);
+            float3 e = RectVector(P, c.xyz, c.w, h.x) * (h.w * seen * fade * fade);
+            ep += max(e, 0.0);
+            em += max(-e, 0.0);
+            through += length(e);
+        }
+        if (through > best) { best = through; mark = s1.w; }
+    }
+    if (!(best > 0.0)) return float4(0.0, 0.0, 0.0, 0.0);
+    float3 e = float3(ep.y, Facing(ep.x, em.x, (met & 1) != 0, (met & 2) != 0), Facing(ep.z, em.z, (met & 16) != 0, (met & 32) != 0));
+    return float4(sqrt(saturate(e / max(_DoorMost, 1e-4))), mark / 255.0);
 }
 
 float Across(float wp, float gp, float wm, float gm, bool solidPlus, bool solidMinus, float any)
@@ -137,5 +262,8 @@ void RayGenExecute(UnifiedRT::DispatchInfo dispatchInfo)
     int3 at = int3(thread.x, thread.y / _BoxSizeZ, thread.y % _BoxSizeZ) + int3(_BoxX, _BoxLayer, _BoxZ);
     uint seed = ((uint)at.x * 1973u + (uint)at.z * 9277u + (uint)(at.y + _SlabY) * 26699u + (uint)_Frame * 2654435761u) | 1u;
     Pcg(seed);
-    _Out[uint3(at.x, at.y + _SlabY, at.z)] = Bake(dispatchInfo, accel, at, seed);
+    float4 kept;
+    if (_Mode == 1) kept = BakeDoors(dispatchInfo, accel, at, seed);
+    else kept = Bake(dispatchInfo, accel, at, seed);
+    _Out[uint3(at.x, at.y + _SlabY, at.z)] = kept;
 }

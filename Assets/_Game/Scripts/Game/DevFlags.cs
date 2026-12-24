@@ -52,7 +52,9 @@ namespace Stealth.Game
         /// The house's lamp shadows baked into a grid of points as it is put up (Stealth.Level.LampBake; -lampbake n, set before the
         /// house is built): 0 none, the game as it is; 1 the light of a room's own ceiling fixtures takes its shadows from
         /// the grid; 2 the same and no lamp draws a shadow map (a fixture's light stops at the plan's walls instead) —
-        /// what the frame would cost with every lamp shadow baked.
+        /// what the frame would cost with every lamp shadow baked; 3 (step 3 of the render plan) the light through the
+        /// doorways is baked too, by how far each door stands open, and no ceiling fixture draws a shadow map; 4 the same
+        /// and what moves casts in small maps of our own, one face a fixture (Stealth.Level.MoverShadows).
         /// </summary>
         public static int LampBake;
         /// <summary>The standing lamps draw their static shadows themselves instead of leaving them to the cache (StillLamps; perf runs).</summary>

@@ -19,6 +19,9 @@ namespace Stealth.Dev
     /// "-housekind" — the house (a hospital). "-only id" — that room alone. "-lampstate" — with each view, how the lamps of
     /// the rooms around the eye are lit (drawn by a Light, with a shadow map or without, carried by the room's solved
     /// light, or dark) and what the probes carry on the floor just outside each side of the room.
+    /// Step 3 of the render plan: "-show 3" shows the light through the doorways alone in the second pass; "-doors n" — n
+    /// doorways between a dark room and a room with fixtures, seen from the dark side with the room behind lit: the door
+    /// shut, then open; "-movers n" — in the n rooms lit by the fewest fixtures a guard stood by one, for its shadow.
     /// Rendering and timing only; nothing is kept.
     /// </summary>
     public sealed class LampBakeScenarios : DevScenarioSet
@@ -60,6 +63,7 @@ namespace Stealth.Dev
                 Log($"lampbake: {b.Refused} submeshes of {b.RefusedMeshes} meshes cast nothing (a compute shader cannot read them){(b.RefusedNames != null && b.RefusedNames.Length > 0 ? ": " + string.Join(", ", b.RefusedNames) : "")}");
             }
             bool show = Arg("-show") != null && LampBake.Ready;
+            float showAs = float.TryParse(Arg("-show"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float sv) && sv >= 1f ? sv : 1f;
             int count = int.TryParse(Arg("-rooms"), out int n) ? Mathf.Clamp(n, 1, 40) : 6;
             var rooms = l.Rooms.Where(r => r.Levels == 1 && r.Type != RoomType.Corridor).OrderByDescending(r => r.Area).ThenBy(r => r.Id).Take(count).ToList();
             var corridor = l.Rooms.Where(r => r.Levels == 1 && r.Type == RoomType.Corridor).OrderByDescending(r => Mathf.Max(r.Bounds.width, r.Bounds.height)).ThenBy(r => r.Id).FirstOrDefault();
@@ -93,6 +97,8 @@ namespace Stealth.Dev
 
             // (the rooms lit as the house has them, told once: a lamp released from being forced shows it a frame later)
             var litRooms = new System.Collections.Generic.HashSet<int>(RoomLight.All.Where(lamp => lamp != null && lamp.Output.maxColorComponent > 1e-4f).Select(lamp => lamp.Room));
+            // (the fixtures each room burns as the house has it, before anything here forces one)
+            var burning = RoomLight.All.Where(lamp => lamp != null && lamp.Output.maxColorComponent > 1e-4f).GroupBy(lamp => lamp.Room).ToDictionary(g => g.Key, g => g.ToList());
             IEnumerator Rooms(bool share)
             {
                 foreach (var r in rooms)
@@ -114,10 +120,106 @@ namespace Stealth.Dev
             yield return Rooms(false);
             if (show)
             {
-                Shader.SetGlobalFloat(ShowId, 1f);
+                Shader.SetGlobalFloat(ShowId, showAs);
                 yield return Rooms(true);
                 Shader.SetGlobalFloat(ShowId, 0f);
             }
+
+            // The doorways: a dark room, the room behind its door forced lit — the door shut (nothing may come through a
+            // leaf without glass), then open (the fan of light on the dark room's floor and walls).
+            IEnumerator Doors(int most)
+            {
+                int done = 0;
+                foreach (var door in AutoDoor.All.Where(d => d != null && d.Spot >= 0 && d.Spot < l.AutoDoors.Count).OrderBy(d => d.Spot).ToList())
+                {
+                    if (done >= most) break;
+                    if (door.Locked || RoomSight.ShutState(DoorRules.Of(l, door.Spot).Kind) == RoomSight.Open) continue;
+                    int opening = LampBakeDoors.OpeningAt(l.Plan, door.transform.position);
+                    if (opening < 0) continue;
+                    var wall = l.Plan.Walls[l.Plan.Openings[opening].Wall];
+                    if (wall.RoomA < 0 || wall.RoomB < 0) continue;
+                    int dark = !litRooms.Contains(wall.RoomA) ? wall.RoomA : !litRooms.Contains(wall.RoomB) ? wall.RoomB : -1;
+                    if (dark < 0) continue;
+                    int bright = dark == wall.RoomA ? wall.RoomB : wall.RoomA;
+                    var room = l.Rooms.FirstOrDefault(r => r.Id == dark);
+                    var lamps = RoomLight.All.Where(x => x != null && x.Room == bright && !x.Dead).ToList();
+                    if (room == null || room.Levels != 1 || room.Area < 9f || lamps.Count == 0) continue;
+                    var at = door.transform.position;
+                    var inward = new Vector3(-wall.Dir.y, 0f, wall.Dir.x);
+                    if (Vector3.Dot(new Vector3(room.Center.x - at.x, 0f, room.Center.z - at.z), inward) < 0f) inward = -inward;
+                    var along = new Vector3(wall.Dir.x, 0f, wall.Dir.y);
+                    var eye = new Vector3(at.x, room.Center.y, at.z) + inward * 2.8f + along * 0.9f;
+                    if (l.RoomAt(eye)?.Id != dark) eye -= along * 1.8f;
+                    if (l.RoomAt(eye)?.Id != dark) continue;
+                    foreach (var lamp in lamps) lamp.Force(true);
+                    if (!door.Shut) { GameManager.Instance.Doors.ToggleDoorServer(Me, door); yield return new WaitForSeconds(2f); }
+                    LookFrom(eye, at + inward * 0.7f + Vector3.up * 0.3f);
+                    yield return new WaitForSeconds(2.5f);
+                    profile.Begin();
+                    for (float t = 0f; t < 2f; t += Time.unscaledDeltaTime) { profile.Sample(); yield return null; }
+                    Log($"lampbake: door {door.Spot} between dark room {dark} {room.Type} and lit room {bright} [shut {door.Shut}] {string.Join(", ", profile.Summary().Split(", ").Take(3))}");
+                    yield return Shot($"door{door.Spot}_shut");
+                    GameManager.Instance.Doors.ToggleDoorServer(Me, door);
+                    yield return new WaitForSeconds(3f);
+                    profile.Begin();
+                    for (float t = 0f; t < 2f; t += Time.unscaledDeltaTime) { profile.Sample(); yield return null; }
+                    Log($"lampbake: door {door.Spot} [open {door.OpenAmount:0.00}] {string.Join(", ", profile.Summary().Split(", ").Take(3))}");
+                    yield return Shot($"door{door.Spot}_open");
+                    if (!door.Shut) GameManager.Instance.Doors.ToggleDoorServer(Me, door);
+                    foreach (var lamp in lamps) lamp.Force(false);
+                    yield return new WaitForSeconds(1f);
+                    done++;
+                }
+                Log($"lampbake: {done} doorways shot");
+            }
+            if (int.TryParse(Arg("-doors"), out int doors) && doors > 0) yield return Doors(Mathf.Min(doors, 12));
+
+            // What moves: in the rooms the house lights with the fewest fixtures (one, where it has such rooms — an
+            // unpowered room's panels are dead and cannot be lit), a guard (switched off, as every robot here) a step
+            // from under a burning fixture — its shadow on the floor: by the fixture's own map of what moves, by the
+            // bodies' capsules, or by the lamp's shadow map.
+            IEnumerator Movers(int most)
+            {
+                int done = 0, dark = 0, bare = 0, tight = 0;
+                foreach (var r in l.Rooms.Where(x => x.Levels == 1 && x.Area >= 12f && burning.ContainsKey(x.Id)).OrderBy(x => burning[x.Id].Count).ThenByDescending(x => x.Area).ThenBy(x => x.Id).ToList())
+                {
+                    if (done >= most) break;
+                    dark++;
+                    var lamp = burning[r.Id].FirstOrDefault(x => x != null && !x.Dead && !x.Carried && x.Lamp != null);
+                    if (lamp == null) { bare++; continue; }
+                    float floor = LevelLayout.FloorY(r.Floor);
+                    var under = lamp.transform.position;
+                    // (the guard a step from under the fixture; the eye beyond it, off to one side: the shadow falls toward it)
+                    Vector3 feet = default, eye = default;
+                    bool stands = false;
+                    foreach (var step in new[] { new Vector2(0.9f, 0.5f), new Vector2(-0.9f, -0.5f), new Vector2(-0.5f, 0.9f), new Vector2(0.5f, -0.9f) })
+                    {
+                        feet = new Vector3(under.x + step.x, floor, under.z + step.y);
+                        if (l.RoomAt(feet + Vector3.up * 0.3f)?.Id != r.Id) continue;
+                        var away = new Vector3(step.x, 0f, step.y).normalized;
+                        foreach (float turn in new[] { 40f, -40f, 80f, -80f, 120f, -120f })
+                        {
+                            eye = new Vector3(feet.x, r.Center.y + 0.2f, feet.z) + Quaternion.Euler(0f, turn, 0f) * away * 2.3f;
+                            stands = l.RoomAt(eye)?.Id == r.Id;
+                            if (stands) break;
+                        }
+                        if (stands) break;
+                    }
+                    if (!stands) { tight++; continue; }
+                    lamp.Force(true);
+                    GameManager.Instance.SpawnRobotServer(RobotKind.Guard, feet, Quaternion.LookRotation(Vector3.forward));
+                    LookFrom(eye, feet + Vector3.up * 0.5f);
+                    yield return new WaitForSeconds(3f);
+                    profile.Begin();
+                    for (float t = 0f; t < 2f; t += Time.unscaledDeltaTime) { profile.Sample(); yield return null; }
+                    Log($"lampbake: room {r.Id} {r.Type} [mover, {burning[r.Id].Count} fixtures burn] maps {MoverShadows.Tiles} of {MoverShadows.Renderers} renderers, {string.Join(", ", profile.Summary().Split(", ").Take(3))}");
+                    yield return Shot($"room{r.Id}_mover");
+                    lamp.Force(false);
+                    done++;
+                }
+                Log($"lampbake: {done} movers shot ({dark} rooms tried: {bare} with no burning fixture of its own light, {tight} with no place for the guard and the eye)");
+            }
+            if (int.TryParse(Arg("-movers"), out int movers) && movers > 0) yield return Movers(Mathf.Min(movers, 12));
             Log($"lampbake: {LampBake.Rebakes} rooms were baked anew as their lamps changed");
             Log("lampbake: done");
         }

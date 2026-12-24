@@ -15,7 +15,11 @@ namespace Stealth.Level
     /// the map where it lights a pixel by a ceiling fixture of the pixel's own room — a lamp with a Light of its own
     /// instead of its shadow map, the fixtures the room's probes carry instead of the furniture's height map — and tells
     /// "of the pixel's own room" by a small table (<see cref="LampBakeRooms"/>). Light crossing a doorway keeps today's
-    /// shadow maps. A room whose burning fixtures change (a switch in a partly lit room) is baked anew, that room alone.
+    /// shadow maps at -lampbake 1; from 3 (step 3 of the render plan, <see cref="Doors"/>) a second map holds the light
+    /// each room gets through its openings from the rooms behind them (<see cref="LampBakeDoors"/>), a table what each
+    /// opening gives now — the room behind as it burns, its door as far as it stands open —, a fixture's Light lights
+    /// its own room alone and draws no shadow map. A room whose burning fixtures change (a switch in a partly lit room)
+    /// is baked anew, that room alone — and with doors the rooms it lights.
     /// Ticked by <see cref="LightBudget"/>; the loading waits for it (<see cref="RoomGIField.LightReady"/>).
     /// </summary>
     public static class LampBake
@@ -40,6 +44,25 @@ namespace Stealth.Level
         /// as the game has it. Read by the bounce solve's thread.
         /// </summary>
         public static bool Unhidden => Wanted && Failure == null;
+
+        /// <summary>
+        /// The house built next also bakes the light through its doorways (-lampbake 3 and up): a fixture's Light then
+        /// lights its own room alone, the next rooms take its light from the doors' map.
+        /// </summary>
+        public static bool Doors => Wanted && Stealth.Game.DevFlags.LampBake >= 3;
+
+        /// <summary>
+        /// This Light is a ceiling fixture's and needs no shadow map now: the standing house's maps are whole and carry
+        /// its shadows, in its own room and through the doors (<see cref="Doors"/>). Asked by <see cref="LightBudget"/>.
+        /// </summary>
+        public static bool NoMapFor(Light light)
+        {
+#if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
+            return Ready && s_Shown && s_DoorTable != null && s_FixtureLights.Contains(light);
+#else
+            return false;
+#endif
+        }
 
         /// <summary>Why this build or device cannot bake (null: it can). Asked once, as the switch is read: one that cannot keeps the game as it is.</summary>
         public static string Unsupported()
@@ -74,6 +97,8 @@ namespace Stealth.Level
             internal long Points;
             internal float Megabytes;
             internal int Instances, Refused, RefusedMeshes, Fixtures, Frames, Rooms;
+            /// <summary>Openings the doors' map was baked with, each counted from both its rooms (0: no doors' map); of them, with a door.</summary>
+            internal int Sides, Doored;
             internal long Triangles;
             internal double GatherMs, BakeMs;
             /// <summary>The meshes that cast nothing (a compute shader cannot read them), most asked first.</summary>
@@ -85,8 +110,21 @@ namespace Stealth.Level
 
         static readonly int MapId = Shader.PropertyToID("_LampBakeTex"), RoomsId = Shader.PropertyToID("_LampBakeRooms"), GridId = Shader.PropertyToID("_LampBakeGrid"),
             SizeId = Shader.PropertyToID("_LampBakeSize"), PlanId = Shader.PropertyToID("_LampBakePlan"), TuneId = Shader.PropertyToID("_LampBakeTune"),
-            ModeId = Shader.PropertyToID("_LampBake");
+            ModeId = Shader.PropertyToID("_LampBake"), DoorMapId = Shader.PropertyToID("_LampBakeDoorTex"), DoorTableId = Shader.PropertyToID("_LampBakeDoors");
 
+        /// <summary>A ceiling fixture's Light as the standing house's bake has it: where it hangs, and half the side of a square panel as large as its face.</summary>
+        public readonly struct FixtureLight
+        {
+            public readonly Light Light;
+            public readonly Vector3 At;
+            public readonly float Radius;
+            public FixtureLight(Light light, Vector3 at, float radius) { Light = light; At = at; Radius = radius; }
+        }
+
+        /// <summary>The ceiling fixtures' Lights of the house whose maps are kept (empty without them; <see cref="MoverShadows"/> draws what moves under them).</summary>
+        public static IReadOnlyList<FixtureLight> FixtureLights => s_FixtureList;
+
+        static readonly List<FixtureLight> s_FixtureList = new();
         static LevelLayout s_Of;
         static int s_Merge = -1;
         static bool s_Shown = true;
@@ -101,6 +139,7 @@ namespace Stealth.Level
             s_Of = default;
             s_Merge = -1;
             s_Shown = true;
+            s_FixtureList.Clear();
 #if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
             s_Baker = default;
             s_Table = default;
@@ -121,6 +160,14 @@ namespace Stealth.Level
             s_Queue.Clear();
             s_Rooms.Clear();
             s_Weights = default;
+            s_DoorTable = default;
+            s_Entries = default;
+            s_Sides.Clear();
+            s_Ways.Clear();
+            s_Lit.Clear();
+            s_Burning.Clear();
+            s_FixtureLights.Clear();
+            s_TableAt = -1;
 #endif
         }
 
@@ -187,6 +234,26 @@ namespace Stealth.Level
         static readonly List<int> s_Queue = new();
         static readonly Dictionary<int, PlanRoom> s_Rooms = new();
         static float[] s_Weights; // (a room's weights while they are compared)
+        // the doors (LampBakeDoors): the openings' sides as the baker has them; each side's door and what it last let
+        // through; the rooms each room lights; each room's light as it burns (colour, the strongest face, the lamp's
+        // gain straight down); the table the shader reads an opening's light from and its entries; the fixtures' Lights
+        struct Way
+        {
+            internal AutoDoor Door;
+            internal bool Glazed;
+            internal float Let;
+            /// <summary>Its entry in the table (−1 none); no other side has its byte — its entry is written in every row (a pixel at a room's edge may ask by the next room's colour).</summary>
+            internal int Entry;
+            internal bool Alone;
+        }
+        static readonly List<LampBakeDoors.Side> s_Sides = new();
+        static readonly List<Way> s_Ways = new();
+        static readonly Dictionary<int, List<int>> s_Lit = new();
+        static readonly Dictionary<int, (Vector3 colour, float strongest, float gain)> s_Burning = new();
+        static readonly HashSet<Light> s_FixtureLights = new();
+        static Texture2D s_DoorTable;
+        static Vector4[] s_Entries;
+        static int s_TableAt = -1;
 
         static void Release()
         {
@@ -197,6 +264,16 @@ namespace Stealth.Level
             s_Probe = null;
             if (s_Table != null) UnityEngine.Object.Destroy(s_Table);
             s_Table = null;
+            if (s_DoorTable != null) UnityEngine.Object.Destroy(s_DoorTable);
+            s_DoorTable = null;
+            s_Entries = null;
+            s_Sides.Clear();
+            s_Ways.Clear();
+            s_Lit.Clear();
+            s_Burning.Clear();
+            s_FixtureLights.Clear();
+            s_FixtureList.Clear();
+            s_TableAt = -1;
             s_Jobs = null;
             s_Lamps.Clear();
             s_Fixtures.Clear();
@@ -230,7 +307,8 @@ namespace Stealth.Level
                 tall |= room.Levels > 1;
             }
             var grid = new LampBakeGrid(Vector2.zero, plan.NX * HousePlan.Res, plan.NZ * HousePlan.Res, plan.Floors, tall);
-            s_Baker = new LampBaker(kit, grid, plan);
+            bool doors = Doors;
+            s_Baker = new LampBaker(kit, grid, plan, doors);
             // (the house's ceiling lamps, every one: its parts cast nothing, its face is a fixture, its Light is told by the table)
             var root = ActiveLevel.Root.transform;
             var lamps = new List<RoomLight>();
@@ -242,13 +320,16 @@ namespace Stealth.Level
             ListFixtures(lamps);
             Weigh(true);
             s_Baker.SetFixtures(s_Fixtures);
-            s_Table = Table(layout, plan, lamps);
+            var colourOf = Colours(layout, lamps);
+            s_Table = Table(plan, lamps, colourOf);
+            if (doors) ListDoors(layout, colourOf);
             s_Report = new Report
             {
                 Size = new Vector3Int(grid.NX, grid.NY, grid.NZ), Cell = grid.Cell, Points = grid.Points, Megabytes = grid.Points * 4 / 1048576f,
                 Instances = s_Baker.Instances, Triangles = s_Baker.Triangles, Refused = s_Baker.Refused, RefusedMeshes = s_Baker.RefusedMeshes.Count,
                 RefusedNames = s_Baker.RefusedMeshes.OrderByDescending(kv => kv.Value).Take(16).Select(kv => $"{(kv.Key != null ? kv.Key.name : "?")} x{kv.Value}").ToArray(),
                 Fixtures = s_Fixtures.Count, Rooms = s_Runs.Count, GatherMs = clock.Elapsed.TotalMilliseconds,
+                Sides = s_Sides.Count, Doored = s_Ways.Count(w => w.Door != null),
             };
             s_Jobs = grid.Whole();
             s_Next = s_Storey = 0;
@@ -294,10 +375,12 @@ namespace Stealth.Level
                     s_Stage = Stage.Kept;
                     Debug.Log($"[LampBake] house {layout.Seed}: {grid.NX} x {grid.NY} x {grid.NZ} points at {grid.Cell:0.###} m ({Last.Megabytes:0} MB), "
                         + $"{Last.Instances} submeshes of {Last.Triangles} triangles cast ({Last.Refused} of {Last.RefusedMeshes} meshes cannot be read and cast nothing), "
-                        + $"{Last.Fixtures} fixtures in {Last.Rooms} rooms; gathered and built in {Last.GatherMs:0} ms, baked in {Last.BakeMs:0} ms over {Last.Frames} frames");
+                        + $"{Last.Fixtures} fixtures in {Last.Rooms} rooms{(Last.Sides > 0 ? $", {Last.Sides} sides of openings ({Last.Doored} with a door)" : "")}; "
+                        + $"gathered and built in {Last.GatherMs:0} ms, baked in {Last.BakeMs:0} ms over {Last.Frames} frames");
                     break;
                 case Stage.Kept:
                     if (s_LampsAt != RoomLight.StateVersion && Weigh(false)) s_Baker.SetFixtures(s_Fixtures);
+                    if (s_DoorTable != null) TellDoors();
                     if (s_Queue.Count == 0) break;
                     // (a room a frame: its lamps' new weights are with the baker already)
                     int id = s_Queue[0];
@@ -318,6 +401,13 @@ namespace Stealth.Level
             Shader.SetGlobalVector(PlanId, new Vector4(s_Table.width, s_Table.depth, 1f / HousePlan.Res, LevelMetrics.FloorHeight));
             // (the map read half a cell off the surface, its room a wall's step off it — as the room's solved light is —, a light's height against its cell's)
             Shader.SetGlobalVector(TuneId, new Vector4(LampBakeGrid.ReadOff, LightGrid.NormalOffset, LampBakeRooms.HeightSlack, 0f));
+            if (s_DoorTable != null)
+            {
+                Shader.SetGlobalTexture(DoorMapId, s_Baker.DoorMap);
+                Shader.SetGlobalTexture(DoorTableId, s_DoorTable);
+                s_TableAt = -1;
+                TellDoors();
+            }
             Ready = true;
             Shader.SetGlobalFloat(ModeId, s_Shown ? Stealth.Game.DevFlags.LampBake : 0);
         }
@@ -412,12 +502,14 @@ namespace Stealth.Level
                     }
                 if (!has || box.size.x <= 0f || box.size.z <= 0f)
                     box = new Bounds(lamp.transform.position + Vector3.down * PanelLights.FaceDrop, new Vector3(2f * PanelLights.HalfWidth, 0.02f, 2f * PanelLights.HalfDepth));
+                var light = lamp.Lamp != null ? lamp.Lamp : lamp.GetComponentInChildren<Light>(true); // (as the lamp itself finds its Light)
                 int at = s_Fixtures.Count;
                 s_Runs[lamp.Room] = s_Runs.TryGetValue(lamp.Room, out var had) ? new Vector2Int(had.x, had.y + 1) : new Vector2Int(at, 1);
                 s_Lamps.Add(lamp);
                 s_Fixtures.Add(new LampBaker.Fixture
                 {
                     Face = new Vector3(box.center.x, box.min.y, box.center.z), HalfX = Mathf.Max(box.extents.x, 0.05f), HalfZ = Mathf.Max(box.extents.z, 0.05f), Room = lamp.Room,
+                    Range = light != null ? light.range : 0f,
                 });
             }
         }
@@ -463,23 +555,139 @@ namespace Stealth.Level
                     s_Fixtures[i] = f;
                 }
                 changed = true;
-                if (!first && !s_Queue.Contains(kv.Key)) s_Queue.Add(kv.Key);
+                if (first) continue;
+                if (!s_Queue.Contains(kv.Key)) s_Queue.Add(kv.Key);
+                // (the rooms it lights through its openings were baked with its fixtures as they weighed before)
+                if (s_Lit.TryGetValue(kv.Key, out var lit))
+                    foreach (int other in lit)
+                        if (!s_Queue.Contains(other)) s_Queue.Add(other);
             }
             return changed;
         }
 
-        /// <summary>The table the shader tells "a ceiling fixture of this pixel's own room" by (<see cref="LampBakeRooms"/>).</summary>
-        static Texture3D Table(LevelLayout layout, LightGrid plan, List<RoomLight> lamps)
+        /// <summary>
+        /// The openings that pass light, each from both its rooms, into the baker; each one's door, if it has one; the
+        /// table the shader reads what an opening gives now from — a column a byte, a row a room's colour.
+        /// </summary>
+        static void ListDoors(LevelLayout layout, Dictionary<int, byte> colourOf)
         {
-            var lights = new List<(Vector3 at, int room)>();
+            s_Sides.Clear();
+            s_Ways.Clear();
+            s_Lit.Clear();
+            var sides = LampBakeDoors.Sides(layout.Plan);
+            // (a side between rooms with no fixture on either side gives nothing either way: its byte is saved)
+            sides.RemoveAll(side => !s_Runs.ContainsKey(side.Behind));
+            LampBakeDoors.Bytes(sides, colourOf);
+            s_Sides.AddRange(sides);
+            s_Baker.SetDoors(s_Sides);
+            var doorAt = new Dictionary<int, AutoDoor>();
+            var root = ActiveLevel.Root.transform;
+            foreach (var door in AutoDoor.All)
+            {
+                if (door == null || door.Spot < 0 || !door.transform.IsChildOf(root)) continue;
+                int opening = LampBakeDoors.OpeningAt(layout.Plan, door.transform.position);
+                if (opening >= 0) doorAt[opening] = door;
+            }
+            int cols = 1, rows = 1;
+            foreach (var side in s_Sides)
+            {
+                cols = Mathf.Max(cols, side.Byte + 1);
+                if (colourOf.TryGetValue(side.Room, out byte c)) rows = Mathf.Max(rows, c + 1);
+            }
+            foreach (var side in s_Sides)
+            {
+                AutoDoor door = null;
+                if (side.Opening >= 0) doorAt.TryGetValue(side.Opening, out door);
+                // (the outer doors come after the inner ones and have no look of their own in the layout)
+                bool glazed = door != null && door.Spot < layout.AutoDoors.Count && RoomSight.ShutState(DoorRules.Of(layout, door.Spot).Kind) == RoomSight.Open;
+                colourOf.TryGetValue(side.Room, out byte row);
+                s_Ways.Add(new Way { Door = door, Glazed = glazed, Let = -1f, Entry = side.Byte == 0 || row == 0 ? -1 : row * cols + side.Byte });
+                if (!s_Lit.TryGetValue(side.Behind, out var lit)) s_Lit[side.Behind] = lit = new List<int>();
+                if (!lit.Contains(side.Room)) lit.Add(side.Room);
+            }
+            var uses = new int[256];
+            foreach (var side in s_Sides) uses[side.Byte]++;
+            for (int i = 0; i < s_Ways.Count; i++)
+            {
+                var way = s_Ways[i];
+                way.Alone = way.Entry >= 0 && uses[s_Sides[i].Byte] == 1;
+                s_Ways[i] = way;
+            }
+            s_Entries = new Vector4[cols * rows];
+            s_DoorTable = new Texture2D(cols, rows, TextureFormat.RGBAFloat, false, true)
+            {
+                name = "LampBake doors", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave,
+            };
+            s_DoorTable.SetPixelData(s_Entries, 0);
+            s_DoorTable.Apply(false, false);
+            s_TableAt = -1;
+        }
+
+        /// <summary>
+        /// Once a frame while the maps are kept: what each opening gives now — the room behind as it burns, its door as
+        /// far as it stands open — into the table, when a door moved or a lamp changed.
+        /// </summary>
+        static void TellDoors()
+        {
+            bool lamps = s_TableAt != RoomLight.StateVersion;
+            if (lamps)
+            {
+                s_TableAt = RoomLight.StateVersion;
+                s_Burning.Clear();
+                foreach (var kv in s_Runs)
+                {
+                    Vector3 colour = default;
+                    float strongest = 0f, gain = 1f;
+                    for (int i = kv.Value.x; i < kv.Value.x + kv.Value.y; i++)
+                    {
+                        var lamp = s_Lamps[i];
+                        if (lamp == null || lamp.Dead) continue;
+                        var c = lamp.Output;
+                        float lum = 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+                        if (lum <= 1e-4f) continue;
+                        colour += new Vector3(c.r, c.g, c.b);
+                        var f = s_Fixtures[i];
+                        strongest = Mathf.Max(strongest, lum / (4f * f.HalfX * f.HalfZ));
+                        // (the drawn lamp's shape: RoomGIField.UnitOf — a pooled lamp is a flat panel, brighter straight down)
+                        bool pooled = lamp.Lamp != null && lamp.Lamp.type != LightType.Spot && LightSource.LampPool > 0f && lamp.PoolCookie != null;
+                        if (pooled) gain = LightMath.PoolGain(LightSource.LampPool);
+                    }
+                    if (strongest > 0f) s_Burning[kv.Key] = (colour, strongest, gain);
+                }
+            }
+            bool changed = lamps;
+            for (int i = 0; i < s_Ways.Count; i++)
+            {
+                var way = s_Ways[i];
+                float let = way.Door == null ? 1f : LampBakeDoors.Let(true, way.Glazed, way.Door.Shut, way.Door.OpenAmount);
+                // (a door that has come to stand shut or wide open is told whatever the step: nothing leaks by a shut one)
+                bool stands = (let <= 0f || let >= 1f) && let != way.Let;
+                if (!lamps && !stands && Mathf.Abs(let - way.Let) < 0.004f) continue;
+                way.Let = let;
+                s_Ways[i] = way;
+                changed = true;
+                if (way.Entry < 0) continue;
+                Vector3 entry = s_Burning.TryGetValue(s_Sides[i].Behind, out var b) ? LampBakeDoors.Entry(b.colour, b.strongest, b.gain, let) : Vector3.zero;
+                var value = new Vector4(entry.x, entry.y, entry.z, let);
+                s_Entries[way.Entry] = value;
+                if (!way.Alone) continue;
+                int cols = s_DoorTable.width;
+                for (int at = way.Entry % cols; at < s_Entries.Length; at += cols) s_Entries[at] = value;
+            }
+            if (!changed) return;
+            s_DoorTable.SetPixelData(s_Entries, 0);
+            s_DoorTable.Apply(false, false);
+        }
+
+        /// <summary>A colour for each room, by its id: no two rooms within a lamp's reach of each other share one (<see cref="LampBakeRooms.Colour"/>).</summary>
+        static Dictionary<int, byte> Colours(LevelLayout layout, List<RoomLight> lamps)
+        {
             float reach = 8f;
             foreach (var lamp in lamps)
             {
                 if (lamp.Dead || lamp.Room < 0) continue;
                 var light = lamp.Lamp != null ? lamp.Lamp : lamp.GetComponentInChildren<Light>(true); // (as the lamp itself finds its Light)
-                if (light == null) continue;
-                lights.Add((light.transform.position, lamp.Room));
-                reach = Mathf.Max(reach, light.range);
+                if (light != null) reach = Mathf.Max(reach, light.range);
             }
             var rooms = layout.Rooms;
             var boxes = new Bounds[rooms.Count];
@@ -492,6 +700,26 @@ namespace Stealth.Level
             var colours = LampBakeRooms.Colour(boxes, reach + 1f);
             var colourOf = new Dictionary<int, byte>();
             for (int i = 0; i < rooms.Count; i++) colourOf[rooms[i].Id] = colours[i];
+            return colourOf;
+        }
+
+        /// <summary>The table the shader tells "a ceiling fixture of this pixel's own room" by (<see cref="LampBakeRooms"/>).</summary>
+        static Texture3D Table(LightGrid plan, List<RoomLight> lamps, Dictionary<int, byte> colourOf)
+        {
+            var lights = new List<(Vector3 at, int room)>();
+            s_FixtureLights.Clear();
+            s_FixtureList.Clear();
+            var radius = new Dictionary<RoomLight, float>();
+            for (int i = 0; i < s_Lamps.Count; i++) radius[s_Lamps[i]] = Mathf.Sqrt(s_Fixtures[i].HalfX * s_Fixtures[i].HalfZ);
+            foreach (var lamp in lamps)
+            {
+                if (lamp.Dead || lamp.Room < 0) continue;
+                var light = lamp.Lamp != null ? lamp.Lamp : lamp.GetComponentInChildren<Light>(true); // (as the lamp itself finds its Light)
+                if (light == null) continue;
+                var at = light.transform.position;
+                lights.Add((at, lamp.Room));
+                if (s_FixtureLights.Add(light)) s_FixtureList.Add(new FixtureLight(light, at, radius.TryGetValue(lamp, out float r) ? r : PanelLights.HalfWidth));
+            }
             var table = new Texture3D(plan.NX, plan.Floors, plan.NZ, TextureFormat.RG16, false)
             {
                 name = "LampBake rooms", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave,

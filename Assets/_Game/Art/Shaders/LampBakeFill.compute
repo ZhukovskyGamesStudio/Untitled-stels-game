@@ -2,7 +2,8 @@
 // inside a solid, or lit by nothing — takes the mean of its six neighbours that have one, so a surface that reads between
 // the eight points round a place half a cell off itself never reads the inside of the furniture it stands by. Run twice,
 // from the map into a storey's scratch and back; the second run (_Last) also gives what is still without a value a full
-// share: nothing was found to hide anything there (a room no fixture burns in, the middle of a wall).
+// share: nothing was found to hide anything there (a room no fixture burns in, the middle of a wall). In the doors' map
+// (_Ids) the first run also gives a dark point in the open the byte of a lit point next to it.
 #pragma kernel Fill
 
 Texture3D<float4> _From;
@@ -12,6 +13,7 @@ int _BoxX, _BoxLayer, _BoxZ;     // the box's first point along x, its first lay
 int _SizeX, _SizeLayers, _SizeZ; // the box
 int _GridX, _GridLayers, _GridZ; // the storey's slab of points
 int _Last;
+int _Ids;                        // the doors' map (LampBakeDoors.cs): a is an opening's byte, 1 the mark of a point with no value
 
 [numthreads(4, 4, 4)]
 void Fill(uint3 id : SV_DispatchThreadID)
@@ -19,7 +21,46 @@ void Fill(uint3 id : SV_DispatchThreadID)
     if ((int)id.x >= _SizeX || (int)id.y >= _SizeLayers || (int)id.z >= _SizeZ) return;
     int3 at = int3(id) + int3(_BoxX, _BoxLayer, _BoxZ);
     float4 v = _From[int3(at.x, at.y + _FromY, at.z)];
-    if (v.a < 0.5)
+    if (_Ids != 0)
+    {
+        // (the light's mean, and the byte of the brightest of them)
+        if (v.a > 0.998)
+        {
+            float3 sum = 0.0;
+            float n = 0.0, most = -1.0, mark = 0.0;
+            for (int s = 0; s < 6; s++)
+            {
+                int3 to = at + int3(s == 0, s == 2, s == 4) - int3(s == 1, s == 3, s == 5);
+                if (to.x < 0 || to.y < 0 || to.z < 0 || to.x >= _GridX || to.y >= _GridLayers || to.z >= _GridZ) continue;
+                float4 w = _From[int3(to.x, to.y + _FromY, to.z)];
+                if (w.a > 0.998) continue;
+                sum += w.rgb;
+                n += 1.0;
+                float all = w.r + w.g + w.b;
+                if (all > most) { most = all; mark = w.a; }
+            }
+            v = n > 0.0 ? float4(sum / n, mark) : (_Last != 0 ? float4(0.0, 0.0, 0.0, 0.0) : float4(0.0, 0.0, 0.0, 1.0));
+        }
+        else if (_Last == 0 && v.a < 0.002)
+        {
+            // (a point in the open that no light reaches, next to one that light does reach: it takes that one's byte and
+            // stays dark, so a surface between the two reads the light fading over a cell and not cut at the cell's
+            // side. Only in the first pass: in a whole house's fill it reads the bake itself, where a byte is a lit point's
+            // own and never a filled one's inside a wall; a room baked anew reads its filled neighbours past its box.)
+            float most = 0.0, mark = 0.0;
+            for (int s = 0; s < 6; s++)
+            {
+                int3 to = at + int3(s == 0, s == 2, s == 4) - int3(s == 1, s == 3, s == 5);
+                if (to.x < 0 || to.y < 0 || to.z < 0 || to.x >= _GridX || to.y >= _GridLayers || to.z >= _GridZ) continue;
+                float4 w = _From[int3(to.x, to.y + _FromY, to.z)];
+                if (w.a > 0.998 || w.a < 0.002) continue;
+                float all = w.r + w.g + w.b;
+                if (all > most) { most = all; mark = w.a; }
+            }
+            v = float4(0.0, 0.0, 0.0, mark);
+        }
+    }
+    else if (v.a < 0.5)
     {
         float3 sum = 0.0;
         float n = 0.0;

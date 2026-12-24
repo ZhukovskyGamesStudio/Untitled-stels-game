@@ -203,6 +203,7 @@ namespace Stealth.Level
         {
             m_Fill?.Dispose();
             BodyShades.Clear();
+            MoverShadows.Clear();
             PanelLights.Clear(); // (the next house, or an editor tool, finds none of this one's lamps in the shader)
         }
 
@@ -254,6 +255,7 @@ namespace Stealth.Level
 
         void BeforeCamera(UnityEngine.Rendering.ScriptableRenderContext context, Camera camera)
         {
+            MoverShadows.Draw(); // (once a frame, before its first camera: the bodies are posed by now)
             bool mirror = LiveMirror.Films(camera);
             if (camera.cameraType != CameraType.Reflection && !mirror) return;
             Unmute(); // (a probe face never left unfinished: still, nothing is muted twice)
@@ -588,6 +590,7 @@ namespace Stealth.Level
             var lbEyeMark = s_LbEye.Auto();
             VisualStyles.TickEye(eye, Time.deltaTime); // (the eye gets used to a dark room: every frame, it is a fade)
             BodyShades.Tick(eye, Time.deltaTime); // (what a body hides of the light the room carries: every frame, it moves)
+            MoverShadows.Tick(eye); // (the fixtures whose light gets a map of what moves under it, when the baked lamp shadows have their doors: LampBake)
             lbEyeMark.Dispose();
             // (the underground came into view or went out of it: its lamps at once, not up to 0.2 s after it)
             bool belowDark = RoomCulling.BelowDark;
@@ -733,7 +736,8 @@ namespace Stealth.Level
                 e.WasOn = on;
                 e.WasSharp = on && m_Sharp[k];
                 m_Lights[index] = e;
-                var shadows = on && !Stealth.Game.DevFlags.NoLampShadows ? e.Shadows : LightShadows.None;
+                // (a ceiling fixture whose shadows the house's baked maps carry, in its room and through the doors, draws no map)
+                var shadows = on && !Stealth.Game.DevFlags.NoLampShadows && !(e.Sharpable && LampBake.NoMapFor(e.Light)) ? e.Shadows : LightShadows.None;
                 if (e.Light.shadows != shadows) e.Light.shadows = shadows;
                 int mask = lit ? e.Mask : 0;
                 if (e.Light.cullingMask != mask)

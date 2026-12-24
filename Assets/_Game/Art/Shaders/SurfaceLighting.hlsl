@@ -580,18 +580,6 @@ half StealthSoftShadow(int lightIndex, int slice, float4 shadowCoord, float2 pos
 #endif
 }
 
-// The plan cell a place stands in (LampBakeRooms.Table): x its room's colour, y the height byte of a ceiling fixture's light there.
-float2 StealthLampBakeCell(float3 at)
-{
-    float storey = clamp(floor(at.y / _LampBakePlan.w), 0.0, _LampBakeSize.w - 1.0);
-    float2 c = floor((at.xz - _LampBakeGrid.xy) * _LampBakePlan.z);
-    float2 cell = 0.0;
-    UNITY_BRANCH
-    if (c.x >= 0.0 && c.y >= 0.0 && c.x < _LampBakePlan.x && c.y < _LampBakePlan.y)
-        cell = round(LOAD_TEXTURE3D(_LampBakeRooms, int3((int)c.x, (int)storey, (int)c.y)).rg * 255.0);
-    return cell;
-}
-
 // A lamp of the additional-lights loop: where it is (w 0: a directional light, nowhere).
 float4 StealthLampAt(int lightIndex)
 {
@@ -600,6 +588,71 @@ float4 StealthLampAt(int lightIndex)
 #else
     return _AdditionalLightsPosition[lightIndex];
 #endif
+}
+
+// The shadows of what moves under a ceiling fixture whose own shadows are baked (MoverShadows.cs, -lampbake 4): up to 8
+// small maps in a row of one texture, each a view from a fixture's light straight down — a texel keeps how far under the
+// light the nearest robot or person is, over the furthest drop kept. MoverShadowRules.Texel and Penumbra, line for line.
+TEXTURE2D(_MoverShadowTex);             // r: how far under the light the nearest of what moves is, over the furthest kept; g: 0 where anything is; its coarser copies hold the means
+float _MoverShadowCount;                // maps this frame (0: none — the bodies' capsules shade)
+float4 _MoverShadowAt[8];               // a map's light (x, y, z) and half the side of a square panel as large as its face
+float4 _MoverShadowTune;                // texels a metre at a metre under the light over the map's side, the furthest drop, the map's side, the bias in metres
+float4 _MoverShadowSize;                // 1 / the texture's width and height in texels, the coarsest copy read
+// What a square of a map holds round a texel place, `lod` copies down (each copy's texel the mean of four of the finer):
+// the share of it that something covers, and the mean of how far under the light that is, metres.
+float2 StealthMoverRead(int tile, float2 at, float lod, float side, float far)
+{
+    float edge = 0.5 * exp2(ceil(lod)) + 0.5; // (a look stays inside its own map: the next one lies beside it)
+    float2 t = clamp(at, edge, side - edge);
+    float2 uv = float2(t.x + tile * side, t.y) * _MoverShadowSize.xy;
+    // (between two copies, both: this sampler takes the nearer one alone, and an edge would widen in steps)
+    float finer = floor(lod);
+    float2 kept = lerp(SAMPLE_TEXTURE2D_LOD(_MoverShadowTex, sampler_LinearClamp, uv, finer).rg,
+        SAMPLE_TEXTURE2D_LOD(_MoverShadowTex, sampler_LinearClamp, uv, ceil(lod)).rg, lod - finer);
+    float covered = saturate(1.0 - kept.y);
+    return float2(covered, covered > 0.002 ? (kept.x - kept.y) / covered * far : far);
+}
+// What of a fixture's light the things that move leave a place (x), and whether the fixture has a map this frame that
+// covers the place (y; MoverShadows): the light is a panel, so a shadow's edge is as wide as the panel is seen past what
+// casts it — first the mean drop of what stands over the place as far round as a panel could be hidden, then the share
+// covered in a square as wide as the edge that makes (MoverShadowRules.Penumbra, Level, Open: the same lines).
+float2 StealthMoverShade(float3 lampAt, float3 P)
+{
+    float2 shade = float2(1.0, 0.0);
+    int n = (int)min(_MoverShadowCount, 8.0);
+    [loop] for (int tile = 0; tile < n; tile++)
+    {
+        float4 map = _MoverShadowAt[tile];
+        float3 off = lampAt - map.xyz, d = P - map.xyz;
+        if (dot(off, off) > 0.0025) continue;
+        float drop = -d.y, side = _MoverShadowTune.z, far = _MoverShadowTune.y;
+        UNITY_BRANCH
+        if (drop > 0.1 && drop < far)
+        {
+            float2 at = (0.5 + d.xz * (_MoverShadowTune.x / drop)) * side;
+            UNITY_BRANCH
+            if (min(min(at.x, at.y), side - max(at.x, at.y)) > 1.0)
+            {
+                float texels = side * _MoverShadowTune.x / drop; // (a metre at the place, in the map's texels)
+                // (what may stand in the way is at most a person's height over the place)
+                float high = max(drop - 2.0, 0.3);
+                float about = 2.0 * map.w * (drop - high) / high * texels;
+                float2 seen = StealthMoverRead(tile, at, clamp(log2(max(about * 0.75, 1.0)), 0.0, _MoverShadowSize.z), side, far);
+                float open = 1.0;
+                UNITY_BRANCH
+                if (seen.x > 0.002)
+                {
+                    float blocker = clamp(seen.y, 0.1, drop);
+                    float wide = 2.0 * map.w * (drop - blocker) / blocker * texels;
+                    float2 kept = StealthMoverRead(tile, at, clamp(log2(max(wide * 0.75, 1.0)), 0.0, _MoverShadowSize.z), side, far);
+                    open = 1.0 - kept.x * saturate((drop - _MoverShadowTune.w - kept.y) / _MoverShadowTune.w);
+                }
+                shade = float2(open, 1.0);
+            }
+        }
+        break;
+    }
+    return shade;
 }
 
 // URP's AdditionalLightShadow(…, usePCSS: true), but a size-aware lamp's shadow by StealthSoftShadow. (The project bakes no
@@ -670,16 +723,19 @@ bool StealthAdditionalLight(uint i, InputData inputData, half4 shadowMask, Ambie
     // The house's baked lamp shadows (baked: x the share read here, y the pixel's room, z 1 while the map is read): a
     // ceiling fixture of the pixel's own room takes its shadow from the map — the room's fixtures' as one, which is what
     // many faces give — and the bodies' from their capsules, and reads no shadow map; with every lamp's shadow map off
-    // (_LampBake 2, a frame-cost run) a fixture of another room stops at the plan's walls instead.
+    // (_LampBake 2, a frame-cost run) a fixture of another room stops at the plan's walls instead. With the doors' map
+    // (_LampBake 3 and up) a fixture lights its own room alone: what of it comes through a doorway is in that map
+    // (StealthLampBakeDoorLight, added to the room's light in StealthFragmentPBR), and it draws no shadow map.
     bool own = false;
+    float4 fixtureAt = 0.0;
     UNITY_BRANCH
     if (baked.z > 0.5)
     {
-        float4 fixtureAt = StealthLampAt(lightIndex);
-        float2 cell = StealthLampBakeCell(fixtureAt.xyz);
-        float storey = clamp(floor(fixtureAt.y / _LampBakePlan.w), 0.0, _LampBakeSize.w - 1.0);
-        bool fixture = fixtureAt.w > 0.5 && cell.y > 0.5 && abs(fixtureAt.y - storey * _LampBakePlan.w - cell.y * (_LampBakePlan.w / 255.0)) < _LampBakeTune.z;
-        own = fixture && baked.y > 0.5 && abs(cell.x - baked.y) < 0.5;
+        fixtureAt = StealthLampAt(lightIndex);
+        float fixtureRoom;
+        bool fixture = StealthLampBakeFixture(fixtureAt, fixtureRoom);
+        own = fixture && baked.y > 0.5 && abs(fixtureRoom - baked.y) < 0.5;
+        if (fixture && !own && _LampBake > 2.5) return false;
         UNITY_BRANCH
         if (fixture && !own && _LampBake > 1.5 && GetAdditionalLightShadowParams(lightIndex).w < 0.0)
         {
@@ -701,9 +757,13 @@ bool StealthAdditionalLight(uint i, InputData inputData, half4 shadowMask, Ambie
     if (own)
     {
         float open = baked.x;
+        // (what moves: in the fixture's own map where it has one this frame, by the bodies' capsules elsewhere)
+        float2 movers = float2(1.0, 0.0);
         UNITY_BRANCH
-        if (_StealthBodyCount > 0.5 && _StealthBodiesOff < 0.5) open *= StealthBodyShade(inputData.positionWS, inputData.normalWS, light.direction).y;
-        light.shadowAttenuation = open;
+        if (_MoverShadowCount > 0.5) movers = StealthMoverShade(fixtureAt.xyz, inputData.positionWS + normalize(inputData.geometricNormalWS) * 0.03);
+        UNITY_BRANCH
+        if (movers.y < 0.5 && _StealthBodyCount > 0.5 && _StealthBodiesOff < 0.5) open *= StealthBodyShade(inputData.positionWS, inputData.normalWS, light.direction).y;
+        light.shadowAttenuation = open * movers.x;
     }
     else light.shadowAttenuation = StealthLampShadow(lightIndex, inputData.positionWS, light.direction, shadowMask, occlusionProbeChannels,
         receiveShadows, inputData.geometricNormalWS, inputData.positionCS.xy);
@@ -942,6 +1002,15 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
         float3 direct = min(RoomGIDirectAt(P, N), bounce);
         bounce = (bounce - direct) * (sky * bodies.x) + direct * (lampOpen * bodies.y);
     }
+    // the light through the room's doorways from the fixtures of the rooms behind them, as their doors stand now (the
+    // doors' map: walls, furniture and the doorway's own edges are in it; what moves is not)
+    float3 doorLight = 0.0;
+    UNITY_BRANCH
+    if (_LampBake > 2.5 && baked.z > 0.5)
+    {
+        doorLight = StealthLampBakeDoorLight(P, flatN, N, baked.y);
+        bounce += doorLight;
+    }
     // An experiment of 2026-12-23, off in the game (both strengths 0). What does not mirror its room (its reflections are
     // off: RoomProbes.Mirrors) turned back none of the light that comes from all round — the diffuse part gives up its
     // gloss's share (1 − specAlbedo) and nothing took it: a dark floor seen at a low angle lost a quarter of its light, a
@@ -1054,7 +1123,7 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     color += surfaceData.emission;
     // (look tools: the baked share this surface read, or its room's colour, in place of the picture)
     UNITY_BRANCH
-    if (_LampBakeShow > 0.5 && baked.z > 0.5) color = _LampBakeShow > 1.5 ? frac(baked.y * float3(0.37, 0.61, 0.83)) * step(0.5, baked.y) : baked.xxx;
+    if (_LampBakeShow > 0.5 && baked.z > 0.5) color = _LampBakeShow > 2.5 ? doorLight : _LampBakeShow > 1.5 ? frac(baked.y * float3(0.37, 0.61, 0.83)) * step(0.5, baked.y) : baked.xxx;
     return half4(min(color, HALF_MAX), surfaceData.alpha);
 }
 
