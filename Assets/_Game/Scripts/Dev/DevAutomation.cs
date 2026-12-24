@@ -69,6 +69,7 @@ namespace Stealth.Dev
         LayoutsScenarios m_LayoutsPart;
         MirrorsScenarios m_MirrorsPart;
         FaultsScenarios m_FaultsPart;
+        LampBakeScenarios m_LampBakePart;
         RoomExportScenarios m_RoomExportPart;
         SheensScenarios m_SheensPart;
         SkyScenarios m_SkyPart;
@@ -128,6 +129,7 @@ namespace Stealth.Dev
         public LayoutsScenarios Layouts => m_LayoutsPart ??= new LayoutsScenarios(this);
         public MirrorsScenarios Mirrors => m_MirrorsPart ??= new MirrorsScenarios(this);
         public FaultsScenarios Faults => m_FaultsPart ??= new FaultsScenarios(this);
+        public LampBakeScenarios LampBakes => m_LampBakePart ??= new LampBakeScenarios(this);
         public RoomExportScenarios RoomExport => m_RoomExportPart ??= new RoomExportScenarios(this);
         public SheensScenarios Sheens => m_SheensPart ??= new SheensScenarios(this);
         public SkyScenarios Sky => m_SkyPart ??= new SkyScenarios(this);
@@ -247,6 +249,14 @@ namespace Stealth.Dev
             DevFlags.MergeZTest = int.TryParse(Arg("-mergeztest"), out int zt) ? zt : 0;
             if ((Arg("-perfoff") ?? "").Contains("carried")) DevFlags.NoCarriedRects = true; // (any run, also a plain play: the grids' carried fixtures without their highlight)
             if ((Arg("-perfoff") ?? "").Contains("shadows")) DevFlags.NoLampShadows = true; // (any scenario: the lamps light without shadow maps — the light's own cost)
+            // (-lampbake 1: the house's lamp shadows baked as it is put up, a room's own fixtures read them; 2: and no lamp draws a shadow map)
+            if (Arg("-lampbake") != null) DevFlags.LampBake = int.TryParse(Arg("-lampbake"), out int bake) ? Mathf.Clamp(bake, 0, 2) : 1;
+            if (DevFlags.LampBake > 0 && LampBake.Unsupported() is string cannot)
+            {
+                Debug.LogWarning($"[LampBake] the switch is put out: {cannot}");
+                DevFlags.LampBake = 0;
+            }
+            if (DevFlags.LampBake >= 2) DevFlags.NoLampShadows = true;
             // (-perfoff normals: without the features that ask for the depth-normals prepass — what drawing the house a
             // second time costs, the most a deferred path could save; -perfoff feature:<Name> switches one off)
             FloorsScenarios.FeaturesOff(Arg("-perfoff") ?? "");
@@ -694,6 +704,7 @@ namespace Stealth.Dev
             m_Scenarios["walkrec"] = WalkRecord.WalkRecordScenario;
             m_Scenarios["mirrors"] = Mirrors.MirrorsScenario;
             m_Scenarios["faults"] = Faults.FaultsScenario;
+            m_Scenarios["lampbake"] = LampBakes.LampBakeScenario;
             m_Scenarios["gi"] = Gi.GiScenario;
             m_Scenarios["grade"] = Gi.GradeScenario;
             m_Scenarios["panels"] = Gi.PanelsScenario;

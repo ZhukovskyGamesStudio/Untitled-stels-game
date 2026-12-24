@@ -37,6 +37,7 @@ namespace Stealth.Tests
             ["Level/ShadowRests.cs"] = (2, "a merge is done: every door and cupboard is followed"),
             ["Level/RoomCulling.cs"] = (1, "a house starts: each door's opening is found"),
             ["Level/StillLamps.cs"] = (1, "a lamp settles: the first house lamp to copy from"),
+            ["Level/LampBake.cs"] = (1, "a house's lamp shadows are baked (a trial behind a switch): every ceiling lamp, once a house"),
             // a sum or the nearest over the whole house
             ["Game/Manager/GameSewer.cs"] = (1, "the fuel left in the house is a sum over it (only while the team is short)"),
             ["Game/StorageBot.cs"] = (1, "the mule asks, at one point of its way, who watches the room below"),

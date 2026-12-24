@@ -48,6 +48,13 @@ namespace Stealth.Game
         public static bool NoRoomProbes;
         /// <summary>No room lamp casts a shadow (the spikes scenario measures what the lamps' shadow maps cost).</summary>
         public static bool NoLampShadows;
+        /// <summary>
+        /// The house's lamp shadows baked into a grid of points as it is put up (Stealth.Level.LampBake; -lampbake n, set before the
+        /// house is built): 0 none, the game as it is; 1 the light of a room's own ceiling fixtures takes its shadows from
+        /// the grid; 2 the same and no lamp draws a shadow map (a fixture's light stops at the plan's walls instead) —
+        /// what the frame would cost with every lamp shadow baked.
+        /// </summary>
+        public static int LampBake;
         /// <summary>The standing lamps draw their static shadows themselves instead of leaving them to the cache (StillLamps; perf runs).</summary>
         public static bool LiveStillLamps;
         /// <summary>The ceiling grids' fixtures without a light of their own have no highlight (PanelLights; -perfoff carried, any run).</summary>
@@ -133,6 +140,7 @@ namespace Stealth.Game
             BlindRobots = default;
             NoRoomProbes = default;
             NoLampShadows = default;
+            LampBake = default;
             LiveStillLamps = default;
             NoCarriedRects = default;
             ForceFlashlight = default;

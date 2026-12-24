@@ -22,6 +22,7 @@ namespace Stealth.EditorTools
         /// </summary>
         internal static void BuildLighting()
         {
+            BuildLampBakeKit();
             if (!s_Force && AssetDatabase.LoadAssetAtPath<Texture2D>(LtcPath) != null) return;
             if (!File.Exists(LtcSource)) { Debug.LogWarning($"[Builder] {LtcSource} is missing: run python Tools/Art/ltc_table.py"); return; }
             var bytes = File.ReadAllBytes(LtcSource);
@@ -43,6 +44,38 @@ namespace Stealth.EditorTools
                 Object.DestroyImmediate(tex);
             }
             else AssetDatabase.CreateAsset(tex, LtcPath);
+        }
+
+        /// <summary>Where the compute shaders of the house's baked lamp shadows are named (loaded by <see cref="Stealth.Level.LampBakeKit.Load"/>).</summary>
+        const string KitPath = Root + "/Resources/" + Stealth.Level.LampBakeKit.ResourcePath + ".asset";
+
+        /// <summary>
+        /// The kit of the baked lamp shadows: the software ray tracer's own compute shaders (a player keeps none of the
+        /// package's otherwise), the bake's kernel and its fill, named by an asset in Resources so that the player holds them.
+        /// </summary>
+        internal static void BuildLampBakeKit()
+        {
+            var kit = AssetDatabase.LoadAssetAtPath<Stealth.Level.LampBakeKit>(KitPath);
+            if (!s_Force && kit != null && kit.Whole) return;
+            var sources = Stealth.Level.LampBakeKit.Sources;
+            var shaders = new ComputeShader[sources.Length];
+            for (int i = 0; i < sources.Length; i++)
+            {
+                shaders[i] = AssetDatabase.LoadAssetAtPath<ComputeShader>(sources[i]);
+                if (shaders[i] == null) { Debug.LogWarning($"[Builder] no compute shader at {sources[i]}: the baked lamp shadows' kit is not written"); return; }
+            }
+            if (kit == null)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(KitPath));
+                kit = ScriptableObject.CreateInstance<Stealth.Level.LampBakeKit>();
+                kit.Set(shaders);
+                AssetDatabase.CreateAsset(kit, KitPath);
+            }
+            else
+            {
+                kit.Set(shaders);
+                EditorUtility.SetDirty(kit);
+            }
         }
     }
 }

@@ -224,7 +224,11 @@ namespace Stealth.Level
         public static int GlassDoorSides => s_Bound != null ? s_Bound.m_GlassDoors : 0;
         int m_GlassDoors;
         /// <summary>Development: the surfaces' colours changed under a standing house — read them and solve again.</summary>
-        public static void RereadSurfaces() => s_Reread++;
+        public static void RereadSurfaces()
+        {
+            s_Reread++;
+            if (s_Bound != null) s_Bound.m_SurfaceStale = true; // (not settled from this moment: whoever waits for the light waits for the new solve)
+        }
 
         /// <summary>Development: the bound field has light still to solve (surfaces to read, a solve waiting or running).</summary>
         public static bool GIBusy => s_GIStrength > 0f && s_Bound != null && (s_Bound.m_GiTask != null || s_Bound.m_GiDirty || s_Bound.m_SurfaceStale || s_Bound.m_Recombine.Count > 0);
@@ -237,7 +241,9 @@ namespace Stealth.Level
         /// frame, not seconds later): solved, or given up after its retries; true when nothing is solved at all (no bounce
         /// in the style, no graphics device).
         /// </summary>
-        public static bool LightReady(int seed)
+        public static bool LightReady(int seed) => SolveReady(seed) && LampBake.Settled(seed); // (and its lamp shadows baked, when the trial is on)
+
+        static bool SolveReady(int seed)
         {
             if (s_GIStrength <= 0f || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return true;
             var field = s_Bound;
@@ -725,7 +731,7 @@ namespace Stealth.Level
                         {
                             one[0] = parts.Keys[r][k].unit;
                             var light = new Vector3[size];
-                            if (!room.Direct(one, light)) continue;
+                            if (!room.Direct(one, light, LampBake.Unhidden)) continue;
                             direct[k] = light;
                             for (int i = 0; i < size; i++) sums[k] += light[i];
                         }
@@ -751,7 +757,7 @@ namespace Stealth.Level
                         Queue(new RoomRadiosity.Room.Part { Lamps = lamps[r][g] }, through[r][g], local => parts.Own[r][group] = local);
                         if (carried[r][g].Count == 0) continue;
                         var direct = new Vector3[size];
-                        if (room.Direct(carried[r][g], direct)) parts.Direct[r][g] = direct;
+                        if (room.Direct(carried[r][g], direct, LampBake.Unhidden)) parts.Direct[r][g] = direct;
                     }
                     if (glows[r] != null)
                         Queue(new RoomRadiosity.Room.Part { Lamps = NoLamps, Glows = glows[r] }, null, local => parts.Glow[r] = local);
@@ -1436,6 +1442,7 @@ namespace Stealth.Level
                 {
                     Shader.SetGlobalVector(GridId, Vector4.zero); // (no floors: the pass reads nothing)
                     FurnitureHeights.Clear();
+                    LampBake.Clear(); // (the house's baked lamp shadows go with it)
                     s_Bound = null;
                 }
                 m_Buffer.Dispose();

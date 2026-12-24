@@ -365,12 +365,14 @@ namespace Stealth.Level
 
         /// <summary>
         /// The merged meshes' buffers can be read by compute shaders (development: the scenario "rtproof" puts them into
-        /// the software ray tracer's structure, which copies the positions on the GPU).
+        /// the software ray tracer's structure, which copies the positions on the GPU; so does the house's bake of its lamp
+        /// shadows, <see cref="LampBake"/>, when it is wanted).
         /// </summary>
-        public static bool RawBuffers;
+        public static bool RawBuffers { get => s_RawBuffers || LampBake.Wanted; set => s_RawBuffers = value; }
+        static bool s_RawBuffers;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { KeepReadable = default; RawBuffers = default; }
+        static void ResetStatics() { KeepReadable = default; s_RawBuffers = default; }
 
         /// <summary>Asked before the mesh's first upload: its buffers are made once, with this use among theirs.</summary>
         static void AskRaw(Mesh mesh)

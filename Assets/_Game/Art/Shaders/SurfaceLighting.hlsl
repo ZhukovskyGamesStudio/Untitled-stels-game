@@ -580,6 +580,28 @@ half StealthSoftShadow(int lightIndex, int slice, float4 shadowCoord, float2 pos
 #endif
 }
 
+// The plan cell a place stands in (LampBakeRooms.Table): x its room's colour, y the height byte of a ceiling fixture's light there.
+float2 StealthLampBakeCell(float3 at)
+{
+    float storey = clamp(floor(at.y / _LampBakePlan.w), 0.0, _LampBakeSize.w - 1.0);
+    float2 c = floor((at.xz - _LampBakeGrid.xy) * _LampBakePlan.z);
+    float2 cell = 0.0;
+    UNITY_BRANCH
+    if (c.x >= 0.0 && c.y >= 0.0 && c.x < _LampBakePlan.x && c.y < _LampBakePlan.y)
+        cell = round(LOAD_TEXTURE3D(_LampBakeRooms, int3((int)c.x, (int)storey, (int)c.y)).rg * 255.0);
+    return cell;
+}
+
+// A lamp of the additional-lights loop: where it is (w 0: a directional light, nowhere).
+float4 StealthLampAt(int lightIndex)
+{
+#if USE_STRUCTURED_BUFFER_FOR_LIGHT_DATA
+    return _AdditionalLightsBuffer[lightIndex].position;
+#else
+    return _AdditionalLightsPosition[lightIndex];
+#endif
+}
+
 // URP's AdditionalLightShadow(…, usePCSS: true), but a size-aware lamp's shadow by StealthSoftShadow. (The project bakes no
 // shadows; a variant that has them, or a light with another filter, takes URP's own.)
 half StealthLampShadow(int lightIndex, float3 positionWS, half3 lightDirection, half4 shadowMask, half4 occlusionProbeChannels, bool receiveShadows, float3 normalWS, float2 positionSS)
@@ -613,7 +635,7 @@ half StealthLampShadow(int lightIndex, float3 positionWS, half3 lightDirection, 
 // shadow) · N·L, which is exactly 0 then, whatever the shadow and the cookie say. The clusters know nothing of walls or facing:
 // a pixel is handed every lamp near it, and each paid its shadow fetch before (Lossless optimization review, G1).
 bool StealthAdditionalLight(uint i, InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool receiveShadows,
-    bool isSurfaceTypeTransparent, uint meshRenderingLayers, bool needFacing, bool panels, bool rects, inout int k, inout int rk, out Light light)
+    bool isSurfaceTypeTransparent, uint meshRenderingLayers, bool needFacing, bool panels, bool rects, inout int k, inout int rk, float3 baked, out Light light)
 {
 #if USE_CLUSTER_LIGHT_LOOP
     int lightIndex = i;
@@ -645,6 +667,26 @@ bool StealthAdditionalLight(uint i, InputData inputData, half4 shadowMask, Ambie
             if (StealthWallBetween(inputData.positionWS, normalize(inputData.geometricNormalWS), lampAt.xyz)) return false;
         }
     }
+    // The house's baked lamp shadows (baked: x the share read here, y the pixel's room, z 1 while the map is read): a
+    // ceiling fixture of the pixel's own room takes its shadow from the map — the room's fixtures' as one, which is what
+    // many faces give — and the bodies' from their capsules, and reads no shadow map; with every lamp's shadow map off
+    // (_LampBake 2, a frame-cost run) a fixture of another room stops at the plan's walls instead.
+    bool own = false;
+    UNITY_BRANCH
+    if (baked.z > 0.5)
+    {
+        float4 fixtureAt = StealthLampAt(lightIndex);
+        float2 cell = StealthLampBakeCell(fixtureAt.xyz);
+        float storey = clamp(floor(fixtureAt.y / _LampBakePlan.w), 0.0, _LampBakeSize.w - 1.0);
+        bool fixture = fixtureAt.w > 0.5 && cell.y > 0.5 && abs(fixtureAt.y - storey * _LampBakePlan.w - cell.y * (_LampBakePlan.w / 255.0)) < _LampBakeTune.z;
+        own = fixture && baked.y > 0.5 && abs(cell.x - baked.y) < 0.5;
+        UNITY_BRANCH
+        if (fixture && !own && _LampBake > 1.5 && GetAdditionalLightShadowParams(lightIndex).w < 0.0)
+        {
+            UNITY_BRANCH
+            if (StealthWallBetween(inputData.positionWS, normalize(inputData.geometricNormalWS), fixtureAt.xyz)) return false;
+        }
+    }
     // (the cookie before the shadow: where it is black only a fixture's own faces can light the surface — StealthLitByFace)
     real3 cookieColor = SampleAdditionalLightCookie(lightIndex, inputData.positionWS);
     UNITY_BRANCH
@@ -655,7 +697,15 @@ bool StealthAdditionalLight(uint i, InputData inputData, half4 shadowMask, Ambie
         if (!StealthLitByFace(inputData.positionWS, k, rk)) return false;
     }
     half4 occlusionProbeChannels = _AdditionalLightsOcclusionProbes[lightIndex];
-    light.shadowAttenuation = StealthLampShadow(lightIndex, inputData.positionWS, light.direction, shadowMask, occlusionProbeChannels,
+    UNITY_BRANCH
+    if (own)
+    {
+        float open = baked.x;
+        UNITY_BRANCH
+        if (_StealthBodyCount > 0.5 && _StealthBodiesOff < 0.5) open *= StealthBodyShade(inputData.positionWS, inputData.normalWS, light.direction).y;
+        light.shadowAttenuation = open;
+    }
+    else light.shadowAttenuation = StealthLampShadow(lightIndex, inputData.positionWS, light.direction, shadowMask, occlusionProbeChannels,
         receiveShadows, inputData.geometricNormalWS, inputData.positionCS.xy);
     light.color *= cookieColor;
     if (!isSurfaceTypeTransparent && ScreenSpaceOcclusionAvailable() && IsLightingFeatureEnabled(DEBUGLIGHTINGFEATUREFLAGS_AMBIENT_OCCLUSION))
@@ -734,7 +784,7 @@ URP_LIGHT_ACCUM4 StealthUniversalPBR(InputData inputData, SurfaceData surfaceDat
         Light light;
         int none = -1;
         UNITY_BRANCH
-        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, receiveShadows, isSurfaceTypeTransparent, meshRenderingLayers, true, false, false, none, none, light))
+        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, receiveShadows, isSurfaceTypeTransparent, meshRenderingLayers, true, false, false, none, none, float3(1.0, 0.0, 0.0), light))
         {
             lightingData.additionalLightsColor += LightingPhysicallyBased(brdfData, brdfDataClearCoat, light,
                                                                           inputData.normalWS, inputData.viewDirectionWS,
@@ -747,7 +797,7 @@ URP_LIGHT_ACCUM4 StealthUniversalPBR(InputData inputData, SurfaceData surfaceDat
         Light light;
         int none = -1;
         UNITY_BRANCH
-        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, receiveShadows, isSurfaceTypeTransparent, meshRenderingLayers, true, false, false, none, none, light))
+        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, receiveShadows, isSurfaceTypeTransparent, meshRenderingLayers, true, false, false, none, none, float3(1.0, 0.0, 0.0), light))
         {
             lightingData.additionalLightsColor += LightingPhysicallyBased(brdfData, brdfDataClearCoat, light,
                                                                           inputData.normalWS, inputData.viewDirectionWS,
@@ -814,6 +864,11 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     // salt on every pack and shelf back inside a cupboard, play of 2026-12-22)
     float3 flatN = normalize(inputData.geometricNormalWS);
     float3 shadeFrom = 0;                                              // (the fixtures' mean direction, as each lights this surface)
+    // the house's baked lamp shadows, when the trial is on (LampBake.cs): x the share of the room's own fixtures' light
+    // that arrives here, y the room (its colour in the table), z 1 — read once, for the carried fixtures and the lights
+    float3 baked = float3(1.0, 0.0, 0.0);
+    UNITY_BRANCH
+    if (_LampBake > 0.5) baked = float3(StealthLampBakeShare(P, flatN), StealthLampBakeCell(P + flatN * _LampBakeTune.y).x, 1.0);
     UNITY_BRANCH
     if (rects)
     {
@@ -846,7 +901,12 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
                         if (glossy && _StealthRectsOff < 3.5) share = StealthRectShare(r, P, basis, invM, false);
                         float open = 1.0;
                         UNITY_BRANCH
-                        if (shade && (weight > 0.02 || share > 1e-3)) open = StealthFurnitureShade(P, flatN, rc.xyz, 2.0 * _StealthRects[r * 5 + 1].x);
+                        if (baked.z > 0.5) open = baked.x; // (the baked map knows what hides them: no walk through the height map)
+                        else
+                        {
+                            UNITY_BRANCH
+                            if (shade && (weight > 0.02 || share > 1e-3)) open = StealthFurnitureShade(P, flatN, rc.xyz, 2.0 * _StealthRects[r * 5 + 1].x);
+                        }
                         float3 rgb = _StealthRects[r * 5 + 3].rgb;
                         weight *= dot(rgb, 0.3333);
                         shadeAll += weight;
@@ -873,11 +933,14 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
         bodies = StealthBodyShade(P, N, shadeFrom / max(shadeAll, 1e-5));
         carried *= bodies.y;
     }
+    // (with the baked map the probes carry their fixtures' light unhidden — RoomRadiosity.Room.Direct — and the map's
+    // share hides it, whether or not the room's fixtures are among the rectangles listed above)
+    float lampOpen = baked.z > 0.5 ? baked.x : (shadeAll > 0.0 ? shadeLit / shadeAll : 1.0);
     UNITY_BRANCH
-    if (shadeLit < shadeAll * 0.995 || sky < 0.995 || min(bodies.x, bodies.y) < 0.995)
+    if (lampOpen < 0.995 || sky < 0.995 || min(bodies.x, bodies.y) < 0.995)
     {
         float3 direct = min(RoomGIDirectAt(P, N), bounce);
-        bounce = (bounce - direct) * (sky * bodies.x) + direct * ((shadeAll > 0.0 ? shadeLit / shadeAll : 1.0) * bodies.y);
+        bounce = (bounce - direct) * (sky * bodies.x) + direct * (lampOpen * bodies.y);
     }
     // An experiment of 2026-12-23, off in the game (both strengths 0). What does not mirror its room (its reflections are
     // off: RoomProbes.Mirrors) turned back none of the light that comes from all round — the diffuse part gives up its
@@ -921,7 +984,7 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
         int none = -1;
         // (a lamp out of reach or behind the surface skips its shadow and cookie: every term below is 0 for it)
         UNITY_BRANCH
-        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, ReceiveShadows(), IsSurfaceTypeTransparent(), meshRenderingLayers, true, false, false, none, none, light))
+        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, ReceiveShadows(), IsSurfaceTypeTransparent(), meshRenderingLayers, true, false, false, none, none, float3(1.0, 0.0, 0.0), light))
             color += StealthDirect(b, N, V, light.direction, light.color * (light.distanceAttenuation * light.shadowAttenuation), 1.0);
     }
     #endif
@@ -932,7 +995,7 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
         if (!StealthFaces(lightIndex, P, N, panels, rects, k, rk)) continue;
         Light light;
         UNITY_BRANCH
-        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, ReceiveShadows(), IsSurfaceTypeTransparent(), meshRenderingLayers, false, panels, rects, k, rk, light))
+        if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, ReceiveShadows(), IsSurfaceTypeTransparent(), meshRenderingLayers, false, panels, rects, k, rk, baked, light))
         {
             float4 lightPos = 0;
             float3 rawColor = 0;
@@ -989,6 +1052,9 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     color += carried * aoFactor.directAmbientOcclusion * b.specAlbedo * b.energy;
 
     color += surfaceData.emission;
+    // (look tools: the baked share this surface read, or its room's colour, in place of the picture)
+    UNITY_BRANCH
+    if (_LampBakeShow > 0.5 && baked.z > 0.5) color = _LampBakeShow > 1.5 ? frac(baked.y * float3(0.37, 0.61, 0.83)) * step(0.5, baked.y) : baked.xxx;
     return half4(min(color, HALF_MAX), surfaceData.alpha);
 }
 

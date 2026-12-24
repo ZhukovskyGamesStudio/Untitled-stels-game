@@ -1,3 +1,4 @@
+// (lighting includes as of 2026-12-24a: RoomGI.hlsl - a line to change when only an include did, so that builds see it)
 // A cloud's puffs (a robot's gas, smoke): each lit once, at its middle, not at each pixel. URP's lit particles asked every
 // lamp's shadow map at every pixel of every puff — a hundred sheets over the whole screen when the player stands in the
 // cloud: 6 ms of a 1080p frame (scenario "faults", 2026-12-24). Here a puff takes, at its middle (its corners reach under
@@ -124,6 +125,16 @@ Shader "Stealth/Cloud"
                     + RoomGIReadFrom(p, 0, float3(0, 1, 0), false, false) + RoomGIReadFrom(p, 0, float3(0, -1, 0), false, false)
                     + RoomGIReadFrom(p, 0, float3(0, 0, 1), false, false) + RoomGIReadFrom(p, 0, float3(0, 0, -1), false, false);
                 light *= 1.0 / 6.0;
+                // (the baked lamp shadows, when on: the probes carry their fixtures' straight light unhidden, the map hides it —
+                // the fixtures hang overhead, so by what the map keeps for a surface facing up)
+                UNITY_BRANCH
+                if (_LampBake > 0.5)
+                {
+                    float3 direct = RoomGIReadFrom(p, 0, float3(1, 0, 0), true, false) + RoomGIReadFrom(p, 0, float3(-1, 0, 0), true, false)
+                        + RoomGIReadFrom(p, 0, float3(0, 1, 0), true, false) + RoomGIReadFrom(p, 0, float3(0, -1, 0), true, false)
+                        + RoomGIReadFrom(p, 0, float3(0, 0, 1), true, false) + RoomGIReadFrom(p, 0, float3(0, 0, -1), true, false);
+                    light -= min(direct * (1.0 / 6.0), light) * (1.0 - StealthLampBakeShare(p, float3(0, 1, 0)));
+                }
                 light += 0.5 * (SampleSH(half3(0, 1, 0)) + SampleSH(half3(0, -1, 0)));
 #if defined(_ADDITIONAL_LIGHTS)
                 float3 lamps = 0;

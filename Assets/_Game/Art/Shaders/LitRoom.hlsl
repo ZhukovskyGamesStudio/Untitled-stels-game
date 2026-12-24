@@ -37,7 +37,11 @@ void LitRoomFragment(
     InputData inputData;
     InitializeInputData(input, s.normalTS, inputData);
     InitializeBakedGIData(input, inputData);
-    inputData.bakedGI += RoomGIAt(inputData.positionWS, inputData.normalWS);
+#ifdef STEALTH_LIT_OWN
+    inputData.bakedGI += RoomGIAt(inputData.positionWS, inputData.normalWS); // (StealthFragmentPBR hides the fixtures' part itself)
+#else
+    inputData.bakedGI += RoomGIHiddenAt(inputData.positionWS, inputData.normalWS);
+#endif
 
 #ifdef STEALTH_LIT_OWN
     half4 color = StealthFragmentPBR(inputData, s, 0.0);

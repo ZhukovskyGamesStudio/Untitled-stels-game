@@ -176,4 +176,58 @@ float3 RoomGIAt(float3 p, float3 n) { return RoomGIRead(p, n, false); }
 // (of that, the light straight from the fixtures the room carries)
 float3 RoomGIDirectAt(float3 p, float3 n) { return RoomGIRead(p, n, true); }
 
+// The house's baked lamp shadows (LampBake.cs, a trial behind a switch, 2026-12-24): for every point of a grid in the air the
+// share of its room's burning ceiling fixtures' light that arrives past the walls and the furniture — for a surface facing
+// up (r), across x (g), across z (b); the storeys' slabs of layers one over another along y. And a table, a texel a plan
+// cell (x, storey, z): the room's colour (r: a byte no room within a lamp's reach shares; 0 none) and, where a ceiling
+// fixture's light hangs, its height over the storey's floor (g: a byte of the storey's height; 0 none).
+TEXTURE3D(_LampBakeTex);                // (read with URP's sampler_LinearClamp)
+TEXTURE3D(_LampBakeRooms);              // (loaded, never sampled)
+float4 _LampBakeGrid;                   // the plan's corner in the world (x, z), 1 / the grid's cell, the cell
+float4 _LampBakeSize;                   // points along x, layers a storey, points along z, storeys
+float4 _LampBakePlan;                   // plan cells along x, along z, plan cells a metre, floor to floor
+float4 _LampBakeTune;                   // the map is read this many cells off the surface, the room this many metres off it, a light's height may be this far from its cell's
+float _LampBake;                        // 0: none, the game as it was; 1: a room's own fixtures read the map; 2: and a fixture without a shadow map stops at the plan's walls (a frame-cost run)
+float _LampBakeShow;                    // (global, look tools: 1 = the surfaces show the share they read, 2 = their room's colour)
+
+// The share of its room's fixtures' light that arrives at a surface, from the house's baked map — LampBakeGrid.ReadAt and
+// Share, line for line (the tests hold the rule there): read half a cell off the surface, inside its own storey's slab of
+// layers (two storeys' lie next to each other in the texture); each of the point's three values by the square of the
+// normal's part along it. Above or below the slab (a duct, a stair's upper flight, the basement) nothing is baked: all of it.
+float StealthLampBakeShare(float3 P, float3 N)
+{
+    float cell = _LampBakeGrid.w, layers = _LampBakeSize.y;
+    float3 q = P + N * (_LampBakeTune.x * cell);
+    float storey = clamp(floor((q.y + cell) / _LampBakePlan.w), 0.0, _LampBakeSize.w - 1.0);
+    float layer = (q.y - storey * _LampBakePlan.w + cell) * _LampBakeGrid.z;
+    float share = 1.0;
+    UNITY_BRANCH
+    if (layer >= -0.5 && layer <= layers + 0.5)
+    {
+        float3 uvw = float3((q.x - _LampBakeGrid.x) * _LampBakeGrid.z, storey * layers + clamp(layer, 0.5, layers - 0.5), (q.z - _LampBakeGrid.y) * _LampBakeGrid.z)
+            / float3(_LampBakeSize.x, layers * _LampBakeSize.w, _LampBakeSize.z);
+        float3 s = SAMPLE_TEXTURE3D_LOD(_LampBakeTex, sampler_LinearClamp, uvw, 0).rgb;
+        float up = max(N.y, 0.0);
+        float3 w = float3(up * up, N.x * N.x, N.z * N.z);
+        float sum = w.x + w.y + w.z;
+        share = sum < 1e-4 ? s.r : dot(w, s) / sum;
+    }
+    return share;
+}
+
+// The room's light at a place, for what does not shade the room's fixtures itself (skin, hair, a cloud's puff): with the
+// baked lamp shadows on, the probes carry their fixtures' straight light unhidden (RoomRadiosity.Room.Direct), and the
+// map's share hides it here. (A surface does the same in StealthFragmentPBR, with the bodies' shade too.)
+float3 RoomGIHidden(float3 p, float3 n, float3 light)
+{
+    UNITY_BRANCH
+    if (_LampBake > 0.5)
+    {
+        float3 direct = min(RoomGIDirectAt(p, n), light);
+        light -= direct * (1.0 - StealthLampBakeShare(p, n));
+    }
+    return light;
+}
+float3 RoomGIHiddenAt(float3 p, float3 n) { return RoomGIHidden(p, n, RoomGIAt(p, n)); }
+
 #endif

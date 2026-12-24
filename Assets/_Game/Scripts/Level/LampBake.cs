@@ -1,0 +1,505 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Stealth.Level
+{
+    /// <summary>
+    /// The house's lamp shadows baked as it is put up (a trial behind <see cref="Stealth.Game.DevFlags.LampBake"/>, 2026-12-24;
+    /// rendering only, every peer): for every point of a grid in the air (<see cref="LampBakeGrid"/>, 12.5 cm) the share
+    /// of its room's burning ceiling fixtures' light that arrives past the walls and the furniture, found by the software
+    /// ray tracer (<see cref="LampBaker"/>) over what stands still — the merged house, its shadow meshes, the furniture
+    /// that draws itself; no doors' leaves, lifts, robots, loot or people. The surface shader (SurfaceLighting.hlsl) reads
+    /// the map where it lights a pixel by a ceiling fixture of the pixel's own room — a lamp with a Light of its own
+    /// instead of its shadow map, the fixtures the room's probes carry instead of the furniture's height map — and tells
+    /// "of the pixel's own room" by a small table (<see cref="LampBakeRooms"/>). Light crossing a doorway keeps today's
+    /// shadow maps. A room whose burning fixtures change (a switch in a partly lit room) is baked anew, that room alone.
+    /// Ticked by <see cref="LightBudget"/>; the loading waits for it (<see cref="RoomGIField.LightReady"/>).
+    /// </summary>
+    public static class LampBake
+    {
+        /// <summary>The ray tracer is in this build (the scripting define INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND, or the editor).</summary>
+#if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
+        public const bool Compiled = true;
+#else
+        public const bool Compiled = false;
+#endif
+
+        /// <summary>
+        /// The house built next bakes its lamp shadows: read as it is built (its merged meshes ask for buffers a compute
+        /// shader reads, <see cref="MeshBatcher.RawBuffers"/>, and nothing is statically batched) and by the bounce
+        /// solve's thread (the probes then carry their fixtures' light unhidden: the map hides it).
+        /// </summary>
+        public static bool Wanted => Compiled && Stealth.Game.DevFlags.LampBake > 0;
+
+        /// <summary>
+        /// The room's probes carry their fixtures' straight light with nothing hiding it (<see cref="RoomRadiosity.Room.Direct"/>):
+        /// the map hides it where the surfaces are drawn. Not once the bake gave up — the light is then solved anew, hidden
+        /// as the game has it. Read by the bounce solve's thread.
+        /// </summary>
+        public static bool Unhidden => Wanted && Failure == null;
+
+        /// <summary>Why this build or device cannot bake (null: it can). Asked once, as the switch is read: one that cannot keeps the game as it is.</summary>
+        public static string Unsupported()
+        {
+#if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
+            return LampBaker.Unsupported(LampBakeKit.Load());
+#else
+            return "the ray tracer is not in this build (the scripting define INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND)";
+#endif
+        }
+
+        /// <summary>The standing house's map is whole and the shaders have it.</summary>
+        public static bool Ready { get; private set; }
+        /// <summary>Why the standing house has no map (null: it has one, or is getting one).</summary>
+        public static string Failure { get; private set; }
+
+        /// <summary>The house of this seed needs no more waiting for its lamp shadows: baked, not wanted, or given up.</summary>
+        public static bool Settled(int seed) => !Wanted || Failure != null || (Ready && s_Of != null && s_Of.Seed == seed);
+
+        /// <summary>The surfaces read the map (development: put out to see the same frame without it — the probes still carry their fixtures unhidden).</summary>
+        public static bool Shown
+        {
+            get => s_Shown;
+            set { s_Shown = value; Shader.SetGlobalFloat(ModeId, Ready && value ? Stealth.Game.DevFlags.LampBake : 0); }
+        }
+
+        /// <summary>What the last bake was, for the logs: points, megabytes of the map, what cast, how long from the first dispatch to the GPU's last.</summary>
+        public struct Report
+        {
+            internal Vector3Int Size;
+            internal float Cell;
+            internal long Points;
+            internal float Megabytes;
+            internal int Instances, Refused, RefusedMeshes, Fixtures, Frames, Rooms;
+            internal long Triangles;
+            internal double GatherMs, BakeMs;
+            /// <summary>The meshes that cast nothing (a compute shader cannot read them), most asked first.</summary>
+            internal string[] RefusedNames;
+        }
+        public static Report Last { get; private set; }
+        /// <summary>Rooms baked anew since the house's bake (their lamps changed).</summary>
+        public static int Rebakes { get; private set; }
+
+        static readonly int MapId = Shader.PropertyToID("_LampBakeTex"), RoomsId = Shader.PropertyToID("_LampBakeRooms"), GridId = Shader.PropertyToID("_LampBakeGrid"),
+            SizeId = Shader.PropertyToID("_LampBakeSize"), PlanId = Shader.PropertyToID("_LampBakePlan"), TuneId = Shader.PropertyToID("_LampBakeTune"),
+            ModeId = Shader.PropertyToID("_LampBake");
+
+        static LevelLayout s_Of;
+        static int s_Merge = -1;
+        static bool s_Shown = true;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Ready = default;
+            Failure = default;
+            Last = default;
+            Rebakes = default;
+            s_Of = default;
+            s_Merge = -1;
+            s_Shown = true;
+#if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
+            s_Baker = default;
+            s_Table = default;
+            s_Probe = default;
+            s_Jobs = default;
+            s_Next = s_Storey = default;
+            s_Stage = default;
+            s_Run = default;
+            s_Done = default;
+            s_Clock = default;
+            s_Frames = default;
+            s_LampsAt = -1;
+            s_Report = default;
+            s_Lamps.Clear();
+            s_Fixtures.Clear();
+            s_Runs.Clear();
+            s_Signs.Clear();
+            s_Queue.Clear();
+            s_Rooms.Clear();
+            s_Weights = default;
+#endif
+        }
+
+        /// <summary>The house is gone, or its map is not good any more: nothing reads it, everything of it is let go.</summary>
+        public static void Clear()
+        {
+            Ready = false;
+            Failure = null;
+            s_Of = null;
+            s_Merge = -1;
+            Shader.SetGlobalFloat(ModeId, 0f);
+#if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
+            Release();
+#endif
+        }
+
+        /// <summary>Once a frame while a house stands: starts its bake when its furniture is merged, moves it on a box a frame, then keeps it to the lamps.</summary>
+        public static void Step()
+        {
+#if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
+            if (!Wanted || ActiveLevel.Layout == null || !ActiveLevel.Ready || ActiveLevel.Root == null)
+            {
+                if (s_Of != null || s_Baker != null) Clear();
+                return;
+            }
+            var layout = ActiveLevel.Layout;
+            if (s_Of != layout || s_Merge != PropBatches.Version) // (another house, or this one merged anew: a style change)
+            {
+                if (s_Of != null || s_Baker != null) Clear();
+                if (!PropBatches.Complete) return;
+                s_Of = layout;
+                s_Merge = PropBatches.Version;
+                try { Begin(layout); }
+                catch (Exception e) { Fail($"{e.GetType().Name}: {e.Message}"); }
+                return;
+            }
+            if (Failure != null || s_Baker == null) return;
+            try { Advance(layout); }
+            catch (Exception e) { Fail($"{e.GetType().Name}: {e.Message}"); }
+#endif
+        }
+
+#if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
+        enum Stage { Baking, Filling, Waiting, Kept }
+
+        static LampBaker s_Baker;
+        static Texture3D s_Table;
+        static GraphicsBuffer s_Probe;
+        static List<LampBakeGrid.Box> s_Jobs;
+        static int s_Next, s_Storey;
+        static Stage s_Stage;
+        static int s_Run;
+        static bool s_Done;
+        static System.Diagnostics.Stopwatch s_Clock;
+        static int s_Frames;
+        static int s_LampsAt = -1;
+        static Report s_Report;
+        // the house's fixtures as the baker has them, sorted by room; each one's lamp; a room's run of them; what each
+        // room's map was baked for (its burning fixtures and how they weigh against each other); rooms waiting to be baked anew
+        static readonly List<RoomLight> s_Lamps = new();
+        static readonly List<LampBaker.Fixture> s_Fixtures = new();
+        static readonly Dictionary<int, Vector2Int> s_Runs = new();
+        static readonly Dictionary<int, int> s_Signs = new();
+        static readonly List<int> s_Queue = new();
+        static readonly Dictionary<int, PlanRoom> s_Rooms = new();
+        static float[] s_Weights; // (a room's weights while they are compared)
+
+        static void Release()
+        {
+            s_Run++; // (a readback still on its way answers nobody)
+            s_Baker?.Dispose();
+            s_Baker = null;
+            s_Probe?.Dispose();
+            s_Probe = null;
+            if (s_Table != null) UnityEngine.Object.Destroy(s_Table);
+            s_Table = null;
+            s_Jobs = null;
+            s_Lamps.Clear();
+            s_Fixtures.Clear();
+            s_Runs.Clear();
+            s_Signs.Clear();
+            s_Queue.Clear();
+            s_Rooms.Clear();
+        }
+
+        static void Fail(string why)
+        {
+            Debug.LogWarning($"[LampBake] no baked lamp shadows in this house: {why}");
+            Release();
+            Ready = false;
+            Shader.SetGlobalFloat(ModeId, 0f);
+            Failure = why;
+            RoomGIField.RereadSurfaces(); // (the probes' straight light was solved unhidden for the map: once more, hidden)
+        }
+
+        static void Begin(LevelLayout layout)
+        {
+            var kit = LampBakeKit.Load();
+            string why = LampBaker.Unsupported(kit);
+            if (why != null) { Fail(why); return; }
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var plan = new LightGrid(layout.Plan);
+            bool tall = false;
+            foreach (var room in layout.Rooms)
+            {
+                s_Rooms[room.Id] = room;
+                tall |= room.Levels > 1;
+            }
+            var grid = new LampBakeGrid(Vector2.zero, plan.NX * HousePlan.Res, plan.NZ * HousePlan.Res, plan.Floors, tall);
+            s_Baker = new LampBaker(kit, grid, plan);
+            // (the house's ceiling lamps, every one: its parts cast nothing, its face is a fixture, its Light is told by the table)
+            var root = ActiveLevel.Root.transform;
+            var lamps = new List<RoomLight>();
+            foreach (var lamp in RoomLight.All)
+                if (lamp != null && lamp.transform.IsChildOf(root)) lamps.Add(lamp);
+            Gather(lamps);
+            if (s_Baker.Instances == 0) { Fail("no mesh of the house can be read by a compute shader"); return; }
+            s_Baker.Build();
+            ListFixtures(lamps);
+            Weigh(true);
+            s_Baker.SetFixtures(s_Fixtures);
+            s_Table = Table(layout, plan, lamps);
+            s_Report = new Report
+            {
+                Size = new Vector3Int(grid.NX, grid.NY, grid.NZ), Cell = grid.Cell, Points = grid.Points, Megabytes = grid.Points * 4 / 1048576f,
+                Instances = s_Baker.Instances, Triangles = s_Baker.Triangles, Refused = s_Baker.Refused, RefusedMeshes = s_Baker.RefusedMeshes.Count,
+                RefusedNames = s_Baker.RefusedMeshes.OrderByDescending(kv => kv.Value).Take(16).Select(kv => $"{(kv.Key != null ? kv.Key.name : "?")} x{kv.Value}").ToArray(),
+                Fixtures = s_Fixtures.Count, Rooms = s_Runs.Count, GatherMs = clock.Elapsed.TotalMilliseconds,
+            };
+            s_Jobs = grid.Whole();
+            s_Next = s_Storey = 0;
+            s_Stage = Stage.Baking;
+            s_Frames = 0;
+            s_Clock = System.Diagnostics.Stopwatch.StartNew();
+            Rebakes = 0;
+        }
+
+        static void Advance(LevelLayout layout)
+        {
+            var grid = s_Baker.Grid;
+            switch (s_Stage)
+            {
+                case Stage.Baking:
+                    s_Frames++;
+                    s_Baker.Bake(s_Jobs[s_Next++]);
+                    if (s_Next >= s_Jobs.Count) s_Stage = Stage.Filling;
+                    break;
+                case Stage.Filling:
+                    s_Frames++;
+                    s_Baker.Fill(new LampBakeGrid.Box(s_Storey++, Vector3Int.zero, new Vector3Int(grid.NX, grid.Layers, grid.NZ)));
+                    if (s_Storey < grid.Floors) break;
+                    // (the GPU has done all of it when it comes to hand this back: the map is shown only then)
+                    s_Probe = new GraphicsBuffer(GraphicsBuffer.Target.Structured, 1, sizeof(uint)) { name = "LampBake done" };
+                    s_Probe.SetData(new uint[1]);
+                    s_Done = false;
+                    int run = s_Run;
+                    AsyncGPUReadback.Request(s_Probe, _ => { if (run == s_Run) s_Done = true; });
+                    s_Stage = Stage.Waiting;
+                    break;
+                case Stage.Waiting:
+                    s_Frames++;
+                    if (!s_Done) break;
+                    s_Probe?.Dispose();
+                    s_Probe = null;
+                    s_Baker.Shrink();
+                    s_Jobs = null;
+                    s_Report.BakeMs = s_Clock.Elapsed.TotalMilliseconds;
+                    s_Report.Frames = s_Frames;
+                    Last = s_Report;
+                    Bind(layout, grid);
+                    s_Stage = Stage.Kept;
+                    Debug.Log($"[LampBake] house {layout.Seed}: {grid.NX} x {grid.NY} x {grid.NZ} points at {grid.Cell:0.###} m ({Last.Megabytes:0} MB), "
+                        + $"{Last.Instances} submeshes of {Last.Triangles} triangles cast ({Last.Refused} of {Last.RefusedMeshes} meshes cannot be read and cast nothing), "
+                        + $"{Last.Fixtures} fixtures in {Last.Rooms} rooms; gathered and built in {Last.GatherMs:0} ms, baked in {Last.BakeMs:0} ms over {Last.Frames} frames");
+                    break;
+                case Stage.Kept:
+                    if (s_LampsAt != RoomLight.StateVersion && Weigh(false)) s_Baker.SetFixtures(s_Fixtures);
+                    if (s_Queue.Count == 0) break;
+                    // (a room a frame: its lamps' new weights are with the baker already)
+                    int id = s_Queue[0];
+                    s_Queue.RemoveAt(0);
+                    if (!s_Rooms.TryGetValue(id, out var room)) break;
+                    for (int f = room.Floor; f < room.Floor + Mathf.Max(1, room.Levels) && f < grid.Floors; f++) s_Baker.Rebake(grid.RoomBox(room.Bounds, f));
+                    Rebakes++;
+                    break;
+            }
+        }
+
+        static void Bind(LevelLayout layout, LampBakeGrid grid)
+        {
+            Shader.SetGlobalTexture(MapId, s_Baker.Map);
+            Shader.SetGlobalTexture(RoomsId, s_Table);
+            Shader.SetGlobalVector(GridId, new Vector4(grid.Origin.x, grid.Origin.y, 1f / grid.Cell, grid.Cell));
+            Shader.SetGlobalVector(SizeId, new Vector4(grid.NX, grid.Layers, grid.NZ, grid.Floors));
+            Shader.SetGlobalVector(PlanId, new Vector4(s_Table.width, s_Table.depth, 1f / HousePlan.Res, LevelMetrics.FloorHeight));
+            // (the map read half a cell off the surface, its room a wall's step off it — as the room's solved light is —, a light's height against its cell's)
+            Shader.SetGlobalVector(TuneId, new Vector4(LampBakeGrid.ReadOff, LightGrid.NormalOffset, LampBakeRooms.HeightSlack, 0f));
+            Ready = true;
+            Shader.SetGlobalFloat(ModeId, s_Shown ? Stealth.Game.DevFlags.LampBake : 0);
+        }
+
+        /// <summary>
+        /// What stands still and casts, into the baker: every mesh under the house's root and the merged meshes, as the
+        /// lamps' shadow maps take them — but nothing that moves, no lamp's own parts, nothing see-through, and what a
+        /// merged mesh stands for only once. A room the camera does not see into is hidden (RoomCulling) and still cast.
+        /// </summary>
+        static void Gather(List<RoomLight> lamps)
+        {
+            var root = ActiveLevel.Root.transform;
+            var lampParts = new HashSet<Renderer>();
+            foreach (var lamp in lamps)
+            {
+                foreach (var r in lamp.GetComponentsInChildren<Renderer>(true)) lampParts.Add(r);
+                if (lamp.Panels != null)
+                    foreach (var p in lamp.Panels)
+                        if (p != null) lampParts.Add(p);
+            }
+            var wallParts = new HashSet<Renderer>();
+            if (ActiveLevel.Shell != null)
+                foreach (var r in ActiveLevel.Shell.WallParts)
+                    if (r != null) wallParts.Add(r);
+            // a merged mesh with a cut-out material keeps casting, and its solid submeshes are in its group's shadow mesh
+            // too (MeshBatcher.BakeShadowsSteps): those go in once, by the shadow mesh
+            var twice = new HashSet<Renderer>();
+            var batches = new List<MeshRenderer>();
+            foreach (var list in new[] { PropBatches.Batches, StyleDecor.Batches })
+            {
+                var own = new List<MeshRenderer>();
+                foreach (var go in list)
+                    if (go != null && go.TryGetComponent<MeshRenderer>(out var held)) own.Add(held);
+                bool proxies = own.Any(x => x.shadowCastingMode == ShadowCastingMode.ShadowsOnly);
+                foreach (var mr in own)
+                    if (proxies && mr.shadowCastingMode != ShadowCastingMode.ShadowsOnly) twice.Add(mr);
+                batches.AddRange(own);
+            }
+            var moving = new Dictionary<AutoDoor, Transform[]>();
+            var seen = new HashSet<MeshRenderer>();
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>(false).Concat(batches))
+            {
+                if (r == null || !seen.Add(r) || !r.enabled || !r.gameObject.activeInHierarchy || r.shadowCastingMode == ShadowCastingMode.Off || lampParts.Contains(r)) continue;
+                // (hidden for good: a merged mesh draws and casts in its place; hidden by the culling of unseen rooms: it stands there all the same)
+                if (r.forceRenderingOff && (PropBatches.IsMerged(r) || wallParts.Contains(r))) continue;
+                if (!r.TryGetComponent<MeshFilter>(out var mf) || mf.sharedMesh == null || Moves(r, moving)) continue;
+                var mesh = mf.sharedMesh;
+                // (a statically batched renderer shows a run of its batch's submeshes, already in the batch root's space)
+                bool batched = r.isPartOfStaticBatch;
+                var mats = r.sharedMaterials;
+                int start = batched ? r.subMeshStartIndex : 0;
+                int count = batched ? Mathf.Min(mats.Length, mesh.subMeshCount - start) : mesh.subMeshCount;
+                for (int s = 0; s < count; s++)
+                {
+                    var m = s < mats.Length ? mats[s] : null;
+                    if (m != null && m.renderQueue >= 3000) continue; // (glass, decals)
+                    if (twice.Contains(r) && MeshBatcher.CastsSolid(m)) continue;
+                    s_Baker.Add(mesh, start + s, r.localToWorldMatrix);
+                }
+            }
+        }
+
+        /// <summary>A door's leaves and locks, a lift's cab, a robot or a device, loot, a person: they move, the map knows nothing of them.</summary>
+        static bool Moves(MeshRenderer r, Dictionary<AutoDoor, Transform[]> moving)
+        {
+            var door = r.GetComponentInParent<AutoDoor>();
+            if (door != null)
+            {
+                if (!moving.TryGetValue(door, out var parts)) moving[door] = parts = door.MovingParts();
+                foreach (var part in parts)
+                    if (part != null && r.transform.IsChildOf(part)) return true;
+            }
+            return r.GetComponentInParent<LiftCab>() != null || r.GetComponentInParent<Stealth.Enemies.Detector>() != null
+                || r.GetComponentInParent<Stealth.Items.WorldItem>() != null || r.GetComponentInParent<Stealth.Player.HumanRig>() != null;
+        }
+
+        /// <summary>The house's ceiling fixtures that can burn, each as the rectangle of its diffusers, sorted by room.</summary>
+        static void ListFixtures(List<RoomLight> lamps)
+        {
+            s_Lamps.Clear();
+            s_Fixtures.Clear();
+            s_Runs.Clear();
+            foreach (var lamp in lamps.Where(l => !l.Dead && l.Room >= 0).OrderBy(l => l.Room))
+            {
+                bool has = false;
+                var box = new Bounds();
+                if (lamp.Panels != null)
+                    foreach (var p in lamp.Panels)
+                    {
+                        if (p == null) continue;
+                        if (!has) { box = p.bounds; has = true; } else box.Encapsulate(p.bounds);
+                    }
+                if (!has || box.size.x <= 0f || box.size.z <= 0f)
+                    box = new Bounds(lamp.transform.position + Vector3.down * PanelLights.FaceDrop, new Vector3(2f * PanelLights.HalfWidth, 0.02f, 2f * PanelLights.HalfDepth));
+                int at = s_Fixtures.Count;
+                s_Runs[lamp.Room] = s_Runs.TryGetValue(lamp.Room, out var had) ? new Vector2Int(had.x, had.y + 1) : new Vector2Int(at, 1);
+                s_Lamps.Add(lamp);
+                s_Fixtures.Add(new LampBaker.Fixture
+                {
+                    Face = new Vector3(box.center.x, box.min.y, box.center.z), HalfX = Mathf.Max(box.extents.x, 0.05f), HalfZ = Mathf.Max(box.extents.z, 0.05f), Room = lamp.Room,
+                });
+            }
+        }
+
+        /// <summary>
+        /// Each room's fixtures weighed by what they give now (what a square metre of the face sends; one that is out, 0).
+        /// A room with none burning keeps the weights it was baked with — at first all alike, so that its switch finds
+        /// the map right. True when a room's burning fixtures or their weights against each other changed: that room
+        /// waits to be baked anew (not at <paramref name="first"/>: the whole house is about to be).
+        /// </summary>
+        static bool Weigh(bool first)
+        {
+            s_LampsAt = RoomLight.StateVersion;
+            bool changed = false;
+            foreach (var kv in s_Runs)
+            {
+                int from = kv.Value.x, to = from + kv.Value.y;
+                float most = 0f;
+                if (s_Weights == null || s_Weights.Length < kv.Value.y) s_Weights = new float[Mathf.Max(64, kv.Value.y)];
+                var weights = s_Weights;
+                for (int i = from; i < to; i++)
+                {
+                    var lamp = s_Lamps[i];
+                    var c = lamp != null && !lamp.Dead ? lamp.Output : Color.clear;
+                    float lum = 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+                    var f = s_Fixtures[i];
+                    weights[i - from] = lum > 1e-4f ? lum / (4f * f.HalfX * f.HalfZ) : 0f;
+                    most = Mathf.Max(most, weights[i - from]);
+                }
+                if (most <= 0f)
+                {
+                    if (!first) continue;
+                    for (int i = from; i < to; i++) most = Mathf.Max(most, weights[i - from] = 1f / (4f * s_Fixtures[i].HalfX * s_Fixtures[i].HalfZ));
+                }
+                int sign = 17;
+                for (int i = from; i < to; i++) sign = unchecked(sign * 31 + Mathf.RoundToInt(16f * weights[i - from] / most));
+                if (s_Signs.TryGetValue(kv.Key, out int was) && was == sign) continue;
+                s_Signs[kv.Key] = sign;
+                for (int i = from; i < to; i++)
+                {
+                    var f = s_Fixtures[i];
+                    f.Weight = weights[i - from];
+                    s_Fixtures[i] = f;
+                }
+                changed = true;
+                if (!first && !s_Queue.Contains(kv.Key)) s_Queue.Add(kv.Key);
+            }
+            return changed;
+        }
+
+        /// <summary>The table the shader tells "a ceiling fixture of this pixel's own room" by (<see cref="LampBakeRooms"/>).</summary>
+        static Texture3D Table(LevelLayout layout, LightGrid plan, List<RoomLight> lamps)
+        {
+            var lights = new List<(Vector3 at, int room)>();
+            float reach = 8f;
+            foreach (var lamp in lamps)
+            {
+                if (lamp.Dead || lamp.Room < 0) continue;
+                var light = lamp.Lamp != null ? lamp.Lamp : lamp.GetComponentInChildren<Light>(true); // (as the lamp itself finds its Light)
+                if (light == null) continue;
+                lights.Add((light.transform.position, lamp.Room));
+                reach = Mathf.Max(reach, light.range);
+            }
+            var rooms = layout.Rooms;
+            var boxes = new Bounds[rooms.Count];
+            for (int i = 0; i < rooms.Count; i++)
+            {
+                var b = rooms[i].Bounds;
+                float low = LevelLayout.FloorY(rooms[i].Floor), high = LevelLayout.FloorY(rooms[i].Floor + Mathf.Max(1, rooms[i].Levels) - 1) + LevelMetrics.WallHeight;
+                boxes[i] = new Bounds(new Vector3(b.center.x, (low + high) * 0.5f, b.center.y), new Vector3(b.width, high - low, b.height));
+            }
+            var colours = LampBakeRooms.Colour(boxes, reach + 1f);
+            var colourOf = new Dictionary<int, byte>();
+            for (int i = 0; i < rooms.Count; i++) colourOf[rooms[i].Id] = colours[i];
+            var table = new Texture3D(plan.NX, plan.Floors, plan.NZ, TextureFormat.RG16, false)
+            {
+                name = "LampBake rooms", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave,
+            };
+            table.SetPixelData(LampBakeRooms.Table(plan, Vector2.zero, colourOf, lights), 0);
+            table.Apply(false, true);
+            return table;
+        }
+#endif
+    }
+}

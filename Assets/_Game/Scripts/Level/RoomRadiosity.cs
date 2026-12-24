@@ -1088,8 +1088,11 @@ namespace Stealth.Level
             /// Behind the room's own shape and its furniture's boxes there is none; no shadow finer than that. Written
             /// over <paramref name="local"/> (probe k's six directions from k × <see cref="Axes"/>). Reads only what the
             /// room was built with: safe beside a running <see cref="Solve(IReadOnlyList{Lamp}, IReadOnlyList{Vector3}, Vector3[], Vector3[], IReadOnlyList{Glow}, Vector3)"/>.
+            /// <paramref name="unhidden"/>: nothing hides it here — whoever draws with it takes away what the walls and
+            /// the furniture hide by a finer map of its own (the house's baked lamp shadows, <see cref="LampBake"/>:
+            /// hidden here too, the same shadow would be taken twice).
             /// </summary>
-            public bool Direct(IReadOnlyList<Lamp> lamps, Vector3[] local)
+            public bool Direct(IReadOnlyList<Lamp> lamps, Vector3[] local, bool unhidden = false)
             {
                 Array.Clear(local, 0, m_Probes.Count * Axes);
                 bool any = false;
@@ -1105,7 +1108,7 @@ namespace Stealth.Level
                         // (what a surface facing the lamp gets there; each direction its cosine's share of it)
                         var d = v / Mathf.Sqrt(r2);
                         var e = DirectAt(l, at, d);
-                        if (e.sqrMagnitude <= 0f || (m_Block != null && m_Block.Blocked(l.Position, at, true))) continue;
+                        if (e.sqrMagnitude <= 0f || (!unhidden && m_Block != null && m_Block.Blocked(l.Position, at, true))) continue;
                         any = true;
                         local[k * Axes + (d.x > 0f ? 0 : 1)] += e * Mathf.Abs(d.x);
                         local[k * Axes + (d.y > 0f ? 2 : 3)] += e * Mathf.Abs(d.y);
