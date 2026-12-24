@@ -66,6 +66,8 @@ namespace Stealth.Level
         public const int CeilingCircuits = 0xCE14;
         public const int CeilingBroken = 0xCE15;
         public const int CeilingFlicker = 0xCE16;
+        // partly lit rooms: which of the rooms found lit burn their whole grid all the same (CeilingGrid.StateOf)
+        public const int CeilingLitWhole = 0xCE17;
         // a hospital's brief (HospitalBrief): its size, its departments, which landmark first, the cores, the claimed rooms, the court, the dead parts
         public const int BriefSize = 0xB81A;
         public const int BriefDepartments = 0xB81B;

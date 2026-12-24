@@ -67,6 +67,8 @@ namespace Stealth.Level
         /// house starts is the room's state (<see cref="CeilingGrid.StateOf"/>); its switch lights all of a dark room and puts a
         /// lit one out. A few panels (<see cref="CeilingGrid.Keys"/>) are lights with shadows of their own; the rest reach
         /// the picture through the room's solved light (RoomGIField) and robots through their <see cref="LightSource"/>.
+        /// A partly lit room (one panel left on, or lit over its work places) burns the panels over what stands in it
+        /// (<see cref="CeilingFocus"/>, the grid's Focus setting).
         /// </summary>
         void BuildGrid(PlanRoom r, List<Vector2> spots, DangerZone zone, Color color, float intensity, Color litColor, float litIntensity, bool dead, float ceiling)
         {
@@ -82,16 +84,13 @@ namespace Stealth.Level
             // an abandoned house: a room or its circuit without power, dead panels, one failing tube that flickers
             bool powerless = dead || CeilingGrid.Unpowered(Layout, r);
             int flickerer = r.Flicker && !powerless ? CeilingGrid.Flickerer(seed, r.Id, spots.Count) : -1;
-            var live = new List<int>();
-            var liveSpots = new List<Vector2>();
-            for (int k = 0; k < spots.Count; k++)
-                if (!powerless && (k == flickerer || !CeilingGrid.Broken(kind, seed, r.Id, k, grid))) { live.Add(k); liveSpots.Add(spots[k]); }
-            // (shadows of their own and the one left on: among the panels that work)
-            var liveKeys = CeilingGrid.Keys(liveSpots, grid.KeyReach, out int liveFirst);
             var keys = new bool[spots.Count];
             var works = new bool[spots.Count];
-            for (int i = 0; i < live.Count; i++) { keys[live[i]] = liveKeys[i]; works[live[i]] = true; }
-            int first = liveFirst >= 0 ? live[liveFirst] : -1;
+            var picked = new bool[spots.Count];
+            for (int k = 0; k < spots.Count; k++) works[k] = !powerless && (k == flickerer || !CeilingGrid.Broken(kind, seed, r.Id, k, grid));
+            // (shadows of their own, the one left on and what a partly lit room burns: among the panels that work)
+            var subjects = grid.Focus && state is CeilingState.Single or CeilingState.Task ? CeilingFocus.Subjects(Layout, r) : null;
+            CeilingGrid.Lay(spots, works, r.Type, state, subjects, grid, keys, picked, out int first);
             if (flickerer >= 0) keys[flickerer] = true; // (a flicker is a light's own: the room's solved light holds steady)
             bool patchy = state == CeilingState.Single && CeilingGrid.Patchy(kind, seed, r.Id, grid);
             bool dark = dead || (r.Dark && !Layout.DarkRoomsDim);
@@ -107,7 +106,7 @@ namespace Stealth.Level
                     lamp.Init(color, 0f, false, 0f, r.Id, false, litColor, 0f);
                     continue;
                 }
-                bool burns = k == flickerer || CeilingGrid.Burns(state, keys[k], k == first) || (patchy && CeilingGrid.LeftOn(seed, r.Id, k));
+                bool burns = k == flickerer || CeilingGrid.Burns(state, keys[k], k == first, picked[k]) || (patchy && CeilingGrid.LeftOn(seed, r.Id, k));
                 lamp.Panel(!keys[k], grid.Range, each, radius, false, face);
                 lamp.Init(color, burns ? intensity * each : 0f, k == flickerer, r.Id * 3.7f + k * 1.9f, r.Id, dark, litColor, litIntensity * each);
             }

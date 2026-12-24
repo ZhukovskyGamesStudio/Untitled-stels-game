@@ -237,6 +237,9 @@ namespace Stealth.Dev
             DevFlags.PointLamps = Arg("-pointlamps") != null;
             if (Arg("-nogrid") != null) // (no ceiling grid: every house hangs the old lamps — the picture and the frame against the grid's)
                 foreach (HouseKind kind in System.Enum.GetValues(typeof(HouseKind))) Stealth.Configs.Tuning.LevelOf(kind).Building.Ceiling = null;
+            if (Arg("-nofocus") != null) // (partly lit rooms as before the trial: the middle panel, a room found lit burns its whole grid — the picture to compare with)
+                foreach (HouseKind kind in System.Enum.GetValues(typeof(HouseKind)))
+                    if (Stealth.Configs.Tuning.LevelOf(kind).Building.Ceiling is { } ceiling) ceiling.Focus = false;
             DevFlags.NoShadowProxies = Arg("-noshadowproxies") != null;
             DevFlags.NoShadowCache = Arg("-noshadowcache") != null;
             DevFlags.MergeZTest = int.TryParse(Arg("-mergeztest"), out int zt) ? zt : 0;

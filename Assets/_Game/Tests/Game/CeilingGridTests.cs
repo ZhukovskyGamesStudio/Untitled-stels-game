@@ -61,29 +61,43 @@ namespace Stealth.Tests
         public void ARoomsNightStateIsTheSameForEveryPeerAndFollowsItsUse()
         {
             var s = new CeilingGridSettings();
+            var before = new CeilingGridSettings { Focus = false };
             Assert.AreEqual(CeilingState.Full, CeilingGrid.StateOf(RoomType.NurseStation, DangerZone.Green, 5, 3, s), "a staffed room is lit");
             Assert.AreEqual(CeilingState.Full, CeilingGrid.StateOf(RoomType.Server, DangerZone.Green, 5, 4, s));
-            int full = 0, core = 0, single = 0, night = 0;
+            var never = new CeilingGridSettings { LitWholeChance = 0f };
+            var always = new CeilingGridSettings { LitWholeChance = 1f };
+            int full = 0, core = 0, coreWhole = 0, single = 0, night = 0;
             for (int room = 0; room < 1000; room++)
             {
                 var state = CeilingGrid.StateOf(RoomType.Office, DangerZone.Green, 77, room, s);
                 Assert.AreEqual(state, CeilingGrid.StateOf(RoomType.Office, DangerZone.Green, 77, room, s));
-                if (state == CeilingState.Full) full++;
+                // (found lit: over its work places with the partly-lit trial — one in five its whole grid all the same —,
+                // its whole grid without the trial: the same rooms)
+                bool lit = state is CeilingState.Task or CeilingState.Full;
+                Assert.AreEqual(lit, CeilingGrid.StateOf(RoomType.Office, DangerZone.Green, 77, room, before) == CeilingState.Full, "the same rooms are found lit with the trial and without");
+                if (lit) full++;
                 else { Assert.AreEqual(CeilingState.Single, state, "an office not left lit keeps one panel on"); single++; }
-                if (CeilingGrid.StateOf(RoomType.Office, DangerZone.Red, 77, room, s) == CeilingState.Full) core++;
+                var inCore = CeilingGrid.StateOf(RoomType.Office, DangerZone.Red, 77, room, s);
+                if (inCore is CeilingState.Task or CeilingState.Full) core++;
+                if (inCore == CeilingState.Full) coreWhole++;
+                Assert.AreEqual(inCore != CeilingState.Single, CeilingGrid.StateOf(RoomType.Office, DangerZone.Red, 77, room, never) == CeilingState.Task, "no chance of the whole grid: every lit room is lit over its work places");
+                Assert.AreEqual(inCore != CeilingState.Single, CeilingGrid.StateOf(RoomType.Office, DangerZone.Red, 77, room, always) == CeilingState.Full, "the chance at one: every lit room burns its whole grid");
                 var hall = CeilingGrid.StateOf(RoomType.Corridor, DangerZone.Green, 77, room, s);
                 if (hall == CeilingState.Night) night++;
                 else Assert.AreEqual(CeilingState.Full, hall);
             }
             Assert.That(full / 1000f, Is.InRange(s.LeftOnChance - 0.05f, s.LeftOnChance + 0.05f), "the chance of a room left lit");
             Assert.That(core / 1000f, Is.InRange(s.CoreOnChance - 0.05f, s.CoreOnChance + 0.05f), "more of them where the machines work");
+            Assert.That(coreWhole / (float)core, Is.InRange(s.LitWholeChance - 0.06f, s.LitWholeChance + 0.06f), "a share of the rooms found lit burn their whole grid");
             Assert.Greater(night, 700, "corridors burn a part of their grid");
             // what burns
-            Assert.IsTrue(CeilingGrid.Burns(CeilingState.Full, false, false));
-            Assert.IsTrue(CeilingGrid.Burns(CeilingState.Night, true, false));
-            Assert.IsFalse(CeilingGrid.Burns(CeilingState.Night, false, false));
-            Assert.IsTrue(CeilingGrid.Burns(CeilingState.Single, true, true));
-            Assert.IsFalse(CeilingGrid.Burns(CeilingState.Single, true, false));
+            Assert.IsTrue(CeilingGrid.Burns(CeilingState.Full, false, false, false));
+            Assert.IsTrue(CeilingGrid.Burns(CeilingState.Night, true, false, false));
+            Assert.IsFalse(CeilingGrid.Burns(CeilingState.Night, false, false, true));
+            Assert.IsTrue(CeilingGrid.Burns(CeilingState.Single, true, true, false));
+            Assert.IsFalse(CeilingGrid.Burns(CeilingState.Single, true, false, true));
+            Assert.IsTrue(CeilingGrid.Burns(CeilingState.Task, false, false, true), "lit over its work places: the chosen panels");
+            Assert.IsFalse(CeilingGrid.Burns(CeilingState.Task, true, true, false));
         }
 
         [Test]
