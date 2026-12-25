@@ -91,8 +91,9 @@ namespace Stealth.Net
         readonly NetworkVariable<int> m_Known = new(), m_LastCombine = new();
         /// <summary>The house the reactor part about now first lay in (GameManager.PartHouse; -1: none).</summary>
         readonly NetworkVariable<int> m_PartHouse = new(-1);
-        /// <summary>The camp chief's errand (GameManager.Errand, ErrandTarget): the building + 8 × the target; -1: none.</summary>
+        /// <summary>The camp chief's errand (GameManager.Errand, ErrandTarget): the building + 8 × the target, and <see cref="ErrandFromCar"/> when the car's terminal gave it; -1: none.</summary>
         readonly NetworkVariable<int> m_Errand = new(-1);
+        const int ErrandFromCar = 1 << 24;
         int m_PushedBench = -1;
         /// <summary>The car's crates (GameManager.Crates), one list each (fields of their own: NGO finds no list in an array).</summary>
         NetworkList<NetInventoryEntry> m_Crate0, m_Crate1, m_Crate2, m_Crate3;
@@ -290,7 +291,7 @@ namespace Stealth.Net
                 NetSync.SetList(m_Crates[i], ref m_PushedCrates[i], m_Game.Crates[i].Version, m_Game.Crates[i].Items, s_FromEntry);
             NetSync.Set(m_Known, m_Game.KnownRecipes);
             NetSync.Set(m_PartHouse, m_Game.PartHouse);
-            NetSync.Set(m_Errand, m_Game.Errand < 0 ? -1 : m_Game.Errand + 8 * m_Game.ErrandTarget);
+            NetSync.Set(m_Errand, m_Game.Errand < 0 ? -1 : m_Game.Errand + 8 * m_Game.ErrandTarget + (m_Game.ErrandFromCar ? ErrandFromCar : 0));
             NetSync.Set(m_LastCombine, m_Game.LastCombine);
             NetSync.SetList(m_Cargo, ref m_PushedCargo, m_Game.Cargo.Version, m_Game.Cargo.Items, c => c.Pack());
             NetSync.Set(m_ShredStart, m_Game.Shredder.Started);
@@ -445,8 +446,8 @@ namespace Stealth.Net
 
         void PullErrand(int v)
         {
-            if (v < 0) m_Game.CampSite.ApplyErrand(-1, 0);
-            else m_Game.CampSite.ApplyErrand(v % 8, v / 8);
+            if (v < 0) m_Game.CampSite.ApplyErrand(-1, 0, false);
+            else m_Game.CampSite.ApplyErrand(v % 8, v % ErrandFromCar / 8, v >= ErrandFromCar);
         }
     }
 }

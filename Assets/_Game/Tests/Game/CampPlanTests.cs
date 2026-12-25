@@ -4,6 +4,7 @@ using NUnit.Framework;
 using Stealth.Game;
 using Stealth.Level;
 using Stealth.Player;
+using UnityEditor;
 using UnityEngine;
 
 namespace Stealth.Tests
@@ -52,7 +53,7 @@ namespace Stealth.Tests
                 // the car in its bay, facing the tunnels; the cordon between it and the room
                 var car = new Vector2(p.CarX - p.HubX, 0f);
                 Assert.IsTrue(CampPlan.CarWays[0].Contains(car), "the car in its bay");
-                Assert.Greater(car.x - CampPlan.CordonX, 2.8f, "its tail clear of the cordon");
+                Assert.Greater(car.x - CampPlan.CordonX, 4.6f, "its tail and its open rear doors clear of the cordon");
                 Assert.IsNotNull(p.Camp);
             }
             Assert.AreNotEqual(HallForm.Camp, SewerPlan.Make(7, 0).Hall.Form, "the halls under the houses roll their shapes");
@@ -84,6 +85,63 @@ namespace Stealth.Tests
             }
         }
 
+        /// <summary>The van waits clear of the bunker's blast gates: behind its tail there is room for its open rear doors and for who walks out into the bay.</summary>
+        [Test]
+        public void TheVanWaitsClearOfTheBunkersGates()
+        {
+            var hull = AssetDatabase.LoadAssetAtPath<Stealth.Vehicles.Car>("Assets/_Game/Prefabs/Vehicles/Van.prefab").Hull;
+            var p = Start(7);
+            float tail = p.CarX - p.HubX + hull.transform.localPosition.z + hull.center.z - hull.size.z / 2f;
+            Assert.Greater(tail - (CampPlan.GateX + CampPlan.GateFrame), 1.1f, "from the gates' frame to the van's tail");
+        }
+
+        /// <summary>
+        /// The whole van, driven as the game drives it (<see cref="Stealth.Vehicles.CarPhysics"/>) from its bay: forward, then on full
+        /// lock into a side tunnel, straight again once it faces it — from two metres of turning points not a corner of
+        /// its hull touches a wall or a column.
+        /// </summary>
+        [Test]
+        public void TheWholeVanTurnsIntoASideTunnelWithoutBacking()
+        {
+            var hull = AssetDatabase.LoadAssetAtPath<Stealth.Vehicles.Car>("Assets/_Game/Prefabs/Vehicles/Van.prefab").Hull;
+            var mid = hull.transform.localPosition + hull.center;
+            var p = Start(7);
+            var h = p.Hall;
+            int side = Enumerable.Range(0, h.Mouths.Length).First(i => h.MouthSide(i).side.x == 0);
+            float mouth = h.Mouths[side].position.x, turnsTo = Mathf.Sign(h.Mouths[side].position.z);
+            var bay = CampPlan.CarWays[0];
+            const float Dt = 1f / 60f, Clear = 0.05f;
+            // (a point of the hull is free in the bay off its walls and corner columns, or in the tunnel off its walls)
+            bool Free(Vector2 at) =>
+                Mathf.Abs(at.x - mouth) < SewerLocation.BranchHalf - SewerLocation.BranchRibs - Clear && at.y * turnsTo > 0f && at.y * turnsTo < 40f
+                || at.x > bay.xMin - 1f && at.x < bay.xMax - Clear && Mathf.Abs(at.y) < SewerHall.Cell / 2f - Clear
+                && !h.Columns.Any(c => Mathf.Abs(at.x - (SewerHall.Wall + c.x * SewerHall.Cell)) < SewerHall.ColumnHalf + Clear
+                                       && Mathf.Abs(at.y - (c.y - 0.5f) * SewerHall.Cell) < SewerHall.ColumnHalf + Clear);
+            int good = 0;
+            for (float from = p.CarX - p.HubX + 0.5f; from < mouth; from += 0.1f)
+            {
+                var car = new Stealth.Vehicles.CarPhysics(new Stealth.Vehicles.CarSettings());
+                var at = new Vector2(p.CarX - p.HubX, 0f);
+                float heading = 0f; // (from the bay's axis towards the tunnel, degrees)
+                bool free = true;
+                for (int i = 0; i < 1800 && free && Mathf.Abs(at.y) < 12f; i++)
+                {
+                    float steer = at.x < from ? 0f : Mathf.Clamp((90f - heading) / 12f, -1f, 1f);
+                    var (forward, yaw) = car.Step(new Stealth.Vehicles.CarInput { Throttle = car.Speed < 2f ? 1f : 0f, Steer = steer }, Dt);
+                    float way = (heading + yaw / 2f) * Mathf.Deg2Rad;
+                    at += new Vector2(Mathf.Cos(way), Mathf.Sin(way) * turnsTo) * forward;
+                    heading += yaw;
+                    var ahead = new Vector2(Mathf.Cos(heading * Mathf.Deg2Rad), Mathf.Sin(heading * Mathf.Deg2Rad) * turnsTo);
+                    var aside = new Vector2(-ahead.y, ahead.x);
+                    for (float a = -hull.size.z / 2f; a <= hull.size.z / 2f + 0.01f && free; a += hull.size.z / 20f)
+                        foreach (float s in new[] { -1f, 1f })
+                            free &= Free(at + ahead * (mid.z + a) + aside * (s * hull.size.x / 2f));
+                }
+                if (free && Mathf.Abs(at.y) >= 12f) good++;
+            }
+            Assert.GreaterOrEqual(good, 20, "two metres of places to begin the turn from, at least");
+        }
+
         [Test]
         public void ThePersonPassesTheCordonAndTheCarDoesNot()
         {
@@ -93,7 +151,7 @@ namespace Stealth.Tests
             Assert.AreEqual(0f, cordon.At.z, 1e-3f, "across the middle of the opening");
             Assert.AreEqual(0, cordon.From);
             Assert.AreEqual(CampPlan.Stages, cordon.Until, "always");
-            Assert.That(2f * CampPlan.CordonGap, Is.InRange(1.0f, 1.6f), "a person passes the gap, the car (1.9 m) does not");
+            Assert.That(2f * CampPlan.CordonGap, Is.InRange(1.0f, 1.6f), "a person passes the gap, the car (2.4 m) does not");
             Assert.Less(SewerHall.Cell / 2f - SewerHall.ColumnHalf - CampPlan.CordonHalf, 0.5f, "no car's way round its ends");
             Assert.Less(CampPlan.Inside.xMax - CampPlan.CordonX, 1.2f, "at the opening");
         }

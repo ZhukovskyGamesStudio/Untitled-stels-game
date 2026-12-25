@@ -99,6 +99,63 @@ namespace Stealth.Tests
             Assert.Greater(Walk(crouched: true, 0.05f, 0f), 1f, "a step up into the duct");
         }
 
+        /// <summary>The player's own body (its prefab, moved by the motor), its feet at a point of the world.</summary>
+        internal static PlayerMotor Body(Vector3 at)
+        {
+            var motor = Object.Instantiate(TestAssets.Player, at, Quaternion.identity).GetComponent<PlayerMotor>();
+            motor.SetGhost(true); // (no Awake outside play: this finds the motor its controller)
+            motor.SetGhost(false);
+            Physics.SyncTransforms();
+            return motor;
+        }
+
+        internal static void Tick(PlayerMotor motor, PlayerInputState input, int frames)
+        {
+            for (int i = 0; i < frames; i++) motor.Tick(input, true, false, motor.GetComponent<PlayerController>().Head, null, 1f / 60f);
+        }
+
+        /// <summary>Crouched and let go, the body stands up wherever a standing one fits, and stays down under anything lower.</summary>
+        [TestCase(LevelMetrics.HoleHeight, false)]
+        [TestCase(LevelMetrics.VentHeight, false)]
+        [TestCase(PlayerController.StandHeight, false)]
+        [TestCase(PlayerController.StandHeight + 0.1f, true)] // (it stands its skin over the floor)
+        [TestCase(PlayerController.StandHeight + 0.2f, true)]
+        [TestCase(LevelMetrics.DoorHeight, true)]
+        public void OneStandsUpWhereAStandingBodyFits(float clear, bool stands)
+        {
+            Box(new Vector3(-4f, 499.5f, -4f), new Vector3(4f, 500f, 4f));
+            Box(new Vector3(-4f, 500f + clear, -4f), new Vector3(4f, 500.5f + clear, 4f));
+            // (put there crouched, as one crawls in: a standing body would start inside a low ceiling)
+            var motor = Body(new Vector3(0f, 500.03f, 0f));
+            m_Objects.Add(motor.gameObject);
+            motor.ForceCrouch();
+            Tick(motor, new PlayerInputState { CrouchHeld = true }, 20);
+            Assert.IsTrue(motor.IsCrouching);
+            Tick(motor, default, 40);
+            Assert.AreEqual(!stands, motor.IsCrouching, $"under {clear} m");
+            Assert.AreEqual(!stands, motor.BlockedByCeiling);
+            Assert.AreEqual(stands ? PlayerController.StandHeight : PlayerController.CrouchHeight, motor.GetComponent<CharacterController>().height, 0.01f);
+        }
+
+        /// <summary>Half way up when something low comes over the head (letting go of crouch on the move): down again, not up into it.</summary>
+        [Test]
+        public void GettingUpUnderSomethingLowOneGoesDownAgain()
+        {
+            Box(new Vector3(-4f, 499.5f, -4f), new Vector3(4f, 500f, 4f));
+            var motor = Body(new Vector3(0f, 500.03f, 0f));
+            m_Objects.Add(motor.gameObject);
+            var body = motor.GetComponent<CharacterController>();
+            motor.ForceCrouch();
+            Tick(motor, new PlayerInputState { CrouchHeld = true }, 20);
+            Tick(motor, default, 3);
+            Assert.That(body.height, Is.InRange(PlayerController.CrouchHeight + 0.1f, 1.5f), "on its way up");
+            Box(new Vector3(-4f, 501.55f, -4f), new Vector3(4f, 502f, 4f)); // (the panel over the van's windscreen: 1.55 m)
+            Physics.SyncTransforms();
+            Tick(motor, default, 40);
+            Assert.IsTrue(motor.IsCrouching && motor.BlockedByCeiling);
+            Assert.AreEqual(PlayerController.CrouchHeight, body.height, 0.01f);
+        }
+
         [Test]
         public void AStepIsStillClimbedCrouched()
         {

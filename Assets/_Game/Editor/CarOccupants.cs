@@ -75,7 +75,7 @@ namespace Stealth.EditorTools
             PlayerPaint.Paint(go.transform, dept, (Department)dept);
             rig.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             rig.Animator.Rebind();
-            go.transform.SetPositionAndRotation(Under(car, seat), car.transform.rotation);
+            go.transform.SetPositionAndRotation(Under(car, seat), car.SeatRotation(seat));
             if (seat == 0 && car.Steering != null)
             {
                 float hands = CarLook.HandsAt;
@@ -103,7 +103,7 @@ namespace Stealth.EditorTools
             {
                 rig.Pose(0f, false, false, 0f, true, BodyPose.None, 0f, holding: false);
                 rig.Animator.Update(1f / 30f);
-                rig.transform.SetPositionAndRotation(Under(car, seat), car.transform.rotation); // (a take's root motion: the body stays on its seat, before its hands go to the wheel)
+                rig.transform.SetPositionAndRotation(Under(car, seat), car.SeatRotation(seat)); // (a take's root motion: the body stays on its seat, before its hands go to the wheel)
                 rig.AfterAnimation(1f / 30f);
             }
         }

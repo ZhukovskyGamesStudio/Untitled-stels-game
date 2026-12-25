@@ -191,6 +191,16 @@ MonoBehaviour:
   - {fileID: 8300000, guid: b080045327b71d94eae65e82c0c73be6, type: 3}
   - {fileID: 8300000, guid: f6fd9d1bc616d7f44b0455134d831976, type: 3}
   - {fileID: 8300000, guid: 693bfd5c9458ac141833043772ae14b8, type: 3}
+  AiVoice:
+  - {fileID: 8300000, guid: ab476334920ab3d4dbe0d99936d3ff6e, type: 3}
+  - {fileID: 8300000, guid: 0a8908a4d99b92a4d90d91827b633966, type: 3}
+  - {fileID: 8300000, guid: ba9c7c4d9323e06408d9ddcd18de05fe, type: 3}
+  - {fileID: 8300000, guid: a73bdd30673229b4dbef0e69f76e98eb, type: 3}
+  - {fileID: 8300000, guid: b49a855b79ab05d428936d20ee11217e, type: 3}
+  - {fileID: 8300000, guid: e10813b12d240bf4683204c6f127e3bd, type: 3}
+  - {fileID: 8300000, guid: 03b24d1e13ec5794ba1c8edc48600701, type: 3}
+  - {fileID: 8300000, guid: 56883ef157b941a4a820666dbde6c537, type: 3}
+  - {fileID: 8300000, guid: a4b170d20eed4ef4ab5c3474e96350e6, type: 3}
   DoorSlide: {fileID: 8300000, guid: 1dbcc96609a097841a1e66cd37289d15, type: 3}
   Alarm: {fileID: 8300000, guid: 267f9d79fe8010e47b0ffa4ab4a22afc, type: 3}
   OfficeHum: {fileID: 8300000, guid: 5e9035f614bad4a4b9e45e7d530bcccc, type: 3}

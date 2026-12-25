@@ -197,7 +197,8 @@ namespace Stealth.Player
             bool crouch = (input.CrouchHeld || m_CrouchToggled) && !downed;
             if (m_Tucked && (m_Controller.isGrounded || downed)) m_Tucked = false; // landed: the knees come down (BlockedByCeiling keeps it low if it must)
             if (m_Tucked) crouch = true;
-            BlockedByCeiling = !crouch && IsCrouching && !CanStandUp();
+            // (asked until the body is up: on its way it may walk under something low)
+            BlockedByCeiling = !crouch && (IsCrouching || m_Controller.height < PlayerController.StandHeight - 0.001f) && !CanStandUp();
             if (BlockedByCeiling) crouch = true;
             IsCrouching = crouch;
             bool wantsSprint = !crouch && input.Sprint && input.Move.y > 0.1f;
@@ -255,7 +256,7 @@ namespace Stealth.Player
                 m_Controller.enabled = true;
                 if (m_Velocity.y < 0f) m_Velocity.y = -2f;
             }
-            // walking in the van's saloon: along with the moving car, turning with it
+            // walking inside the van: along with the moving car, turning with it
             if (!Seated && m_Controller.enabled && Vehicles.Car.CarryAt(transform.position, out var along, out float carTurn))
                 Ride(along, carTurn);
             if (m_StepOffset < 0f) m_StepOffset = m_Controller.stepOffset;
@@ -331,7 +332,8 @@ namespace Stealth.Player
         /// <summary>
         /// How high the controller may step on this move. A CharacterController lifts itself by its step before it goes
         /// sideways, so it needs that much headroom over its own height: crouched (1.1 m + 0.35) it was stopped by the edge
-        /// over a hole in a wall it fits into (1.25 m). With a ceiling that low over the body or just ahead, it does not step.
+        /// over a hole in a wall it fits into (1.25 m). Under a ceiling that low, over the body or just ahead, it steps as high as
+        /// there is room for: with none at all it stuck on a ramp at whatever it brushed against (the van's, under its roof).
         /// </summary>
         public static float StepFor(CharacterController cc, Vector3 move, float step)
         {
@@ -340,19 +342,19 @@ namespace Stealth.Player
             dir.Normalize();
             var side = new Vector3(dir.z, 0f, -dir.x) * (cc.radius + 0.05f);
             var middle = cc.transform.TransformPoint(cc.center);
-            float up = cc.height / 2f + step + cc.skinWidth + 0.02f;
+            float body = cc.height / 2f + cc.skinWidth + 0.02f, room = step;
             for (int ahead = 0; ahead < 3; ahead++)
                 for (int s = -1; s <= 1; s++)
                 {
                     var from = middle + dir * (ahead * (cc.radius + 0.05f)) + side * s;
                     // (a ray that starts inside a wall does not see it: only what is over a free spot counts)
-                    if (Physics.Raycast(from, Vector3.up, out var hit, up, Level.LevelMetrics.BodyMask, QueryTriggerInteraction.Ignore)
-                        && hit.normal.y < -0.5f && !hit.collider.transform.IsChildOf(cc.transform)) return LowStep;
+                    if (Physics.Raycast(from, Vector3.up, out var hit, body + step, Level.LevelMetrics.BodyMask, QueryTriggerInteraction.Ignore)
+                        && hit.normal.y < -0.5f && !hit.collider.transform.IsChildOf(cc.transform)) room = Mathf.Min(room, hit.distance - body);
                 }
-            return step;
+            return Mathf.Max(room, LowStep);
         }
 
-        /// <summary>The step left under a low ceiling, metres.</summary>
+        /// <summary>The step left under a ceiling right over the head, metres.</summary>
         const float LowStep = 0.03f;
 
         /// <summary>Pulls the controller down onto walkable ground right below (stairs, curbs, slopes).</summary>
@@ -400,8 +402,11 @@ namespace Stealth.Player
                 ? Mathf.Max(0f, hit.distance - toHead) : 1f;
         }
 
-        bool CanStandUp() =>
-            !Physics.SphereCast(transform.position + Vector3.up * 0.5f, m_Controller.radius * 0.9f, Vector3.up, out _,
-                PlayerController.StandHeight - 0.5f, Level.LevelMetrics.BodyMask, QueryTriggerInteraction.Ignore);
+        /// <summary>Room for the standing body over a crouched one's feet: its own height and no more (the van's roof is 0.2 m over a standing head).</summary>
+        bool CanStandUp()
+        {
+            float r = m_Controller.radius * 0.9f, knees = 0.5f, top = PlayerController.StandHeight + m_Controller.skinWidth + 0.01f;
+            return !Physics.SphereCast(transform.position + Vector3.up * knees, r, Vector3.up, out _, top - r - knees, Level.LevelMetrics.BodyMask, QueryTriggerInteraction.Ignore);
+        }
     }
 }

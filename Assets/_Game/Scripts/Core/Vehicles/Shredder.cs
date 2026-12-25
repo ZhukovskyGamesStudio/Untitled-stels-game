@@ -112,13 +112,30 @@ namespace Stealth.Vehicles
             return tilt * Quaternion.AngleAxis(yaw, Vector3.up) * upright;
         }
 
-        /// <summary>Half the height of a box of <paramref name="size"/> turned by <paramref name="turn"/> (from its centre to its lowest point).</summary>
-        public static float HalfHeight(Quaternion turn, Vector3 size)
+        /// <summary>How far a box of <paramref name="size"/> turned by <paramref name="turn"/> reaches from its centre along each axis (y: down to its lowest point).</summary>
+        public static Vector3 HalfReach(Quaternion turn, Vector3 size)
         {
-            var x = turn * Vector3.right;
-            var y = turn * Vector3.up;
-            var z = turn * Vector3.forward;
-            return 0.5f * (Mathf.Abs(x.y) * size.x + Mathf.Abs(y.y) * size.y + Mathf.Abs(z.y) * size.z);
+            var x = turn * Vector3.right * size.x;
+            var y = turn * Vector3.up * size.y;
+            var z = turn * Vector3.forward * size.z;
+            return 0.5f * new Vector3(Mathf.Abs(x.x) + Mathf.Abs(y.x) + Mathf.Abs(z.x), Mathf.Abs(x.y) + Mathf.Abs(y.y) + Mathf.Abs(z.y),
+                Mathf.Abs(x.z) + Mathf.Abs(y.z) + Mathf.Abs(z.z));
+        }
+
+        /// <summary>
+        /// The room over the hopper's rim from the mouth's middle, metres: to the funnel's cheeks, and back to the press before
+        /// the funnel's board (Tools/Blender/van_upgrades.py; VanTests measures them). Its front, at the bumper, is open.
+        /// </summary>
+        public const float RoomSide = 0.32f, RoomBack = 0.15f;
+
+        /// <summary>
+        /// A place over the mouth (from its middle, z to the bumper) moved so that a thing that reaches <paramref name="half"/>
+        /// from there stands in the room behind and beside it; what is too long lies out over the open front.
+        /// </summary>
+        public static Vector3 InTheMouth(Vector3 place, Vector3 half)
+        {
+            float side = Mathf.Max(0f, RoomSide - half.x);
+            return new Vector3(Mathf.Clamp(place.x, -side, side), place.y, Mathf.Max(place.z, half.z - RoomBack));
         }
 
         static uint Hash(uint x)

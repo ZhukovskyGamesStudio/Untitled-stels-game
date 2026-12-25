@@ -5,8 +5,9 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// The last house's report on the drive (prefab UI/DriveReport): a steel plate on a world-space canvas before the car's
-    /// windscreen from outside, its lower edge a few centimetres off the glass, leaning back half as far as the glass (the
+    /// The last house's report on the drive, on a world-space canvas. In the van — on the car's own screens (prefab
+    /// UI/DriveScreen: lit letters on dark glass; <see cref="PlaceOn"/>): the wide one over the terminal, the one on the
+    /// dash. In the pickup (prefab UI/DriveReport) — a steel plate before the car's windscreen from outside, its lower edge a few centimetres off the glass, leaning back half as far as the glass (the
     /// glass's full slant read as lying flat; upright looked like a board in the road) — the game's steel interface, but in
     /// the world and the same one for the whole team (<see cref="GameHUD"/> puts it there and fills it). A row per player:
     /// who, their title, what they did, a few numbers.
@@ -22,6 +23,16 @@ namespace Stealth.UI
         [SerializeField] internal float Gap = 0.05f;
         [Tooltip("The sheet's height, metres (about a windscreen's along its slope)")]
         [SerializeField] internal float Height = 0.68f;
+
+        /// <summary>On a screen of the car (<see cref="CarScreen"/>), filling its picture, with the car's body.</summary>
+        public void PlaceOn(CarScreen screen)
+        {
+            transform.SetPositionAndRotation(screen.transform.position, screen.transform.rotation);
+            var sheet = (RectTransform)transform;
+            var picture = screen.Picture;
+            if (sheet.rect.height > 0f && sheet.rect.width > 0f)
+                sheet.localScale = Vector3.one * Mathf.Min(picture.y / sheet.rect.height, picture.x / sheet.rect.width);
+        }
 
         /// <summary>Before this car's own windscreen (<see cref="Car.Windscreen"/>), with its body: it sways on the road.</summary>
         public void PlaceBefore(Car car)

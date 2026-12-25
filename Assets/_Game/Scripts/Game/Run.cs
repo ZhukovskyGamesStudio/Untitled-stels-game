@@ -50,11 +50,13 @@ namespace Stealth.Game
         float HouseAwareness { get; }
         float AwarenessTime { get; }
         int ErrandTarget { get; }
+        /// <summary>The errand was asked of the car's terminal, not of the camp's chief.</summary>
+        bool ErrandFromCar { get; }
         /// <summary>How many robots a player may keep hacked at once.</summary>
         int MaxHacked { get; }
-        /// <summary>The last house's titles (shown on the drive's report) and when, for which house.</summary>
+        /// <summary>The last house's titles, for which house, and whether they are fresh enough for the drive's report.</summary>
         IReadOnlyList<HouseTitle> LastTitles { get; }
-        float LastTitlesAt { get; }
+        bool ResultsFresh { get; }
         int LastTitlesHouse { get; }
         /// <summary>When the car leaves for the chosen way (server time).</summary>
         double GoAt { get; }

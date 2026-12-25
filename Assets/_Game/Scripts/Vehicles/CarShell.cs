@@ -3,9 +3,9 @@ using UnityEngine;
 namespace Stealth.Vehicles
 {
     /// <summary>
-    /// The van's body as something to walk into: its floor, walls, roof, seats, workbench and crates as boxes with the saloon left
-    /// hollow, the sliding door's and the rear doors' openings closed while those doors are shut, and a ramp up over the
-    /// steps at each while it is open (a crouched body cannot step up under the doorway's edge, PlayerMotor.StepFor). A
+    /// The van's body as something to walk into, standing: its floor, walls, roof, seats, terminal, workbench and crates as
+    /// boxes round a hollow middle, the sliding door's and the rear doors' openings closed while those doors are shut, and a ramp up over the
+    /// steps at each while it is open (a body cannot step up under the doorway's edge, PlayerMotor.StepFor). A
     /// player standing inside is carried with the moving car (<see cref="Car.CarryAt"/>). The chassis box the car pushes
     /// itself out of walls with does not meet the players (<see cref="Level.LevelMetrics.PlayersPassLayer"/>).
     /// </summary>
@@ -19,15 +19,13 @@ namespace Stealth.Vehicles
         [Tooltip("The same at the rear doors.")]
         [SerializeField] internal BoxCollider RearShut;
         [SerializeField] internal BoxCollider RearRamp;
-        [Tooltip("The stack's crates from the bottom, one box each (among Boxes): solid while that crate is fitted (ShowCrates).")]
-        [SerializeField] internal BoxCollider[] Crates = System.Array.Empty<BoxCollider>();
-        [Tooltip("The hollow one walks in, the car's space: from the cab seats' backs to the rear doors, the floor to the headliner.")]
+        [Tooltip("The hollow one walks in, the car's space: from the dash to the rear doors, the floor to the headliner.")]
         [SerializeField] internal Bounds Saloon;
 
-        /// <summary>A body's feet a little over or under the floor (a step up the ramp, the skin's width) still stand in the saloon.</summary>
+        /// <summary>A body's feet a little over or under the floor (a step up the ramp, the skin's width) still stand inside.</summary>
         const float FloorSlack = 0.12f;
 
-        /// <summary>Whether feet at this point (the car's space) stand in the saloon.</summary>
+        /// <summary>Whether feet at this point (the car's space) stand inside the car.</summary>
         public bool Holds(Vector3 local) =>
             local.x > Saloon.min.x && local.x < Saloon.max.x && local.z > Saloon.min.z && local.z < Saloon.max.z
             && local.y > Saloon.min.y - FloorSlack && local.y < Saloon.max.y;
@@ -45,13 +43,6 @@ namespace Stealth.Vehicles
             {
                 if (box != null && box.enabled != on) box.enabled = on;
             }
-        }
-
-        /// <summary>The bottom <paramref name="count"/> crates solid (as many as stand there: <see cref="CarCrates.CountAt"/>).</summary>
-        public void ShowCrates(int count)
-        {
-            for (int i = 0; i < Crates.Length; i++)
-                if (Crates[i] != null && Crates[i].enabled != i < count) Crates[i].enabled = i < count;
         }
 
         /// <summary>To the other side with the model (<see cref="CarLook.Mirror(Transform)"/>): a box is the same box turned over, only its place and tilt change.</summary>

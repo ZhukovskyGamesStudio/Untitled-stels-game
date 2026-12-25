@@ -239,8 +239,8 @@ namespace Stealth.Level
         /// exit's stretch runs on past the hatch and a passage leads from a doorway in it to the shaft under the hatch: the
         /// team climbs down and up there (<see cref="Passage"/>); no ladder in the tunnel itself then.
         /// </summary>
-        /// <summary>Where the car stands in the camp's bay: this far past its first cell's middle (the turn into the side tunnels needs the rest).</summary>
-        public const float CampCarAhead = -0.4f;
+        /// <summary>Where the car stands in the camp's bay: this far past its first cell's middle: its tail and its open rear doors clear of the bunker's blast gates (<see cref="CampPlan.GateX"/>), one walks out between them; the turn into the side tunnels has the rest (CampPlanTests: not past 1.6).</summary>
+        public const float CampCarAhead = 1.5f;
 
         public static SewerPlan Make(int runSeed, int depth, Vector2? exitHatch = null)
         {

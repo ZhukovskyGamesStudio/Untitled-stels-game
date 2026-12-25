@@ -259,8 +259,12 @@ namespace Stealth.Tests
             c.Driving = false;
             c.Passenger = true;
             Assert.AreEqual(0, Hints(c).Count, "a front passenger: nothing until the door");
-            c.BedSeat = true;
-            Assert.AreEqual(1, Hints(c).Count, "on the bed E gets out anywhere");
+            c.GetsUp = true;
+            Assert.AreEqual(1, Hints(c).Count, "where one gets up from the seat, E at nothing does it");
+            c.HasUse = true;
+            c.UseKind = Stealth.Level.UseKind.CarOut;
+            Assert.AreEqual(1, Hints(c).Count, "looking at the door: only what E does with it");
+            Assert.AreEqual(ReticleIcon.Door, ReticleRules.Choose(c).Icon, "out through the door");
         }
 
         [Test]

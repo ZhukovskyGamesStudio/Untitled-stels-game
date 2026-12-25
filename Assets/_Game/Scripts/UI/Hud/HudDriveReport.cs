@@ -12,8 +12,9 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// The last house's report on the drive: a world-space sheet on the car's windscreen from outside, who did what and
-    /// everyone's title.
+    /// The last house's report on the drive: who did what and everyone's title — in the world, the same for the whole team: on
+    /// each of the car's own screens (the van's: one for the couch, one for the front seats), or on a sheet before the
+    /// windscreen of a car without screens.
     /// </summary>
     public sealed class HudDriveReport
     {
@@ -22,11 +23,17 @@ namespace Stealth.UI
 
         readonly GameHUD m_Hud;
 
-        DriveReportView m_Report;
-        // what each row's words were written from (the sheet lies there for minutes: its lines are not made every frame)
-        HouseTitle[] m_Written = System.Array.Empty<HouseTitle>();
-        int[] m_WrittenLoc = System.Array.Empty<int>();
-        int m_HeaderHouse = int.MinValue, m_HeaderLoc = -1;
+        /// <summary>One sheet and what its words were written from (it lies there for minutes: its lines are not made every frame).</summary>
+        sealed class Sheet
+        {
+            public DriveReportView View;
+            public HouseTitle[] Written = System.Array.Empty<HouseTitle>();
+            public int[] WrittenLoc = System.Array.Empty<int>();
+            public int HeaderHouse = int.MinValue, HeaderLoc = -1;
+        }
+
+        readonly List<Sheet> m_Sheets = new();
+        bool m_OnScreens;
 
         internal HudDriveReport(GameHUD hud)
         {
@@ -34,36 +41,58 @@ namespace Stealth.UI
         }
 
         /// <summary>
-        /// The drive to the next house: who did what in the last one, and everyone's title — on a sheet lying on the car's
-        /// windscreen from outside (the same for the whole team, in the world), not on each player's screen.
+        /// The drive to the next house: who did what in the last one, and everyone's title — on the car's screens (or the sheet
+        /// before its windscreen), in the world, not on each player's screen.
         /// </summary>
         public void ShowHouseStats(IRunView gm)
         {
-            if (m_Hud.DriveReportPrefab == null) return;
             var car = TheCar;
-            bool on = car != null && car.Windscreen != null && gm.DriveUntil > 0 && gm.LastTitles.Count > 0 && gm.LastTitlesAt >= 0f && Time.time - gm.LastTitlesAt < 240f;
-            if (!on && m_Report == null) return;
-            if (m_Report == null)
+            bool on = car != null && gm.DriveUntil > 0 && gm.ResultsFresh;
+            if (on)
             {
-                m_Report = Object.Instantiate(m_Hud.DriveReportPrefab);
-                m_Written = System.Array.Empty<HouseTitle>(); // (a new sheet: everything written anew)
-                m_HeaderLoc = -1;
+                int screens = car.OwnScreens.Count;
+                on = Make(screens > 0 ? m_Hud.DriveScreenPrefab : m_Hud.DriveReportPrefab, screens > 0, screens > 0 ? screens : car.Windscreen != null ? 1 : 0);
             }
-            Ui.Show(m_Report.Panel, on);
-            if (!on) return;
-            m_Report.PlaceBefore(car); // (from outside, its lower edge a few centimetres off the glass: read through it from the cab)
-            var rows = m_Report.Rows;
+            for (int i = 0; i < m_Sheets.Count; i++)
+            {
+                var sheet = m_Sheets[i];
+                if (sheet.View == null) continue; // (gone with its scene: made again on the next drive)
+                Ui.Show(sheet.View.Panel, on);
+                if (!on) continue;
+                if (m_OnScreens) sheet.View.PlaceOn(car.OwnScreens[i]);
+                else sheet.View.PlaceBefore(car); // (from outside, its lower edge a few centimetres off the glass: read through it from the cab)
+                Fill(sheet, gm);
+            }
+        }
+
+        /// <summary>So many sheets of this prefab; the ones there already stay. False — none to show it on.</summary>
+        bool Make(DriveReportView prefab, bool onScreens, int count)
+        {
+            if (prefab == null || count == 0) return false;
+            bool whole = m_OnScreens == onScreens && m_Sheets.Count == count;
+            for (int i = 0; whole && i < count; i++) whole = m_Sheets[i].View != null;
+            if (whole) return true;
+            foreach (var old in m_Sheets) if (old.View != null) Object.Destroy(old.View.gameObject);
+            m_Sheets.Clear();
+            m_OnScreens = onScreens;
+            for (int i = 0; i < count; i++) m_Sheets.Add(new Sheet { View = Object.Instantiate(prefab) });
+            return true;
+        }
+
+        static void Fill(Sheet sheet, IRunView gm)
+        {
+            var rows = sheet.View.Rows;
             if (rows == null) return;
-            if (m_HeaderHouse != gm.LastTitlesHouse || m_HeaderLoc != Loc.Version)
+            if (sheet.HeaderHouse != gm.LastTitlesHouse || sheet.HeaderLoc != Loc.Version)
             {
-                (m_HeaderHouse, m_HeaderLoc) = (gm.LastTitlesHouse, Loc.Version);
-                Ui.Set(m_Report.Header, Loc.F("stats.header", gm.LastTitlesHouse), UiPalette.Etch);
+                (sheet.HeaderHouse, sheet.HeaderLoc) = (gm.LastTitlesHouse, Loc.Version);
+                Ui.Set(sheet.View.Header, Loc.F("stats.header", gm.LastTitlesHouse), UiPalette.Etch);
             }
-            if (m_Written.Length != rows.Length)
+            if (sheet.Written.Length != rows.Length)
             {
-                m_Written = new HouseTitle[rows.Length];
-                m_WrittenLoc = new int[rows.Length];
-                System.Array.Fill(m_WrittenLoc, -1);
+                sheet.Written = new HouseTitle[rows.Length];
+                sheet.WrittenLoc = new int[rows.Length];
+                System.Array.Fill(sheet.WrittenLoc, -1);
             }
             for (int i = 0; i < rows.Length; i++)
             {
@@ -76,8 +105,8 @@ namespace Stealth.UI
                 var team = PlayerLooks.TeamColor(PlayerLooks.SlotOf(t.Player));
                 Ui.Set(row.Name, who != null ? who.Nick : "—", UiPalette.EtchOf(team)); // (a player may come back meanwhile)
                 if (row.Bar != null) row.Bar.color = team;
-                if (m_WrittenLoc[i] == Loc.Version && Same(m_Written[i], t)) continue;
-                (m_Written[i], m_WrittenLoc[i]) = (t, Loc.Version);
+                if (sheet.WrittenLoc[i] == Loc.Version && Same(sheet.Written[i], t)) continue;
+                (sheet.Written[i], sheet.WrittenLoc[i]) = (t, Loc.Version);
                 Ui.Set(row.Title, Loc.T(HouseStats.TitleKey(t.Kind)), UiPalette.Amber);
                 Ui.Set(row.Did, t.Kind == StatKind.None ? Loc.T(HouseStats.DidKey(t.Kind)) : string.Format(Loc.Plural(HouseStats.DidKey(t.Kind), Mathf.RoundToInt(t.Value)), Mathf.RoundToInt(t.Value)), UiPalette.EtchSoft);
                 Ui.Set(row.Numbers, Loc.F("stats.numbers", t.Fuel, t.Downs, t.Revives, t.Metres), UiPalette.EtchFaint);

@@ -8,7 +8,7 @@ Not settled like the items: the model's origin is the floor (the road) under the
 where the route panel lies (a world-space canvas, RouteSignView, 2.45 x 0.45 m, its middle FACE_Y up: SewerLocation.SignSpot)
 — is at Blender y = 0 and faces Blender +Y, which the import turns into Unity −Z: the side a canvas is read from.
 Everything else is behind it (Blender −Y = Unity +Z). The rods end in the branch tunnel's vault (sewer.py KIT_BRANCH:
-half width 2.3, walls 2.6, rise 1.2) with a ceiling plate each. Parts: Body (galvanised rods, rails, clamps, plates,
+half width 3.0, walls 2.6, rise 1.2) with a ceiling plate each. Parts: Body (galvanised rods, rails, clamps, plates,
 turnbuckles), Accent (the board's painted back and edges).
 """
 import math
@@ -20,10 +20,10 @@ import generate_models as g  # noqa: E402  (out_dir, category())
 import meshfix  # noqa: E402
 import shapes as s  # noqa: E402
 
-FACE_Y = 2.75          # the canvas's middle over the road (SewerLocation.SignSpot.y)
+FACE_Y = 3.22          # the canvas's middle over the road (SewerLocation.SignSpot.y)
 BOARD_W, BOARD_H, BOARD_T = 2.56, 0.56, 0.03
 POST_X, POST_R = 0.95, 0.018
-VAULT_HALF, VAULT_WALL, VAULT_RISE = 2.3, 2.6, 1.2
+VAULT_HALF, VAULT_WALL, VAULT_RISE = 3.0, 2.6, 1.2
 
 
 def vault_at(x):
@@ -46,7 +46,7 @@ def build():
         body.append(s.rcyl(POST_R + 0.004, 0.012, (x, post_y, low - 0.004), seg=16, r=0.003))           # the rod's end cap
         body.append(s.rbox((0.14, 0.14, 0.014), (x, post_y, top - 0.03), r=0.004, seg=1,
                            rot=(0, math.atan(VAULT_RISE * x / (VAULT_HALF ** 2 * math.sqrt(max(1e-4, 1 - (x / VAULT_HALF) ** 2)))), 0)))   # ceiling plate, along the vault
-        tb = FACE_Y + BOARD_H / 2 + 0.22                                                                 # a turnbuckle half way up
+        tb = FACE_Y + BOARD_H / 2 + 0.09                                                                # a turnbuckle half way up
         body.append(s.rbox((0.03, 0.03, 0.12), (x, post_y, tb), r=0.008, seg=1))
         for z in (FACE_Y - 0.17, FACE_Y + 0.17):
             body.append(s.rbox((0.09, 0.05, 0.035), (x, post_y + 0.025, z), r=0.006, seg=1))           # the clamp

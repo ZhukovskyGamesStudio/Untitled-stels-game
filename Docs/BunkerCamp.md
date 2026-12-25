@@ -233,3 +233,5 @@ puts them in the run's first sewer. What differs from the plan above:
 - **Doors stand open**: the washroom's from stage 2, the cubicles' and the blast gates' always; none is used yet.
 - **Not in yet**: the courier and the stalls under the houses (still people), the poster and cable runs, the AI's sounds and voice filter
   (the terminal speaks with the chief's voice lines).
+- **The car stands clear of the gates**: the bigger van (2.4 m wide, 6.6 m long) waits with its tail 1.2 m past the blast gates' frame
+  (`SewerPlan.CampCarAhead`), so one walks out between them and its rear doors open.

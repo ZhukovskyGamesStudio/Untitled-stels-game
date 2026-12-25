@@ -96,7 +96,9 @@ namespace Stealth.Tests
             var sign = Vertices(Load("RouteSignStand"), place);
             Assert.Greater(sign.Min(v => v.x), 0.3f, "inside the tunnel, past its mouth");
             Assert.Less(sign.Max(v => Mathf.Abs(v.z)), SewerLocation.BranchHalf - 0.3f, "within the tunnel's width");
-            Assert.Greater(sign.Min(v => v.y), 2.3f, "the car's roof, roll bar and spot lamps pass under it");
+            var van = UnityEditor.AssetDatabase.LoadAssetAtPath<Stealth.Vehicles.Car>("Assets/_Game/Prefabs/Vehicles/Van.prefab");
+            float roof = Vertices(van.Model.gameObject, Matrix4x4.identity).Max(v => v.y);
+            Assert.Greater(sign.Min(v => v.y), Basement.Road + roof + 0.05f, "the van's roof with its hatch and aerial passes under it");
             float top = sign.Max(v => v.y);
             foreach (var v in sign.Where(v => v.y > top - 0.02f))
             {
@@ -149,6 +151,17 @@ namespace Stealth.Tests
             var tunnel = MeshBounds(branch, f => f.transform.IsChildOf(branch.transform.Find("Tunnel")));
             Assert.GreaterOrEqual(tunnel.min.x, -0.2f, "a way leads away from the hall, not back through it");
             Assert.Greater(tunnel.max.x, SewerLocation.StopAt, "the tunnel goes past its stop wall");
+            Assert.AreEqual(SewerLocation.BranchHalf, tunnel.max.z, 0.1f, "as wide as the car, the signs and the vote reckon with (sewer.py KIT_BRANCH)");
+            Assert.AreEqual(-SewerLocation.BranchHalf, tunnel.min.z, 0.1f);
+            Assert.Less(SewerLocation.BranchHalf, SewerHall.TunnelHalf, "in the width the halls keep free for it");
+            for (int h = 0; h < SewerHall.Heights; h++)
+            {
+                var mouth = Load($"HallMouth{h}");
+                float jamb = mouth.GetComponentsInChildren<MeshFilter>(true).Where(f => f.name.StartsWith("Brick"))
+                    .SelectMany(f => f.sharedMesh.vertices.Select(v => mouth.transform.InverseTransformPoint(f.transform.TransformPoint(v))))
+                    .Where(v => v.y < SewerLocation.BranchWall).Min(v => Mathf.Abs(v.z));
+                Assert.AreEqual(SewerLocation.BranchHalf, jamb, 0.03f, $"HallMouth{h}: its opening is the tunnel's");
+            }
             var zone = MeshBounds(branch, f => f.transform.IsChildOf(branch.transform.Find("WhenOpen")));
             Assert.Less(zone.max.x, tunnel.max.x, "the vote zone lies inside the tunnel");
             var plug = MeshBounds(Load("Plug"));
@@ -182,7 +195,7 @@ namespace Stealth.Tests
                 Assert.IsTrue(l.transform.IsChildOf(branch.WhenOpen.transform), "lit only while the way is open");
                 var at = branch.transform.InverseTransformPoint(l.transform.position);
                 Assert.Less(at.x, -0.6f, "on the hall's side of the wall the tunnel starts in");
-                Assert.Greater(Mathf.Abs(at.z), 2.3f, "beside the mouth, not in it (4.6 m wide)");
+                Assert.That(Mathf.Abs(at.z), Is.InRange(SewerLocation.BranchHalf + 0.3f, SewerHall.Cell / 2f - 0.4f), "beside the mouth, not in it, and off the column in the wall's end");
                 Assert.That(l.intensity, Is.InRange(1f, 4.5f), "dim");
                 Assert.Less(l.color.r, l.color.b, "the tunnels' cold light, not the hall's warm one");
             }

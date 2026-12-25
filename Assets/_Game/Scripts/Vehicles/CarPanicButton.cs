@@ -6,8 +6,9 @@ using UnityEngine;
 namespace Stealth.Vehicles
 {
     /// <summary>
-    /// The teleport's big red button on the glovebox (shown once the unique upgrade is fitted, CarUpgradeLook): the driver
-    /// or the passenger looks at it and presses E — everyone is brought to the car (<see cref="GameManager.TeleportServer"/>).
+    /// The teleport's big red button (shown once the unique upgrade is fitted, CarUpgradeLook): on the glovebox for the driver
+    /// and the passenger, in the van also over the windscreen for whoever stands in it. One looks at it and presses E —
+    /// everyone is brought to the car (<see cref="GameManager.TeleportServer"/>).
     /// Then it recharges: fuel put into the shredder over what the drive needs (<see cref="CarUpgradeSettings.TeleportRecharge"/>).
     /// </summary>
     public class CarPanicButton : Interactable
@@ -17,22 +18,35 @@ namespace Stealth.Vehicles
         static IRunView View => Run.View;
 
         [SerializeField] internal Car Car;
+        [Tooltip("Which of the car's buttons: 0 the glovebox's, 1 the one over the van's windscreen.")]
+        [SerializeField] internal int Number;
+        [Tooltip("The little lamps under it, lit from the first as the teleport charges (none: no lamps).")]
+        [SerializeField] internal Renderer[] Charge = System.Array.Empty<Renderer>();
 
         public override UseKind Kind => UseKind.CarPanic;
-        public override bool WorksFrom(bool seat) => seat;
+        public override bool WorksFrom(bool seat) => true;
         public override float Reach => 1.5f;
         public override float AimRadius => 0.14f;
         public override Vector3 Point => transform.position;
         public override Transform ReachRoot => Car != null ? Car.transform : transform;
 
-        void Awake() => Index = 0;
+        void Awake() => Index = Number;
 
-        /// <summary>From the front seats only (the bed is too far from the glovebox): the driver's and the passenger's — the van's cab double seat both.</summary>
-        public override bool Usable(PlayerController player)
+        int m_Lit = -1;
+
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("CarPanicButton.Update");
+        void Update()
         {
-            if (Car == null || player == null) return false;
-            return Car.ReachesGlovebox(Car.SeatOf(player.ClientId));
+            using var frameMark = s_UpdateMark.Auto();
+            if (Charge.Length == 0) return;
+            int lit = InRun ? View.TeleportChargePercent * Charge.Length / 100 : 0;
+            if (lit == m_Lit) return;
+            m_Lit = lit;
+            for (int i = 0; i < Charge.Length; i++) if (Charge[i] != null) Charge[i].enabled = i < lit;
         }
+
+        /// <summary>From the front seats, or standing in the car (<see cref="Car.ReachesPanic"/>).</summary>
+        public override bool Usable(PlayerController player) => Car != null && Car.ReachesPanic(player);
 
         public override string Prompt(PlayerController player, out bool available)
         {

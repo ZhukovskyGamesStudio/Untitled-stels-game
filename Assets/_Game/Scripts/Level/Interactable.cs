@@ -69,7 +69,7 @@ namespace Stealth.Level
         /// <summary>Taken by E at all just now (an open vent grate is climbed through, not used).</summary>
         public virtual bool Usable(PlayerController player) => true;
 
-        /// <summary>Within the hands of one sitting in the car, or of one who is not: a car's door handle and the glovebox's button only from a seat, its seats from both, everything else not from a seat.</summary>
+        /// <summary>Within the hands of one sitting in the car, or of one who is not: a car's door handle only from a seat, its seats and the teleport's buttons from both, everything else not from a seat.</summary>
         public virtual bool WorksFrom(bool seat) => !seat;
 
         public void Configure(int index)

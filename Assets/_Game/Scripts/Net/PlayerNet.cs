@@ -47,7 +47,7 @@ namespace Stealth.Net
         readonly NetworkVariable<Vector3> m_ViewOffset = new(new Vector3(0f, 1.6f, 0f), NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         readonly NetworkVariable<Quaternion> m_ViewTurn = new(Quaternion.identity, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         readonly NetworkVariable<ushort> m_ViewFov = new(700, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
-        /// <summary>Where the owner stands in the car's saloon, the car's space; zero — not in it (PlayerController.CarSpot).</summary>
+        /// <summary>Where the owner stands inside the car, the car's space; zero — not in it (PlayerController.CarSpot).</summary>
         readonly NetworkVariable<Vector3> m_CarSpot = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         /// <summary>What the body is busy with (PlayerController.Pose: a ladder, a terminal, work with the hands) — the rigged human's take.</summary>
         readonly NetworkVariable<byte> m_Pose = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);

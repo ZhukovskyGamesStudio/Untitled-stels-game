@@ -28,7 +28,7 @@ namespace Stealth.Player
         int m_LastSeat = -1;
         float m_SeatedAt;
 
-        /// <summary>How long one who got up in the saloon is kept by the seat till their own place comes, seconds.</summary>
+        /// <summary>How long one who got up in the van is kept by the seat till their own place comes, seconds.</summary>
         const float GetUpWait = 0.5f;
 
 
@@ -53,7 +53,7 @@ namespace Stealth.Player
         }
 
         /// <summary>
-        /// Someone else in the car: on their seat here, facing the road, or where they stand in its saloon
+        /// Someone else in the car: on their seat here, facing its way, or where they stand in it
         /// (<see cref="PlayerController.CarSpot"/>) — their own peer's position comes late over the network and would trail
         /// behind a moving car, the capsule in the way of those inside.
         /// </summary>
@@ -72,18 +72,18 @@ namespace Stealth.Player
             }
             if (seat < 0)
             {
-                // got up in the saloon: the seat is free at once, where they stand in the car comes from their own peer a
+                // got up inside: the seat is free at once, where they stand in the car comes from their own peer a
                 // moment later — till then by the seat, not where the network trails behind the car
-                if (m_LastSeat < 0 || m_Player.Downed || Time.time - m_SeatedAt > GetUpWait || car.StandPoint(m_LastSeat) is not { } stand) { m_LastSeat = -1; return; }
+                if (m_LastSeat < 0 || m_Player.Downed || Time.time - m_SeatedAt > GetUpWait || !car.GotUpInside(m_LastSeat) || car.StandPoint(m_LastSeat) is not { } stand) { m_LastSeat = -1; return; }
                 m_Player.transform.position = stand;
                 m_Player.BodyView.FollowRig();
                 return;
             }
             if (seat >= car.Seats.Length || car.Seats[seat] == null) return;
             // (the body a little turned on the seat, as its own peer has it)
-            float yaw = car.transform.eulerAngles.y, most = Tuning.Player.Look.SeatBody;
+            float yaw = car.SeatYaw(seat), most = Tuning.Player.Look.SeatBody;
             float turned = Mathf.Clamp(Mathf.DeltaAngle(yaw, m_Player.transform.eulerAngles.y), -most, most);
-            m_Player.transform.SetPositionAndRotation(car.Seats[seat].position - Vector3.up * PlayerController.SeatDrop, Quaternion.AngleAxis(turned, car.transform.up) * car.transform.rotation);
+            m_Player.transform.SetPositionAndRotation(car.Seats[seat].position - Vector3.up * PlayerController.SeatDrop, Quaternion.AngleAxis(turned, car.transform.up) * car.SeatRotation(seat));
             // …and the body on its seat again now that the player is: it was put there in Update, off where the network's
             // transform had the player (behind the car) or the frame before — a frame's drive off the seat; while the next
             // house is built under the drive the frames are long, and the teammate shook about the car by metres

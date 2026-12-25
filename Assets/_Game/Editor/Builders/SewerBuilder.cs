@@ -457,6 +457,9 @@ namespace Stealth.EditorTools
             return root;
         }
 
+        /// <summary>A mouth's two lamps this far off its middle: between its stone frame (0.22 round the opening) and the column in the wall's end.</summary>
+        const float MouthLampZ = SewerLocation.BranchHalf + 0.44f;
+
         /// <summary>A tunnel leading on: its bars, the zone and lights inside (shown while the way is open), the invisible wall.</summary>
         static GameObject BuildSewerBranch()
         {
@@ -468,23 +471,25 @@ namespace Stealth.EditorTools
             var bars = new GameObject("Bars");
             bars.transform.SetParent(root.transform, false);
             // round rusty bars (they were square cubes) through a chamfered rail and a foot rail
-            for (int i = 0; i < 12; i++)
+            const float wide = SewerLocation.BranchHalf * 2f;
+            const int rods = 15;
+            for (int i = 0; i < rods; i++)
             {
                 var rod = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 rod.name = $"Bar{i}";
                 Object.DestroyImmediate(rod.GetComponent<Collider>());
                 rod.transform.SetParent(bars.transform, false);
-                rod.transform.localPosition = new Vector3(0.35f, 1.9f, -2.2f + i * 0.4f);
+                rod.transform.localPosition = new Vector3(0.35f, 1.9f, (i - (rods - 1) / 2f) * 0.4f);
                 rod.transform.localScale = new Vector3(0.07f, 1.9f, 0.07f); // (the primitive is 2 m tall)
                 var rr = rod.GetComponent<MeshRenderer>();
                 rr.sharedMaterial = SewerMat("SewerRust");
                 rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            ChamferBox(bars.transform, "Rail", new Vector3(0.35f, 3.3f, 0f), new Vector3(0.1f, 0.12f, 4.6f), SewerMat("SewerRust"), 0.015f);
-            ChamferBox(bars.transform, "FootRail", new Vector3(0.35f, 0.25f, 0f), new Vector3(0.1f, 0.1f, 4.6f), SewerMat("SewerRust"), 0.015f);
+            ChamferBox(bars.transform, "Rail", new Vector3(0.35f, 3.3f, 0f), new Vector3(0.1f, 0.12f, wide), SewerMat("SewerRust"), 0.015f);
+            ChamferBox(bars.transform, "FootRail", new Vector3(0.35f, 0.25f, 0f), new Vector3(0.1f, 0.1f, wide), SewerMat("SewerRust"), 0.015f);
             var stop = bars.AddComponent<BoxCollider>();
             stop.center = new Vector3(0.35f, 1.9f, 0f);
-            stop.size = new Vector3(0.2f, 3.8f, 4.6f);
+            stop.size = new Vector3(0.2f, 3.8f, wide);
             b.Bars = bars;
             var open = new GameObject("WhenOpen");
             open.transform.SetParent(root.transform, false);
@@ -513,18 +518,18 @@ namespace Stealth.EditorTools
                 var l = LevelLightBuilder.Lamp(open.transform, "TunnelLight", new Vector3(x, 3.3f, 0f), Quaternion.Euler(90f, 0f, 0f), LightType.Spot, new Color(0.65f, 0.85f, 1f), power, 9f);
                 l.spotAngle = 150f;
             }
-            // a dim cold lamp on the hall's wall either side of the mouth (its brick: x -0.6..0, the mouth 4.6 m wide): the
+            // a dim cold lamp on the hall's wall either side of the mouth (its brick: x -0.6..0; between the mouth's stone frame and the column at the wall's end): the
             // ways on are seen from anywhere in the hall, each a pool of the tunnels' own light in the hall's warm one
             var marks = new System.Collections.Generic.List<Light>();
             for (int k = 0; k < 2; k++)
             {
-                var lamp = Child(open.transform, $"MouthLamp{k}", new Vector3(-0.65f, 2.4f, k == 0 ? -3f : 3f));
+                var lamp = Child(open.transform, $"MouthLamp{k}", new Vector3(-0.65f, 2.4f, k == 0 ? -MouthLampZ : MouthLampZ));
                 SewerLamp(lamp.transform, Vector3.zero, 180f, false, EntranceLamp, 8f, new Color(0.65f, 0.85f, 1f)).name = "MouthLight";
                 marks.AddRange(lamp.GetComponentsInChildren<Light>(true)); // the beam and its halo
             }
             b.MouthLights = marks.ToArray();
             var wall = Child(root.transform, "StopWall", new Vector3(SewerLocation.StopAt, 1.8f, 0f)).AddComponent<BoxCollider>(); // invisible: the tunnel goes on as far as the eye sees
-            wall.size = new Vector3(0.4f, 3.6f, 4.8f);
+            wall.size = new Vector3(0.4f, 3.6f, wide + 0.2f);
             return root;
         }
 
@@ -536,10 +541,11 @@ namespace Stealth.EditorTools
         /// </summary>
         static readonly (string name, string surface, Color color, float scale)[] CarCab =
         {
-            ("CarDash", "plastic_rough", new Color(0.2f, 0.2f, 0.21f), 0.35f),      // the dash, the stack, the shroud: dark moulded plastic
-            ("CarPanel", "plastic_rough", new Color(0.52f, 0.48f, 0.42f), 0.35f),   // the door cards and the kick panels: beige
-            ("CarCarpet", "felt", new Color(0.24f, 0.22f, 0.2f), 0.6f),             // the floor pan, the toe board, the tunnel
-            ("CarFloor", "rubber", new Color(0.2f, 0.2f, 0.2f), 0.4f),              // the mats, the pedals' pads, the gear lever's boot
+            ("CarDash", "leather", new Color(0.24f, 0.235f, 0.23f), 0.3f),          // the dash, the stack, the shroud: dark grained vinyl
+            ("CarPanel", "leather", new Color(0.5f, 0.45f, 0.37f), 0.35f),          // the door cards and the kick panels: beige vinyl
+            ("CarWall", "wallpaint", new Color(0.47f, 0.5f, 0.43f), 0.8f),          // the van's walls: plywood painted with what was left of a grey-green
+            ("CarCarpet", "felt", new Color(0.31f, 0.285f, 0.26f), 0.6f),             // the floor pan, the toe board, the tunnel
+            ("CarFloor", "rubber", new Color(0.3f, 0.295f, 0.285f), 0.4f),              // the mats, the pedals' pads, the gear lever's boot
             ("CarSteel", "steel", new Color(0.55f, 0.56f, 0.58f), 0.3f),            // the pedals' arms, the levers, the visors' rods
             ("CarChrome", "steel", new Color(0.82f, 0.82f, 0.84f), 0.2f),           // bezels, knobs, handles, cranks
             ("CarLiner", "felt", new Color(0.68f, 0.65f, 0.58f), 0.6f),             // the headliner and the sun visors
@@ -547,14 +553,50 @@ namespace Stealth.EditorTools
             ("CarGrip", "plastic", new Color(0.18f, 0.18f, 0.19f), 0.3f),           // the steering wheel
             ("CarWood", "oak", new Color(0.62f, 0.45f, 0.28f), 0.5f),               // the van's worktop and shelf board
             ("CarPaint", "powdercoat", new Color(0.36f, 0.42f, 0.48f), 0.4f),       // the van's workbench cabinet: blue-grey enamel
-            ("CarCushion", "fabric", new Color(0.42f, 0.47f, 0.55f), 0.5f),         // Linus's cushion: soft blue-grey cloth
             ("CarAmber", "plastic", new Color(0.95f, 0.55f, 0.1f), 0.2f),           // the indicators' lenses (unlit)
             ("CarPlate", "plastic", new Color(0.85f, 0.85f, 0.82f), 0.3f),          // the blank number plates
             ("CarAccent", "plastic_rough", new Color(0.2f, 0.21f, 0.22f), 0.35f),   // outside: the bumpers, the arches' flares, the mirrors, the handles
             ("CarDark", "rubber", new Color(0.06f, 0.06f, 0.065f), 0.5f),           // the underbody, the windows' rubbers, the wipers
             ("CarTyre", "rubber", new Color(0.09f, 0.09f, 0.095f), 0.4f),
             ("CarRim", "powdercoat", new Color(0.6f, 0.6f, 0.57f), 0.4f),           // the van's steel wheels: pale grey enamel
-            ("CarHazard", "powdercoat", new Color(0.9f, 0.7f, 0.12f), 0.4f),        // the van's shredder's hazard bands: yellow enamel
+            ("CarHazard", "powdercoat", new Color(0.66f, 0.52f, 0.15f), 0.4f),      // the van's hazard bands and lips: worn yellow enamel
+            // what stands in the van (van_interior.py, van_upgrades.py): things off other things, screwed to its floor and walls
+            ("CarCouch", "fabric", new Color(0.47f, 0.395f, 0.265f), 0.5f),         // the found couch: faded mustard cloth
+            ("CarCouchTrim", "cloth", new Color(0.36f, 0.28f, 0.17f), 0.4f),        // its piping
+            ("CarPatch", "cloth", new Color(0.23f, 0.33f, 0.4f), 0.5f),             // the cushion that is not its own
+            ("CarFoam", "felt", new Color(0.8f, 0.7f, 0.42f), 0.4f),                // its foam where it split
+            ("CarKnit", "felt", new Color(0.52f, 0.2f, 0.15f), 0.35f),              // the knitted throw's dark stripes
+            ("CarKnitPale", "felt", new Color(0.74f, 0.66f, 0.5f), 0.35f),          // …and its pale ones
+            ("CarBlanket", "felt", new Color(0.45f, 0.17f, 0.14f), 0.5f),           // Linus's blanket
+            ("CarCanvas", "cloth", new Color(0.4f, 0.39f, 0.27f), 0.5f),            // the luggage net, bags, rolls
+            ("CarStrap", "cloth", new Color(0.55f, 0.3f, 0.12f), 0.3f),             // orange webbing: belts, the nets of the empty bays
+            ("CarTape", "plastic", new Color(0.52f, 0.53f, 0.53f), 0.3f),           // duct tape
+            ("CarPly", "timber", new Color(0.62f, 0.47f, 0.3f), 0.5f),              // plywood: the crates, the boards, the shelves
+            ("CarPaper", "paper", new Color(0.82f, 0.78f, 0.66f), 0.5f),            // notes, the printer's strip
+            ("CarHandle", "wood", new Color(0.56f, 0.29f, 0.13f), 0.3f),            // the tools' grips
+            ("CarSpeaker", "wood", new Color(0.42f, 0.27f, 0.15f), 0.4f),           // the loudspeaker's veneered case, the paper cones
+            ("CarOrange", "powdercoat_gloss", new Color(0.7f, 0.27f, 0.06f), 0.4f), // the engine's second level: the added motor, its guards, its cabinet
+            ("CarGold", "steel", new Color(0.8f, 0.56f, 0.2f), 0.2f),               // its third level: the coated caps on the drums' teeth
+            ("CarRust", "iron", new Color(0.38f, 0.25f, 0.17f), 0.4f),              // angle iron left out in the rain
+            ("CarGalv", "galvanized", new Color(0.6f, 0.61f, 0.61f), 0.4f),         // zinc-coated rails and brackets
+            ("CarTin", "steel_matt", new Color(0.58f, 0.6f, 0.6f), 0.3f),           // bare sheet: frames, cans, the crew's odd fittings
+            ("CarCopper", "copper", new Color(0.55f, 0.3f, 0.18f), 0.3f),           // coils and cable ends
+            ("CarChequer", "diamond_plate", new Color(0.44f, 0.45f, 0.47f), 0.5f),  // the loot's floor
+            ("CarGrey", "powdercoat", new Color(0.36f, 0.365f, 0.35f), 0.4f),       // the racks' slotted angle, the loudspeakers' box
+            ("CarGraphite", "powdercoat", new Color(0.13f, 0.135f, 0.14f), 0.35f),  // cast housings and bezels, the screens' frames
+            ("CarVice", "powdercoat", new Color(0.17f, 0.215f, 0.235f), 0.35f),     // the vice, the switch box
+            ("CarEnamel", "powdercoat_gloss", new Color(0.8f, 0.78f, 0.7f), 0.3f),  // number plates, the big dial's ticks
+            ("CarBlue", "powdercoat", new Color(0.18f, 0.28f, 0.45f), 0.35f),       // a jerrycan, a toolbox
+            ("CarRed", "plastic_satin", new Color(0.66f, 0.1f, 0.07f), 0.3f),       // the teleport's button, the dial's red end, an extinguisher
+            ("CarBinRed", "plastic", new Color(0.42f, 0.15f, 0.11f), 0.3f),         // the bench's bins
+            ("CarBinBlue", "plastic", new Color(0.19f, 0.25f, 0.33f), 0.3f),
+            ("CarBinOchre", "plastic", new Color(0.5f, 0.33f, 0.16f), 0.3f),
+            ("CarBoard", "powdercoat", new Color(0.42f, 0.46f, 0.44f), 0.4f),       // the pegboard
+            ("CarComposite", "plastic_rough", new Color(0.7f, 0.68f, 0.61f), 0.35f), // the terminal's yellowed computer cases
+            ("CarCircuit", "plastic", new Color(0.1f, 0.24f, 0.15f), 0.3f),         // a bare circuit board
+            ("CarScreen", "plastic_gloss", new Color(0.03f, 0.035f, 0.035f), 0.3f), // a dark screen's glass
+            ("CarHole", "plastic_rough", new Color(0.05f, 0.05f, 0.05f), 0.4f),     // the dark inside of holes, slots, keys' gaps
+            ("CarDial", "plastic_rough", new Color(0.07f, 0.07f, 0.072f), 0.3f),    // the big dial's face
         };
 
         /// <summary>A cab part's material: Cab&lt;X&gt; wears Car&lt;X&gt;, whatever follows X (a door it rides on, …_Driver).</summary>
@@ -568,7 +610,7 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// The minibus's body: its painted sheet (Tools/Art/generate_van_paint.py: the muted green, the dark stone guard, the
-        /// cream lines, the mud, the rust, the pressed ribs) over the UVs van.py livery() lays in metres, 8 a tile; over it the
+        /// cream lines, the mud, the rust, the pressed ribs) over the UVs van.py livery() lays in metres, 9 a tile; over it the
         /// enamel's own prints, scratches and slow waves. 4K: the default quality reads it a level down (TextureSizeRules).
         /// </summary>
         static void VanPaint()
@@ -586,7 +628,7 @@ namespace Stealth.EditorTools
                 imp.SaveAndReimport();
             }
             var m = Mat("Car", "VanBody", Color.white);
-            SurfacesBuilder.SetSurface(m, "gloss", Color.white, scale: 8f, wear: 0.3f, folder: VanPaintDir); // (gloss: a tile a metre)
+            SurfacesBuilder.SetSurface(m, "gloss", Color.white, scale: 9f, wear: 0.3f, folder: VanPaintDir); // (gloss: a tile a metre)
             // (the sheet has its own dirt, runs and floor grime, where the body gathers them)
             m.SetFloat("_Stains", 0f);
             m.SetFloat("_Streaks", 0f);
@@ -611,7 +653,13 @@ namespace Stealth.EditorTools
             Mat("Car", "CarHead", new Color(1f, 0.96f, 0.85f), new Color(4f, 3.7f, 3f));
             Mat("Car", "CarTail", new Color(1f, 0.15f, 0.1f), new Color(3f, 0.3f, 0.2f));
             Mat("Car", "CarSpot", new Color(1f, 0.85f, 0.5f), new Color(2.5f, 2.1f, 1.2f));
-            Mat("Car", "CarDome", new Color(1f, 0.9f, 0.7f), new Color(2.2f, 1.9f, 1.35f)); // the cab's dome light: a real lamp
+            // the cab's lamps behind their yellowed lenses: dim enough that the picture's exposure does not burn them white
+            var dome = Mat("Car", "CarDome", new Color(0.9f, 0.7f, 0.4f), new Color(1.1f, 0.62f, 0.18f));
+            dome.SetColor("_BaseColor", new Color(0.9f, 0.7f, 0.4f)); // (Mat keeps an existing material's values)
+            dome.SetColor("_EmissionColor", new Color(1.1f, 0.62f, 0.18f));
+            EditorUtility.SetDirty(dome);
+            Mat("Car", "CarGlowAmber", new Color(1f, 0.55f, 0.12f), new Color(2.6f, 1.2f, 0.2f)); // the bunker's AI: its eye, its terminal's lamps
+            Mat("Car", "CarGlowGreen", new Color(0.25f, 1f, 0.45f), new Color(0.5f, 2.2f, 0.9f)); // little lamps that say "ready"
             // the cab inside (car.py interior()): what each part is made of, worn by daily hard use
             foreach (var (name, surface, color, scale) in CarCab)
             {
@@ -619,6 +667,7 @@ namespace Stealth.EditorTools
                 SurfacesBuilder.SetSurface(m, surface, color, scale, wear: 0.5f, thing: true);
                 EditorUtility.SetDirty(m);
             }
+            Mat("Car", "CarMirror", new Color(0.34f, 0.37f, 0.4f), smoothness: 0.93f); // the van's inside mirror: plain dusty glass (nothing to mirror down there)
             // the printed dials (Tools/Art/generate_car_dials.py), backlit dimly: the figures and needles glow, the black stays black
             var dials = FamiliesBuilder.Tex($"{Root}/Art/Textures/Covers/car_dials.png");
             var gauges = Mat("Car", "CarGauges", Color.white, new Color(0.45f, 0.45f, 0.45f), smoothness: 0.6f);
@@ -669,6 +718,8 @@ namespace Stealth.EditorTools
                     : n.StartsWith("EyeDome") ? CarMat("CarDome")
                     : n.StartsWith("EyeTell") ? CarMat("CarTell")
                     : n.StartsWith("EyeNeedle") ? CarMat("CarNeedle")
+                    : n.StartsWith("EyeAmber") ? CarMat("CarGlowAmber")
+                    : n.StartsWith("EyeGreen") ? CarMat("CarGlowGreen")
                     : n.StartsWith("Eye") ? CarMat("CarSpot")
                     : n.StartsWith("Glass") ? CarMat("CarGlass")
                     : n.StartsWith("Seat") ? CarMat("CarSeat")
@@ -792,7 +843,7 @@ namespace Stealth.EditorTools
         static readonly Vector3 KennelMuleAt = new(0.45f, 0.88f, -1.95f);
 
         /// <summary>The pickup's bed floor where things may lie (cm, the bed's frame): its width, up to the workbench, but Linus's corner.</summary>
-        static readonly Rect[] PickupFloor = { Rect.MinMaxRect(-75f, 2f, 22f, 133f), Rect.MinMaxRect(22f, 68f, 75f, 133f) };
+        static readonly CargoArea[] PickupFloor = { new(Rect.MinMaxRect(-75f, 2f, 22f, 133f)), new(Rect.MinMaxRect(22f, 68f, 75f, 133f)) };
 
         /// <summary>
         /// The car's upgrades as they look (Tools/Blender/car_upgrades.py, modelled in the car's frame like the bench): the
@@ -873,16 +924,22 @@ namespace Stealth.EditorTools
             return levels;
         }
 
-        /// <summary>The teleport's panic button (its model, hidden): pressed by looking at its red mushroom (E from a front seat: CarPanicButton).</summary>
-        internal static GameObject PanicButton(GameObject panic, Car car)
+        /// <summary>
+        /// A teleport's button (its model, hidden): pressed by looking at its red mushroom (CarPanicButton). <paramref name="number"/>:
+        /// 0 the glovebox's, 1 the one over the van's windscreen, with its little lamps that light up as the teleport charges.
+        /// </summary>
+        internal static GameObject PanicButton(GameObject panic, Car car, int number = 0)
         {
             if (panic == null) return null;
             panic.name = "PanicButton";
-            var dome = panic.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("TrimHandle"));
+            var dome = panic.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("TrimHandle") || r.name.StartsWith("CabRed"));
             var press = new GameObject("Press");
             press.transform.SetParent(panic.transform, false);
             press.transform.position = dome != null ? dome.bounds.center : panic.transform.position;
-            press.AddComponent<CarPanicButton>().Car = car;
+            var button = press.AddComponent<CarPanicButton>();
+            button.Car = car;
+            button.Number = number;
+            button.Charge = panic.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith("EyeGreenCharge")).OrderBy(r => r.name).ToArray<Renderer>();
             panic.SetActive(false);
             return panic;
         }
@@ -912,9 +969,9 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// Linus asleep in the car (hidden): curled up (a still pose, no animator), his own size and pack, at
-        /// <paramref name="at"/> under <paramref name="parent"/> facing −Z (out of the car); he snores.
+        /// <paramref name="at"/> under <paramref name="parent"/> facing <paramref name="yaw"/> (180: out at the back of the car); he snores.
         /// </summary>
-        internal static GameObject SleepingMule(Transform parent, Vector3 at)
+        internal static GameObject SleepingMule(Transform parent, Vector3 at, float yaw = 180f)
         {
             var mule = RaccoonBuilder.RaccoonModel(out var muleAnimator, out _);
             var curl = AssetDatabase.LoadAllAssetsAtPath(RaccoonBuilder.RaccoonFbx).OfType<AnimationClip>().FirstOrDefault(c => c.name == "Curl");
@@ -922,7 +979,7 @@ namespace Stealth.EditorTools
             Object.DestroyImmediate(muleAnimator);
             mule.name = "KennelMule";
             mule.transform.SetParent(parent, false);
-            mule.transform.SetLocalPositionAndRotation(at, Quaternion.Euler(0f, 180f, 0f) * mule.transform.localRotation);
+            mule.transform.SetLocalPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f) * mule.transform.localRotation);
             foreach (var c in mule.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
             mule.AddComponent<Stealth.Game.StorageBotSounds>().Asleep = true; // (it snores)
             mule.SetActive(false);

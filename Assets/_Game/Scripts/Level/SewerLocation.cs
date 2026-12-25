@@ -121,12 +121,14 @@ namespace Stealth.Level
         [SerializeField] internal CampKit Camp = new();
         /// <summary>
         /// Where a tunnel's panel hangs, in its mouth's frame (+X into the tunnel): a little inside the tunnel, over the
-        /// middle of the road, its face to the hall — high enough that the car's roof, roll bar and spot lamps pass under its
+        /// middle of the road, its face to the hall — high enough that the van's roof with its hatch and aerial passes under its
         /// board (the branch's vault: walls to 2.6, crown 3.8; SewerKitTests.TheRouteSignHangsInsideTheTunnelFromItsVault).
         /// </summary>
-        public static readonly Vector3 SignSpot = new(1.5f, 2.75f, 0f);
+        public static readonly Vector3 SignSpot = new(1.5f, 3.22f, 0f);
         /// <summary>The branch tunnel's vault (sewer.py KIT_BRANCH): half width, wall height, rise of the elliptic arch.</summary>
-        public const float BranchHalf = 2.3f, BranchWall = 2.6f, BranchRise = 1.2f;
+        public const float BranchHalf = 3f, BranchWall = 2.6f, BranchRise = 1.2f;
+        /// <summary>…and how far its stone ribs stand out of its walls.</summary>
+        public const float BranchRibs = 0.1f;
 
         // built at run time by Build (not in the prefab)
         public Transform Water { get; private set; }
@@ -137,7 +139,7 @@ namespace Stealth.Level
         [SerializeField] internal Pose CarSpot;
 
         /// <summary>The car inside a tunnel this far past its mouth (and up to this deep) chooses it.</summary>
-        public const float VoteFrom = 3.0f, VoteTo = 90f, VoteHalfWidth = 2.2f;
+        public const float VoteFrom = 3.0f, VoteTo = 90f, VoteHalfWidth = BranchHalf - BranchRibs;
         /// <summary>The invisible wall in every tunnel, metres past its mouth (the tunnel itself goes on into the dark): far
         /// enough to drive off into the tunnel while the departure counts down.</summary>
         public const float StopAt = 95f;

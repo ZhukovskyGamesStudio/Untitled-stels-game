@@ -110,15 +110,15 @@ namespace Stealth.Dev
 
             // the van's doors stand open for the scenario (one sits down only through an open door)
             for (int d = 0; d < CarDoors.Count; d++) car.SetDoorServer(d, true);
-            // the bed: in with E, out with E (a real key press, as a player does it)
+            // a back seat (the van's couch, the pickup's bed): in with E, up with E (a real key press, as a player does it)
             Me.Placement.TeleportOwner(car.ExitPoint(2), car.transform.rotation);
             yield return new WaitForSeconds(0.3f);
             gm.Features.UseServer(Me, UseKind.CarSeat, 2);
             yield return new WaitForSeconds(0.5f);
-            int inBed = car.SeatOf(Me.ClientId);
+            int inBack = car.SeatOf(Me.ClientId);
             yield return PressKey(UnityEngine.InputSystem.Key.E);
             yield return new WaitForSeconds(0.5f);
-            Log($"bed seat: in {inBed}, after E {car.SeatOf(Me.ClientId)}, me at {Me.transform.position}");
+            Log($"back seat: in {inBack}, after E {car.SeatOf(Me.ClientId)}, me at {Me.transform.position}");
 
             // the run's start, nothing fed into the engine yet: E at the driver's door, W held — the car must go
             var startPose = new Pose(car.transform.position, car.transform.rotation);
@@ -147,18 +147,21 @@ namespace Stealth.Dev
             yield return new WaitForSeconds(0.3f);
             gm.Features.UseServer(Me, UseKind.CarHopper, 0);
             Log($"hopper: fuel {before} -> {gm.Collected}, backpack {inv.Items.Count}");
-            // a thing onto the bed (dropped over it) and one taken back
+            // two things onto the loot floor (let go over it): the van's from its walkway, the pickup's bed from beside it
             inv.GiveServer(2, 1);
             inv.GiveServer(5, 4);
-            Me.Placement.TeleportOwner(car.Bed.position - car.transform.forward * 1.2f + car.transform.right * 1.6f - Vector3.up * 0.8f, Quaternion.LookRotation(-car.transform.right));
+            var middle = car.Floor[0].Spot.center / 100f;
+            var loot = car.Bed.TransformPoint(new Vector3(middle.x, 0.1f, middle.y));
+            var beside = car.Shell != null
+                ? car.Bed.TransformPoint(new Vector3(0.1f, 0.05f, middle.y + 0.8f))
+                : car.Bed.position - car.transform.forward * 1.2f + car.transform.right * 1.6f - Vector3.up * 0.8f;
+            Me.Placement.TeleportOwner(beside, Quaternion.LookRotation(Vector3.ProjectOnPlane(loot - beside, Vector3.up)));
             yield return new WaitForSeconds(0.3f);
-            var bed = car.Bed.TransformPoint(new Vector3(0.2f, 0.3f, 1.0f));
-            inv.DropServer(0, bed, 30f);
-            inv.DropServer(0, car.Bed.TransformPoint(new Vector3(-0.3f, 0.3f, 1.1f)), 80f);
+            inv.DropServer(0, loot + Vector3.up * 0.2f, 30f);
+            inv.DropServer(0, loot + Vector3.up * 0.2f - car.transform.forward * 0.3f, 80f);
             yield return new WaitForSeconds(0.3f);
             Log($"bed: {gm.Cargo.Count} things (value {gm.Cargo.Value}), backpack {inv.Items.Count}");
-            LookFrom(car.Bed.position - car.transform.forward * 1.8f + car.transform.right * 1.4f + Vector3.up * 0.4f, car.Bed.TransformPoint(new Vector3(0, 0.2f, 1f)));
-            Me.Motor.SetPitch(35f);
+            LookFrom(beside, loot);
             yield return new WaitForSeconds(0.4f);
             yield return Shot("03_bed");
 

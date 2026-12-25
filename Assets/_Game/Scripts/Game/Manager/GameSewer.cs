@@ -195,12 +195,7 @@ namespace Stealth.Game
         public void PutOnCarServer(IEnumerable<(byte shape, byte color)> things, Vector3 near)
         {
             var car = TheCar;
-            var spot = Vector2.zero;
-            if (car != null && car.Bed != null)
-            {
-                var local = car.Bed.InverseTransformPoint(near);
-                spot = new Vector2(local.x * 100f, local.z * 100f);
-            }
+            var spot = car != null && car.Bed != null ? car.Bed.InverseTransformPoint(near) * 100f : Vector3.zero;
             m_Game.Cargo.PutAll(things, spot, car != null ? car.Floor : null);
         }
 
@@ -236,7 +231,7 @@ namespace Stealth.Game
             TeamCar = null;
         }
 
-        /// <summary>Server: E at a seat, the hopper, a thing in the bed or the gate's lever.</summary>
+        /// <summary>Server: E at a seat, a door, the hopper, a thing lying in the car or the gate's lever.</summary>
         internal void UseSewerServer(PlayerController player, UseKind kind, int index)
         {
             var car = TheCar;
@@ -248,6 +243,10 @@ namespace Stealth.Game
                 case UseKind.CarSeat:
                     // (on the drive nobody gets out, but may move over: the car goes by the clock, whoever sits at the wheel)
                     if (car != null && (m_Game.DriveUntil <= 0 || car.SeatOf(player.ClientId) is >= 0 and var now && now != index)) car.SitServer(player, index);
+                    break;
+                case UseKind.CarOut:
+                    // (a front seat's door from inside; not on the drive: nobody gets out)
+                    if (car != null && m_Game.DriveUntil <= 0) car.LeaveByDoorServer(player, index);
                     break;
                 case UseKind.CarDoor:
                     if (car != null && m_Game.DriveUntil <= 0)
@@ -293,8 +292,8 @@ namespace Stealth.Game
             m_Chewed.Clear();
         }
 
-        /// <summary>Whether a point is over the car's floor (where a thing dropped would lie on it), and the spot there (the floor's frame, cm).</summary>
-        public bool OverCarBed(Vector3 at, out Vector2 spot)
+        /// <summary>Whether a point is in the car, over its floor (where a thing dropped would lie in it), and the spot there (the floor's frame, cm).</summary>
+        public bool OverCarBed(Vector3 at, out Vector3 spot)
         {
             spot = default;
             var car = TheCar;

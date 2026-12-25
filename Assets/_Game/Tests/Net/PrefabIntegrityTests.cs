@@ -59,6 +59,8 @@ namespace Stealth.Tests
             "Car.Grinder2",                  // the pickup's shredder has one drum, the minibus's two
             "CarDash.Gas.Pad", "CarDash.Brake.Pad", "CarDash.Clutch.Pad", // the pickup's pedals are part of its cab
             "Car.Shell",                     // only the minibus is walked into
+            "Car.Terminal",                  // only the minibus has the Bunker's terminal
+            "CarDash.Tank", "CarDash.Need",  // only the minibus has the big fuel dial over the windscreen
             "Car.Den",                       // only the minibus gives Linus a den (the pickup: the bed)
             "Blob.m_Material",               // a UI graphic: empty is Unity's default UI material
             "AutoDoor.Swing",                // sliding doors have panels, the vault's round door a hinge instead

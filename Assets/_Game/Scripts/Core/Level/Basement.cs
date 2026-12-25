@@ -92,7 +92,7 @@ namespace Stealth.Level
             return best;
         }
 
-        /// <summary>Where the storage robot waits with the stash: on the alcove's walkway behind the car, clear of its way in.</summary>
+        /// <summary>Where the storage robot waits with the stash: on the alcove's walkway beside the car's tail, behind its sliding door, clear of the way in.</summary>
         public static Vector3 StashSpot(BasementFrame f) => f.ToWorld(new Vector3(CarStop.x - 2.5f, Walk, Across(WalkwayZ)));
 
         /// <summary>Where a player stands at the ladder's foot: on the walkway in front of the alcove.</summary>
@@ -129,7 +129,7 @@ namespace Stealth.Level
         /// <summary>Four places in the tunnel for a player who is not in the car when a house starts: on the walkways behind it.</summary>
         public static Vector3[] Spawns(BasementFrame f)
         {
-            float x = CarStop.x - 4f;
+            float x = CarStop.x - 4.6f; // (its tail is 3.8 m behind its middle)
             return new[]
             {
                 f.ToWorld(new Vector3(x, Walk + 0.05f, WalkwayZ)), f.ToWorld(new Vector3(x, Walk + 0.05f, -WalkwayZ)),

@@ -119,6 +119,28 @@ namespace Stealth.Tests
             return best;
         }
 
+        /// <summary>On the van's shelves things lie one over the other: the one looked at is taken, not the one a little nearer to the player.</summary>
+        [Test]
+        public void OfThingsOneOverTheOtherTheOneLookedAtIsMeant()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<Stealth.Vehicles.CargoPiece>("Assets/_Game/Prefabs/Vehicles/CargoPiece.prefab");
+            Stealth.Vehicles.CargoPiece low = Object.Instantiate(prefab), high = Object.Instantiate(prefab);
+            try
+            {
+                var far = new Vector3(500f, 0f, 500f); // (away from whatever else stands in the scene)
+                low.Configure(0);
+                high.Configure(1);
+                low.transform.position = far + new Vector3(0f, 0.72f, 0f);
+                high.transform.position = far + new Vector3(0.05f, 1.14f, 0f);
+                Physics.SyncTransforms();
+                var eye = far + new Vector3(0.7f, 1.62f, 0f);
+                Assert.AreSame(low, Stealth.Vehicles.CargoPiece.LookedAt(new Aim(eye, low.Point - eye)));
+                Assert.AreSame(high, Stealth.Vehicles.CargoPiece.LookedAt(new Aim(eye, high.Point - eye)));
+                Assert.IsNull(Stealth.Vehicles.CargoPiece.LookedAt(new Aim(eye, Vector3.up)));
+            }
+            finally { Object.DestroyImmediate(low.gameObject); Object.DestroyImmediate(high.gameObject); }
+        }
+
         [Test]
         public void WhatIsNearIsWhatGoingThroughThemAllWouldFind()
         {

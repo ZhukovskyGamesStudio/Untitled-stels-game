@@ -214,7 +214,7 @@ namespace Stealth.Level
         public const float SeatTop = 0.5f, SitOff = 0.18f, StandOff = 1.05f;
         /// <summary>A bed's ground in its own frame (bunker_crew_bed: 1.98 × 0.90 m, the bricks under its head at -Z's back corner, the shelf at the head).</summary>
         public static readonly Rect BedFootprint = Rect.MinMaxRect(-1.02f, -0.52f, 1.13f, 0.48f);
-        /// <summary>The cordon's half length and the gap in its middle a person passes (half of it): the car is 1.9 m wide.</summary>
+        /// <summary>The cordon's half length and the gap in its middle a person passes (half of it): the van is 2.4 m wide.</summary>
         public const float CordonHalf = 3.55f, CordonGap = 0.6f;
         /// <summary>The cordon's line across the airlock before the blast gates (hall-local x), a little inside the room.</summary>
         public static readonly float CordonX = SewerHall.Wall + SewerHall.Cell * SewerHall.CampLength - 0.8f;

@@ -2,15 +2,16 @@
 
 Run:  python Tools/Art/generate_van_paint.py  → Assets/_Game/Art/Textures/Car/van/{albedo.jpg, normal.png, mask.png}
 
-The sheet is 8 x 8 m at 512 px a metre; Tools/Blender/van.py livery() lays the body over it in metres, before the body is
-bent, so a stripe keeps to its height: the driver's side at the bottom, the door side over it (both: along the van + 2.95,
-height), the roof and the bonnet from above over those (along + 2.95, across), the front and the rear to the right of the
-sides (across). The body's own measures are read out of van.py (seams, arches, windows), so the rust sits where they are.
+The sheet is 9 x 9 m, 4096 px (455 a metre); Tools/Blender/van.py livery() lays the body over it in metres, before the body
+is bent, so a stripe keeps to its height: the driver's side at the bottom, the door side over it (both: along the van +
+2.85, height), the roof and the bonnet from above over those (along + 2.85, across), the front and the rear to the right of
+the sides (across). The body's own measures are read out of van.py (seams, arches, windows), so the rust sits where they are.
 
 What it shows: muted green enamel faded by the sun on top, a dark stone guard below the rubbing strip, two cream lines, the
 sliding door a donor's (another green, no lines); road dust and mud thrown up behind the wheels, runs under the windows
 and the roof's rail, rust along the arches, the sills and the seams' feet, chips on the nose and at the doors' edges, long
-scratches; pressed into the sheet (the normal map): beads, the sills' spot welds, the roof's stamped ribs, its slight waves.
+scratches; the seam where the high roof was put on, riveted and rusting; pressed into the sheet (the normal map): beads, the
+blanks where a passenger van has its windows, the sills' spot welds, the roof's stamped ribs, its slight waves.
 The mask is the project's own packing: metal R, occlusion G, smoothness A. Deterministic.
 """
 import math
@@ -24,9 +25,9 @@ from scipy.signal import lfilter
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 OUT = os.path.join(ROOT, "Assets", "_Game", "Art", "Textures", "Car", "van")
-PX = 512                                    # pixels a metre
-SHEET = 8.0                                 # metres
-ALONG, ACROSS, ROW = 2.95, 1.05, 2.4        # (van.py livery())
+SHEET = 9.0                                 # metres
+PX = 4096 / SHEET                           # pixels a metre
+NOSE, LONG, ACROSS, ROW = 2.85, 6.55, 1.215, 2.75        # (van.py PAINT: the nose's place along, a side's length, half across, a row)
 
 GREEN, FADED, DONOR = (0.345, 0.455, 0.305), (0.455, 0.535, 0.395), (0.290, 0.430, 0.318)
 GUARD, CREAM, PRIMER = (0.185, 0.215, 0.180), (0.79, 0.76, 0.63), (0.47, 0.44, 0.40)
@@ -38,7 +39,7 @@ def measures():
     """The numbers van.py lays the body out with (its plain constants at the top)."""
     text = open(os.path.join(ROOT, "Tools", "Blender", "van.py"), encoding="utf-8").read()
     found = {}
-    for names in ("NOSE_Y, TAIL_Y", "HALF_W", "SKIN", "FRONT_Y, REAR_Y", "ARCH_R", "SILL_Z", "BELT_Z", "WIN_TOP", "ROOF_Z", "REAR_POST",
+    for names in ("NOSE_Y, TAIL_Y", "HALF_W", "SKIN", "FRONT_Y, REAR_Y", "ARCH_R", "SILL_Z", "BELT_Z", "WIN_TOP", "ROOF_Z", "REAR_POST", "DOOR_TOP",
                   "FRONT_DOOR", "B_PILLAR", "SLIDE", "PANES", "WHEEL_R, WHEEL_W, WHEEL_X"):
         line = re.search(rf"^{re.escape(names)} = (.+?)(?:\s+#.*)?$", text, re.M).group(1)
         value = eval(line, {"__builtins__": {}}, dict(found))
@@ -48,6 +49,8 @@ def measures():
 
 
 M = measures()
+# the blind sheet's pressed blanks, along the van: behind the couch's windows, behind the sliding door
+BLANKS = {-1: [(1.98, 2.68), (2.77, 3.42)], 1: [(0.50, 1.44), (1.54, 2.48), (2.58, 3.42)]}
 
 
 class Sheet:
@@ -187,17 +190,18 @@ def scratches(s, strokes, width=0.0022):
 
 def side(sign, seed):
     """The driver's side (−1: shut sheet, three windows) or the door side (1: the sliding door, a donor's)."""
-    s = Sheet(2 * ALONG, ROW, -ALONG, 0.0, seed)
+    s = Sheet(LONG, ROW, -NOSE, 0.0, seed)
     y, z = s.a, s.z
-    enamel(s, ease(1.75, 2.12, z))
+    tail, gutter = M["TAIL_Y"], M["WIN_TOP"] + 0.02
+    enamel(s, ease(2.10, 2.55, z))
     door = np.zeros((s.h, s.w), np.float32)
     if sign > 0:
-        door = band(y, *M["SLIDE"], soft=0.001) * band(z, 0.2, M["WIN_TOP"] + 0.004)
+        door = band(y, *M["SLIDE"], soft=0.001) * band(z, 0.2, M["DOOR_TOP"] + 0.004)
         s.paint(DONOR, door, 0.66)
     livery(s, 1 - door)
     # the sheet's pressing: a bead under the windows, two along the guard, welds along the sill's flange, slow waves
     solid = 1 - band(y, M["FRONT_Y"] - 0.62, M["FRONT_Y"] + 0.55, 0.02)
-    s.relief += 0.0035 * bead(z, 1.195, 0.028) * ease(-1.80, -1.74, y) * (1 - ease(2.50, 2.56, y))
+    s.relief += 0.0035 * bead(z, 1.195, 0.028) * ease(-1.80, -1.74, y) * (1 - ease(tail - 0.25, tail - 0.19, y))
     between = solid * (1 - band(y, M["REAR_Y"] - 0.55, M["REAR_Y"] + 0.55, 0.02))
     for at in (0.60, 0.72):
         s.relief += 0.0040 * bead(z, at, 0.034) * between
@@ -205,18 +209,29 @@ def side(sign, seed):
     s.relief -= 0.0009 * weld
     s.shade *= 1 - 0.3 * weld
     s.relief += 0.0011 * (s.noise(0.55, 2) - 0.5)
+    # the blanks pressed where a passenger van has its windows, a round-cornered field each
+    for y0, y1 in BLANKS[sign]:
+        out = np.hypot(np.clip(np.abs(y - (y0 + y1) / 2) - (y1 - y0) / 2 + 0.07, 0, None), np.clip(np.abs(z - 1.63) - 0.33 + 0.07, 0, None)) - 0.07
+        s.relief -= 0.0060 * (1 - ease(-0.018, 0.0, out))
+        s.shade *= 1 - 0.18 * np.exp(-((out + 0.004) / 0.010) ** 2)
+    # the high roof's seam along the gutter: its rivets
+    rivet = np.clip(1 - np.hypot((y + 0.05) % 0.10 - 0.05, z - gutter - 0.030) / 0.0075, 0, 1) * (1 - door)
+    s.relief += 0.0022 * np.sqrt(rivet)
     # where its seams are
-    strokes = [([(at, 0.38), (at, 1.95)], 1.0) for at in (M["FRONT_DOOR"][0], M["FRONT_DOOR"][1] + 0.005)]
+    strokes = [([(at, 0.38), (at, gutter)], 1.0) for at in (M["FRONT_DOOR"][0], M["FRONT_DOOR"][1] + 0.005)]
     if sign > 0:
-        strokes += [([(at, 0.38), (at, 1.95)], 1.0) for at in M["SLIDE"]]
-    strokes += [([(M["TAIL_Y"] - 0.14, 0.38), (M["TAIL_Y"] - 0.14, 1.95)], 0.35), ([(-2.6, 1.12), (2.6, 1.12)], 0.45), ([(-0.7, 0.834), (2.6, 0.834)], 0.6)]
+        strokes += [([(at, 0.38), (at, M["DOOR_TOP"])], 1.0) for at in M["SLIDE"]]
+    strokes += [([(tail - 0.14, 0.38), (tail - 0.14, gutter)], 0.35), ([(-2.6, 1.12), (tail - 0.15, 1.12)], 0.45), ([(-0.7, 0.834), (tail - 0.15, 0.834)], 0.6)]
+    strokes += [([(a, gutter + 0.012), (b, gutter + 0.012)], 0.8) for a, b in (((-1.2, tail - 0.06),) if sign < 0 else ((-1.2, M["SLIDE"][0]), (M["SLIDE"][1], tail - 0.06)))]
     sills = np.zeros((s.h, s.w), np.float32)
     panes = list(M["PANES"][sign]) + [(-1.65, -0.84)] + ([(M["SLIDE"][0] + 0.05, M["SLIDE"][1] - 0.05)] if sign > 0 else [])
     for y0, y1 in panes:
         sills += band(y, y0 - 0.01, y1 + 0.01) * band(z, 1.222, 1.234)
         for corner in (y0, y1):
             sills += 1.5 * band(y, corner - 0.012, corner + 0.012) * band(z, 1.222, 1.234)
-    sills += 0.7 * band(z, 1.925, 1.937) * band(y, -1.2, 2.6)
+    sills += 0.7 * band(z, gutter - 0.012, gutter) * band(y, -1.2, tail - 0.06)
+    for y0, y1 in BLANKS[sign]:                                   # (dust and water stand on the blanks' lower lips)
+        sills += 0.6 * band(y, y0 + 0.06, y1 - 0.06) * band(z, 1.298, 1.308)
     seams = s.lines(strokes, 0.008)
     grime(s, seams, sills)
     spatter(s, (M["FRONT_Y"], M["REAR_Y"]))
@@ -227,13 +242,14 @@ def side(sign, seed):
     where = np.maximum(where, 0.92 * np.exp(-((z - 0.41) / 0.045) ** 2))
     where = np.maximum(where, 0.80 * np.clip(gaussian_filter(seams, 0.012 * PX) * 3, 0, 1) * (1 - ease(0.45, 0.80, z)))
     where = np.maximum(where, 0.72 * np.clip(gaussian_filter(np.clip(sills, 0, 1), 0.008 * PX) * 3, 0, 1) * (z < 1.4))
+    where = np.maximum(where, 0.74 * np.exp(-((z - gutter - 0.02) / 0.030) ** 2) * (1 - door) * ease(-1.25, -1.15, y))      # (the high roof's seam)
     rust(s, where * (1 - 0.35 * door))
     edge = np.clip(gaussian_filter(seams, 0.006 * PX) * 4, 0, 1)
     chips(s, np.clip(0.75 * edge + 0.55 * (1 - ease(-2.75, -2.2, y)) + 0.45 * (1 - ease(0.5, 0.9, z)), 0, 1))
     r = s.rng
     strokes = []
-    for _ in range(7):
-        a, h, long = r.uniform(-2.3, 1.9), r.uniform(0.88, 1.16), r.uniform(0.15, 0.9)
+    for _ in range(9):
+        a, h, long = r.uniform(-2.3, 2.7), r.uniform(0.88, 1.16), r.uniform(0.15, 0.9)
         tilt = r.uniform(-0.05, 0.05)
         strokes.append(([(a + long * t, h + tilt * long * t + 0.004 * math.sin(9 * t + a)) for t in np.linspace(0, 1, 12)], r.uniform(0.5, 1.0)))
     for at, h in ((M["FRONT_DOOR"][1] - 0.17, 1.13), (M["SLIDE"][0] + 0.2, 1.05))[:2 if sign > 0 else 1]:      # fingernails and keys round the handles
@@ -246,13 +262,13 @@ def side(sign, seed):
 
 def top(seed):
     """From above: the roof with its stamped ribs, the bonnet."""
-    s = Sheet(2 * ALONG, ROW, -ALONG, -ROW / 2, seed)
+    s = Sheet(LONG, ROW, -NOSE, -ROW / 2, seed)
     y, x = s.a, s.z
     roof = ease(-1.75, -1.65, y)
     enamel(s, 0.55 + 0.45 * roof)
-    flat = band(x, -0.74, 0.74, 0.04)
+    flat = band(x, -0.88, 0.88, 0.04)
     hatch = band(y, 0.56, 1.18, 0.01) * band(x, -0.42, 0.42, 0.01)
-    for at in np.arange(-0.95, 2.50, 0.29):
+    for at in np.arange(-0.95, M["TAIL_Y"] - 0.25, 0.29):
         s.relief += 0.0050 * bead(y, at, 0.075) * flat * (1 - hatch)
     for at in (-0.44, 0.44):                                      # the bonnet's two creases
         s.relief += 0.0045 * bead(x, at * (1 + 0.16 * (y + 1.95)), 0.05) * band(y, -2.62, -2.02, 0.05)
@@ -272,21 +288,21 @@ def end(rear, seed):
     """The front (the wings' and the grille's panel) or the rear doors."""
     s = Sheet(2 * ACROSS, ROW, -ACROSS, 0.0, seed)
     x, z = s.a, s.z
-    enamel(s, ease(1.75, 2.12, z))
+    enamel(s, ease(2.10, 2.55, z))
     seams = np.zeros((s.h, s.w), np.float32)
     sills = np.zeros((s.h, s.w), np.float32)
     if rear:
         livery(s)
-        strokes = [([(at, 0.40), (at, 1.95)], 1.0) for at in (-M["REAR_POST"], 0.0, M["REAR_POST"])]
-        strokes += [([(-1, 1.12), (1, 1.12)], 0.45)]
+        strokes = [([(at, 0.40), (at, M["DOOR_TOP"])], 1.0) for at in (-M["REAR_POST"], 0.0, M["REAR_POST"])]
+        strokes += [([(-1.1, 1.12), (1.1, 1.12)], 0.45), ([(-M["REAR_POST"], M["DOOR_TOP"]), (M["REAR_POST"], M["DOOR_TOP"])], 0.8)]
         seams = s.lines(strokes, 0.008)
         for sign in (-1, 1):
-            sills += band(x * sign, 0.05, 0.84) * band(z, 1.272, 1.284)
+            sills += band(x * sign, 0.05, M["REAR_POST"] - 0.06) * band(z, 1.272, 1.284)
             # each leaf's pressed field below its window
-            field = band(x * sign, 0.10, 0.80, 0.012) * band(z, 0.53, 0.80, 0.012)
+            field = band(x * sign, 0.10, 0.95, 0.012) * band(z, 0.53, 0.80, 0.012)
             s.relief -= 0.0045 * field
             for at in (0.60, 0.665, 0.73):
-                s.relief += 0.0040 * bead(z, at, 0.030) * band(x * sign, 0.15, 0.75, 0.01)
+                s.relief += 0.0040 * bead(z, at, 0.030) * band(x * sign, 0.15, 0.90, 0.01)
     else:
         s.paint(GUARD, 1 - ease(0.64, 0.66, z), 0.3)
     s.relief += 0.0009 * (s.noise(0.5, 2) - 0.5)
@@ -304,7 +320,7 @@ def end(rear, seed):
 
 
 def main():
-    size = int(SHEET * PX)
+    size = int(round(SHEET * PX))
     rgb = np.empty((size, size, 3), np.float32)
     rgb[:] = GREEN
     smooth, shade, relief = np.full((size, size), 0.6, np.float32), np.ones((size, size), np.float32), np.zeros((size, size), np.float32)
@@ -320,8 +336,8 @@ def main():
     lay(side(-1, 11), 0, 0)
     lay(side(1, 12), 0, ROW)
     lay(top(13), 0, 2 * ROW)
-    lay(end(False, 14), 2 * ALONG, 0)
-    lay(end(True, 15), 2 * ALONG, ROW)
+    lay(end(False, 14), LONG, 0)
+    lay(end(True, 15), LONG, ROW)
     os.makedirs(OUT, exist_ok=True)
 
     def save(array, name, **how):
