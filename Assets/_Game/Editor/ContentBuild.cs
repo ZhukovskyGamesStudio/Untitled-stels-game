@@ -73,6 +73,9 @@ namespace Stealth.EditorTools
             // must not throw away the shaders the plain one compiled; beside the content, not in it: the player ships the folder)
             string stamp = BuildStamp(), stampPath = "Builds/ContentStamp.txt";
             bool clean = !File.Exists(stampPath) || File.ReadAllText(stampPath) != stamp || !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("CLEANCONTENT"));
+            // (a clean build that fails or is killed must not leave the old stamp: going back to the old state would then
+            // reuse what this one had already compiled)
+            if (clean && File.Exists(stampPath)) File.Delete(stampPath);
             var (compression, compressionName) = shipping ? ShippingCompression() : (BuildCompression.Uncompressed, "uncompressed");
             var report = BuildPipeline.BuildContentDirectory(new BuildContentDirectoryParameters
             {
@@ -132,12 +135,15 @@ namespace Stealth.EditorTools
             }
         }
 
-        /// <summary>What the content's compiled shaders depend on beyond their own text: the engine and the render pipeline.</summary>
+        /// <summary>
+        /// What the content's compiled shaders depend on beyond their own text: the engine, the render pipeline and which
+        /// variants the build drops (<see cref="ShaderVariantFilter"/>).
+        /// </summary>
         static string BuildStamp()
         {
             var urp = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset).Assembly);
             var core = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(UnityEngine.Rendering.CoreUtils).Assembly);
-            return $"{Application.unityVersion} urp {urp?.version} core {core?.version}";
+            return $"{Application.unityVersion} urp {urp?.version} core {core?.version} variants {ShaderVariantFilter.Stamp}";
         }
 
         /// <summary>The catalogues the builder owns, made if missing (the probe of the pipeline: one model's normals).</summary>
