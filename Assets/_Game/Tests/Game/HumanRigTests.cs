@@ -67,7 +67,7 @@ namespace Stealth.Tests
             Assert.IsFalse(HumanMath.Carries(false, false, false, BodyPose.None), "nothing in the hand");
             Assert.IsFalse(HumanMath.Carries(true, true, false, BodyPose.None), "lying");
             Assert.IsFalse(HumanMath.Carries(true, false, true, BodyPose.None), "driving (the hands on the wheel)");
-            Assert.IsTrue(HumanMath.Carries(true, false, false, HumanMath.Shown(BodyPose.None, false, true)), "seated, not driving (a passenger, the barrel by the fire): the hand holds its thing");
+            Assert.IsTrue(HumanMath.Carries(true, false, false, HumanMath.Shown(BodyPose.None, false, true)), "seated, not driving (a passenger, a newcomer's seat): the hand holds its thing");
             Assert.IsTrue(HumanMath.Carries(true, false, false, BodyPose.Work), "at work the right hand keeps its tool (the left one works)");
             Assert.IsFalse(HumanMath.Carries(true, false, false, BodyPose.Terminal), "both hands on the keys");
             Assert.IsFalse(HumanMath.Carries(true, false, false, BodyPose.Ladder), "on the rungs");

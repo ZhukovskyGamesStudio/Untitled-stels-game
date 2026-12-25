@@ -7,11 +7,12 @@ using UnityEngine.UI;
 namespace Stealth.Level
 {
     /// <summary>
-    /// A building's place in the camp of survivors (prefab Level/Sewer/CampStand, put by <see cref="SewerLocation"/> where the
-    /// camp's plan says: <see cref="SewerPlan.CampStands"/>): a counter with a notice on it — a question mark until the
-    /// building is built, its name after. E at a built one where something is picked (the HR tent: a class, the food
-    /// storehouse: a start item) opens its sheet on this peer (UI.CampPickScreen); the server checks the pick
-    /// (<see cref="GameManager.CampPickAllowed"/>). Docs/Metaprogression.md.
+    /// A building's place at its station in the bunker (prefab Level/Sewer/CampStand, put by <see cref="SewerLocation"/> where
+    /// the camp's plan says: <see cref="SewerPlan.CampStands"/>): the point before the station one uses it at, and a paper
+    /// notice taped on the wall beside the station (<see cref="Hang"/>) — a question mark until the building is built, its name
+    /// after. E at a built one where something is picked (the crew rig: a class, the dispenser: a start item) opens its sheet
+    /// on this peer (UI.CampPickScreen); the server checks the pick (<see cref="GameManager.CampPickAllowed"/>).
+    /// Docs/Metaprogression.md.
     /// </summary>
     public class CampStand : Interactable
     {
@@ -23,6 +24,8 @@ namespace Stealth.Level
         static readonly List<CampStand> s_Stands = new();
         public static readonly Registry<CampStand> Stands = new(s_Stands);
 
+        [Tooltip("The paper notice (a world canvas, its readable face toward its −Z): hung on the wall by Hang.")]
+        [SerializeField] internal RectTransform Notice;
         [Tooltip("The notice's text: «?» until the building is built, its name after.")]
         [SerializeField] internal Text Title;
         [Tooltip("Under the «?» of a building not built yet: what builds it (the board's goal, «Исследуйте 1 дом»); empty once built.")]
@@ -37,9 +40,16 @@ namespace Stealth.Level
         MetaSettings m_LevelRules;
 
         public override UseKind Kind => UseKind.CampStand;
-        public override float Reach => 2.4f;
-        public override float AimRadius => 0.8f;
+        public override float Reach => 3.0f;
+        public override float AimRadius => AimWide;
         public override Vector3 Point => transform.position + Vector3.up * 0.9f;
+        /// <summary>
+        /// How wide the aim at a station is: a tall capsule round the use point from the shins to above the head, so the
+        /// crosshair takes the station anywhere on its front (the use point stands half a metre before it).
+        /// </summary>
+        public const float AimWide = 1.15f, AimLow = 0.35f, AimHigh = 1.75f;
+        protected override (Vector3 from, Vector3 to, float radius) Span =>
+            (transform.position + Vector3.up * AimLow, transform.position + Vector3.up * AimHigh, AimWide);
 
         /// <summary>Sets up the stand as <paramref name="building"/>'s place.</summary>
         public void Setup(CampBuilding building)
@@ -47,6 +57,12 @@ namespace Stealth.Level
             Building = building;
             m_ShownLevel = -1;
             Configure((int)building);
+        }
+
+        /// <summary>Tapes the notice on the wall: its middle at <paramref name="at"/>, its face along the pose's +Z (world).</summary>
+        public void Hang(Pose at)
+        {
+            if (Notice != null) Notice.SetPositionAndRotation(at.position, at.rotation * Quaternion.Euler(0f, 180f, 0f));
         }
 
         protected override void OnEnable()

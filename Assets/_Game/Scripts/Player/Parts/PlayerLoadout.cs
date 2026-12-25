@@ -51,7 +51,7 @@ namespace Stealth.Player
             if (done && m_Player.Choosing)
             {
                 m_Player.Choosing = false;
-                GameManager.StandUpServer(m_Player); // up from the seat by the campfire
+                GameManager.StandUpServer(m_Player); // up from the seat round the common room's rug
                 if (InRun && View != null && View.InCamp) CampItemsServer(); // (the picks kept from the last run: in the backpack at once)
             }
             if (!InRun) return;
@@ -179,7 +179,7 @@ namespace Stealth.Player
 
         internal bool ChoosingView;
 
-        /// <summary>Owner, on the start screen: the camera stands at the campfire and looks at the figure on its seat.</summary>
+        /// <summary>Owner, on the start screen: the camera stands behind the seats' ring's middle and looks at the figure on its seat.</summary>
         internal void ShowChoosingView()
         {
             if (!InRun || !Choosing.ChoosingCamera(m_Player, out var at, out var rotation)) return;

@@ -74,7 +74,7 @@ namespace Stealth.Player
                 // the sewer between houses (the run's start): everyone at its spawns. A house's own sewer under it puts nobody
                 // anywhere: the team goes down the exit hatch and up again by itself
                 PlacedSewer = sewer;
-                int slot = PlayerLooks.SlotOf(m_Player.ClientId);
+                int slot = sewer.Plan?.Camp != null ? CampPlan.SeatOf(m_Player.ClientId) : PlayerLooks.SlotOf(m_Player.ClientId); // (the bunker: by one's own bed)
                 TeleportOwner(sewer.SpawnFor(slot), sewer.SpawnRotation(slot));
                 m_Player.Motor.SetPitch(0f);
                 m_Player.SafeCracking.LeaveAllModes();

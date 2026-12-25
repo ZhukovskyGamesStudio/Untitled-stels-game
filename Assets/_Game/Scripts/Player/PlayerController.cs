@@ -422,7 +422,7 @@ namespace Stealth.Player
             Motor.InHatch = InHatch;
             Placement.UpdateLadder(input, Time.deltaTime);
             Placement.UpdatePassThrough();
-            Motor.Seated = SeatIndex >= 0 || Climbing || Choosing; // on the ladder: the view turns, the ladder moves the body; picking the look: on the seat by the fire
+            Motor.Seated = SeatIndex >= 0 || Climbing || Choosing; // on the ladder: the view turns, the ladder moves the body; picking the look: on the edge of their bed
             var pcGearCraftedMark = s_PcGearCrafted.Auto();
             UseActions.HoldLook();
             Loadout.UpdateGearMotion();
@@ -760,10 +760,10 @@ namespace Stealth.Player
             CraftedGear.TiredReplicated = (flags & 1) != 0;
         }
 
-        /// <summary>The class picked at the camp's HR tent (index in <see cref="ItemCatalog.ClassTools"/>; <see cref="MetaRules.NoPick"/>: none), server-decided, replicated.</summary>
+        /// <summary>The class picked at the crew rig (index in <see cref="ItemCatalog.ClassTools"/>; <see cref="MetaRules.NoPick"/>: none), server-decided, replicated.</summary>
         public int LoadoutClass { get; internal set; } = MetaRules.NoPick;
 
-        /// <summary>The start item picked at the camp's food storehouse (index in <see cref="ItemCatalog.StartItems"/>; <see cref="MetaRules.NoPick"/>: none), replicated.</summary>
+        /// <summary>The start item picked at the camp's Supplies (the dispenser) (index in <see cref="ItemCatalog.StartItems"/>; <see cref="MetaRules.NoPick"/>: none), replicated.</summary>
         public int LoadoutItem { get; internal set; } = MetaRules.NoPick;
 
         /// <summary>

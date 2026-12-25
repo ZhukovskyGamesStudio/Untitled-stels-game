@@ -300,7 +300,7 @@ namespace Stealth.UI
             Level.UseKind.Crate or Level.UseKind.Mimic => ReticleIcon.Crate, // (a mimic passes for a crate)
             Level.UseKind.MedTable => ReticleIcon.Heal,
             Level.UseKind.Workbench => ReticleIcon.Craft,
-            Level.UseKind.CampStand => ReticleIcon.Hand, // (the camp's HR tent, its storehouse: pick a class, a start item)
+            Level.UseKind.CampStand => ReticleIcon.Hand, // (the crew rig, its storehouse: pick a class, a start item)
             Level.UseKind.Stall => ReticleIcon.Hand,     // (a sewer stall: a blueprint, a trade)
             Level.UseKind.Courier => ReticleIcon.Hand,   // (the reactor's courier: hand it the part)
             Level.UseKind.Chief => ReticleIcon.Hand,     // (the camp's chief: talk, take his errand)

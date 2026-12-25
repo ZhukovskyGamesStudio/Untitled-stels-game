@@ -482,7 +482,7 @@ namespace Stealth.Player
             var car = TheCar;
             int seat = m_Player.SeatIndex;
             if (seat >= 0 && car.Seats[seat] != null) Rig.transform.position = car.Seats[seat].position - Vector3.up * PlayerUseActions.ModelUnderSeat;
-            // on the seat by the campfire while picking the look: the player stands on the seat's top, the sitting body
+            // on the seat round the common room's rug while picking the look: the player stands on the seat's top, the sitting body
             // under it as in the car (its hips on the seat)
             else Rig.transform.localPosition = Vector3.down * (m_Sink + (m_Player.Choosing ? PlayerUseActions.ModelUnderSeat : 0f));
         }

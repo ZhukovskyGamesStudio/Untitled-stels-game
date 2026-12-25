@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Stealth.UI
 {
     /// <summary>
-    /// The camp of survivors' progress board (prefab Level/Sewer/Camp/CampBoard, put by Level.SewerLocation where
+    /// The bunker's progress board (prefab Level/Sewer/Bunker/BunkerBoard, put by Level.SewerLocation where
     /// Level.CampPlan.Board says; Docs/Metaprogression.md, section 4): a line per building from <see cref="MetaRules.Board"/> —
     /// all four seen from the start, the menu of goals for tonight. Not built: «?», the condition and the count; built: the
     /// name, the level, what is open and the next step, its reward «?»; a level the board has not shown yet wears a «new»

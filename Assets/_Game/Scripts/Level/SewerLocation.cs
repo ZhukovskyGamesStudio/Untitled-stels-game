@@ -103,21 +103,21 @@ namespace Stealth.Level
         [Serializable]
         public class CampKit
         {
-            [Tooltip("Each building on its plot with a stage per level (CampBuildingView), in CampBuilding's order: HR tent, food storehouse, barracks, reactor.")]
+            [Tooltip("Each building's station in its room with a stage per level (CampBuildingView), in CampBuilding's order: the crew rig, the dispenser, the quarters' beds, the reactor.")]
             public CampBuildingView[] Buildings = Array.Empty<CampBuildingView>();
-            [Tooltip("The camp's other pieces, in CampPieceKind's order (small tent, big tent, canopy, fire barrel, garland, table, deck, garden, crates, barrels, cordon, campfire, chair, rack).")]
+            [Tooltip("The bunker's room pieces (partitions, the blast gates, the cordon, the AI's and the rooms' things, the old facility's floors, ceilings, outer walls and front), in CampPieceKind's order up to the stations' parts.")]
             public GameObject[] Pieces = Array.Empty<GameObject>();
             [Tooltip("The progress board (CampPlan.Board; UI.CampBoardView fills itself).")]
             public MonoBehaviour Board;
-            [Tooltip("A person living down here: its body's collider (players do not walk through it) and its head's turn (Resident); the person (People.Make) goes under it.")]
+            [Tooltip("A rescued person in the quarters: its body's collider (players do not walk through it) and its head's turn (Resident); the person (People.Make) goes under it.")]
             public Resident Person;
-            [Tooltip("The camp's chief by the HR tent (CampChief): gives the team the camp's nearest goal.")]
+            [Tooltip("The AI's terminal in the ops room (CampChief): gives the team the camp's nearest goal.")]
             public CampChief Chief;
-            [Tooltip("A newcomer's seat by the campfire (CampSeat): a keg with the player's name, one per seat (CampPlan.Seats).")]
+            [Tooltip("A player's bed in the bunkroom (CampSeat): made up with the player's name on tape while they are in, its blanket folded otherwise; one per seat (CampPlan.Seats).")]
             public CampSeat Seat;
         }
 
-        [Header("The camp of survivors (the run's first sewer: CampPlan)")]
+        [Header("The team's bunker (the run's first sewer: CampPlan)")]
         [SerializeField] internal CampKit Camp = new();
         /// <summary>
         /// Where a tunnel's panel hangs, in its mouth's frame (+X into the tunnel): a little inside the tunnel, over the
@@ -278,8 +278,8 @@ namespace Stealth.Level
                 foreach (var use in Gate.GetComponentsInChildren<Interactable>()) use.Configure(0);
             }
 
-            // where the team stands when it comes down: at the exit's ladder (after a house), at the campfire (the camp: by
-            // their seats, CampPlan.Seat)
+            // where the team stands when it comes down: at the exit's ladder (after a house), in the bunkroom (the bunker: by
+            // their beds, CampPlan.StandBy)
             var spawns = new List<Pose>();
             for (int i = 0; i < (plan.Camp != null ? CampPlan.Seats : 4); i++)
             {
@@ -293,14 +293,15 @@ namespace Stealth.Level
                 spawns.Add(new Pose(transform.TransformPoint(from), transform.rotation * Quaternion.Euler(0f, -90f, 0f))); // towards the gate
             }
             Spawns = spawns.ToArray();
-            // the camp of survivors (the run's first sewer): its buildings' places
+            // the bunker (the run's first sewer): each building's place at its station, its notice on the wall beside it
             if (CampStandPrefab != null)
-                foreach (var (building, at, yaw) in plan.CampStands)
+                foreach (var spot in plan.CampStands)
                 {
                     var stand = Instantiate(CampStandPrefab, transform);
-                    stand.name = $"Camp{building}";
-                    stand.transform.SetLocalPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
-                    stand.Setup(building);
+                    stand.name = $"Camp{spot.Building}";
+                    stand.transform.SetLocalPositionAndRotation(spot.At, spot.Notice.rotation);
+                    stand.Setup(spot.Building);
+                    stand.Hang(new Pose(transform.TransformPoint(spot.Notice.position), transform.rotation * spot.Notice.rotation));
                 }
             // a stall of the camp's barracks (sewers under houses): whether it stands follows the camp (SewerStallView)
             if (plan.HasStall && StallPrefab != null)
@@ -446,14 +447,19 @@ namespace Stealth.Level
             return go;
         }
 
-        /// <summary>The hall of the plan from the kit's tiles (SewerHall: hall-local from the plan's HubX).</summary>
+        /// <summary>
+        /// The hall of the plan from the kit's tiles (SewerHall: hall-local from the plan's HubX); in the bunker's hall only
+        /// the sewer's part of it, the car's bay (the building has its own floors, ceilings and walls: <see cref="CampPlan.SewerCell"/>).
+        /// </summary>
         void BuildHall(SewerPlan plan)
         {
             var hall = plan.Hall;
             var hub = new Vector3(plan.HubX, 0f, 0f);
             var kit = HallKits != null && HallKits.Length > 0 ? HallKits[Mathf.Clamp(hall.Height, 0, HallKits.Length - 1)] : null;
+            bool camp = plan.Camp != null;
             foreach (var c in hall.Ordered)
             {
+                if (camp && !CampPlan.SewerCell(c)) continue;
                 var at = hub + SewerHall.CellCentre(c);
                 Put(HallFloor, $"HallFloor{c.x}_{c.y}", at);
                 if (kit != null) Put(kit.Vault, $"HallVault{c.x}_{c.y}", at);
@@ -461,15 +467,18 @@ namespace Stealth.Level
             if (kit == null) return;
             foreach (var e in hall.Edges)
             {
+                if (camp && !CampPlan.SewerCell(e.Cell)) continue;
                 var piece = e.Kind switch { HallSide.Entry => kit.Entry, HallSide.Mouth => kit.Mouth, _ => kit.Wall };
                 PutAt(piece, $"Hall{e.Kind}{e.Cell.x}_{e.Cell.y}_{e.Out.x}_{e.Out.y}", hub + e.Frame.position, e.Frame.rotation);
             }
-            foreach (var v in hall.Columns) Put(kit.Column, $"HallColumn{v.x}_{v.y}", hub + SewerHall.Corner(v));
-            for (int i = 0; i < hall.Arches.Count; i++) PutAt(kit.Arch, $"HallArch{i}", hub + hall.Arches[i].position, hall.Arches[i].rotation);
+            foreach (var v in hall.Columns)
+                if (!camp || CampPlan.SewerCorner(v)) Put(kit.Column, $"HallColumn{v.x}_{v.y}", hub + SewerHall.Corner(v));
+            for (int i = 0; i < hall.Arches.Count; i++)
+                if (!camp || CampPlan.InSewer(hall.Arches[i].position)) PutAt(kit.Arch, $"HallArch{i}", hub + hall.Arches[i].position, hall.Arches[i].rotation);
             for (int i = 0; i < hall.Lamps.Count; i++)
             {
+                if (camp && !CampPlan.InSewer(hall.Lamps[i].position)) continue;
                 var lamp = PutAt(Lamp, $"HallLamp{i}", hub + hall.Lamps[i].position, hall.Lamps[i].rotation);
-                bool camp = plan.Camp != null;
                 SewerLamp.Set(lamp, plan.LampColor, plan.LampIntensity * (camp ? SewerPlan.CampLampBoost : 1f), camp ? SewerPlan.CampLampRange : 14f);
             }
         }
@@ -484,7 +493,7 @@ namespace Stealth.Level
         int m_CampVersion;
         MetaSettings m_CampRulesOf;
 
-        /// <summary>A person of the camp put in the sewer, and its place and when it is there.</summary>
+        /// <summary>A rescued person put in the bunker, and its place and when it is there.</summary>
         sealed class CampPerson
         {
             public Resident Body { get; init; }
@@ -492,9 +501,9 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// The camp in the run's first sewer (<see cref="SewerPlan.Camp"/>): every building with all its stages and every piece
-        /// of every stage, all put now; which show follows the host's camp (<see cref="UpdateCamp"/>: on a client it may come a
-        /// moment after the sewer is built).
+        /// The bunker in the run's first sewer (<see cref="SewerPlan.Camp"/>): every station with all its stages and every
+        /// piece of every stage, all put now; which show follows the host's camp (<see cref="UpdateCamp"/>: on a client it may
+        /// come a moment after the sewer is built).
         /// </summary>
         void BuildCamp(SewerPlan plan)
         {
@@ -534,17 +543,17 @@ namespace Stealth.Level
                 chief.transform.SetLocalPositionAndRotation(plan.Camp.Chief.position, plan.Camp.Chief.rotation);
                 chief.Setup();
             }
-            // the seats round the campfire, one per player who comes (CampSeat shows its own)
+            // the team's beds in the bunkroom, one per player (CampSeat makes up its player's)
             if (Camp.Seat != null)
                 for (int i = 0; i < CampPlan.Seats; i++)
                 {
                     var seat = Instantiate(Camp.Seat, transform);
-                    seat.name = $"CampSeat{i}";
-                    var (at, yaw) = plan.Camp.Seat(i);
+                    seat.name = $"CampBed{i}";
+                    var (at, yaw) = plan.Camp.Beds[i];
                     seat.transform.SetLocalPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
                     seat.Setup(i);
                 }
-            // its people: the same every run (they live here), each a person of the character editor
+            // the rescued personnel in the quarters: the same every run, each a person of the character editor
             for (int n = 0; n < plan.Camp.Residents.Count; n++)
             {
                 var at = plan.Camp.Residents[n];
@@ -552,11 +561,11 @@ namespace Stealth.Level
                 var body = Instantiate(Camp.Person, transform);
                 body.name = $"CampPerson{n}";
                 body.transform.SetLocalPositionAndRotation(at.Pose.position, at.Pose.rotation);
-                body.Dress(CampResidentRules.LookOf(n), n % PlayerLooks.Slots, at.Crouch, at.Seated, CampResidentRules.CarriesPack(n));
+                body.Dress(CampResidentRules.LookOf(n), n % PlayerLooks.Slots, pack: CampResidentRules.CarriesPack(n));
                 body.gameObject.SetActive(false);
                 m_CampPeople.Add(new CampPerson { Body = body, At = at });
             }
-            // the camp is lived in: its own lights brighter than the prefabs' (the stalls under houses keep theirs)
+            // the bunker is lived in: its own lights brighter than the prefabs' (the stalls under houses keep theirs)
             foreach (var light in transform.GetComponentsInChildren<Light>(true))
                 if (light.GetComponentInParent<CampBuildingView>(true) != null || m_CampPieces.Exists(p => light.transform.IsChildOf(p.go.transform)))
                 {
@@ -584,9 +593,9 @@ namespace Stealth.Level
             m_CampKey = key;
             foreach (var view in m_CampBuildings) view.Show(MetaRules.Level(view.Building, camp, rules));
             int stage = MetaRules.CampStage(camp, rules);
-            foreach (var (go, piece) in m_CampPieces) go.SetActive(piece.Shown(stage, b => MetaRules.Level(b, camp, rules)));
+            foreach (var (go, piece) in m_CampPieces) go.SetActive(piece.Shown(stage));
             foreach (var p in m_CampPeople)
-                if (p.Body != null) p.Body.gameObject.SetActive(p.At.Shown(stage, b => MetaRules.Level(b, camp, rules)));
+                if (p.Body != null) p.Body.gameObject.SetActive(p.At.Shown(b => MetaRules.Level(b, camp, rules)));
         }
 
         // ------------------------------------------------------------------ queries

@@ -1,11 +1,10 @@
 using Stealth.Game;
-using Stealth.Player;
 
 namespace Stealth.Level
 {
     /// <summary>
-    /// The camp's chief (<see cref="CampChief"/>, Docs/Metaprogression.md): who he is, what he calls out (aloud: his voice, no text) to bring
-    /// the team over while he has an errand to give, and what he says giving it. Pure: the time, the team's size and the camp come
+    /// The bunker AI's errands (<see cref="CampChief"/>, its terminal; Docs/Metaprogression.md): what it calls out (aloud: its voice, no
+    /// text) to bring the team over while it has an errand to give, and what it says giving it. Pure: the time, the team's size and the camp come
     /// as parameters.
     /// </summary>
     public static class CampChiefRules
@@ -46,30 +45,5 @@ namespace Stealth.Level
 
         /// <summary>A line's key spoken to one player («айтишник, ты…») or to several («айтишники, вы…»).</summary>
         public static string Line(string key, int players) => key + (players > 1 ? ".many" : ".one");
-
-        /// <summary>
-        /// The chief's look: the same person every run and on every peer (index −2 of the camp's people stream: the courier
-        /// is −1, the residents 0…), grey, bearded, in glasses, a vest, boots and a cap — not like anyone else down here.
-        /// </summary>
-        public static HumanLook Look()
-        {
-            var rng = new System.Random(LevelRandom.Mix(Salt.CampPeople, -2, 0));
-            var look = HumanLookRules.Random(() => (float)rng.NextDouble());
-            look.Person = (byte)(1 + rng.Next(PlayerLooks.Slots));
-            look.Hair = (byte)(System.Array.IndexOf(HumanLookRules.HairStyles, "crop") + 1);
-            look.HairTone = (byte)HumanLookRules.HairColours.Length; // grey: the last
-            Wear(look, "top", "vest");
-            Wear(look, "feet", "boots");
-            Wear(look, "head", "cap");
-            Wear(look, "eyes", "glasses");
-            Wear(look, "beard", "beard");
-            return look;
-        }
-
-        static void Wear(HumanLook look, string slot, string item)
-        {
-            int s = System.Array.IndexOf(HumanLookRules.WearSlots, slot);
-            look.Wear[s] = (byte)(System.Array.IndexOf(HumanLookRules.WearItems[s], item) + 1);
-        }
     }
 }

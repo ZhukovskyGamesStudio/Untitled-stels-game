@@ -52,7 +52,7 @@ namespace Stealth.Dev
             var t = sewer.transform;
             float x0 = plan.HubX + SewerHall.Wall, x1 = x0 + SewerHall.Cell * SewerHall.CampLength;
 
-            // the chief by the HR tent, a fresh camp: his «!» and a call, then talked to — the errand on everyone's notes
+            // the AI's terminal, a fresh camp: its «!» and a call, then used — the errand on everyone's notes
             for (int b = 0; b < MetaProgress.BuildingCount; b++) gm.CampSite.CheatCampServer((CampBuilding)b, 0);
             var chief = Object.FindAnyObjectByType<CampChief>();
             if (chief == null) Log("FAIL: no chief in the camp");
@@ -130,15 +130,15 @@ namespace Stealth.Dev
                 yield return Shot($"06_resident_{shown++}");
             }
 
-            // the campfire as a newcomer's start screen sees it: from the fire at our own seat, our name on it
+            // the bunkroom as a newcomer's start screen sees it: from across the room at our own bed, our name on it
             if (gm.Choosing.ChoosingCamera(Me, out var camAt, out var camTurn))
             {
-                var seat = camAt + camTurn * Vector3.forward * 3f;
+                var seat = camAt + camTurn * Vector3.forward * Stealth.Game.PickingRules.Out;
                 LookFrom(new Vector3(camAt.x, t.position.y + 0.1f, camAt.z), seat);
                 yield return new WaitForSeconds(0.6f);
-                yield return Shot("07a_campfire_seat");
+                yield return Shot("07a_bunkroom_bed");
             }
-            // a newcomer's start screen for real: we sit down on our seat (the camera at the fire), then get up
+            // a newcomer's start screen for real: we sit down on our bed (the camera across the room), then get up
             Me.Loadout.BeginChoosingServer();
             GameManager.SitDownServer(Me);
             yield return new WaitForSeconds(1.5f);

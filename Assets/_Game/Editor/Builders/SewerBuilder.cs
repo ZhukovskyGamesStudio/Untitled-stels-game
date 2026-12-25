@@ -159,23 +159,13 @@ namespace Stealth.EditorTools
                 foreach (var c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
                 return root;
             });
-            // a building's place in the camp of survivors (CampStand, M4 of Docs/Metaprogression.md; the buildings' own models
-            // come later): two of the sewer's crates side by side as a counter, a paper notice tilted up on it — «?» until the
+            // a building's place at its station in the bunker (CampStand, Docs/Metaprogression.md): the use point on the root
+            // before the station and a paper notice the stand tapes on the wall beside it (CampStand.Hang) — «?» until the
             // building is built, its name after
             var campStand = Prefab($"{SewerKit}/CampStand.prefab", () =>
             {
                 var root = new GameObject("CampStand");
                 var stand = root.AddComponent<CampStand>();
-                foreach (float side in new[] { -0.33f, 0.33f })
-                {
-                    var box = KitPiece("sewer_crate", false);
-                    box.name = "Crate";
-                    box.transform.SetParent(root.transform, false);
-                    box.transform.localPosition = new Vector3(side, 0f, 0f);
-                    var c = box.AddComponent<BoxCollider>();
-                    c.center = new Vector3(0f, 0.3f, 0f);
-                    c.size = new Vector3(0.62f, 0.6f, 0.62f);
-                }
                 var face = new GameObject("Notice", typeof(RectTransform));
                 face.transform.SetParent(root.transform, false);
                 var canvas = face.AddComponent<Canvas>();
@@ -184,8 +174,9 @@ namespace Stealth.EditorTools
                 var rt = (RectTransform)face.transform;
                 rt.sizeDelta = new Vector2(560f, 300f);
                 rt.localScale = Vector3.one * 0.002f; // 1.1 x 0.6 m
-                rt.localPosition = new Vector3(0f, 0.92f, 0.05f);
-                rt.localRotation = Quaternion.Euler(12f, 180f, 0f); // propped up on the counter, its face to the road (+Z), leaning back
+                rt.localPosition = new Vector3(0f, 1.55f, 0f);
+                rt.localRotation = Quaternion.Euler(0f, 180f, 0f); // its face along the root's +Z (CampStand.Hang moves it onto the wall)
+                stand.Notice = rt;
                 Card(rt, UiPalette.Paper);
                 Tape(rt, UIBuilder.TopCenter, new Vector2(0, -4), 120, 3f);
                 var text = Ink(R(rt, "Title", UIBuilder.Center, UIBuilder.Center, new Vector2(0, 22), new Vector2(520f, 190f)), "?", 110, TextAnchor.MiddleCenter, Face.Hand);
@@ -327,7 +318,7 @@ namespace Stealth.EditorTools
             AssetDatabase.SaveAssets();
         }
 
-        static Material SewerPart(string n)
+        internal static Material SewerPart(string n)
         {
             if (n.StartsWith("Grate")) return SewerMat("SewerGrate");
             if (n.StartsWith("Stripe") || n.StartsWith("AccentHandle")) return SewerMat("SewerStripe");
@@ -381,7 +372,7 @@ namespace Stealth.EditorTools
         /// returned, and the halo beside it ("Halo": a short point light a step off the wall, no shadows) that lights the
         /// wall round the lamp, the vault and the floor under it (<see cref="Stealth.Level.SewerLamp"/>).
         /// </summary>
-        static Light SewerLamp(Transform parent, Vector3 pos, float wallYaw, bool shadows, float intensity = 5.5f, float range = 11f, Color? color = null)
+        internal static Light SewerLamp(Transform parent, Vector3 pos, float wallYaw, bool shadows, float intensity = 5.5f, float range = 11f, Color? color = null)
         {
             SewerModel("sewer_lamp", parent, pos, wallYaw, false);
             var away = Quaternion.Euler(0f, wallYaw, 0f) * Vector3.right;

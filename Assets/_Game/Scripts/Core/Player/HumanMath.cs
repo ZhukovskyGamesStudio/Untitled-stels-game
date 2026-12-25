@@ -120,7 +120,7 @@ namespace Stealth.Player
         /// <summary>
         /// The hand carries what it holds before the chest: holding something and free — not lying, not driving (the hands
         /// are on the wheel), not on a ladder or at a terminal (those takes have both hands busy; at work the left hand
-        /// works, the right keeps its tool). Seated a passenger's (a barrel's, a bench's) hand still holds it.
+        /// works, the right keeps its tool). Seated a passenger's (a newcomer's seat's, a bench's) hand still holds it.
         /// </summary>
         public static bool Carries(bool holding, bool downed, bool driving, BodyPose pose) =>
             holding && !downed && !driving && pose is BodyPose.None or BodyPose.Work;

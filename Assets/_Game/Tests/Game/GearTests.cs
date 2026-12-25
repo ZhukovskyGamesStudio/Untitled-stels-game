@@ -118,13 +118,14 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheStartScreensCameraLooksFromTheCampfireAtTheSitterWithTheNeighboursSeatsInTheFrame()
+        public void TheStartScreensCameraLooksFromAcrossTheBunkroomAtTheSitterOnTheirBed()
         {
-            var camp = CampPlan.Make(0f, new System.Random(3));
+            var camp = CampPlan.Make(0f);
             for (int seat = 0; seat < CampPlan.Seats; seat++)
             {
-                var way = CampPlan.SeatWay(seat);
-                var (cam, look) = PickingRules.Camera(camp.Fire, way);
+                var (at, yaw) = camp.Seat(seat);
+                var front = camp.BedFront(seat);
+                var (cam, look) = PickingRules.Camera(at, front);
                 Vector2 View(Vector3 p)
                 {
                     var l = Quaternion.Inverse(look) * (p - cam);
@@ -132,38 +133,34 @@ namespace Stealth.Tests
                     float t = Mathf.Tan(PickingRules.Fov * 0.5f * Mathf.Deg2Rad);
                     return new Vector2(0.5f + l.x / (l.z * 2f * t * 16f / 9f), 0.5f + l.y / (l.z * 2f * t));
                 }
-                var (at, yaw) = camp.Seat(seat);
-                Assert.AreEqual(CampPlan.SeatRadius, Vector3.Distance(at, camp.Fire), 1e-3f, "round the fire");
-                Assert.Greater(Vector3.Dot(Quaternion.Euler(0f, yaw, 0f) * Vector3.forward, camp.Fire - at), 0f, "its name to the fire");
-                Assert.Less(Vector3.Distance(new Vector3(cam.x, 0f, cam.z), camp.Fire), 1f, "the camera at the fire");
+                Assert.Greater(Vector3.Dot(Quaternion.Euler(0f, yaw, 0f) * Vector3.forward, cam - at), 0f, "facing the camera");
                 var hips = View(at + Vector3.up * CampPlan.SeatTop);
                 var head = View(at + Vector3.up * (CampPlan.SeatTop + 0.8f));
-                var feet = View(at - way * 0.45f);
+                var feet = View(at + front * 0.45f);
                 Assert.AreEqual(0.5f, hips.x, 1e-3f, "the sitter in the middle");
                 Assert.Less(head.y, 0.95f, "the head in the frame");
-                Assert.Greater(feet.y, 0.3f, "the cards fit under the feet");
+                Assert.Greater(feet.y, 0.25f, "the cards fit under the feet");
                 Assert.Greater(head.y - feet.y, 0.4f, "big on the screen");
-                foreach (int n in new[] { seat - 1, seat + 1 })
-                {
-                    float x = View(camp.Seat((n + CampPlan.Seats) % CampPlan.Seats).at + Vector3.up * 0.3f).x;
-                    Assert.IsTrue(x > 0.02f && x < 0.98f, $"seat {seat}: the neighbour's seat in the frame ({x})");
-                }
+                var bedEnd = camp.Beds[seat].at + Quaternion.Euler(0f, yaw, 0f) * Vector3.right * 0.9f + Vector3.up * 0.5f;
+                float x = View(bedEnd).x;
+                Assert.IsTrue(x > 0.02f && x < 0.98f, $"bed {seat}: its own bed's end in the frame ({x})");
             }
         }
 
         [Test]
-        public void EveryPlayerHasTheirOwnSeatAndGetsUpBehindIt()
+        public void EveryPlayerHasTheirOwnBedAndGetsUpInFrontOfIt()
         {
-            var camp = CampPlan.Make(0f, new System.Random(3));
-            CollectionAssert.AreEqual(Enumerable.Range(0, 8), Enumerable.Range(0, 8).Select(i => CampPlan.SeatOf((ulong)i)), "the first eight joiners: a seat each");
+            var camp = CampPlan.Make(0f);
+            CollectionAssert.AreEqual(Enumerable.Range(0, 8), Enumerable.Range(0, 8).Select(i => CampPlan.SeatOf((ulong)i)), "the first eight joiners: a bed each");
             for (int seat = 0; seat < CampPlan.Seats; seat++)
             {
                 var (at, _) = camp.Seat(seat);
                 var (up, yaw) = camp.StandBy(seat);
-                Assert.Greater(Vector3.Distance(up, camp.Fire), Vector3.Distance(at, camp.Fire) + 0.6f, "behind the seat, out from the fire");
-                Assert.Greater(Vector3.Dot(Quaternion.Euler(0f, yaw, 0f) * Vector3.forward, camp.Fire - up), 0f, "facing the fire");
-                Assert.IsTrue(CampPlan.Inside.Contains(new Vector2(up.x, up.z)), "in the room");
-                for (int o = 0; o < seat; o++) Assert.Greater(Vector3.Distance(at, camp.Seat(o).at), 1.2f, "room between the seats");
+                var front = camp.BedFront(seat);
+                Assert.Greater(Vector3.Dot(up - at, front), 0.6f, "in front of the bed");
+                Assert.Greater(Vector3.Dot(Quaternion.Euler(0f, yaw, 0f) * Vector3.forward, front), 0.99f, "facing out into the room");
+                Assert.IsTrue(CampPlan.Inside.Contains(new Vector2(up.x, up.z)), "in the building");
+                for (int o = 0; o < seat; o++) Assert.Greater(Vector3.Distance(at, camp.Seat(o).at), 1.2f, "room between the sitters");
             }
         }
 

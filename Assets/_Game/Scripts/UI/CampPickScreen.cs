@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// A camp stand's sheet, open (E at a built HR tent or food storehouse: <see cref="PlayerController.AtCamp"/>): a card per
+    /// A camp stand's sheet, open (E at a built crew room's rig or Supplies (the dispenser): <see cref="PlayerController.AtCamp"/>): a card per
     /// class or start item (<see cref="CampPickCardView"/>) — the ones the building's level has opened with their picture and
     /// name, the rest as question marks (Docs/Metaprogression.md: what comes next is a riddle). A click picks it (again:
     /// takes nothing), the server checks (<see cref="PlayerController.RequestCampPick"/>); the tick shows the pick the server

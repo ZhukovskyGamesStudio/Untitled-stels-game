@@ -9,15 +9,15 @@ namespace Stealth.Game
     public class MetaSettings
     {
         [Header("Thresholds (all-time counters)")]
-        [Tooltip("Houses the team must get through (drive on to the next one), in total over all runs, for each level of the HR tent. Every level opens one more class, in the order of ItemCatalog.ClassTools (screwdriver, keyboard, radio, tablet).")]
+        [Tooltip("Houses the team must get through (drive on to the next one), in total over all runs, for each level of the crew room's rig. Every level opens one more class, in the order of ItemCatalog.ClassTools (screwdriver, keyboard, radio, tablet).")]
         [SerializeField] internal int[] HrSteps = { 1, 3, 7, 15 };
-        [Tooltip("Items burned in the car's engine, in total over all runs, for each level of the food storehouse.")]
+        [Tooltip("Items burned in the car's engine, in total over all runs, for each level of Supplies (the dispenser).")]
         [SerializeField] internal int[] StorehouseSteps = { 50, 150, 350, 750 };
         [Tooltip("People rescued (hostages freed), in total over all runs, for each level of the barracks. Every level opens one more kind of stall in the sewers (the draftsman, the collector, the third one).")]
         [SerializeField] internal int[] BarracksSteps = { 1, 3, 7 };
 
         [Header("What the levels open")]
-        [Tooltip("How many start items (ItemCatalog.StartItems, in their order: flashlight, medkit, coffee, finder, boots) each level of the food storehouse opens, level 1 first.")]
+        [Tooltip("How many start items (ItemCatalog.StartItems, in their order: flashlight, medkit, coffee, finder, boots) each level of Supplies (the dispenser) opens, level 1 first.")]
         [SerializeField] internal int[] StartItemsByLevel = { 2, 3, 4, 5 };
 
         [Header("Sewer stalls (the barracks)")]
@@ -25,7 +25,7 @@ namespace Stealth.Game
         [SerializeField] internal float[] StallChance = { 0.4f, 0.5f, 0.6f };
 
         [Header("How lived-in the camp looks")]
-        [Tooltip("The sum of every building's level the camp needs for each stage past the first (CampPlan: 0 — a few tents and a fire, then more tents and garlands, a common table and a second fire, decks and a garden).")]
+        [Tooltip("The sum of every building's level the camp needs for each stage past the first (CampPlan: 0 — the bare bunker round the AI's core, then its eyes in the rooms, the kitchen, the long table, more racks and screens, the washroom open, the AI's cabinet and the map table).")]
         [SerializeField] internal int[] CampStages = { 2, 5, 9 };
 
         [Header("Reactor")]
@@ -143,7 +143,7 @@ namespace Stealth.Game
             return stage;
         }
 
-        /// <summary>How many classes (from the front of <see cref="ItemCatalog.ClassTools"/>) the HR tent opens.</summary>
+        /// <summary>How many classes (from the front of <see cref="ItemCatalog.ClassTools"/>) the crew room's rig opens.</summary>
         public static int OpenClasses(MetaProgress progress, MetaSettings s = null) =>
             Mathf.Min(Level(CampBuilding.Hr, progress, s), ItemCatalog.ClassTools.Length);
 
@@ -151,7 +151,7 @@ namespace Stealth.Game
         public static bool ClassOpen(int index, MetaProgress progress, MetaSettings s = null) =>
             index >= 0 && index < OpenClasses(progress, s);
 
-        /// <summary>How many start items (from the front of <see cref="ItemCatalog.StartItems"/>) the food storehouse opens.</summary>
+        /// <summary>How many start items (from the front of <see cref="ItemCatalog.StartItems"/>) Supplies (the dispenser) opens.</summary>
         public static int OpenStartItems(MetaProgress progress, MetaSettings s = null)
         {
             s ??= Defaults;
@@ -174,7 +174,7 @@ namespace Stealth.Game
         /// <summary>A pick from its nibble (15: <see cref="NoPick"/>).</summary>
         public static int UnpackPick(int nibble) => (nibble & 15) == 15 ? NoPick : nibble & 15;
 
-        /// <summary>The building where a player picks something (the HR tent: a class, the food storehouse: a start item), or false.</summary>
+        /// <summary>The building where a player picks something (the crew room's rig: a class, Supplies (the dispenser): a start item), or false.</summary>
         public static bool PicksAt(CampBuilding building) => building is CampBuilding.Hr or CampBuilding.Storehouse;
 
         /// <summary>A building whose stand opens a sheet: those that pick, and the barracks (the stalls they have opened, to see).</summary>
@@ -298,7 +298,7 @@ namespace Stealth.Game
         public static string StallKey(SewerStall stall) => "camp.stall." + stall.ToString().ToLowerInvariant();
 
         /// <summary>
-        /// The table keys of what <paramref name="building"/> has opened so far, in order: the HR tent's classes, the food
+        /// The table keys of what <paramref name="building"/> has opened so far, in order: the crew room's rig's classes, the food
         /// storehouse's start items, the barracks' stalls; none for the reactor (the board counts its parts).
         /// </summary>
         public static System.Collections.Generic.List<string> OpenKeys(CampBuilding building, MetaProgress progress, MetaSettings s = null)

@@ -4,15 +4,16 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// A building of the camp of survivors on its plot (prefabs Level/Sewer/Camp/Camp&lt;Building&gt;, put by
-    /// <see cref="SewerLocation"/> where <see cref="CampPlan.Buildings"/> says): one child per level, the one of the
-    /// building's level now shown — 0 the marked empty plot, then what it grows into.
+    /// A building's station in its room of the bunker (prefabs Level/Sewer/Bunker/Bunker&lt;Building&gt;, put by
+    /// <see cref="SewerLocation"/> where <see cref="CampPlan.Buildings"/> says): one child per level
+    /// (<see cref="CampPlan.StationParts"/>), the one of the building's level now shown — 0 what lies there broken or bare, then
+    /// what it grows into.
     /// </summary>
     public class CampBuildingView : MonoBehaviour
     {
         [Tooltip("Which building this is.")]
         [SerializeField] internal CampBuilding Building;
-        [Tooltip("What stands on the plot at each level, level 0 (not built: the marked plot) first.")]
+        [Tooltip("What stands in the room at each level, level 0 (not built: bare or broken) first.")]
         [SerializeField] internal GameObject[] Stages = System.Array.Empty<GameObject>();
 
         /// <summary>The level shown now (−1: none yet).</summary>

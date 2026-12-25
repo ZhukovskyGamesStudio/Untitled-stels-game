@@ -10,9 +10,9 @@ using UnityEngine;
 namespace Stealth.Tests
 {
     /// <summary>
-    /// The camp's chief (<see cref="CampChief"/>, <see cref="CampChiefRules"/>, <see cref="MetaRules.ChiefErrand"/>): he
-    /// gives the camp's nearest goal not reached, the errand is done once its counter gets there, he calls one player or
-    /// several, asks about the first sortie only before it, stands by the HR tent off everyone's way, and is himself.
+    /// The bunker AI's errands (<see cref="CampChief"/>, <see cref="CampChiefRules"/>, <see cref="MetaRules.ChiefErrand"/>): it
+    /// gives the camp's nearest goal not reached, the errand is done once its counter gets there, it calls one player or
+    /// several and asks about the first sortie only before it. Where its terminal stands: BunkerLayoutTests.
     /// </summary>
     public class CampChiefTests
     {
@@ -76,55 +76,6 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void HeStandsByTheHrTentOffTheCarsWayTheStandsAndEveryoneElse()
-        {
-            foreach (int seed in new[] { 1, 7, 42 })
-            {
-                var p = SewerPlan.Make(seed, RunMap.StartDepth);
-                var camp = p.Camp;
-                Vector2 L(Vector3 at) => new(at.x - p.HubX, at.z);
-                var chief = L(camp.Chief.position);
-                var hr = camp.Buildings.First(b => b.building == CampBuilding.Hr);
-                Assert.Less(Vector2.Distance(chief, L(hr.at)), 6f, "by the HR tent");
-                Assert.IsTrue(CampPlan.Inside.Contains(chief));
-                foreach (var way in CampPlan.CarWays) Assert.IsFalse(way.Contains(chief), "off the car's ways");
-                foreach (var plot in camp.Buildings)
-                {
-                    var c = L(plot.at);
-                    Assert.IsFalse(new Rect(c.x - CampPlan.PlotHalf, c.y - CampPlan.PlotHalf, 2 * CampPlan.PlotHalf, 2 * CampPlan.PlotHalf).Contains(chief), "off the plots");
-                }
-                foreach (var (_, at, yaw) in camp.Stands)
-                {
-                    var s = L(at);
-                    Assert.Greater(Vector2.Distance(chief, s), 1.5f, "clear of a stand");
-                    // not in the way out from the stand's front to the car's ground
-                    var front = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
-                    var rel = chief - s;
-                    float along = Vector2.Dot(rel, new Vector2(front.x, front.z));
-                    float across = Mathf.Abs(rel.x * front.z - rel.y * front.x);
-                    Assert.IsFalse(along > 0f && across < 1.2f, "not in front of a stand");
-                }
-                for (int stage = 0; stage < CampPlan.Stages; stage++)
-                {
-                    foreach (var x in camp.Pieces.Where(x => x.Shown(stage, _ => stage)))
-                    {
-                        Assert.Greater(Vector2.Distance(chief, L(x.At)), x.Radius + 0.4f, $"stage {stage}: clear of {x.Kind}");
-                        if (x.Kind != CampPieceKind.Garland) continue;
-                        var (a, b) = CampPlan.GarlandPoles(x);
-                        Assert.Greater(Vector2.Distance(chief, L(a)), 0.8f);
-                        Assert.Greater(Vector2.Distance(chief, L(b)), 0.8f);
-                    }
-                    foreach (var r in camp.Residents) Assert.Greater(Vector2.Distance(chief, L(r.Pose.position)), 1.2f, "clear of the camp's people");
-                    Assert.Greater(Vector2.Distance(chief, L(camp.Board.position)), 2f, "clear of the board");
-                }
-                var face = camp.Chief.rotation * Vector3.forward;
-                Assert.Greater(Vector3.Dot(face, (camp.Fire - camp.Chief.position).normalized), 0.7f, "facing the campfire, where newcomers sit");
-                for (int seat = 0; seat < CampPlan.Seats; seat++)
-                    Assert.Greater(Vector2.Distance(chief, L(camp.StandBy(seat).at)), 1.5f, "clear of the campfire's seats");
-            }
-        }
-
-        [Test]
         public void EveryLineHeSaysIsVoicedInBothLanguages()
         {
             var bank = UnityEditor.AssetDatabase.LoadAssetAtPath<Stealth.Audio.SoundBank>("Assets/_Game/Data/SoundBank.asset");
@@ -151,15 +102,6 @@ namespace Stealth.Tests
                 StringAssert.DoesNotContain("{0}", line);
             }
             Assert.AreEqual("Исследуйте 1 дом", string.Format(Loc.T("camp.goal.hr.one", Language.Ru), 1));
-        }
-
-        [Test]
-        public void TheChiefIsHimselfEveryRunAndNoOneElse()
-        {
-            var a = HumanLookRules.Save(CampChiefRules.Look());
-            Assert.AreEqual(a, HumanLookRules.Save(CampChiefRules.Look()));
-            Assert.AreNotEqual(a, HumanLookRules.Save(ReactorCourier.Look()));
-            for (int i = 0; i < 16; i++) Assert.AreNotEqual(a, HumanLookRules.Save(CampResidentRules.LookOf(i)));
         }
     }
 }

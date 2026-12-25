@@ -315,9 +315,9 @@ namespace Stealth.Tests
             Assert.AreEqual(MetaProgress.BuildingCount, start.CampStands.Count, "a stand at every building");
             for (int i = 0; i < start.CampStands.Count; i++)
             {
-                var (building, at, _) = start.CampStands[i];
-                Assert.AreEqual((CampBuilding)i, building);
-                Assert.Greater(at.x, start.HubX, $"{building}: in the camp's hall");
+                var spot = start.CampStands[i];
+                Assert.AreEqual((CampBuilding)i, spot.Building);
+                Assert.Greater(spot.At.x, start.HubX, $"{spot.Building}: in the camp's hall");
             }
             Assert.IsNull(SewerPlan.Make(7, 2).Camp, "no camp between houses");
             Assert.AreEqual(0, SewerPlan.Make(7, 2).CampStands.Count, "not between houses");

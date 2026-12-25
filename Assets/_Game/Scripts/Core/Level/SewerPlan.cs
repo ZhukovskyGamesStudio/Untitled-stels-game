@@ -138,9 +138,8 @@ namespace Stealth.Level
         /// <summary>How far from its wall the courier stands.</summary>
         public const float CourierOff = 0.9f;
 
-        /// <summary>The camp's stands, one in front of each building's plot (sewer-local, facing the hall's middle); empty with no camp.</summary>
-        public IReadOnlyList<(Stealth.Game.CampBuilding building, Vector3 at, float yaw)> CampStands =>
-            Camp != null ? Camp.Stands : System.Array.Empty<(Stealth.Game.CampBuilding, Vector3, float)>();
+        /// <summary>The camp's stands, one at each building's station (sewer-local: where it is used and its notice); empty with no camp.</summary>
+        public IReadOnlyList<CampStandSpot> CampStands => Camp != null ? Camp.Stands : System.Array.Empty<CampStandSpot>();
 
         static readonly Color[] Palette =
         {
@@ -313,7 +312,7 @@ namespace Stealth.Level
             // is the camp's hall, the same shape every run, and the camp in it a stream of its own again
             var hallRng = new System.Random(LevelRandom.Mix(runSeed, Salt.SewerHall, depth + 7));
             p.Hall = afterHouse ? SewerHall.Make(hallRng) : SewerHall.MakeCamp(hallRng);
-            if (!afterHouse) p.Camp = CampPlan.Make(p.HubX, new System.Random(LevelRandom.Mix(runSeed, Salt.Camp, 0)));
+            if (!afterHouse) p.Camp = CampPlan.Make(p.HubX);
             p.RunSeed = runSeed;
             p.Depth = depth;
             if (afterHouse) PlaceStall(p, new System.Random(LevelRandom.Mix(runSeed, Salt.Stalls, depth)));

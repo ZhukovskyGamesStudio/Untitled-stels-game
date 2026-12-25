@@ -6,12 +6,12 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// The camp's chief (prefab Level/Sewer/Camp/CampChief, put by <see cref="SewerLocation"/> where
-    /// <see cref="CampPlan.Chief"/> says, beside the HR tent): while he has an errand to give — none taken, something left
-    /// to build — an exclamation mark hangs over his head and every few seconds he calls the team over aloud
-    /// (<see cref="CampChiefRules"/>, to one player or to several; his voice only, no text). E talks to him: the server gives
+    /// The bunker AI's terminal in the ops room (prefab Level/Sewer/Bunker/BunkerTerminal, put by <see cref="SewerLocation"/>
+    /// where <see cref="CampPlan.Chief"/> says; the AI has no body): while it has an errand to give — none taken, something
+    /// left to build — an exclamation mark hangs over the console and every few seconds it calls the team over aloud
+    /// (<see cref="CampChiefRules"/>, to one player or to several; its voice only, no text). E at the console: the server gives
     /// the team the camp's nearest goal (<see cref="MetaRules.ChiefErrand"/>, GameManager.ChiefServer), shown to everyone
-    /// under the tasks in the top left until it is done; he says what to do.
+    /// under the tasks in the top left until it is done; it says what to do.
     /// </summary>
     public class CampChief : Interactable
     {
@@ -23,15 +23,15 @@ namespace Stealth.Level
         // the scene's one-of-a-kind objects it uses (null when there is none)
         static PlayerController LocalPlayer => PlayerController.Local;
 
-        [Tooltip("The chief himself (a person living down here).")]
-        public Resident Body;
         [Tooltip("The exclamation mark over his head (an icon: shown while he has an errand to give; it turns to the camera and bobs).")]
         [SerializeField] internal Transform Mark;
 
         /// <summary>How far the mark bobs up and down, and how fast.</summary>
         const float BobHeight = 0.06f, BobSpeed = 2.2f;
-        /// <summary>Where his voice comes from (over the root).</summary>
+        /// <summary>Where its voice comes from (the console's loudspeaker, over the root).</summary>
         static readonly Vector3 Mouth = new(0f, 1.6f, 0f);
+        /// <summary>Where one uses it: at the console's keyboard (its front +Z).</summary>
+        static readonly Vector3 Keyboard = new(0f, 1.0f, 0.55f);
 
         Vector3 m_MarkRest;
         int m_LastErrand = -1, m_Call = -1;
@@ -39,15 +39,17 @@ namespace Stealth.Level
         System.Collections.Generic.Dictionary<string, AudioClip> m_Voice;
 
         public override UseKind Kind => UseKind.Chief;
-        public override float Reach => 2.4f;
-        public override float AimRadius => 0.6f;
-        public override Vector3 Point => transform.position + Vector3.up * 1.1f;
+        public override float Reach => 3.0f;
+        public override float AimRadius => 0.9f;
+        public override Vector3 Point => transform.TransformPoint(Keyboard);
+        /// <summary>The aim takes the whole console: from its keyboard up over its screens, wide as the desk.</summary>
+        protected override (Vector3 from, Vector3 to, float radius) Span =>
+            (Point, transform.TransformPoint(Keyboard + new Vector3(0f, 0.75f, -0.25f)), AimRadius);
 
-        /// <summary>Sets him up in the camp: the only one (index 0), dressed as himself.</summary>
+        /// <summary>Sets it up in the camp: the only one (index 0).</summary>
         public void Setup()
         {
             Configure(0);
-            if (Body != null) Body.Dress(CampChiefRules.Look(), 3);
             if (Mark != null) m_MarkRest = Mark.localPosition;
             m_LastErrand = InRun ? View.Errand : -1;
         }

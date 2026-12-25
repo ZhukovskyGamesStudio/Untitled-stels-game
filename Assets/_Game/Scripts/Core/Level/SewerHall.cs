@@ -163,7 +163,7 @@ namespace Stealth.Level
         /// room <see cref="CampLength"/> × <see cref="CampWidth"/> cells (four columns stand free round its middle cell, the
         /// reactor's), and beyond the middle of its far wall the car's bay, <see cref="CampBay"/> cells deep: the three tunnels
         /// leave its last cell to the left, ahead and to the right, to three different places. No tunnel comes in: the room's
-        /// way in is a plain wall, the team starts at the campfire and the car in its bay (a cordon keeps it out of the
+        /// way in is a plain wall, the team starts in the common room and the car in its bay (a cordon keeps it out of the
         /// room: <see cref="CampPlan"/>). The lamps still roll.
         /// </summary>
         public static SewerHall MakeCamp(System.Random rng)

@@ -72,7 +72,7 @@ namespace Stealth.UI
         [Tooltip("The camp from nothing again (the host's save too).")]
         [SerializeField] internal Button CampReset;
 
-        /// <summary>Level buttons per building on the camp tab (0..4: the HR tent and the food storehouse have four levels).</summary>
+        /// <summary>Level buttons per building on the camp tab (0..4: the crew room's rig and Supplies (the dispenser) have four levels).</summary>
         public const int CampLevels = 5;
 
         bool m_Invulnerable, m_Invisible;

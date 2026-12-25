@@ -4,7 +4,7 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// One building's line on the camp's progress board (prefab Level/Sewer/Camp/CampBoard, built by the asset builder): its
+    /// One building's line on the camp's progress board (prefab Level/Sewer/Bunker/BunkerBoard, built by the asset builder): its
     /// name and level («?» until built), what it has opened, the next goal with the count and «?» for its reward, and the
     /// «new» sticker of a level the board has not shown yet.
     /// </summary>

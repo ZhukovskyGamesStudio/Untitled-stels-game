@@ -873,7 +873,7 @@ namespace Stealth.Player
 
         /// <summary>
         /// After the animation, a passenger: his knees and feet drawn in to <see cref="HumanMath.KneesIn"/>, the hands on
-        /// them with them — the Sit take's legs are as wide as a barrel by the fire lets them, in the car they went through
+        /// them with them — the Sit take's legs are as wide as a newcomer's seat lets them, in the car they went through
         /// the neighbour's, the gear console and the wheel's housing.
         /// </summary>
         void DrawKneesIn()

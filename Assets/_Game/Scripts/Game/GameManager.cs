@@ -856,7 +856,7 @@ namespace Stealth.Game
         /// <summary>The team is in the camp of survivors: the run's first sewer, the car not on its way yet.</summary>
         public bool InCamp => Phase == RunPhase.Sewer && Level.Index == RunMap.StartDepth && DriveUntil <= 0;
 
-        /// <summary>Server: a player onto their seat by the campfire, facing the fire (they sit while they pick their look).</summary>
+        /// <summary>Server: a player onto the edge of their bed in the bunkroom, facing out into the room (they sit while they pick their look).</summary>
         public static void SitDownServer(PlayerController p)
         {
             var sewer = GameChoosing.CampSewer;
@@ -865,7 +865,7 @@ namespace Stealth.Game
             p.Placement.PlaceServer(sewer.transform.TransformPoint(at + Vector3.up * CampPlan.SeatTop), yaw + sewer.transform.eulerAngles.y);
         }
 
-        /// <summary>Server: a player up from their seat (the look picked, or a new run): behind it, facing the fire.</summary>
+        /// <summary>Server: a player up from their bed (the look picked, or a new run): in front of it, facing the room.</summary>
         public static void StandUpServer(PlayerController p)
         {
             var sewer = GameChoosing.CampSewer;
