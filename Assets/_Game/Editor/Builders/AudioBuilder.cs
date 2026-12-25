@@ -168,13 +168,20 @@ namespace Stealth.EditorTools
                 EditorUtility.SetDirty(Bank);
             }
             {
-                // the camp chief's lines: every chief_*.wav (a clip per line and language)
-                var chief = AssetDatabase.FindAssets("chief_ t:AudioClip", new[] { $"{AudioDir}/Voices" })
+                // the camp chief's lines and the AI's over the car's terminal: every chief_*.wav, ai_*.wav (a clip per line and language)
+                AudioClip[] Voices(string prefix) => AssetDatabase.FindAssets($"{prefix} t:AudioClip", new[] { $"{AudioDir}/Voices" })
                     .Select(g => AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(g)))
-                    .Where(c => c != null && c.name.StartsWith("chief_")).OrderBy(c => c.name).ToArray();
+                    .Where(c => c != null && c.name.StartsWith(prefix)).OrderBy(c => c.name).ToArray();
+                var chief = Voices("chief_");
                 if (Bank.ChiefVoice == null || Bank.ChiefVoice.Length != chief.Length || Bank.ChiefVoice.Any(c => c == null))
                 {
                     Bank.ChiefVoice = chief;
+                    EditorUtility.SetDirty(Bank);
+                }
+                var ai = Voices("ai_");
+                if (Bank.AiVoice == null || Bank.AiVoice.Length != ai.Length || Bank.AiVoice.Any(c => c == null))
+                {
+                    Bank.AiVoice = ai;
                     EditorUtility.SetDirty(Bank);
                 }
             }

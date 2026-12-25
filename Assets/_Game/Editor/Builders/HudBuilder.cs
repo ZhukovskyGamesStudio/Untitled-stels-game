@@ -268,27 +268,32 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// The drive's report (prefab UI/DriveReport): the last house's titles — a row per player with their title in amber
-        /// capitals on a steel plate — on a world-space canvas the HUD lays on the car's windscreen from outside, one for the team.
+        /// capitals on a steel plate — on a world-space canvas the HUD lays on the car's windscreen from outside, one for the
+        /// team. The van's own screens show the same (prefab UI/DriveScreen): dark glass instead of the plate, bigger letters.
         /// </summary>
         static void BuildStatsPanel(GameHUD hud, Transform root)
         {
-            hud.DriveReportPrefab = Prefab(UiPrefabsDir + "/DriveReport.prefab", BuildDriveReport).GetComponent<DriveReportView>();
+            hud.DriveReportPrefab = Prefab(UiPrefabsDir + "/DriveReport.prefab", () => BuildDriveReport("DriveReport", false)).GetComponent<DriveReportView>();
+            hud.DriveScreenPrefab = Prefab(UiPrefabsDir + "/DriveScreen.prefab", () => BuildDriveReport("DriveScreen", true)).GetComponent<DriveReportView>();
         }
 
-        static GameObject BuildDriveReport()
+        static GameObject BuildDriveReport(string name, bool screen)
         {
-            var go = new GameObject("DriveReport", typeof(RectTransform));
+            var go = new GameObject(name, typeof(RectTransform));
             var canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             go.AddComponent<CanvasScaler>().dynamicPixelsPerUnit = 4f;
             var rt = (RectTransform)go.transform;
             rt.sizeDelta = new Vector2(760, 446);
-            rt.localScale = Vector3.one * 0.0015f; // ~1.15 x 0.68 m: it lies on the windscreen (the HUD sizes it by DriveReportView.Height)
+            rt.localScale = Vector3.one * 0.0015f; // ~1.15 x 0.68 m: it lies on the windscreen (the HUD sizes it: DriveReportView.PlaceBefore, PlaceOn)
             var report = go.AddComponent<DriveReportView>();
             var panel = R(go.transform, "HouseStats", UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(760, 446));
             report.Panel = panel.gameObject;
-            MetalBuilder.Plate(panel);
-            report.Header = MetalBuilder.Etched(R(panel, "Header", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -16), new Vector2(720, 36)), "—", 26, TextAnchor.LowerCenter, Face.Caps);
+            // (a screen is read from across the car, and the small one on the dash from the seats behind it: bigger letters)
+            int S(int plate, int glass) => screen ? glass : plate;
+            if (screen) Img(Stretch(panel, "Glass"), UiPalette.ScreenDark);
+            else MetalBuilder.Plate(panel);
+            report.Header = MetalBuilder.Etched(R(panel, "Header", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -16), new Vector2(720, 36)), "—", S(26, 30), TextAnchor.LowerCenter, Face.Caps);
             MetalBuilder.Rule(panel, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -58), 712, UiPalette.Amber.A(0.7f));
             report.Rows = new StatsRowView[4];
             for (int i = 0; i < 4; i++)
@@ -296,11 +301,11 @@ namespace Stealth.EditorTools
                 var row = R(panel, $"Row{i}", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -68 - i * 92), new Vector2(712, 86));
                 var view = row.gameObject.AddComponent<StatsRowView>();
                 view.Bar = Img(R(row, "Bar", Left, Left, new Vector2(0, 0), new Vector2(7, 70)), Color.white);
-                view.Name = MetalBuilder.Etched(R(row, "Name", TopLeft, TopLeft, new Vector2(18, -6), new Vector2(230, 26)), "Name", 18, TextAnchor.MiddleLeft, Face.Bold);
-                view.Numbers = MetalBuilder.Etched(R(row, "Numbers", BottomLeft, BottomLeft, new Vector2(18, 8), new Vector2(234, 44)), "—", 13, TextAnchor.LowerLeft, Face.Sans, UiPalette.EtchSoft);
-                view.Title = MetalBuilder.Etched(R(row, "Title", TopLeft, TopLeft, new Vector2(262, 0), new Vector2(450, 44)), "—", 30, TextAnchor.MiddleLeft, Face.Caps, UiPalette.Amber);
+                view.Name = MetalBuilder.Etched(R(row, "Name", TopLeft, TopLeft, new Vector2(18, -6), new Vector2(230, 26)), "Name", S(18, 24), TextAnchor.MiddleLeft, Face.Bold);
+                view.Numbers = MetalBuilder.Etched(R(row, "Numbers", BottomLeft, BottomLeft, new Vector2(18, 8), new Vector2(234, 44)), "—", S(13, 14), TextAnchor.LowerLeft, Face.Sans, UiPalette.EtchSoft);
+                view.Title = MetalBuilder.Etched(R(row, "Title", TopLeft, TopLeft, new Vector2(262, 0), new Vector2(450, 44)), "—", S(30, 36), TextAnchor.MiddleLeft, Face.Caps, UiPalette.Amber);
                 view.Title.horizontalOverflow = HorizontalWrapMode.Overflow;
-                view.Did = MetalBuilder.Etched(R(row, "Did", BottomLeft, BottomLeft, new Vector2(262, 10), new Vector2(450, 26)), "—", 15, TextAnchor.MiddleLeft, Face.Sans, UiPalette.EtchSoft);
+                view.Did = MetalBuilder.Etched(R(row, "Did", BottomLeft, BottomLeft, new Vector2(262, 10), new Vector2(450, 26)), "—", S(15, 20), TextAnchor.MiddleLeft, Face.Sans, UiPalette.EtchSoft);
                 if (i < 3) MetalBuilder.Rule(row, BottomCenter, BottomCenter, new Vector2(0, -3), 712);
                 report.Rows[i] = view;
             }

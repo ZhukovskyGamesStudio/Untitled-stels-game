@@ -1,14 +1,16 @@
 """
 Robot voice lines for USG (untitled stels game) (Windows only).
 
-    python Tools/Audio/generate_voices.py [Assets/_Game/Art/Audio] [--sensor] [--piper-ru=<voice>] [--piper-en=<voice>] [--kokoro-en=<voice>]
+    python Tools/Audio/generate_voices.py [Assets/_Game/Art/Audio] [--sensor | --ai] [--piper-ru=<voice>] [--piper-en=<voice>] [--kokoro-en=<voice>]
            [--chatterbox-ru=<reference.wav>] [--chatterbox-en=<reference.wav>] [--silero-ru=<ru_speaker>]
 
 Speaks each line with the Russian Windows text-to-speech voice (System.Speech, «Microsoft Irina Desktop»; any ru-RU voice
 works), then makes it sound like a security robot: lower and slower, ring modulation, a narrow radio band, a metallic comb,
 a little bit crushing and a radio chirp in front. Writes 16-bit mono WAV files into <out>/Robots/voice_<name>.wav. The hostage's lines go to <out>/Voices/hostage_*.wav,
 the camp chief's (every chief.* line of hud.csv, Russian and English) to <out>/Voices/chief_<line>_<ru|en>.wav, the ceiling
-motion sensor's (every voice.motion.* line of robots.csv) to <out>/Robots/sensor_motion_<line>_<ru|en>.wav (--sensor: only those).
+motion sensor's (every voice.motion.* line of robots.csv) to <out>/Robots/sensor_motion_<line>_<ru|en>.wav (--sensor: only those),
+the Bunker's AI over the car's terminal (every car.ai.* line of hud.csv) to <out>/Voices/ai_<line>_<ru|en>.wav (--ai: only those; no
+Russian ones yet, 2026-12-25: made on a computer without «Microsoft Pavel»).
 The text-to-speech output is stable for the same voice, so re-running gives the same files.
 
 The motion sensor's lines can come from Piper instead (a local neural text-to-speech, `pip install piper-tts`): --piper-ru /
@@ -109,7 +111,7 @@ $reader.ReadBytes($bytes)
 
 def speak_onecore(text, voice, path):
     env = dict(os.environ, VOICE_OUT=path, VOICE_TEXT=text, VOICE_NAME=voice)
-    subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", SPEAK_ONECORE], check=True, env=env)
+    subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", SPEAK_ONECORE], check=True, env=env, stderr=subprocess.DEVNULL)
     with wave.open(path, "rb") as w:
         sr, width, ch = w.getframerate(), w.getsampwidth(), w.getnchannels()
         raw = w.readframes(w.getnframes())
@@ -314,6 +316,53 @@ def chief_lines():
         return [(r[0], r[1], r[2]) for r in csv.reader(f) if r and r[0].startswith("chief.")]
 
 
+# The Bunker's AI over the car's terminal (CarTerminal, CarAiRules): its lines from the same table (car.ai.*), one calm machine
+# in both languages — Russian «Microsoft Pavel», English «Microsoft Zira Desktop» lowered to him — through a small loudspeaker.
+def ai_lines():
+    """(key, ru, en) of every car.ai.* line in the string table."""
+    with open(STRINGS, encoding="utf-8-sig", newline="") as f:
+        return [(r[0], r[1], r[2]) for r in csv.reader(f) if r and r[0].startswith("car.ai.")]
+
+
+def loudspeaker(x):
+    """A machine's voice from a tin loudspeaker on a long line: evened out, a faint ring and a short comb, the cone's narrow
+    band; a relay lets the line in and out, and it hisses while it is open."""
+    x = signal.resample(x, int(len(x) / 0.96))
+    x = x / max(np.max(np.abs(x)), 1e-9)
+    t = np.arange(len(x)) / SR
+    y = 0.82 * x + 0.3 * x * np.sin(2 * np.pi * 58 * t)
+    d = int(0.0034 * SR)
+    comb = y.copy()
+    comb[d:] += 0.4 * y[:-d]
+    y = np.tanh(1.8 * comb) / np.tanh(1.8)
+    lead, tail = int(0.16 * SR), int(0.14 * SR)
+    y = np.concatenate([np.zeros(lead), y, np.zeros(tail)])
+    rng = np.random.default_rng(7)
+    y += rng.normal(0, 0.012, len(y))
+    for at, loud in ((0, 0.5), (len(y) - int(0.03 * SR), 0.35)):   # the relay
+        n = int(0.02 * SR)
+        k = np.arange(n) / SR
+        y[at:at + n] += loud * np.exp(-k * 320) * (np.sin(2 * np.pi * 1900 * k) + 0.6 * rng.normal(0, 1, n))
+    return bandpass(y, 320, 3900, 3)
+
+
+def write_ai_lines(out, tmp, piper=None):
+    """piper: {"ru": voice, "en": voice} — a language named there is spoken by that voice, the rest by Windows. A language this
+    computer has no voice for is left out (the game plays the English line then)."""
+    piper = piper or {}
+    for key, ru, en in ai_lines():
+        for lang, text in (("ru", ru), ("en", en)):
+            wav = os.path.join(tmp, f"{key}.{lang}.wav")
+            try:
+                x = trim(speak_piper(text, piper[lang], wav) if lang in piper else speak_onecore(text, "Pavel", wav) if lang == "ru" else speak(text, wav, "Zira"))
+            except subprocess.CalledProcessError:
+                print(f"SKIPPED {key} ({lang}): no {piper.get(lang) or ('Pavel' if lang == 'ru' else 'Zira')} text-to-speech voice")
+                continue
+            if lang == "en" and lang not in piper:
+                x = signal.resample(x, int(len(x) * 1.1))
+            write(os.path.join(out, "Voices", "ai_" + key[len("car.ai."):].replace(".", "_") + "_" + lang + ".wav"), loudspeaker(x), 0.85)
+
+
 def campfire(x):
     """A man standing in a big brick hall: a slightly warm band and a soft early reflection."""
     y = x.copy()
@@ -396,7 +445,7 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     piper, kokoro, chatterbox, silero = {}, {}, {}, {}
     for a in sys.argv[1:]:
-        if not a.startswith("--") or a in ("--sensor", "--make-heart-ref"):
+        if not a.startswith("--") or a in ("--sensor", "--ai", "--make-heart-ref"):
             continue
         engine, _, rest = a[2:].partition("-")
         key, _, voice = rest.partition("=")
@@ -416,6 +465,9 @@ def main():
         silero_ready(speaker)
     out = args[0] if args else os.path.join("Assets", "_Game", "Art", "Audio")
     with tempfile.TemporaryDirectory() as tmp:
+        if "--ai" in sys.argv:  # only the AI's lines over the car's terminal
+            write_ai_lines(out, tmp, piper)
+            return
         write_sensor_lines(out, tmp, piper, kokoro, chatterbox, silero)
         if "--sensor" in sys.argv:  # only the motion sensor's lines
             return
@@ -437,6 +489,7 @@ def main():
                     x = signal.resample(x, int(len(x) * 1.16))  # (a woman's voice played lower and slower: an older man)
                 name = "chief_" + key[len("chief."):].replace(".", "_") + "_" + lang
                 write(os.path.join(out, "Voices", name + ".wav"), np.concatenate([campfire(x), np.zeros(int(0.08 * SR))]), 0.85)
+        write_ai_lines(out, tmp, piper)
 
 
 if __name__ == "__main__":

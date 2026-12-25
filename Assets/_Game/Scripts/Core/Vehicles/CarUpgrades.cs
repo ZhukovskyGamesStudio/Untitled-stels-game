@@ -10,11 +10,11 @@ namespace Stealth.Vehicles
     {
         /// <summary>Levels 1–3: the drive on costs less fuel (<see cref="CarUpgradeSettings.EngineCutPerLevel"/> a level).</summary>
         Engine,
-        /// <summary>Levels 1–3: shelves in the cargo bed (only to look at for now).</summary>
+        /// <summary>Levels 1–3: a crate of the team's more in the car each (<see cref="CarCrates"/>).</summary>
         Trunk,
         /// <summary>Levels 1–3: Linus's backpack — a bigger pack on his back, a bigger stash grid (<see cref="CarUpgradeSettings.KennelStash"/>).</summary>
         Kennel,
-        /// <summary>Unique: the panic button on the glovebox (nominal for now: bought, does nothing yet).</summary>
+        /// <summary>Unique: the teleport's red buttons on the glovebox and over the van's windscreen (everyone into the car).</summary>
         Teleport,
         /// <summary>Unique: the car radio — cassettes lie in the houses; one put in plays near the car and on the drive.</summary>
         Radio,

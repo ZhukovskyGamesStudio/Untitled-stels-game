@@ -51,8 +51,8 @@ namespace Stealth.Level
         public const float ColumnHalf = 0.38f;
         /// <summary>Half the shaft of a column (lamps hang on it).</summary>
         public const float ShaftHalf = 0.34f;
-        /// <summary>Half the width of a branch tunnel with its ribs (sewer_branch: 2.3 + 0.1), with a margin.</summary>
-        public const float TunnelHalf = 2.7f;
+        /// <summary>Half the width kept free for a branch tunnel (sewer_branch: 3.0 to its walls): up to the walls of the cells on either side.</summary>
+        public const float TunnelHalf = Cell / 2f - Wall;
         /// <summary>Half the width of the incoming tunnel with its vault (the kit's segment: 3.6 + 0.35).</summary>
         public const float IncomingHalf = 4f;
         public const int TunnelCount = 3;

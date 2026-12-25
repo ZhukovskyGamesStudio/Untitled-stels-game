@@ -10,8 +10,9 @@ using UnityEngine;
 namespace Stealth.Vehicles
 {
     /// <summary>
-    /// The team's pickup in the sewer (prefab Vehicles/Car, networked): four seats — the driver's, the passenger's and two
-    /// in the open bed — an engine that eats anything (<see cref="CarHopper"/>: loot becomes fuel), a floor where things
+    /// The team's car in the sewer (the van, prefab Vehicles/Van; the pickup, Vehicles/Car; networked): its seats — the
+    /// driver's, the passenger's, then the van's couch along a wall or the pickup's open bed, each facing its own way — an
+    /// engine that eats anything (<see cref="CarHopper"/>: loot becomes fuel), a floor and shelves where things
     /// lie loose (<see cref="Cargo"/>, kept by the game for the whole run), a stack of crates (<see cref="CarCrateStack"/>).
     /// What is inside rides the body's bounce (<see cref="Frame"/>). The driver drives it
     /// (<see cref="CarPhysics"/>): the network twin hands the car to the driver's peer, which moves it; everyone else
@@ -51,16 +52,16 @@ namespace Stealth.Vehicles
         [SerializeField] internal Renderer[] LightGlow;
 
         [Header("Use")]
-        [Tooltip("The driver's, the passenger's, then the rest (the pickup's bed, the van's cab middle seat and saloon): where a sitting player's feet go (facing forward); each carries its CarSeat.")]
+        [Tooltip("The driver's, the passenger's, then the rest (the pickup's bed, the van's couch): where a sitting player's feet go, facing the seat's own forward; each carries its CarSeat.")]
         [SerializeField] internal Transform[] Seats = System.Array.Empty<Transform>();
         [Tooltip("The floor's frame things lie in (Cargo: x across, z along, cm), on the floor's top, under the body.")]
         public Transform Bed;
-        [Tooltip("Where on the floor things may lie, the floor's frame, cm (x across, y along Bed's z): clear of the seats, the bench, the crates, the cushion.")]
-        [SerializeField] internal Rect[] FloorAreas = System.Array.Empty<Rect>();
+        [Tooltip("Where things may lie, the floor's frame, cm: stretches of the floor clear of the seats, the bench, the crates and the way through, and the shelves over it.")]
+        [SerializeField] internal CargoArea[] FloorAreas = System.Array.Empty<CargoArea>();
         [SerializeField] internal CargoPiece CargoPrefab;
         public ItemVisuals Visuals;
         [SerializeField] internal Transform CargoRoot;
-        [Tooltip("Where Linus curls up, +Z into the car (he hops out the other way): the van's cushion in the floor's back corner; none — the bed by the tailgate.")]
+        [Tooltip("Where Linus curls up, +Z the way he lies: the van's bed under the crates (he comes and goes by the rear doors); none — the bed by the tailgate.")]
         [SerializeField] internal Transform Den;
         [Tooltip("The stack of the team's crates (E opens their grids; GameManager.Crates).")]
         [SerializeField] internal CarCrateStack Crates;
@@ -73,6 +74,10 @@ namespace Stealth.Vehicles
         [Tooltip("The hollow body one can walk into (the van's); none — the car is boarded by its seats only.")]
         [SerializeField] internal CarShell Shell;
         [SerializeField] internal AudioSource Engine;
+        [Tooltip("The car's own screens a house's results show on (the van's: over the terminal for the couch, on the dash for the front seats); none — a sheet before the windscreen.")]
+        [SerializeField] internal CarScreen[] Screens = System.Array.Empty<CarScreen>();
+        [Tooltip("The Bunker's terminal (the van's, at its tube); none on the pickup.")]
+        [SerializeField] internal CarTerminal Terminal;
 
         /// <summary>This peer moves the car (the network twin: it owns it). Without a session — always.</summary>
         public bool HasAuthority { get; set; } = true;
@@ -111,8 +116,11 @@ namespace Stealth.Vehicles
         public CarWorkbench Bench => m_Bench != null ? m_Bench : m_Bench = GetComponentInChildren<CarWorkbench>();
         CarWorkbench m_Bench;
 
-        /// <summary>Where the floor's things may lie (<see cref="Cargo.Settle"/>).</summary>
-        public IReadOnlyList<Rect> Floor => FloorAreas;
+        /// <summary>Where loose things may lie, the floor and the shelves (<see cref="Cargo.Settle"/>).</summary>
+        public IReadOnlyList<CargoArea> Floor => FloorAreas;
+
+        /// <summary>The screens in the car a house's results show on (none: the sheet before the windscreen).</summary>
+        public IReadOnlyList<CarScreen> OwnScreens => Screens;
 
         /// <summary>
         /// The frame what is inside rides in: the body on its springs (no body — the car itself). Its seats, floor, crates,
@@ -128,7 +136,7 @@ namespace Stealth.Vehicles
         public IReadOnlyList<ulong> Occupants => Occupied;
         public ulong Driver => OccupantOf(0);
 
-        /// <summary>How many seats it has (the pickup 4, the van 8).</summary>
+        /// <summary>How many seats it has (the pickup 4, the van 6).</summary>
         public int SeatCount => Seats != null ? Seats.Length : 0;
 
         /// <summary>Who sits where, one per seat (sized to the seats the first time it is asked).</summary>
@@ -218,7 +226,8 @@ namespace Stealth.Vehicles
 
         /// <summary>
         /// The steering wheel to the other side: the model mirrored, every seat with it (the driver's and the passenger's
-        /// swapped), Linus's den; the floor's frame is reflected too (its areas, laid out for the model's side, follow it).
+        /// swapped, the couch at the other wall), the screens, the terminal, Linus's den; the floor's frame is reflected too (its areas,
+        /// laid out for the model's side, follow it).
         /// </summary>
         void MirrorSides()
         {
@@ -226,25 +235,17 @@ namespace Stealth.Vehicles
             for (int i = 0; i < Seats.Length; i++)
             {
                 if (Seats[i] == null) continue;
-                var p = Seats[i].localPosition;
-                Seats[i].localPosition = new Vector3(-p.x, p.y, p.z);
+                CarLook.MirrorPose(Seats[i]);
                 if (Seats[i].TryGetComponent<CarSeat>(out var seat)) seat.Stand.x = -seat.Stand.x;
             }
             if (Shell != null) Shell.Mirror();
-            if (Den != null)
-            {
-                var p = Den.localPosition;
-                var f = Den.localRotation * Vector3.forward;
-                Den.localPosition = new Vector3(-p.x, p.y, p.z);
-                Den.localRotation = Quaternion.LookRotation(new Vector3(-f.x, f.y, f.z), Vector3.up);
-            }
+            foreach (var screen in Screens) if (screen != null) CarLook.MirrorPose(screen.transform);
+            if (Terminal != null) CarLook.MirrorPose(Terminal.transform);
+            if (Den != null) CarLook.MirrorPose(Den);
             if (Bed != null)
             {
                 // a reflection is no turn: the floor's frame turned to its mirror image and its across flipped (scale −1)
-                var p = Bed.localPosition;
-                var f = Bed.localRotation * Vector3.forward;
-                Bed.localPosition = new Vector3(-p.x, p.y, p.z);
-                Bed.localRotation = Quaternion.LookRotation(new Vector3(-f.x, f.y, f.z), Vector3.up);
+                CarLook.MirrorPose(Bed);
                 var s = Bed.localScale;
                 Bed.localScale = new Vector3(-s.x, s.y, s.z);
             }
@@ -294,10 +295,22 @@ namespace Stealth.Vehicles
             return m_SeatUses[seat];
         }
 
-        /// <summary>A seat within reach of the glovebox (the panic button): the driver's and the passenger's — on a car with
-        /// doors every seat of the passenger's door (the van's cab double seat); the client's prompt and the server agree.</summary>
-        public bool ReachesGlovebox(int seat) =>
-            seat is 0 or 1 || (seat >= 0 && HasDoors && DoorOf(seat) == CarDoors.Passenger);
+        /// <summary>Which way this seat faces, level with the car (the couch along a wall faces across it).</summary>
+        public Quaternion SeatRotation(int seat) =>
+            seat >= 0 && seat < SeatCount && Seats[seat] != null ? transform.rotation * Seats[seat].localRotation : transform.rotation;
+
+        /// <summary>The heading one sitting on this seat faces, degrees about up in the world.</summary>
+        public float SeatYaw(int seat) => SeatRotation(seat).eulerAngles.y;
+
+        /// <summary>How far down one looks sitting down on this seat, degrees (<see cref="CarSeat.Look"/>).</summary>
+        public float SeatPitch(int seat) => UseOf(seat) is var use && use != null ? use.Look : 6f;
+
+        /// <summary>
+        /// Whether this player is at a teleport button of the car: on a front seat (the glovebox) or standing in the car (the one
+        /// over the windscreen); the client's prompt and the server agree.
+        /// </summary>
+        public bool ReachesPanic(PlayerController player) =>
+            player != null && (SeatOf(player.ClientId) is 0 or 1 || SeatOf(player.ClientId) < 0 && player.InCar);
 
         // ------------------------------------------------------------------ doors
 
@@ -314,26 +327,25 @@ namespace Stealth.Vehicles
         public bool CanSit(int seat) => !HasDoors || CarDoors.CanSit(m_DoorsOpen, DoorOf(seat));
 
         /// <summary>
-        /// The same for this player: standing in the saloon, its seats are free to take whatever its door does — and only they,
-        /// the cab is behind a wall; sitting, the seats one can move over to (<see cref="CanMove"/>).
+        /// The same for this player: standing in the car, any seat whatever the doors do; sitting, the seats one can move over
+        /// to (<see cref="CanMove"/>).
         /// </summary>
         public bool CanSit(int seat, PlayerController player)
         {
             if (player == null) return CanSit(seat);
             int now = SeatOf(player.ClientId);
-            return now >= 0 ? CanMove(now, seat) : player.InCar ? DoorOf(seat) == CarDoors.Slide : CanSit(seat);
+            return now >= 0 ? CanMove(now, seat) : player.InCar || CanSit(seat);
         }
 
-        /// <summary>One sitting on the first seat can move over to the second without getting out: in the same cab, saloon (<see cref="CarDoors.CanMove"/>) or, on a car with no doors, bed.</summary>
-        public bool CanMove(int from, int to) =>
-            from != to && (HasDoors ? CarDoors.CanMove(DoorOf(from), DoorOf(to)) : from < 2 == to < 2);
+        /// <summary>One sitting on the first seat can move over to the second without getting out: anywhere in the van, whose middle is one walkway; on the pickup within the cab or within the bed.</summary>
+        public bool CanMove(int from, int to) => from != to && (HasDoors || from < 2 == to < 2);
 
         // ------------------------------------------------------------------ walking inside
 
         /// <summary>How high this seat is over the floor under its feet, metres.</summary>
         public float SeatHeight(int seat) => UseOf(seat) is var use && use != null ? use.Height : 0.43f;
 
-        /// <summary>Whether feet at this point stand in the car's saloon (<see cref="CarShell"/>; a car without one — never).</summary>
+        /// <summary>Whether feet at this point stand inside the car (<see cref="CarShell"/>; a car without one — never).</summary>
         public bool Inside(Vector3 world) => Shell != null && Shell.Holds(Frame.InverseTransformPoint(world));
 
         /// <summary>
@@ -358,23 +370,24 @@ namespace Stealth.Vehicles
         const float CarryMost = 8f;
 
         /// <summary>
-        /// Of the seats behind this door the one a player standing at <paramref name="player"/> on the door's side looks at:
-        /// in reach, the free ones before the taken, then the one the view passes nearest to; −1 none.
+        /// Of the seats behind this door the one a player standing at <paramref name="player"/> on the door's side looks at —
+        /// standing in the car, of them all: in reach, the free ones before the taken, then the one the view passes nearest to; −1 none.
         /// </summary>
         public int SeatLookedAt(int door, Vector3 player, Aim view)
         {
-            if (!Inside(player) && PartOf(door) is CarOpening part
+            bool inside = Inside(player);
+            if (!inside && PartOf(door) is CarOpening part
                 && transform.InverseTransformPoint(part.ShutPosition).x * transform.InverseTransformPoint(player).x <= 0f) return -1;
             int best = -1;
             float bestMiss = float.PositiveInfinity;
             for (int i = 0; i < SeatCount; i++)
             {
                 var seat = UseOf(i);
-                if (DoorOf(i) != door || seat == null) continue;
+                if (seat == null || (!inside && DoorOf(i) != door)) continue;
                 var to = seat.Point - player;
                 to.y = 0f;
                 float miss = view.Miss(seat.Point, seat.Point);
-                if (to.magnitude > seat.Reach || miss > seat.AimRadius) continue;
+                if (to.magnitude > seat.ReachFrom(inside) || miss > seat.AimRadius) continue;
                 if (OccupantOf(i) != Nobody) miss += 10f;
                 if (miss >= bestMiss) continue;
                 best = i;
@@ -386,7 +399,7 @@ namespace Stealth.Vehicles
         /// <summary>
         /// The free seat one sitting on <paramref name="from"/> looks at and can move over to (<see cref="CanMove"/>): the one the
         /// view passes nearest to; −1 none. The cushion and the low of its back must be looked at, not the cab round it as from
-        /// outside: the eyes sit right beside it, and over the row ahead they look at the road.
+        /// outside: the eyes sit right beside it, and past the seats ahead they look at the road.
         /// </summary>
         public int SeatBeside(int from, Aim view)
         {
@@ -407,7 +420,7 @@ namespace Stealth.Vehicles
 
         /// <summary>
         /// What of a seat is looked at from another: this far round a point this high over its cushion, metres — less of one
-        /// in another row (it is right under the eyes on the road).
+        /// in another row (it is right under the eyes on the road, or across the car).
         /// </summary>
         const float BesideRadius = 0.3f, AheadRadius = 0.2f, BesideUp = 0.25f;
 
@@ -448,8 +461,8 @@ namespace Stealth.Vehicles
             return null;
         }
 
-        /// <summary>How far out from the middle one stands getting out through a door: clear of the body (half 1.03 m) and the capsule.</summary>
-        const float DoorExit = 1.75f;
+        /// <summary>How far out from the middle one stands getting out through a door: clear of the body (half 1.18 m) and the capsule.</summary>
+        const float DoorExit = 1.85f;
 
         /// <summary>Client: the seats as the server has them.</summary>
         public void ApplySeats(IReadOnlyList<ulong> seats)
@@ -458,7 +471,7 @@ namespace Stealth.Vehicles
             for (int i = 0; i < occupied.Length; i++) occupied[i] = i < seats.Count ? seats[i] : Nobody;
         }
 
-        /// <summary>Server: a player gets in (onto a free seat), moves over to another (<see cref="CanMove"/>) or gets out (pressing on their own seat).</summary>
+        /// <summary>Server: a player gets in (onto a free seat), moves over to another (<see cref="CanMove"/>) or gets up (pressing on their own seat): inside the van, out of the pickup.</summary>
         public void SitServer(PlayerController player, int seat, bool anyDoor = false)
         {
             if (player == null || seat < 0 || seat >= SeatCount) return;
@@ -467,7 +480,7 @@ namespace Stealth.Vehicles
             if (now == seat)
             {
                 occupied[seat] = Nobody;
-                // (one's way out stands open; getting up in the saloon one is still in it, its door as it was)
+                // (one's way out stands open; getting up inside one is still in the car, its doors as they were)
                 if (HasDoors && StandPoint(seat) == null) Doored(CarDoors.AfterLeaving(m_DoorsOpen, DoorOf(seat)));
                 return;
             }
@@ -475,6 +488,14 @@ namespace Stealth.Vehicles
             if (now >= 0) occupied[now] = Nobody;
             occupied[seat] = player.ClientId;
             if (HasDoors) Doored(CarDoors.AfterSitting(m_DoorsOpen, DoorOf(seat))); // (a cab door shuts behind them)
+        }
+
+        /// <summary>Server: one on a front seat gets out through its own door (<see cref="CarDoor"/>), which stands open after them.</summary>
+        public void LeaveByDoorServer(PlayerController player, int seat)
+        {
+            if (player == null || seat is not (0 or 1) || SeatOf(player.ClientId) != seat) return; // (the driver's and the passenger's: the others have no door of their own)
+            Occupied[seat] = Nobody;
+            if (HasDoors) Doored(CarDoors.AfterLeaving(m_DoorsOpen, DoorOf(seat)));
         }
 
         /// <summary>Server: everybody out (the drive to the next house, a player who left the session).</summary>
@@ -485,14 +506,18 @@ namespace Stealth.Vehicles
                 if (occupied[i] != Nobody && (keep == null || !keep(occupied[i]))) occupied[i] = Nobody;
         }
 
-        /// <summary>Where one stands getting up from a seat inside the car (<see cref="CarSeat.Stand"/>: the saloon's), in the world; null — one gets out beside the car.</summary>
+        /// <summary>Where one stands getting up from a seat inside the car (<see cref="CarSeat.Stand"/>: the van's walkway), in the world; null — one gets out beside the car.</summary>
         public Vector3? StandPoint(int seat) =>
             UseOf(seat) is var use && use != null && use.Stand != Vector3.zero
                 ? transform.TransformPoint(use.Stand) : null;
 
+        /// <summary>Whether one who has just left this seat stands inside the car: it has a place to stand, and its cab door is shut (getting out through it leaves it open).</summary>
+        public bool GotUpInside(int seat) =>
+            StandPoint(seat) != null && !(CarDoors.IsCab(DoorOf(seat)) && DoorOpen(DoorOf(seat)));
+
         /// <summary>
         /// Where a player gets out of a seat: beside the car on its side; the van's out through the seat's door — beside the
-        /// cab door level with the seat, the saloon's in front of the sliding door's opening.
+        /// cab door level with the seat, the couch's in front of the sliding door's opening.
         /// </summary>
         public Vector3 ExitPoint(int seat)
         {
@@ -513,18 +538,26 @@ namespace Stealth.Vehicles
             return new Vector3(at.x, transform.position.y + 0.1f, at.z);
         }
 
+        /// <summary>The spot behind the rear doors' middle, a little to the side of this place in the car (Linus's way out of his den), <paramref name="step"/> metres behind the hull, level with the place.</summary>
+        public Vector3 BehindDoors(Vector3 place, float step)
+        {
+            var local = transform.InverseTransformPoint(place);
+            float back = Hull != null ? Hull.transform.localPosition.z + Hull.center.z - Hull.size.z / 2f : local.z;
+            return transform.TransformPoint(new Vector3(Mathf.Clamp(local.x, -0.5f, 0.5f), local.y, back - step));
+        }
+
         // ------------------------------------------------------------------ the floor
 
         /// <summary>How far ahead of the driver's seat the cab's floor ends (the toe board under the dash), metres.</summary>
         const float DashAhead = 0.8f;
 
-        /// <summary>Is this point (where a thing was dropped) over the car's floor? Its spot in the floor's frame in cm if so.</summary>
-        public bool OverBed(Vector3 world, out Vector2 spot)
+        /// <summary>Is this point (where a thing was dropped) in the car, over its floor? Its spot in the floor's frame in cm if so (x across, y up, z along).</summary>
+        public bool OverBed(Vector3 world, out Vector3 spot)
         {
             spot = default;
             if (Bed == null) return false;
             var local = Bed.InverseTransformPoint(world);
-            spot = new Vector2(local.x * 100f, local.z * 100f);
+            spot = local * 100f;
             // the van's floor is all inside its walls (not through them from the street, nor under the floor or the bonnet): a
             // thing let go anywhere on it lies on it (Cargo) — lying loose in the world it would stay behind as the car drives off
             if (HasDoors) return InsideHull(world) && local.y > -0.3f && transform.InverseTransformPoint(world).z < Seats[0].localPosition.z + DashAhead;
@@ -628,7 +661,7 @@ namespace Stealth.Vehicles
                 m_RemoteSpeed = Mathf.Lerp(m_RemoteSpeed, Mathf.Abs(along) < 30f ? along : 0f, 1f - Mathf.Exp(-10f * dt));
                 float turn = Mathf.DeltaAngle(m_LastYaw, transform.eulerAngles.y) / dt;
                 float wanted = Mathf.Abs(m_RemoteSpeed) > 0.3f ? Mathf.Atan(turn * Mathf.Deg2Rad * m_Physics.Settings.Wheelbase / m_RemoteSpeed) * Mathf.Rad2Deg : 0f;
-                m_RemoteSteer = Mathf.Lerp(m_RemoteSteer, Mathf.Clamp(wanted, -40f, 40f), 1f - Mathf.Exp(-8f * dt));
+                m_RemoteSteer = Mathf.Lerp(m_RemoteSteer, Mathf.Clamp(wanted, -m_Physics.Settings.MaxSteer, m_Physics.Settings.MaxSteer), 1f - Mathf.Exp(-8f * dt));
             }
             YawDelta = Mathf.DeltaAngle(m_LastYaw, transform.eulerAngles.y);
             m_Motor.Step(Speed, m_Physics.Settings.MaxSpeed, EngineOn || scripted, !scripted && LocalDriver ? m_Input : null, dt);

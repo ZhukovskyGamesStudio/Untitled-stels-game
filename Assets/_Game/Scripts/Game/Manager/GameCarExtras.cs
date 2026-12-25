@@ -52,18 +52,18 @@ namespace Stealth.Game
         internal void FillTeleport() => m_Game.TeleportCharge = m_Game.Upgrades.Level(CarUpgrade.Teleport) > 0 ? TeleportNeed : 0;
 
         /// <summary>
-        /// Server: one in reach of the glovebox (<see cref="Car.ReachesGlovebox"/>) pressed the red button — everyone who is up gets into a free seat of the car
+        /// Server: one at a red button of the car (<see cref="Car.ReachesPanic"/>) pressed it — everyone who is up gets into a free seat of the car
         /// (beside it when the seats are taken), whoever is down is laid beside it; the button is spent until recharged.
         /// </summary>
         public void TeleportServer(PlayerController presser)
         {
             var car = TheCar;
             if (car == null || presser == null || !m_Game.TeleportReady || m_Game.DriveUntil > 0) return;
-            if (!car.ReachesGlovebox(car.SeatOf(presser.ClientId))) return;
+            if (!car.ReachesPanic(presser)) return;
             int n = 0;
             foreach (var p in PlayerController.All)
             {
-                if (p == null || car.SeatOf(p.ClientId) >= 0) continue;
+                if (p == null || car.SeatOf(p.ClientId) >= 0 || (p.InCar && !p.Downed)) continue; // (who stands in the car is there already)
                 int free = -1;
                 for (int i = 0; i < car.SeatCount && free < 0 && !p.Downed; i++)
                     if (car.OccupantOf(i) == Car.Nobody) free = i;

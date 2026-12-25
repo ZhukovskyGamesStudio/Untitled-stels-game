@@ -96,7 +96,7 @@ namespace Stealth.Game
                 case UseKind.Clothes: TakeClothesServer(player); break;
                 case UseKind.Stall: m_Game.CampSite.StallServer(player, index); break;
                 case UseKind.Courier: m_Game.CampSite.CourierServer(player, index); break;
-                case UseKind.Chief: m_Game.CampSite.ChiefServer(); break;
+                case UseKind.Chief or UseKind.CarTerminal: m_Game.CampSite.ChiefServer(kind == UseKind.CarTerminal); break;
                 case UseKind.VentGrille:
                     // the grille is screwed on: a screwdriver in hand
                     if (m_Game.Phase == RunPhase.Playing && player.GetComponent<PlayerInventory>() is { } grilleInv && grilleInv.Backpack.Holds(ItemCatalog.Screwdriver))

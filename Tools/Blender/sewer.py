@@ -487,7 +487,9 @@ def crate():
 
 KIT = dict(half=3.6, wall=2.6, rise=1.6)            # the segment's vault
 KIT_HUB = dict(half=8.0, wall=3.4, rise=2.6)        # the junction hall's vault (top 6.0)
-KIT_BRANCH = dict(half=2.3, wall=2.6, rise=1.2)     # a branch tunnel = a hub opening (top 3.8)
+KIT_BRANCH = dict(half=3.0, wall=2.6, rise=1.2)     # a branch tunnel = a mouth of the hall (top 3.8): SewerLocation.BranchHalf / Wall / Rise
+KIT_BRANCH_BEARERS = [-1.8, -0.6, 0.6, 1.8]         # the stringers under its road
+HUB_BRANCH = dict(half=2.3, wall=2.6, rise=1.2)     # the old hub's openings (sewer_hub: not used by the game)
 KIT_LEN = 6.0
 KIT_ROAD = 2.6        # half width of the grate road between the walkways
 KIT_WALK = 0.15       # walkway top
@@ -828,6 +830,17 @@ def channel_pts(road, outer=None):
     if outer is None:
         return [(r, 0.0)] + right + left + [(-r, 0.0)]
     return [(outer, KIT_WALK), (r, KIT_WALK)] + right + left + [(-r, KIT_WALK), (-outer, KIT_WALK), (-outer, -0.9), (outer, -0.9)]
+
+
+def walkway_ends(bm, x, outer):
+    """The ends at x (facing -x) of the walkways beside a KIT_ROAD wide road, out to y = ±outer, and of the channel's bed between them."""
+    rr = KIT_ROAD
+    for s in (-1, 1):
+        ya, yb = sorted((s * rr, s * outer))
+        poly(bm, [(x, ya, -0.9), (x, yb, -0.9), (x, yb, KIT_WALK), (x, ya, KIT_WALK)], (-1, 0, 0))
+        ya, yb = sorted((s * (rr - 0.18), s * rr))
+        poly(bm, [(x, ya, -0.18), (x, yb, -0.18), (x, yb, -0.06), (x, ya, -0.06)], (-1, 0, 0))
+    poly(bm, [(x, -rr, -0.9), (x, rr, -0.9), (x, rr, KIT_BED), (x, -rr, KIT_BED)], (-1, 0, 0))
 
 
 # --------------------------------------------------------------------------- straight segments (6 m, four variants)
@@ -1428,7 +1441,7 @@ def hub_pieces(m):
     """Convex plan pieces covering the hub's road and channel, grown by m into the walls; the road runs on through
     the gaps in the walkways out to the side openings' mouths (y = ±HUB_SIDE_MOUTH)."""
     r0, r1, h = KIT_ROAD + m, HUB_EDGE + m, KIT_HUB["half"] + m
-    g0, g1 = HUB_SIDE_X - KIT_BRANCH["half"] - m, HUB_SIDE_X + KIT_BRANCH["half"] + m
+    g0, g1 = HUB_SIDE_X - HUB_BRANCH["half"] - m, HUB_SIDE_X + HUB_BRANCH["half"] + m
     return [[(0.0, -r0), (HUB_F0, -r0), (HUB_F0, r0), (0.0, r0)],
             [(HUB_F0, -r0), (HUB_F1, -r1), (HUB_F1, r1), (HUB_F0, r0)],
             [(HUB_F1, -r1), (g0, -r1), (g1, -r1), (HUB_WALK_END, -r1),
@@ -1456,8 +1469,8 @@ def at_sides(bm, build):
 
 def kit_hub():
     """sewer_hub: from the segment's section at x = 0 a flare (x 0.5..5.5) to the hall (half width 8, vault top 6);
-    the grate road over the full width, walkways along the long walls up to x = 14.6. Five arched openings of the
-    branch profile (4.6 x 3.8 above the road, down to the channel bed), each in a 0.6 m wall with a stone frame on
+    the grate road over the full width, walkways along the long walls up to x = 14.6. Five arched openings of its
+    own profile (HUB_BRANCH: 4.6 x 3.8 above the road, down to the channel bed), each in a 0.6 m wall with a stone frame on
     its inner face and a sign plate (z 4.1..4.75) over it; a branch tunnel (or sewer_plug) starts at the mouth:
       * three in the end wall (x 15.4..16): centres y = -5.5, 0, 5.5, mouths at x = 16, facing +x; pillars between;
       * two in the long walls: centre x = 10, inner faces y = ±8, mouths at y = ±8.6, facing ±y. The walkways stop
@@ -1472,7 +1485,7 @@ def kit_hub():
     prof_n = prof_h[k:len(prof_h) - k]            # the vault over the niches: arc vertex HUB_NICHE_ARC to its mirror
     NX0, NX1 = HUB_NICHE
     ny, nz = abs(prof_h[k][0]), prof_h[k][1]      # the niche's top edge on the vault (6.47, 4.93)
-    W, B = KIT_HUB["half"], KIT_BRANCH["half"]
+    W, B = KIT_HUB["half"], HUB_BRANCH["half"]
     g0, g1 = HUB_SIDE_X - B, HUB_SIDE_X + B       # the side openings' jambs = the gap in the walkways
 
     def vault(bm):
@@ -1492,11 +1505,11 @@ def kit_hub():
 
     end = prism("BrickEnd", kit_profile(KIT_HUB, KIT_BOTTOM - 0.05, d=0.06), HUB_WALL_X, HUB_LEN)
     for y in HUB_OPEN_Y:
-        subtract(end, prism("cut", kit_profile(KIT_BRANCH, KIT_BED - 0.03), HUB_WALL_X - 0.2, HUB_LEN + 0.2, y_off=y))
+        subtract(end, prism("cut", kit_profile(HUB_BRANCH, KIT_BED - 0.03), HUB_WALL_X - 0.2, HUB_LEN + 0.2, y_off=y))
     # the side walls under the niches, 0.6 m thick, from the walkway's top (the road's channel walls are below)
     side = part("BrickSide", lambda bm: at_sides(bm, lambda b: box(b, -0.6, 0.0, HUB_SIDE_X - NX1, HUB_SIDE_X - NX0, KIT_WALK, nz)))
     for s in (-1, 1):
-        cut = prism("cut", kit_profile(KIT_BRANCH, KIT_BED - 0.03), -0.8, 0.2)
+        cut = prism("cut", kit_profile(HUB_BRANCH, KIT_BED - 0.03), -0.8, 0.2)
         cut.data.transform(side_frame(s))
         subtract(side, cut)
 
@@ -1505,16 +1518,16 @@ def kit_hub():
         for x in (HUB_F1, HUB_SIDE_RIB):
             rib(bm, kit_profile(KIT_HUB, KIT_WALK - 0.02), kit_profile(KIT_HUB, KIT_WALK - 0.02, d=-0.18), x, x + 0.5, KIT_HUB["wall"])
         for y in HUB_OPEN_Y:   # frames round the openings
-            o = [(yy + y, z) for yy, z in kit_profile(KIT_BRANCH, KIT_BED, d=0.22)]
-            i = [(yy + y, z) for yy, z in kit_profile(KIT_BRANCH, KIT_BED)]
-            rib(bm, o, i, HUB_WALL_X - 0.15, HUB_WALL_X, KIT_BRANCH["wall"], back=False, yc=y, outside=True)
+            o = [(yy + y, z) for yy, z in kit_profile(HUB_BRANCH, KIT_BED, d=0.22)]
+            i = [(yy + y, z) for yy, z in kit_profile(HUB_BRANCH, KIT_BED)]
+            rib(bm, o, i, HUB_WALL_X - 0.15, HUB_WALL_X, HUB_BRANCH["wall"], back=False, yc=y, outside=True)
         for y in (-2.75, 2.75):  # pillars between the openings
             box(bm, 15.1, HUB_WALL_X + 0.02, y - 0.28, y + 0.28, KIT_BED, 4.32)
             box(bm, 15.02, HUB_WALL_X + 0.03, y - 0.35, y + 0.35, 4.3, 4.46)
             box(bm, 15.04, HUB_WALL_X + 0.04, y - 0.33, y + 0.33, -0.065, 0.3)
-        o, i = kit_profile(KIT_BRANCH, KIT_WALK, d=0.22), kit_profile(KIT_BRANCH, KIT_WALK)
+        o, i = kit_profile(HUB_BRANCH, KIT_WALK, d=0.22), kit_profile(HUB_BRANCH, KIT_WALK)
         # the side frames stand on the walkways' ends (open feet: the walkway's top closes them)
-        at_sides(bm, lambda b: rib(b, o, i, -0.75, -0.6, KIT_BRANCH["wall"], back=False, outside=True))
+        at_sides(bm, lambda b: rib(b, o, i, -0.75, -0.6, HUB_BRANCH["wall"], back=False, outside=True))
     part("Stone", ribs).name = "StoneRibs"
 
     start = [(0.0, KIT_ROAD), (HUB_F0, KIT_ROAD), (HUB_F1, HUB_EDGE)]
@@ -1596,7 +1609,7 @@ def kit_hub():
 # --------------------------------------------------------------------------- a branch tunnel (x 0..110)
 
 def kit_branch():
-    """sewer_branch: matches a hub opening at x = 0 (half width 2.3, walls to 2.6, vault to 3.8); grate road over the
+    """sewer_branch: matches a hall's mouth at x = 0 (KIT_BRANCH: half width 3.0, walls to 2.6, vault to 3.8); grate road over the
     full width above the channel; ribs every 3 m; no lamps, it ends in a dark wall at x = L - 0.4 (haze hides it)."""
     p, L = KIT_BRANCH, KIT_BRANCH_LEN
     prof = kit_profile(p, 0.0)
@@ -1611,7 +1624,7 @@ def kit_branch():
             rib(bm, o, i, KIT_BRANCH_RIB * k - 0.15, KIT_BRANCH_RIB * k + 0.15, p["wall"])
     part("Stone", ribs).name = "StoneRibs"
     part("Concrete", lambda bm: strip(bm, channel_pts(p["half"]), 0.0, L)).name = "ConcreteFloor"
-    kit_road(0.0, L, p["half"], [KIT_BEAM * k for k in range(int(L / KIT_BEAM) + 1)], [-1.15, 0.0, 1.15])
+    kit_road(0.0, L, p["half"], [KIT_BEAM * k for k in range(int(L / KIT_BEAM) + 1)], KIT_BRANCH_BEARERS)
     prism("DarkEnd", kit_profile(p, KIT_BOTTOM, d=0.05), L - 0.4, L - 0.02)
     kit_export("sewer_branch")
 
@@ -1619,11 +1632,11 @@ def kit_branch():
 # --------------------------------------------------------------------------- a bricked-up opening
 
 def kit_plug():
-    """sewer_plug: bricks closing one opening of the branch profile (any of the hub's five) that leads nowhere this
+    """sewer_plug: bricks closing one opening of the branch profile (a hall's mouth) that leads nowhere this
     time. Its frame is a branch tunnel's: origin in the middle of the opening at its mouth (the wall's outer face) at
     road level (z = 0, the grate's top), +x out of the hall, y across, z up — put it where that branch would go
     (Unity, turned by KitYaw like the other kit pieces: the same position and rotation as the branch's root).
-    The hub's walls are 0.6 m thick at every opening, so the infill fills x -0.575..-0.225: its face 2.5 cm behind
+    The hall's walls are 0.6 m thick (HALL_WALL), so the infill fills x -0.575..-0.225: its face 2.5 cm behind
     the wall's inner face (the stone frame stands 15 cm proud of that), 35 cm thick, from the channel bed (z -0.73,
     the water and the grate run into it) up into the arch (top 3.8), 1 cm into the jambs all round. A few bricks are
     missing (dark behind) or pushed out, a damp band along the foot with a streak from an old rusty pipe stub."""
@@ -1787,14 +1800,19 @@ def kit_reducer():
     """sewer_reducer: where a branch tunnel (sewer_branch, 110 m) opens into the drivable kit's wide tunnel, the way on to
     the next house: a brick wall over the kit's whole section (x 0..0.5, its face to the branch at x = 0) with the
     branch's opening through it, a stone frame round the opening on the wide side, the road's grate and the channel
-    through the wall. The kit's segments carry on from x = 0.5 (Level.DriveTunnel)."""
+    through the wall, and the ends of the wide tunnel's walkways: its road (KIT_ROAD) is narrower than the branch's, so they
+    start inside the opening. The kit's segments carry on from x = 0.5 (Level.DriveTunnel)."""
     wall = prism("Brick", kit_profile(KIT, KIT_BOTTOM - 0.05, d=0.08), 0.0, 0.5)
     hole = prism("Hole", kit_profile(KIT_BRANCH, KIT_BED - 0.05), -0.2, 0.7)
     subtract(wall, hole)
     o, i = kit_profile(KIT_BRANCH, -0.02, d=0.2), kit_profile(KIT_BRANCH, -0.02)
     part("Stone", lambda bm: rib(bm, o, i, 0.48, 0.64, KIT_BRANCH["wall"], back=False, outside=True)).name = "StoneFrame"
-    part("Concrete", lambda bm: strip(bm, channel_pts(KIT_BRANCH["half"]), 0.0, 0.5)).name = "ConcreteFloor"
-    kit_road(0.0, 0.5, KIT_BRANCH["half"], [0.0, 0.5], [-1.15, 0.0, 1.15])
+
+    def floor(bm):
+        strip(bm, channel_pts(KIT_BRANCH["half"]), 0.0, 0.5)
+        walkway_ends(bm, 0.498, KIT_BRANCH["half"] + 0.02)   # (2 mm before the segments: no face in their joining plane)
+    part("Concrete", floor).name = "ConcreteFloor"
+    kit_road(0.0, 0.5, KIT_BRANCH["half"], [0.0, 0.5], KIT_BRANCH_BEARERS)
     kit_export("sewer_reducer")
 
 
@@ -1932,7 +1950,7 @@ def kit_hall_wall(v):
 
 
 def kit_hall_mouth(v):
-    """sewer_hall_mouth_<v>: a wall with a mouth of the branch's profile (4.6 x 3.8 over the road, down to the channel's
+    """sewer_hall_mouth_<v>: a wall with a mouth of the branch's profile (6.0 x 3.8 over the road, down to the channel's
     bed) in the middle of the side; a stone frame on the inner face, a half rib meeting the branch's at x = 0, the road's
     grate and its beams through the wall, the sign plate over the frame (the game hangs the route panel there)."""
     H, r = HALL_HEIGHTS[v]
@@ -1948,7 +1966,7 @@ def kit_hall_mouth(v):
         hall_base(bm, [(-gap, gap)])
         hall_band(bm, -HALL_WALL - 0.12, -HALL_WALL + 0.01, H, r, back=False)
     part("Stone", stone).name = "StoneTrim"
-    kit_road(-HALL_WALL, 0.0, KIT_BRANCH["half"], [-HALL_WALL, 0.0], [-1.15, 0.0, 1.15])
+    kit_road(-HALL_WALL, 0.0, KIT_BRANCH["half"], [-HALL_WALL, 0.0], KIT_BRANCH_BEARERS)
     part("Metal", lambda bm: box(bm, -HALL_WALL - 0.08, -HALL_WALL + 0.01, -0.9, 0.9, 4.1, 4.75)).name = "MetalFrameSign"
     kit_export(f"sewer_hall_mouth_{v}")
 
@@ -1964,13 +1982,7 @@ def kit_hall_entry(v):
 
     def walkways(bm):
         strip(bm, channel_pts(KIT_ROAD, outer=outer), x0, 0.0, closed=True)
-        rr = KIT_ROAD
-        for s in (-1, 1):   # the ends towards the hall
-            ya, yb = sorted((s * rr, s * outer))
-            poly(bm, [(x0, ya, -0.9), (x0, yb, -0.9), (x0, yb, KIT_WALK), (x0, ya, KIT_WALK)], (-1, 0, 0))
-            ya, yb = sorted((s * (rr - 0.18), s * rr))
-            poly(bm, [(x0, ya, -0.18), (x0, yb, -0.18), (x0, yb, -0.06), (x0, ya, -0.06)], (-1, 0, 0))
-        poly(bm, [(x0, -rr, -0.9), (x0, rr, -0.9), (x0, rr, KIT_BED), (x0, -rr, KIT_BED)], (-1, 0, 0))
+        walkway_ends(bm, x0, outer)   # towards the hall
     part("Concrete", walkways).name = "ConcreteFloor"
     rout, rin = kit_profile(KIT, KIT_WALK - 0.02), kit_profile(KIT, KIT_WALK - 0.02, d=-0.12)
 

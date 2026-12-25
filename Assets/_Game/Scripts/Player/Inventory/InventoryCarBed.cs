@@ -34,7 +34,7 @@ namespace Stealth.Player
             m_Inv.Link.RequestTakeCargo(item.Pack(), x, y, rot);
         }
 
-        /// <summary>Server: a thing from the car's floor into this cell (standing at the car in the sewer or the basement).</summary>
+        /// <summary>Server: a thing lying in the car into this cell (standing at the car in the sewer or the basement).</summary>
         public void TakeCargoServer(Vehicles.CargoItem item, byte x, byte y, byte rot)
         {
             var car = TheCar;
@@ -42,7 +42,7 @@ namespace Stealth.Player
             if ((car.transform.position - m_Inv.transform.position).magnitude > CarReach || !m_Inv.Backpack.CanTake(item.Shape, rot, x, y)) return;
             if (!Cargo.Remove(item)) return; // taken by somebody else meanwhile
             m_Inv.Backpack.PlaceTaken(item.Shape, item.Color, x, y, rot, out var evicted);
-            // what it pushed out of the backpack: onto the floor where that one lay
+            // what it pushed out of the backpack: to where that one lay
             if (evicted is { } held) Cargo.Put(held.Shape, held.Color, item.Spot, item.Yaw, car.FloorAreas);
         }
 

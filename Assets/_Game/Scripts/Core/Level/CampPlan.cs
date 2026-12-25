@@ -138,7 +138,7 @@ namespace Stealth.Level
         /// </summary>
         public const int Seats = 8;
         public const float SeatRadius = 2.3f, SeatTop = 0.5f, StandOff = 3.15f;
-        /// <summary>The cordon's half length and the gap in its middle a person passes (half of it): the car is 1.9 m wide.</summary>
+        /// <summary>The cordon's half length and the gap in its middle a person passes (half of it): the van is 2.4 m wide.</summary>
         public const float CordonHalf = 3.55f, CordonGap = 0.6f;
         /// <summary>The cordon's line across the room's far opening to the bay (hall-local x), a little inside the room.</summary>
         public static readonly float CordonX = SewerHall.Wall + SewerHall.Cell * SewerHall.CampLength - 0.8f;

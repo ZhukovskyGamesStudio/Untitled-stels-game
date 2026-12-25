@@ -94,8 +94,8 @@ namespace Stealth.Level
             if (!InRun) return;
 
             int players = Mathf.Max(1, PlayerController.All.Count);
-            // the errand given: what to do
-            if (View.Errand >= 0 && m_LastErrand < 0 && View.InCamp)
+            // the errand given: what to do (asked of the car's terminal, its AI says it)
+            if (View.Errand >= 0 && m_LastErrand < 0 && View.InCamp && !View.ErrandFromCar)
             {
                 m_QuietUntil = Time.time + CampChiefRules.GiveFor;
                 Say(CampChiefRules.Line(CampChiefRules.GiveKey((CampBuilding)View.Errand), players));

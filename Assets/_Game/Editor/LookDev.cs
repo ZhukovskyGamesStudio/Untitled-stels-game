@@ -424,6 +424,14 @@ namespace Stealth.EditorTools
                 if (System.Environment.GetEnvironmentVariable("LAMPHARD") == "1" && l.shadows != LightShadows.None) l.shadows = LightShadows.Hard;
                 Debug.Log($"[LookDev] lamp light {l.name}: {l.type}, shadows {l.shadows}, bias {l.shadowBias} / {l.shadowNormalBias}, pipeline bias {(data != null && data.usePipelineSettings)}, tier {(data != null ? data.additionalLightsShadowResolutionTier : -9)}, near {l.shadowNearPlane}");
             }
+            volume.sharedProfile = Grade(style);
+            probe = Probe(root, new Vector3(0f, 1.4f, 0f), new Vector3(7f, 2.8f, 6f), true, style.Grade.Probes);
+            return root;
+        }
+
+        /// <summary>The style's grade as the game puts it over the picture (VisualStyles.ApplyVolume): the tone curve, exposure, colours, bloom, screen reflections.</summary>
+        internal static VolumeProfile Grade(VisualStyle style)
+        {
             var grade = style.Grade;
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             var tonemap = profile.Add<Tonemapping>(true);
@@ -443,9 +451,7 @@ namespace Stealth.EditorTools
             bloom.intensity.Override(grade.BloomIntensity);
             bloom.threshold.Override(grade.BloomThreshold);
             VisualStyles.Reflect(profile, grade.Reflections); // (the screen's reflections, as the game has them)
-            volume.sharedProfile = profile;
-            probe = Probe(root, new Vector3(0f, 1.4f, 0f), new Vector3(7f, 2.8f, 6f), true, grade.Probes);
-            return root;
+            return profile;
         }
 
         static ReflectionProbe Probe(GameObject root, Vector3 at, Vector3 size, bool box, float intensity)

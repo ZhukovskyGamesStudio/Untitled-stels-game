@@ -835,6 +835,9 @@ namespace Stealth.Game
 
         public int ErrandTarget { get; internal set; }
 
+        /// <summary>The errand was asked of the car's terminal: its AI says it, the camp's chief stays silent.</summary>
+        public bool ErrandFromCar { get; internal set; }
+
         /// <summary>Fuel put into the shredder over what the drive needs since the button was last pressed (full: ready).</summary>
         public int TeleportCharge { get; internal set; }
 
@@ -1047,15 +1050,31 @@ namespace Stealth.Game
             return l != null && Basement.Contains(l.Cellar, position);
         }
 
+        /// <summary>What this peer was told of the last house left in this run (nothing before the first).</summary>
+        sealed class HouseReport
+        {
+            public readonly List<HouseTitle> Titles = new();
+            public int House;
+            public float At = float.NegativeInfinity;
+        }
+
+        readonly Scoped<HouseReport> m_Report = new(Scope.Run, () => new HouseReport());
+
+        /// <summary>How long the drive's report shows them after they came, seconds (longer than any drive).</summary>
+        const float ReportFor = 240f;
+
         /// <summary>The last house's titles on this peer (empty until a house is left).</summary>
-        public readonly List<HouseTitle> LastTitles = new();
+        public List<HouseTitle> LastTitles => m_Report.Value.Titles;
         IReadOnlyList<HouseTitle> IRunView.LastTitles => LastTitles;
 
         /// <summary>Which house (1-based) <see cref="LastTitles"/> are of.</summary>
-        public int LastTitlesHouse { get; internal set; }
+        public int LastTitlesHouse => m_Report.Value.House;
 
-        /// <summary>When <see cref="LastTitles"/> arrived (local time), -1 never.</summary>
-        public float LastTitlesAt { get; internal set; } = -1f;
+        /// <summary>There are titles, of the house just left: the drive's report shows them.</summary>
+        public bool ResultsFresh => LastTitles.Count > 0 && Time.time - m_Report.Value.At < ReportFor;
+
+        /// <summary>The titles of the house just left have come (<see cref="LastTitles"/> holds them).</summary>
+        internal void NoteTitles(int house) => (m_Report.Value.House, m_Report.Value.At) = (house, Time.time);
 
         /// <summary>The car's upgrades this run.</summary>
         public CarUpgrades Upgrades { get; } = new();

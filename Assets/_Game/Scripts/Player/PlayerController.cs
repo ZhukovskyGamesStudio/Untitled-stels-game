@@ -921,13 +921,13 @@ namespace Stealth.Player
         /// </summary>
         public bool AtUpgrades { get; internal set; }
 
-        /// <summary>The seat of the car this player sits on (0 the driver's … 3), −1 = on foot (from the car's replicated seats).</summary>
+        /// <summary>The seat of the car this player sits on (0 the driver's), −1 = on foot (from the car's replicated seats).</summary>
         public int SeatIndex => TheCar != null ? TheCar.SeatOf(ClientId) : -1;
 
         public bool Driving => SeatIndex == 0;
 
         /// <summary>
-        /// Walking about in the car's saloon (the van's, <see cref="Vehicles.CarShell"/>): the owner's feet in the car's space,
+        /// Walking about inside the car (the van, <see cref="Vehicles.CarShell"/>): the owner's feet in the car's space,
         /// to the centimetre, replicated — every peer shows the body there, in the car as it sees it (the world place comes
         /// late behind a moving car); zero — not in it.
         /// </summary>

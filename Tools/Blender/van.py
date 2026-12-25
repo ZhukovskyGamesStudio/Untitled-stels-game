@@ -1,24 +1,23 @@
-"""The team's minibus (CarSettings.Van, beside the pickup): a GAZelle-like route-taxi van, muted green, in its real size
-and proportions, detailed as the pickup's cab (car.py interior()) — outside, in the cab and in the saloon.
+"""The team's minibus (CarSettings.Van, beside the pickup): a van like a route-taxi GAZelle, muted green, that the team
+rebuilt for itself — a wider, longer and higher body one walks upright in —, detailed as the pickup's cab (car.py
+interior()) outside and in the cab. What stands in the saloon (the couch, the AI's terminal, the workbench, the cabinet,
+the loot's shelves, the screens, the lamps) is a model of its own: van_interior.py.
 
-What a GAZelle minibus is: a short sloping bonnet ahead of a tall box body on a 2.9 m wheelbase; a steep windscreen,
-two hinged cab doors with the front wheel arch cut into their bottom corner and big mirrors on arms, a sliding door on
-the kerb side behind the passenger's door, a row of saloon windows in rubber seals, two hinged rear doors on exposed
-hinges; black plastic bumpers wrapping the corners, a slatted grille between wide headlights, rain gutters, a ribbed
-roof with a hatch; under it a ladder frame, the fuel tank, the exhaust, the spare wheel slung under the tail.
+What it is: a short sloping bonnet ahead of a tall box body on a 3.7 m wheelbase; a steep windscreen, two hinged cab
+doors with the front wheel arch cut into their bottom corner and big mirrors on arms, a sliding door on the kerb side
+behind the passenger's door, two hinged rear doors on exposed hinges, both as high as a standing person; saloon windows
+in rubber seals only behind the couch, blind sheet elsewhere; black plastic bumpers wrapping the corners, a slatted
+grille between wide headlights, rain gutters, a high roof with pressed ribs along its sides and a hatch; under it a
+ladder frame, the fuel tank, the exhaust, the spare wheel slung under the tail.
 What makes it read: the black bumpers, flares and seals against the green; the headlights' twin round lamps in chrome
-rings; the window band's posts; the sliding door's track and step; inside the dark dash under the pale headliner, the
-ribbed rubber floor, the pleated vinyl seats, the chrome grab pole catching the dome lamps.
+rings; the high ribbed roof over the window band; the sliding door's track and step; inside the dark dash under the pale
+headliner, the ribbed rubber floor.
 
 Here the engine's place under the bonnet is the shredder's (van_shredder.py: a twin-shaft shredder with its gearbox and
-motor; a radiator in front of it, the battery and the washer bottle beside it): in the cab the driver's seat, the gear console with its
-lever and the handbrake, and a double passenger seat by the door; a moulded dash with a gauge cowl (the pickup's printed
-dials) on a plinth over the column, a centre stack with the radio's DIN pocket, a glovebox; a grab pole by the sliding
-door; behind the cab two forward-facing rows of doubles along the driver's side — the first across from the sliding
-door, the second behind it against the wall — and a single on the door side in line with the second; behind them the
-stack of the team's crates (van_upgrades.py) and Linus's cushion in the driver's side's back corner; the rear wheels'
-housings rise out of the floor by the walls, the workbench stands along the door side's wall over its housing, across
-from the crates. Things lie loose on the floor where they are let go (Car.FloorAreas, VanBuilder.FloorPlan).
+motor; a radiator in front of it, the battery and the washer bottle beside it): in the cab the driver's seat with the gear
+console, its lever and the handbrake on its right, the passenger's seat by the other door and the way to the saloon
+between them (no wall); a moulded dash with a gauge cowl (the pickup's printed dials) on a plinth over the column, a
+centre stack with the radio's DIN pocket, a glovebox. The rear wheels' housings rise out of the floor by the walls.
 
 Everything is laid out square and then given the body's roundness by one function (form(), form_all()): the outside
 bends together — the sheet, its glass, seals, trims and doors —, the linings inside follow the walls' lean only. The
@@ -35,34 +34,28 @@ laid out for the driver's own hands and feet (the printed dials, the pedals, the
 is moved over, not reflected, so the dials read and the accelerator stays at the right foot. The coordinates below are
 the script's own, before that mirror: Unity x = this x, Unity z = -y.
 
-Contract (metres, Blender: front -Y = Unity +Z, z up, origin on the ground in the middle of the wheelbase), as the
-pickup's (car.py) so the same game code drives it:
-  length 5.5 (y -2.75 .. +2.75, the bumpers past it), width 2.06, roof z 2.2, floor top z 0.55, the headliner's
-  underside z 2.085 (the GAZ-322132: 5500 x 2075 x 2200, base 2900)
-  wheels r 0.36, width 0.22, centres x = +-0.87, y = -1.65 (front) / +1.25 (rear), z 0.36
-  the driver at x -0.49, the sliding door on the passenger's side (+x); a right-hand car is this mirrored back
-  (CarLook.Mirror)
-  seats (SEATS, the game's order, VanBuilder.SeatPlan): the driver, the cab's window seat, its middle seat, then the
-  saloon row by row from the front, each row from the driver's side; cushion tops z 0.98
+Contract (metres, Blender: front -Y = Unity +Z, z up, origin on the ground, the front axle at -1.65):
+  length 6.4 (y -2.75 .. +3.65, the bumpers past it), width 2.36, roof z 2.68, floor top z 0.55, the headliner's
+  underside z 2.56: 2.01 m to stand in; the walls' lining at x +-1.105, the rear doors' at y 3.585
+  wheels r 0.36, width 0.22, centres x = +-1.02, y = -1.65 (front) / +2.05 (rear), z 0.36
+  the driver at x -0.62, the sliding door on the passenger's side (+x), y -0.69 .. 0.36; it and the rear doors open to
+  z 2.44; a right-hand car is this mirrored back (CarLook.Mirror)
+  seats (SEATS): the driver, the passenger; cushion tops z 0.98
   steering wheel hub STEER_HUB facing the driver, the pickup's rim and column tilt (CarLook.RimRadius, SteeringAxis);
   the gauge cowl's dials POD
-  the floor: its top FLOOR_Z, things lie on it loose (VanBuilder.FloorPlan); the rear housings x +-(0.71 .. 0.97),
-  y 0.775 .. 1.725, top z 0.85; the crates' stack x -0.70 .. -0.14, y 1.28 .. 1.86 (van_upgrades.CRATE_X/Y)
-  the workbench: worktop z 1.20, x 0.668 .. 0.965, y 1.25 .. 2.60; Linus's cushion x -0.94 .. -0.02, y 1.92 .. 2.64,
-  pressed to his underside, his lowest point at LINUS_Z (Car.Den over its middle)
-  the grab pole by the sliding door: x 0.655, y -0.30
+  the floor: its top FLOOR_Z; the rear housings x +-(0.86 .. 1.12), y 1.575 .. 2.525, top z 0.85
   the radio's DIN pocket: the pickup's (car.cab_dash) moved by RADIO_SHIFT; the dash top over the glovebox PANIC
   the bonnet (DoorBonnet) hinged at (0, -1.965, 1.128) about x; the shredder's mouth (0, -2.40, 0.93), the drums
   AccentHopperGrinder (the back one) and AccentHopperGrinder2 at (0, -2.40 +- 0.0825, 0.775) spinning about x
 Parts and their materials (SewerBuilder.PaintCar: by name prefix; Cab<X>… wears Car<X>): Body (the paint), Accent
-(black plastic), Dark, Glass, Seat (vinyl), EyeHead, EyeTail, EyeDome, DarkDome, EyeTell, PrintGauges_Driver, CabDash,
-CabPanel, CabCarpet, CabFloor, CabSteel, CabChrome, CabLiner, CabWood, CabPaint, CabCushion, CabAmber (lamp lenses,
-unlit), CabPlate; the pivots AccentWheelFL/FR/RL/RR (their rims
-CabRimWheel…, DarkRimWheel… on the same axis), AccentSteering, the drums (CabSteelBayCutters, CabChromeBayEdges turn with
-them), the needles EyeNeedle…_Driver and the pedals CabSteel/CabFloor Gas, Brake, Clutch _Driver on their hinges; the doors (VanBuilder,
-CarOpening): DoorFront0 (the driver's) and DoorFront1 hinged at their front edge, DoorSlide, DoorRearL / DoorRearR
-hinged at the body's rear corners, DoorBonnet hinged at its back edge; each door's origin on its hinge, what rides on it
-a part of its own named <Role><Door> (GlassDoorSlide, CabPanelDoorFront0, DarkDoorBonnet) that the builder hangs under it.
+(black plastic), Dark, Glass, Seat (vinyl), EyeHead, EyeTail, EyeTell, PrintGauges_Driver, CabDash, CabPanel, CabWall, CabMirror, CabCarpet,
+CabFloor, CabSteel, CabChrome, CabLiner, CabAmber (lamp lenses, unlit), CabPlate; the pivots AccentWheelFL/FR/RL/RR
+(their rims CabRimWheel…, DarkRimWheel… on the same axis), AccentSteering, the drums (CabSteelBayCutters,
+CabChromeBayEdges turn with them), the needles EyeNeedle…_Driver and the pedals CabSteel/CabFloor Gas, Brake, Clutch
+_Driver on their hinges; the doors (VanBuilder, CarOpening): DoorFront0 (the driver's) and DoorFront1 hinged at their
+front edge, DoorSlide, DoorRearL / DoorRearR hinged at the body's rear corners, DoorBonnet hinged at its back edge; each
+door's origin on its hinge, what rides on it a part of its own named <Role><Door> (GlassDoorSlide, CabPanelDoorFront0,
+DarkDoorBonnet) that the builder hangs under it.
 """
 import math
 import os
@@ -78,47 +71,39 @@ import meshfix  # noqa: E402
 import shapes as s  # noqa: E402
 import van_shredder  # noqa: E402  (what stands under the bonnet)
 
-NOSE_Y, TAIL_Y = -2.75, 2.75
-HALF_W = 1.03
+NOSE_Y, TAIL_Y = -2.75, 3.65
+HALF_W = 1.18
 SKIN = 0.04                 # the body's sheet with its frame
 IN_X = HALF_W - SKIN        # the sheet's inner face
-WHEEL_R, WHEEL_W, WHEEL_X = 0.36, 0.22, 0.87
-FRONT_Y, REAR_Y = -1.65, 1.25
+WHEEL_R, WHEEL_W, WHEEL_X = 0.36, 0.22, 1.02
+FRONT_Y, REAR_Y = -1.65, 2.05
 ARCH_R = 0.44
 SILL_Z = 0.40
 FLOOR_Z = 0.55
 BELT_Z = 1.25
-WIN_TOP = 1.92
-ROOF_Z = 2.20
-CEIL_Z = 2.085              # the headliner's underside
-ROOF_IN = 0.93              # the roof's hollow inside: half its width
+WIN_TOP = 2.02
+ROOF_Z = 2.68
+CEIL_Z = 2.56              # the headliner's underside
+ROOF_IN = 1.08              # the roof's hollow inside: half its width
 SCREEN_BASE = (-1.95, 1.15)
-SCREEN_TOP = (-1.42, WIN_TOP)
+SCREEN_TOP = (-1.351, WIN_TOP)
 FRONT_DOOR = (-1.90, -0.79)   # the cab doors' span along the body
 COWL_Y = -1.906               # the wings and the cowl run back to the doors' front edges
 B_PILLAR = (-0.78, -0.70)
-SLIDE = (-0.69, 0.52)         # the sliding door's opening (+x)
-REAR_POST = 0.90              # the rear doors meet the corner posts here
+SLIDE = (-0.69, 0.36)         # the sliding door's opening (+x)
+DOOR_TOP = 2.44               # the sliding and the rear doors reach this high: one steps in upright (1.89 over the floor)
+REAR_POST = 1.05              # the rear doors meet the corner posts here
 CAB_Y = -0.95                 # the cab's seats
-DRIVER_X = -0.49
+DRIVER_X = -0.62
 CUSHION_Z = 0.98            # (0.43 over the floor: the eyes at 1.76, 0.16 under the windscreen's top; a body seated as the game seats it: the thighs a little into the cushion, the soles on the floor)
-# (x, y, width): the driver, the cab's double seat (window, middle), the saloon's rows (doubles on the driver's side —
-# the first across from the sliding door, the second behind it against the wall — and a single on the door side in line
-# with the second; the user, 2026-12-18)
-ROWS_Y = (0.07, 0.81)        # the second row's backs end before the crates' stack
-# (two seated bodies need 0.5 m between their middles, shoulders and elbows clear; a passenger's feet are 0.09 m either
-# side, HumanMath.KneesIn: the cab's window seat as near its door as the wheel's tub lets its feet, the gear console
-# between the driver and the double seat; the second row's window seat stands on the rear housing's frame)
-SEATS = ([(DRIVER_X, CAB_Y, 0.48), (0.60, CAB_Y, 0.46), (0.115, CAB_Y, 0.46)]
-         + [(-0.70, ROWS_Y[0], 0.46), (-0.21, ROWS_Y[0], 0.44)]
-         + [(-0.70, ROWS_Y[1], 0.46), (-0.21, ROWS_Y[1], 0.44), (0.75, ROWS_Y[1], 0.42)])
+# (x, y, width): the driver, the passenger by the window; between them the way to the front. The other four sit on the
+# couch along the driver's side (van_interior.py)
+SEATS = [(DRIVER_X, CAB_Y, 0.48), (0.72, CAB_Y, 0.50)]
+REAR_HINGES = (0.70, 1.62, 2.26)
 WELL_Z = 0.43                # the step's top inside the sliding door
-HOUSING_X, HOUSING_TOP = 0.71, 0.85       # the wheels' housings inside: their inner face, their top
+HOUSING_X, HOUSING_TOP = 0.86, 0.85       # the wheels' housings inside: their inner face, their top
 HOUSING_OUT = IN_X - 0.02                  # their outer face, into the walls' lining
 ARCH_IN = 0.45                             # the housings' arch inside (round the wheel's axle)
-POLE = Vector((0.655, -0.30, 0))           # the grab pole by the sliding door
-BENCH_Y, BENCH_X, BENCH_Z = (1.25, 2.60), (0.668, 0.965), 1.20
-CUSHION_X, CUSHION_Y = (-0.94, -0.02), (1.92, 2.64)
 LID_FRONT = (-2.755, 0.95)           # the bonnet's underside runs from here to the hinge
 BONNET_HINGE = (-1.965, 1.128)
 MOUTH = Vector((0, -2.40, 0.93))
@@ -130,19 +115,21 @@ POD = Vector((DRIVER_X, -1.550, 1.475))      # (so high that the driver reads th
 # the centre stack and its radio pocket are the pickup's (car.cab_dash) moved by this (car_upgrades.py RADIO goes with it)
 RADIO_SHIFT = Vector((0, -1.10, 0.05))
 # the panic button's place on the dash top over the glovebox (car_upgrades.py PANIC: the pickup's (0.42, -0.62, 1.16))
-PANIC = Vector((0.55, -1.75, 1.226))
+PANIC = Vector((0.66, -1.75, 1.226))
 TOE_Y = -1.66                        # the toe board's foot: the seated feet reach y -1.63
-FRONT_TUB = (0.745, 0.975)           # the front wheels' tubs in the cab, across (the tyre's inner face at 0.76)
-CONSOLE = ((-0.250, -0.065), (-1.70, -1.02), 0.82)   # the gear console between the driver and the double seat: x, y, its top
+FRONT_TUB = (0.895, 1.125)           # the front wheels' tubs in the cab, across (the tyre's inner face at 0.76)
+CONSOLE = ((-0.355, -0.195), (-1.70, -1.24), 0.82)   # the gear console between the driver and the double seat: x, y, its top
 GEAR_X = (CONSOLE[0][0] + CONSOLE[0][1]) / 2
 GEAR_ROOT = Vector((GEAR_X, -1.42, CONSOLE[2]))      # the gear lever's boot on it
 GEAR_KNOB = Vector((GEAR_X, -1.30, 1.13))
-BRAKE_ROOT = Vector((GEAR_X - 0.045, -1.28, CONSOLE[2]))     # the handbrake behind it
+BRAKE_ROOT = Vector((GEAR_X - 0.045, -1.33, CONSOLE[2]))     # the handbrake behind it
 DOORS = ("DoorFront0", "DoorFront1", "DoorSlide", "DoorRearL", "DoorRearR", "DoorBonnet")
 PIVOTS = ("AccentWheel", "CabRim", "DarkRim", "AccentSteering", "AccentHopperGrinder", "CabSteelBayCutters", "CabChromeBayEdges")
 DRIVER = car.DRIVER
-PANES = {-1: [(B_PILLAR[1], 0.30), (0.38, 1.40), (1.48, TAIL_Y - 0.14)], 1: [(0.60, 1.48), (1.56, TAIL_Y - 0.14)]}
-POSTS = {-1: [(0.30, 0.38), (1.40, 1.48)], 1: [(SLIDE[1] + 0.008, 0.60), (1.48, 1.56)]}
+# the saloon's windows are behind the couch; the workshop's side and all behind the couch is blind sheet
+PANES = {-1: [(B_PILLAR[1], 0.30), (0.38, 1.10), (1.18, 1.86)], 1: []}
+POSTS = {-1: [(0.30, 0.38), (1.10, 1.18), (1.86, TAIL_Y - 0.12)], 1: [(SLIDE[1] + 0.008, TAIL_Y - 0.12)]}
+WALL_JOINTS = {-1: (0.34, 1.14, 1.93, 2.76), 1: (1.51, 2.62)}      # where the walls' plywood sheets meet
 
 
 def screen_y(z):
@@ -241,11 +228,6 @@ def seal(axis, at, points, w, t, radius):
     return s.bevel_edges(ring, min(0.003, t / 3), 1, angle=50)
 
 
-def housing_under(x, y):
-    """Whether a floor point is over a rear wheel's housing."""
-    return abs(x) > HOUSING_X - 0.01 and abs(y - REAR_Y) < 0.475
-
-
 # --------------------------------------------------------------------------- the body
 
 def nose_wedge():
@@ -335,6 +317,11 @@ def shredder():
                s.rbox((0.25, 0.18, 0.02), (0.70, -2.50, floor + 0.215), r=0.006, seg=1)]
     bottle = [s.rbox((0.14, 0.12, 0.17), (-0.72, -2.22, floor + 0.125), r=0.025, seg=2)]
     bay.append(s.rcyl(0.025, 0.025, (-0.72, -2.22, floor + 0.22), seg=12, r=0.006, bevel_seg=1))
+    for pts, r in (([(-0.72, -2.22, floor + 0.23), (-0.73, -2.15, floor + 0.27), (-0.55, -2.125, floor + 0.24), (-0.20, -2.115, floor + 0.20)], 0.007),
+                   ([(-0.86, -2.125, floor + 0.17), (-0.30, -2.12, floor + 0.12), (0.30, -2.12, floor + 0.13), (0.80, -2.14, floor + 0.16), (0.90, -2.21, floor + 0.17), (0.90, -2.40, floor + 0.21), (0.76, -2.52, floor + 0.255), (0.62, -2.55, floor + 0.250)], 0.010),
+                   ([(0.62, -2.45, floor + 0.235), (0.50, -2.30, floor + 0.20), (0.45, -2.16, floor + 0.14), (0.40, -2.115, floor + 0.13)], 0.009),
+                   ([(-0.50, -2.655, 0.84), (-0.66, -2.60, 0.86), (-0.76, -2.40, 0.76), (-0.62, -2.18, 0.70), (-0.50, -2.115, 0.72)], 0.019)):
+        bay.append(s.tube([Vector(p) for p in pts], r, res=2, smooth=True, segments_per=6))                  # hoses and the loom along the scuttle
     objs, more = van_shredder.build(MOUTH, floor)
     return objs + [s.part("CabSteelBay", steel), s.part("CabDashBay", battery), s.part("CabPanelBay", bottle)], bay + more
 
@@ -380,7 +367,7 @@ def roof():
     """The roof grown out of the walls: no step over the windows, its long and front edges one broad curve (the rest of
     the roundness — the crown, the brow over the windscreen, the walls leaning in — is form()'s), hollow inside down to
     the headliner (the cant rails over the windows, the header over the windscreen and over the rear doors left of it),
-    the hatch's opening cut through; a thin drip rail along each side."""
+    the hatch's and the high doors' openings cut through; a thin drip rail along each side, pressed ribs over it."""
     y0, y1 = SCREEN_TOP[0], TAIL_Y
     lid, rings, turn, corner = bmesh.new(), [], 0.17, 7
     for z, back in [(WIN_TOP - 0.004, 0.0)] + [(ROOF_Z - turn + turn * math.sin(a), turn * (1 - math.cos(a)))
@@ -405,10 +392,17 @@ def roof():
                     r=0.0, seg=1)
     shell = s.boolean(lid, hollow)
     shell = s.boolean(shell, s.rbox((0.56, 0.42, 0.2), (0, 0.87, ROOF_Z - 0.04), r=0.0, seg=1))
+    # the sliding and the rear doors go up into it
+    high, mid = DOOR_TOP - WIN_TOP + 0.12, (DOOR_TOP + WIN_TOP) / 2 - 0.05
+    shell = s.boolean(shell, s.rbox((0.4, SLIDE[1] - SLIDE[0] + 0.01, high), (HALF_W, sum(SLIDE) / 2, mid), r=0.0, seg=1))
+    shell = s.boolean(shell, s.rbox((2 * REAR_POST, 0.4, high), (0, TAIL_Y, mid), r=0.0, seg=1))
     parts = [shell]
-    for sign in (-1, 1):
-        parts.append(s.tube([Vector((sign * (HALF_W + 0.002), SCREEN_TOP[0] + 0.12, WIN_TOP + 0.022)),
-                             Vector((sign * (HALF_W + 0.002), TAIL_Y - 0.06, WIN_TOP + 0.022))], 0.007, res=1, smooth=False))
+    # the drip rails (none across the sliding door), the high sides' pressed ribs
+    for sign, ya, yb in ((-1, SCREEN_TOP[0] + 0.12, TAIL_Y - 0.06), (1, SCREEN_TOP[0] + 0.12, SLIDE[0] - 0.01), (1, SLIDE[1] + 0.02, TAIL_Y - 0.06)):
+        parts.append(s.tube([Vector((sign * (HALF_W + 0.002), ya, WIN_TOP + 0.022)), Vector((sign * (HALF_W + 0.002), yb, WIN_TOP + 0.022))], 0.007, res=1, smooth=False))
+    for sign, ya, yb in ((-1, -0.85, TAIL_Y - 0.22), (1, SLIDE[1] + 0.12, TAIL_Y - 0.22)):
+        for z in (2.135, 2.245, 2.355, 2.465):
+            parts.append(s.rbox((0.022, yb - ya, 0.052), (sign * (HALF_W + 0.001), (ya + yb) / 2, z), r=0.010, seg=2))
     return parts
 
 
@@ -494,6 +488,10 @@ def slide_door():
     parts = [lower, s.rbox((SKIN, y1 - y0, 0.04), (x, (y0 + y1) / 2, WIN_TOP - 0.02), r=0.006, seg=1)]
     for y in (y0 + 0.025, y1 - 0.025):
         parts.append(s.rbox((SKIN, 0.05, WIN_TOP - BELT_Z), (x, y, (BELT_Z + WIN_TOP) / 2), r=0.006, seg=1))
+    top = s.rbox((SKIN, y1 - y0, DOOR_TOP - WIN_TOP + 0.02), (x, (y0 + y1) / 2, (DOOR_TOP + WIN_TOP) / 2 - 0.01), r=0.006, seg=1)      # (over the window)
+    for z in (2.135, 2.245, 2.355):                              # (its ribs in line with the roof's)
+        s.groove(top, "Z", z, 0.020, 0.004)
+    parts.append(top)
     door = s.part("DoorSlide", parts)
     glass = s.part("GlassDoorSlide", [s.rbox((0.012, y1 - y0 - 0.09, WIN_TOP - BELT_Z - 0.01), (x, (y0 + y1) / 2, (BELT_Z + WIN_TOP) / 2 - 0.015),
                                              r=0.002, seg=1)])
@@ -524,12 +522,17 @@ def rear_door(sign):
     parts = [lower, s.rbox((w, SKIN, 0.07), (xc, y, WIN_TOP - 0.035), r=0.006, seg=1)]
     for x in (sign * 0.03, sign * (w - 0.03)):
         parts.append(s.rbox((0.06, SKIN, WIN_TOP - 1.30), (x, y, (1.30 + WIN_TOP) / 2), r=0.006, seg=1))
+    top = s.rbox((w, SKIN, DOOR_TOP - WIN_TOP + 0.02), (xc, y, (DOOR_TOP + WIN_TOP) / 2 - 0.01), r=0.006, seg=1)      # (over the window)
+    s.groove(top, "Z", 2.23, 0.012, 0.004)
+    parts.append(top)
     door = s.part(n, parts)
     glass = s.part("Glass" + n, [s.rbox((w - 0.11, 0.012, WIN_TOP - 1.30 - 0.02), (xc, y, (1.30 + WIN_TOP) / 2 - 0.015), r=0.002, seg=1)])
     out = [door, glass]
-    straps = [s.rbox((0.22, 0.012, 0.045), (sign * (w - 0.11), TAIL_Y + 0.006, z), r=0.006, seg=1) for z in (0.70, 1.62)]
+    straps = [s.rbox((0.22, 0.012, 0.045), (sign * (w - 0.11), TAIL_Y + 0.006, z), r=0.006, seg=1) for z in REAR_HINGES]
     xa, xb = sorted((sign * 0.056, sign * (w - 0.056)))
     straps.append(seal("Y", TAIL_Y + 0.001, [(xa, 1.296), (xb, 1.296), (xb, WIN_TOP - 0.066), (xa, WIN_TOP - 0.066)], 0.022, 0.010, 0.05))
+    if sign > 0:                                                  # the rubber lip over the leaves' meeting edge
+        straps.append(s.rbox((0.034, 0.008, DOOR_TOP - SILL_Z - 0.06), (0.004, TAIL_Y - SKIN - 0.002, (SILL_Z + DOOR_TOP) / 2), r=0.003, seg=1))
     out.append(s.part("Dark" + n, straps))
     card = [s.rbox((w - 0.10, 0.025, 1.25 - 0.58), (xc, TAIL_Y - SKIN - 0.0125, (0.58 + 1.25) / 2), r=0.01, seg=2)]
     s.groove(card[0], "Z", 0.96, 0.008, 0.003)
@@ -611,32 +614,37 @@ def dark():
     """Black: the grille's field, the headlights' housings and the bumper's intake, the underbody (the floor's pan, the
     ladder frame, the fuel tank, the springs), the wiper arms and blades, the windows' rubber seals, the
     rear doors' hinges, the antenna, the roof hatch's frame, the plates' frames, the plate lamp's hood."""
-    parts = [car.prism(rounded([(a * 0.44, 0.84 + b * 0.09) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 0.04), "Y", NOSE_Y - 0.019, NOSE_Y + 0.011, r=0.0),
+    parts = [car.prism(rounded([(a * 0.52, 0.84 + b * 0.09) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 0.04), "Y", NOSE_Y - 0.019, NOSE_Y + 0.011, r=0.0),
              s.rbox((1.0, 0.02, 0.07), (0, NOSE_Y - 0.151, 0.445), r=0.01, seg=1),
              s.rbox((1.40, TAIL_Y - SCREEN_BASE[0] - 0.1, 0.15), (0, (TAIL_Y + SCREEN_BASE[0]) / 2, FLOOR_Z - 0.125), r=0.02, seg=1),
              s.rbox((0.44, 0.80, 0.20), (-0.71, 0.20, 0.33), r=0.03, seg=2)]                                 # the fuel tank
     for sign in (-1, 1):
-        parts.append(s.rbox((0.08, 5.15, 0.12), (sign * 0.48, 0.05, 0.36), r=0.01, seg=1))                 # the frame's rails
-        parts.append(car.prism(rounded([(sign * 0.68 + a * 0.215, 0.84 + b * 0.095) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 0.05), "Y", NOSE_Y - 0.014, NOSE_Y + 0.02, r=0.0))      # the lamps' housings
+        parts.append(s.rbox((0.08, 6.05, 0.12), (sign * 0.48, 0.50, 0.36), r=0.01, seg=1))                 # the frame's rails
+        parts.append(car.prism(rounded([(sign * 0.77 + a * 0.225, 0.84 + b * 0.095) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 0.05), "Y", NOSE_Y - 0.014, NOSE_Y + 0.02, r=0.0))      # the lamps' housings
         parts.append(s.rbox((0.06, 1.0, 0.04), (sign * 0.55, REAR_Y, 0.28), r=0.012, seg=2))              # the springs
     for x in (-0.35, 0.35):
         base = Vector((x - 0.25, -1.99, 1.155))
         tip = Vector((x + 0.2, screen_y(1.55) - 0.025, 1.55))
-        parts.append(s.tube([base, tip], 0.008, res=1, smooth=False))
-        parts.append(s.tube([base + Vector((0.01, -0.014, 0.02)), tip + Vector((0.01, -0.014, 0.02))], 0.006, res=1, smooth=False))
+        out = Vector((0, -0.014, 0.010))
+        parts.append(s.tube([base, base.lerp(tip, 0.62) + out], 0.007, res=1, smooth=False))                 # the arm
+        parts.append(s.tube([base.lerp(tip, 0.22), tip], 0.009, res=1, smooth=False))                        # the blade on the glass
+        parts.append(s.tube([base.lerp(tip, 0.42) + out * 0.6, base.lerp(tip, 0.82) + out * 0.6], 0.005, res=1, smooth=False))
+        parts.append(s.rcyl(0.022, 0.030, tuple(base), axis="Y", seg=14, r=0.005, bevel_seg=1))              # its pivot
     for sign, spans in PANES.items():
         for y0, y1 in spans:
             parts.append(seal("X", sign * (HALF_W + 0.002), [(y0 - 0.004, BELT_Z - 0.004), (y1 + 0.004, BELT_Z - 0.004),
                                                              (y1 + 0.004, WIN_TOP + 0.002), (y0 - 0.004, WIN_TOP + 0.002)], 0.026, 0.012, 0.06))
     # the rubber the doors shut against, behind every seam: no daylight through it — before the cab doors the whole
-    # bulkhead under the cowl, the B-pillar's and the sliding door's back jamb's, the corner posts' at the rear
+    # bulkhead under the cowl, the B-pillar's, the sliding door's all round, the rear doors' on the corner posts and over them
     parts.append(s.rbox((2 * IN_X - 0.006, 0.024, 0.42), (0, COWL_Y + 0.010, 0.925), r=0.0, seg=1))
+    tall, mid = DOOR_TOP - SILL_Z - 0.04, (DOOR_TOP + SILL_Z) / 2
+    parts.append(s.rbox((0.010, 0.06, WIN_TOP - SILL_Z - 0.06), (-(IN_X - 0.006), -0.785, (WIN_TOP + SILL_Z) / 2), r=0.003, seg=1))
+    parts.append(s.rbox((0.010, 0.145, tall), (IN_X - 0.006, -0.741, mid), r=0.003, seg=1))
+    parts.append(s.rbox((0.010, 0.036, tall), (IN_X - 0.006, SLIDE[1] + 0.016, mid), r=0.003, seg=1))
+    parts.append(s.rbox((0.010, SLIDE[1] - SLIDE[0] + 0.05, 0.036), (IN_X - 0.006, sum(SLIDE) / 2, DOOR_TOP + 0.010), r=0.003, seg=1))
     for sign in (-1, 1):
-        parts.append(s.rbox((0.010, 0.145 if sign > 0 else 0.06, WIN_TOP - SILL_Z - 0.06), (sign * (IN_X - 0.006), -0.741 if sign > 0 else -0.785, (WIN_TOP + SILL_Z) / 2),
-                            r=0.003, seg=1))
-        parts.append(s.rbox((0.032, 0.010, WIN_TOP - SILL_Z - 0.06), (sign * (REAR_POST - 0.004), TAIL_Y - SKIN - 0.006, (WIN_TOP + SILL_Z) / 2),
-                            r=0.003, seg=1))
-    parts.append(s.rbox((0.010, 0.036, WIN_TOP - SILL_Z - 0.06), (IN_X - 0.006, SLIDE[1] + 0.016, (WIN_TOP + SILL_Z) / 2), r=0.003, seg=1))
+        parts.append(s.rbox((0.032, 0.010, tall), (sign * (REAR_POST - 0.004), TAIL_Y - SKIN - 0.006, mid), r=0.003, seg=1))
+    parts.append(s.rbox((2 * REAR_POST - 0.01, 0.010, 0.036), (0, TAIL_Y - SKIN - 0.006, DOOR_TOP + 0.002), r=0.003, seg=1))
     # the windscreen's rubber: along the cowl, up the pillars, under the roof's brow
     lo, hi = Vector((HALF_W - 0.075, SCREEN_BASE[0] + 0.006, SCREEN_BASE[1] + 0.018)), Vector((HALF_W - 0.085, SCREEN_TOP[0] + 0.004, WIN_TOP - 0.012))
     rubber = [Vector((0, lo.y, lo.z)), lo, hi, Vector((0, hi.y, hi.z))]
@@ -644,7 +652,7 @@ def dark():
     for a, b in zip(rubber, rubber[1:] + rubber[:1]):
         parts.append(s.tube([a + (b - a) * (k / 8) for k in range(9)], 0.013, res=2, smooth=False))
     parts += [s.rcyl(0.016, 0.09, (sign * (REAR_POST - 0.005), TAIL_Y + 0.006, z), seg=12, r=0.004, bevel_seg=1)
-              for sign in (-1, 1) for z in (0.70, 1.62)]
+              for sign in (-1, 1) for z in REAR_HINGES]
     # the saloon windows are sliders: the bar where their two panes overlap, its latch
     for sign, spans in PANES.items():
         for y0, y1 in spans:
@@ -656,7 +664,7 @@ def dark():
         for z in (0.80, 1.06):
             parts.append(s.rcyl(0.011, 0.075, (sign * (HALF_W + 0.006), FRONT_DOOR[0] - 0.004, z), seg=14, r=0.003, bevel_seg=2))
             parts.append(s.rbox((0.010, 0.05, 0.055), (sign * (HALF_W + 0.001), FRONT_DOOR[0] - 0.026, z), r=0.004, seg=2))
-    parts.append(s.tube([Vector((0.45, SCREEN_TOP[0] + 0.12, ROOF_Z - 0.01)), Vector((0.45, SCREEN_TOP[0] + 0.25, ROOF_Z + 0.42))], 0.004, res=1, smooth=False))
+    parts.append(s.tube([Vector((0.45, SCREEN_TOP[0] + 0.12, ROOF_Z - 0.01)), Vector((0.45, SCREEN_TOP[0] + 0.56, ROOF_Z + 0.10))], 0.004, res=1, smooth=False))
     parts.append(s.rcyl(0.018, 0.03, (0.45, SCREEN_TOP[0] + 0.12, ROOF_Z), seg=10, r=0.004, bevel_seg=1))
     parts += ring_z(ROOF_Z + 0.005, -0.30, 0.30, 0.64, 1.10, 0.04, 0.03)
     parts += ring_y(NOSE_Y - 0.155, -0.28, 0.28, 0.49, 0.61, 0.015, 0.012) + ring_y(TAIL_Y + 0.135, -0.28, 0.28, 0.27, 0.39, 0.015, 0.012)
@@ -672,10 +680,10 @@ def wheel_housings():
     for sign in (-1, 1):
         for y in (FRONT_Y, REAR_Y):
             x0 = FRONT_TUB[0] + 0.009 if y == FRONT_Y else HOUSING_X + 0.014     # (outside the tub's, the housing's closed side)
-            x1 = 1.0
+            x1 = 1.15
             liner = s.boolean(s.rcyl(ARCH_R - 0.002, x1 - x0, (sign * (x0 + x1) / 2, y, WHEEL_R), axis="X", seg=48, r=0.0),
                               s.rcyl(ARCH_R - 0.014, 0.4, (sign * (x0 + 0.005 + 0.2), y, WHEEL_R), axis="X", seg=48, r=0.0))
-            parts.append(s.boolean(liner, s.rbox((0.5, 1.2, 0.9), (sign * 0.835, y, SILL_Z + 0.012 - 0.45), r=0.0, seg=1)))
+            parts.append(s.boolean(liner, s.rbox((0.5, 1.2, 0.9), (sign * 0.985, y, SILL_Z + 0.012 - 0.45), r=0.0, seg=1)))
     for y in (FRONT_Y, REAR_Y):
         parts.append(s.rcyl(0.04, 2 * WHEEL_X - 0.02, (0, y, WHEEL_R), axis="X", seg=10, r=0.005))
     parts.append(s.rcyl(0.075, 0.36, (0, REAR_Y, WHEEL_R), axis="X", seg=16, r=0.01))
@@ -685,7 +693,7 @@ def wheel_housings():
 def exhaust():
     """The exhaust (CabSteel): a pipe under the door side to a silencer and out under the rear bumper."""
     pipe = s.tube([Vector((0.30, -2.0, 0.30)), Vector((0.30, -0.6, 0.26)), Vector((0.42, -0.4, 0.26)), Vector((0.64, -0.1, 0.26)),
-                   Vector((0.64, 2.0, 0.26)), Vector((0.64, 2.55, 0.19)), Vector((0.64, 2.82, 0.17))], 0.025, res=1, smooth=False)
+                   Vector((0.64, 2.9, 0.26)), Vector((0.64, 3.45, 0.19)), Vector((0.64, 3.72, 0.17))], 0.025, res=1, smooth=False)
     return [pipe, s.rcyl(0.10, 0.55, (0.64, 0.45, 0.26), axis="Y", seg=16, r=0.02)]
 
 
@@ -693,7 +701,7 @@ def spare():
     """The spare wheel slung under the tail, lying flat (black)."""
     tyre, rim = car.wheel_parts(scale=0.33 / car.WHEEL_R, width=WHEEL_W / car.WHEEL_W, lugs=False, seg=24)
     for bm in [tyre, *rim]:
-        car.orient(bm, (0, 0, -1), (0, 2.25, 0.21))
+        car.orient(bm, (0, 0, -1), (0, 3.12, 0.21))
     return [tyre, *rim]
 
 
@@ -710,7 +718,7 @@ def glass():
                                 r=0.002, seg=1))
     parts.append(s.rbox((0.60, 0.46, 0.04), (0, 0.87, ROOF_Z + 0.02), r=0.015, seg=2))
     for sign in (-1, 1):
-        parts.append(s.rcyl(0.04, 0.012, (sign * 0.74, NOSE_Y - 0.152, 0.455), axis="Y", seg=16, r=0.004, bevel_seg=1))
+        parts.append(s.rcyl(0.04, 0.012, (sign * 0.86, NOSE_Y - 0.152, 0.455), axis="Y", seg=16, r=0.004, bevel_seg=1))
         parts.append(s.rbox((0.07, 0.012, 0.055), (sign * (HALF_W - 0.06), TAIL_Y + 0.012, 0.725), r=0.006, seg=1))
     return parts
 
@@ -718,7 +726,7 @@ def glass():
 def head_lights():
     """EyeHead: two round lamps in each wide headlight (always on high: the game's beams)."""
     return [s.rcyl(0.062, 0.02, (sign * x, NOSE_Y - 0.012, 0.84), axis="Y", seg=20, r=0.006, bevel_seg=1)
-            for sign in (-1, 1) for x in (0.57, 0.74)]
+            for sign in (-1, 1) for x in (0.66, 0.84)]
 
 
 def head_chrome():
@@ -726,9 +734,9 @@ def head_chrome():
     fog lamps' rings, the plates' bolts."""
     parts = []
     for sign in (-1, 1):
-        for x in (0.57, 0.74):
+        for x in (0.66, 0.84):
             parts.append(car.orient(car.torus(0.068, 0.008, 24, 6), (0, -1, 0), (sign * x, NOSE_Y - 0.014, 0.84)))
-        parts.append(car.orient(car.torus(0.046, 0.007, 20, 6), (0, -1, 0), (sign * 0.74, NOSE_Y - 0.152, 0.455)))
+        parts.append(car.orient(car.torus(0.046, 0.007, 20, 6), (0, -1, 0), (sign * 0.86, NOSE_Y - 0.152, 0.455)))
         outline = rounded([(sign * 0.68 + a * 0.222, 0.84 + b * 0.102) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 0.055)
         rim = car.prism(outline, "Y", NOSE_Y - 0.022, NOSE_Y + 0.01, r=0.0)
         rim = s.boolean(rim, car.prism(rounded([(sign * 0.68 + a * 0.208, 0.84 + b * 0.088) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 0.045), "Y",
@@ -754,7 +762,7 @@ def amber():
     clusters' middle, the clearance lamps over the windscreen."""
     parts = []
     for sign in (-1, 1):
-        parts.append(s.rbox((0.058, 0.014, 0.13), (sign * 0.855, NOSE_Y - 0.014, 0.84), r=0.006, seg=2))
+        parts.append(s.rbox((0.058, 0.014, 0.13), (sign * 0.955, NOSE_Y - 0.014, 0.84), r=0.006, seg=2))
         parts.append(s.rbox((0.012, 0.07, 0.03), (sign * (HALF_W + 0.002), -2.25, 0.86), r=0.006, seg=1))
         parts.append(lens((0.07, 0.022, 0.09), (sign * (HALF_W - 0.06), TAIL_Y + 0.014, 0.81)))
     for x in (-0.30, 0.0, 0.30):                            # the clearance lamps on the roof's brow
@@ -777,7 +785,7 @@ def tail_lights():
         x = sign * (HALF_W - 0.06)
         parts.append(lens((0.07, 0.022, 0.12), (x, TAIL_Y + 0.014, 0.93)))
         parts.append(lens((0.07, 0.022, 0.05), (x, TAIL_Y + 0.014, 0.655)))
-    parts.append(s.rbox((0.30, 0.012, 0.035), (0, TAIL_Y + 0.008, WIN_TOP + 0.06), r=0.008, seg=1))
+    parts.append(s.rbox((0.30, 0.012, 0.035), (0, TAIL_Y + 0.008, DOOR_TOP + 0.05), r=0.008, seg=1))
     return parts
 
 
@@ -874,8 +882,8 @@ def cab_dash():
         parts.append(car.orient(knob, (0, 1, 0), Vector((x, -0.537, 0.955)) + d))
     for z in (1.12, 1.135, 1.15):
         parts += s.mirror_x(s.rbox((0.116, 0.012, 0.005), Vector((0.075, -0.532, z)) + d, r=0.002, seg=1))
-    parts.append(s.rbox((0.40, 0.014, 0.13), (0.55, FACE_Y + 0.003, 1.04), r=0.008, seg=2))
-    for x in (-0.86, 0.86):
+    parts.append(s.rbox((0.40, 0.014, 0.13), (0.66, FACE_Y + 0.003, 1.04), r=0.008, seg=2))
+    for x in (-1.0, 1.0):
         parts.append(car.orient(car.torus(0.04, 0.008, 20, 6), (0, 1, 0), (x, FACE_Y + 0.006, 1.10)))
         for dz in (-0.012, 0.012):
             parts.append(s.rbox((0.07, 0.006, 0.007), (x, FACE_Y + 0.008, 1.10 + dz), r=0.002, seg=1))
@@ -921,18 +929,20 @@ def cab_floor():
     door, the ribbed mats in the footwells, the gear lever's bellows boot, the handbrake's grip, the rear bumper's step."""
     y0, y1 = TOE_Y - 0.01, TAIL_Y - SKIN - 0.004
     floor = s.rbox((2 * IN_X + 0.008, y1 - y0, 0.05), (0, (y0 + y1) / 2, FLOOR_Z - 0.025), r=0.005, seg=1)
-    floor = s.boolean(floor, s.rbox((0.30, SLIDE[1] - SLIDE[0] - 0.02, 0.2), (IN_X - 0.13, sum(SLIDE) / 2, FLOOR_Z), r=0.0, seg=1))
+    floor = s.boolean(floor, s.rbox((0.30, SLIDE[1] - SLIDE[0] - 0.06, 0.2), (IN_X - 0.13, sum(SLIDE) / 2, FLOOR_Z), r=0.0, seg=1))
     for sign in (-1, 1):
         floor = s.boolean(floor, s.rbox((0.30, 0.70, 0.2), (sign * (FRONT_TUB[0] + 0.16), FRONT_Y, FLOOR_Z), r=0.0, seg=1))
         floor = s.boolean(floor, s.rbox((0.30, 0.90, 0.2), (sign * (HOUSING_X + 0.16), REAR_Y, FLOOR_Z), r=0.0, seg=1))
         floor = s.boolean(floor, s.rbox((0.10, 0.60, 0.2), (sign * (IN_X + 0.016), FRONT_DOOR[1] - 0.30, FLOOR_Z), r=0.0, seg=1))   # (the cab doors' cards)
-        floor = s.boolean(floor, s.rbox((0.2, 0.3, 0.2), (sign * 1.0, TAIL_Y - 0.07, FLOOR_Z), r=0.0, seg=1))
-    for y in [-1.61 + 0.06 * k for k in range(71)]:
+        floor = s.boolean(floor, s.rbox((0.2, 0.2, 0.2), (sign * (REAR_POST + 0.094), TAIL_Y - 0.045, FLOOR_Z), r=0.0, seg=1))   # (the corner posts)
+    for y in [-1.61 + 0.06 * k for k in range(86)]:
         s.groove(floor, "Y", y, 0.012, 0.002)
     well = SLIDE[1] - SLIDE[0] - 0.04
-    parts = [floor, s.rbox((0.275, well, 0.04), (0.8475, sum(SLIDE) / 2, WELL_Z - 0.024), r=0.005, seg=1),
-             s.rbox((0.02, well, FLOOR_Z - WELL_Z + 0.03), (0.71, sum(SLIDE) / 2, (FLOOR_Z + WELL_Z) / 2 - 0.015), r=0.004, seg=1)]
-    for x, w, y in ((DRIVER_X, 0.44, -1.23), (0.36, 0.74, -1.40)):        # (the passengers' feet reach further)
+    parts = [floor, s.rbox((0.275, well, 0.04), (0.9975, sum(SLIDE) / 2, WELL_Z - 0.024), r=0.005, seg=1),
+             s.rbox((0.02, well, FLOOR_Z - WELL_Z + 0.03), (0.86, sum(SLIDE) / 2, (FLOOR_Z + WELL_Z) / 2 - 0.015), r=0.004, seg=1)]
+    for y in (SLIDE[0] + 0.024, SLIDE[1] - 0.024):                        # (the well's ends)
+        parts.append(s.rbox((0.27, 0.012, FLOOR_Z - WELL_Z + 0.03), (0.9975, y, (FLOOR_Z + WELL_Z) / 2 - 0.020), r=0.003, seg=1))
+    for x, w, y in ((DRIVER_X, 0.44, -1.23), (0.72, 0.48, -1.40)):        # (the passengers' feet reach further)
         parts.append(s.rbox((w, 0.38, 0.012), (x, y, FLOOR_Z + 0.006), r=0.004, seg=1))
         for k in range(5):
             parts.append(s.rbox((w - 0.08, 0.014, 0.008), (x, y - 0.14 + k * 0.07, FLOOR_Z + 0.0135), r=0.003, seg=1))
@@ -953,60 +963,57 @@ def cab_floor():
 
 
 def cab_steel():
-    """CabSteel: the gear lever, the handbrake's lever, the saloon seats' frames."""
+    """CabSteel: the gear lever, the handbrake's lever."""
     lever = (GEAR_KNOB - GEAR_ROOT).normalized()
     parts = [s.tube([GEAR_ROOT, GEAR_ROOT + lever * 0.16 + Vector((0, -0.012, 0)), GEAR_KNOB - lever * 0.02], 0.0095, res=2, segments_per=5),
              s.tube([BRAKE_ROOT + Vector((0, -0.01, 0.012)), BRAKE_ROOT + Vector((0, 0.10, 0.04))], 0.010, res=1, smooth=False)]
-    return parts + seat_frames()
+    return parts
 
 
 def cab_chrome():
-    """CabChrome: the dials' bezels, the knobs' pointers, the lighter, the glovebox latch, the headrests' posts, the
-    mirror's glass, the grab pole, the sliding door's step plate and the floor's nosing, the visors' rods, the
+    """CabChrome: the dials' bezels, the knobs' pointers, the lighter, the glovebox latch, the headrests' posts, the sliding door's step plate and the floor's nosing, the
     rear threshold."""
     parts = []
-    for sx in (-1, 1):
-        parts.append(s.tube([(sx * 0.205, SCREEN_TOP[0] + 0.115, CEIL_Z - 0.026), (sx * 0.64, SCREEN_TOP[0] + 0.115, CEIL_Z - 0.026)],
-                            0.006, res=1, smooth=False))
     for dx, r in car.DIALS:
         parts.append(car.orient(car.torus(r + 0.003, 0.0045, 28, 6), car.POD_N, pod(dx, 0.003, 0)))
     d = RADIO_SHIFT
     for x in (-0.09, 0.0, 0.09):
         parts.append(s.rbox((0.003, 0.004, 0.012), Vector((x, -0.5115, 0.963)) + d, r=0.001, seg=1))
     parts.append(s.rcyl(0.014, 0.012, Vector((0, -0.531, 0.895)) + d, axis="Y", seg=14, r=0.003, bevel_seg=1))
-    parts.append(s.rbox((0.06, 0.012, 0.016), (0.55, FACE_Y + 0.013, 1.08), r=0.005, seg=1))
+    parts.append(s.rbox((0.06, 0.012, 0.016), (0.66, FACE_Y + 0.013, 1.08), r=0.005, seg=1))
     for x, y, w in SEATS:
         top = back_top(x, y)
         for dx in (-0.07, 0.07):
             parts.append(s.rcyl(0.006, 0.10, (x + dx, top.y - 0.005, top.z + 0.045), seg=8, r=0.002, bevel_seg=1,
                                 rot=(math.radians(-10), 0, 0)))
-    at = Vector((0, SCREEN_TOP[0] + 0.07, WIN_TOP - 0.06))
-    parts.append(s.rbox((0.23, 0.006, 0.05), at + Vector((0, 0.049, -0.065)), r=0.008, seg=1))
-    parts.append(s.rcyl(0.018, CEIL_Z - FLOOR_Z, (POLE.x, POLE.y, (FLOOR_Z + CEIL_Z) / 2), seg=14, r=0.003, bevel_seg=1))
-    for z in (FLOOR_Z + 0.01, CEIL_Z - 0.01):
-        parts.append(s.rcyl(0.032, 0.02, (POLE.x, POLE.y, z), seg=14, r=0.005, bevel_seg=1))
     well = SLIDE[1] - SLIDE[0] - 0.04
-    parts.append(s.rbox((0.27, well, 0.008), (0.8475, sum(SLIDE) / 2, WELL_Z - 0.002), r=0.003, seg=1))
-    parts.append(s.rbox((0.03, well, 0.03), (0.70, sum(SLIDE) / 2, FLOOR_Z - 0.012), r=0.004, seg=1))
+    parts.append(s.rbox((0.27, well, 0.008), (0.9975, sum(SLIDE) / 2, WELL_Z - 0.002), r=0.003, seg=1))
+    parts.append(s.rbox((0.03, well, 0.03), (0.85, sum(SLIDE) / 2, FLOOR_Z - 0.012), r=0.004, seg=1))
     parts.append(s.rbox((2 * REAR_POST - 0.01, 0.03, 0.012), (0, TAIL_Y - SKIN - 0.02, FLOOR_Z + 0.004), r=0.003, seg=1))
     return parts
 
 
+def cab_mirror():
+    """CabMirror: the inside mirror's glass."""
+    return [s.rbox((0.23, 0.006, 0.05), Vector((0, SCREEN_TOP[0] + 0.119, WIN_TOP - 0.125)), r=0.008, seg=1)]
+
+
 def cab_liner():
     """CabLiner: the headliner from the windscreen's header to the rear doors with seams across it, the roof hatch's
-    opening framed in it, the sun visors folded up against it."""
+    opening framed in it, the brow's lining over the windscreen."""
     y0, y1 = SCREEN_TOP[0] + 0.13, TAIL_Y - 0.06
     liner = s.rbox((2 * ROOF_IN - 0.004, y1 - y0, 0.02), (0, (y0 + y1) / 2, CEIL_Z + 0.01), r=0.006, seg=1)
     liner = s.boolean(liner, s.rbox((0.56, 0.42, 0.1), (0, 0.87, CEIL_Z), r=0.0, seg=1))
     for gy in (-0.85, -0.2, 0.45, 1.35, 2.05):
         s.groove(liner, "Y", gy, 0.01, 0.004)
-    parts = [liner] + s.mirror_x(s.rbox((0.38, 0.17, 0.024), (0.42, SCREEN_TOP[0] + 0.19, CEIL_Z - 0.026), r=0.01, seg=2))
+    brow = car.prism([(-1.300, 2.030), (-1.045, CEIL_Z), (-1.025, CEIL_Z), (-1.280, 2.030)], "X", -1.09, 1.09, r=0.004, seg=1)   # (behind the control panel over the windscreen)
+    parts = [liner, brow]
     return parts + ring_z(CEIL_Z - 0.006, -0.29, 0.29, 0.65, 1.09, 0.035, 0.016)
 
 
-def cab_panel():
-    """CabPanel: the walls' linings below the windows (the cab's behind the doors, the saloon's) with the window sills
-    over them, the posts' trims between the windows, the cant rails' trims over them."""
+def cab_wall():
+    """CabWall: painted plywood, sheet by sheet with open joints: the walls' linings below the windows (the cab's behind the doors, the
+    saloon's) with the window sills over them, the posts' trims between the windows, the cant rails' trims over them."""
     parts = []
     end = TAIL_Y - 0.145                   # (the rear corner posts)
     spans = {-1: [(B_PILLAR[0], end)], 1: [(B_PILLAR[0], SLIDE[0] - 0.005), (SLIDE[1] + 0.02, end)]}
@@ -1015,16 +1022,38 @@ def cab_panel():
             wall = s.rbox((0.022, y1 - y0, BELT_Z - FLOOR_Z - 0.01), (sign * (IN_X - 0.011), (y0 + y1) / 2, (FLOOR_Z + BELT_Z) / 2), r=0.006, seg=1)
             if y0 < REAR_Y < y1:             # (the wheel's arch: the lining is not seen through it from outside)
                 wall = s.boolean(wall, s.rcyl(ARCH_R + 0.006, 0.2, (sign * (IN_X - 0.011), REAR_Y, WHEEL_R), axis="X", seg=48, r=0.0))
-            s.groove(wall, "Z", 0.95, 0.008, 0.003)
+            for y in WALL_JOINTS[sign]:
+                if y0 + 0.1 < y < y1 - 0.1:
+                    s.groove(wall, "Y", y, 0.007, 0.004)
             parts.append(wall)
             parts.append(s.rbox((0.05, y1 - y0, 0.022), (sign * (IN_X - 0.025), (y0 + y1) / 2, BELT_Z + 0.002), r=0.008, seg=2))
         y0, y1 = SCREEN_TOP[0] + 0.11, TAIL_Y - 0.06
-        parts.append(s.rbox((0.016, y1 - y0, CEIL_Z - WIN_TOP - 0.01), (sign * (ROOF_IN - 0.008), (y0 + y1) / 2, (WIN_TOP + 0.005 + CEIL_Z) / 2),
-                            r=0.005, seg=1))
+        cant = s.rbox((0.016, y1 - y0, CEIL_Z - WIN_TOP - 0.01), (sign * (ROOF_IN - 0.008), (y0 + y1) / 2, (WIN_TOP + 0.005 + CEIL_Z) / 2),
+                            r=0.005, seg=1)
+        if sign > 0:
+            cant = s.boolean(cant, s.rbox((0.2, SLIDE[1] - SLIDE[0], 0.8), (ROOF_IN, sum(SLIDE) / 2, DOOR_TOP - 0.4), r=0.0, seg=1))
+        for y in WALL_JOINTS[sign]:
+            s.groove(cant, "Y", y, 0.007, 0.004)
+        parts.append(cant)
     for sign, sp in POSTS.items():
         for y0, y1 in sp + ([B_PILLAR] if sign < 0 else []):
-            parts.append(s.rbox((0.022, y1 - y0 + 0.02, WIN_TOP - BELT_Z), (sign * (IN_X - 0.011), (y0 + y1) / 2, (BELT_Z + WIN_TOP) / 2), r=0.006, seg=1))
+            post = s.rbox((0.022, y1 - y0 + 0.02, WIN_TOP - BELT_Z), (sign * (IN_X - 0.011), (y0 + y1) / 2, (BELT_Z + WIN_TOP) / 2), r=0.006, seg=1)
+            for y in WALL_JOINTS[sign]:
+                if y1 - y0 > 0.2 and y0 < y < y1:
+                    s.groove(post, "Y", y, 0.007, 0.004)
+            parts.append(post)
     return parts
+
+
+def wall_screws():
+    """The sheets' screws either side of every joint and along their edges (CabChrome: they lean in with the walls)."""
+    out = []
+    for sign, joints in WALL_JOINTS.items():
+        for y in joints:
+            for dy in (-0.028, 0.028):
+                for x, zs in ((ROOF_IN - 0.016, (2.09, 2.28, 2.47)), (IN_X - 0.022, (0.90, 1.14, 1.42, 1.66, 1.90))):
+                    out += [s.rcyl(0.0055, 0.004, (sign * x, y + dy, z), axis="X", seg=8, r=0.001, bevel_seg=1) for z in zs]
+    return out
 
 
 def cab_dark():
@@ -1034,16 +1063,16 @@ def cab_dark():
     axis = car.STEER_AXIS
     parts = [s.rbox((1.4, 0.035, 0.012), (0, -1.81, 1.214), r=0.004, seg=1, rot=(math.radians(-16), 0, 0)),
              s.rbox((0.31, 0.012, 0.105), Vector((0, -0.585, 1.046)) + d, r=0.003, seg=1),
-             s.rbox((0.412, 0.006, 0.142), (0.55, FACE_Y + 0.001, 1.04), r=0.004, seg=1),
+             s.rbox((0.412, 0.006, 0.142), (0.66, FACE_Y + 0.001, 1.04), r=0.004, seg=1),
              s.tube([STEER_HUB - axis * 0.025, STEER_HUB - axis * 0.32], 0.035, res=1, smooth=False)]
     parts += s.mirror_x(s.rbox((0.12, 0.012, 0.045), Vector((0.075, -0.538, 1.135)) + d, r=0.003, seg=1))
     car.POD = POD
     parts += car.needle_caps()
-    for x in (-0.86, 0.86):
+    for x in (-1.0, 1.0):
         parts.append(s.rcyl(0.04, 0.012, (x, FACE_Y, 1.10), axis="Y", seg=20, r=0.002, bevel_seg=1))
     for x in (-0.11, -0.07, 0.07, 0.11):
         parts.append(s.rbox((0.03, 0.012, 0.018), Vector((x, -0.533, 0.895)) + d, r=0.003, seg=1))
-    for x, y, w in SEATS[:3]:
+    for x, y, w in SEATS:
         parts.append(s.rbox((w - 0.14, 0.32, CUSHION_Z - 0.13 - FLOOR_Z), (x, y - 0.03, (FLOOR_Z + CUSHION_Z - 0.13) / 2), r=0.01, seg=1))
     for sign, spans in PANES.items():
         for y0, y1 in spans:
@@ -1147,154 +1176,21 @@ def seat(x, y, w, bolsters):
     return parts
 
 
+def seat_hinges():
+    """What holds each seat's backrest to its frame: a steel plate a side from the cushion's rear up the backrest, a pivot's cover on it."""
+    out = []
+    for x, y, w in SEATS:
+        for sx in (-1, 1):
+            side = x + sx * (w / 2 - 0.006)
+            a, b = sorted((side - sx * 0.006, side + sx * 0.007))
+            out.append(car.prism([(y + 0.05, CUSHION_Z - 0.100), (y + 0.25, CUSHION_Z - 0.100), (y + 0.335, BACK_FOOT + 0.10), (y + 0.345, BACK_FOOT + 0.20), (y + 0.300, BACK_FOOT + 0.20),
+                                  (y + 0.255, BACK_FOOT + 0.08), (y + 0.17, CUSHION_Z - 0.055), (y + 0.05, CUSHION_Z - 0.060)], "X", a, b, r=0.002, seg=1))
+            out.append(s.rcyl(0.030, 0.016, (side + sx * 0.008, y + 0.265, BACK_FOOT + 0.035), axis="X", seg=20, r=0.004, bevel_seg=2))
+    return out
+
+
 def seats():
     return [b for k, (x, y, w) in enumerate(SEATS) for b in seat(x, y, w, k == 0)]
-
-
-def seat_frames():
-    """The saloon seats' steel frames: legs to the floor (or to a wheel housing's top under them) on foot plates, rails
-    along under each cushion, a bar across."""
-    parts = []
-    top = CUSHION_Z - 0.115
-    for x, y, w in SEATS[3:]:
-        for dx in (-1, 1):
-            leg_x = x + dx * (w / 2 - 0.11)
-            for dy in (-0.16, -0.03):             # (the rear legs forward: the next row's feet go under the seat)
-                foot = HOUSING_TOP if housing_under(leg_x, y + dy) else FLOOR_Z
-                parts.append(s.rbox((0.03, 0.03, top - foot + 0.01), (leg_x, y + dy, (foot + top) / 2), r=0.004, seg=1))
-                parts.append(s.rbox((0.06, 0.06, 0.008), (leg_x, y + dy, foot + 0.004), r=0.003, seg=1))
-            parts.append(s.rbox((0.03, 0.34, 0.03), (leg_x, y, top - 0.02), r=0.004, seg=1))
-        parts.append(s.rbox((w - 0.2, 0.03, 0.03), (x, y - 0.15, top - 0.02), r=0.004, seg=1))
-    return parts
-
-
-# --------------------------------------------------------------------------- the saloon's fittings
-
-def bench():
-    """The workbench along the door side's wall over its wheel housing: a steel cabinet (CabPaint) sitting on the
-    housing at the front and on the floor behind it, a drawer column at its rear end and two doors, an oak worktop
-    (CabWood) with a steel nosing, a vice at its rear end, a small-parts tray at its front; the pulls (CabChrome)."""
-    (y0, y1), (x0, x1), top = BENCH_Y, BENCH_X, BENCH_Z
-    face = x0 + 0.02                       # the cabinet's face, under the worktop's overhang
-    cx = (face + x1) / 2
-    split = REAR_Y + 0.475                 # the housing's end
-    paint = [s.rbox((x1 - face, split - y0 + 0.01, top - 0.035 - HOUSING_TOP), (cx, (y0 + split) / 2, (HOUSING_TOP + top - 0.035) / 2), r=0.006, seg=1),
-             s.rbox((x1 - face, y1 - split, top - 0.035 - FLOOR_Z), (cx, (split + y1) / 2, (FLOOR_Z + top - 0.035) / 2), r=0.006, seg=1)]
-    pulls = []
-    fx = face - 0.005
-    for za, zb in ((0.95, 1.15), (0.76, 0.94), (0.57, 0.75)):
-        paint.append(s.rbox((0.012, 0.44, zb - za - 0.008), (fx, y1 - 0.25, (za + zb) / 2), r=0.004, seg=1))
-        pulls.append(s.rbox((0.014, 0.14, 0.014), (fx - 0.012, y1 - 0.25, zb - 0.03), r=0.004, seg=1))
-    for ya, yb, za in ((y0 + 0.03, split - 0.02, HOUSING_TOP + 0.02), (split + 0.02, y1 - 0.48, FLOOR_Z + 0.02)):
-        door = s.rbox((0.012, yb - ya, top - 0.05 - za), (fx, (ya + yb) / 2, (za + top - 0.05) / 2), r=0.004, seg=1)
-        paint.append(door)
-        pulls.append(s.rbox((0.014, 0.014, 0.12), (fx - 0.012, yb - 0.04, top - 0.12), r=0.004, seg=1))
-    vice_y = y1 - 0.20
-    paint += [s.rbox((0.16, 0.12, 0.07), (x0 + 0.09, vice_y, top + 0.035), r=0.01, seg=2),
-              s.rbox((0.05, 0.12, 0.08), (x0 + 0.01, vice_y, top + 0.09), r=0.008, seg=2)]
-    steel = [s.rbox((0.012, 0.12, 0.05), (x0 + 0.042, vice_y, top + 0.11), r=0.003, seg=1),
-             s.rbox((0.012, 0.12, 0.05), (x0 - 0.022, vice_y, top + 0.11), r=0.003, seg=1),
-             s.tube([Vector((x0 - 0.015, vice_y, top + 0.07)), Vector((x0 - 0.10, vice_y, top + 0.07))], 0.009, res=1, smooth=False),
-             s.tube([Vector((x0 - 0.10, vice_y - 0.07, top + 0.07)), Vector((x0 - 0.10, vice_y + 0.07, top + 0.07))], 0.006, res=1, smooth=False),
-             s.rbox((0.014, y1 - y0, 0.04), (x0 - 0.002, (y0 + y1) / 2, top - 0.02), r=0.004, seg=1)]
-    tray = s.rbox((0.22, 0.30, 0.07), ((x0 + x1) / 2, y0 + 0.20, top + 0.035), r=0.008, seg=2)
-    tray = s.boolean(tray, s.rbox((0.19, 0.27, 0.07), ((x0 + x1) / 2, y0 + 0.20, top + 0.075), r=0.0, seg=1))
-    trays = [tray, s.rbox((0.006, 0.27, 0.05), ((x0 + x1) / 2, y0 + 0.20, top + 0.03), r=0.002, seg=1)]
-    wood = [s.rbox((x1 - x0, y1 - y0, 0.035), ((x0 + x1) / 2, (y0 + y1) / 2, top - 0.0175), r=0.004, seg=1)]
-    return wood, paint, steel, pulls, trays
-
-
-# Linus's underside as he sleeps (his Curl take: he lies on his hip, the tail's side of him off the floor): metres over his
-# lowest point on an 8 cm grid round his middle, x across by y back (from Logs/occupants/van.obj, Stealth/Car Occupants)
-LINUS_UNDER = (
-    (0.25, 0.25, 0.16, 0.13, 0.15, 0.19, 0.25, 0.25, 0.25),
-    (0.25, 0.15, 0.14, 0.13, 0.16, 0.16, 0.25, 0.25, 0.25),
-    (0.11, 0.09, 0.09, 0.09, 0.09, 0.15, 0.25, 0.25, 0.25),
-    (0.09, 0.11, 0.25, 0.09, 0.11, 0.17, 0.17, 0.16, 0.25),
-    (0.10, 0.09, 0.06, 0.00, 0.00, 0.13, 0.16, 0.16, 0.25),
-    (0.12, 0.12, 0.09, 0.00, 0.00, 0.09, 0.16, 0.16, 0.18),
-    (0.14, 0.09, 0.05, 0.06, 0.06, 0.09, 0.16, 0.16, 0.18),
-    (0.25, 0.11, 0.01, 0.00, 0.05, 0.11, 0.17, 0.17, 0.22),
-    (0.25, 0.25, 0.01, 0.00, 0.07, 0.19, 0.21, 0.21, 0.25),
-)
-LINUS_Z = 0.59                 # his lowest point: pressed to just over the floor
-
-
-def linus_under(x, y):
-    """LINUS_UNDER between its points (x, y from the cushion's middle)."""
-    u, v = min(max(x / 0.08 + 4, 0.0), 7.999), min(max(y / 0.08 + 4, 0.0), 7.999)
-    i, j = int(u), int(v)
-    u, v = u - i, v - j
-    g = LINUS_UNDER
-    return (g[j][i] * (1 - u) + g[j][i + 1] * u) * (1 - v) + (g[j + 1][i] * (1 - u) + g[j + 1][i + 1] * u) * v
-
-
-def cushion():
-    """CabCushion: Linus's bed in the back corner on the driver's side — a plump round-cornered bolster and the soft bed
-    inside it pressed to his shape (LINUS_UNDER), so he lies in it, not on a point of it (Car.Den over its middle)."""
-    (x0, x1), (y0, y1) = CUSHION_X, CUSHION_Y
-    cx, cy, w, d = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
-    fat, n, m = 0.10, 48, 14
-
-    def edge(k, shrink):
-        a = 2 * math.pi * k / n
-        c, q = math.cos(a), math.sin(a)
-        e = (abs(c) ** 3.2 + abs(q) ** 3.2) ** (-1 / 3.2)
-        return Vector((cx + (w - shrink) * e * c, cy + (d - shrink) * e * q, 0))
-
-    rim = bmesh.new()
-    rings = []
-    for k in range(n):
-        ring = []
-        pleat = 0.004 * math.cos(2 * math.pi * k / n * 12)
-        for j in range(m):
-            b = 2 * math.pi * j / m
-            p = edge(k, fat - (fat + pleat) * math.cos(b))
-            z = FLOOR_Z + 0.105 + (0.105 + pleat) * math.sin(b)
-            z = min(z, max(LINUS_Z + linus_under(p.x - cx, p.y - cy) - 0.004, FLOOR_Z + 0.03))    # (sagging under him)
-            ring.append(rim.verts.new((p.x, p.y, z)))
-        rings.append(ring)
-    for k in range(n):
-        for j in range(m):
-            rim.faces.new((rings[k][j], rings[(k + 1) % n][j], rings[(k + 1) % n][(j + 1) % m], rings[k][(j + 1) % m]))
-    bed = bmesh.new()
-    top, steps = [], 9
-
-    def height(x, y):
-        near = [linus_under(x - cx + ax, y - cy + ay) for ax in (-0.04, 0, 0.04) for ay in (-0.04, 0, 0.04)]
-        soft = (sum(near) / 9 + linus_under(x - cx, y - cy)) / 2
-        return LINUS_Z - 0.008 + min(max(soft, 0.0), 0.15) + (0.012 if soft > 0.012 else 0.0)
-
-    for i in range(1, steps + 1):
-        f = i / steps
-        top.append([])
-        for k in range(n):
-            p = edge(k, fat)
-            x, y = cx + (p.x - cx) * f, cy + (p.y - cy) * f
-            top[-1].append(bed.verts.new((x, y, height(x, y))))
-    mid = bed.verts.new((cx, cy, height(cx, cy)))
-    low = [bed.verts.new((v.co.x, v.co.y, FLOOR_Z + 0.01)) for v in top[-1]]
-    for k in range(n):
-        q = (k + 1) % n
-        bed.faces.new((mid, top[0][k], top[0][q]))
-        for i in range(steps - 1):
-            bed.faces.new((top[i][k], top[i + 1][k], top[i + 1][q], top[i][q]))
-        bed.faces.new((top[-1][k], low[k], low[q], top[-1][q]))
-    bed.faces.new(list(reversed(low)))
-    for bm in (rim, bed):
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return [rim, bed]
-
-
-def dome_light():
-    """EyeDome: the cab's lens (the car's DomeLight under it) and the saloon's strip lamp."""
-    return [s.rbox((0.18, 0.10, 0.02), (0, -0.40, CEIL_Z - 0.006), r=0.01, seg=2),
-            s.rbox((0.12, 0.42, 0.018), (0, 1.75, CEIL_Z - 0.006), r=0.008, seg=2)]
-
-
-def dome_bezel():
-    return [s.rbox((0.24, 0.14, 0.014), (0, -0.40, CEIL_Z + 0.002), r=0.012, seg=2),
-            s.rbox((0.16, 0.46, 0.014), (0, 1.75, CEIL_Z + 0.002), r=0.01, seg=2)]
 
 
 # --------------------------------------------------------------------------- build and export
@@ -1302,16 +1198,13 @@ def dome_bezel():
 def build():
     s.clear_scene()
     shred, bay = shredder()
-    bench_wood, bench_paint, bench_steel, bench_pulls, bench_trays = bench()
     objs = [s.part("Body", nose() + sides() + pillars() + roof()), s.part("Accent", accent()),
             # (the bay's floor narrows with the nose: form() bends Dark, not what stands on it)
             s.part("Dark", dark() + bay[:1]), s.part("DarkBay", bay[1:]), s.part("DarkCab", cab_dark()), s.part("Glass", glass()), s.part("Seat", seats()),
-            s.part("EyeHead", head_lights()), s.part("EyeTail", tail_lights()), s.part("EyeDome", dome_light()),
-            s.part("DarkDome", dome_bezel()), s.part("CabDash", cab_dash()), s.part("CabCarpet", cab_carpet()),
-            s.part("CabFloor", cab_floor()), s.part("CabSteel", cab_steel() + exhaust() + steps_steel() + bench_steel),
-            s.part("CabChrome", cab_chrome() + bench_pulls), s.part("CabChromeFront", head_chrome()), s.part("CabLiner", cab_liner()),
-            s.part("CabPanel", cab_panel() + bench_trays), s.part("CabWood", bench_wood),
-            s.part("CabPaint", bench_paint), s.part("CabCushion", cushion()), s.part("CabAmber", amber()),
+            s.part("EyeHead", head_lights()), s.part("EyeTail", tail_lights()), s.part("CabDash", cab_dash()), s.part("CabCarpet", cab_carpet()),
+            s.part("CabFloor", cab_floor()), s.part("CabSteel", cab_steel() + seat_hinges() + exhaust() + steps_steel()),
+            s.part("CabChrome", cab_chrome() + wall_screws()), s.part("CabChromeFront", head_chrome()), s.part("CabLiner", cab_liner()),
+            s.part("CabWall", cab_wall()), s.part("CabMirror", cab_mirror()), s.part("CabAmber", amber()),
             s.part("CabPlate", plates()), s.part("EyeTell", tell_tale()), s.part("DarkSpare", spare())]
     for name, side, y in (("WheelFL", -1, FRONT_Y), ("WheelFR", 1, FRONT_Y), ("WheelRL", -1, REAR_Y), ("WheelRR", 1, REAR_Y)):
         objs += wheel(name, side, y)
@@ -1326,7 +1219,7 @@ def build():
 
 # what form() bends: the whole outside (and what rides on the doors), and by the walls' lean only what lines them inside
 OUTSIDE = ("Body", "AccentDoor", "AccentFlare", "Dark", "Glass", "EyeHead", "EyeTail", "CabChromeFront", "CabAmber", "CabPlate", "Door")
-LINING = ("CabPanel", "CabLiner", "CabDash", "DarkCab", "CabChrome", "CabFloor")
+LINING = ("CabPanel", "CabWall", "CabLiner", "CabDash", "DarkCab", "CabChrome", "CabFloor")
 STRAIGHT = ("AccentHopper", "DarkSpare", "DarkRim", "DarkDome", "DarkBay", "CabPanelBay", "CabChromeBay")
 
 
@@ -1365,9 +1258,9 @@ def form(p, outside):
     # the roof: crowned across, a brow at the front, a slight fall at the tail
     if z > WIN_TOP:
         k = ease(WIN_TOP, ROOF_Z, z)
-        out.z += k * (0.035 * (1 - min(a, 1.0) ** 2) - 0.065 * max((-0.75 - y) / 0.67, 0.0) ** 2 - 0.03 * max((y - 2.0) / 0.75, 0.0) ** 2)
+        out.z += k * (0.035 * (1 - min(a, 1.0) ** 2) - 0.065 * max((-0.75 - y) / 0.67, 0.0) ** 2 - 0.03 * max((y - 2.9) / 0.75, 0.0) ** 2)
     # the rear doors bowed back in the middle, the corners round
-    out.y += 0.035 * (1 - min(a, 1.0) ** 2.5) * ease(2.60, 2.71, y)
+    out.y += 0.035 * (1 - min(a, 1.0) ** 2.5) * ease(3.50, 3.61, y)
     return out
 
 
@@ -1390,23 +1283,27 @@ def slice_big(bm, axis, at, longer):
             bmesh.ops.bisect_plane(bm, geom=geom, plane_co=no * c, plane_no=no, dist=0.0005)
 
 
-PAINT = 2.95, 1.05, 2.4, 8.0     # the paint's sheet, metres (Tools/Art/generate_van_paint.py): half along, half across, a row, its size
+PAINT = 2.85, 6.55, 1.215, 2.75     # the paint's sheet, metres (Tools/Art/generate_van_paint.py, 9 x 9): the nose's place along, a side's length, half across, a row
 
 
-def livery(bm):
+def livery(bm, plain=True):
     """The body's paint laid over it as it stands square: each face on its side's field of the sheet, in metres — the
-    driver's side, the door side, from above, the front and the rear beside them."""
-    along, across, row, _ = PAINT
+    driver's side, the door side, from above, the front and the rear beside them; the sheet's inner side has no stripes and
+    no mud: its faces lie on the sheet's plain green edge."""
+    nose, along, across, row = PAINT
     uv = bm.loops.layers.uv.verify()
     bm.normal_update()
     for f in bm.faces:
         n, c = f.normal, f.calc_center_median()
-        if n.z > 0.72 and c.z > 0.9:
-            place = lambda p: (p.y + along, 2 * row + row / 2 + p.x)
+        inner = n.x * c.x < 0 if abs(n.x) > abs(n.y) else c.y > 3.0 and n.y < 0
+        if plain and inner and abs(n.z) < 0.72 and abs(c.x) > 0.5 * (c.y < 3.0) and c.y > COWL_Y:
+            place = lambda p: (p.y + nose if abs(n.x) > abs(n.y) else p.x + 3.0, 3 * row + 0.05 + 0.2 * p.z)
+        elif n.z > 0.72 and c.z > 0.9:
+            place = lambda p: (p.y + nose, 2 * row + row / 2 + p.x)
         elif abs(n.y) > abs(n.x):
-            place = lambda p: (2 * along + across + p.x, p.z + (row if c.y > 0 else 0.0))
+            place = lambda p: (along + across + p.x, p.z + (row if c.y > 0 else 0.0))
         else:
-            place = lambda p: (p.y + along, p.z + (row if c.x > 0 else 0.0))
+            place = lambda p: (p.y + nose, p.z + (row if c.x > 0 else 0.0))
         for loop in f.loops:
             loop[uv].uv = place(loop.vert.co)
 
@@ -1425,13 +1322,13 @@ def form_all(objs):
         bm.from_mesh(obj.data)
         bmesh.ops.translate(bm, vec=obj.location, verts=bm.verts)
         if n == "Body" or n in DOORS:
-            livery(bm)
-        slice_big(bm, 2, cuts(0.42, 0.82, 0.10) + cuts(1.12, 2.12, 0.10), 0.12)
+            livery(bm, plain=n != "DoorSlide")               # (a donor's door: its own green inside too)
+        slice_big(bm, 2, cuts(0.42, 0.82, 0.10) + cuts(1.12, 2.62, 0.10), 0.12)
         if outside:
-            slice_big(bm, 1, cuts(-2.70, -0.80, 0.11) + [2.2, 2.4, 2.6, 2.66, 2.70], 0.12)
-            front = [f for f in bm.faces if min(w.co.y for w in f.verts) < -0.7 or max(w.co.y for w in f.verts) > 2.5 or max(w.co.z for w in f.verts) > 2.0]
+            slice_big(bm, 1, cuts(-2.70, -0.80, 0.11) + [3.1, 3.3, 3.5, 3.56, 3.60], 0.12)
+            front = [f for f in bm.faces if min(w.co.y for w in f.verts) < -0.7 or max(w.co.y for w in f.verts) > 3.4 or max(w.co.z for w in f.verts) > 2.0]
             if front:
-                slice_big(bm, 0, cuts(-0.96, 0.96, 0.12), 0.14)
+                slice_big(bm, 0, cuts(-1.08, 1.08, 0.12), 0.14)
         for v in bm.verts:
             v.co = form(v.co, outside)
         bmesh.ops.translate(bm, vec=-obj.location, verts=bm.verts)

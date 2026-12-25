@@ -27,7 +27,7 @@ hint.stash,рюкзак {=name.raccoon.gen},{=name.raccoon}'s backpack
 hint.stash_all,сложить всё,stash all
 hint.stun,оглушитель,stun
 hint.horn,гудок,horn
-hint.car.exit,выйти,get out
+hint.car.up,встать,get up
 hint.struggle,вырваться из сети,tear out of the net
 hint.watch_next,другой союзник,next teammate
 hint.call_help,позвать,call for help
@@ -295,6 +295,16 @@ chief.give.barracks.one,Там наверху ещё есть люди. Выта
 chief.give.barracks.many,Там наверху ещё есть люди. Вытащите их,There are still people up there. Get them out
 chief.give.reactor.one,Реактору нужны детали. Найди и передай курьеру,"The reactor needs parts. Find one, hand it to the courier"
 chief.give.reactor.many,Реактору нужны детали. Найдите и передайте курьеру,"The reactor needs parts. Find one, hand it to the courier"
+car.ai.give,"Задание принято. Оно на экране.","The errand is yours. It is on the screen."
+car.ai.errand,"Задание прежнее. Бункер ждёт.","The errand stands. The Bunker is waiting."
+car.ai.done,"Задание выполнено. Записано.","Errand done. It is on record."
+car.ai.refuel,"Топлива не хватит. Шредер под капотом голоден.","Not enough fuel. The shredder under the bonnet is hungry."
+car.ai.ready,"Топлива хватит. Выбирайте туннель.","There is enough fuel. Choose a tunnel."
+car.ai.board,"Топлива хватит. Садитесь все.","There is enough fuel. Everyone, sit down."
+car.ai.go,"Поехали. Держитесь.","Here we go. Hold on."
+car.ai.results,"Поехали. Итоги на экранах.","Here we go. The results are on the screens."
+car.ai.arrive,"Приехали. Возвращайтесь все.","We are here. Come back, all of you."
+use.car_terminal,спросить Бункер,ask the Bunker
 use.sealed_locked,люк заперт на два кода,the hatch is locked with two codes
 use.clothes_take,забрать одежду,take the clothes
 hud.job.sealed_find,Найдите люк конспиролога,Find the conspiracy theorist's hatch

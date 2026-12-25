@@ -59,6 +59,13 @@ namespace Stealth.Vehicles
             }
         }
 
+        /// <summary>One place of the car (a seat, a screen, the den) moved to where the mirrored car has it, under the same parent.</summary>
+        public static void MirrorPose(Transform t)
+        {
+            var p = t.localPosition;
+            t.SetLocalPositionAndRotation(new Vector3(-p.x, p.y, p.z), Mirror(t.localRotation));
+        }
+
         /// <summary>The steering column of the model (car.py STEER_AXIS in Unity axes): from the wheel's face to the driver.</summary>
         public static readonly Vector3 SteeringAxis = new Vector3(0f, Mathf.Sin(25f * Mathf.Deg2Rad), -Mathf.Cos(25f * Mathf.Deg2Rad));
 
@@ -80,7 +87,7 @@ namespace Stealth.Vehicles
 
         /// <summary>
         /// The hands turn with the wheel this far (degrees of the wheel); past it the wheel slides on in the palms. At full
-        /// lock it turns 136°: hands that followed all the way crossed the arms and pulled one elbow through the body; at 90°
+        /// lock it turns 160°: hands that followed all the way crossed the arms and pulled one elbow through the body; at 90°
         /// the crossing hand could not reach the rim's top any more.
         /// </summary>
         public const float HandsFollow = 50f;

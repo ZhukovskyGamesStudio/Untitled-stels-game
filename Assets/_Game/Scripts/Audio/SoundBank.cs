@@ -79,6 +79,8 @@ namespace Stealth.Audio
         [SerializeField] internal AudioClip[] HostageVoice = new AudioClip[0];
         [Tooltip("The camp chief's lines, a clip per line and language, named chief_<line>_<ru|en> (CampChiefRules.ClipName; Tools/Audio/generate_voices.py).")]
         [SerializeField] internal AudioClip[] ChiefVoice = new AudioClip[0];
+        [Tooltip("What the Bunker's AI says over the car's terminal, a clip per line and language, named ai_<line>_<ru|en> (CarAiRules.ClipName; Tools/Audio/generate_voices.py).")]
+        [SerializeField] internal AudioClip[] AiVoice = new AudioClip[0];
 
         [Header("Environment")]
         [SerializeField] internal AudioClip DoorSlide, Alarm, OfficeHum, GasWind;
