@@ -1239,7 +1239,7 @@ DESIGNS = {
     "robot_drone": drone, "robot_turret": turret, "robot_vacuum": vacuum,
     "sensor_plate": plate, "attach_mic": attach_mic,
     "robot_warden": warden, "robot_repairman": repairman, "robot_smoker": smoker, "robot_relay": relay,
-    # (no "robot_nurse": the nurse is one model for every style now — Tools/Blender/nurse.py; nurse() above is kept)
+    # (no "robot_nurse": the nurse is one model for every style now — Tools/Blender/nurses; nurse() above is kept)
     "robot_mimic": mimic, "robot_salesman": salesman, "robot_gunner": gunner,
     "robot_driller": driller, "robot_exterminator": exterminator, "robot_banshee": banshee, "robot_maniac": maniac,
 }

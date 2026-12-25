@@ -16,7 +16,6 @@ namespace Stealth.Configs
         [SerializeField] internal float MovePeriod = LaserGate.DefaultMovePeriod;
 
         [Header("Touching a beam")]
-        [SerializeField] internal float AlarmRadius = 30f;
         [Tooltip("The same player can be hit again only after this many seconds.")]
         [SerializeField] internal float HitCooldown = 1.5f;
     }

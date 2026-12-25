@@ -77,7 +77,7 @@ namespace Stealth.Game
             {
                 // every piece the game has: the themed ones are loaded now (a superset of the house's own: nothing of it is let go)
                 var kinds = FurnitureShowroom.Kinds();
-                foreach (var _ in m_Game.Art.LoadSteps(kinds, false)) { }
+                foreach (var _ in m_Game.Art.LoadSteps(kinds, FurnitureShowroom.Looks(), false)) { }
                 CheatPlatforms.AddShowroom(m_Game.Art, layout, root);
                 h.Restyle = VisualStyles.ReapplySteps().GetEnumerator(); // the style on the new pieces
             }

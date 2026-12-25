@@ -113,6 +113,54 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ALongWayThatFirstLeadsAwayFromThePrisonIsProgressAllTheSame()
+        {
+            // down one corridor and back along the next: for half of it the prison only gets further off in a straight line
+            var route = new HaulRoute();
+            Assert.IsFalse(route.Follow(Vector3.zero, out _), "no way yet");
+            route.Take(new[] { Vector3.zero, new Vector3(30f, 0f, 0f), new Vector3(30f, 0f, 2f), new Vector3(0f, 0f, 2f) });
+            var progress = new HaulProgress();
+            progress.Restart(0f);
+            float now = 0f, last = float.MaxValue;
+            for (float x = 0f; x <= 29.5f; x += 0.5f, now += 0.5f)
+            {
+                Assert.IsTrue(route.Follow(new Vector3(x, 0f, 0.3f), out float left), $"on its way at {x}");
+                Assert.LessOrEqual(left, last + 1e-3f, "never further than it was");
+                Assert.IsFalse(progress.Stalled(left, now, 10f), $"walking its way at {x}");
+                last = left;
+            }
+            for (float x = 29.5f; x >= 0f; x -= 0.5f, now += 0.5f)
+            {
+                Assert.IsTrue(route.Follow(new Vector3(x, 0f, 2f), out float left));
+                Assert.IsFalse(progress.Stalled(left, now, 10f), $"on the way back at {x}");
+                last = left;
+            }
+            Assert.Less(last, 1f, "it is there");
+            Assert.IsTrue(progress.Stalled(last, now + 10f, 10f), "standing it gives up after all");
+        }
+
+        [Test]
+        public void ACarrierOffItsWayTakesAnotherAndItsStandingGoesOn()
+        {
+            var route = new HaulRoute();
+            route.Take(new[] { Vector3.zero, new Vector3(20f, 0f, 0f) });
+            Assert.IsTrue(route.Follow(new Vector3(3f, 0f, 1f), out float left));
+            Assert.AreEqual(17f, left, 1e-3f);
+            Assert.IsFalse(route.Follow(new Vector3(3f, 0f, HaulRoute.Off + 1f), out _), "off its way");
+            var progress = new HaulProgress();
+            progress.Restart(0f);
+            progress.Stalled(17f, 0f, 10f);
+            progress.Reroute(40f);
+            Assert.IsFalse(progress.Stalled(40f, 9f, 10f));
+            Assert.IsTrue(progress.Stalled(40f, 10f, 10f), "another way is no progress by itself");
+            progress.Restart(0f);
+            progress.Stalled(17f, 0f, 10f);
+            progress.Reroute(40f);
+            Assert.IsFalse(progress.Stalled(38f, 9f, 10f));
+            Assert.IsFalse(progress.Stalled(38f, 12f, 10f), "walking the longer one is");
+        }
+
+        [Test]
         public void EveryHouseHasAPrisonOffTheWayOut()
         {
             foreach (var l in TestHouses.Corpus(12))

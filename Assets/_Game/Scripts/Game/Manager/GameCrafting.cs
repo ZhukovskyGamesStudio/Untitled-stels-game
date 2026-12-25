@@ -51,6 +51,7 @@ namespace Stealth.Game
         public void CombineServer(PlayerController player)
         {
             if (player == null || player.Downed || !AtBench(player.transform.position) || !BenchRules.CanCombine(m_Game.Bench.Items.Count)) return;
+            player.Noise.MadeServer(UseNoise.Radius(Audio.GameSound.Craft, Tuning.Player.Noise));
             var book = m_Game.Book;
             var rng = new System.Random(LevelRandom.Mix(m_Game.Level.RunSeed, Salt.CraftBreak, ++m_Combines));
             var o = BenchRules.Combine(m_Game.Bench.Items, book, rng, Tuning.Items.Crafting.BreakChance);

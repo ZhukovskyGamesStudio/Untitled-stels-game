@@ -352,24 +352,23 @@ namespace Stealth.Level
         static readonly System.Collections.Generic.List<RoomLight> s_Due = new();
         bool m_Live, m_Due;
         static (float, float, float) s_Look;
-        static int s_Alarm = NoAlarm;
-        const int NoAlarm = int.MinValue;
+        static bool s_Alarm;
 
         /// <summary>
         /// The lamps' frame, from one place (the end of <see cref="LightBudget"/>'s Update: wherever a house stands, and every
         /// fixture is a house's). A lamp burns as it was told until something happens to it, and then it alone is looked at: its
-        /// room's switch, the alarm on its floor, something of its own (<see cref="Refresh"/>); the style's look is every
+        /// room's switch, an alarm (every floor's lamps), something of its own (<see cref="Refresh"/>); the style's look is every
         /// lamp's. Besides those only the lamps that change by the clock are stepped — a house has hundreds, and nearly all
         /// burn steadily. A lamp that throws costs itself only.
         /// </summary>
         internal static void StepAll(float now)
         {
-            int alarm = InRun && View.AlarmActive ? View.AlarmFloor : NoAlarm;
+            bool alarm = InRun && View.AlarmActive;
             var look = (scale: LightSource.VisualScale * LightMath.PoolGain(LightSource.LampPool), glow: LightSource.CeilingGlow, pool: LightSource.LampPool); // (what a lamp's face and cookie follow)
             bool restyled = !look.Equals(s_Look), alarmed = alarm != s_Alarm;
             if (restyled || alarmed)
                 foreach (var lamp in All)
-                    if (lamp != null && (restyled || lamp.Floor == alarm || lamp.Floor == s_Alarm)) lamp.Due(); // (the floor it left, the floor it came to)
+                    if (lamp != null) lamp.Due();
             s_Look = look;
             s_Alarm = alarm;
             foreach (var lamp in s_Live)
@@ -385,18 +384,17 @@ namespace Stealth.Level
             s_Due.Clear();
         }
 
-        bool TryStep(float now, int alarmFloor, (float scale, float glow, float pool) look)
+        bool TryStep(float now, bool alarm, (float scale, float glow, float pool) look)
         {
-            try { return Step(now, alarmFloor, look); }
+            try { return Step(now, alarm, look); }
             catch (System.Exception e) { Debug.LogException(e, this); return false; }
         }
 
         /// <summary>One frame of the lamp; true — it changes by the clock: step it every frame.</summary>
-        bool Step(float now, int alarmFloor, (float scale, float glow, float pool) look)
+        bool Step(float now, bool alarm, (float scale, float glow, float pool) look)
         {
             if (m_Light == null) return false;
             float k = Flicker ? LightMath.Flicker(now + Seed) : 1f;
-            bool alarm = alarmFloor != NoAlarm && Floor == alarmFloor; // (red only on the alarm's floor)
             bool switched = m_Room >= 0 && World.IsOpened(OpenKeys.Lights(m_Room));
             // a steady lamp whose own switch and the style's look are as they were has nothing to change
             if (!Flicker && !alarm)
@@ -479,7 +477,7 @@ namespace Stealth.Level
             s_Live.Clear();
             s_Due.Clear();
             s_Look = default;
-            s_Alarm = NoAlarm;
+            s_Alarm = false;
         }
     }
 }

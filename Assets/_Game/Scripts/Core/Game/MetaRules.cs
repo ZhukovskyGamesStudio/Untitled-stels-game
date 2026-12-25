@@ -29,8 +29,8 @@ namespace Stealth.Game
         [SerializeField] internal int[] CampStages = { 2, 5, 9 };
 
         [Header("Reactor")]
-        [Tooltip("Fuel the team must have spent on drives in one run before reactor part N lies in every house (until the courier takes it). One entry per part: their number is the reactor's levels. With the default trip prices (RunSettings.Quotas: 240, 320, 420… +160 a house) a team of one finds part 1 in house 4, part 2 in house 6, part 3 in house 8 (more players: sooner).")]
-        [SerializeField] internal int[] PartDistances = { 900, 2200, 4000 };
+        [Tooltip("Fuel the team must have spent on drives in one run before reactor part N lies in every house (until the courier takes it). One entry per part: their number is the reactor's levels. With the default trip prices (RunSettings.Quotas: 335, 450, 590… +225 a house) a team of one finds part 1 in house 4, part 2 in house 6, part 3 in house 8 (more players: sooner).")]
+        [SerializeField] internal int[] PartDistances = { 1260, 3080, 5600 };
         [Tooltip("How fast a player walks with a reactor part in the backpack (a share of the usual speed).")]
         [Range(0.3f, 1f)] public float PartCarrySpeed = 0.75f;
     }

@@ -28,6 +28,7 @@ namespace Stealth.Vehicles
         static Cargo RunCargo => Run.Cargo;
 
         // the scene's one-of-a-kind objects it uses (null when there is none)
+        static PlayerController LocalPlayer => PlayerController.Local;
         public static Car Active { get; private set; }
         public const ulong Nobody = ulong.MaxValue;
 
@@ -901,6 +902,7 @@ namespace Stealth.Vehicles
         /// <summary>The driver honks (everyone hears it).</summary>
         public void Horn()
         {
+            if (LocalPlayer != null) LocalPlayer.Noise.EmitNoise(Tuning.Player.Noise.HornRadius);
             if (m_Link != null) m_Link.SendHorn();
             else PlayHorn();
         }

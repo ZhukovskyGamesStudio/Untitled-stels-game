@@ -79,17 +79,18 @@ namespace Stealth.Tests
             "VoicePlayback.Owner",           // the relay's loudspeaker plays a voice that is nobody's own
             "RobotBody.DragUpper",           // a body: only the robots that drag bodies away have that arm
             "RobotBody.DragFore",
-            "RobotBody.ToolUpper",           // a body: only the nurse has a second arm that holds a tool, and a weapon
-            "RobotBody.ToolFore",
-            "RobotBody.WeaponStowed",
+            "RobotBody.WeaponStowed",        // a body: only the nurse has a weapon beside what she holds
             "RobotBody.WeaponDrawn",
-            "RobotAnimator.ToolUpper",
-            "RobotAnimator.ToolFore",
             "RobotAnimator.WeaponStowed",
             "RobotAnimator.WeaponDrawn",
             "GuardSounds.Charging",          // a shell's voice loops are its sound set's: a robot with none (the nurse) keeps quiet
             "GuardSounds.Patrolling",
             "GuardSounds.Chasing",
+            "RobotTakes.Hips",               // a body with takes: the guards have feet and a staff in the other hand, the nurse a wheel
+            "RobotTakes.StaffUpperArm",
+            "RobotTakes.StaffForearm",
+            "RobotTakes.StaffHand",
+            "RobotTakes.Wheel",
             "RobotBody.CargoSlot",           // a body: only the robots that carry something show it
             "BatteryGauge.Robot",            // on a body, given its robot as the robot is put together (RobotParts; checked assembled)
         };

@@ -70,6 +70,7 @@ namespace Stealth.Game
             SafeEntries[safe] = entry;
             m_Game.SafeEntriesVersion++;
             World.EntryChanged.Raise(safe);
+            if (result == CodeLock.Result.Wrong) player.Noise.OnNoiseRequest(player.transform.position, Tuning.Items.Safes.WrongNoise); // (its clank: as loud as a wrong number on a dial)
             if (result != CodeLock.Result.Opened) return;
             if (pad is SafeBox box) m_Game.Locks.UnlockSafeServer(player, box); // (the key's reach was checked: the dial's reach is from the safe's middle)
             else

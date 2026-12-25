@@ -162,7 +162,7 @@ namespace Stealth.Tests
         public void RunRulesFollowTheSettings()
         {
             var run = new RunState(new RunSettings { AlarmDuration = 1f });
-            run.RaiseAlarm(0.0);
+            run.RaiseAlarm(0.0, 0);
             Assert.IsFalse(run.AlarmActive(1.5));
         }
 

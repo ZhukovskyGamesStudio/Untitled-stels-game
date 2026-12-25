@@ -14,6 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Stealth.Game::Stealth.Configs.RunConfig
   Rules:
     DeathPenalty: 0.15
-    AlarmDuration: 6
-    AlarmCountSpacing: 4
+    AlarmDuration: 5
+    AlarmCountSpacing: 20
     GracePeriod: 8

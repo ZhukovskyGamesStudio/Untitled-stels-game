@@ -31,6 +31,10 @@ namespace Stealth.Enemies
 
         readonly HaulProgress m_Progress = new();
 
+        readonly HaulRoute m_Route = new();
+        readonly NavMeshPath m_Way = new();
+        float m_Left, m_NextRoute; // what was left of its way when last on it; when it may look for a way again
+
         HaulStep m_ProgressOf; // the step its progress is measured for
 
         PlayerController m_GaveUpOn; // the body it last gave up on (its way was blocked), and when
@@ -85,9 +89,12 @@ namespace Stealth.Enemies
             {
                 m_ProgressOf = HaulState;
                 m_Progress.Restart(now);
+                m_Route.Clear();
+                m_NextRoute = 0f;
+                m_Left = float.MaxValue;
             }
             bool walking = HaulState is HaulStep.Fetch or HaulStep.Carry;
-            bool stalled = walking && m_Progress.Stalled(WayLeft(flat.magnitude + Mathf.Abs(goal.y - m_Robot.Feet.y)), now, m_Robot.Traits.HaulGiveUp);
+            bool stalled = walking && m_Progress.Stalled(WayLeft(goal, now), now, m_Robot.Traits.HaulGiveUp);
             var next = HaulRules.Next(HaulState, liftable, held, near, now >= m_HaulUntil, stalled);
             if (next != HaulState)
             {
@@ -119,22 +126,30 @@ namespace Stealth.Enemies
             {
                 case HaulStep.Fetch: m_Robot.MoveTo(body.transform.position, m_Robot.Traits.InvestigateSpeed); break;
                 case HaulStep.Lift: m_Robot.Stop(); m_Robot.Face(body.transform.position, dt); break;
-                case HaulStep.Carry: m_Robot.Move(m_Robot.Traits.CarrySpeed); break;
+                case HaulStep.Carry: m_Robot.MoveTo(m_HaulTo, m_Robot.Traits.CarrySpeed); break; // (every frame: whatever else sent it somewhere, it goes on to the body's place)
                 case HaulStep.Put: m_Robot.Stop(); break;
             }
             return true;
         }
 
         /// <summary>
-        /// How far it still has to go: along its path when the navmesh knows it (a way to the stairs or round a wing leads away
-        /// from the goal first, and that is progress too), else <paramref name="straight"/>.
+        /// How much is left of the way it set out on (<see cref="HaulRoute"/>). Off that way (a doorway given up, a door shut)
+        /// it takes the way from here, once a second at most; none at all — no progress.
         /// </summary>
-        float WayLeft(float straight)
+        float WayLeft(Vector3 goal, float now)
         {
+            var here = m_Robot.Feet;
+            if (m_Route.Follow(here, out float left)) return m_Left = left;
             var agent = m_Robot.Agent;
-            if (agent == null || agent.pathPending || !agent.hasPath) return straight;
-            float left = agent.remainingDistance;
-            return float.IsInfinity(left) || float.IsNaN(left) ? straight : left;
+            if (now < m_NextRoute || agent == null || !agent.isOnNavMesh) return m_Left;
+            m_NextRoute = now + 1f;
+            if (NavMesh.SamplePosition(goal, out var at, 2f, agent.areaMask)) goal = at.position;
+            if (!agent.CalculatePath(goal, m_Way)) return m_Left;
+            bool first = m_Route.Empty;
+            m_Route.Take(m_Way.corners);
+            if (!m_Route.Follow(here, out left)) return m_Left;
+            if (!first) m_Progress.Reroute(left);
+            return m_Left = left;
         }
 
         void EndHaul()

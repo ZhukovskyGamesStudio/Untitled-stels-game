@@ -43,7 +43,6 @@ MonoBehaviour:
     WarningTime: 1.5
     CanAttack: 1
     AlarmOnDetect: 1
-    AlarmRadius: 30
     SnitchCooldown: 12
     AttackRange: 5
     AttackCooldown: 6

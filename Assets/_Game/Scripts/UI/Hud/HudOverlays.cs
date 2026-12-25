@@ -113,14 +113,13 @@ namespace Stealth.UI
             Ui.Show(m_Hud.DownedText, downed != null);
             if (downed != null && m_Hud.DownedText.text != downed) m_Hud.DownedText.text = downed;
 
-            // Alarm: thin pulsing frame + a small label with the time left: clear, but does not cover the view.
-            bool alarm = gm.AlarmAround(me.transform.position); // (only where its red lamps are: its floor)
+            // Alarm: thin pulsing frame + a small label with the intruder's floor: clear, but does not cover the view.
+            bool alarm = gm.AlarmAround(me.transform.position); // (in the house, where the lamps are red)
             Ui.Show(m_Hud.AlarmFrame, alarm);
             if (!alarm) return;
-            float left = (float)(gm.AlarmUntil - Session.ServerTime);
             var red = UiPalette.Danger.A(0.35f + 0.25f * Mathf.Sin(now * 7f));
             foreach (var e in m_Hud.AlarmEdges) e.color = red;
-            m_Hud.AlarmLabel.text = m_AlarmText.Format("hud.alarm", Mathf.Max(0, Mathf.CeilToInt(left)));
+            m_Hud.AlarmLabel.text = m_AlarmText.Format("hud.alarm", LevelLayout.FloorNumber(gm.AlarmFloor, ActiveLevel.Layout.Ground));
         }
 
         /// <summary>
@@ -175,7 +174,7 @@ namespace Stealth.UI
             m_Hud.RouteCountdown.rectTransform.localScale = Vector3.one * (1f + 0.15f * f);
         }
 
-        double m_ClockSeen = -1;
+        double m_ClockSeen = double.NaN; // (NaN: none seen yet)
         float m_EntryAt = -100f;
 
         /// <summary>The moment the team first comes up into the house and its clock starts: a big notice across the screen for everyone.</summary>
@@ -185,7 +184,7 @@ namespace Stealth.UI
             if (gm.HouseClockAt != m_ClockSeen)
             {
                 // (a player who joins a house already going sees no notice: the clock has run a while)
-                if (m_ClockSeen >= 0 && gm.HouseClockAt > 0 && gm.HouseClock < 5f)
+                if (!double.IsNaN(m_ClockSeen) && !Awareness.Runs(m_ClockSeen) && gm.HouseClockRuns && gm.HouseClock < 5f)
                 {
                     m_EntryAt = Time.unscaledTime;
                     Audio.Sfx.Ui(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.Ping : null, 1f);

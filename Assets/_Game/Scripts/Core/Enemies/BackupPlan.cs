@@ -17,6 +17,8 @@ namespace Stealth.Enemies
         public float Spread = 2.5f;
         [Tooltip("A robot sent to a doorway of the spot's room stands this far inside the room (never in the doorway).")]
         public float PostInset = 1.2f;
+        [Tooltip("Robots chasing the same player tell each other where they are while this near each other, metres: none gives up while another still sees them.")]
+        public float ChaseShare = 25f;
         [Tooltip("Doorways further from the spot than this are not covered, metres.")]
         public float PostReach = 12f;
     }

@@ -100,7 +100,8 @@ at the edge of the view, crouching, standing still, and the less light is on you
 is counted, with obstacles taken into account (standing in the spot of a desk lamp or in the moonlight by a window is dangerous). Above the inventory is an indicator
 "in shadow / dim / visible / in the light". Behind its back a robot feels you very weakly — you can sneak up and hack it.
 Footsteps are heard more quietly the farther away they are and the more obstacles there are: a wall muffles more than a closed door, a door more than furniture,
-the floor between storeys almost everything. One quiet step — the robot turns around, several — it goes to check. Once the bar is full,
+the floor between storeys almost everything. Everything else that sounds is heard too: drawers, doors, locks, switches, things picked up or dropped, a jump, the car's horn —
+the heavier, the farther (`Data/Config/Player.asset`, Noise). One quiet step — the robot turns around, several — it goes to check. Once the bar is full,
 the robot stops and says "Intruder detected": one and a half seconds to hide. Then "Pursuing" —
 it runs to where it last saw you. How fast it notices anything — `Data/Config/Perception.asset`.
 
@@ -153,14 +154,14 @@ Rooms: open space, office, meeting room, kitchen, server room, storage (loot on 
 The layout follows real offices: clusters of desks with partitions, a kitchenette along the wall, rows of racks, shelving, a lounge.
 **Light:** two ceiling panels per room with soft shadows, desk lamps and floor lamps, green "Exit" signs above the doors,
 backlit vending machines, the moon shines through the windows (stripes from the blinds), bloom. In dark rooms the lamps are off — only the signs, forgotten lamps
-and the moon; where the light does not reach, it is completely dark (there is no ambient light, walls and floors cast shadows). Flickering lamps, red light during an alarm, sliding doors (closed ones block the view),
+and the moon; where the light does not reach, it is completely dark (there is no ambient light, walls and floors cast shadows). Flickering lamps, a few seconds of red light on every floor when an alarm is raised (a loudspeaker voice says on which floor the intruder is, and the robots go there and search it for a minute), sliding doors (closed ones block the view),
 **vent crawlspaces** (crouching only) and **narrow gaps** in the walls (squeeze through standing) — robots cannot get through either; **terminals** on desks (cameras, hacking from a distance), windows with frames and blinds. Outside — thick gas: a couple of metres from the wall the house can no longer be seen. Loot is worth more on the upper floors and in the dark.
 
 ## Robots and sensors
 
 | Who | How it notices | How to get past | Floors |
 | --- | --- | --- | --- |
-| Guard | eyes (deaf) | outside the cone, behind furniture, crouching, darkness | takes stairs |
+| Guard | eyes; hears noises and comes to look (asleep on its dock it does not; with a flat battery it gives up soon) | outside the cone, behind furniture, crouching, darkness; quiet work; step aside from its staff or duck under the sweep | takes stairs |
 | Listener | microphone on a tripod: blind, stands still; it walks and strikes with the microphone only while it hears | freeze — in silence it neither moves nor strikes | tripod — its own floor |
 | Drone | camera from above, raises the alarm | cover overhead | flies everywhere |
 | Spider | eyes from the wall and the ceiling, leaps | do not stand under it, dodge | its own room |

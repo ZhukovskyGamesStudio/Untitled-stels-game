@@ -104,6 +104,18 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheHousesClockRunsOnWhenAnAlarmMovesItsStartBeforeTheSessionsBeginning()
+        {
+            // 2026-12-24: the first alarm of a young session put the start below 0, which read as "nobody has come up yet"
+            Assert.IsFalse(Awareness.Runs(0));
+            Assert.AreEqual(0f, Awareness.Clock(0, 50.0));
+            double start = Awareness.Jump(40.0, 90f);
+            Assert.IsTrue(Awareness.Runs(start));
+            Assert.AreEqual(100f, Awareness.Clock(start, 50.0), 1e-3f, "10 s it ran and the 90 s it jumped");
+            Assert.IsTrue(Awareness.Runs(Awareness.Jump(90.0, 90f)), "a jump to exactly 0 is still a clock that runs");
+        }
+
+        [Test]
         public void AnAlarmSoundsOnOneFloorTheStairsPickOne()
         {
             float h = LevelMetrics.FloorHeight;

@@ -1,7 +1,7 @@
 """
 Robot voice lines for USG (untitled stels game) (Windows only).
 
-    python Tools/Audio/generate_voices.py [Assets/_Game/Art/Audio] [--sensor | --ai] [--piper-ru=<voice>] [--piper-en=<voice>] [--kokoro-en=<voice>]
+    python Tools/Audio/generate_voices.py [Assets/_Game/Art/Audio] [--sensor | --alarm | --ai] [--piper-ru=<voice>] [--piper-en=<voice>] [--kokoro-en=<voice>]
            [--chatterbox-ru=<reference.wav>] [--chatterbox-en=<reference.wav>] [--silero-ru=<ru_speaker>]
 
 Speaks each line with the Russian Windows text-to-speech voice (System.Speech, «Microsoft Irina Desktop»; any ru-RU voice
@@ -9,6 +9,8 @@ works), then makes it sound like a security robot: lower and slower, ring modula
 a little bit crushing and a radio chirp in front. Writes 16-bit mono WAV files into <out>/Robots/voice_<name>.wav. The hostage's lines go to <out>/Voices/hostage_*.wav,
 the camp chief's (every chief.* line of hud.csv, Russian and English) to <out>/Voices/chief_<line>_<ru|en>.wav, the ceiling
 motion sensor's (every voice.motion.* line of robots.csv) to <out>/Robots/sensor_motion_<line>_<ru|en>.wav (--sensor: only those),
+the alarm's announcements (ALARM_FLOORS) to <out>/Alarm/alarm_floor_<number|basement>_<ru|en>.wav (--alarm: only those; the game's
+English ones: `--alarm --kokoro-en=af_heart`),
 the Bunker's AI over the car's terminal (every car.ai.* line of hud.csv) to <out>/Voices/ai_<line>_<ru|en>.wav (--ai: only those; no
 Russian ones yet, 2026-12-25: made on a computer without «Microsoft Pavel»).
 The text-to-speech output is stable for the same voice, so re-running gives the same files.
@@ -310,6 +312,44 @@ def write_sensor_lines(out, tmp, piper=None, kokoro=None, chatterbox=None, siler
             write(os.path.join(out, "Robots", name + ".wav"), x)
 
 
+# The house's loudspeakers when an alarm is raised (AlarmSpeakers.ClipName): the floor by its number for the player.
+ALARM_FLOORS = {
+    "basement": ("в подвале", "in the basement"), "1": ("на первом этаже", "on floor one"), "2": ("на втором этаже", "on floor two"),
+    "3": ("на третьем этаже", "on floor three"), "4": ("на четвёртом этаже", "on floor four"), "5": ("на пятом этаже", "on floor five"),
+    "6": ("на шестом этаже", "on floor six"), "7": ("на седьмом этаже", "on floor seven"), "8": ("на восьмом этаже", "on floor eight"),
+    "9": ("на девятом этаже", "on floor nine"),
+}
+
+
+def alarm_horn(x):
+    """A steel horn in a long corridor: the machine voice, harder in the middle, and the building answering twice."""
+    y = np.tanh(announce(x) / max(np.max(np.abs(x)), 1e-9) * 2.2)
+    y = np.concatenate([y, np.zeros(int(0.35 * SR))])
+    dry = y.copy()
+    for delay, gain in ((0.06, 0.22), (0.13, 0.15), (0.24, 0.08)):
+        d = int(delay * SR)
+        y[d:] += gain * dry[:-d]
+    return bandpass(y, 320, 4200, 2)
+
+
+def write_alarm_lines(out, tmp, kokoro):
+    """Three rising tones and the line, for every floor in both languages."""
+    def tone(f, dur):
+        t = np.arange(int(dur * SR)) / SR
+        return np.sin(2 * np.pi * f * t) * np.minimum(1, np.minimum(t / 0.008, (dur - t) / 0.05)) * 0.5
+    tones = np.concatenate([tone(520, 0.2), tone(660, 0.2), tone(830, 0.32), np.zeros(int(0.12 * SR))])
+    for floor, (ru, en) in ALARM_FLOORS.items():
+        for lang, text in (("ru", f"Внимание. Обнаружен нарушитель {ru}."), ("en", f"Attention. Intruder detected {en}.")):
+            wav = os.path.join(tmp, f"alarm.{floor}.{lang}.wav")
+            try:
+                x = trim(speak_kokoro(text, kokoro["en"]) if lang == "en" and "en" in kokoro else speak(text, wav, None if lang == "ru" else "Zira"))
+            except subprocess.CalledProcessError:
+                print(f"SKIPPED alarm floor {floor} ({lang}): no {'ru-RU' if lang == 'ru' else 'Zira'} text-to-speech voice")
+                continue
+            x = alarm_horn(x)
+            write(os.path.join(out, "Alarm", f"alarm_floor_{floor}_{lang}.wav"), np.concatenate([tones, x / max(np.max(np.abs(x)), 1e-9)]))
+
+
 def chief_lines():
     """(key, ru, en) of every chief.* line in the string table."""
     with open(STRINGS, encoding="utf-8-sig", newline="") as f:
@@ -324,7 +364,7 @@ def ai_lines():
         return [(r[0], r[1], r[2]) for r in csv.reader(f) if r and r[0].startswith("car.ai.")]
 
 
-def loudspeaker(x):
+def terminal_speaker(x):
     """A machine's voice from a tin loudspeaker on a long line: evened out, a faint ring and a short comb, the cone's narrow
     band; a relay lets the line in and out, and it hisses while it is open."""
     x = signal.resample(x, int(len(x) / 0.96))
@@ -360,7 +400,7 @@ def write_ai_lines(out, tmp, piper=None):
                 continue
             if lang == "en" and lang not in piper:
                 x = signal.resample(x, int(len(x) * 1.1))
-            write(os.path.join(out, "Voices", "ai_" + key[len("car.ai."):].replace(".", "_") + "_" + lang + ".wav"), loudspeaker(x), 0.85)
+            write(os.path.join(out, "Voices", "ai_" + key[len("car.ai."):].replace(".", "_") + "_" + lang + ".wav"), terminal_speaker(x), 0.85)
 
 
 def campfire(x):
@@ -445,7 +485,7 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     piper, kokoro, chatterbox, silero = {}, {}, {}, {}
     for a in sys.argv[1:]:
-        if not a.startswith("--") or a in ("--sensor", "--ai", "--make-heart-ref"):
+        if not a.startswith("--") or a in ("--sensor", "--alarm", "--ai", "--make-heart-ref"):
             continue
         engine, _, rest = a[2:].partition("-")
         key, _, voice = rest.partition("=")
@@ -465,12 +505,16 @@ def main():
         silero_ready(speaker)
     out = args[0] if args else os.path.join("Assets", "_Game", "Art", "Audio")
     with tempfile.TemporaryDirectory() as tmp:
+        if "--alarm" in sys.argv:  # only the alarm's announcements
+            write_alarm_lines(out, tmp, kokoro)
+            return
         if "--ai" in sys.argv:  # only the AI's lines over the car's terminal
             write_ai_lines(out, tmp, piper)
             return
         write_sensor_lines(out, tmp, piper, kokoro, chatterbox, silero)
         if "--sensor" in sys.argv:  # only the motion sensor's lines
             return
+        write_alarm_lines(out, tmp, kokoro)
         for name, text in LINES.items():
             voice = robotize(trim(speak(text, os.path.join(tmp, name + ".wav"))))
             # Radio chirp in front (up for alarms, down for "lost"), then the line.

@@ -12,6 +12,8 @@ namespace Stealth.Audio
         [Header("Player")]
         [Tooltip("A player's steps by what they land on (StepSurfaces): four of each.")]
         [SerializeField] internal AudioClip[] StepConcrete, StepTile, StepWood, StepSoft, StepCarpet, StepMetal, StepWet;
+        [Tooltip("The same surfaces under a crouched player: a foot let down with care: one soft knock (Tools/Audio/crouch_steps.py), four of each.")]
+        [SerializeField] internal AudioClip[] CrouchConcrete, CrouchTile, CrouchWood, CrouchSoft, CrouchCarpet, CrouchMetal, CrouchWet;
         [SerializeField] internal AudioClip Jump, Land, Hurt, Downed, Revive;
 
         [Header("Items")]
@@ -82,8 +84,11 @@ namespace Stealth.Audio
         [Tooltip("What the Bunker's AI says over the car's terminal, a clip per line and language, named ai_<line>_<ru|en> (CarAiRules.ClipName; Tools/Audio/generate_voices.py).")]
         [SerializeField] internal AudioClip[] AiVoice = new AudioClip[0];
 
+        [Tooltip("The loudspeakers' announcement of an alarm, a clip per floor and language, named alarm_floor_<number|basement>_<ru|en> (AlarmSpeakers.ClipName; Tools/Audio/generate_voices.py --alarm).")]
+        [SerializeField] internal AudioClip[] AlarmVoice = new AudioClip[0];
+
         [Header("Environment")]
-        [SerializeField] internal AudioClip DoorSlide, Alarm, OfficeHum, GasWind;
+        [SerializeField] internal AudioClip DoorSlide, OfficeHum, GasWind;
         [Tooltip("A hinged door: the handle's click and a short creak as it opens; the latch's thud as it shuts.")]
         [SerializeField] internal AudioClip DoorOpen, DoorShut;
         [Tooltip("A steel door: the bolt and the sheet; the heavy thud.")]
@@ -131,6 +136,18 @@ namespace Stealth.Audio
         [SerializeField] internal AudioClip MenuMusic, ExploreMusic, ChaseMusic;
         [Tooltip("The car radio's cassettes, one song each (Tools/Audio/generate_cassettes.py; index = the cassette's colour byte).")]
         [SerializeField] internal AudioClip[] Cassettes = new AudioClip[0];
+
+        /// <summary>The steps on a surface, walked or crept over in a crouch.</summary>
+        public AudioClip[] Steps(StepSurface surface, bool crouching) => !crouching ? Steps(surface) : surface switch
+        {
+            StepSurface.Tile => CrouchTile,
+            StepSurface.Wood => CrouchWood,
+            StepSurface.Soft => CrouchSoft,
+            StepSurface.Carpet => CrouchCarpet,
+            StepSurface.Metal => CrouchMetal,
+            StepSurface.Wet => CrouchWet,
+            _ => CrouchConcrete,
+        };
 
         /// <summary>The steps on a surface.</summary>
         public AudioClip[] Steps(StepSurface surface) => surface switch

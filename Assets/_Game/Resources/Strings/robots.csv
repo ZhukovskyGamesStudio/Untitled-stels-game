@@ -2,7 +2,7 @@
 # Robots and devices: robot.<RobotKind>.name / .senses (shown under the crosshair)
 robot.unknown.name,Робот,Robot
 robot.guard.name,Охранник,Guard
-robot.guard.senses,глаза · глухой · ходит по лестницам,eyes · deaf · takes stairs
+robot.guard.senses,глаза и уши · ходит по лестницам,eyes and ears · takes stairs
 robot.listener.name,Слухач,Listener
 robot.listener.senses,слепой · микрофоны · свой этаж,blind · microphones · own floor
 robot.drone.name,Дрон,Drone

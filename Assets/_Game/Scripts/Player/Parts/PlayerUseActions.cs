@@ -89,9 +89,10 @@ namespace Stealth.Player
 
         /// <summary>
         /// One sitting here gets up with E at nothing: from the van's seats into its walkway, from the pickup's bed; its cab
-        /// seats are left through their doors only.
+        /// seats are left through their doors only. Nobody gets up on the drive to the next house.
         /// </summary>
-        internal static bool GetsUp(int seat) => seat >= 2 || (seat >= 0 && TheCar != null && TheCar.StandPoint(seat) != null);
+        internal static bool GetsUp(int seat) =>
+            TheCar is not { Scripted: true } && (seat >= 2 || (seat >= 0 && TheCar != null && TheCar.StandPoint(seat) != null));
 
         /// <summary>The same for the seat this player is on now (the HUD's hint).</summary>
         public bool GetsUpHere => GetsUp(m_Player.SeatIndex);
@@ -142,11 +143,13 @@ namespace Stealth.Player
             m_WorkWas = new Vector4(hack, pick, screw, desk);
             if (bank == null || Time.time < m_NextWorkTick) return;
             AudioClip clip = null;
-            float gap = 0.3f;
-            if (hacking) { clip = Audio.SoundBank.Any(bank.WorkHack); gap = 0.22f; }
-            else if (picking && m_Player.DoorTarget.Lock == LockKind.Electronic) { clip = Audio.SoundBank.Any(bank.WorkUnit); gap = 0.34f; }
-            else if (picking) { clip = Audio.SoundBank.Any(bank.WorkPick); gap = 0.2f; }
-            else if (screwing) { clip = Audio.SoundBank.Any(bank.WorkScrew); gap = 0.42f; }
+            float gap = 0.3f, heard = 0f;
+            var noise = Tuning.Player.Noise;
+            if (hacking) { clip = Audio.SoundBank.Any(bank.WorkHack); gap = 0.22f; heard = desk > 0f ? noise.HackRadius : 0f; } // (by hand it is silent: the robot under the hands would hear it and turn)
+            else if (picking && m_Player.DoorTarget.Lock == LockKind.Electronic) { clip = Audio.SoundBank.Any(bank.WorkUnit); gap = 0.34f; heard = noise.PickRadius; }
+            else if (picking) { clip = Audio.SoundBank.Any(bank.WorkPick); gap = 0.2f; heard = noise.PickRadius; }
+            else if (screwing) { clip = Audio.SoundBank.Any(bank.WorkScrew); gap = 0.42f; heard = noise.ScrewRadius; }
+            m_Player.Noise.WorkNoise(heard);
             if (clip == null) return;
             m_NextWorkTick = Time.time + gap * Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Range(0.85f, 1.15f);
             Audio.Sfx.At(clip, m_Player.Hands, 0.7f, Audio.Sfx.Group.Items, Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Range(0.93f, 1.07f));
@@ -176,7 +179,7 @@ namespace Stealth.Player
                 UseWaitRelease = true;
                 m_Player.UseProgress = 0f;
                 m_OutByDoor = false;
-                m_Player.Link.SendUse(UseKind.CarSeat, m_Player.SeatIndex);
+                Use(UseKind.CarSeat, m_Player.SeatIndex);
                 return;
             }
             if (m_Player.UseTarget == null || !m_Player.UseAvailable || UseWaitRelease) { m_Player.UseProgress = 0f; return; }
@@ -193,7 +196,15 @@ namespace Stealth.Player
             if (m_Player.UseTarget is CampStand stand) { m_Player.CampStands.OpenCamp(stand); return; }        // a camp's stand: its sheet here, the pick asked of the server
             if (m_Player.UseTarget is Vehicles.CarTerminal terminal && !terminal.Ask()) return; // the car's terminal: the AI answers here; the server only gives an errand
             if (m_Player.UseTarget.Kind == UseKind.CarOut) m_OutByDoor = true;
-            m_Player.Link.SendUse(m_Player.UseTarget.Kind, m_Player.UseTarget.Index);
+            if (m_Player.UseTarget.Kind == UseKind.SafeKey) m_Player.Noise.WorkNoise(Tuning.Player.Noise.KeysRadius); // (a key of a keypad: a wrong code's clank is the server's, GameCodeSafes)
+            Use(m_Player.UseTarget.Kind, m_Player.UseTarget.Index);
+        }
+
+        /// <summary>Owner: a thing used, asked of the server; the HUD's speaker shows how loud it is (the server makes the robots' noise when it is done).</summary>
+        internal void Use(UseKind kind, int index)
+        {
+            m_Player.Noise.ShowNoise(UseNoise.Radius(kind, Tuning.Player.Noise));
+            m_Player.Link.SendUse(kind, index);
         }
 
         /// <summary>Server: a cure (the med table, a medkit, a bandage) took traumas off this player.</summary>
@@ -224,7 +235,7 @@ namespace Stealth.Player
             m_Player.StorageTarget = storage;
             m_Player.StoragePart = part;
             if (m_Player.CursorMode || !Controls.Pressed(GameAction.Interact)) return;
-            m_Player.Link.SendUse(UseKind.StoragePart, OpenKeys.StoragePart(storage.Index, m_Player.StoragePart));
+            Use(UseKind.StoragePart, OpenKeys.StoragePart(storage.Index, m_Player.StoragePart));
         }
 
         /// <summary>At the door terminal, looking at it: the storage room's door, while it is locked (hold E opens it from here).</summary>

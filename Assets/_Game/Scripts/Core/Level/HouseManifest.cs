@@ -19,5 +19,16 @@ namespace Stealth.Level
                 if (seen.Add(p.Kind)) kinds.Add(p.Kind);
             return kinds;
         }
+
+        /// <summary>The other models of its containers the house places (<see cref="PropLooks"/>), each once, in the order they first appear.</summary>
+        public static List<(PropKind kind, byte look)> Looks(LevelLayout layout)
+        {
+            var looks = new List<(PropKind, byte)>();
+            if (layout == null) return looks;
+            var seen = new HashSet<(PropKind, byte)>();
+            foreach (var p in layout.Props)
+                if (p.Look != PropLooks.Works && seen.Add((p.Kind, p.Look))) looks.Add((p.Kind, p.Look));
+            return looks;
+        }
     }
 }

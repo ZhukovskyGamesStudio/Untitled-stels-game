@@ -32,6 +32,7 @@ namespace Stealth.Player
         public void RequestTakeCargo(Vehicles.CargoItem item, byte x, byte y, byte rot)
         {
             m_Inv.Link.RequestTakeCargo(item.Pack(), x, y, rot);
+            m_Inv.ShowItemNoise();
         }
 
         /// <summary>Server: a thing lying in the car into this cell (standing at the car in the sewer or the basement).</summary>
@@ -41,6 +42,7 @@ namespace Stealth.Player
             if (!InRun || car == null || !m_Inv.CanAct || View.Phase is not (RunPhase.Sewer or RunPhase.Playing)) return;
             if ((car.transform.position - m_Inv.transform.position).magnitude > CarReach || !m_Inv.Backpack.CanTake(item.Shape, rot, x, y)) return;
             if (!Cargo.Remove(item)) return; // taken by somebody else meanwhile
+            m_Inv.ItemNoiseServer();
             m_Inv.Backpack.PlaceTaken(item.Shape, item.Color, x, y, rot, out var evicted);
             // what it pushed out of the backpack: to where that one lay
             if (evicted is { } held) Cargo.Put(held.Shape, held.Color, item.Spot, item.Yaw, car.FloorAreas);
@@ -49,7 +51,9 @@ namespace Stealth.Player
         /// <summary>A worker's bed's thing (the robot by its net id) into a cell of the backpack.</summary>
         public void RequestTakeRobotCargo(Enemies.RobotController robot, byte x, byte y, byte rot)
         {
-            if (robot != null) m_Inv.Link.RequestTakeRobotCargo(robot.NetId, x, y, rot);
+            if (robot == null) return;
+            m_Inv.Link.RequestTakeRobotCargo(robot.NetId, x, y, rot);
+            m_Inv.ShowItemNoise();
         }
 
         /// <summary>
@@ -64,6 +68,7 @@ namespace Stealth.Player
             var (shape, _) = Enemies.Detector.DecodeCargo(robot.Cargo);
             if (!m_Inv.Backpack.CanTake(shape, rot, x, y)) return;
             if (!robot.HandOverCargoServer(out shape, out byte color)) return;
+            m_Inv.ItemNoiseServer();
             m_Inv.Backpack.PlaceTaken(shape, color, x, y, rot, out var evicted);
             if (evicted is { } held) Items.SpawnItemServer(held.Shape, held.Color, m_Inv.transform.position + m_Inv.transform.forward * 0.4f, m_Inv.transform.eulerAngles.y);
         }

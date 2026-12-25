@@ -15,7 +15,7 @@ namespace Stealth.Items
         [Tooltip("Numbers per mouse unit (sensitivity of the dial).")]
         [SerializeField] internal float TurnSpeed = 0.06f;
         [Tooltip("How far a wrong try clanks: robots with ears hear it, metres.")]
-        public float WrongNoise = 7f;
+        public float WrongNoise = 10f;
         [Tooltip("Valuable items inside (more, up to MaxItems, if they are not worth MinValueTimesLoose yet).")]
         [SerializeField] internal int LootItems = 2;
         [Tooltip("Colours of the loot (index in ItemsConfig): the most valuable ones. Things of a fixed rarity keep their own.")]

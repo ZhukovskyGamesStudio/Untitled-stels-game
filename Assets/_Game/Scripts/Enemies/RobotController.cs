@@ -85,7 +85,7 @@ namespace Stealth.Enemies
 
         [Header("Parts")]
         [SerializeField] internal Transform Eye;
-        [Tooltip("Expanding ring shown on every peer when the robot radios for backup.")]
+        [Tooltip("Ring of a shriek's reach (the banshee): drawn in as it draws breath, out as it lands. No other attack has one.")]
         [SerializeField] internal RadioRipple RadioRipplePrefab;
         [Tooltip("Where its spoken lines come from (walls, rooms, real distance fade).")]
         [SerializeField] internal Audio.RobotMouth Mouth;
@@ -99,7 +99,7 @@ namespace Stealth.Enemies
 
         /// <summary>What it is doing (the replicated mode's low bits; the top bit: resting on its dock).</summary>
         public RobotState State => (RobotState)(Mode & 0x1F);
-        /// <summary>After another robot, its weapon out (the nurse's hammer; every peer: a bit of the replicated mode).</summary>
+        /// <summary>After another robot (every peer: a bit of the replicated mode): it draws its weapon, the nurse her hammer.</summary>
         public bool ArmedShown => (Mode & 0x20) != 0;
         /// <summary>Resting on its charging dock (every peer: the top bit of the replicated mode).</summary>
         public bool RestingShown => (Mode & 0x80) != 0;
@@ -165,7 +165,6 @@ namespace Stealth.Enemies
             m_Brain.SetBattery(Faction == Faction.Servant && Traits.HeardOnly <= 0f ? Tuning.Level.Security.Charging.BatteryLife : 0f);
             Gait.BeginTripodServer();
             NoiseSystem.OnNoise.Listen(OnNoise);
-            NoiseSystem.OnSiren.Listen(OnSiren);
             if (Traits.HeardOnly <= 0f) PatrolToNextPoint(); // (ears only: it stands where it was put)
         }
 
@@ -175,7 +174,7 @@ namespace Stealth.Enemies
             s_Workers.Remove(this);
             s_Mufflers.Remove(this);
             s_Feuding.Remove(this);
-            if (IsServer) { NoiseSystem.OnNoise.Unlisten(OnNoise); NoiseSystem.OnSiren.Unlisten(OnSiren); }
+            if (IsServer) NoiseSystem.OnNoise.Unlisten(OnNoise);
         }
 
         public override bool CanBeHackedFrom(Vector3 player, float reach) =>
@@ -254,6 +253,7 @@ namespace Stealth.Enemies
         /// <summary>Server: go and check a spot (alarm, radio).</summary>
         public void InvestigateServer(Vector3 position, bool alarm)
         {
+            if (Hauling) return; // (busy with a body)
             if (alarm) Searching();
             m_Brain?.Investigate(position, alarm, Time.time);
         }
@@ -335,14 +335,45 @@ namespace Stealth.Enemies
             Errands.EndLootErrand();
             m_Brain.GoCharge(m_Brain.Docked ? m_Brain.DockSpot : Roles.ChargeSpotServer(), now, sees: false);
         }
-        /// <summary>Server: an alarm somewhere in the house (a docked robot wakes and hunts).</summary>
-        public void AlarmServer(Vector3 position)
+        /// <summary>Server: an alarm on <paramref name="floor"/>: it goes to <paramref name="position"/> and searches that floor (a docked robot wakes).</summary>
+        public void AlarmServer(Vector3 position, int floor, float search)
         {
             Searching();
-            m_Brain?.Alarm(position, Time.time);
+            m_AlarmFloor = floor;
+            m_PlannedPoint = null; // (a spot planned for the old rounds)
+            m_Brain?.Alarm(position, Time.time, search);
+        }
+
+        int m_AlarmFloor;
+
+        /// <summary>An alarm on <paramref name="floor"/> is its business: a servant that can find players and get there, with no body on its hands.</summary>
+        public bool HeedsAlarm(int floor) => Faction == Faction.Servant && !IsHacked && !Hauling && SensesPlayers
+            && (Traits.CanUseStairs || LevelLayout.FloorOf(transform.position.y) == floor);
+
+        /// <summary>Called to <paramref name="floor"/> by an alarm, on its way there or searching it.</summary>
+        public bool SearchesFloor(int floor) => CalledFloor == floor;
+
+        /// <summary>Server: a place of <paramref name="floor"/> to search first.</summary>
+        public Vector3 SearchSpot(int floor) => ChoosePatrolPoint(floor);
+
+        /// <summary>
+        /// Server, chasing: another servant near it after the same player and seeing them tells it where they are
+        /// (<see cref="RobotBrain.Told"/>): neither gives up while one of them still has them in sight.
+        /// </summary>
+        void HearPartners(float now)
+        {
+            if (m_Brain.State != RobotState.Chase || Faction != Faction.Servant) return;
+            float share = Tuning.Level.Security.Backup.ChaseShare;
+            foreach (var r in Robots)
+            {
+                if (r == this || r.Faction != Faction.Servant || r.IsHacked || r.m_Brain == null || !r.m_Brain.Follows(m_Brain.Target, now)) continue;
+                if ((r.transform.position - transform.position).sqrMagnitude > share * share) continue;
+                m_Brain.Told(m_Brain.Target.Position, now);
+                return;
+            }
         }
         /// <summary>Server: goes where it is called right now (<see cref="RobotBrain.Answers"/>; hacked — no).</summary>
-        public bool Answers(bool alarm) => !IsHacked && m_Brain != null && m_Brain.Answers(alarm);
+        public bool Answers(bool alarm) => !IsHacked && !Hauling && m_Brain != null && m_Brain.Answers(alarm);
         /// <summary>Has a charging dock (a guard of the new enemy mode).</summary>
         public bool Docked => m_Brain != null && m_Brain.Docked;
         /// <summary>Resting on its dock right now.</summary>
@@ -405,11 +436,13 @@ namespace Stealth.Enemies
             if (GameManager.SensorsAllowed)
             {
                 m_Brain.OnSensed(Sense(), now, dt);
+                HearPartners(now);
                 if (Senses.SeismicRange > 0f) Stomp(now, dt);
             }
             if (Carrier.UpdateHaulServer(now, dt)) { }
             else if (Roles.UpdateRoleServer(now, dt)) { }
             else if (!Traits.MovesLoot || m_Brain.Recharging || !Errands.UpdateLootErrandServer(now, dt)) m_Brain.Tick(now, dt);
+            if (m_Brain.ReserveSpent) Telegraph.CancelAttackServer();
             Doorways.UpdateDoorways(now, dt);
             Telegraph.UpdateAttackServer(now, dt);
             if (Gait.Walk != null) Gait.UpdateTripodServer(dt);
@@ -495,19 +528,26 @@ namespace Stealth.Enemies
             if (distance > range) return false;
             var forward = Senses.EyePitch > 0f ? Perception.PitchedForward(transform, Senses.EyePitch) : transform.forward;
             // A cone from the lens, as its zone shows it (the user 2026-12-18: «it sees with its sensor, not its legs»);
-            // close by the peripheral distance still senses below and above it.
+            // within the peripheral distance a level eye looks down at whoever is at its feet, and it notices who is beside it.
             var to = aim - eye;
+            bool near = distance <= Senses.PeripheralDistance;
+            bool level = near && Senses.EyePitch <= 0f && Perception.SameFloor(transform.position, p.Position);
             float half = Senses.ViewAngle / 2f;
-            float angle = to.sqrMagnitude < 1e-4f ? 0f : Vector3.Angle(forward, to);
-            if (angle > half && distance > Senses.PeripheralDistance) return false;
-            float exposure = Perception.Exposure(eye, p);
+            // (the turn to them is its body's: from a lens ahead of its middle, who stands at its shoulder is behind)
+            float offCentre = SensorMath.OffCentre(forward, level ? p.Position - transform.position : to, half, level);
+            if (offCentre > 1f && !near) return false;
+            // (past its own shoulder, but not through its own back: sneaking up from behind stays possible)
+            float beside = SensorMath.Beside(offCentre, half, v);
+            float exposure = Perception.Exposure(eye, p, beside > 0f ? transform : null);
             if (exposure <= 0f) return false;
             glimpse = new Glimpse
             {
                 Distance = distance,
                 Range = range,
                 Exposure = exposure,
-                OffCentre = angle / Mathf.Max(half, 1f), // above 1: outside the cone, sensed close by
+                OffCentre = offCentre, // above 1: outside the cone, sensed close by
+                Beside = beside,
+                Close = level ? SensorMath.Closeness(new Vector2(to.x, to.z).magnitude, beside, v) : 0f,
                 Crouching = p.IsCrouching,
                 Moving = p.GroundSpeed > v.StillSpeed,
                 Light = Perception.LightFactor(p),
@@ -521,15 +561,9 @@ namespace Stealth.Enemies
         /// </summary>
         void OnNoise(Vector3 position, float radius, ulong source)
         {
+            if (Hauling) return; // (busy with a body: a teammate's step near by turned it off its way, and it let the body go)
             float suspicion = HeardSuspicion(position, radius);
             if (suspicion > 0f) m_Brain.OnNoise(position, suspicion, PlayerController.Find(source), Time.time);
-        }
-
-        /// <summary>Server: an alarm's siren or speaker (<see cref="NoiseSystem.OnSiren"/>) — heard like any noise, through walls and floors.</summary>
-        void OnSiren(Vector3 position, float radius)
-        {
-            float suspicion = HeardSuspicion(position, radius);
-            if (suspicion > 0f) m_Brain.OnSiren(position, suspicion, Time.time);
         }
 
         /// <summary>
@@ -624,7 +658,12 @@ namespace Stealth.Enemies
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), 240f * dt);
         }
 
-        public void Turn(float degrees) => transform.Rotate(0f, degrees, 0f);
+        /// <summary>How high over the floor it looks about: over beds and desks, not over lockers, metres.</summary>
+        const float ViewHeight = 1.3f;
+
+        public float FreeView(Vector3 direction) =>
+            Physics.Raycast(Feet + Vector3.up * ViewHeight, direction, out var hit, LookRules.Far, LevelMetrics.SightMask & ~LevelMetrics.MovingMask, QueryTriggerInteraction.Ignore)
+                ? hit.distance : LookRules.Far;
 
         public void Attack(IIntruder target)
         {
@@ -632,10 +671,10 @@ namespace Stealth.Enemies
             Telegraph.BeginAttackServer(target);
         }
 
-        public void RaiseAlarm(Vector3 at, float radius)
+        public void RaiseAlarm(Vector3 at)
         {
             if (Faction == Stealth.Level.Faction.Renegade) return; // on its own: it calls nobody
-            if (InRun) Alarm.RaiseAlarmServer(at, radius, transform.position, NetId);
+            if (InRun) Alarm.RaiseAlarmServer(at);
         }
 
         /// <summary>
@@ -752,7 +791,6 @@ namespace Stealth.Enemies
                 return;
             }
             if (effect != PulseRadio) return;
-            if (RadioRipplePrefab != null) Instantiate(RadioRipplePrefab, transform.position, Quaternion.identity);
             Audio.Sfx.At(Audio.Sfx.Bank?.Radio, Position);
         }
 
@@ -762,19 +800,38 @@ namespace Stealth.Enemies
 
         public Vector3 PlanNextPatrolPoint()
         {
-            m_PlannedPoint ??= ChoosePatrolPoint();
-            return m_PlannedPoint.Value;
+            m_PlannedPoint ??= ChoosePatrolPoint(CalledFloor);
+            return FirstBend(m_PlannedPoint.Value);
+        }
+
+        NavMeshPath m_Way;
+
+        /// <summary>The first bend of the way to a point that is more than a step off (the point itself lies behind walls: it would turn to face one).</summary>
+        Vector3 FirstBend(Vector3 goal)
+        {
+            if (!Agent.isOnNavMesh || !Agent.CalculatePath(goal, m_Way ??= new NavMeshPath())) return goal;
+            foreach (var corner in m_Way.corners)
+                if (FlatMath.Distance(corner, transform.position) > 0.8f) return corner;
+            return goal;
         }
 
         public void PatrolToNextPoint()
         {
-            var goal = m_PlannedPoint ?? ChoosePatrolPoint();
+            var goal = m_PlannedPoint ?? ChoosePatrolPoint(CalledFloor);
             m_PlannedPoint = null;
-            if (Agent != null && Agent.isOnNavMesh) Agent.SetDestination(goal);
+            if (Agent == null || !Agent.isOnNavMesh) return;
+            m_Asked = goal; // (else a MoveTo back to the spot asked before this one was taken for the same way: it went to the patrol point)
+            Agent.SetDestination(goal);
         }
 
-        /// <summary>The next spot of its round: a patrol point near "its" area.</summary>
-        Vector3 ChoosePatrolPoint()
+        /// <summary>It stops this far from the edge of where it can walk at least (walls, furniture), metres, where there is such a spot.</summary>
+        const float StopClear = 0.5f;
+
+        /// <summary>The floor an alarm called it to search, while it does.</summary>
+        int? CalledFloor => m_Brain != null && m_Brain.SearchingFloor ? m_AlarmFloor : null;
+
+        /// <summary>The next spot of its round: a patrol point near "its" area — or, searching <paramref name="called"/>, of that floor.</summary>
+        Vector3 ChoosePatrolPoint(int? called)
         {
             var layout = ActiveLevel.Layout;
             // in a pen of the cheat's robot zoo, or in the cheat's ward, its rounds are that room
@@ -788,13 +845,13 @@ namespace Stealth.Enemies
             int myFloor = LevelLayout.FloorOf(transform.position.y);
             // Robots without legs patrol only their floor; walkers mostly stay but sometimes change floors.
             var rng = LevelRandom.Shared(RandomChannel.Patrol);
-            bool searching = m_Brain != null && m_Brain.Searching; // (an active search: the whole house, the team's floor too)
-            bool sameFloorOnly = !Traits.CanUseStairs || (!searching && rng.Value() < 0.75f);
-            var options = layout.PatrolPoints.FindAll(p => (!sameFloorOnly || LevelLayout.FloorOf(p.y) == myFloor) && RobotDoorways.MayVisit(layout, p));
+            bool searching = m_Brain != null && m_Brain.Searching && called == null; // (an active search: the whole house, the team's floor too)
+            bool sameFloorOnly = !Traits.CanUseStairs || (!searching && called == null && rng.Value() < 0.75f);
+            var options = layout.PatrolPoints.FindAll(p => (called is int floor ? LevelLayout.FloorOf(p.y) == floor : !sameFloorOnly || LevelLayout.FloorOf(p.y) == myFloor) && RobotDoorways.MayVisit(layout, p));
             // its rounds keep to rooms dangerous enough for it: the staff goes anywhere, a guard not into the green rooms;
             // no servant into the dead ones but on a hunt; a renegade keeps to its dead part (its lair) where the house has one
-            var own = searching ? DangerZone.Green : RobotRoster.ZoneOf(Kind);
-            bool hunting = Hunting || searching;
+            var own = searching || called != null ? DangerZone.Green : RobotRoster.ZoneOf(Kind);
+            bool hunting = Hunting || searching || called != null;
             List<Vector3> zoned;
             if (Faction == Faction.Renegade)
             {
@@ -815,13 +872,15 @@ namespace Stealth.Enemies
                 var p = options[rng.Next(options.Count)];
                 if (Vector3.Distance(p, here) < Vector3.Distance(best, here) && Vector3.Distance(p, here) > 3f) best = p;
             }
-            // a step aside from the point, but never a stop in a doorway
-            for (int i = 0; i < 4; i++)
+            // a step aside from the point, in the same room with space round it: never in a doorway, never up against a wall
+            var room = layout.RoomAt(best + Vector3.up * 0.3f);
+            for (int i = 0; i < 6; i++)
             {
                 var aside = best + new Vector3(rng.Range(-2.5f, 2.5f), 0, rng.Range(-2.5f, 2.5f));
                 if (!ClearOfDoorways(layout.Doorways, aside)) continue;
-                best = aside;
-                break;
+                if (!NavMesh.SamplePosition(aside, out var at, 0.5f, Agent.areaMask) || layout.RoomAt(at.position + Vector3.up * 0.3f) != room) continue;
+                if (NavMesh.FindClosestEdge(at.position, out var edge, Agent.areaMask) && edge.distance < StopClear) continue;
+                return at.position;
             }
             return NavMesh.SamplePosition(best, out var hit, 3f, Agent.areaMask) ? hit.position : transform.position;
         }

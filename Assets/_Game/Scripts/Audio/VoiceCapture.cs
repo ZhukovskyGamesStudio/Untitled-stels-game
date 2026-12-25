@@ -221,7 +221,7 @@ namespace Stealth.Audio
                 if (me != null)
                 {
                     VoiceHub.SendLocal(p.Data, p.Length);
-                    me.Noise.HearOwnVoice(VoiceNoise.Radius(p.Raw, m_Settings));
+                    me.Noise.ShowNoise(VoiceNoise.Radius(p.Raw, m_Settings));
                 }
                 m_FreePackets.Add(p.Data);
             }

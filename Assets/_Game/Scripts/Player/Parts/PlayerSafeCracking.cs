@@ -125,8 +125,11 @@ namespace Stealth.Player
             {
                 int ticks = m_Player.Cracking.Turn(Controls.PointerDelta.x);
                 if (ticks > 0)
+                {
                     Audio.Sfx.At(Audio.Sfx.Bank?.SafeTick, host.position + Vector3.up, 0.15f + 0.85f * m_Player.Cracking.Closeness(), Audio.Sfx.Group.Items,
                         0.8f + 0.5f * m_Player.Cracking.Closeness());
+                    m_Player.Noise.WorkNoise(Tuning.Player.Noise.DialRadius);
+                }
             }
             if (safe != null)
             {
@@ -168,7 +171,7 @@ namespace Stealth.Player
                     Audio.Sfx.At(Audio.Sfx.Bank?.Unlock, host.position + Vector3.up, 1f, Audio.Sfx.Group.Items);
                     if (safe != null)
                     {
-                        m_Player.Link.SendUse(UseKind.Safe, safe.Index);
+                        m_Player.UseActions.Use(UseKind.Safe, safe.Index);
                     }
                     else m_Player.VaultPanels.SolveConsole(m_Player.CrackingConsole);
                     StopCracking();

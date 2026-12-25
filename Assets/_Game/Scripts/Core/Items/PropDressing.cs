@@ -80,7 +80,7 @@ namespace Stealth.Items
                 var p = l.Props[pi];
                 var rot = Quaternion.Euler(0f, p.RotationY, 0f);
                 Vector3 At(Vector3 local) => p.Position + rot * local;
-                var spots = spotsOf?.Invoke(p.Kind);
+                var spots = p.Look == PropLooks.Works ? spotsOf?.Invoke(p.Kind) : null; // (a broken piece or a look-alike has no things of its own)
                 int onPiece = 0, room = spots != null ? l.RoomAt(p.Position + Vector3.up * 0.3f)?.Id ?? -1 : -1;
                 if (spots != null)
                     for (int k = 0; k < spots.Items.Length && k < spots.Points.Length; k++)

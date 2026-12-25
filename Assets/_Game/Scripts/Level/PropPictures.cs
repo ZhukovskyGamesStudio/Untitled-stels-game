@@ -37,7 +37,8 @@ namespace Stealth.Level
         /// <summary>Share of boards wiped or never written on, of mirrors not clean, of projector screens damaged, percent.</summary>
         public const int WipedShare = 32;
 
-        public static bool TryPick(PropKind kind, HouseKind house, int seed, out Pick pick)
+        /// <param name="broken">The piece it is on is a broken one (<see cref="PropLooks"/>): so is its mirror.</param>
+        public static bool TryPick(PropKind kind, HouseKind house, int seed, out Pick pick, bool broken = false)
         {
             pick = default;
             uint roll = (uint)seed % 100u, more = (uint)seed / 100u;
@@ -63,7 +64,7 @@ namespace Stealth.Level
                 case PropKind.DoubleSink:
                 {
                     int clean = left ? 10 : 45, dirty = left ? 60 : 82;
-                    int cell = roll < clean ? 0 : roll < dirty ? 1 : 2;
+                    int cell = broken ? 2 : roll < clean ? 0 : roll < dirty ? 1 : 2;
                     pick = new Pick { Kind = PictureKind.Mirror, Part = null, Faces = Sheet(3, 1, cell, cell) };
                     return true;
                 }

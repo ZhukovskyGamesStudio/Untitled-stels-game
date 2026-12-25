@@ -204,6 +204,9 @@ namespace Stealth.Level
         [Tooltip("House (0-based) from which doors can be locked.")]
         [SerializeField] internal int LockedDoorsFromHouse = 1;
 
+        [Tooltip("Which share of the containers is broken or a look-alike with nothing to open, by the kind of house.")]
+        [SerializeField] internal ContainerLookSettings Containers = new();
+
         public object Clone() => MemberwiseClone();
 
         /// <summary>

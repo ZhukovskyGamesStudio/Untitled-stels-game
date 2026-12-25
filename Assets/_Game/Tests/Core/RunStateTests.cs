@@ -203,18 +203,21 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void AlarmsCloseTogetherCountOnce()
+        public void AnAlarmIsOneEventRaisedAgainOnlyLaterOrOnAnotherFloor()
         {
-            var run = new RunState(new RunSettings { AlarmDuration = 6f });
+            var run = new RunState(new RunSettings { AlarmDuration = 5f, AlarmCountSpacing = 20f });
             run.BeginLevel(0);
-            run.RaiseAlarm(10.0);
-            run.RaiseAlarm(11.0);
-            Assert.AreEqual(1, run.Alarms);
-            Assert.IsTrue(run.AlarmActive(16.5), "the second alarm extends the first");
-            run.RaiseAlarm(20.0);
-            Assert.AreEqual(2, run.Alarms);
+            Assert.IsTrue(run.RaiseAlarm(100.0, 1), "the first is news");
+            Assert.IsFalse(run.RaiseAlarm(103.0, 1), "the same alarm raised again");
+            Assert.IsFalse(run.RaiseAlarm(104.0, 2), "one is still being told");
+            Assert.IsTrue(run.AlarmActive(104.9));
+            Assert.IsFalse(run.AlarmActive(105.1), "raising it again does not make it longer");
+            Assert.IsTrue(run.RaiseAlarm(106.0, 2), "another floor is news");
+            Assert.IsFalse(run.RaiseAlarm(120.0, 2));
+            Assert.IsTrue(run.RaiseAlarm(127.0, 2), "the same floor, some time later");
+            Assert.AreEqual(3, run.Alarms);
             run.CalmDown();
-            Assert.IsFalse(run.AlarmActive(20.1));
+            Assert.IsFalse(run.AlarmActive(127.1));
         }
 
         [Test]

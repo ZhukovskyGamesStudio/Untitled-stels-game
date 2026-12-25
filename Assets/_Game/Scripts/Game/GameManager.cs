@@ -124,11 +124,14 @@ namespace Stealth.Game
         /// </summary>
         public double HouseClockAt { get; internal set; }
 
+        /// <summary>Someone is up in the house: its clock runs.</summary>
+        public bool HouseClockRuns => Awareness.Runs(HouseClockAt);
+
         /// <summary>Client: the server's house clock.</summary>
         public void ApplyHouseClock(double at) => HouseClockAt = at;
 
         /// <summary>Seconds on the house's clock now (0 until someone is up in the house), on every peer.</summary>
-        public float HouseClock => HouseClockAt > 0 ? Mathf.Max(0f, (float)(Session.ServerTime - HouseClockAt)) : 0f;
+        public float HouseClock => Awareness.Clock(HouseClockAt, Session.ServerTime);
 
         LevelLayout m_TimeOf;
         float m_AwarenessTime;
@@ -152,7 +155,7 @@ namespace Stealth.Game
         /// The house's awareness of the team, 0..100 %, on every peer: the house's clock over its time (what the team does moves
         /// the clock forward, <see cref="GameDanger.RaiseDangerServer"/>).
         /// </summary>
-        public float HouseAwareness => HouseClockAt > 0 ? Awareness.Percent(HouseClock, AwarenessTime) : 0f;
+        public float HouseAwareness => Awareness.Percent(HouseClock, AwarenessTime);
 
         /// <summary>The stage of the house's awareness (what the robots do).</summary>
         public AwarenessStage AwarenessStage => Awareness.Stage(HouseAwareness, Tuning.Run.Rules.Awareness);
@@ -307,24 +310,21 @@ namespace Stealth.Game
         public double AlarmUntil => m_Run.AlarmUntil;
         public bool AlarmActive => m_Run.AlarmActive(Session.ServerTime);
 
-        /// <summary>Where the last alarm sounds and who raised it (replicated: <see cref="ApplyAlarmSource"/>).</summary>
+        /// <summary>Where the last alarm reported an intruder (replicated: <see cref="ApplyAlarm"/>).</summary>
         public Vector3 AlarmAt { get; internal set; }
-        public ulong AlarmBy { get; internal set; }
 
-        /// <summary>Client: the server's last alarm's source.</summary>
-        public void ApplyAlarmSource(Vector3 at, ulong by) => (AlarmAt, AlarmBy) = (at, by);
+        /// <summary>Client: where the server's last alarm is.</summary>
+        public void ApplyAlarm(Vector3 at) => AlarmAt = at;
 
-        /// <summary>The floor the alarm sounds on (<see cref="Stealth.Game.AlarmSpeakers.FloorOf"/>), on every peer.</summary>
-        public int AlarmFloor => Stealth.Game.AlarmSpeakers.FloorOf(AlarmAt, ActiveLevel.Layout != null ? ActiveLevel.Layout.Floors : 1);
+        /// <summary>The floor the alarm was raised for (<see cref="Stealth.Game.AlarmSpeakers.FloorOf"/>), on every peer.</summary>
+        public int AlarmFloor => FloorOfAlarm(AlarmAt);
 
-        public bool AlarmOnFloor(int floor) => AlarmActive && floor == AlarmFloor;
+        static int FloorOfAlarm(Vector3 at) => Stealth.Game.AlarmSpeakers.FloorOf(at, ActiveLevel.Layout != null ? ActiveLevel.Layout.Floors : 1);
 
         public bool AlarmAround(Vector3 position)
         {
             var l = ActiveLevel.Layout;
-            if (!AlarmActive || l == null || position.y < LevelLayout.Underground) return false;
-            var room = l.RoomAt(position + Vector3.up * 0.3f);
-            return room != null && room.Floor == AlarmFloor;
+            return AlarmActive && l != null && position.y >= LevelLayout.Underground && l.RoomAt(position + Vector3.up * 0.3f) != null;
         }
 
         LevelLayout m_SpeakersOf;
@@ -340,30 +340,6 @@ namespace Stealth.Game
                 if (m_SpeakersOf != l) (m_SpeakersOf, m_Speakers) = (l, Stealth.Game.AlarmSpeakers.Plan(l.Plan, l.Seed, Tuning.Run.Rules.AlarmSound));
                 return m_Speakers;
             }
-        }
-
-        float m_NextSiren;
-
-        /// <summary>
-        /// Server, while an alarm lasts: every <see cref="AlarmSoundSettings.NoiseEvery"/> its siren (at what raised it) and the
-        /// speakers of its floor are noises the robots with ears hear (<see cref="NoiseSystem.EmitSirenServer"/>).
-        /// </summary>
-        void UpdateAlarmNoiseServer()
-        {
-            if (!AlarmActive || Time.time < m_NextSiren) return;
-            var s = Tuning.Run.Rules.AlarmSound;
-            m_NextSiren = Time.time + Mathf.Max(0.2f, s.NoiseEvery);
-            NoiseSystem.EmitSirenServer(AlarmSourceNow(), s.SirenNoise);
-            int floor = AlarmFloor;
-            foreach (var speaker in AlarmSpeakers)
-                if (speaker.Floor == floor) NoiseSystem.EmitSirenServer(speaker.Position, s.SpeakerNoise);
-        }
-
-        /// <summary>Where the alarm's siren is now: on what raised it (a robot moves on), else where it was raised.</summary>
-        public Vector3 AlarmSourceNow()
-        {
-            var raiser = AlarmBy != 0 ? Detector.Find(AlarmBy) : null;
-            return raiser != null ? raiser.transform.position : AlarmAt;
         }
 
         /// <summary>Any banner on this peer (the HUD shows it, the sound director answers it).</summary>
@@ -459,7 +435,7 @@ namespace Stealth.Game
             // asynchronously, a house built at once in this frame
             FrameBudget.Step = "the house's own furniture: loading";
             var kinds = new HashSet<PropKind>(HouseManifest.PropKinds(layout));
-            foreach (var _ in Art.LoadSteps(kinds, canWait)) yield return null;
+            foreach (var _ in Art.LoadSteps(kinds, HouseManifest.Looks(layout), canWait)) yield return null;
             FrameBudget.Step = "the house's look, model families and scans: loading";
             foreach (var _ in VisualStyles.LoadSteps(layout, kinds, canWait)) yield return null; // (its look, the derelict furniture of an abandoned house, the scans it places)
             foreach (var _ in ActiveLevel.LoadSteps(layout, Art)) yield return null;
@@ -575,29 +551,35 @@ namespace Stealth.Game
             if (Collected < most) AddCollectedServer(most - Collected);
         }
 
-        /// <summary>Server: an alarm sounding where it is raised (the autopilot's).</summary>
-        public void RaiseAlarmServer(Vector3 position, float radius) => RaiseAlarmServer(position, radius, position, 0);
-
-        public void RaiseAlarmServer(Vector3 position, float radius, Vector3 soundAt, ulong raiser)
+        /// <summary>
+        /// Server: an intruder is reported at <paramref name="position"/> — one event, not a state: the loudspeakers tell every
+        /// floor, the lamps burn red for a moment, and the servants that look for players go to that floor and search it
+        /// (<see cref="RunSettings.AlarmSearchTime"/>); the renegades answer nobody's alarm.
+        /// </summary>
+        public void RaiseAlarmServer(Vector3 position)
         {
-            AlarmAt = soundAt; // (the latest one sounds: its raiser, its floor)
-            AlarmBy = raiser;
-            int alarms = m_Run.Alarms;
-            m_Run.RaiseAlarm(Session.ServerTime);
-            if (m_Run.Alarms > alarms) Danger.RaiseDangerServer(DangerEvent.Alarm);
+            int floor = FloorOfAlarm(position);
+            bool news = m_Run.RaiseAlarm(Session.ServerTime, floor);
+            if (news)
+            {
+                AlarmAt = position;
+                Danger.RaiseDangerServer(DangerEvent.Alarm);
+            }
             Sewer.Bot?.HideServer(ActiveLevel.Layout); // the team's storage robot runs home to the basement
-            // who answers: resting guards wherever they are, the others near it; the renegades answer nobody's alarm
-            // (one that will not come — chasing, the one that raised it — takes no place: the spot would stay empty)
+            float search = Tuning.Run.Rules.AlarmSearchTime;
             var called = new List<RobotController>();
             foreach (var robot in RobotController.Robots)
-                if (robot.Faction == Stealth.Level.Faction.Renegade) continue;
-                else if (!robot.Answers(true)) { if (robot.Docked) robot.AlarmServer(position); } // (a docked one hunts anyway)
-                else if (robot.Docked || (robot.transform.position - position).magnitude <= radius) called.Add(robot);
-            // each to its own place round the spot (they jammed in it): the nearest to it, the next to its room's doorways
-            var to = RobotController.PlacesRound(position, called, NavMesh.AllAreas);
+                if (!robot.HeedsAlarm(floor)) continue;
+                else if (robot.Answers(true)) called.Add(robot);
+                else robot.AlarmServer(position, floor, search); // (busy with someone: after that; it takes no place)
+            // the nearest few to the spot, each to its own place round it (they jammed in it); the rest spread over the floor
+            float Way(RobotController r) => Vector3.Distance(r.transform.position, position) + (Perception.SameFloor(r.transform.position, position) ? 0f : 25f); // (another floor: round by the stairs)
+            called.Sort((a, b) => Way(a).CompareTo(Way(b)));
+            var crew = called.GetRange(0, Mathf.Min(called.Count, Mathf.Max(1, Tuning.Run.Rules.AlarmSpotCrew)));
+            var to = RobotController.PlacesRound(position, crew, NavMesh.AllAreas);
             for (int i = 0; i < called.Count; i++)
-                if (called[i].Docked) called[i].AlarmServer(to[i]);
-                else called[i].InvestigateServer(to[i], true);
+                if (i < to.Length) called[i].AlarmServer(to[i], floor, search);
+                else if (news || !called[i].SearchesFloor(floor)) called[i].AlarmServer(called[i].SearchSpot(floor), floor, search); // (raised again, a searching one keeps to its search)
         }
 
         /// <summary>Players in the session (at least 1).</summary>
@@ -669,7 +651,6 @@ namespace Stealth.Game
                 if (SewerSite != null && SewerSite.UnderHouse && SewerSite.Built && ActiveLevel.Ready) Sewer.UpdateRouteServer(); // (may drive off)
                 if (Phase != RunPhase.Playing) return;
                 UpdateReinforcements();
-                UpdateAlarmNoiseServer();
                 if (!Captives.UpdateCaptivesServer()) return; // somebody is up, or comes back by themself
             }
             finally { gmRouteReinforcementsCaptivesMark.Dispose(); }

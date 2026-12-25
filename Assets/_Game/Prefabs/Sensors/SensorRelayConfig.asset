@@ -21,7 +21,6 @@ MonoBehaviour:
     StepStride: 0.45
     StepTime: 0.22
     StepLift: 0.22
-  AlarmRadius: 30
   AlarmCooldown: 6
   ForgetRate: 1
   Hearing: 0

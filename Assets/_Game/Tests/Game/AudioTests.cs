@@ -55,6 +55,70 @@ namespace Stealth.Tests
             return h;
         }
 
+        const float StairRise = LevelMetrics.FloorHeight / 2f / LevelMetrics.StepsPerFlight;
+
+        /// <summary>The height of the tread at <paramref name="x"/> along a house's flight (its first step at 0).</summary>
+        static float Tread(float x) => Mathf.Clamp(Mathf.FloorToInt(x / LevelMetrics.StepRun) + 1, 0, LevelMetrics.StepsPerFlight) * StairRise;
+
+        /// <summary>Where the feet of a capsule rolling over the steps' edges are (x along the flight, y up).</summary>
+        static Vector2 OnStairs(float t, float speed, bool down, bool remote, int phase)
+        {
+            if (remote)
+            {
+                float k = t * 30f + phase * 0.2f, tick = Mathf.Floor(k);
+                return Vector2.Lerp(OnStairs(tick / 30f, speed, down, false, 0), OnStairs((tick + 1f) / 30f, speed, down, false, 0), k - tick);
+            }
+            const float radius = 0.25f;
+            float x = speed * t - 0.7f;
+            if (down) x = LevelMetrics.StepsPerFlight * LevelMetrics.StepRun - x;
+            float y = Tread(x);
+            for (int i = 0; i < LevelMetrics.StepsPerFlight; i++)
+            {
+                float ahead = i * LevelMetrics.StepRun - x;
+                if (ahead > 0f && ahead < radius) y = Mathf.Max(y, (i + 1) * StairRise + Mathf.Sqrt(radius * radius - ahead * ahead) - radius);
+            }
+            return new Vector2(x, y);
+        }
+
+        [Test]
+        public void AStaircaseIsNoFlightAndNoFlightLastsForEver()
+        {
+            const float dt = 1f / 60f;
+            // a house's flight walked and run, up and down, this player's own and a teammate's (30 positions a second, drawn between)
+            foreach (int fps in new[] { 30, 45, 60, 90, 144 })
+                foreach (float speed in new[] { 3.6f, 6.2f })
+                    foreach (bool down in new[] { false, true })
+                        foreach (bool remote in new[] { false, true })
+                            for (int phase = 0; phase < 5; phase++)
+                            {
+                                var walker = new AirState();
+                                float last = OnStairs(0f, speed, down, remote, phase).y;
+                                for (int i = 1; i < 4f / speed * fps; i++)
+                                {
+                                    var at = OnStairs((float)i / fps, speed, down, remote, phase);
+                                    string where = $"{fps} fps, {speed} m/s, down {down}, remote {remote}, phase {phase}, frame {i}";
+                                    Assert.AreEqual(AirEvent.None, walker.Step((at.y - last) * fps, 1f / fps, (float)i / fps, at.y - Tread(at.x) <= AirState.NearFloor), where);
+                                    Assert.IsFalse(walker.Airborne, where);
+                                    last = at.y;
+                                }
+                            }
+            // no floor found under a climb that ends without coming down (the edge of something): the steps come back
+            var air = new AirState();
+            for (int i = 0; i < 60; i++) air.Step(i < 30 ? 3.5f : 0f, dt, i * dt);
+            Assert.IsFalse(air.Airborne, "level again: walking");
+            // a jump is still one with the floor asked about
+            air = new AirState();
+            int jumps = 0, lands = 0;
+            var h = Track(0f, 4.54f, 0f);
+            for (int i = 1; i < h.Length; i++)
+            {
+                var e = air.Step((h[i] - h[i - 1]) / dt, dt, i * dt, h[i] < AirState.NearFloor);
+                if (e == AirEvent.Jump) jumps++;
+                if (e == AirEvent.Land) lands++;
+            }
+            Assert.AreEqual((1, 1), (jumps, lands), "one whoosh, one thud");
+        }
+
         [Test]
         public void TheGasMakesYouBreatheHardThenLaughEverHarder()
         {
@@ -163,7 +227,11 @@ namespace Stealth.Tests
                 Assert.IsNotNull(p.objectReferenceValue, $"SoundBank.{p.propertyPath}");
             }
             foreach (StepSurface surface in System.Enum.GetValues(typeof(StepSurface)))
+            {
                 Assert.AreEqual(4, bank.Steps(surface).Distinct().Count(), $"{surface}: four different steps");
+                Assert.AreEqual(4, bank.Steps(surface, true).Distinct().Count(), $"{surface}: four different crouched steps");
+                Assert.IsEmpty(bank.Steps(surface).Intersect(bank.Steps(surface, true)), $"{surface}: creeping has a sound of its own");
+            }
             foreach (GameSound sound in System.Enum.GetValues(typeof(GameSound))) Assert.IsNotNull(bank.Of(sound), sound.ToString());
             Assert.AreEqual(3, bank.GasCough.Length);
             foreach (var takes in new[] { bank.WorkHack, bank.WorkPick, bank.WorkScrew, bank.WorkUnit }) Assert.GreaterOrEqual(takes.Length, 3);
@@ -333,18 +401,18 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheAlarmIsOneSirenThatDropsUnderSpeech()
+        public void AnAlarmIsToldByOneLoudspeakerAtATimeOnEveryFloorsOwnLine()
         {
             var mix = new AudioMix();
             Assert.AreEqual(1f, AudioRules.Heard(1f, 1f, 2f, 30f), 1e-4f, "full up close");
             Assert.AreEqual(0.5f, AudioRules.Heard(1f, 16f, 2f, 30f), 1e-4f, "halfway out, half");
             Assert.AreEqual(0f, AudioRules.Heard(1f, 31f, 2f, 30f), 1e-4f);
-            Assert.IsFalse(AudioRules.SirenPasses(0.5f, 0.52f, mix), "halfway between two speakers it stays where it is");
-            Assert.IsTrue(AudioRules.SirenPasses(0.4f, 0.7f, mix), "a clearly nearer one takes it over");
-            Assert.IsFalse(AudioRules.SirenPasses(0f, 0f, mix), "nothing to pass to");
-            Assert.AreEqual(1f, AudioRules.SirenUnder(0f, mix), 1e-4f, "nobody speaks");
-            Assert.Less(AudioRules.SirenUnder(0.5f, mix), 0.5f, "under a robot's line");
-            Assert.Greater(AudioRules.SirenUnder(0.5f, mix), 0f, "still there");
+            Assert.IsFalse(AudioRules.SpeakerPasses(0.5f, 0.52f, mix), "halfway between two speakers it stays where it is");
+            Assert.IsTrue(AudioRules.SpeakerPasses(0.4f, 0.7f, mix), "a clearly nearer one takes it over");
+            Assert.IsFalse(AudioRules.SpeakerPasses(0f, 0f, mix), "nothing to pass to");
+            var bank = AssetDatabase.LoadAssetAtPath<SoundBank>("Assets/_Game/Data/SoundBank.asset");
+            foreach (int number in new[] { -1, 1, 2, 3, 4, 5, 6, 7, 8 })
+                Assert.IsTrue(bank.AlarmVoice.Any(c => c != null && c.name == Stealth.Game.AlarmSpeakers.ClipName(number, Language.En)), $"floor {number} has its line");
         }
 
         [Test]
@@ -356,14 +424,12 @@ namespace Stealth.Tests
             const LineWeight warning = LineWeight.Warning;
             Assert.IsTrue(turns.MayStart(0f, a, spotted, 0.4f, warning));
             turns.Start(0f, a, spotted, 1.5f, 0.4f, warning);
-            Assert.AreEqual(0.4f, turns.Loudest(1f), 1e-4f);
             Assert.IsFalse(turns.MayStart(0f, b, spotted, 0.4f, warning), "three that spot someone together: one says it");
             Assert.IsFalse(turns.MayStart(1f, b, chase, 0.45f, warning), "the next line waits for the end of this one");
             Assert.IsTrue(turns.MayStart(1f, b, chase, 0.8f, warning), "the one beside you is heard over one far off");
             Assert.IsTrue(turns.MayStart(1.6f, b, chase, 0.4f, warning), "its turn");
             Assert.IsFalse(turns.MayStart(1.6f, b, spotted, 0.4f, warning), "the same phrase again a moment later");
             Assert.IsTrue(turns.MayStart(mix.LineRepeatGap + 0.1f, b, spotted, 0.4f, warning), "later it is news again");
-            Assert.AreEqual(0f, turns.Loudest(1.6f), "silence between them");
             turns.Start(1f, b, chase, 1.5f, 0.8f, warning);
             Assert.IsFalse(turns.MayStart(1.2f, c, "other", 1.3f, warning), "never three at once");
             Assert.Greater(mix.LineWait, 1.55f, "a warning outwaits a guard's line before it");
@@ -378,7 +444,6 @@ namespace Stealth.Tests
             Assert.IsTrue(turns.MayStart(1f, b, "spotted", 0.8f, LineWeight.Warning), "a robot that sees you, over a sensor's line about as loud");
             Assert.IsFalse(turns.MayStart(1f, b, "lost", 0.8f, LineWeight.News), "a report waits");
             turns.Stop(1f, a); // hacked mid-word
-            Assert.AreEqual(0f, turns.Loudest(1.1f), "the siren comes back up");
             Assert.IsTrue(turns.MayStart(1.1f, b, "lost", 0.8f, LineWeight.News));
 
             turns.Clear();
@@ -388,7 +453,6 @@ namespace Stealth.Tests
 
             turns.Clear();
             turns.Start(0f, a, "spotted", 4f, 0.01f, LineWeight.Warning);
-            Assert.AreEqual(0f, turns.Loudest(1f), "too far off to hear");
             Assert.IsTrue(turns.MayStart(1f, b, "lost", 0.1f, LineWeight.News), "nobody waits for it");
             turns.Start(1f, b, "lost", 1.5f, 0.1f, LineWeight.News);
             Assert.IsTrue(turns.MayStart(1.2f, a, "chase", 0.01f, LineWeight.Aside), "and it waits for nobody");

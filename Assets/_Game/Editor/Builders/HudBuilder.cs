@@ -586,9 +586,9 @@ namespace Stealth.EditorTools
                 Img(R(alarm, "Left", Left, Left, Vector2.zero, new Vector2(5, 8000)), red),
                 Img(R(alarm, "Right", Right, Right, Vector2.zero, new Vector2(5, 8000)), red),
             };
-            var tag = R(alarm, "Tag", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -12), new Vector2(200, 44));
+            var tag = R(alarm, "Tag", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -12), new Vector2(260, 44));
             MetalBuilder.Plate(tag);
-            hud.AlarmLabel = MetalBuilder.Etched(Stretch(tag, "Label", 8f), "ALARM · 6", 18, TextAnchor.MiddleCenter, Face.Caps, UiPalette.AlertText);
+            hud.AlarmLabel = MetalBuilder.Etched(Stretch(tag, "Label", 8f), "INTRUDER · FLOOR 6", 18, TextAnchor.MiddleCenter, Face.Caps, UiPalette.AlertText);
 
             // The reticle: a dot (with a faint ink shade: it shows on light walls too), or the glyph of what E would do;
             // a ring fills while E is held.

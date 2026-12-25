@@ -10,7 +10,7 @@ namespace Stealth.Audio
 {
     /// <summary>
     /// The game's sound (prefab Audio/AudioDirector, in the scene): music with crossfades (menu, exploring, chase),
-    /// ambience (office hum inside, gas wind outside), the alarm siren, a pool of 3D voices for one-shots and a 2D
+    /// ambience (office hum inside, gas wind outside), the alarm announced from the loudspeakers, a pool of 3D voices for one-shots and a 2D
     /// voice for the interface. Watches the replicated game state and voices it on every peer — footsteps and jumps of
     /// all players, robots noticing / losing someone, hacks, knockouts, the quota filling up, banners, run end.
     /// One-shots from game code go through <see cref="Sfx"/>. Volumes: Data/Config/Audio + the menu sliders.
@@ -50,7 +50,7 @@ namespace Stealth.Audio
         VoiceUse[] m_Uses;  // what each of Voices is doing, gathered for a new sound
         AudioSource m_Music; // the one fading in
         // Crossfade weights (0..1): the settings' volume multiplies them, so a slider acts at once.
-        float m_WeightA, m_WeightB, m_Inside, m_Outside, m_Siren;
+        float m_WeightA, m_WeightB, m_Inside, m_Outside;
         Vector3 m_Listener;
         bool m_InHouse;
         MusicTrack m_Track;
@@ -120,7 +120,7 @@ namespace Stealth.Audio
                 HauntVoice.dopplerLevel = 0f;
             }
             foreach (var s in new[] { HauntRing, HauntCrowd, SmotherStatic }) if (s != null) s.spatialBlend = 0f;
-            // the alarm sounds in the world: on what raised it, or from the nearest speaker of its floor (UpdateAlarmSound)
+            // the alarm sounds in the world: a voice from the loudspeaker heard best (UpdateAlarmVoice)
             AlarmSource.spatialBlend = 1f;
             AlarmSource.rolloffMode = AudioRolloffMode.Linear;
             AlarmSource.minDistance = 2f;
@@ -131,7 +131,7 @@ namespace Stealth.Audio
             Loop(MusicB, null);
             Loop(AmbienceInside, Bank.OfficeHum);
             Loop(AmbienceOutside, Bank.GasWind);
-            Loop(AlarmSource, Bank.Alarm);
+            AlarmSource.loop = false;
             GameManager.BannerShown.Listen(OnBanner);
             Detector.FootDown.Listen(OnFootDown);
             Stealth.Player.HumanRig.FootDown.Listen(OnRigStep);
@@ -156,10 +156,11 @@ namespace Stealth.Audio
         // ------------------------------------------------------------------ one-shots
 
         /// <summary>The volume a one-shot of <paramref name="group"/> plays at from <paramref name="position"/> (its floors' muffling in).</summary>
-        float Loudness(float volume, Sfx.Group group, Vector3 position) => Mathf.Clamp01(volume * GroupVolume(group) * Muffle(position));
+        float Loudness(float volume, Sfx.Group group, Vector3 position, bool own = false) =>
+            Mathf.Clamp01(volume * GroupVolume(group) * (!own ? Muffle(position) : m_InHouse ? SoundMufflers.Source(position) : 1f));
 
         /// <summary>A one-shot in the world, on one of the shared voices (<see cref="AudioRules.PickVoice"/>).</summary>
-        public void PlayAt(AudioClip clip, Vector3 position, float volume, Sfx.Group group, float pitch)
+        public void PlayAt(AudioClip clip, Vector3 position, float volume, Sfx.Group group, float pitch, bool own = false)
         {
             if (Voices.Length == 0) return;
             m_Uses ??= new VoiceUse[Voices.Length];
@@ -175,7 +176,7 @@ namespace Stealth.Audio
             voice.transform.position = position;
             voice.pitch = pitch;
             voice.clip = clip;
-            voice.volume = Loudness(volume, group, position);
+            voice.volume = Loudness(volume, group, position, own);
             voice.Play();
             Played++;
         }
@@ -315,7 +316,7 @@ namespace Stealth.Audio
 
         void UpdateMusic(PlayerController me, IRunView gm, bool inGame)
         {
-            if (inGame && (gm.AlarmAround(me.transform.position) || InDanger(me))) m_LastDanger = Time.time;
+            if (inGame && InDanger(me)) m_LastDanger = Time.time;
             var track = AudioRules.ChooseMusic(inGame, Time.time - m_LastDanger, m_Mix.ChaseHold,
                 m_Mix.LevelMusic && (Stealth.Level.ActiveLevel.Layout == null || Stealth.Level.HouseKinds.HasMusic(Stealth.Level.ActiveLevel.Layout.Kind)));
             if (track != m_Track)
@@ -363,84 +364,87 @@ namespace Stealth.Audio
             float step = Time.deltaTime * 0.5f;
             m_Inside = Mathf.MoveTowards(m_Inside, inside ? 1f : 0f, step);
             m_Outside = Mathf.MoveTowards(m_Outside, house && !inside ? 1f : 0f, step);
-            m_Siren = Mathf.MoveTowards(m_Siren, house && gm.AlarmActive ? 1f : 0f, Time.deltaTime * 2f);
             AmbienceInside.volume = m_Inside * m_Mix.Ambience;
             AmbienceOutside.volume = m_Outside * m_Mix.Ambience;
-            UpdateAlarmSound(gm);
+            UpdateAlarmVoice(gm, house);
         }
 
-        /// <summary>Which siren sounds: none, what raised the alarm (its network id), or a speaker of its floor (its index).</summary>
-        enum SirenFrom : byte { None, Raiser, Speaker }
-        (SirenFrom from, ulong id) m_SirenOn;
-        AudioSource m_SirenLead, m_SirenOld; // the one sounding and the one it passed from (a copy, in step with it)
-        float m_SirenPassed = 1f, m_SirenDuck = 1f;
+        int m_Speaker = -1;                      // the loudspeaker it is heard from (its index in the house's)
+        AudioSource m_SpeakerLead, m_SpeakerOld; // the source at it, and the one it passed from (a copy, in step with it)
+        float m_SpeakerPassed = 1f;
+        double m_AlarmTold;                      // the alarm last announced here, by its end
 
         /// <summary>
-        /// The alarm in the world: one siren, heard from the nearest of what raised it and the speakers of its floor (floors
-        /// muffle it; nobody hears an alarm two floors away), passing from one to the next as the player walks and dropping
-        /// under the robots' lines. Every speaker used to sound at once, each a little apart in its loop: a din.
+        /// An alarm is told once, by a voice on every floor's loudspeakers: where an intruder was detected. One loudspeaker is
+        /// heard at a time, the one loudest where the player stands, passing to the next as the player walks (floors muffle
+        /// it like any sound); robots' lines wait for it as for each other's.
         /// </summary>
-        void UpdateAlarmSound(IRunView gm)
+        void UpdateAlarmVoice(IRunView gm, bool house)
         {
-            m_SirenDuck = Mathf.MoveTowards(m_SirenDuck, AudioRules.SirenUnder(m_Turns.Loudest(Time.time), m_Mix), Time.deltaTime * 5f);
-            float volume = m_Siren * m_Mix.Alarm * m_SirenDuck;
-            if (volume <= 0f || gm == null)
+            if (house && gm.AlarmActive && gm.AlarmUntil != m_AlarmTold)
             {
-                AlarmSource.volume = 0f;
-                if (m_SirenLead != null) m_SirenLead.volume = m_SirenOld.volume = 0f;
-                m_SirenOn = default;
-                return;
+                m_AlarmTold = gm.AlarmUntil;
+                BeginAlarmVoice(gm);
             }
-            if (m_SirenLead == null)
-            {
-                m_SirenLead = AlarmSource;
-                m_SirenOld = Instantiate(AlarmSource, transform);
-                m_SirenOld.name = "AlarmSourcePassing";
-                m_SirenOld.volume = 0f;
-            }
+            if (m_SpeakerLead == null || !m_SpeakerLead.isPlaying) return;
+            if (!house) { m_SpeakerLead.Stop(); m_SpeakerOld.Stop(); return; }
 
-            // the loudest here, and how loud the one sounding is (gone — another alarm, another floor — it counts as silent)
-            var raiser = gm.AlarmBy != 0 ? Detector.Find(gm.AlarmBy) : null;
-            var at = raiser != null ? raiser.transform.position : gm.AlarmAt;
-            (SirenFrom from, ulong id) best = (SirenFrom.Raiser, gm.AlarmBy);
-            float loudest = SirenHeard(at), sounding = -1f;
-            Vector3 bestAt = at, leadAt = m_SirenLead.transform.position;
-            if (m_SirenOn == best) (sounding, leadAt) = (loudest, at);
             var speakers = gm.AlarmSpeakers;
-            int floor = gm.AlarmFloor;
+            int best = -1;
+            float loudest = 0f, sounding = -1f;
             for (int i = 0; i < speakers.Count; i++)
             {
-                if (speakers[i].Floor != floor) continue;
-                (SirenFrom from, ulong id) on = (SirenFrom.Speaker, (ulong)i);
-                float heard = SirenHeard(speakers[i].Position);
-                if (on == m_SirenOn) (sounding, leadAt) = (heard, speakers[i].Position);
-                if (heard > loudest) (loudest, best, bestAt) = (heard, on, speakers[i].Position);
+                float heard = SpeakerHeard(speakers[i].Position);
+                if (i == m_Speaker) sounding = heard;
+                if (heard > loudest) (loudest, best) = (heard, i);
             }
-
-            if (m_SirenOn.from == SirenFrom.None)
+            m_SpeakerPassed = Mathf.MoveTowards(m_SpeakerPassed, 1f, Time.deltaTime / Mathf.Max(0.05f, m_Mix.SpeakerCrossfade));
+            if (best >= 0 && m_Speaker < 0) m_Speaker = best;
+            else if (best >= 0 && m_SpeakerPassed >= 1f && best != m_Speaker && AudioRules.SpeakerPasses(sounding, loudest, m_Mix))
             {
-                m_SirenOn = best;
-                m_SirenPassed = 1f;
-                leadAt = bestAt;
+                (m_SpeakerLead, m_SpeakerOld) = (m_SpeakerOld, m_SpeakerLead);
+                m_Speaker = best;
+                m_SpeakerPassed = 0f;
+                if (!m_SpeakerLead.isPlaying) m_SpeakerLead.Play();
+                m_SpeakerLead.timeSamples = m_SpeakerOld.timeSamples; // (in step: one voice moving, not two)
             }
-            else
-            {
-                m_SirenPassed = Mathf.MoveTowards(m_SirenPassed, 1f, Time.deltaTime / Mathf.Max(0.05f, m_Mix.SirenCrossfade));
-                if (m_SirenPassed >= 1f && best != m_SirenOn && (sounding < 0f || AudioRules.SirenPasses(sounding, loudest, m_Mix)))
-                {
-                    (m_SirenLead, m_SirenOld) = (m_SirenOld, m_SirenLead);
-                    m_SirenOn = best;
-                    m_SirenPassed = 0f;
-                    leadAt = bestAt;
-                    if (!m_SirenLead.isPlaying) m_SirenLead.Play();
-                    m_SirenLead.timeSamples = m_SirenOld.timeSamples; // (in step: one siren moving, not two)
-                }
-            }
-            Place(m_SirenLead, leadAt, volume * m_SirenPassed);
-            Place(m_SirenOld, m_SirenOld.transform.position, volume * (1f - m_SirenPassed));
+            if (m_Speaker < 0 || m_Speaker >= speakers.Count) { m_SpeakerLead.volume = m_SpeakerOld.volume = 0f; return; }
+            Place(m_SpeakerLead, speakers[m_Speaker].Position, m_Mix.Alarm * m_SpeakerPassed);
+            Place(m_SpeakerOld, m_SpeakerOld.transform.position, m_Mix.Alarm * (1f - m_SpeakerPassed));
         }
 
-        float SirenHeard(Vector3 at) =>
+        void BeginAlarmVoice(IRunView gm)
+        {
+            var l = ActiveLevel.Layout;
+            int number = LevelLayout.FloorNumber(gm.AlarmFloor, l != null ? l.Ground : 0);
+            var clip = AlarmClip(AlarmSpeakers.ClipName(number, Loc.Language))
+                       ?? AlarmClip(AlarmSpeakers.ClipName(number, Loc.Language == Language.Ru ? Language.En : Language.Ru)); // (no line in this language yet)
+            if (clip == null) return;
+            if (m_SpeakerLead == null)
+            {
+                m_SpeakerLead = AlarmSource;
+                m_SpeakerOld = Instantiate(AlarmSource, transform);
+                m_SpeakerOld.name = "AlarmSourcePassing";
+            }
+            m_SpeakerOld.Stop();
+            m_SpeakerLead.clip = m_SpeakerOld.clip = clip;
+            m_SpeakerLead.volume = m_SpeakerOld.volume = 0f; // (placed below, this same frame)
+            m_Speaker = -1;
+            m_SpeakerPassed = 1f;
+            m_SpeakerLead.Play();
+            float loudest = 0f;
+            foreach (var s in gm.AlarmSpeakers) loudest = Mathf.Max(loudest, SpeakerHeard(s.Position));
+            m_Turns.Start(Time.time, this, clip, clip.length, loudest * m_Mix.Alarm, LineWeight.Warning);
+        }
+
+        AudioClip AlarmClip(string clip)
+        {
+            foreach (var c in Bank.AlarmVoice)
+                if (c != null && c.name == clip) return c;
+            return null;
+        }
+
+        float SpeakerHeard(Vector3 at) =>
             AudioRules.Heard(1f, Vector3.Distance(m_Listener, at), AlarmSource.minDistance, AlarmSource.maxDistance) * Muffle(at);
 
         void Place(AudioSource s, Vector3 at, float volume)
@@ -501,7 +505,7 @@ namespace Stealth.Audio
 
                 if (p.Downed != w.Downed)
                 {
-                    Sfx.At(p.Downed ? Bank.Downed : Bank.Revive, pos + Vector3.up, 1f, Sfx.Group.Items, p.Downed ? PeopleSounds.VoicePitch(p.Look, p.Person) : 1f);
+                    Body(p, p.Downed ? Bank.Downed : Bank.Revive, pos + Vector3.up, 1f, Sfx.Group.Items, p.Downed ? PeopleSounds.VoicePitch(p.Look, p.Person) : 1f);
                     w.Downed = p.Downed;
                 }
                 // hurt lungs: a cough now and then, at the moments the owner makes its noise (the same rule on every peer)
@@ -510,7 +514,7 @@ namespace Stealth.Audio
                 w.CoughCheckedAt = nowServer;
                 if (!p.Downed && TraumaRules.Has(p.Traumas, Trauma.Lungs) && Bank.GasCough != null && Bank.GasCough.Length > 0
                     && TraumaRules.Coughs(p.CoughSeed, coughFrom, nowServer, p.TraumaTuning))
-                    Sfx.At(Bank.GasCough[Bank.GasCough.Length - 1], pos + Vector3.up * 1.6f, volume, Sfx.Group.Footsteps, PeopleSounds.VoicePitch(p.Look, p.Person));
+                    Body(p, Bank.GasCough[Bank.GasCough.Length - 1], pos + Vector3.up * 1.6f, volume, Sfx.Group.Footsteps, PeopleSounds.VoicePitch(p.Look, p.Person));
                 if (p.Downed) continue;
 
                 // the gas: heavy breathing, then coughing ever harder (everyone hears it, from the replicated share)
@@ -521,7 +525,7 @@ namespace Stealth.Audio
                     if (clip != null)
                     {
                         float voice = PeopleSounds.VoicePitch(p.Look, p.Person);
-                        Sfx.At(clip, pos + Vector3.up * 1.6f, volume * gasVolume, Sfx.Group.Footsteps, voice);
+                        Body(p, clip, pos + Vector3.up * 1.6f, volume * gasVolume, Sfx.Group.Footsteps, voice);
                         w.NextGas = Time.time + clip.length / voice + gasGap;
                     }
                 }
@@ -536,10 +540,10 @@ namespace Stealth.Audio
                     float way = phase < w.Climb ? m_Mix.LadderDown : 1f;
                     w.Climb = phase;
                     for (; feet > 0; feet--)
-                        Sfx.At(SoundBank.Any(Bank.LadderFoot), pos + Vector3.up * 0.25f, volume * m_Mix.LadderFeet * way, Sfx.Group.Footsteps,
+                        Body(p, SoundBank.Any(Bank.LadderFoot), pos + Vector3.up * 0.25f, volume * m_Mix.LadderFeet * way, Sfx.Group.Footsteps,
                             0.95f + 0.1f * ((Time.frameCount + feet) % 3) / 2f);
                     for (; hands > 0; hands--)
-                        Sfx.At(SoundBank.Any(Bank.LadderHand), pos + Vector3.up * 1.7f, volume * m_Mix.LadderHands * way, Sfx.Group.Footsteps,
+                        Body(p, SoundBank.Any(Bank.LadderHand), pos + Vector3.up * 1.7f, volume * m_Mix.LadderHands * way, Sfx.Group.Footsteps,
                             0.95f + 0.1f * ((Time.frameCount + hands + 1) % 3) / 2f);
                 }
                 else w.Climbing = false;
@@ -548,13 +552,13 @@ namespace Stealth.Audio
                 var rig = p.BodyView.Rig;
                 if (rig != null) m_RigOf[rig] = p;
                 if (p.SeatIndex >= 0 || p.Pose == Stealth.Player.BodyPose.Ladder) { w.NextStep = Time.time + 0.3f; continue; }
-                switch (w.Air.Step(vy, dt, Time.time))
+                switch (w.Air.Step(vy, dt, Time.time, FloorUnder(pos)))
                 {
-                    case AirEvent.Jump: Sfx.At(Bank.Jump, pos, volume * 0.8f, Sfx.Group.Footsteps); break;
+                    case AirEvent.Jump: Body(p, Bank.Jump, pos, volume * 0.8f, Sfx.Group.Footsteps); break;
                     case AirEvent.Land:
-                        Sfx.At(Bank.Land, pos, volume, Sfx.Group.Footsteps);
+                        Body(p, Bank.Land, pos, volume, Sfx.Group.Footsteps);
                         var landedOn = StepSurfaces.At(pos);
-                        Sfx.At(SoundBank.Any(Bank.Steps(landedOn)), pos, volume * 0.8f * AudioRules.SurfaceVolume(landedOn, m_Mix), Sfx.Group.Footsteps, 0.86f); // on what they came down
+                        Body(p, SoundBank.Any(Bank.Steps(landedOn)), pos, volume * 0.8f * AudioRules.SurfaceVolume(landedOn, m_Mix), Sfx.Group.Footsteps, 0.86f); // on what they came down
                         w.NextStep = Time.time + 0.25f;
                         break;
                 }
@@ -575,13 +579,26 @@ namespace Stealth.Audio
         }
 
         /// <summary>The feet of a body seen walking are heard by its take's own steps; this long without one, by its speed (seconds).</summary>
-        const float RigStepsHold = 0.9f;
+        const float RigStepsHold = 0.6f;
+
+        /// <summary>A floor within a stair's step under these feet (<see cref="AirState"/>).</summary>
+        static bool FloorUnder(Vector3 feet) => Physics.Raycast(feet + Vector3.up * 0.3f, Vector3.down, 0.3f + AirState.NearFloor,
+            LevelMetrics.SolidMask & ~(LevelMetrics.PlayersMask | 1 << LevelMetrics.PlayersPassLayer), QueryTriggerInteraction.Ignore);
+
+        /// <summary>
+        /// A sound of a player's body. This player's own is never muffled by a floor: on a staircase the ears are a storey
+        /// above the feet halfway up, and the own steps went silent for the rest of the flight.
+        /// </summary>
+        void Body(PlayerController p, AudioClip clip, Vector3 at, float volume, Sfx.Group group, float pitch = 1f)
+        {
+            if (clip != null) PlayAt(clip, at, volume, group, pitch, own: p == LocalPlayer);
+        }
 
         /// <summary>One step of a player: the surface under it, as loud as its pace.</summary>
         void PlayerStep(PlayerController p, Vector3 at, float speed, float volume)
         {
             var surface = StepSurfaces.At(at);
-            Sfx.At(SoundBank.Any(Bank.Steps(surface)), at, volume * AudioRules.StepVolume(speed, p.Crouching, m_Mix) * AudioRules.SurfaceVolume(surface, m_Mix),
+            Body(p, SoundBank.Any(Bank.Steps(surface, p.Crouching)), at, volume * AudioRules.StepVolume(speed, p.Crouching, m_Mix) * AudioRules.SurfaceVolume(surface, m_Mix),
                 Sfx.Group.Footsteps, Stealth.Level.LevelRandom.Shared(Stealth.Level.RandomChannel.Audio).Range(0.92f, 1.08f));
         }
 
@@ -650,7 +667,7 @@ namespace Stealth.Audio
                 var cue = AudioRules.Cue(w.Level, level);
                 if (cue != AlertCue.None) w.Level = level;
                 if (cue == AlertCue.Alert && (robot != null || d is MotionSensor)) cue = AlertCue.None; // they say it instead
-                // (the siren already says it: a device's «!» under it only hid the robots' steps — mix_report.py)
+                // (the loudspeakers already say it: a device's «!» under it only hid the robots' steps — mix_report.py)
                 if (cue == AlertCue.Alert && beeper != null) cue = AlertCue.None;
                 if (robot != null) UpdateVoice(robot, w);
                 if (Beeps(d) && (beeper == null || beeper == d)) UpdateCameraBeep(d, w, d is MotionSensor ? Bank.MotionBeep : Bank.CameraBeep);
@@ -709,7 +726,7 @@ namespace Stealth.Audio
 
         static bool Beeps(Detector d) => d is SecurityCamera or MotionSensor;
 
-        /// <summary>While the siren sounds only one device beeps over it: the one the player hears best.</summary>
+        /// <summary>While an alarm's lamps are red only one device beeps: the one the player hears best.</summary>
         Detector LoudestBeeper()
         {
             Detector best = null;

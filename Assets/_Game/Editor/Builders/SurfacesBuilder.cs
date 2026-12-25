@@ -1229,16 +1229,18 @@ namespace Stealth.EditorTools
             return sets;
         }
 
-        /// <summary>The rule of a prefab's part: the longest one its name begins with.</summary>
+        /// <summary>The rule of a prefab's part: the longest one its name begins with. A container's other model (<see cref="Stealth.Level.PropLooks"/>) goes by its kind's rules, what was made anew for it by its own.</summary>
         static bool PartRule(string prefab, string part, out (string surface, string color) rule)
         {
             rule = default;
+            string kind = Stealth.Level.PropLooks.BaseName(prefab);
+            if (kind != prefab && LooksBuilder.IsNew(part, out var made)) { rule = (made.surface, made.color); return true; }
             int best = -1;
             foreach (var kv in PartSurfaces)
             {
                 int cut = kv.Key.IndexOf('/');
                 string p = kv.Key.Substring(cut + 1);
-                if (kv.Key.Substring(0, cut) != prefab || !part.StartsWith(p) || p.Length <= best) continue;
+                if (kv.Key.Substring(0, cut) != kind || !part.StartsWith(p) || p.Length <= best) continue;
                 best = p.Length;
                 rule = kv.Value;
             }

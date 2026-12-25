@@ -90,11 +90,6 @@ namespace Stealth.Enemies
                 anim.DragShoulder = body.DragShoulder;
                 anim.DragElbow = body.DragElbow;
                 anim.DragHand = body.DragHand;
-                anim.ToolUpper = body.ToolUpper;
-                anim.ToolFore = body.ToolFore;
-                anim.ToolShoulder = body.ToolShoulder;
-                anim.ToolElbow = body.ToolElbow;
-                anim.ToolHand = body.ToolHand;
                 anim.WeaponStowed = body.WeaponStowed;
                 anim.WeaponDrawn = body.WeaponDrawn;
             }

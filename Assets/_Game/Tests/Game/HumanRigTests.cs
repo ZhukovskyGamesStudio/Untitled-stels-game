@@ -108,7 +108,8 @@ namespace Stealth.Tests
             Assert.AreEqual(2f, HumanMath.StrideRate(50f, false), "not a blur");
             Assert.AreEqual(1.6f, HumanMath.StrideRate(HumanMath.CrouchTakeSpeed * 1.6f, true), 1e-4f, "crouched: by the crouched walk's speed");
             Assert.Less(HumanMath.WalkTakeSpeed, HumanMath.RunTakeSpeed);
-            Assert.Less(HumanMath.CrouchTakeSpeed, HumanMath.WalkTakeSpeed);
+            Assert.Less(HumanMath.StrideRate(new MovementSettings().CrouchSpeed, true), 1.3f,
+                "sneaking is long slow steps, not a scurry (the user, 2026-12-24: it ran the take at nearly twice its rate)");
             Assert.IsTrue(HumanMath.Planted(false, false, BodyPose.None));
             Assert.IsTrue(HumanMath.Planted(false, false, BodyPose.Work));
             Assert.IsFalse(HumanMath.Planted(false, true, BodyPose.None), "seated");

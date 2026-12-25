@@ -19,8 +19,10 @@ namespace Stealth.Items
         [SerializeField] internal float[] ByPlayers = { 1f, 1.15f, 1.3f, 1.45f };
         [Tooltip("Items never lie closer than this, meters.")]
         public float MinSpacing = 1.5f;
-        [Tooltip("Chance of an item to be hidden in a drawer or a locker instead (it appears when that part is opened).")]
-        [Range(0, 1)] public float InStorageChance = 0.3f;
+        [Tooltip("All of the above so many times over. With half of it hidden in the furniture (InStorageShare) at 1.4 as much lies in the open as when 0.3 of a house without it was hidden: what is more is all in drawers and cupboards. The quotas (RunConfig) grew by the same.")]
+        [SerializeField] internal float Amount = 1.4f;
+        [Tooltip("Share of the loot hidden in drawers and lockers (it appears when that part is opened); the rest lies in the open.")]
+        [Range(0, 1)] public float InStorageShare = 0.5f;
         [Tooltip("Share of the loot lying on the floor (open floor of a room, clear of the furniture) instead of on desks and shelves: dropped, forgotten — and what the workers pick up first.")]
         [Range(0, 1)] [SerializeField] internal float FloorShare = 0.25f;
         [Tooltip("What the loot is (shape id and weight): shovel, flashlight, battery. Empty = shovels only.")]
@@ -68,7 +70,7 @@ namespace Stealth.Items
             s ??= new LootSettings();
             int count = s.BaseItems + l.LevelIndex * s.ItemsPerHouse + Mathf.FloorToInt(l.RoomUnits / Mathf.Max(0.1f, s.RoomsPerExtraItem));
             if (l.Location == Location.Office) count = Mathf.RoundToInt(count * s.OfficeItems);
-            count = Mathf.RoundToInt(count * TeamShare.Of(s.ByPlayers, l.Players));
+            count = Mathf.RoundToInt(count * s.Amount * TeamShare.Of(s.ByPlayers, l.Players));
             // the budget is the value the tetris loot had: fewer items when the table's are worth more, more when less
             return Mathf.RoundToInt(count * ItemCatalog.ItemsPerOldItem());
         }

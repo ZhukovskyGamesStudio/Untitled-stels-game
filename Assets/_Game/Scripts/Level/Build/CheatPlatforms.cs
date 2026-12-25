@@ -17,9 +17,9 @@ namespace Stealth.Level
         public static void AddShowroom(LevelArt art, LevelLayout layout, GameObject root)
         {
             if (art == null || layout == null || root == null || layout.Showroom.width > 0f) return;
-            var kinds = FurnitureShowroom.Kinds();
-            kinds.RemoveAll(k => art.Prop(k) == null);
-            int count = kinds.Count;
+            var pieces = FurnitureShowroom.Pieces();
+            pieces.RemoveAll(p => art.Prop(p.kind, p.look) == null);
+            int count = pieces.Count;
             var origin = FurnitureShowroom.Origin(layout.SizeX, layout.Floors);
             var area = FurnitureShowroom.Area(origin, count);
             var site = new BuildSite(art, layout) { Root = root.transform };
@@ -41,7 +41,7 @@ namespace Stealth.Level
             {
                 int i = layout.Props.Count;
                 var spot = FurnitureShowroom.Spot(origin, k, count);
-                layout.Props.Add(new PropPlacement { Kind = kinds[k], Position = spot, RotationY = 180f });
+                layout.Props.Add(new PropPlacement { Kind = pieces[k].kind, Look = pieces[k].look, Position = spot, RotationY = 180f });
                 var go = props.PlaceProp(i);
                 if (go == null) continue;
                 // what would sink into the platform is lifted onto it (a wall clock's pivot is its middle); what hangs
@@ -52,11 +52,11 @@ namespace Stealth.Level
                 {
                     spot.y += origin.y - low;
                     go.transform.position = spot;
-                    layout.Props[i] = new PropPlacement { Kind = kinds[k], Position = spot, RotationY = 180f };
+                    layout.Props[i] = new PropPlacement { Kind = pieces[k].kind, Look = pieces[k].look, Position = spot, RotationY = 180f };
                 }
                 ActiveLevel.AddProp(go);
                 // its name on a little sign at the corner of its cell, by the aisle: E copies it
-                Sign(site, kinds[k].ToString(), FurnitureShowroom.Spot(origin, k, count) + FurnitureShowroom.SignOffset, k);
+                Sign(site, pieces[k].kind + PropLooks.Suffix(pieces[k].look), FurnitureShowroom.Spot(origin, k, count) + FurnitureShowroom.SignOffset, k);
             }
             layout.Showroom = area;
             layout.ShowroomY = origin.y;

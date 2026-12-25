@@ -77,21 +77,11 @@ namespace Stealth.Enemies
         [Tooltip("A carrier: the arm's shoulder, elbow and the middle of its hand as modelled, in the model's space.")]
         [SerializeField] internal Vector3 DragShoulder, DragElbow, DragHand;
 
-        [Header("A second arm and a weapon")]
-        [Tooltip("The arm that holds its tool (the nurse's syringe), two links like the dragging arm: with one, it strikes a player with this arm and keeps the dragging arm for bodies and for its weapon.")]
-        [SerializeField] internal Transform ToolUpper;
-        [SerializeField] internal Transform ToolFore;
-        [Tooltip("The tool arm's shoulder, elbow and the middle of its hand as modelled, in the model's space.")]
-        [SerializeField] internal Vector3 ToolShoulder, ToolElbow, ToolHand;
+        [Header("A weapon")]
         [Tooltip("Its weapon against robots where it hangs (the hammer on the nurse's belt): shown while the weapon is not out.")]
         [SerializeField] internal GameObject WeaponStowed;
-        [Tooltip("The same weapon in the hand of the dragging arm: shown while it is after a robot and while it strikes one.")]
+        [Tooltip("The same weapon in the hand of the dragging arm: shown from when it is drawn until it is put back.")]
         [SerializeField] internal GameObject WeaponDrawn;
-
-        /// <summary>It has a second arm that holds a tool (<see cref="AnimateToolArm"/>).</summary>
-        public bool HasToolArm => ToolUpper != null && ToolFore != null && Model != null;
-
-        bool m_ToolStruck;
 
         int m_AnkleFrame = -10;
         Vector3 m_AnkleWant;
@@ -113,6 +103,7 @@ namespace Stealth.Enemies
             m_AnkleFrame = Time.frameCount;
             m_AnkleWant = offset;
             if (!HasDragArm) return transform.TransformPoint(offset);
+            if (m_Takes != null && m_Takes.TryPalm(out var palm)) return palm; // (the hand as it is shown: its shoulder moves with the take)
             SolveDragArm(out _, out var hand);
             return Model.TransformPoint(hand);
         }
@@ -121,7 +112,7 @@ namespace Stealth.Enemies
         void SolveDragArm(out Vector3 elbow, out Vector3 hand)
         {
             float w = Mathf.SmoothStep(0f, 1f, m_DragArm);
-            var target = Vector3.Lerp(m_DragFrom, Model.InverseTransformPoint(transform.TransformPoint(m_AnkleWant)), w);
+            var target = Vector3.Lerp(DragHand, Model.InverseTransformPoint(transform.TransformPoint(m_AnkleWant)), w);
             // reaching down and back, the elbow goes back and out to the arm's own side (at rest: where it is modelled)
             var back = DragShoulder + new Vector3(Mathf.Sign(DragShoulder.x) * 0.4f, 0.1f, -0.8f);
             Player.LimbIK.Solve(DragShoulder, (DragElbow - DragShoulder).magnitude, (DragHand - DragElbow).magnitude, target,
@@ -135,75 +126,38 @@ namespace Stealth.Enemies
             bool holding = Time.frameCount - m_AnkleFrame <= 1;
             if (!holding && m_DragArm <= 0f)
             {
-                // free: it strikes with this arm — a robot with a tool arm only at another robot, its weapon in this hand;
-                // after the blow the arm is put back exactly as modelled
-                if ((!HasToolArm || m_AttackFoe) && StrikeWith(DragUpper, DragFore, DragShoulder, DragElbow, DragHand, m_DragFrom, false)) m_ArmStruck = true;
-                else if (m_Gesture.LeftWeight > 0.001f)
+                // free: it strikes with this arm; after the blow the arm is put back exactly as modelled
+                if (StrikeWithArm()) m_ArmStruck = true;
+                else if (m_ArmStruck)
                 {
-                    m_DragFrom = ReachArm(DragUpper, DragFore, DragShoulder, DragElbow, DragHand, m_Gesture.LeftHand, m_Gesture.LeftElbow, m_Gesture.LeftWeight);
-                    m_ArmStruck = true; // (put back as modelled once the gesture lets the arm go)
-                }
-                else
-                {
-                    m_DragFrom = DragHand;
-                    if (m_ArmStruck)
-                    {
-                        m_ArmStruck = false;
-                        PlaceDragArm(DragElbow, DragHand);
-                    }
+                    m_ArmStruck = false;
+                    PlaceDragArm(DragElbow, DragHand);
                 }
                 return;
             }
             m_DragArm = Mathf.MoveTowards(m_DragArm, holding ? 1f : 0f, dt / DragArmTime);
-            if (m_DragArm >= 1f || m_DragArm <= 0f) m_DragFrom = DragHand; // (once the ankle is in hand she lets go back to rest: dragging has no gesture of that arm)
-            // (let go before the hand got there: ease the start back to rest too, so the arm ends at rest, not where a gesture had it)
-            else if (!holding) m_DragFrom = Vector3.MoveTowards(m_DragFrom, DragHand, dt / DragArmTime * (m_DragFrom - DragHand).magnitude + 1e-4f);
             SolveDragArm(out var elbow, out var hand);
             PlaceDragArm(elbow, hand);
         }
 
         // ------------------------------------------------------------------ an attack shown (TelegraphRules)
 
-        /// <summary>
-        /// The tool arm's part of a frame: it strikes a player with what it holds (a syringe goes in point first: a stab
-        /// down and forward), and is put back as modelled after.
-        /// </summary>
-        public void AnimateToolArm()
-        {
-            if (!HasToolArm) return;
-            if (!m_AttackFoe && StrikeWith(ToolUpper, ToolFore, ToolShoulder, ToolElbow, ToolHand, m_ToolFrom, m_AttackKind == AttackKind.Sedate)) m_ToolStruck = true;
-            else if (m_Gesture.RightWeight > 0.001f)
-            {
-                m_ToolFrom = ReachArm(ToolUpper, ToolFore, ToolShoulder, ToolElbow, ToolHand, m_Gesture.RightHand, m_Gesture.RightElbow, m_Gesture.RightWeight);
-                m_ToolStruck = true;
-            }
-            else
-            {
-                m_ToolFrom = ToolHand;
-                if (m_ToolStruck)
-                {
-                    m_ToolStruck = false;
-                    PlaceArm(ToolUpper, ToolFore, ToolShoulder, ToolElbow, ToolHand, ToolElbow, ToolHand);
-                }
-            }
-        }
-
-        /// <summary>The weapon against robots is in the hand while it is after one or strikes one, on the belt else (a switched-off robot: on the belt).</summary>
-        void ShowWeapon(bool hacked)
+        /// <summary>The weapon against robots shows where the takes have it: in the hand or on the belt.</summary>
+        void ShowWeapon()
         {
             if (WeaponDrawn == null && WeaponStowed == null) return;
-            bool drawn = !hacked && ((m_AttackT >= 0f && m_AttackFoe) || (m_Robot != null && m_Robot.ArmedShown));
+            bool drawn = m_Takes.WeaponInHand;
             if (WeaponDrawn != null && WeaponDrawn.activeSelf != drawn) WeaponDrawn.SetActive(drawn);
             if (WeaponStowed != null && WeaponStowed.activeSelf == drawn) WeaponStowed.SetActive(!drawn);
         }
 
         float m_AttackT = -1f, m_AttackWindup = 0.5f;
         AttackKind m_AttackKind;
-        /// <summary>The attack shown goes at another robot (the weapon, not the tool).</summary>
-        bool m_AttackFoe;
         AttackPose m_Attack;
         Vector3 m_ModelScale = Vector3.one;
         ProceduralLegs m_WalkLegs;
+        /// <summary>A body with a skeleton and takes (the guard, the nurse): it goes, stands and strikes by them, not by the motion made here.</summary>
+        RobotTakes m_Takes;
 
         /// <summary>How far the body goes with an attack's pose: degrees of lean, metres of lift and of push, share of swelling, metres of tremble.</summary>
         const float AttackLean = 14f, AttackLift = 0.1f, AttackPush = 0.12f, AttackSwell = 0.14f, AttackShake = 0.012f;
@@ -213,14 +167,12 @@ namespace Stealth.Enemies
         const float FlyerLean = 24f, FlyerLift = 0.22f;
 
         /// <summary>Every peer: an attack starts — the body gets ready for <paramref name="windup"/> seconds, acts, comes back (<see cref="TelegraphRules.Pose"/>).</summary>
-        public void Telegraph(AttackKind kind, float windup, bool atRobot = false)
+        public void Telegraph(AttackKind kind, float windup, bool atRobot = false, StaffBlow blow = StaffBlow.None)
         {
+            m_Blow = m_Takes != null ? m_Takes.Shows(blow, atRobot) : StaffBlow.None; // (its take shows the blow: no lean, no arm of the common one)
             m_AttackKind = kind;
-            m_AttackFoe = atRobot;
             m_AttackWindup = Mathf.Max(windup, 0.05f);
             m_AttackT = 0f;
-            // the nurse strikes one of three ways each time (every other robot: the one blow)
-            m_StrikeVariant = m_Gestures != null ? NurseGestures.VariantOf(Mathf.RoundToInt(m_Seed * 1000f) ^ 0x51, ++m_Strikes) : 0;
         }
 
         /// <summary>The attack's pose now, at rest when there is none (a hacked robot drops it).</summary>
@@ -229,9 +181,10 @@ namespace Stealth.Enemies
             if (m_AttackT >= 0f)
             {
                 m_AttackT += dt;
-                if (hacked || TelegraphRules.Done(m_AttackT, m_AttackWindup)) m_AttackT = -1f;
+                if (hacked || TelegraphRules.Done(m_AttackT, m_AttackWindup) || m_Takes != null && m_Robot != null && m_Takes.Drops(m_Blow, m_Robot.ArmedShown)) m_AttackT = -1f;
             }
-            m_Attack = m_AttackT >= 0f ? TelegraphRules.Pose(m_AttackKind, m_AttackT, m_AttackWindup) : default;
+            if (m_AttackT < 0f) m_Blow = StaffBlow.None;
+            m_Attack = m_AttackT >= 0f && m_Blow == StaffBlow.None ? TelegraphRules.Pose(m_AttackKind, m_AttackT, m_AttackWindup) : default;
             // only while an attack is shown and on the frame it ends: a spider's coil is its own (SpiderBot.TickLocal, another
             // Update in no set order), a zero written here every frame could wipe it
             if (m_WalkLegs != null && (m_AttackT >= 0f || m_TuckShown))
@@ -242,42 +195,47 @@ namespace Stealth.Enemies
         }
 
         bool m_TuckShown;
+        StaffBlow m_Blow;
 
         /// <summary>
         /// A robot with an arm strikes with it: drawn up and back over the shoulder through the windup, down and forward
-        /// with the blow, back to where it hangs. In the model's space, like the arm that drags. Any arm of two links
-        /// (<paramref name="shoulder"/>, <paramref name="elbowRest"/> and <paramref name="handRest"/> as modelled).
-        /// <paramref name="from"/>: where the hand was when the blow began (a gesture's pose, or as modelled), where it
-        /// draws back from and comes back to. <paramref name="stab"/>: what the fist holds upright goes in point first — the arm ends lower and steeper than
-        /// a swing. False while no blow is shown.
+        /// with the blow, back to where it hangs. In the model's space, like the arm that drags. False while no blow is
+        /// shown, or a take shows it.
         /// </summary>
-        bool StrikeWith(Transform upperLink, Transform foreLink, Vector3 shoulder, Vector3 elbowRest, Vector3 handRest, Vector3 from, bool stab)
+        bool StrikeWithArm()
         {
-            if (m_AttackT < 0f || !TelegraphRules.Melee(m_AttackKind)) return false;
-            float side = Mathf.Sign(shoulder.x);
-            float upper = (elbowRest - shoulder).magnitude, fore = (handRest - elbowRest).magnitude, reach = upper + fore;
-            NurseGestures.StrikeArc(m_StrikeVariant, stab, side, out var drawBack, out var blow);
-            var raised = shoulder + drawBack * reach;
-            var struck = shoulder + blow * reach;
+            if (m_AttackT < 0f || m_Blow != StaffBlow.None || !TelegraphRules.Melee(m_AttackKind)) return false;
+            float side = Mathf.Sign(DragShoulder.x);
+            float upper = (DragElbow - DragShoulder).magnitude, fore = (DragHand - DragElbow).magnitude, reach = upper + fore;
+            var raised = DragShoulder + new Vector3(side * 0.3f, 0.9f, -0.35f).normalized * (0.85f * reach);
+            var struck = DragShoulder + new Vector3(-side * 0.2f, -0.3f, 1f).normalized * (0.98f * reach);
             float swing = m_Attack.Swing;
             var target = TelegraphRules.Phase(m_AttackT, m_AttackWindup) == AttackPhase.Act ? Vector3.Lerp(raised, struck, (swing + 1f) * 0.5f)
-                : swing < 0f ? Vector3.Lerp(from, raised, -swing)
-                : Vector3.Lerp(from, struck, swing);
+                : swing < 0f ? Vector3.Lerp(DragHand, raised, -swing)
+                : Vector3.Lerp(DragHand, struck, swing);
             // the elbow leads: out to the arm's side and up
-            var hint = Vector3.Lerp(elbowRest, shoulder + new Vector3(side * 0.6f, 0.35f, 0.25f), Mathf.Abs(swing));
-            Player.LimbIK.Solve(shoulder, upper, fore, target, hint, out var elbow, out var hand);
-            PlaceArm(upperLink, foreLink, shoulder, elbowRest, handRest, elbow, hand);
+            var hint = Vector3.Lerp(DragElbow, DragShoulder + new Vector3(side * 0.6f, 0.35f, 0.25f), Mathf.Abs(swing));
+            Player.LimbIK.Solve(DragShoulder, upper, fore, target, hint, out var elbow, out var hand);
+            PlaceDragArm(elbow, hand);
             return true;
         }
 
-        void PlaceDragArm(Vector3 elbow, Vector3 hand) => PlaceArm(DragUpper, DragFore, DragShoulder, DragElbow, DragHand, elbow, hand);
+        /// <summary>The dragging arm is doing something of its own: dragging, striking (a body with takes takes it over then: <see cref="RobotTakes"/>).</summary>
+        internal bool ArmBusy => HasDragArm && (m_DragArm > 0f || m_ArmStruck);
 
-        /// <summary>An arm's two pivots (children of the model, at the shoulder and the elbow) turned so its links run to <paramref name="elbow"/> and <paramref name="hand"/>.</summary>
-        static void PlaceArm(Transform upperLink, Transform foreLink, Vector3 shoulder, Vector3 elbowRest, Vector3 handRest, Vector3 elbow, Vector3 hand)
+        /// <summary>Where the dragging arm's elbow and hand are put now, in the world.</summary>
+        internal void DragArmNow(out Vector3 elbow, out Vector3 hand)
         {
-            upperLink.localRotation = Quaternion.FromToRotation(elbowRest - shoulder, elbow - shoulder);
-            foreLink.localPosition = elbow;
-            foreLink.localRotation = Quaternion.FromToRotation(handRest - elbowRest, hand - elbow);
+            elbow = DragFore.position;
+            hand = DragFore.TransformPoint(DragHand - DragElbow);
+        }
+
+        /// <summary>The arm's two pivots (children of the model, at the shoulder and the elbow) turned so its links run to <paramref name="elbow"/> and <paramref name="hand"/>.</summary>
+        void PlaceDragArm(Vector3 elbow, Vector3 hand)
+        {
+            DragUpper.localRotation = Quaternion.FromToRotation(DragElbow - DragShoulder, elbow - DragShoulder);
+            DragFore.localPosition = elbow;
+            DragFore.localRotation = Quaternion.FromToRotation(DragHand - DragElbow, hand - elbow);
         }
 
         // one motion of the worker's arm (CargoMotion), from the network pulse
@@ -417,54 +375,17 @@ namespace Stealth.Enemies
                 m_ModelScale = Model.localScale;
             }
             m_WalkLegs = GetComponentInChildren<ProceduralLegs>(true);
-            // a robot with a tool arm as well as the dragging arm (the nurse) has gestures of her own
-            m_Gestures = HasToolArm && HasDragArm ? new GesturePlayer(Mathf.RoundToInt(m_Seed * 1000f)) : null;
-            m_DragFrom = DragHand;
-            m_ToolFrom = ToolHand;
+            m_Takes = GetComponentInChildren<RobotTakes>(true);
+            if (m_Takes != null) m_Takes.Setup(this, m_Detector, m_Seed);
             // a device with nothing of its own to move (a plate, a motion sensor): its frame would do nothing — the body's
             // motion, the capsule and passing through are a robot's only, an attack is shown only by a robot (RobotTelegraph)
             if (m_Robot == null && m_Rotors.Count == 0 && m_Wheels.Count == 0 && m_Drills.Count == 0 && m_Legs.Count == 0 && m_WalkLegs == null
-                && (ArmUpper == null || ArmFore == null || ArmHand == null) && !HasDragArm && !HasToolArm && WeaponDrawn == null && WeaponStowed == null)
+                && (ArmUpper == null || ArmFore == null || ArmHand == null) && !HasDragArm && WeaponDrawn == null && WeaponStowed == null)
                 enabled = false;
         }
 
         /// <summary>Its body's capsule (on the root, found once), or null.</summary>
         internal CapsuleCollider Capsule => m_Capsule;
-
-        // ------------------------------------------------------------------ the nurse's gestures (NurseGestures)
-
-        GesturePlayer m_Gestures;
-        /// <summary>Where each arm's hand was last put by a gesture (as modelled without one): a blow or a drag starts there, not with a jump to rest.</summary>
-        Vector3 m_DragFrom, m_ToolFrom;
-        Gesture m_Gesture;
-        int m_StrikeVariant, m_Strikes;
-
-        /// <summary>It has a switched-off pose of its own (<see cref="NurseGestures.Off"/>) in place of the common sag.</summary>
-        bool OwnOffPose => m_Gestures != null;
-
-        /// <summary>
-        /// Her gesture this frame, scaled by <paramref name="power"/> (a hacked nurse winds down into her own switched-off
-        /// pose, NurseGestures.Off) and held back while a blow is shown (the blow owns the arm, the body mostly).
-        /// </summary>
-        void AnimateGestures(float dt, RobotState state, float power)
-        {
-            if (m_Gestures == null) { m_Gesture = default; return; }
-            bool dragging = Time.frameCount - m_AnkleFrame <= 1 || m_DragArm > 0f;
-            var g = m_Gestures.Tick(dt, Time.time + m_Seed, m_Speed, state, m_Robot != null && m_Robot.ArmedShown, dragging);
-            m_Gesture = Gesture.Blend(default, g, power * (m_AttackT >= 0f ? 0.4f : 1f));
-            // hacked: her own pose, not the sag every other robot has (OwnOffPose)
-            m_Gesture = Gesture.Blend(m_Gesture, NurseGestures.Off, m_Slump);
-        }
-
-        /// <summary>An arm of two links reaches for <paramref name="hand"/> with its elbow towards <paramref name="elbow"/>, <paramref name="weight"/> of the way from where it is modelled.</summary>
-        static Vector3 ReachArm(Transform upperLink, Transform foreLink, Vector3 shoulder, Vector3 elbowRest, Vector3 handRest, Vector3 hand, Vector3 elbow, float weight)
-        {
-            var target = Vector3.Lerp(handRest, hand, weight);
-            var hint = Vector3.Lerp(elbowRest, elbow, weight);
-            Player.LimbIK.Solve(shoulder, (elbowRest - shoulder).magnitude, (handRest - elbowRest).magnitude, target, hint, out var e, out var h);
-            PlaceArm(upperLink, foreLink, shoulder, elbowRest, handRest, e, h);
-            return h;
-        }
 
         static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("RobotAnimator.Update");
         void Update()
@@ -495,7 +416,7 @@ namespace Stealth.Enemies
 
             bool hacked = m_Detector != null && m_Detector.IsHacked;
             var state = m_Robot != null ? m_Robot.State : RobotState.Patrol;
-            if (state == RobotState.Alerted && m_LastState != RobotState.Alerted) m_Recoil = 1f; // startled
+            if (state == RobotState.Alerted && m_LastState != RobotState.Alerted && !(m_Takes != null && m_Robot.ArmedShown)) m_Recoil = 1f; // startled (not as it draws its weapon on a robot: a take of its own, the nurse's Draw)
             m_LastState = state;
             m_Recoil = Mathf.MoveTowards(m_Recoil, 0f, dt * 2.2f);
             m_Stomp = Mathf.MoveTowards(m_Stomp, 0f, dt * 3.5f);
@@ -522,14 +443,20 @@ namespace Stealth.Enemies
             m_LegsStill = swing == 0f;
 
             AnimateArm(dt);
-            AnimateGestures(dt, state, power);
             AnimateDragArm(dt);
-            AnimateToolArm();
-            ShowWeapon(hacked);
             // Devices (turret, spider, vacuum…) move their bodies themselves; only mobile robots get the body motion.
             if (Model == null || m_Robot == null) return;
 
             var local = transform.InverseTransformDirection(m_Velocity);
+            if (m_Takes != null)
+            {
+                m_Takes.Play(dt, new RobotMotion
+                {
+                    Speed = m_Speed, Forward = local.z, State = state, Off = hacked, Resting = m_Robot.RestingShown,
+                    Armed = m_Robot.ArmedShown, Drags = m_DragArm > 0f,
+                }, m_Blow, BlowRules.TakeAt(m_AttackT, m_AttackWindup));
+                ShowWeapon();
+            }
             float t = Time.time + m_Seed;
             // an attack: the body swells with a breath in and trembles, whatever it moves by
             Model.localScale = m_ModelScale * (1f + m_Attack.Swell * AttackSwell);
@@ -556,22 +483,20 @@ namespace Stealth.Enemies
             // breathe a little when standing, dip on a seismic stomp.
             bool chasing = state == RobotState.Chase;
             // on wheels or tracks it cannot crouch or tip far (it would go through the floor): it rolls back and lunges instead
-            bool legged = m_WalkLegs != null && m_WalkLegs.Legs.Length > 0;
+            bool legged = m_Takes != null || m_WalkLegs != null && m_WalkLegs.Legs.Length > 0;
             float attackLean = m_Attack.Lean * (legged ? AttackLean : RollLean);
             if (!legged && m_Drills.Count > 0) shake += new Vector3(Mathf.Sin(t * 83f), 0f, 0f) * (AttackShake * 0.6f * m_Attack.Spin);
-            // a robot with its own switched-off pose (the nurse's gestures) does not sag forward on top of it; it only settles
-            bool ownOff = OwnOffPose;
-            float pitch = Mathf.Clamp(local.z, -3f, 6f) * (chasing ? 1.6f : 0.9f) - m_Recoil * 10f + m_Slump * (ownOff ? 0f : 14f) + m_Bow * CargoMotion.BowAngle + attackLean
-                + m_Gesture.Pitch;
-            float roll = Mathf.Clamp(-m_TurnRate * 0.03f, -7f, 7f) * Mathf.Clamp01(m_Speed) + m_Gesture.Roll;
-            Model.localRotation = m_ModelRest * Quaternion.Euler(pitch, m_Gesture.Yaw, roll);
-            float bob = Bob > 0f ? Mathf.Abs(Mathf.Sin(m_Phase)) * Bob * Mathf.Clamp01(m_Speed / 2f) : 0f;
-            float breathe = Mathf.Sin(t * 1.6f) * 0.012f * (1f - Mathf.Clamp01(m_Speed)) * power;
+            // (a take leans into its run, bobs, breathes and hangs switched off by itself)
+            float pitch = (m_Takes != null ? 0f : Mathf.Clamp(local.z, -3f, 6f) * (chasing ? 1.6f : 0.9f) + m_Slump * 14f) - m_Recoil * 10f + m_Bow * CargoMotion.BowAngle + attackLean;
+            float roll = Mathf.Clamp(-m_TurnRate * 0.03f, -7f, 7f) * Mathf.Clamp01(m_Speed);
+            Model.localRotation = m_ModelRest * Quaternion.Euler(pitch, 0f, roll);
+            float bob = m_Takes == null && Bob > 0f ? Mathf.Abs(Mathf.Sin(m_Phase)) * Bob * Mathf.Clamp01(m_Speed / 2f) : 0f;
+            float breathe = m_Takes != null ? 0f : Mathf.Sin(t * 1.6f) * 0.012f * (1f - Mathf.Clamp01(m_Speed)) * power;
             // the attack's lean turns a body on legs about its middle, not about its feet (the hips stay over the legs)
             float middle = legged ? (m_Capsule != null ? (m_CapTop + m_CapBottom) * 0.5f : 0.8f) : 0f, lean = attackLean * Mathf.Deg2Rad;
             var hold = new Vector3(0f, middle * (1f - Mathf.Cos(lean)), -middle * Mathf.Sin(lean));
-            Model.localPosition = m_ModelBase + shake + hold + Vector3.right * m_Gesture.Sway + Vector3.forward * (m_Attack.Push * (legged ? AttackPush : RollPush))
-                + Vector3.up * (bob + breathe + m_Recoil * 0.06f - m_Stomp * 0.14f - m_Slump * (ownOff ? 0.03f : 0.08f) - m_Dip + (legged ? m_Attack.Lift * AttackLift : 0f));
+            Model.localPosition = m_ModelBase + shake + hold + Vector3.forward * (m_Attack.Push * (legged ? AttackPush : RollPush))
+                + Vector3.up * (bob + breathe + m_Recoil * (m_Takes != null && m_Takes.Wheel != null ? 0f : 0.06f) - m_Stomp * 0.14f - m_Slump * (m_Takes != null ? 0f : 0.08f) - m_Dip + (legged ? m_Attack.Lift * AttackLift : 0f));
         }
 
         /// <summary>

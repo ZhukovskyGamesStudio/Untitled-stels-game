@@ -47,6 +47,41 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 1c584ef5d9882b740a0b4d76ae3fde93, type: 3}
   - {fileID: 8300000, guid: f5d3c7aa2a841e24c88a336175e3fdc6, type: 3}
   - {fileID: 8300000, guid: 25cb35c81a7270743b2bd6e6ed6591ce, type: 3}
+  CrouchConcrete:
+  - {fileID: 8300000, guid: de66a54d15385fd49a897d180d3482e5, type: 3}
+  - {fileID: 8300000, guid: 70eb3c6192db94e4aadfcdc29ee45ffe, type: 3}
+  - {fileID: 8300000, guid: b7cf995f3b5a4e141b69026e9394f938, type: 3}
+  - {fileID: 8300000, guid: 4c2648ed888dea5489e62a3aabb23742, type: 3}
+  CrouchTile:
+  - {fileID: 8300000, guid: e8c9689f7a5a19c43b3c1644b136cf23, type: 3}
+  - {fileID: 8300000, guid: 7e6d8ca053ae99c4986d15a36254c3fb, type: 3}
+  - {fileID: 8300000, guid: d1086ae6c93a2fd4fadae68f3dacfc56, type: 3}
+  - {fileID: 8300000, guid: cb00ba3e7654d53429c28c4b31656062, type: 3}
+  CrouchWood:
+  - {fileID: 8300000, guid: 346c48cd3dd043b4aa23a923949fb4f1, type: 3}
+  - {fileID: 8300000, guid: 8e0ace49b4c6f334f9b7a39746defdeb, type: 3}
+  - {fileID: 8300000, guid: fca1cd594c25f3f4faa3cb02dd0c9956, type: 3}
+  - {fileID: 8300000, guid: 8b6b748e45282bc4ca7be2ba590bb587, type: 3}
+  CrouchSoft:
+  - {fileID: 8300000, guid: 41843a58d58e5fc46829cdb81acac3a1, type: 3}
+  - {fileID: 8300000, guid: 00d99e8a045ec86409c27859e3670aac, type: 3}
+  - {fileID: 8300000, guid: d3631dc1c3cbeba4284d37e3d0cf038a, type: 3}
+  - {fileID: 8300000, guid: 03175d1f808a5024190cc89dd4b8477a, type: 3}
+  CrouchCarpet:
+  - {fileID: 8300000, guid: c4ccce2604ca0ff408174d3d3ea28230, type: 3}
+  - {fileID: 8300000, guid: c188e486a2fdd164db6a835e10786cc7, type: 3}
+  - {fileID: 8300000, guid: 288909ed792ecbf4980caa3ae4385897, type: 3}
+  - {fileID: 8300000, guid: af43016ba936a724b8abd5cc5932c3ad, type: 3}
+  CrouchMetal:
+  - {fileID: 8300000, guid: 7eb71f4a092acd24182c5ff03f8d7fd1, type: 3}
+  - {fileID: 8300000, guid: 2c1dee3281ee64144877580e3b05e629, type: 3}
+  - {fileID: 8300000, guid: c9adf13ff74e7f44a8c52bb22467e751, type: 3}
+  - {fileID: 8300000, guid: c31a01bd9e3b5cb468e87288156dad7b, type: 3}
+  CrouchWet:
+  - {fileID: 8300000, guid: 254af54cba027fa4a95eaa783795b0bd, type: 3}
+  - {fileID: 8300000, guid: 7a01d44abed998542845289fea3d686d, type: 3}
+  - {fileID: 8300000, guid: 46763b829877c654c80d884a8d943292, type: 3}
+  - {fileID: 8300000, guid: 992863abdca5d5f4ca012bb5ead3d47a, type: 3}
   Jump: {fileID: 8300000, guid: ac823ad4e30b02c48abf823e25f418a3, type: 3}
   Land: {fileID: 8300000, guid: 723148b86d6bf664f8b04874a5297141, type: 3}
   Hurt: {fileID: 8300000, guid: df557456d93340f42add1b123c73a1c3, type: 3}
@@ -191,6 +226,17 @@ MonoBehaviour:
   - {fileID: 8300000, guid: b080045327b71d94eae65e82c0c73be6, type: 3}
   - {fileID: 8300000, guid: f6fd9d1bc616d7f44b0455134d831976, type: 3}
   - {fileID: 8300000, guid: 693bfd5c9458ac141833043772ae14b8, type: 3}
+  AlarmVoice:
+  - {fileID: 8300000, guid: 01b3905387229a640b2ce2313b9c79c4, type: 3}
+  - {fileID: 8300000, guid: ac8c1b85feff8884c8ad89eda58cd62d, type: 3}
+  - {fileID: 8300000, guid: 5ddbf6fc9e807804a8b9e970c83c1dc4, type: 3}
+  - {fileID: 8300000, guid: a4c67d3c8f280aa49abbd912f4d8bfc6, type: 3}
+  - {fileID: 8300000, guid: 6ecdf7450fb994e4295d157d69d3fdc0, type: 3}
+  - {fileID: 8300000, guid: e05caf1ecc7a8424480edfba45c04a06, type: 3}
+  - {fileID: 8300000, guid: 49a85329a1749884aa9218c256e81dd7, type: 3}
+  - {fileID: 8300000, guid: 0ab64310eda4f8140b1e11baf9e254e5, type: 3}
+  - {fileID: 8300000, guid: b9c9fba7b20057d4fb2653bf58f06482, type: 3}
+  - {fileID: 8300000, guid: 877dfc470a9955d49bb84bfc04fedac4, type: 3}
   AiVoice:
   - {fileID: 8300000, guid: ab476334920ab3d4dbe0d99936d3ff6e, type: 3}
   - {fileID: 8300000, guid: 0a8908a4d99b92a4d90d91827b633966, type: 3}
@@ -202,7 +248,6 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 56883ef157b941a4a820666dbde6c537, type: 3}
   - {fileID: 8300000, guid: a4b170d20eed4ef4ab5c3474e96350e6, type: 3}
   DoorSlide: {fileID: 8300000, guid: 1dbcc96609a097841a1e66cd37289d15, type: 3}
-  Alarm: {fileID: 8300000, guid: 267f9d79fe8010e47b0ffa4ab4a22afc, type: 3}
   OfficeHum: {fileID: 8300000, guid: 5e9035f614bad4a4b9e45e7d530bcccc, type: 3}
   GasWind: {fileID: 8300000, guid: 42207e46b484c7e4caf3f0a5b3c43c3f, type: 3}
   DoorOpen: {fileID: 8300000, guid: bc163b230e083e840a524d057c318d3a, type: 3}

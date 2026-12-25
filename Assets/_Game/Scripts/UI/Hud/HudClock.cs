@@ -51,7 +51,7 @@ namespace Stealth.UI
         public void ShowHouseClock(IRunView gm)
         {
             if (m_Hud.ClockPanel == null) return;
-            bool on = gm.Phase == RunPhase.Playing && gm.HouseClockAt > 0;
+            bool on = gm.Phase == RunPhase.Playing && gm.HouseClockRuns;
             Ui.Show(m_Hud.ClockPanel, on);
             if (!on) return;
             var s = Tuning.Run.Rules.Awareness;

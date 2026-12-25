@@ -76,5 +76,11 @@ namespace Stealth.Level
         public const int BriefDead = 0xB820;
         /// <summary>A hospital building's shape (<see cref="HospitalBuilding"/>).</summary>
         public const int BriefMass = 0xB821;
+        /// <summary>Which blow of its staff a guard strikes next (<see cref="Stealth.Enemies.BlowRules.Pick"/>).</summary>
+        public const int StaffBlows = 0xB10C;
+        /// <summary>What a nurse does while she waits, and which blow she shows next (<see cref="Stealth.Enemies.NurseTakes"/>).</summary>
+        public const int NurseTakes = 0x4E47;
+        /// <summary>Which containers of a house are broken or look-alikes (<see cref="ContainerLooks"/>).</summary>
+        public const int ContainerLooks = 0xB20C;
     }
 }

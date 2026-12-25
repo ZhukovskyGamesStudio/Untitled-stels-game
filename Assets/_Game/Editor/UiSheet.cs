@@ -301,7 +301,7 @@ namespace Stealth.EditorTools
             hud.Banner.alpha = 1f;
             hud.BannerLabel.text = "Сейф открыт: +60 топлива";
             On(hud.AlarmFrame);
-            hud.AlarmLabel.text = "ТРЕВОГА · 12";
+            hud.AlarmLabel.text = "НАРУШИТЕЛЬ · ЭТАЖ 2";
             foreach (var e in hud.AlarmEdges) e.color = UiPalette.Danger.A(0.5f);
             var marker = Add(hud.SuspicionPrefab, hud.IconLayer);
             marker.Show(new Vector2(820, 420), 1f, true, 0.6f, UiMath.SuspicionColor(0.6f, false, 0f), "?", UiPalette.Caution);

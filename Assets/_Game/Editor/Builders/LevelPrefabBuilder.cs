@@ -378,6 +378,7 @@ namespace Stealth.EditorTools
             FeaturesBuilder.BuildFeatureArt(levelArt);
             CityPrefabBuilder.BuildCityArt(levelArt);
             RoomsBuilder.BuildRoomProps(levelArt);
+            LooksBuilder.BuildLooks(levelArt);
             return levelArt;
         }
 
@@ -947,7 +948,7 @@ namespace Stealth.EditorTools
                 foreach (var mf in model.GetComponentsInChildren<MeshFilter>(true))
                     if (MachineMaterial(mf.name) is null or "MachinePrint") mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh; // (a keyboard, glass, a glow: nothing to bump into)
             // a desk's monitor and its stand: a player's body goes through them (they stood in the way into the duct over the desk)
-            if (collider && ScreensOnDesks.Contains(name))
+            if (collider && ScreensOnDesks.Contains(PropLooks.BaseName(name)))
             {
                 foreach (var c in model.GetComponentsInChildren<MeshCollider>(true))
                     if (c.name.StartsWith("Eye") || c.name.StartsWith("AccentMonitor")) PlayersPass(c); // (a designed desk: the monitor's case and stand a part of their own)

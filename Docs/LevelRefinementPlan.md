@@ -183,7 +183,7 @@ Without text: a threshold at every gate (a floor stripe, an airlock frame, a cha
 the pictures are to be agreed.
 
 ### Quota
-Fixed numbers, growing with every house (`RunSettings.Quotas`: 240, 320, 420, 540, 680, then +160), and by half for every player
+Fixed numbers, growing with every house (`RunSettings.Quotas`: 335, 450, 590, 755, 950, then +225), and by half for every player
 after the first (`QuotaPerExtraPlayer`; a friend joining mid-house raises it), never counted from what lies in the house. The house only guarantees loot worth at least twice its quota. Where the loot lies is the zones' business: when they exist, the
 guarantee should hold without the hard zones, so that a hard zone stays a choice. The bag's room must be checked against the numbers.
 

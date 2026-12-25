@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Stealth.Enemies
 {
     /// <summary>
-    /// Legs that walk (guard, hound, the wall spider): every foot is planted on the surface under it (the floor, or the
+    /// Legs that walk (the thumper, the wall spider): every foot is planted on the surface under it (the floor, or the
     /// wall the spider crawls on — "down" is always the robot's own −up) and stays there while the body moves; once it
     /// falls behind it steps to its new spot in an arc, the legs in two alternating groups. Knees bend by two-bone
     /// inverse kinematics (<see cref="LegMath"/>). The rig — hip and knee pivots with the thigh and shin meshes — is baked

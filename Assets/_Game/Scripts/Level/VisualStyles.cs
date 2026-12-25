@@ -601,7 +601,7 @@ namespace Stealth.Level
         /// <summary>
         /// The robots that do have a version in every style (Tools/Blender/build_bestiary.py): the spider and the robots
         /// of the danger zones. The old creature robots stay the same everywhere, and so does the nurse (her own model,
-        /// Tools/Blender/nurse.py, since 2026-12-14).
+        /// Tools/Blender/nurses).
         /// </summary>
         public static readonly HashSet<string> Styled = new()
         {

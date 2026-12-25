@@ -41,6 +41,7 @@ namespace Stealth.Game
             var inside = cab ? LiftCab.Of(lift) : null;
             if (cab && (inside == null || !inside.Holds(player.transform.position))) return;
             m_Game.SetLift(lift, LiftRules.Request(m_Game.LiftAt(lift), floor, Session.ServerTime, LiftTimes.LiftFloorTime, LiftTimes.LiftDoorTime));
+            player.Noise.MadeServer(UseNoise.Radius(cab ? UseKind.LiftFloor : UseKind.LiftCall, Tuning.Player.Noise)); // (a button pressed clicks, whatever the lift makes of it)
         }
 
         /// <summary>Server, every frame: while its doors close, a player in the doorway holds a lift.</summary>

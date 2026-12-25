@@ -128,6 +128,36 @@ namespace Stealth.Player
         [SerializeField] internal float CrouchRadius = 2f;
         [UnityEngine.Tooltip("How far robots hear a rung of a ladder being climbed, metres (0 = a climb is silent to them)")]
         public float LadderRadius = 5f;
+
+        [Header("Work (heard again and again while it goes on)")]
+        [UnityEngine.Tooltip("A safe's dial being turned, metres.")]
+        public float DialRadius = 5f;
+        [UnityEngine.Tooltip("Keys: a terminal, a vault's panel, a code safe's keypad, metres.")]
+        public float KeysRadius = 6f;
+        [UnityEngine.Tooltip("Hacking at a hacking terminal, metres (by hand it is silent: the robot being hacked would hear it).")]
+        public float HackRadius = 5f;
+        [UnityEngine.Tooltip("Working at a door's lock, metres.")]
+        public float PickRadius = 4f;
+        [UnityEngine.Tooltip("Unscrewing a grille or a grate, metres.")]
+        public float ScrewRadius = 9f;
+
+        [Header("Things used (heard once; a walking step is WalkRadius)")]
+        [UnityEngine.Tooltip("A drawer, a cupboard, a wardrobe opened or shut, clothes taken, a seat taken, metres.")]
+        [SerializeField] internal float FurnitureRadius = 5f;
+        [UnityEngine.Tooltip("A door opened or shut by hand, the car's too; a lock or a padlock coming off; a safe unlocked, metres.")]
+        [SerializeField] internal float DoorRadius = 6f;
+        [UnityEngine.Tooltip("A light switch, a lamp, a button, metres.")]
+        [SerializeField] internal float SwitchRadius = 3f;
+        [UnityEngine.Tooltip("A crate rummaged through, something crafted, metres.")]
+        [SerializeField] internal float RummageRadius = 7f;
+        [UnityEngine.Tooltip("Heavy metal: the vault's door, a cage, a shaft's lid, a grille coming off, the car's shredder, metres.")]
+        [SerializeField] internal float HeavyRadius = 9f;
+        [UnityEngine.Tooltip("A thing picked up, dropped or stowed; a bandage, a drink, metres.")]
+        public float ItemRadius = 3f;
+        [UnityEngine.Tooltip("The push of a jump (the landing has its own, by how hard it is), metres.")]
+        public float JumpRadius = 4f;
+        [UnityEngine.Tooltip("The car's horn, metres.")]
+        public float HornRadius = 20f;
     }
 
     /// <summary>Tuning of holding E: reviving teammates and hacking robots (PlayerConfig).</summary>

@@ -28,13 +28,25 @@ namespace Stealth.Player
             m_Inv = owner;
         }
 
-        public void RequestBench(int index, byte x, byte y, byte rot) => m_Inv.Link.RequestBench(index, x, y, rot);
+        public void RequestBench(int index, byte x, byte y, byte rot)
+        {
+            m_Inv.Link.RequestBench(index, x, y, rot);
+            m_Inv.ShowItemNoise();
+        }
 
-        public void RequestUnbench(InventoryEntry from, byte x, byte y, byte rot) => m_Inv.Link.RequestUnbench(from, x, y, rot);
+        public void RequestUnbench(InventoryEntry from, byte x, byte y, byte rot)
+        {
+            m_Inv.Link.RequestUnbench(from, x, y, rot);
+            m_Inv.ShowItemNoise();
+        }
 
         public void RequestBenchMove(InventoryEntry from, byte x, byte y, byte rot) => m_Inv.Link.RequestBenchMove(from, x, y, rot);
 
-        public void RequestCombine() => m_Inv.Link.RequestCombine();
+        public void RequestCombine()
+        {
+            m_Inv.Link.RequestCombine();
+            m_Inv.Player.Noise.ShowNoise(UseNoise.Radius(Audio.GameSound.Craft, Configs.Tuning.Player.Noise));
+        }
 
         bool AtBench(out TeamStash bench)
         {
@@ -48,6 +60,7 @@ namespace Stealth.Player
             if (index < 0 || index >= m_Inv.Backpack.Entries.Count || !AtBench(out var bench) || m_Inv.Backpack.Locked(index)) return;
             var e = m_Inv.Backpack.Entries[index];
             if (!bench.Add(e.Shape, e.Color, x, y, rot)) return;
+            m_Inv.ItemNoiseServer();
             m_Inv.Backpack.Entries.RemoveAt(index);
             m_Inv.Backpack.Changed();
         }
@@ -57,6 +70,7 @@ namespace Stealth.Player
         {
             if (!AtBench(out var bench) || bench.IndexOf(from) < 0 || !m_Inv.Backpack.CanTake(from.Shape, rot, x, y)) return;
             bench.Take(from);
+            m_Inv.ItemNoiseServer();
             // (into a busy hand: the held thing makes way, like from the stash; with no room for it, it goes onto the bench)
             m_Inv.Backpack.PlaceTaken(from.Shape, from.Color, x, y, rot, out var evicted);
             if (evicted is not { } held) return;
@@ -74,11 +88,23 @@ namespace Stealth.Player
             if (m_Inv.CanAct) Crafting?.CombineServer(m_Inv.Player);
         }
 
-        public void RequestCrate(int crate, int index, byte x, byte y, byte rot) => m_Inv.Link.RequestCrate((byte)crate, index, x, y, rot);
+        public void RequestCrate(int crate, int index, byte x, byte y, byte rot)
+        {
+            m_Inv.Link.RequestCrate((byte)crate, index, x, y, rot);
+            m_Inv.ShowItemNoise();
+        }
 
-        public void RequestUncrate(int crate, InventoryEntry from, byte x, byte y, byte rot) => m_Inv.Link.RequestUncrate((byte)crate, from, x, y, rot);
+        public void RequestUncrate(int crate, InventoryEntry from, byte x, byte y, byte rot)
+        {
+            m_Inv.Link.RequestUncrate((byte)crate, from, x, y, rot);
+            m_Inv.ShowItemNoise();
+        }
 
-        public void RequestCrateMove(int crate, InventoryEntry from, byte x, byte y, byte rot) => m_Inv.Link.RequestCrateMove((byte)crate, from, x, y, rot);
+        public void RequestCrateMove(int crate, InventoryEntry from, byte x, byte y, byte rot)
+        {
+            m_Inv.Link.RequestCrateMove((byte)crate, from, x, y, rot);
+            m_Inv.ShowItemNoise();
+        }
 
         /// <summary>The crate of this number stands in the stack and is in reach (and the player can act).</summary>
         bool AtCrate(int number, out TeamStash crate)
@@ -93,6 +119,7 @@ namespace Stealth.Player
             if (index < 0 || index >= m_Inv.Backpack.Entries.Count || !AtCrate(number, out var crate) || m_Inv.Backpack.Locked(index)) return;
             var e = m_Inv.Backpack.Entries[index];
             if (!crate.Add(e.Shape, e.Color, x, y, rot)) return;
+            m_Inv.ItemNoiseServer();
             m_Inv.Backpack.Entries.RemoveAt(index);
             m_Inv.Backpack.Changed();
         }
@@ -102,6 +129,7 @@ namespace Stealth.Player
         {
             if (!AtCrate(number, out var crate) || crate.IndexOf(from) < 0 || !m_Inv.Backpack.CanTake(from.Shape, rot, x, y)) return;
             crate.Take(from);
+            m_Inv.ItemNoiseServer();
             // (into a busy hand: the held thing makes way; with no room for it, it goes into the crate, else the floor)
             m_Inv.Backpack.PlaceTaken(from.Shape, from.Color, x, y, rot, out var evicted);
             if (evicted is not { } held) return;
@@ -128,6 +156,7 @@ namespace Stealth.Player
             if (source == crate) { crate.Move(from, x, y, rot); return; }
             if (!crate.Add(from.Shape, from.Color, x, y, rot)) return;
             source.Take(from);
+            m_Inv.ItemNoiseServer();
         }
     }
 }

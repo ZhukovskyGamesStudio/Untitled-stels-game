@@ -84,7 +84,11 @@ namespace Stealth.Player
         bool m_TerminalWaitRelease;
 
         /// <summary>A key of the terminal pressed: sitting down at it, another robot on the hacking list.</summary>
-        void TerminalKeySound() => Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.TerminalKey : null, m_Player.Hands, 0.7f, Audio.Sfx.Group.Items);
+        void TerminalKeySound()
+        {
+            Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.TerminalKey : null, m_Player.Hands, 0.7f, Audio.Sfx.Group.Items);
+            m_Player.Noise.WorkNoise(Tuning.Player.Noise.KeysRadius);
+        }
 
         /// <summary>
         /// Owner: E at a terminal sits down at it. At a map terminal the house's map opens on the whole screen (the HUD's big
@@ -189,7 +193,7 @@ namespace Stealth.Player
             int level = Mathf.Clamp(t.ShownLevel + step, 0, ChargePower.Steps);
             if (level == t.ShownLevel) return;
             t.PreviewLevel(level);
-            m_Player.Link.SendUse(UseKind.Overload, ChargePower.Pack(t.Index, level));
+            m_Player.UseActions.Use(UseKind.Overload, ChargePower.Pack(t.Index, level));
             TerminalKeySound();
         }
 

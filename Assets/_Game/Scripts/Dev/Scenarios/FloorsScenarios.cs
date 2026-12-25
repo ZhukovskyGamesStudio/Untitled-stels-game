@@ -671,7 +671,7 @@ namespace Stealth.Dev
             }
             var hatch = l.HatchPosition;
             LookAtFrom(new Pose(hatch + new Vector3(-3f, 0.05f, -3f), Quaternion.LookRotation(new Vector3(1, 0, 1))), hatch + new Vector3(3, 1, 3));
-            if (Me.IsServer) GameManager.Instance.RaiseAlarmServer(hatch + Vector3.forward * 80f, 1f);
+            if (Me.IsServer) GameManager.Instance.RaiseAlarmServer(hatch + Vector3.forward * 80f);
             yield return new WaitForSeconds(0.6f);
             yield return Shot("alarm_lights");
 

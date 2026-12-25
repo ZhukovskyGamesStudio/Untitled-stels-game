@@ -114,8 +114,8 @@ fed from outside.
   hangers made anew. The aerial, 3.1 m, is laid back.
 - **The basement stop.** The ladder still stands across from the sliding door; the nose and the tail each reach about half a metre further, and the
   stash spot and the arrival places move with them.
-- **The camp's bay.** The car fits and the barrier still keeps it in. With the rear doors open their leaves come within 0.2 m of the barrier,
-  so the car's place moved half a metre forward. The camp's redesign, under way on its own branch, has the new sizes for its gates.
+- **The camp's bay.** The camp is the bunker now ([BunkerCamp.md](BunkerCamp.md)): the car waits in the bay past its blast gates, its tail 1.2 m beyond
+  their frame, so one walks out between them and the rear doors open (`SewerPlan.CampCarAhead`; `CampPlanTests.TheVanWaitsClearOfTheBunkersGates`).
 - **Outside look.** Behind the sliding door the side is blind: the terminal and the workbench stand there. The paint is drawn again for the new
   sheet metal, the headlights move outward, the rear axle goes 0.8 m back.
 - **The tunnels out of the halls.** After the first play: the turns into them were hard. They are 6.0 m wide now (4.6 m before), the hall's

@@ -80,7 +80,7 @@ namespace Stealth.Game
                 // replaces what is wanted: the bed alone would let the house's pieces go at the next release)
                 var kinds = new HashSet<PropKind>(HouseManifest.PropKinds(layout));
                 kinds.UnionWith(NurseWard.Furniture);
-                foreach (var _ in m_Game.Art.LoadSteps(kinds, false)) { }
+                foreach (var _ in m_Game.Art.LoadSteps(kinds, HouseManifest.Looks(layout), false)) { }
                 CheatPlatforms.AddWard(m_Game.Art, layout, root);
                 h.Restyle = VisualStyles.ReapplySteps().GetEnumerator(); // the style on the new pieces
                 // the room's floor into the navmesh (the server's alone), then the nurse

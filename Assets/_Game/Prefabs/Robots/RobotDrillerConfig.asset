@@ -48,7 +48,6 @@ MonoBehaviour:
     CanAttack: 1
     CargoChance: 0
     AlarmOnDetect: 0
-    AlarmRadius: 30
     SnitchCooldown: 12
     AttackRange: 1.9
     AttackCooldown: 1.7

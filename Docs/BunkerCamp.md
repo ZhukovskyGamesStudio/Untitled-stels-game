@@ -56,7 +56,7 @@ blast gates lead from the airlock into the garage. A room not open yet has a tar
 | Cell (looking at the bay) | Room | Holds |
 | --- | --- | --- |
 | near the bay, left | **Outfitting room** | the class station (HR) and the starting-item station (Supplies: the dispenser) side by side: the team kits out here, the last room before the gates |
-| near the bay, middle | **Airlock to the garage** | the barrier and the turnstile before the car bay, coat hooks, a boot rack; the pre-war blast gates into the garage are at least 3.4 m clear wide and 3.0 m clear high (the bigger car, proposed: 6.7 × 2.7 × 2.75 m) |
+| near the bay, middle | **Airlock to the garage** | the barrier and the turnstile before the car bay, coat hooks, a boot rack; the pre-war blast gates into the garage are at least 3.4 m clear wide and 3.0 m clear high (the car is 6.4 × 2.36 × 2.68 m; it waits past them and never drives through) |
 | near the bay, right | **Quarters** | bunks (the barracks): the rescued personnel live here |
 | middle, left | **Common room and kitchen** | a stove made of an oil drum, a rug, old seats round it, a kitchen corner, a table |
 | middle | **Generator room** | the reactor: a diesel generator at first, the reactor frame built round it |

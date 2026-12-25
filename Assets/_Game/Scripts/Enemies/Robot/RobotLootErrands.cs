@@ -399,7 +399,7 @@ namespace Stealth.Enemies
             m_NextErrand = now + m_Robot.Traits.LootErrandCooldown;
             m_Robot.Agent.isStopped = true;
             m_Robot.Pulse(RobotController.PulseRobbed);
-            m_Robot.RaiseAlarm(m_Robot.transform.position, m_Robot.Traits.AlarmRadius);
+            m_Robot.RaiseAlarm(m_Robot.transform.position);
         }
 
         internal void PlayCargoMotion(SwingKind kind, float surface = -1f)

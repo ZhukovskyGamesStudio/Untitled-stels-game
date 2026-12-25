@@ -26,7 +26,7 @@ namespace Stealth.Enemies
         /// <summary>Server: it has turned on the servants (until the house ends).</summary>
         public bool Hostile { get; private set; }
 
-        /// <summary>Server: it is after a robot right now (warning it or chasing it), its hands free: the weapon is out.</summary>
+        /// <summary>Server: it is after a robot right now (warning it or chasing it), its hands free: it draws its weapon.</summary>
         internal bool Armed
         {
             get

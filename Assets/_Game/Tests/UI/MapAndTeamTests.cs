@@ -20,6 +20,31 @@ namespace Stealth.Tests
             Assert.IsFalse(a.Equals(b), "a client rebuilds the house when the team size differs");
         }
 
+        [Test]
+        public void TheMapsPlanIsAsBigForItsMaskAsWhatItDraws()
+        {
+            // a mask culls a graphic by its rect: an empty one at the house's corner took the whole plan off the tablet
+            var go = new GameObject("Plan", typeof(RectTransform));
+            try
+            {
+                var plan = go.AddComponent<Stealth.UI.MapPlan>();
+                var rects = new List<MapRect>
+                {
+                    new(MapPart.Floor, new Rect(4f, 6f, 10f, 2f)),
+                    new(MapPart.Wall, new Rect(-3f, 1f, 4f, 1f), 90f),
+                };
+                var colors = Enumerable.Repeat(Color.white, System.Enum.GetValues(typeof(MapPart)).Length).ToArray();
+                plan.Show(rects, 10f, colors);
+                var rect = plan.rectTransform.rect; // (about the pivot: the plan's origin, where the drawn corners are measured from)
+                Assert.AreEqual(-40f, rect.xMin, 0.01f, "the turned wall's left side");
+                Assert.AreEqual(10f, rect.yMin, 0.01f);
+                Assert.AreEqual(140f, rect.xMax, 0.01f);
+                Assert.AreEqual(80f, rect.yMax, 0.01f);
+                Assert.AreEqual(Vector2.zero, plan.rectTransform.anchoredPosition, "the origin has not moved");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
         // ------------------------------------------------------------------ exploration
 
         [Test]

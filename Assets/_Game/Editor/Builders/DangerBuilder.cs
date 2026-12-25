@@ -267,56 +267,6 @@ namespace Stealth.EditorTools
         /// <summary>The sweeper leaves goo (its patch prefab); called for its prefab.</summary>
         static void GivePatch(GameObject robot, HazardView patch) => robot.GetComponent<RobotController>().PatchPrefab = patch;
 
-        // The nurse's joints as Tools/Blender/nurse.py builds them, in the model's space (Unity: x = -Blender x, y = Blender z,
-        // z = -Blender y): her left arm drags a body and swings the hammer, her right holds the syringe up.
-        static readonly Vector3 NurseEye = new(0f, 1.62f, 0.14f);
-        static readonly Vector3 NurseDragShoulder = new(-0.2f, 1.4f, 0f), NurseDragElbow = new(-0.235f, 1.12f, -0.01f), NurseDragHand = new(-0.24f, 0.84f, 0.04f);
-        static readonly Vector3 NurseToolShoulder = new(0.2f, 1.4f, 0f), NurseToolElbow = new(0.25f, 1.13f, 0.02f), NurseToolHand = new(0.24f, 1.25f, 0.27f);
-
-        /// <summary>
-        /// One of the nurse's bodies (a <see cref="RobotBody"/> prefab from <paramref name="file"/>): the arm she drags with,
-        /// the arm with the syringe, the hammer on her belt and the same hammer in her hand, the serum in its own colour.
-        /// </summary>
-        static RobotBody NurseBody(string name, string file) =>
-            Prefab($"{ActorsBuilder.RobotBodies}/{name}.prefab", () => ActorsBuilder.RobotBodyRoot(name, file, "RobotBody", 0.32f, NurseEye, body =>
-            {
-                ActorsBuilder.DragArm(body, NurseDragShoulder, NurseDragElbow, NurseDragHand);
-                ActorsBuilder.ToolArm(body, NurseToolShoulder, NurseToolElbow, NurseToolHand);
-                ActorsBuilder.Weapon(body, "AccentHammerBelt", "AccentHammerHand");
-                foreach (var r in body.GetComponentsInChildren<MeshRenderer>(true))
-                {
-                    var part = r.gameObject.name;
-                    if (part.StartsWith("Serum")) r.sharedMaterial = M("Goo");
-                    else if (part.StartsWith("Bronze")) r.sharedMaterial = NurseSurface("NurseBronze", "steel", "8A6A44", 0.62f, 0.5f);
-                    else if (part.StartsWith("Grey")) r.sharedMaterial = NurseSurface("NurseGrey", "powdercoat", "9C9EA1", 0.5f, 0.5f);
-                    else if (part.StartsWith("Metal") || part.StartsWith("AccentHammer"))
-                        r.sharedMaterial = NurseSurface("NurseGunmetal", "steel", "5E6166", 0.6f, 0.4f);
-                    else if (part.StartsWith("Body")) r.sharedMaterial = NurseSurface("NurseEnamel", "gloss", "E6E2DA", 0.85f, 0.5f);
-                    else if (part.StartsWith("Accent")) r.sharedMaterial = NurseSurface("NurseGraphite", "rubber", "2B2C30", 0.55f, 0.3f);
-                }
-            })).GetComponent<RobotBody>();
-
-        /// <summary>
-        /// The nurse's own make (made once, then tuned by hand — the builder never overwrites it), the palette the user
-        /// chose on 2026-12-15: off-white enamel shells (`Body*`), a graphite latex under-suit, gloves and the cap's cross
-        /// (`Accent*`), small aged-bronze trim (`Bronze*`: rims, rings, fittings, buttons, buckles, hubs), grey composite
-        /// (`Grey*`: the fork), gunmetal (`Metal*`, the hammers). Stealth/Surface over our neutral surfaces at the small
-        /// scale of a thing, <paramref name="wear"/> as a kept unit in long service (0 new … 1 years left); a robot is never
-        /// worn by a room's floor or walls. Robots keep their make in every style (VisualStyles.Invariant).
-        /// </summary>
-        static Material NurseSurface(string name, string surface, string hex, float smoothness, float wear)
-        {
-            var path = $"{MaterialsDir}/Robots/{name}.mat";
-            var have = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (have != null && have.shader != null && have.shader.name == "Stealth/Surface") return have;
-            var m = FamiliesBuilder.LitAsset(path);
-            SurfacesBuilder.SetSurface(m, surface, SurfacesBuilder.Hex(hex), wear: wear, thing: true);
-            m.SetFloat("_Smoothness", smoothness);
-            m.SetFloat("_SheenVary", 0.35f);
-            EditorUtility.SetDirty(m);
-            return m;
-        }
-
         /// <summary>
         /// The nurse's own voice lines (Tools/Audio/nurse_voices.py → Art/Audio/Robots/Nurse/nurse_&lt;line&gt;_&lt;n&gt;.wav): a line
         /// set made once beside her sounds and given to her sound set when it has none; a line is filled with the takes on
@@ -393,7 +343,7 @@ namespace Stealth.EditorTools
             robot(RobotKind.Warden, ActorsBuilder.RobotPrefabs + "/RobotWarden.prefab", () => ActorsBuilder.MobileRobot("RobotWarden", ModelOr("robot_warden", "robot_worker"), "WorkerBody", 0.4f, new Vector3(0, 1.2f, 0.27f), ripple, (s, t, anim) =>
             {
                 s.ViewDistance = 9f; s.ViewAngle = 90f; s.DetectionSpeed = 0.5f; s.HearingMultiplier = 0.4f;
-                t.CanAttack = false; t.WarningTime = 3f; t.AlarmRadius = 35f; // staff: takes fright, then reports
+                t.CanAttack = false; t.WarningTime = 3f; // staff: takes fright, then reports
                 t.CanUseStairs = false;
                 t.PatrolSpeed = 1.5f; t.InvestigateSpeed = 1.8f; t.ChaseSpeed = 1.8f;
                 t.Role = RobotRole.Warden; t.RolePeriod = 12f; t.RoleRadius = 14f; t.RoleLimit = 3; // three locks (set again or hung) per charge, then off to a charging dock
@@ -401,7 +351,7 @@ namespace Stealth.EditorTools
             robot(RobotKind.Repairman, ActorsBuilder.RobotPrefabs + "/RobotRepairman.prefab", () => ActorsBuilder.MobileRobot("RobotRepairman", ModelOr("robot_repairman", "robot_thumper"), "WorkerBody", 0.4f, new Vector3(0.15f, 0.58f, 0.22f), ripple, (s, t, anim) =>
             {
                 s.ViewDistance = 8f; s.ViewAngle = 90f; s.DetectionSpeed = 0.45f; s.HearingMultiplier = 0f; // only eyes: deaf to the players
-                t.CanAttack = false; t.WarningTime = 3f; t.AlarmRadius = 35f;
+                t.CanAttack = false; t.WarningTime = 3f;
                 t.PatrolSpeed = 1.6f; t.InvestigateSpeed = 2f; t.ChaseSpeed = 2f;
                 t.Role = RobotRole.Repairman; t.RolePeriod = 10f; t.RoleRadius = 18f;
             }));
@@ -436,15 +386,14 @@ namespace Stealth.EditorTools
                     if (r.gameObject.name.StartsWith("Goo")) r.sharedMaterial = M("Goo");
                 return go;
             });
-            // The nurse is made of parts (Docs/RobotComposition.md) and has three looks, all on one wheel (Tools/Blender/nurse.py):
-            // the uniform (robot_nurse), the corset (robot_nurse_corset) and the micro dress (robot_nurse_micro). Each look is a shell with its own body; the
+            // The nurse is made of parts (Docs/RobotComposition.md) and has three looks, one machine in three dresses (NurseBuilder,
+            // Tools/Blender/nurses): the uniform, the corset and the short dress. Each look is a shell with its own body; the
             // behaviour, the animation and the sounds are the same assets. Which one a nurse is — GameManager.RobotLooks.
-            var nurseBody = NurseBody("RobotNurseBody", ModelOr("robot_nurse", "robot_guard"));
-            var corsetBody = NurseBody("RobotNurseCorsetBody", ModelOr("robot_nurse_corset", "robot_nurse"));
-            var microBody = NurseBody("RobotNurseMicroBody", ModelOr("robot_nurse_micro", "robot_nurse_corset"));
-            var nurse = ActorsBuilder.RobotDefinitionAsset("RobotNurse", nurseBody, RobotKind.Nurse, (s, t, anim) =>
+            var nurseBodies = NurseBuilder.Bodies();
+            var nurse = ActorsBuilder.RobotDefinitionAsset("RobotNurse", nurseBodies[0], RobotKind.Nurse, (s, t, anim) =>
             {
-                s.ViewDistance = 11f; s.ViewAngle = 110f; s.DetectionSpeed = 0.6f; s.HearingMultiplier = 0.6f;
+                s.ViewDistance = 11f; s.ViewAngle = 110f; s.DetectionSpeed = 0.6f;
+                s.HearingMultiplier = 1f; s.SureByEar = false; s.HeardHold = 1.2f; // she hears as the guards do (the user, 2026-12-24)
                 t.CanUseStairs = false;
                 t.PatrolSpeed = 1.6f; t.InvestigateSpeed = 2.6f; t.ChaseSpeed = 3.6f;
                 t.Attack = AttackKind.Sedate; t.CarriesPlayers = true; // the patient is put to sleep and dragged to a bed of her bay
@@ -463,9 +412,9 @@ namespace Stealth.EditorTools
             NurseLines(nurse.Sounds);
             NurseSounds(nurse.Sounds);
             robot(RobotKind.Nurse, ActorsBuilder.RobotPrefabs + "/RobotNurse.prefab", () => ActorsBuilder.RobotShell("RobotNurse", nurse, ripple, visuals));
-            var corset = ActorsBuilder.RobotLookAsset("RobotNurseCorset", nurse, corsetBody);
+            var corset = ActorsBuilder.RobotLookAsset("RobotNurseCorset", nurse, nurseBodies[1]);
             look(RobotKind.Nurse, ActorsBuilder.RobotPrefabs + "/RobotNurseCorset.prefab", () => ActorsBuilder.RobotShell("RobotNurseCorset", corset, ripple, visuals));
-            var micro = ActorsBuilder.RobotLookAsset("RobotNurseMicro", nurse, microBody);
+            var micro = ActorsBuilder.RobotLookAsset("RobotNurseMicro", nurse, nurseBodies[2]);
             look(RobotKind.Nurse, ActorsBuilder.RobotPrefabs + "/RobotNurseMicro.prefab", () => ActorsBuilder.RobotShell("RobotNurseMicro", micro, ripple, visuals));
             robot(RobotKind.Mimic, ActorsBuilder.RobotPrefabs + "/RobotMimic.prefab", () =>
             {

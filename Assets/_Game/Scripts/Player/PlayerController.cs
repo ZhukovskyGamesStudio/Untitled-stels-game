@@ -258,6 +258,12 @@ namespace Stealth.Player
             Captivity.CaptiveTuning = tuning.Captive;
             Ailments.AilmentTuning = tuning.Ailments;
             Motor.Landed += OnLanded;
+            Motor.Jumped += OnJumped;
+        }
+
+        void OnJumped()
+        {
+            if (IsOwner && IsSpawned) Noise.EmitNoise(Tuning.Player.Noise.JumpRadius);
         }
 
         void OnLanded(float impactSpeed)

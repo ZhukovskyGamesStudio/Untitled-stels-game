@@ -244,9 +244,10 @@ namespace Stealth.Enemies
 
         /// <summary>
         /// Share (0..1) of the intruder's body visible from <paramref name="eye"/>: a ray to each sample point,
-        /// furniture, walls and doors in between hide the parts behind them.
+        /// furniture, walls and doors in between hide the parts behind them. <paramref name="own"/>: the looker's own body,
+        /// which its rays pass — a lens on a robot's face stands a hair outside its capsule, and that hid who stood at its side.
         /// </summary>
-        public static float Exposure(Vector3 eye, IIntruder p)
+        public static float Exposure(Vector3 eye, IIntruder p, Transform own = null)
         {
             if (Stealth.Game.DevFlags.BlindRobots) return 0f;
             BodySamples(p.Position, p.Height, eye, s_Samples);
@@ -256,9 +257,11 @@ namespace Stealth.Enemies
                 var dir = point - eye;
                 float dist = dir.magnitude;
                 if (dist < 1e-3f) { seen++; continue; }
-                if (!Physics.Raycast(eye, dir / dist, out var hit, dist, SightMask, QueryTriggerInteraction.Ignore) ||
-                    IsOf(hit.collider, p))
-                    seen++;
+                dir /= dist;
+                bool blocked = Physics.Raycast(eye, dir, out var hit, dist, SightMask, QueryTriggerInteraction.Ignore);
+                if (blocked && own != null && hit.transform.IsChildOf(own)) // (from inside a collider a ray does not meet it again)
+                    blocked = Physics.Raycast(hit.point + dir * 0.01f, dir, out hit, Mathf.Max(0f, dist - hit.distance - 0.01f), SightMask, QueryTriggerInteraction.Ignore);
+                if (!blocked || IsOf(hit.collider, p)) seen++;
             }
             return seen / (float)BodySampleCount;
         }

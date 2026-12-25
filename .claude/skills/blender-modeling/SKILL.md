@@ -6,7 +6,7 @@ description: How to model 3D assets for USG (untitled stels game) in Blender fro
 # How to model (Blender from Python)
 
 A model is not code but a picture. Code is written blind, so **every iteration ends with a look**:
-a render sheet + a mesh check. Without a look the model is not done.
+a render sheet + a mesh check. Without a look the model is not done. A robot or enemy with a skeleton — the skill `enemy-models` first.
 
 Blender 5.2: `C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe` (not on PATH). Run:
 `-b --factory-startup --python-exit-code 1 --python <script> -- <arguments>` (without `--python-exit-code 1` a failed script
@@ -22,6 +22,7 @@ returns 0).
 | `Tools/Blender/guard_mk2.py` | an example of a whole model on `shapes.py` (the guard, the game's part contract) |
 | `Tools/Blender/meshfix.py` | repair at export (`fix_objects`, called by the `export` of all model scripts): pull hanging pieces in, separate coincident faces, remove double walls and junk, turn inside-out parts outward |
 | `Tools/Blender/audit_models.py` | batch check of FBX folders: a Markdown table, the worst on top, the gate messages |
+| `Tools/Blender/broken_furniture.py`, `plain_furniture.py` | the containers' other models: broken ones made out of the kind's own FBX, whole look-alikes with nothing to open (`stealth-level`, "Containers that do not open") |
 
 ```bash
 B="C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe"

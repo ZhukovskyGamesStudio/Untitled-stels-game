@@ -63,6 +63,14 @@ namespace Stealth.Game
         public void UseServer(PlayerController player, UseKind kind, int index)
         {
             if (player == null || player.Downed) return;
+            int keys = m_Game.OpenedKeys.Version;
+            DispatchUseServer(player, kind, index);
+            // it opened, shut or switched something: robots with ears hear it (what changes no key makes its noise where it is done)
+            if (m_Game.OpenedKeys.Version != keys) player.Noise.MadeServer(UseNoise.Radius(kind, Tuning.Player.Noise));
+        }
+
+        void DispatchUseServer(PlayerController player, UseKind kind, int index)
+        {
             switch (kind)
             {
                 // worked at with the hands, but not Interactables: their handlers check reach themselves
@@ -147,6 +155,7 @@ namespace Stealth.Game
             }
             m_Game.Hacks.SyncHackSlots();
             m_Game.OpenedKeys.Add(OpenKeys.Overload(terminal));
+            player.Noise.MadeServer(UseNoise.Radius(Audio.GameSound.Stun, Tuning.Player.Noise)); // (the room blows out)
             m_Game.Stats.NoteHackServer(player);
         }
 
@@ -238,7 +247,7 @@ namespace Stealth.Game
             if (m_Game.Phase != RunPhase.Playing || m_Game.IsOpened(OpenKeys.Med(player.ClientId)) || player.Traumas == Trauma.None) return;
             m_Game.OpenedKeys.Add(OpenKeys.Med(player.ClientId));
             player.UseActions.HealServer(Cure.All);
-            SoundServer(Audio.GameSound.Heal, player.transform.position + Vector3.up);
+            SoundServer(Audio.GameSound.Heal, player.transform.position + Vector3.up, player);
             m_Game.Banner(Loc.Pack("banner.healed", player.Nick));
         }
 
@@ -251,8 +260,12 @@ namespace Stealth.Game
             m_Game.OpenedKeys.Add(OpenKeys.Door(door));
         }
 
-        /// <summary>Server: everyone hears it there.</summary>
-        public void SoundServer(Audio.GameSound sound, Vector3 at) => m_Game.Link.BroadcastSound(sound, at);
+        /// <summary>Server: everyone hears it there, and robots with ears hear <paramref name="by"/> make it.</summary>
+        public void SoundServer(Audio.GameSound sound, Vector3 at, PlayerController by)
+        {
+            m_Game.Link.BroadcastSound(sound, at);
+            by.Noise.MadeServer(UseNoise.Radius(sound, Tuning.Player.Noise));
+        }
 
         /// <summary>Every peer: something the server told of is heard.</summary>
         public void ReceiveSound(Audio.GameSound sound, Vector3 at) =>
@@ -267,7 +280,7 @@ namespace Stealth.Game
             float seconds = Gadgets.StunDuration;
             foreach (var d in Detector.All.ToArray()) d.HackServer(seconds);
             m_Game.StunnedUntil = Session.ServerTime + seconds;
-            SoundServer(Audio.GameSound.Stun, player.Hands);
+            SoundServer(Audio.GameSound.Stun, player.Hands, player);
             m_Game.Banner(Loc.Pack("banner.stun", player.Nick, Mathf.RoundToInt(seconds)));
         }
 
@@ -301,7 +314,7 @@ namespace Stealth.Game
                         nearest = null;
                         break;
                     }
-                    if (d < best && r.State is not (RobotState.Chase or RobotState.Alerted)) { best = d; nearest = r; }
+                    if (d < best && !r.Hauling && r.State is not (RobotState.Chase or RobotState.Alerted)) { best = d; nearest = r; }
                 }
                 if (!item.IsPlaying) { m_LureResponders.Remove(item); continue; }
                 if (nearest == null || !call) continue;

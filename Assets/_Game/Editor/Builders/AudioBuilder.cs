@@ -103,7 +103,6 @@ namespace Stealth.EditorTools
                 b.VoiceLost = Clip("Robots/voice_lost");
                 b.VoiceEliminated = Clip("Robots/voice_eliminated");
                 b.DoorSlide = Clip("Environment/door_slide");
-                b.Alarm = Clip("Environment/alarm");
                 b.OfficeHum = Clip("Environment/office_hum");
                 b.GasWind = Clip("Environment/gas_wind");
                 b.HandDryer = Clip("Environment/hand_dryer");
@@ -185,6 +184,16 @@ namespace Stealth.EditorTools
                     EditorUtility.SetDirty(Bank);
                 }
             }
+            {
+                // the loudspeakers' announcements: every alarm_floor_*.wav (a clip per floor and language)
+                var floors = AssetDatabase.FindAssets("alarm_floor_ t:AudioClip", new[] { $"{AudioDir}/Alarm" })
+                    .Select(g => AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(g))).OrderBy(c => c.name).ToArray();
+                if (Bank.AlarmVoice == null || !Bank.AlarmVoice.SequenceEqual(floors))
+                {
+                    Bank.AlarmVoice = floors;
+                    EditorUtility.SetDirty(Bank);
+                }
+            }
             if (new[] { Bank.GooSplat, Bank.GasHiss, Bank.Shriek, Bank.NetThrow, Bank.SalesPitch, Bank.DoorBreak, Bank.LockClack, Bank.GunShot, Bank.LureCall }.Any(c => c == null))
             {
                 FillEnemyClips(Bank);
@@ -210,7 +219,7 @@ namespace Stealth.EditorTools
         static AudioClip[] Takes(string path, int count) => Enumerable.Range(0, count).Select(i => Clip($"{path}_{i}")).ToArray();
 
         static bool RecordedClipsMissing(SoundBank b) =>
-            new[] { b.StepConcrete, b.StepTile, b.StepWood, b.StepSoft, b.StepCarpet, b.StepMetal, b.StepWet, b.GasCough, b.WorkHack, b.WorkPick, b.WorkScrew, b.WorkUnit, b.LadderFoot, b.LadderHand,
+            new[] { b.StepConcrete, b.StepTile, b.StepWood, b.StepSoft, b.StepCarpet, b.StepMetal, b.StepWet, b.CrouchConcrete, b.CrouchTile, b.CrouchWood, b.CrouchSoft, b.CrouchCarpet, b.CrouchMetal, b.CrouchWet, b.GasCough, b.WorkHack, b.WorkPick, b.WorkScrew, b.WorkUnit, b.LadderFoot, b.LadderHand,
                      b.MuleStep, b.MulePack, b.MuleDuct, b.MuleChatter, b.Cassettes, b.GuardSteps, b.HeavySteps, b.StompSteps, b.LightSteps, b.SpiderSteps,
                      b.HauntChild, b.HauntGiggle, b.HauntLaugh, b.HauntWhisperRu, b.HauntWhisperEn }
                 .Any(a => a == null || a.Length == 0 || a.Any(c => c == null))
@@ -230,6 +239,13 @@ namespace Stealth.EditorTools
             b.StepCarpet = Takes("Player/step_carpet", 4);
             b.StepMetal = Takes("Player/step_metal", 4);
             b.StepWet = Takes("Player/step_wet", 4);
+            b.CrouchConcrete = Takes("Player/crouch_concrete", 4);
+            b.CrouchTile = Takes("Player/crouch_tile", 4);
+            b.CrouchWood = Takes("Player/crouch_wood", 4);
+            b.CrouchSoft = Takes("Player/crouch_soft", 4);
+            b.CrouchCarpet = Takes("Player/crouch_carpet", 4);
+            b.CrouchMetal = Takes("Player/crouch_metal", 4);
+            b.CrouchWet = Takes("Player/crouch_wet", 4);
             b.GasCough = Takes("Player/gas_cough", 3);
             b.WorkHack = Takes("Items/work_hack", 4);
             b.WorkPick = Takes("Items/work_pick", 4);

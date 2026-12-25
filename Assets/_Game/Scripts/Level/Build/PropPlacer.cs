@@ -51,9 +51,9 @@ namespace Stealth.Level
         }
 
         /// <summary>The piece's own picture (<see cref="PropPictures"/>): its board's writing, its mirror's state.</summary>
-        void DressPictures(GameObject go, PropKind kind, int seed)
+        void DressPictures(GameObject go, PropKind kind, int seed, bool broken)
         {
-            if (Art.Pictures == null || !PropPictures.TryPick(kind, Layout.Kind, seed, out var pick) || (int)pick.Kind >= Art.Pictures.Length) return;
+            if (Art.Pictures == null || !PropPictures.TryPick(kind, Layout.Kind, seed, out var pick, broken) || (int)pick.Kind >= Art.Pictures.Length) return;
             var material = Art.Pictures[(int)pick.Kind];
             if (material == null) return;
             foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
@@ -72,7 +72,7 @@ namespace Stealth.Level
         {
             var l = Layout;
             var p = l.Props[i];
-            var prefab = Art.Prop(p.Kind);
+            var prefab = Art.Prop(p.Kind, p.Look);
             if (prefab == null) return null;
             var go = Place(prefab, p.Kind.ToString(), p.Position, Quaternion.Euler(0, p.RotationY, 0));
             RecordProp(go, p.Kind, LevelLayout.FloorOf(p.Position.y));
@@ -85,8 +85,8 @@ namespace Stealth.Level
             if (go.TryGetComponent<Items.Storage>(out var storage)) storage.Configure(i);
             if (go.TryGetComponent<PropVariants>(out var variants)) variants.Dress(LevelRandom.Mix(l.Seed, Salt.PropVariants, i)); // its coats, its books
             if (go.TryGetComponent<PropFiller>(out var filler)) filler.Fill(l.Seed, i, m_Dressed != null && m_Dressed.TryGetValue(i, out var dressed) ? dressed : null); // its books and magazines
-            DressScreens(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Screens, i));
-            DressPictures(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Pictures, i));
+            if (!PropLooks.IsBroken(p.Look)) DressScreens(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Screens, i));
+            DressPictures(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Pictures, i), PropLooks.IsBroken(p.Look));
             if (go.TryGetComponent<SecurityTerminal>(out var terminal))
                 foreach (var t in l.Terminals)
                     if (t.prop == i) terminal.Configure(i, t.kind, l.KioskTerminals.Contains(i));

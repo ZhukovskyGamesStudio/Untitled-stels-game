@@ -26,6 +26,9 @@ namespace Stealth.Tests
             CollectionAssert.Contains(kinds, PropKind.Lockers);
             int all = System.Enum.GetValues(typeof(PropKind)).Length;
             Assert.AreEqual(all - 3, kinds.Count, "everything but the hatches and the cage");
+            var pieces = FurnitureShowroom.Pieces();
+            Assert.AreEqual(pieces.Count, pieces.Distinct().Count(), "each model once");
+            Assert.AreEqual(kinds.Count + FurnitureShowroom.Looks().Count, pieces.Count, "and the containers' broken models and look-alikes");
         }
 
         [Test]
@@ -79,12 +82,12 @@ namespace Stealth.Tests
                 ActiveLevel.Load(layout, art);
                 CheatPlatforms.AddShowroom(art, layout, ActiveLevel.Root);
                 int added = layout.Props.Count - own;
-                Assert.Greater(added, 100, "the game's furniture");
-                var kinds = new HashSet<PropKind>();
+                Assert.AreEqual(FurnitureShowroom.Pieces().Count, added, "the game's furniture: every kind and every other model of the containers");
+                var models = new HashSet<(PropKind, byte)>(); // (a kind stands there with its broken and look-alike models)
                 for (int i = own; i < layout.Props.Count; i++)
                 {
                     var p = layout.Props[i];
-                    Assert.IsTrue(kinds.Add(p.Kind), $"{p.Kind} twice");
+                    Assert.IsTrue(models.Add((p.Kind, p.Look)), $"{p.Kind}{PropLooks.Suffix(p.Look)} twice");
                     Assert.IsTrue(layout.Showroom.Contains(new Vector2(p.Position.x, p.Position.z)), $"{p.Kind} on the platform");
                     Assert.IsTrue(layout.IsInside(p.Position + Vector3.up), "no gas up there");
                     Assert.IsNull(layout.Plan.RoomAt(p.Position), $"{p.Kind} in no room of the house");

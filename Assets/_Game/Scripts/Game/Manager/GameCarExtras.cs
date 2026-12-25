@@ -73,7 +73,7 @@ namespace Stealth.Game
             }
             m_Game.TeleportCharge = 0;
             m_Game.Banner(Loc.Pack("banner.teleport", presser.Nick));
-            m_Game.Features.SoundServer(Audio.GameSound.Stun, car.transform.position + Vector3.up);
+            m_Game.Features.SoundServer(Audio.GameSound.Stun, car.transform.position + Vector3.up, presser);
         }
 
         /// <summary>Peers: the server's cassette.</summary>
@@ -91,6 +91,7 @@ namespace Stealth.Game
             if (player == null || m_Game.Upgrades.Level(CarUpgrade.Radio) <= 0 || !m_Game.Sewer.AtCar(player.transform.position)) return;
             var inv = player.GetComponent<PlayerInventory>();
             if (inv == null || !inv.TakeCassetteServer(index, out int song)) return;
+            inv.ItemNoiseServer();
             int was = m_Game.Cassette;
             m_Game.Cassette = song;
             if (was >= 0 && !inv.GiveServer(ItemCatalog.Cassette, (byte)was))

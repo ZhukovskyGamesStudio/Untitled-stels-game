@@ -34,6 +34,7 @@ Claude works in `george` and makes no branches of its own; `main` only when aske
 | `stealth-net` | replication, RPC, session, reconnecting |
 | `blender-modeling` | any model in `Tools/Blender` (the tools) |
 | `designed-model` | create or improve a model: the pilot method (fridge, kitchen, lockers) |
+| `enemy-models` | a new or remade enemy at the guards' and the nurse's quality: concept, body, bake, skeleton, takes, builder, tests |
 
 **Write new details into your subsystem's skill**, not here. CLAUDE.md holds only what concerns every task.
 

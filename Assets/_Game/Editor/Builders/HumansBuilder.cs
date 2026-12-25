@@ -583,6 +583,8 @@ namespace Stealth.EditorTools
                 && existing.parameters.Any(p => p.name == "Stride") && existing.parameters.Any(p => p.name == "ClimbPhase")
                 && existing.layers[HumanLayers.Legs].avatarMask == null
                 && existing.layers[HumanLayers.Legs].stateMachine.states.All(s => s.state.iKOnFeet)
+                && existing.layers[HumanLayers.Legs].stateMachine.states.Any(s => s.state.motion is BlendTree tree
+                    && tree.children.Any(m => m.motion == crouchWalk && Mathf.Approximately(m.threshold, HumanMath.CrouchTakeSpeed))) // (the take's own speed)
                 && existing.animationClips.All(c => c != null) && (idle == null || existing.animationClips.Contains(idle))) return existing;
             AssetDatabase.DeleteAsset(HumanControllerPath);      // generated, never tuned by hand
             var c = AnimatorController.CreateAnimatorControllerAtPath(HumanControllerPath);

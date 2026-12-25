@@ -129,14 +129,14 @@ namespace Stealth.Player
             {
                 if (m_Player.Traumas == Trauma.None || !inv.TakeHeldServer(ItemCatalog.Medkit)) return true;
                 m_Player.UseActions.HealServer(Cure.All);
-                Features?.SoundServer(Audio.GameSound.Heal, m_Player.Hands);
+                Features?.SoundServer(Audio.GameSound.Heal, m_Player.Hands, m_Player);
                 return true;
             }
             if (e.Shape == ItemCatalog.Bandage)
             {
                 if (m_Player.Traumas == Trauma.None || !inv.TakeHeldServer(ItemCatalog.Bandage)) return true;
                 m_Player.UseActions.HealServer(Cure.One);
-                Features?.SoundServer(Audio.GameSound.Bandage, m_Player.Hands);
+                Features?.SoundServer(Audio.GameSound.Bandage, m_Player.Hands, m_Player);
                 return true;
             }
             if (e.Shape == ItemCatalog.Espresso) return m_Player.CraftedGear.DrinkEspressoServer(inv);
@@ -144,7 +144,7 @@ namespace Stealth.Player
             {
                 if (!inv.TakeHeldServer(ItemCatalog.Coffee)) return true;
                 m_Player.CoffeeUntil = System.Math.Max(m_Player.CoffeeUntil, Session.ServerTime) + Gear.CoffeeSeconds;
-                Features?.SoundServer(Audio.GameSound.Drink, m_Player.Hands + Vector3.up * 0.3f);
+                Features?.SoundServer(Audio.GameSound.Drink, m_Player.Hands + Vector3.up * 0.3f, m_Player);
                 return true;
             }
             return false;
