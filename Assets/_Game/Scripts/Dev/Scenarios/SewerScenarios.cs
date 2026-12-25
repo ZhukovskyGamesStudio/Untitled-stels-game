@@ -98,14 +98,13 @@ namespace Stealth.Dev
                 foreach (var r in rs) bounds.Encapsulate(r.bounds);
                 Log($"piece {piece.name}: x {bounds.min.x:0.0}..{bounds.max.x:0.0} z {bounds.min.z:0.0}..{bounds.max.z:0.0} y {bounds.min.y:0.0}..{bounds.max.y:0.0}");
             }
-            bool fog = RenderSettings.fog;
-            RenderSettings.fog = false;
+            ClearAir();
             Me.Placement.TeleportOwner(sewer.transform.TransformPoint(new Vector3(plan.End * 0.6f, 30f, 0f)), Quaternion.LookRotation(Vector3.right));
             Me.Motor.SetPitch(89f);
             yield return new WaitForSeconds(0.5f);
-            RenderSettings.fog = false;
+            ClearAir();
             yield return Shot("02f_from_above");
-            RenderSettings.fog = fog;
+            RestoreAir();
             Log($"hall: ways {gm.RouteOptions.Count}, bars {string.Join(",", sewer.Branches.Select(b => b.Grate != null && b.Grate.activeSelf ? "x" : "o"))}");
 
             // the van's doors stand open for the scenario (one sits down only through an open door)

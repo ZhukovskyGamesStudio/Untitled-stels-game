@@ -591,7 +591,7 @@ namespace Stealth.Dev
             stairs.GetComponent<StairLook>().Configure(l.Seed);
             VisualStyles.Dress(stairs);
             var lamp = Object.Instantiate(GameManager.Instance.Art.FloorLamp, at + new Vector3(5.5f, 0f, 5.5f), Quaternion.identity);
-            RenderSettings.fog = false;
+            ClearAir();
             var frame = stairs.transform.Find("Looks");
             Vector3 P(float u, float y, float v) => frame != null ? frame.TransformPoint(new Vector3(u, y, v)) : at + new Vector3(u, y, v);
             var mid = P(2f, 1.6f, 2f);
@@ -607,13 +607,14 @@ namespace Stealth.Dev
                 ForceStairs(look);
                 foreach (var (name, from, to) in views)
                 {
-                    RenderSettings.fog = false;
+                    ClearAir();
                     LookAtFrom(new Pose(from, Quaternion.LookRotation(Flat(to - from).sqrMagnitude > 1e-4f ? Flat(to - from) : Vector3.forward)), to);
                     yield return new WaitForSeconds(0.35f);
                     yield return Shot($"{(StairStyle)look}_{name}");
                 }
             }
             ForceStairs(-1);
+            RestoreAir();
             Log($"stairs: {StairStyles.Count} looks × {views.Length} views (style {VisualStyles.Current?.name})");
             Object.Destroy(stairs);
             Object.Destroy(lamp);

@@ -61,6 +61,11 @@ namespace Stealth.Game
         public static bool LiveStillLamps;
         /// <summary>The ceiling grids' fixtures without a light of their own have no highlight (PanelLights; -perfoff carried, any run).</summary>
         public static bool NoCarriedRects;
+        /// <summary>
+        /// The engine's fog has no density: clear air for a scenario's far view. The fog itself is never switched off —
+        /// the build holds no variants of the game's shaders without it (ShaderVariantRules).
+        /// </summary>
+        public static bool ClearAir;
         /// <summary>The local player's flashlight shines as if switched on (perf scenarios: what the beam's shadow map costs).</summary>
         public static bool ForceFlashlight;
         /// <summary>The lamps' shadow budget instead of LightBudget.Budget, 0 = the game's (perf scenarios compare budgets).</summary>
@@ -145,6 +150,7 @@ namespace Stealth.Game
             LampBake = default;
             LiveStillLamps = default;
             NoCarriedRects = default;
+            ClearAir = default;
             ForceFlashlight = default;
             ShadowBudget = default;
             ShapeSkip = -1;
