@@ -140,7 +140,7 @@ namespace Stealth.Level
         /// Rays a frame gives the rooms that are baked anew (a trial: a code default; a scenario's -rebakerays n, "all" a room at
         /// once). A room of the hospital baked whole in one frame took it 64–103 ms (2026-12-26).
         /// </summary>
-        public const long RaysAFrame = 300_000;
+        public const long RaysAFrame = 600_000;
         /// <summary>What a part costs at the least, in rays: its dispatch, however few points it asks.</summary>
         const long UnitFloor = 20_000;
         /// <summary>The rays the parts baked anew in this house were counted to cost (a scenario measures the count against the frames).</summary>
