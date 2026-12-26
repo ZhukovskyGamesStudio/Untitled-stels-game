@@ -10,9 +10,9 @@
 #   hats, headphones                                       → the same two
 #   paint     the maps (after every one of these: a layout is not the same twice)      → maps/<item>_*.png
 #   skin      the skin's and the eyes' maps, the masks     → maps/skin_*.png
-#   strands   the hair's atlas                             → maps/strands.png
+#   strands   the hair's atlases                           → maps/strands.png, locks.png (the hairstyles')
 #   head      skin, eyes, lashes                           → head.blend
-#   hair      brows, stubble; cuts: the hairstyles grown from the scalp, the beard; groom: the ones read off sculpts → brows.blend, items/…
+#   hair      brows, stubble; cuts: the hairstyles, the beard   → brows.blend, items/…
 #   pack      as the game's files                          → Models/Humans, Textures/Humans
 # JOBS=3: how many Blenders at once. FROM=tailor|paint|pack: begin there (the cloth, the mesh, the maps are there already).
 # Logs: <trial>/logs/<step>_<item>.log. Ends with 1 and a list when anything failed (a failed item's old file is taken away).
@@ -33,8 +33,7 @@ TOPS="hoodie shirt vest jumper parka tracksuit trench"
 SHOES="sneakers red_sneakers boots flats"
 HATS="beanie cap beret torch glasses"
 CUTS="messy crop buzz bun bob"                                               # (each with a file of its own for every hat)
-GROWN="long veil curtains sidepart layered loose wavy flipped shag feathered ringlets curls ringed coils antennae rolls bouffant sweep dreads neatbun highbun topknot frontbun loops pineapple mohawk"          # (one for all hats)
-SCULPTED="$(cd "$here/../human_hair/fitted" && ls *.npz | sed 's/\.npz$//' | tr '\n' ' ')"
+GROWN="long veil curtains sidepart layered loose wavy flipped shag feathered ringlets curls ringed coils antennae rolls bouffant sweep dreads neatbun highbun topknot frontbun loops pineapple mohawk tousled chopped close fade undercut quiff flames halves forelock cornrows afro short_afro"          # (one for all hats)
 OWN="hoodie jeans sneakers messy"                                            # (what the base wears rides in its file: HumansBuilder makes no item of it)
 
 has() { case " $1 " in *" $2 "*) true ;; *) false ;; esac; }
@@ -56,7 +55,6 @@ make() {
     elif has "$HATS" "$i"; then from tailor "$i" b hats "$i" && painted "$i"
     elif [ "$i" = headphones ]; then from tailor "$i" b headphones && painted "$i"
     elif has "$CUTS $GROWN beard" "$style"; then from tailor "$i" b cuts "$i"
-    elif has "$SCULPTED" "$i"; then from tailor "$i" b groom "$i"
     elif [ "$i" != stubble ] && [ "$i" != base ]; then echo "no such item: $i"; return 1               # (these two: made with the head)
     fi
 }
@@ -71,14 +69,14 @@ one() {
 }
 all() { local i; for i in "$@"; do while [ "$(jobs -rp | wc -l)" -ge "${JOBS:-3}" ]; do sleep 1; done; one "$i" & done; wait; }
 stop() { echo "NOT BUILT: $(sort -u "$to/logs/failed" | tr '\n' ' ')"; exit 1; }
-figure() { step skin all python "$here/skin.py" "$to/maps" && step strands all python "$here/strands.py" "$to/maps" && step head all b head && step hair all b hair || { echo head >> "$to/logs/failed"; stop; }; }
+figure() { step skin all python "$here/skin.py" "$to/maps" && step strands all python "$here/strands.py" "$to/maps" && step locks all python "$here/locks.py" "$to/maps" && step head all b head && step hair all b hair || { echo head >> "$to/logs/failed"; stop; }; }
 
 mkdir "$to/.lock" 2>/dev/null || { echo "another build runs in $to (or was killed: then remove $to/.lock)"; exit 1; }
 trap 'rmdir "$to/.lock"' EXIT
 rm -f "$to/logs/failed"
 if [ $# -eq 0 ]; then
     [ $first -ge 2 ] || figure
-    set -- $TROUSERS $TOPS $SHOES $HATS headphones stubble beard $(for c in $CUTS; do echo $c $c@beret $c@beanie $c@cap; done) $(for c in $GROWN; do echo $c $c@hat; done) $SCULPTED base
+    set -- $TROUSERS $TOPS $SHOES $HATS headphones stubble beard $(for c in $CUTS; do echo $c $c@beret $c@beanie $c@cap; done) $(for c in $GROWN; do echo $c $c@hat; done) base
 elif has "$*" head; then figure
 fi
 rest=(); base=

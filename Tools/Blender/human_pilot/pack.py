@@ -78,6 +78,11 @@ def put(o, rig):
         raise SystemExit(f"{o.name}: a broken mesh: {bad}")
 
 
+def looks(out):
+    """What the game's hair material asks of an item (its sidecar's): how much it shines, which picture its cards are cut out of."""
+    return {k: o[k] for o in out for k in ("sheen", "strands") if k in o}
+
+
 def tell(what, out):
     n = 0
     for o in out:
@@ -101,7 +106,7 @@ def main():
         if what != "base":
             out = dressed(folder, what, rig)
             tell(what, out)
-            human.export_item(rig, out, "base", what, **{"sheen": o["sheen"] for o in out if "sheen" in o})
+            human.export_item(rig, out, "base", what, **looks(out))
             continue
         out = []
         for o in objects(os.path.join(folder, "head.blend")) + objects(os.path.join(folder, "brows.blend")):
@@ -116,9 +121,15 @@ def main():
         tell("base", out)
         for k in KINDS + ("soft_base", "paint1", "paint2", "paint3"):
             shutil.copy(os.path.join(folder, "maps", f"skin_{k}.png"), os.path.join(human.TEXTURES, f"human_base_skin_{k}.png"))
-        shutil.copy(os.path.join(folder, "maps", "strands.png"), os.path.join(human.TEXTURES, "hair_strands.png"))
+        for k in ("strands", "locks"):
+            shutil.copy(os.path.join(folder, "maps", k + ".png"), os.path.join(human.TEXTURES, f"hair_{k}.png"))
         anim.animate(rig)
         human.export(rig, out, "base")
+        path = os.path.join(human.OUT, "human_base.json")
+        with open(path, encoding="utf-8") as f:
+            car = json.load(f)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({**car, **looks(out)}, f, indent=1)
 
 
 main()

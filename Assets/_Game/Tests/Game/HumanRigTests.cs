@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Stealth.Configs;
@@ -17,11 +18,46 @@ namespace Stealth.Tests
         [Test]
         public void TheStrandsPictureIsImportedForHair()
         {
-            var strands = (UnityEditor.TextureImporter)UnityEditor.AssetImporter.GetAtPath("Assets/_Game/Art/Textures/Humans/hair_strands.png");
-            Assert.IsTrue(strands.mipmapEnabled && strands.sRGBTexture);
-            Assert.GreaterOrEqual(strands.anisoLevel, 8, "cards seen along their length are what a head of hair is made of");
-            Assert.AreEqual(TextureWrapMode.Clamp, strands.wrapMode);
-            Assert.AreEqual(UnityEditor.TextureImporterCompression.CompressedHQ, strands.textureCompression, "three numbers a texel, not a colour");
+            foreach (var picture in new[] { "hair_strands", "hair_locks" })
+            {
+                var strands = (UnityEditor.TextureImporter)UnityEditor.AssetImporter.GetAtPath($"Assets/_Game/Art/Textures/Humans/{picture}.png");
+                Assert.IsTrue(strands.mipmapEnabled && strands.sRGBTexture, picture);
+                Assert.GreaterOrEqual(strands.anisoLevel, 8, $"{picture}: cards seen along their length are what a head of hair is made of");
+                Assert.AreEqual(TextureWrapMode.Clamp, strands.wrapMode, picture);
+                Assert.AreEqual(UnityEditor.TextureImporterCompression.CompressedHQ, strands.textureCompression, $"{picture}: three numbers a texel, not a colour");
+            }
+        }
+
+        /// <summary>
+        /// A hairstyle grown strand by strand (cut out of hair_locks) has its hairs counted — the shade inside it, in the third and fourth
+        /// UV (Stealth/Hair, Deep); lost on the way through the model file, the hair is lit through and through. By the light's way they are
+        /// counted in the card's own axes: the import must read the same ones off the picture, or the shade falls on the wrong side.
+        /// </summary>
+        [Test]
+        public void HairGrownStrandByStrandKnowsItsOwnShade()
+        {
+            int seen = 0;
+            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/_Game/Prefabs/Player" }))
+                foreach (var r in UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid)).GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    if (r.sharedMaterial == null || !r.sharedMaterial.HasProperty("_Absorb")) continue;
+                    bool grown = r.sharedMaterial.GetTexture("_BaseMap")?.name == "hair_locks";
+                    Assert.AreEqual(r.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord2), grown,
+                        $"{r.name} of {r.sharedMesh.name}: its cards are cut out of the other hair picture (the material is older than the model: Tools/dev.sh humans)");
+                    if (!grown) continue;
+                    seen++;
+                    var count = new List<Vector2>();
+                    var way = new List<Vector2>();
+                    r.sharedMesh.GetUVs(2, count);
+                    r.sharedMesh.GetUVs(3, way);
+                    Assert.AreEqual(r.sharedMesh.vertexCount, count.Count, $"{r.name} of {r.sharedMesh.name}: its hairs are not counted");
+                    Assert.AreEqual(r.sharedMesh.vertexCount, way.Count, $"{r.name} of {r.sharedMesh.name}: … by the light's way");
+                    Assert.Greater(count.Max(c => c.x), 5f, $"{r.name}: nothing lies deep in it");
+                    Assert.Greater(r.sharedMaterial.GetFloat("_Absorb"), 0f, r.sharedMaterial.name);
+                    Assert.Greater(DeeperInwardsShare(r.sharedMesh, count, way), 0.7f, $"{r.sharedMesh.name}: more hairs lie towards the head than away from it");
+                    Assert.Less(MirroredShare(r.sharedMesh), 0.15f, $"{r.sharedMesh.name}: cards whose hairs the shader takes to run the other way");
+                }
+            Assert.Greater(seen, 90, "every hairstyle, each with its hat versions, and the beard are grown (Tools/Blender/human_pilot/build.sh)");
         }
 
         /// <summary>
@@ -41,6 +77,39 @@ namespace Stealth.Tests
                 Assert.Greater(m.GetFloat("_SpecStrength"), 0f, m.name);
             }
             Assert.Greater(seen, 50, "the hair materials are looked for where they are");
+        }
+
+        /// <summary>The share of hair's points at which the hairs, counted by the light's way in the shader's own axes, grow in number towards the head.</summary>
+        static float DeeperInwardsShare(Mesh mesh, List<Vector2> count, List<Vector2> way)
+        {
+            var (v, n, t) = (mesh.vertices, mesh.normals, mesh.tangents);
+            Vector3 middle = mesh.bounds.center;
+            int inwards = 0, all = 0;
+            for (int i = 0; i < v.Length; i++)
+            {
+                if (count[i].y == 0f && way[i] == Vector2.zero) continue;       // (the felt on the scalp: as dark from every side)
+                Vector3 more = (Vector3)t[i] * count[i].y + Vector3.Cross(n[i], t[i]) * (t[i].w * way[i].x) + n[i] * way[i].y;
+                all++;
+                if (Vector3.Dot(more, n[i] + (v[i] - middle).normalized) < 0f) inwards++;
+            }
+            return inwards / Mathf.Max(1f, all);
+        }
+
+        /// <summary>The share of a mesh's triangles on which "along the picture" as a shader makes it — cross(normal, tangent) · w — is not where the picture's v runs.
+        /// (Never none: a card that twists shows its back for a stretch, while its normals go on looking out of the hair.)</summary>
+        static float MirroredShare(Mesh mesh)
+        {
+            var (v, n, t, uv, tri) = (mesh.vertices, mesh.normals, mesh.tangents, mesh.uv, mesh.triangles);
+            int bad = 0;
+            for (int i = 0; i < tri.Length; i += 3)
+            {
+                int a = tri[i], b = tri[i + 1], c = tri[i + 2];
+                Vector2 d1 = uv[b] - uv[a], d2 = uv[c] - uv[a];
+                float det = d1.x * d2.y - d2.x * d1.y;
+                Vector3 up = ((v[c] - v[a]) * d1.x - (v[b] - v[a]) * d2.x) * Mathf.Sign(det);
+                if (Vector3.Dot(Vector3.Cross(n[a], t[a]) * t[a].w, up) < 0f) bad++;
+            }
+            return bad / (tri.Length / 3f);
         }
 
         [Test]
@@ -437,8 +506,8 @@ namespace Stealth.Tests
             }
             // (~21.5 thousand and the hair cards: the head 6500 with the eyes, nose and lips held, each hand 3000 — fingers were
             // octagons, a lip six segments —, a hairstyle's cards up to ~9 thousand)
-            // (the hair is cards alone now — layers of locks over the scalp, up to ~18 thousand for a bob — and the four brows
-            // of hairs lie in the model, one shown)
+            // (the hair is cards alone now — layers of locks over the scalp, ~21 thousand for this one, up to ~29 thousand for others — and
+            // the four brows of hairs lie in the model, one shown)
             Assert.That(triangles, Is.InRange(9000, 60000), "the triangle budget of a player");
             // the four are different people on the one model: their presets differ — in height too —, the mesh is shared
             var presets = GameConfig.Load().Styles.PlayerHumans.Select(h => h.GetComponent<HumanRig>().PresetLook).ToArray();

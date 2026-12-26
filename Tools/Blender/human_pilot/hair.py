@@ -1,11 +1,6 @@
-"""Hair as cards, grown from the scalp (the cuts themselves: cuts.py). The pilot's (messy): months without a barber — thick, uneven, pushed aside, grown from the scalp in layers.
-
-  under    short wide locks close to the skull, dark: no skin shows between those above
-  main     the mass: locks combed from the crown's whorl, drawn together into bigger ones, down over the ears' tops
-  top      narrower ones over them, less obedient
-  loose    single hairs off the outline; short ones along the hairline, so that it has no edge
-  nape     two rows of short hair laid on the skin
-  cap      hair drawn on the scalp's own shape, close to the skin: what a gap between the locks shows
+"""What all hair on the head stands on — where it grows (hairline), which way it lies (comb), how high it may stand (worn), the skin it takes its
+weights from (Head), its game mesh (mesh) — and the hair that is no hairstyle: the four brows with their lashes, the stubble.
+(The hairstyles and the beard: cuts.py, falls.py, tied.py, beards.py, laid of their hairs by grown.py.)
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/human_pilot/hair.py -- <trial folder>
 Reads <trial>/head.blend; writes <trial>/items/stubble.blend and brows.blend (Brows0 … 3, the lashes with each)."""
@@ -43,6 +38,8 @@ def hairline(p):
     side = np.abs(p[:, 0])
     line = np.interp(p[:, 1], [-0.12, -0.085, -0.062, -0.040, -0.012, 0.018, 0.040, 0.085], [1.722, 1.720, 1.700, 1.660, 1.650, 1.600, 1.572, 1.562])
     line = line + 0.010 * np.exp(-((side - 0.043) / 0.014) ** 2) * step(-p[:, 1], 0.05, 0.08)       # (the temples a little back)
+    a = p[:, 0] * 9 + p[:, 1] * 7
+    line = line + 0.0011 * np.sin(a * 31 + 1) + 0.0009 * np.sin(a * 67 + 2) + 0.0006 * np.sin(a * 143)                    # (nobody's is a ruled line)
     ear = np.hypot((p[:, 1] - 0.012) / 0.026, (p[:, 2] - 1.648) / np.where(p[:, 2] > 1.648, 0.029, 0.040))
     return np.where(in_the_ear(p), -0.02, np.minimum(p[:, 2] - line, np.where(side > 0.070, (ear - 1) * 0.03, 1.0)))
 
@@ -140,85 +137,35 @@ def comb(p, n):
     return unit(way - n * (way * n).sum(1, keepdims=True))
 
 
-def grow(head, p, n, length, lift, off, seed, steps=7, droop=0.35, curl=0.12, locks=0, own=0.35, comb=comb, worn=worn):
-    """Locks from roots p: (count, steps + 1, 3) points, lying `off` over the skin (metres, one per lock). `comb`: which way they lie,
-    `worn`: how high they may stand."""
+def outwards(x, skin):
+    """Which way is out of the hair at points: as the skin under them looks and away from the skull. At the nape and behind the jaw the skull's
+    middle is above, "away from it" is down along the neck: there cards were turned to the light with their inner side — pale chips."""
+    out = unit(x - SKULL)
+    return unit(skin + out * np.clip((skin * out).sum(-1, keepdims=True), 0, 1))
+
+
+def strips(head, lines, wide, taper, names, roll, seed):
+    """Cards along lines (n, k, 3) on the skin, `wide` (n,), `taper` of it at their ends: vertices, faces, uv, card uv, normals."""
     rng = np.random.default_rng(seed)
-    N = len(p)
-    q = np.empty((N, steps + 1, 3))
-    q[:, 0] = p - n * 0.001
-    lift = np.broadcast_to(np.asarray(lift, float), N)
-    way = comb(p, n)
-    way = unit(way + rng.normal(0, own, (N, 3)) * (1 - np.abs(n)))
-    at = q[:, 0].copy()
-    phase, wave = rng.uniform(0, 6.28, N), rng.uniform(0.7, 1.4, N)
-    h = (length / steps)[:, None]
-    if locks:
-        pick = rng.choice(N, locks, replace=False)
-        lead = pick[np.argmin(((p[:, None] - p[pick][None]) ** 2).sum(-1), 1)]
-    for i in range(1, steps + 1):
-        t = i / steps
-        c, cn, d = head.near(at)
-        flow = comb(c, cn)
-        way = unit(0.62 * way + 0.38 * flow + np.array((0, 0, -droop * t))[None] * 0.5)
-        side = np.cross(way, cn)
-        turn = curl * np.sin(phase + wave * t * 5.0)
-        go = unit(way + side * turn[:, None] + cn * (lift * (1 - t) ** 2 * 1.5 - 0.10 * t)[:, None])
-        at = at + go * h
-        c, cn, d = head.near(at)
-        press = worn(at)
-        want = off * np.sin(np.clip(t * 1.9, 0, np.pi / 2)) * (1 - 0.25 * t)
-        at = at + cn * (np.maximum(want - d, 0) + 0.45 * np.minimum(want - d, 0) * (d < 0.05))[:, None]
-        c, cn, d = head.near(at)
-        at = at - cn * (np.maximum(d - press, 0) * (press < 1))[:, None]
-        q[:, i] = at
-        way = unit(q[:, i] - q[:, i - 1])
-    if locks:                                                                       # (hair hangs together: tips drawn to the lock's own)
-        t = np.linspace(0, 1, steps + 1)[None, :, None] ** 1.4
-        q = q + (q[lead] - q) * t * rng.uniform(0.35, 0.8, (N, 1, 1)) * (np.linalg.norm(q[lead][:, -1] - q[:, -1], axis=1) < 0.045)[:, None, None]
-    return q
-
-
-def off_the_ears(q):
-    """Which locks do not lie on an ear (the whole of it is his; a lock behind or before it goes on)."""
-    ear = (np.abs(q[..., 0]) > 0.071) & (np.hypot((q[..., 1] - 0.016) / 0.022, (q[..., 2] - 1.645) / 0.034) < 1)
-    return ear.mean(1) < 0.15
-
-
-def strips(parts):
-    """Cards from [(lines (n, k, 3), widths (n,), taper, areas, shade (n,), roll)]: vertices, faces, uv, card uv, normals."""
-    V, F, U, C, M = [], [], [], [], []
-    for lines, wide, taper, names, shade, roll, head, seed, *faces in parts:
-        rng = np.random.default_rng(seed)
-        ok = off_the_ears(lines) if not faces else np.ones(len(lines), bool)
-        lines, wide, shade = lines[ok], wide[ok], shade[ok]
-        N, K, _ = lines.shape
-        along = unit(np.gradient(lines, axis=1))
-        flat = lines.reshape(-1, 3)
-        n = faces[0] if faces else head.near(flat)[1]                    # (which way the cards look: from the skin, or as told — a knot)
-        n = n.reshape(N, K, 3)
-        n = unit(n - along * (n * along).sum(-1, keepdims=True))
-        side = np.cross(along, n)
-        a = rng.normal(0, roll, N)[:, None, None] * np.linspace(0.3, 1, K)[None, :, None]
-        side = side * np.cos(a) + n * np.sin(a)
-        t = np.linspace(0, 1, K)
-        w = (wide[:, None] * np.interp(t, (0, 0.25, 1), (0.75, 1.0, taper)))[..., None] / 2
-        area = np.array([AREAS[names[i]] for i in rng.integers(0, len(names), N)])
-        flip = rng.random(N) < 0.5
-        base = sum(len(v) for v in V)
-        L, R = lines - side * w, lines + side * w
-        V.append(np.stack([L, R], 2).reshape(-1, 3))
-        out = unit(lines - SKULL)
-        nn = unit(0.60 * out + 0.40 * np.cross(side, along) * np.sign((np.cross(side, along) * out).sum(-1, keepdims=True)))
-        M.append(np.repeat(nn[:, :, None], 2, 2).reshape(-1, 3))
-        u0, u1 = np.where(flip, area[:, 2], area[:, 0]), np.where(flip, area[:, 0], area[:, 2])
-        v = area[:, 1:2] + (area[:, 3:] - area[:, 1:2]) * t[None]
-        U.append(np.stack([np.stack([np.repeat(u0[:, None], K, 1), v], -1), np.stack([np.repeat(u1[:, None], K, 1), v], -1)], 2).reshape(-1, 2))
-        s = shade[:, None] * np.interp(t, (0, 0.45, 1), (0.42, 0.9, 1.0))[None]
-        C.append(across(s, flip))
-        i = (np.arange(N)[:, None] * K + np.arange(K - 1)[None]).ravel() * 2 + base
-        F.append(np.stack([i, i + 1, i + 3, i + 2], 1))
-    return (np.concatenate(a) for a in (V, F, U, C, M))
+    N, K, _ = lines.shape
+    along = unit(np.gradient(lines, axis=1))
+    n = head.near(lines.reshape(-1, 3))[1].reshape(N, K, 3)
+    out = outwards(lines, n)
+    n = unit(n - along * (n * along).sum(-1, keepdims=True))
+    side = np.cross(along, n)
+    a = rng.normal(0, roll, N)[:, None, None] * np.linspace(0.3, 1, K)[None, :, None]
+    side = side * np.cos(a) + n * np.sin(a)
+    t = np.linspace(0, 1, K)
+    w = (wide[:, None] * np.interp(t, (0, 0.25, 1), (0.75, 1.0, taper)))[..., None] / 2
+    area = np.array([AREAS[names[i]] for i in rng.integers(0, len(names), N)])
+    flip = rng.random(N) < 0.5
+    nn = unit(0.60 * out + 0.40 * np.cross(side, along) * np.sign((np.cross(side, along) * out).sum(-1, keepdims=True)))
+    u0, u1 = np.where(flip, area[:, 2], area[:, 0]), np.where(flip, area[:, 0], area[:, 2])
+    v = area[:, 1:2] + (area[:, 3:] - area[:, 1:2]) * t[None]
+    i = (np.arange(N)[:, None] * K + np.arange(K - 1)[None]).ravel() * 2
+    return (np.stack([lines - side * w, lines + side * w], 2).reshape(-1, 3), np.stack([i, i + 1, i + 3, i + 2], 1),
+            np.stack([np.stack([np.repeat(u0[:, None], K, 1), v], -1), np.stack([np.repeat(u1[:, None], K, 1), v], -1)], 2).reshape(-1, 2),
+            across(np.tile(np.interp(t, (0, 0.45, 1), (0.42, 0.9, 1.0)), (N, 1)), flip), np.repeat(nn[:, :, None], 2, 2).reshape(-1, 3))
 
 
 def across(shade, flip):
@@ -228,16 +175,15 @@ def across(shade, flip):
     return np.stack([np.stack([x, shade], -1), np.stack([-x, shade], -1)], 2).reshape(-1, 2)
 
 
-def laid(head, p, n, way, long_, wide, names, off, card, along=4, across=4, start=-0.5):
-    """Patches of short hair lying on the skin all over, `off` above it, from p along `way` (start: where p is on the patch); none of it
-    in an ear."""
+def laid(head, p, n, way, long_, wide, names, off, card, along=4, across=4):
+    """Patches of short hair lying on the skin all over, `off` above it, p in the middle of each, along `way`; none of it in an ear."""
     way = unit(way - n * (way * n).sum(1, keepdims=True))
     side = np.cross(way, n)
     V, F, U = [], [], []
     for i in range(len(p)):
         a = AREAS[names[i % len(names)]]
         grid = [(r, c) for r in np.linspace(0, 1, along) for c in np.linspace(0, 1, across)]
-        V += [p[i] + way[i] * long_[i] * (r + start) + side[i] * wide[i] * (c - 0.5) for r, c in grid]
+        V += [p[i] + way[i] * long_[i] * (r - 0.5) + side[i] * wide[i] * (c - 0.5) for r, c in grid]
         U += [(a[0] + (a[2] - a[0]) * c, a[1] + (a[3] - a[1]) * r) for r, c in grid]
         F += [tuple(len(grid) * i + r * across + c + k for k in (0, 1, across + 1, across)) for r in range(along - 1) for c in range(across - 1)]
     on, m, _ = head.near(np.array(V))
@@ -246,50 +192,42 @@ def laid(head, p, n, way, long_, wide, names, off, card, along=4, across=4, star
     return on + m * off, F, np.array(U), np.tile(np.array(card, float), (len(on), 1)), m
 
 
+def facing(v, f, n):
+    """The faces turned to the side their points' normals look to. A card is seen from both sides, but the game reads which way its hairs run
+    off the picture and the face's side together: on a card turned from its normal they ran, and its hairs were counted (grown.py), mirrored."""
+    out, f = [], [tuple(int(i) for i in q) for q in f]
+    for q in f:
+        halves = [np.cross(v[q[i]] - v[q[0]], v[q[i + 1]] - v[q[0]]) for i in range(1, len(q) - 1)]
+        a = sum(halves)
+        if len(q) > 3 and a @ a < 0.04 * sum(np.linalg.norm(h) for h in halves) ** 2:      # (folded over itself: it has no side, Blender gives its corners no normal)
+            out += facing(v, [(q[0], q[i], q[i + 1]) for i in range(1, len(q) - 1)], n)
+        else:
+            out.append(q[::-1] if a @ n[list(q)].sum(0) < 0 else q)
+    return out
+
+
 def mesh(name, parts, head, weights=None):
-    v, f, uv, card, n = parts if isinstance(parts, tuple) else strips(parts)
+    v, f, uv, card, n, *counted = parts
+    v, n = np.asarray(v, float), np.asarray(n, float)
+    n = np.where(np.linalg.norm(n, axis=1, keepdims=True) > 1e-3, n, unit(v - SKULL))              # (a tip rolled up on itself has none)
+    f = facing(v, f, n)
     me = bpy.data.meshes.new(name)
-    me.from_pydata([tuple(p) for p in v], [], [tuple(int(i) for i in q) for q in f])
+    me.from_pydata([tuple(p) for p in v], [], f)
     loop = np.empty(len(me.loops), np.int32)
     me.loops.foreach_get("vertex_index", loop)
-    for layer, a in (("UVMap", uv), ("Card", card)):
+    for layer, a in (("UVMap", uv), ("Card", card), *zip(("Count", "Way"), counted)):
         me.uv_layers.new(name=layer).data.foreach_set("uv", a[loop].astype(np.float32).ravel())
     me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
     me.normals_split_custom_set_from_vertices([tuple(q) for q in n])
     o = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(o)
-    bones, w = (weights or head.weigh)(np.asarray(v, float))
+    bones, w = (weights or head.weigh)(v)
     for k in np.nonzero(w.max(0) > 0.001)[0]:
         group = o.vertex_groups.new(name=bones[k])
         for i in np.nonzero(w[:, k] > 0.001)[0]:
             group.add([int(i)], float(w[i, k]), "REPLACE")
     print("HAIR", name, sum(len(q) - 2 for q in f), "triangles")
     return o
-
-
-def messy(head):
-    """(cards to be: strips' tuples, what lies on the skin: arrays)."""
-    inside = lambda soft: (lambda p: step(hairline(p) - 0.013 * step(p[:, 1], 0.020, 0.040), 0.0, soft))                 # (no long lock grows on the nape)
-    rng = np.random.default_rng(2)
-    locks = [f"lock{i}" for i in range(6)]
-    parts = []
-    long = lambda p: 0.040 + 0.040 * step(p[:, 2], 1.68, 1.75) - 0.014 * step(p[:, 1], 0.0, 0.06) * (1 - step(p[:, 2], 1.62, 1.68))
-    p, n = head.scatter(230, inside(0.004), 11)
-    parts.append((grow(head, p, n, long(p) * 0.55, 0.1, np.full(len(p), 0.0025), 21, steps=4, own=0.25), np.full(len(p), 0.021), 0.8, locks, np.full(len(p), 0.34), 0.05, head, 31))
-    p, n = head.scatter(420, inside(0.010), 12)
-    parts.append((grow(head, p, n, long(p) * rng.uniform(0.6, 1.15, len(p)), 0.45, rng.uniform(0.005, 0.011, len(p)), 22, locks=75), rng.uniform(0.009, 0.016, len(p)), 0.75, locks,
-                  rng.uniform(0.55, 0.80, len(p)), 0.22, head, 32))
-    p, n = head.scatter(190, lambda q: step(hairline(q), 0.004, 0.02) * (0.25 + 0.75 * step(q[:, 2], 1.68, 1.74)), 13)
-    parts.append((grow(head, p, n, long(p) * rng.uniform(0.8, 1.25, len(p)), 0.8, rng.uniform(0.010, 0.018, len(p)), 23, locks=60, own=0.5, curl=0.25), rng.uniform(0.007, 0.012, len(p)), 0.7, locks,
-                  rng.uniform(0.82, 1.0, len(p)), 0.4, head, 33))
-    p, n = head.scatter(90, inside(0.02), 14)
-    parts.append((grow(head, p, n, long(p) * rng.uniform(0.7, 1.3, len(p)), 1.2, rng.uniform(0.012, 0.024, len(p)), 24, own=0.8, curl=0.4, droop=0.2), rng.uniform(0.010, 0.018, len(p)), 1.0, ["loose0", "loose1"],
-                  np.ones(len(p)), 0.6, head, 34))
-    edge = lambda q: step(hairline(q), -0.006, 0.0) * (1 - step(hairline(q), 0.004, 0.012)) * (q[:, 1] < 0.035)
-    p, n = head.scatter(115, edge, 15)
-    parts.append((grow(head, p, n, rng.uniform(0.012, 0.026, len(p)), 0.25, np.full(len(p), 0.002), 25, steps=3, own=0.3), rng.uniform(0.008, 0.012, len(p)), 0.9, ["loose0", "loose1", "lock5"],
-                  np.full(len(p), 0.8), 0.2, head, 35))
-    return parts, [*nape(head), cap(head, lambda p: hairline(p) - np.where(p[:, 1] > 0.03, 0.004, 0.007))]
 
 
 def joined(parts):
@@ -307,25 +245,24 @@ def joined(parts):
     return np.concatenate(V), F, np.concatenate(U), np.concatenate(C), np.concatenate(N)
 
 
-def nape(head):
-    """Two rows of short hair laid on the skin, one over the other, each hair ending where it likes."""
-    behind = lambda lo, hi: (lambda q: step(hairline(q), lo - 0.001, lo + 0.001) * (1 - step(hairline(q), hi - 0.001, hi + 0.001)) * (q[:, 1] > 0.030))
-    rows, rng = [], np.random.default_rng(18)
-    for band, long_, off, seed in (((0.001, 0.009), 0.017, 0.0013, 17), ((0.008, 0.016), 0.021, 0.0017, 16)):
-        p, n = head.scatter(56, behind(*band), seed)
-        way = comb(p, n) + rng.normal(0, 0.10, p.shape)
-        rows.append(laid(head, p, n, way, long_ * rng.uniform(0.85, 1.15, len(p)), rng.uniform(0.014, 0.018, len(p)), ["fade"], off, (0, 0.40), across=3, start=0.0))
-    return rows
+def crown(x, a):
+    """Where the cap's drawing (its place in the atlas: a) lies at points of the head: its hairs run out from the whorl, one drawing beside the other all round and one below
+    the other, each turned over so that they join. (Every triangle at a spot of its own was a mosaic wherever a parting showed it.)"""
+    up = unit(WHORL - SKULL)
+    side = unit(np.cross(up, (1.0, 0, 0)))
+    d = unit(x - SKULL)
+    round_, down = np.arctan2(d @ np.cross(up, side), d @ side) / (2 * np.pi) * 10, np.arccos(np.clip(d @ up, -1, 1)) * 0.095 / 0.075       # (ten round the head: 5 cm each at its widest; 7.5 cm long)
+    # (a triangle across the seam behind goes on past it)
+    round_ = round_ + 10 * ((round_[..., :1] - round_) > 5) - 10 * ((round_ - round_[..., :1]) > 5)
+    fold = lambda q: 0.03 + 0.94 * np.abs((q + 1) % 2 - 1)               # noqa: E731
+    return np.stack([a[0] + (a[2] - a[0]) * fold(round_), a[1] + (a[3] - a[1]) * fold(down)], -1)
 
 
-def cap(head, over, shade=0.30):
-    """The darkest hair, on the scalp itself, where over(points) > 0: a gap between locks shows hair, not skin."""
-    a = AREAS["cap"]
-    spot = np.random.default_rng(3).uniform(0, 1, (len(head.t), 2))
-    tri = np.array(((0, 0), (1, 0), (0.5, 1.0)))
-    u = np.stack([a[0] + (a[2] - a[0]) * (0.02 + 0.86 * spot[:, None, 0] + 0.10 * tri[None, :, 0]), a[1] + (a[3] - a[1]) * (0.05 + 0.30 * spot[:, None, 1] + 0.60 * tri[None, :, 1])], -1)
+def cap(head, over, area):
+    """Hair on the scalp itself, where over(points) > 0: a gap between locks shows hair, not skin (grown.felt)."""
     x, n = head.x[head.t], head.soft[head.t]
-    x = np.concatenate([x, x + n * 0.0011, n, u], -1)                  # (a corner's place on the skin, over it, normal, uv: cut together)
+    u = crown(x, area)
+    x = np.concatenate([x, x + n * 0.0005, n, u], -1)                  # (a corner's place on the skin, over it, normal, uv: cut together)
     where = lambda x: over(x[:, :, :3].reshape(-1, 3)).reshape(-1, 3)      # noqa: E731
     on = where(x)
     x, edge = x[(on > 0).all(1)], x[(on > 0).any(1) & (on <= 0).any(1)]                                      # (cut finer where the hair ends: no saw)
@@ -336,24 +273,7 @@ def cap(head, over, shade=0.30):
         on = where(edge)
         x, edge = np.concatenate([x, edge[(on > 0).all(1)]]), edge[(on > 0).any(1) & (on <= 0).any(1)]
     x = x.reshape(-1, 11)
-    return x[:, 3:6], np.arange(len(x)).reshape(-1, 3), x[:, 9:], np.full((len(x), 2), (0, shade)), unit(x[:, 6:9])
-
-
-def edge(head, seed, count=170):
-    """Where cropped hair ends: single hairs on the skin, thinning out."""
-    p, n = head.scatter(count, lambda q: step(hairline(q), -0.005, -0.001) * (1 - step(hairline(q), 0.004, 0.008)), seed)
-    return close(head, p, n, seed, off=0.0009, shade=(0.30, 0.45), areas=("patch", "patch2"))
-
-
-def close(head, p, n, seed, long_=1.0, off=0.0014, shade=(0.55, 0.85), areas=("short0", "short1"), comb=comb):
-    """Cropped hair: patches of it lying on the skin round p."""
-    rng = np.random.default_rng(seed)
-    way = comb(p, n) + rng.normal(0, 0.12, p.shape)
-    half = rng.uniform(0.0085, 0.0105, len(p))
-    v, f, u, c, m = laid(head, p, n, way, half * 2.3 * long_, half * 2.0, areas, off, (0, 1), along=3, across=2)
-    c = np.repeat(np.stack([np.zeros(len(p)), rng.uniform(*shade, len(p))], 1), 6, 0)
-    m = unit(m + np.repeat(rng.normal(0, 0.09, (len(p), 3)), 6, 0))
-    return [(v, f, u, c, m)]
+    return x[:, 3:6], np.arange(len(x)).reshape(-1, 3), x[:, 9:], np.tile((0.0, 1.0), (len(x), 1)), unit(x[:, 6:9])
 
 
 # the editor's four brows (HumanLookRules.BrowStyles: each department's own): its ends (x), its arc (z at 0, 0.35, 0.65, 1 along it), how far
@@ -392,7 +312,7 @@ def brows(head, k, lashes):
             lines.append(pts + nn * np.maximum(0.0003 - d, 0)[:, None])
             wide.append(rng.uniform(*b["wide"]))
     lines = np.array(lines)
-    v, f, uv, card, n = strips([(lines, np.array(wide), 0.8, ["brow", "brow2"], np.ones(len(wide)), 0.10, head, 41)])
+    v, f, uv, card, n = strips(head, lines, np.array(wide), 0.8, ["brow", "brow2"], 0.10, 41)
     lv, lf, luv = lashes
     longer, up = b.get("lash", (1.0, 0.0))
     root = np.repeat(lv[::3], 3, axis=0)                                       # (a lash: its root, its middle, its tip)

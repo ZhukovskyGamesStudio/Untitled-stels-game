@@ -2,5 +2,6 @@
  "who": "base",
  "item": "beard",
  "slot": "beard",
- "sheen": 0.45
+ "sheen": 1.2,
+ "strands": "locks"
 }

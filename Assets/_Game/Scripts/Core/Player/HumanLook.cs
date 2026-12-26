@@ -103,8 +103,8 @@ namespace Stealth.Player
         public static readonly string[] BrowKeys = { "look.brow_straight", "look.brow_round", "look.brow_heavy", "look.brow_angled" };
 
         /// <summary>
-        /// The hairstyles to choose from: wardrobe items made for the base — of hair cards (human.py ITEMS, slot "hair"),
-        /// then the sculpted ones (human_hairpack.py). A look saves the style's number: new ones go to the end.
+        /// The hairstyles to choose from: wardrobe items made for the base, of hair cards (human_pilot/cuts.py).
+        /// A look saves the style's number: new ones go to the end.
         /// </summary>
         public static readonly string[] HairStyles =
         {

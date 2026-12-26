@@ -2,5 +2,6 @@
  "who": "base",
  "item": "layered",
  "slot": "hair",
- "sheen": 1.0
+ "sheen": 1.7,
+ "strands": "locks"
 }

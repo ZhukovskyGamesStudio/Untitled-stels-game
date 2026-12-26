@@ -36,12 +36,12 @@ def tex(stem):
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-soft, hard = beside.hair(TEXTURES, tint, True), {}                       # (hard: by how much shine)
+soft, hard = beside.hair(TEXTURES, tint, True), {}                       # (hard: by its shine and its picture)
 skin = beside.skin(TEXTURES, "human_base_skin", beside.srgb(beside.SKIN[int(how.get("skin", 0))]), (0, 0, 0, 0), None, False, False)
 eyes = beside.skin(TEXTURES, "human_base_skin", (1, 1, 1, 1), (0, 0, 0, 0), (0.2, 0.15, 0.1), False, False)
 whole = [o for o in load("human_base") if o.type == "MESH"]
 base = [o for o in whole if o.name.split(".")[0] in ("AccentHead", "Sclera", "Brows0")]
-own = {"messy": [o for o in whole if o.name.startswith("Hair")]}            # (the base file's own hair)
+own = {} if os.path.exists(os.path.join(MODELS, "human_base__messy.fbx")) else {"messy": [o for o in whole if o.name.startswith("Hair")]}      # (the base file's own hair, unless packed by itself for a look)
 for o in whole:
     o.hide_render = True
 for o in base:
@@ -82,13 +82,12 @@ for i, name in enumerate(items):
             o.data.materials.clear()
             stem = f"human_base__{part}_outfit"
             if o.name.startswith("Hair"):
-                shine = beside.sheen_of(MODELS, part)
+                shine = beside.hair_look(MODELS, part)
                 if shine not in hard:
-                    hard[shine] = beside.hair(TEXTURES, tint, False, shine)
+                    hard[shine] = beside.hair(TEXTURES, tint, False, *shine)
                 o.data.materials.append(soft if part == "stubble" else hard[shine])
             else:
-                sculpted = ".hair" in o.name
-                o.data.materials.append(beside.lit(o.name, beside.maps(tex(stem), stem), tint if sculpted else beside.srgb(beside.TEAM[1]) if o.name.startswith("Accent") else (1, 1, 1, 1)).m)
+                o.data.materials.append(beside.lit(o.name, beside.maps(tex(stem), stem), beside.srgb(beside.TEAM[1]) if o.name.startswith("Accent") else (1, 1, 1, 1)).m)
             o.data.calc_loop_triangles()
             n += len(o.data.loop_triangles)
             still(o, place)

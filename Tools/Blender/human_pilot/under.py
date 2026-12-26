@@ -7,7 +7,7 @@ LINING, HIDDEN = 0.0021, 0.008          # the room under a hat for hair, how far
 
 
 class Hat:
-    """One hat, or several one mesh of hair must go under (a sculpted style has one file for all of them)."""
+    """One hat, or several one mesh of hair must go under (most styles have one file for all of them)."""
 
     def __init__(self, names, head):
         self.lines, self.head = [hats.BELOW[n] for n in names], head
@@ -31,7 +31,9 @@ def pressed(hat, arrays):
     v, f, u, c, n = arrays
     v, f = hat(np.asarray(v, float)), [tuple(int(i) for i in q) for q in f]
     show = hat.shows(v)
-    f = [q for q in f if any(show[i] for i in q)]
+    was = np.asarray(arrays[0], float)
+    torn = lambda q: any(np.linalg.norm(v[a] - v[b]) > max(2 * np.linalg.norm(was[a] - was[b]), 0.020) for a, b in zip(q, q[1:] + q[:1]))      # (half of it held, half let out: a puff of frizz was drawn out to 7 cm)      # noqa: E731
+    f = [q for q in f if any(show[i] for i in q) and not torn(q)]
     used = np.unique(np.concatenate([np.array(q) for q in f])) if f else np.zeros(0, int)
     at = np.full(len(v), -1)
     at[used] = np.arange(len(used))

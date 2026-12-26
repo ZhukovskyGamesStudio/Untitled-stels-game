@@ -143,7 +143,7 @@ for i, f in enumerate(faces):
             if item not in loaded:
                 loaded[item] = own if item == "messy" else load(f"human_base__{item}")
             soft = item == "stubble"
-            m = beside.hair(TEXTURES, tone + (1,), soft, beside.sheen_of(MODELS, item))
+            m = beside.hair(TEXTURES, tone + (1,), soft, *beside.hair_look(MODELS, item))
             for o in loaded[item]:
                 shaped(o, weights, place, m)
 

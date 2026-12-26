@@ -160,16 +160,17 @@ def skin(textures, stem, tint, amounts, iris, flat, clay):
     return t.m
 
 
-def sheen_of(models, item):
-    """How much of hair's shine an item has (its .json)."""
+def hair_look(models, item):
+    """How much of hair's shine an item has and which picture its cards are cut out of (its .json; the base's own hair: the base's)."""
     path = os.path.join(models, f"human_base__{item}.json")
-    return json.load(open(path, encoding="utf-8")).get("sheen", 1.0) if os.path.exists(path) else 1.0
+    car = json.load(open(path if os.path.exists(path) else os.path.join(models, "human_base.json"), encoding="utf-8"))
+    return car.get("sheen", 1.0), car.get("strands", "strands")
 
 
-def hair(textures, tint, soft, sheen=1.0):
+def hair(textures, tint, soft, sheen=1.0, strands="strands"):
     """Stealth/Hair, as near as a path tracer's own shader comes: the strands' alpha, the depth shade of the card's second UV."""
     t = Tree("HairSoft" if soft else "Hair")
-    s = t.image(os.path.join(textures, "hair_strands.png"), True)
+    s = t.image(os.path.join(textures, f"hair_{strands}.png"), True)
     card = t.n("UVMap", uv_map="Card")
     xy = t.n("SeparateXYZ")
     t.link(card.outputs[0], xy.inputs[0])
@@ -231,7 +232,7 @@ def human(a):
             m = skin(at("human_base_skin"), "human_base_skin", (1, 1, 1, 1), (0, 0, 0, 0), fig.preset["iris"] if fig.preset else (0.3, 0.25, 0.2), a["flat"], False)
         elif part.startswith("Brows") or name.startswith("Hair."):
             m = hair(textures if os.path.exists(os.path.join(textures, "hair_strands.png")) else fallback,
-                     brows if part.startswith("Brows") else hair_c, part.startswith("Brows") or item == "stubble", sheen_of(models, item))
+                     brows if part.startswith("Brows") else hair_c, part.startswith("Brows") or item == "stubble", *((1.0,) if part.startswith("Brows") else hair_look(models, item)))
         else:
             tint = hair_c if s in ("hair", "beard") else srgb(CLOTHES.get(top.split("@")[0], CLOTHES["hoodie"])) if part.startswith("Body") else \
                 srgb(TEAM[slot]) if part.startswith("Accent") else srgb(DARK) if part.startswith("Eye") else (1, 1, 1, 1)

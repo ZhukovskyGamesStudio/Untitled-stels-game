@@ -2,5 +2,6 @@
  "who": "base",
  "item": "buzz@cap",
  "slot": "hair",
- "sheen": 0.3
+ "sheen": 0.6,
+ "strands": "locks"
 }

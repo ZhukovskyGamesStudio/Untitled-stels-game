@@ -2,5 +2,6 @@
  "who": "base",
  "item": "afro",
  "slot": "hair",
- "sheen": 0.3
+ "sheen": 0.8,
+ "strands": "locks"
 }

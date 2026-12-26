@@ -89,8 +89,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 0}
   m_AABB:
-    m_Center: {x: 0.0016926229, y: 0.6762068, z: -0.039798513}
-    m_Extent: {x: 0.12534444, y: 0.12336719, z: 0.11654316}
+    m_Center: {x: -0.002396673, y: 0.67710876, z: -0.044935133}
+    m_Extent: {x: 0.11534372, y: 0.12594354, z: 0.113551214}
   m_DirtyAABB: 0
 --- !u!1 &8632005944558751546
 GameObject:

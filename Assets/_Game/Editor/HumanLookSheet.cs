@@ -175,7 +175,7 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>A new person on the stage, posed, turned by <paramref name="yaw"/>, the camera on the head alone.</summary>
-        static HumanRig Head(HumanLookStage stage, Department dept, HumanLook look, float yaw)
+        internal static HumanRig Head(HumanLookStage stage, Department dept, HumanLook look, float yaw)
         {
             // a new rig for every picture: a hairstyle swapped on a rig already drawn in this editor frame is
             // drawn with part of its cards missing (a bald forehead that the game does not have)

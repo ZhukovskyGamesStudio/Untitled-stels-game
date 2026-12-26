@@ -1,6 +1,6 @@
-// Stealth/Hair: hair cards (Tools/Blender/human_pilot/hair.py) lit as hair, not as flat strips.
-//  - the card's second UV ("Card"): x across it (-1 … 1) rounds its normal into a lock's, y how much light reaches it
-//    (a card deep at the scalp, a root: darker) — without them every card was lit alike and a hairdo had no depth;
+// Stealth/Hair: hair cards (Tools/Blender/human_pilot/grown.py, hair.py) lit as hair, not as flat strips.
+//  - the card's second UV ("Card"): x across it (-1 … 1) rounds its normal into a lock's, y how light it is: each lock
+//    of a grown hairdo a little lighter or darker than the next, a brow's roots darker;
 //  - the strands' picture (strands.py): red how light a hair is, green a number of the hair's own (its tint, its shine), blue which way
 //    it runs across the card — a ringlet, a wave, a braid shine along their hairs, not along the strip they are drawn on;
 //  - a hair's three ways of sending light back (Lobes: Marschner's, as Karis fitted them): off its surface (the light's colour with a share of the hair's: _SpecTint; sharp),
@@ -8,7 +8,11 @@
 //  - the same shine from the light that only comes off the room's walls, by the way most of it comes from (AmbientWay, a vertex):
 //    in a house lit by its own bounce light there is no lamp for a hair to mirror, and hair without shine is felt;
 //  - wrapped diffuse: light goes a little round a lock (hair lets it through);
-//  - what lies under the cards (the shell in the hair's form, cropped patches: x 0 everywhere) hardly shines;
+//  - how many hairs lie between a point and the light (Deep): counted through the finished hairdo when it was made (grown.py), four
+//    numbers a vertex in the third and fourth UV — so many, more or fewer by the way the light comes, in the card's own axes: they
+//    turn with the head and go with the sliders. Light deep in the hair is dim and has the hair's own colour, its shine is gone first;
+//    a shadow map alone has one edge, lit or dark. A hairstyle without them (0 everywhere) is lit as before;
+//  - what lies under the cards (the felt on the scalp itself: x 0 everywhere) hardly shines;
 //  - cut out by the texture's alpha, both sides drawn; the strands sampled no coarser than 16 texels a pixel (SampleBaseMap); the
 //    cut's edge soft: where frames are blended over time (_HairDither, ScreenSmoothing) each pixel cuts at a level of its own, every
 //    frame another; where the picture has several samples a pixel (the character editor's stage) by alpha to coverage;
@@ -25,7 +29,7 @@ Shader "Stealth/Hair"
         _SpecColor("Highlight", Color) = (1, 0.95, 0.88, 1)
         _SpecTint("Highlight In Its Own Colour", Range(0, 1)) = 0.45
         _SpecStrength("Shine", Range(0, 4)) = 0.9
-        _Roughness("Roughness", Range(0.1, 0.8)) = 0.32
+        _Roughness("Roughness", Range(0.1, 0.8)) = 0.42
         _Through("Light Through It", Range(0, 4)) = 1.2
         _Ambient("Shine Of The Room's Light", Range(0, 4)) = 2
         _Jitter("Hair By Hair", Range(0, 1)) = 0.30
@@ -33,6 +37,7 @@ Shader "Stealth/Hair"
         _Round("Lock Roundness", Range(0, 1)) = 0.75
         _Wrap("Wrap Lighting", Range(0, 1)) = 0.40
         _Depth("Depth Shade", Range(0, 1)) = 0.7
+        _Absorb("Shade A Hair Before It Gives", Range(0, 1)) = 0.22
         [Toggle] _Soft("Soft (blended)", Float) = 0
         _Opacity("Soft Opacity", Range(0, 1)) = 0.8
         [HideInInspector] _SrcBlend("Src", Float) = 1
@@ -69,6 +74,7 @@ Shader "Stealth/Hair"
         half _Round;
         half _Wrap;
         half _Depth;
+        half _Absorb;
         half _Soft;
         half _Opacity;
         CBUFFER_END
@@ -94,6 +100,9 @@ Shader "Stealth/Hair"
             if (_HairDither.x > 0 && s_Pixel.x > 0 && _Soft < 0.5h && !IsAlphaToMaskAvailable())
             {
                 float noise = frac(52.9829189 * frac(dot(s_Pixel + 5.588238 * _HairDither.y, float2(0.06711056, 0.00583715))));   // (interleaved gradient noise)
+                // (each hair at a level of its own too: by the pixel alone, every card lying there was cut away in the same frames — holes through
+                // all of them at once, where several thin layers should add up to a dense one)
+                noise = frac(noise + tex.g);
                 tex.a += (half)((noise - 0.5) * _HairDither.x) * step(0.02h, tex.a);
             }
             return tex;
@@ -143,6 +152,8 @@ Shader "Stealth/Hair"
                 float4 tangentOS : TANGENT;
                 float2 uv : TEXCOORD0;
                 float2 card : TEXCOORD1;
+                float2 count : TEXCOORD2;                           // the hairs between here and the light: so many …
+                float2 way : TEXCOORD3;                             // … and more or fewer by its way (count.y across the card, way.x along it, way.y its normal)
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -157,6 +168,7 @@ Shader "Stealth/Hair"
                 half fog : TEXCOORD5;
                 half3 roomWay : TEXCOORD6;                          // the way most of the room's light comes from
                 half3 roomLight : TEXCOORD7;                        // … and what comes that way
+                float4 count : TEXCOORD8;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -192,12 +204,23 @@ Shader "Stealth/Hair"
                 o.tangentWS = float4(n.tangentWS, i.tangentOS.w * GetOddNegativeScale());
                 AmbientWay(p.positionWS, o.roomWay, o.roomLight);
                 o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
-                o.card = float3(i.card, step(0.01, abs(i.card.x)));  // (a card's two edges have an x of their own, the shell and the patches on the scalp have 0)
+                o.card = float3(i.card, step(0.01, abs(i.card.x)));  // (a card's two edges have an x of their own, ropes and patches lying on the skin next to none, the felt 0)
+                o.count = float4(i.count, i.way);
                 o.fog = ComputeFogFactor(p.positionCS.z);
                 return o;
             }
 
-            static half s_Gloss = 1;    // how much of its surface's shine the hair being drawn has (what passes through it stays)
+            static float4 s_Count = 0;  // the hairs over the point being drawn: xyz by the light's way (world), w whichever way it comes
+
+            // What is left of light that came past `hairs` others: rgb of what they passed on (a fair hair passes much, a dark one little and its blue
+            // least), a of what comes straight from the lamp, which is what shines
+            half4 Deep(float hairs, half3 pigment)
+            {
+                return half4(exp(-_Absorb * hairs * (1.0h - 0.75h * pigment)), exp(-1.6h * _Absorb * hairs));
+            }
+            half4 DeepFrom(half3 l, half3 pigment) { return Deep(max(s_Count.w + dot(s_Count.xyz, l), 0), pigment); }
+
+            static half s_Gloss = 1;    // how much of its shine the hair being drawn has (of what passes through it too: with all of that, what lies on the skin glowed under a lamp behind)
 
             float Bell(float wide, float x) { return exp(-0.5 * x * x / (wide * wide)) / (2.50663 * wide); }
             float Glass(float c) { c = 1 - c; float c2 = c * c; return 0.0465 + 0.9535 * c2 * c2 * c; }
@@ -218,12 +241,11 @@ Shader "Stealth/Hair"
                 // in, off its far side and out again
                 float f = Glass(cd * 0.5);
                 s += pow(pigment, 0.8 / cd) * (Bell(area + r2 * 2, sl + sv - 4 * tilt) * (1 - f) * (1 - f) * f * exp(17 * cp - 16.78));
-                s *= s_Gloss;
                 // through it
                 float a = rcp(1.19 / cd + 0.36 * cd), h = ch * (1 + a * (0.6 - 0.8 * cp)), e = 1 - Glass(cd * sqrt(saturate(1 - h * h)));
                 float3 past = pow(pigment, 0.5 * sqrt(saturate(1 - h * h * a * a)) / cd) * (Bell(area + r2 * 0.5, sl + sv - tilt) * e * e * exp(-3.65 * cp - 3.98) * through);
                 s += past / (1 + max(past.r, max(past.g, past.b)));     // (blond hair straight before a lamp was twenty times a white wall in its light: held to about four)
-                return s * PI;
+                return s * (PI * s_Gloss);
             }
 
             half3 Shade(Light light, half3 n, half3 t, half3 v, half3 albedo, half3 pigment, half3 sheen, half rim, half occ)
@@ -233,7 +255,9 @@ Shader "Stealth/Hair"
                 half diffuse = saturate((nl + _Wrap) / (1.0h + _Wrap));
                 // (a lamp behind the head reaches the eye through the hair at its outline only: the head is in the way of the rest)
                 half3 shine = (half3)Lobes(l, v, t, pigment, sheen, 0.02, _Through * rim) * _SpecStrength * saturate(nl * 2.0h + 0.6h + rim);
-                return light.color * (light.distanceAttenuation * light.shadowAttenuation * occ) * (albedo * diffuse + shine);
+                // (the shadow map holds this hair too: the darker of the two, not both)
+                half4 deep = min(DeepFrom(l, pigment), light.shadowAttenuation);
+                return light.color * (light.distanceAttenuation * occ) * (albedo * diffuse * deep.rgb + shine * deep.a);
             }
 
             half4 Frag(Varyings i) : SV_Target
@@ -262,6 +286,7 @@ Shader "Stealth/Hair"
                 half3 n = normalize(i.normalWS);
                 half3 across = normalize(i.tangentWS.xyz);              // (the tangent runs along u: across the card)
                 half3 along = normalize(cross(n, across) * i.tangentWS.w);     // (from the root to the tip, on a card with its picture mirrored too)
+                s_Count = float4(across * i.count.y + along * i.count.z + n * i.count.w, i.count.x);
                 half x = clamp(i.card.x, -1.0h, 1.0h) * _Round;
                 half3 lock = normalize(n * sqrt(saturate(1.0h - x * x)) + across * x);   // (a lock's round section, not a flat strip)
                 half lean = clamp(tex.b * 2.0h - 1.0h, -0.98h, 0.98h);
@@ -275,12 +300,12 @@ Shader "Stealth/Hair"
                 half3 pigment = saturate(tint * 1.6h + 0.004h);         // (what light passing through a hair keeps: brighter than a heap of them)
                 // (a hair mirrors white, but a heap of them seen as one pixel is never clean of its colour: all white, brown hair went ashy)
                 half3 sheen = _SpecColor.rgb * lerp(1.0h, tint / max(max(tint.r, max(tint.g, tint.b)), 1e-4h), _SpecTint);
-                s_Gloss = lerp(0.15h, 1.0h, (half)i.card.z);            // (the shell's faces run every way: shining like combed hair, a crown was cut like a gem)
+                s_Gloss = lerp(0.15h, 1.0h, (half)i.card.z);            // (the felt's faces are the head's own, big and flat: shining like combed hair, each was a pale patch between the locks)
                 n = lock;
 
-                half3 colour = (SampleSH(n) + RoomGIAt(i.positionWS, n)) * albedo * occ; // (and the room's solved bounce light)
+                half3 colour = (SampleSH(n) + RoomGIAt(i.positionWS, n)) * albedo * (occ * DeepFrom(0.6h * n, pigment).rgb); // (and the room's solved bounce light)
                 half3 way = SafeNormalize(i.roomWay);
-                colour += i.roomLight * (half3)Lobes(way, v, t, pigment, sheen, 0.16, _Through * rim) * (_SpecStrength * _Ambient * occ * saturate(dot(n, way) + 0.6h));
+                colour += i.roomLight * (half3)Lobes(way, v, t, pigment, sheen, 0.16, _Through * rim) * (_SpecStrength * _Ambient * occ * DeepFrom(way, pigment).a * saturate(dot(n, way) + 0.6h));
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 colour += Shade(GetMainLight(shadowCoord, i.positionWS, half4(1, 1, 1, 1)), n, t, v, albedo, pigment, sheen, rim, occ);
 

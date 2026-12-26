@@ -3,7 +3,7 @@
 One hairstyle is worn with every top, so long hair lies over the highest collar of the wardrobe (a little off the lower ones);
 into a hood lying on the back it falls.
 
-Run by hand when a top's neck has changed (build.sh does not), then build every hairstyle of falls.py and groom.py again:
+Run by hand when a top's neck has changed (build.sh does not), then build every hairstyle again:
   blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/human_pilot/collars.py -- <trial folder>
 Reads <trial>/items/<top>.blend, writes human_hair/_collars.npz (r: metres from CENTRE; on: is there any cloth, 0 … 1)."""
 import os

@@ -84,8 +84,8 @@ namespace Stealth.Player
 
         /// <summary>
         /// The character editor's hairstyle (<see cref="HumanLookRules.HairItem"/>; null — the person's own) out of
-        /// <paramref name="library"/>. Under a hat the style's own cut ("&lt;hair&gt;@&lt;hat&gt;", human.py: the hair
-        /// cut away where the hat is), else its one cut for any of the hats ("&lt;hair&gt;@hat", human_hairpack.py) — a
+        /// <paramref name="library"/>. Under a hat the style's own file for it ("&lt;hair&gt;@&lt;hat&gt;"), else its one
+        /// for any of the hats ("&lt;hair&gt;@hat"): the hair pressed flat where the hat is (human_pilot/under.py) — a
         /// whole hairstyle would show through it. Call again after the hat changes.
         /// </summary>
         public void WearHair(string item, IEnumerable<WearItem> library)

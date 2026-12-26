@@ -2,5 +2,6 @@
  "who": "base",
  "item": "curls",
  "slot": "hair",
- "sheen": 1.0
+ "sheen": 1.6,
+ "strands": "locks"
 }
