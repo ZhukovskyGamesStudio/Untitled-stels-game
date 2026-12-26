@@ -3,7 +3,7 @@
 #   build.sh <trial folder>                      everything (about two hours: most of it the clothes hanging)
 #   build.sh <trial folder> <item> …             these items from their first step on, and "base" last if an item rides in it;
 #                                                "head": the head, its maps, the brows, the stubble, and "base" with them; "base": the figure's own file;
-#                                                a hairstyle under a hat: bob@beret, afro@hat
+#                                                a hairstyle under a hat: bob@beret, afro@hat; "hair": every hairstyle with its cuts under hats, and the beard
 # What each item goes through, every step reading what those before it wrote:
 #   dress     clothes hung on the figure (4–25 min each)   → cloth/<garment>.blend     (jeans first: the tops lie over them; then cargo: a coat's skirts do)
 #   tailor    their game meshes and weights                → items/<item>.blend, <item>.npz       (shoes: tailor alone)
@@ -74,9 +74,12 @@ figure() { step skin all python "$here/skin.py" "$to/maps" && step strands all p
 mkdir "$to/.lock" 2>/dev/null || { echo "another build runs in $to (or was killed: then remove $to/.lock)"; exit 1; }
 trap 'rmdir "$to/.lock"' EXIT
 rm -f "$to/logs/failed"
+hairs() { echo beard $(for c in $CUTS; do echo $c $c@beret $c@beanie $c@cap; done) $(for c in $GROWN; do echo $c $c@hat; done); }
+words=("$@"); set --                                                         # (each once: two Blenders at one item would write one file)
+for i in "${words[@]}"; do [ "$i" = hair ] && i="$(hairs)"; for w in $i; do has "$*" "$w" || set -- "$@" "$w"; done; done
 if [ $# -eq 0 ]; then
     [ $first -ge 2 ] || figure
-    set -- $TROUSERS $TOPS $SHOES $HATS headphones stubble beard $(for c in $CUTS; do echo $c $c@beret $c@beanie $c@cap; done) $(for c in $GROWN; do echo $c $c@hat; done) base
+    set -- $TROUSERS $TOPS $SHOES $HATS headphones stubble $(hairs) base
 elif has "$*" head; then figure
 fi
 rest=(); base=

@@ -1,6 +1,6 @@
 ---
 name: blender-modeling
-description: How to model 3D assets for USG (untitled stels game) in Blender from Python so they look made by an artist, not stacked from boxes — the shapes.py vocabulary (rounded boxes, lofts, lathes, tubes, seams, subdivision, booleans, skin), the review.py contact sheet and mesh check, the look→fix loop with an independent critic, form rules, budgets and Blender 5.2 pitfalls. Use before writing or changing any model in Tools/Blender, and when asked to make, improve, compare or review a model — with the designed-model skill (the method).
+description: How to model 3D assets for USG (untitled stels game) in Blender from Python so they look made by an artist, not stacked from boxes — the shapes.py vocabulary (rounded boxes, lofts, lathes, tubes, seams, subdivision, booleans, skin), the review.py contact sheet and mesh check, the look→fix loop with an independent critic, form rules, budgets and Blender 5.2 pitfalls. Use before writing or changing any model in Tools/Blender but people (their bodies, clothes and hair are made by human-models), and when asked to make, improve, compare or review a model — with the designed-model skill (the method).
 ---
 
 # How to model (Blender from Python)
@@ -165,10 +165,10 @@ Lessons:
 
 ## Organic things: distance fields and baking (`Tools/Blender/human.py`, `humanlib/`)
 
-(The players themselves are made another way now — `Tools/Blender/human_pilot`, the `stealth-humans` skill: clothes cut and hung as cloth, maps
+(People are made another way — `Tools/Blender/human_pilot`, the skill `human-models` and its parts: clothes cut and hung as cloth, maps
 painted texel by texel instead of baked. Take it for anything worn or sewn.)
 
-Organics (body, face, clothes, hair) cannot be assembled from lofts and tubes: seams in the shoulders, a mannequin. Human players are sculpted with **distance
+Organics (body, face, clothes, hair) cannot be assembled from lofts and tubes: seams in the shoulders, a mannequin. The mannequin the people's weights are read on, and the raccoon, are sculpted with **distance
 fields** in numpy and baked onto the game mesh — the same path suits any organic character:
 
 - `humanlib/sdf.py`: volumes (`ell`, `cone`, `chain`, `box`), smooth unions and cuts (`smin`, `smax`), folds (`ridge`),

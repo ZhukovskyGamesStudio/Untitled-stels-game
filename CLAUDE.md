@@ -29,7 +29,11 @@ Claude works in `george` and makes no branches of its own; `main` only when aske
 | `stealth-items` | inventory, classes, tools, crafting, the item in hand |
 | `stealth-ui` | HUD, menus, texts and languages, keys, map, pings, marks |
 | `stealth-styles` | visual styles, style architecture, materials, rendering |
-| `stealth-humans` | human players: models, wardrobe, skeleton, animation |
+| `human-models` | **first** for how people look: what a request needs, the order of work, the build, the checks; then the part's own skill |
+| `human-body` | the figure, skin and eyes, faces, the creator's sliders, how joints bend |
+| `human-clothes` | garments cut and hung as cloth, shoes, hats, their painted maps |
+| `human-hair` | hairstyles, beards, brows, the hair atlases and shader |
+| `stealth-humans` | people in the game: rig, takes, IK, grips, wardrobe and character creator |
 | `stealth-audio` | sounds, music, voice chat |
 | `stealth-net` | replication, RPC, session, reconnecting |
 | `blender-modeling` | any model in `Tools/Blender` (the tools) |

@@ -3,7 +3,9 @@ game loads — the front and three quarters.
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/human_pilot/faces.py -- <out.png> <faces> [<models> <textures>]
           [cols=7] [px=340] [turns=0,35] [clay] [live]   (live: the shapes as humanlib/shape.py makes them now, not the files')
-faces: men | women — the character creator's ready ones, read out of Scripts/Core/Player/HumanFaces.cs; or a file
+faces: men | women — the character creator's ready ones, read out of Scripts/Core/Player/HumanFaces.cs; men+<file> | women+<file> — those and new ones
+          after them, the file's lines written as there: new("name", "qa", "bob", "sex_face 1, …"),
+       or a .json of any people:
           [{"name": "…", "of": "qa" (a preset's sliders to start from; none: all at rest), "look": {"sex": 1, "jaw_w": -0.4, …},
           "hair": "bob", "beard": "", "brow": 0…3, "tone": [r, g, b] (linear), "iris": […], "skin": 0…3}, …]"""
 import json
@@ -24,7 +26,7 @@ from humanlib import shape  # noqa: E402
 
 args = sys.argv[sys.argv.index("--") + 1:]
 how = dict(a.split("=", 1) for a in args if "=" in a)
-files = [a if a in ("men", "women") else os.path.abspath(a) for a in args if "=" not in a and a not in ("clay", "live")]
+files = [a if a.split("+")[0] in ("men", "women") else os.path.abspath(a) for a in args if "=" not in a and a not in ("clay", "live")]
 OUT, FACES = files[:2]
 MODELS = files[2] if len(files) > 2 else os.path.join(beside.GAME, "Art", "Models", "Humans")
 TEXTURES = files[3] if len(files) > 3 else os.path.join(beside.GAME, "Art", "Textures", "Humans")
@@ -34,12 +36,13 @@ WIDE, TALL = 0.27, 0.33
 TONES = ((0.012, 0.010, 0.010), (0.033, 0.015, 0.008), (0.10, 0.033, 0.012), (0.21, 0.105, 0.047))
 
 
-def ready(who):
-    """The game's ready faces of a form, each with its own hair; the hair's and the skin's colours go round."""
+def ready(who, new=None):
+    """The game's ready faces of a form and those of a file of new ones, each with its own hair; the hair's and the skin's colours go round."""
     text = open(os.path.join(beside.GAME, "Scripts", "Core", "Player", "HumanFaces.cs"), encoding="utf-8").read()
     table = text[text.index(f"s_{who.capitalize()} ="):]
+    table = table[:table.index("};")] + (open(new, encoding="utf-8").read() if new else "")
     out = []
-    for i, m in enumerate(re.finditer(r'new\("(\w+)", "(\w+)", "(\w+)", "([^"]*)"\)', table[:table.index("};")])):
+    for i, m in enumerate(re.finditer(r'new\("(\w+)", "(\w+)", "(\w+)", "([^"]*)"\)', table)):
         name, brow, hair, sliders = m.groups()
         numbers = {k: float(v) for k, v in (s.split(" ") for s in sliders.split(", "))}
         out.append(dict(name=name, hair=hair, brow=["backend", "qa", "sysadmin", "designer"].index(brow), skin=i % 3, tone=TONES[(i * 2 + 1) % 4],
@@ -47,7 +50,7 @@ def ready(who):
     return out
 
 
-faces = ready(FACES) if FACES in ("men", "women") else json.load(open(FACES, encoding="utf-8"))
+faces = ready(*FACES.split("+", 1)) if FACES.split("+")[0] in ("men", "women") else json.load(open(FACES, encoding="utf-8"))
 side = json.load(open(os.path.join(MODELS, "human_base.json"), encoding="utf-8"))
 PAINT = ("sex_face", "freckles", "lip_colour", "eye_shadow")         # (what the skin is painted by: human_beside.skin)
 NAMES = ["sex", "height"] + side["params"]                             # (what a preset's numbers are, in their order)
