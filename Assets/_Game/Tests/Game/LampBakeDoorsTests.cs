@@ -154,6 +154,56 @@ namespace Stealth.Tests
             Assert.AreEqual(Vector3.zero, LampBakeDoors.Entry(Vector3.zero, 0f, 2.26f, 1f), "a dark room behind");
         }
 
+        /// <summary>
+        /// A room's doors' map is baked anew only over the plan cells a changed fixture can light through an opening
+        /// (<see cref="LampBakeDoors.Reaches"/>): the rule never leaves out a cell that holds a point the kernel would go to
+        /// the fixture from — the kernel's own test, tried at many points of many cells — and leaves out the cells far to the
+        /// side, behind the fixture's own wall and out of its range.
+        /// </summary>
+        [Test]
+        public void ACellAFixtureLightsThroughAnOpeningIsNeverLeftOut()
+        {
+            // (the kernel's test for a point, LampBake.urtshader BakeDoors, on the plan)
+            static bool Kernel(LampBakeDoors.Side side, Vector2 c, float size, float range, Vector2 p)
+            {
+                if (!((c - p).sqrMagnitude < range * range)) return false;
+                var n = new Vector2(-side.Along.y, side.Along.x);
+                float mine = Vector2.Dot(side.Centre - p, n), across = Vector2.Dot(c - p, n);
+                if (Mathf.Abs(across) < 1e-5f) return false;
+                float t = mine / across;
+                if (t <= 0f || t >= 1f) return false;
+                return Mathf.Abs(Vector2.Dot(p + (c - p) * t - side.Centre, side.Along)) <= side.Half + size;
+            }
+            var rng = new System.Random(17);
+            float Roll(float lo, float hi) => lo + (hi - lo) * (float)rng.NextDouble();
+            int reached = 0, left = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                float turn = Roll(0f, Mathf.PI * 2f);
+                var side = new LampBakeDoors.Side { Centre = new Vector2(Roll(-3f, 3f), Roll(-3f, 3f)), Along = new Vector2(Mathf.Cos(turn), Mathf.Sin(turn)), Half = Roll(0.3f, 1.5f), Byte = 1 };
+                var c = side.Centre + new Vector2(Roll(-8f, 8f), Roll(-8f, 8f));
+                float size = Roll(0.2f, 0.8f), range = Roll(3f, 12f);
+                for (int k = 0; k < 40; k++)
+                {
+                    var cell = new Rect(side.Centre.x + Mathf.Floor(Roll(-24f, 24f)) * 0.5f, side.Centre.y + Mathf.Floor(Roll(-24f, 24f)) * 0.5f, 0.5f, 0.5f);
+                    bool any = false;
+                    for (int z = 0; z < 8 && !any; z++)
+                        for (int x = 0; x < 8 && !any; x++) any = Kernel(side, c, size, range, new Vector2(cell.xMin + (x + 0.5f) / 8f * cell.width, cell.yMin + (z + 0.5f) / 8f * cell.height));
+                    bool says = LampBakeDoors.Reaches(side, c, size, range, cell);
+                    if (any) Assert.IsTrue(says, $"wall at {side.Centre} along {side.Along} half {side.Half}, fixture {c} size {size} range {range}: cell {cell} holds a lit point and is left out");
+                    if (says) reached++; else left++;
+                }
+            }
+            Assert.Greater(left, reached, "most cells round an opening are not behind it for a given fixture: the rule narrows");
+            // (a wall along z at x 4 with a doorway a metre wide at z 2, a fixture two metres behind it)
+            var door = new LampBakeDoors.Side { Centre = new Vector2(4f, 2f), Along = new Vector2(0f, 1f), Half = 0.5f, Byte = 1 };
+            var lamp = new Vector2(6f, 2f);
+            Assert.IsTrue(LampBakeDoors.Reaches(door, lamp, 0.3f, 10f, new Rect(2f, 1.75f, 0.5f, 0.5f)), "straight before the doorway");
+            Assert.IsFalse(LampBakeDoors.Reaches(door, lamp, 0.3f, 10f, new Rect(3f, 6f, 0.5f, 0.5f)), "by the wall, four metres to the side of the doorway");
+            Assert.IsFalse(LampBakeDoors.Reaches(door, lamp, 0.3f, 10f, new Rect(5f, 1.75f, 0.5f, 0.5f)), "on the fixture's own side of the wall");
+            Assert.IsFalse(LampBakeDoors.Reaches(door, lamp, 0.3f, 3f, new Rect(1f, 1.75f, 0.5f, 0.5f)), "further than the light goes");
+        }
+
         [Test]
         public void ADoorIsFoundByItsPlaceInItsWall()
         {
@@ -311,6 +361,39 @@ namespace Stealth.Tests
                 request.WaitForCompletion();
                 Assert.IsFalse(request.hasError);
                 Assert.Greater(At(48, 1, 16).r, 247, "the fixture's own room sees it");
+                // the dark room's doors' map baked anew a part at a time, as when the lit room's lamps change: only where
+                // its fixture reaches through the doorway — first as it burns (the same light), then put out (none)
+                var dark = grid.RoomBox(new Rect(0f, 0f, 4f, 4f), 0);
+                var parts = new List<LampBakeGrid.Unit>();
+                var tight = baker.PlanAnew(dark, 0, 1, 1, 200_000, parts);
+                Assert.Greater(tight.Points, 0, "the lit room's fixture reaches into the dark one");
+                Assert.Greater(parts.Count, 1);
+                baker.BeginAnew(tight, 0, 1);
+                foreach (var part in parts) baker.BakeAnew(part.Box);
+                baker.EndAnew();
+                request = AsyncGPUReadback.Request(baker.DoorMap, 0, 0, grid.NX, 0, grid.NY, 0, grid.NZ);
+                request.WaitForCompletion();
+                Assert.IsFalse(request.hasError);
+                Assert.That((int)At(24, 1, 16).r, Is.InRange(54, 78), "baked anew: the floor before the doorway gets the same light");
+                Assert.AreEqual(before.a, At(24, 1, 16).a);
+                // (the light's side again: other rays were drawn, it may stand a point off where it stood)
+                int again = 16;
+                while (again > 0 && At(24, 1, again).r + At(24, 1, again).g + At(24, 1, again).b > 0) again--;
+                Assert.That(again, Is.InRange(edge - 1, edge + 1), "baked anew: the jamb cuts the light where it did");
+                Assert.AreEqual(before.a, At(24, 1, again).a, "baked anew: the dark point next to the light names the doorway");
+                Assert.AreEqual(0, At(28, 1, 3).r, "baked anew: behind the wall, off the doorway, none");
+                Assert.AreEqual(0, At(48, 1, 16).r, "baked anew: the lit room's own points are not touched");
+                baker.SetFixtures(new[] { new LampBaker.Fixture { Face = new Vector3(6f, 2.7f, 2f), HalfX = 0.58f, HalfZ = 0.28f, Weight = 0f, Room = 1, Range = 10f } });
+                parts.Clear();
+                tight = baker.PlanAnew(dark, 0, 1, 1, 200_000, parts);
+                Assert.Greater(tight.Points, 0, "a fixture that went out is still a reason: its light has to go");
+                baker.BeginAnew(tight, 0, 1);
+                foreach (var part in parts) baker.BakeAnew(part.Box);
+                baker.EndAnew();
+                request = AsyncGPUReadback.Request(baker.DoorMap, 0, 0, grid.NX, 0, grid.NY, 0, grid.NZ);
+                request.WaitForCompletion();
+                Assert.IsFalse(request.hasError);
+                Assert.AreEqual(0, At(24, 1, 16).r, "the fixture is out: no light before the doorway");
             }
             finally
             {

@@ -9,7 +9,7 @@ UNIFIED_RT_DECLARE_ACCEL_STRUCT(_AccelStruct);
 
 #define FIXTURE_STRIDE 2
 
-int _Samples;                    // rays a fixture from a point (a square number: laid as a grid over its face)
+int _Samples;                    // rays a fixture from a point at the most (RaysOf; a square number: laid as a grid over its face)
 int _Frame;                      // another seed for another dispatch
 int _PlanNX, _PlanNZ;            // the plan's cells along x and z
 float _PlanCell;                 // a plan cell in metres
@@ -33,6 +33,13 @@ StructuredBuffer<float4> _Sides;
 StructuredBuffer<uint> _CellSides;
 // a plan cell (storey after storey): its room's first fixture (the low 16 bits) and how many they are (the high 16)
 StructuredBuffer<uint> _Cells;
+// A room baked anew (LampBaker.BakeAnew): of the box only the points _OnlyKind names are touched — a plan cell of the
+// storey each: 2 — its points are baked; 1 — a cell by one of those, as far as the fill reads past them: its points
+// without a value are marked so again and the rest are left as they are; 0 — nothing is touched.
+// _OnlyRun under 0: every point of the box is baked.
+int _OnlyRun;
+StructuredBuffer<uint> _OnlyKind;
+#define LEAVE float4(0.0, 0.0, 0.0, -1.0) // (a pass's answer for a point that keeps what it has)
 // Out: the share of the fixtures' light that arrives at a surface there facing up (r), across x (g), across z (b) — the
 // side that faces away from the solid the point stands by, both sides by their weights where there is none or two —,
 // a: 1 where the point has a value (0: inside a solid, outside every room, lit by nothing; LampBakeFill.compute gives
@@ -137,7 +144,7 @@ float Facing(float plus, float minus, bool solidPlus, bool solidMinus)
 // Out, the doors' pass: the light that comes through the room's openings, over _DoorMost and square-rooted, for a surface
 // facing up (r), across x (g), across z (b); a: the byte of the opening most of it came through (0: none; 1: the point is
 // inside a solid — LampBakeFill.compute gives it its neighbours').
-float4 BakeDoors(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, int3 at, inout uint seed)
+float4 BakeDoors(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, int3 at, inout uint seed, bool whole)
 {
     float cell = _GridMin.w;
     float3 P = _GridMin.xyz + (float3(at) + 0.5) * cell;
@@ -159,6 +166,7 @@ float4 BakeDoors(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct 
         if (!hit.isFrontFace) return float4(0.0, 0.0, 0.0, 1.0);
         met |= 1 << s;
     }
+    if (!whole) return LEAVE; // (a point of another room, in the open: its light has not changed)
     float3 ep = 0.0, em = 0.0; // (a surface facing +x, +y, +z; one facing -x, -y, -z)
     float best = 0.0, mark = 0.0;
     for (int o = first; o < first + count; o++)
@@ -208,7 +216,15 @@ float Across(float wp, float gp, float wm, float gm, bool solidPlus, bool solidM
     return wp + wm > 0.0 ? (gp + gm) / (wp + wm) : any;
 }
 
-float4 Bake(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, int3 at, inout uint seed)
+// The rays a fixture gets from a point where it gives this share of the light (LampBaker.RaysOf, line for line): a point's
+// rays are cast one after another, so in a corridor of forty fixtures sixteen each made one point take as long as a frame.
+int RaysOf(float share, int most)
+{
+    int n = share >= 0.2 ? 16 : share >= 0.08 ? 9 : share >= 0.02 ? 4 : 1;
+    return min(n, most);
+}
+
+float4 Bake(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, int3 at, inout uint seed, bool whole)
 {
     float cell = _GridMin.w;
     float3 P = _GridMin.xyz + (float3(at) + 0.5) * cell;
@@ -233,6 +249,18 @@ float4 Bake(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel
     }
     float wAny = 0.0, gAny = 0.0;
     float3 wp = 0.0, gp = 0.0, wm = 0.0, gm = 0.0; // (a surface facing +x, +y, +z; one facing -x, -y, -z)
+    // (what each side would get with nothing in the way, before any ray: how many rays a fixture is worth)
+    for (int j = first; j < first + count; j++)
+    {
+        float4 c0 = _Fixtures[j * FIXTURE_STRIDE], h0 = _Fixtures[j * FIXTURE_STRIDE + 1];
+        if (!(h0.y > 0.0) || P.y > c0.y - 0.002) continue;
+        float3 F0 = h0.y * RectVector(P, c0.xyz, c0.w, h0.x);
+        wAny += length(F0);
+        wp += max(F0, 0.0);
+        wm += max(-F0, 0.0);
+    }
+    if (!(wAny > 0.0)) return float4(0.0, 0.0, 0.0, 0.0);
+    if (!whole) return LEAVE; // (a point of another room that has a value: its share has not changed)
     for (int k = first; k < first + count; k++)
     {
         float4 c = _Fixtures[k * FIXTURE_STRIDE], h = _Fixtures[k * FIXTURE_STRIDE + 1];
@@ -240,19 +268,26 @@ float4 Bake(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel
         float3 F = RectVector(P, c.xyz, c.w, h.x);
         float w = h.y * length(F);
         if (!(w > 0.0)) continue;
-        float seen = Seen(info, accel, P, k, max(_Samples, 1), seed);
-        wAny += w;
+        float3 plus = h.y * max(F, 0.0) / max(wp, 1e-12), minus = h.y * max(-F, 0.0) / max(wm, 1e-12);
+        float share = max(max(max(plus.x, plus.y), plus.z), max(max(minus.x, minus.y), minus.z));
+        float seen = Seen(info, accel, P, k, RaysOf(share, max(_Samples, 1)), seed);
         gAny += w * seen;
-        wp += h.y * max(F, 0.0);
         gp += h.y * max(F, 0.0) * seen;
-        wm += h.y * max(-F, 0.0);
         gm += h.y * max(-F, 0.0) * seen;
     }
-    if (!(wAny > 0.0)) return float4(0.0, 0.0, 0.0, 0.0);
     float any = gAny / wAny;
     return float4(wp.y > 0.0 ? gp.y / wp.y : any,
         Across(wp.x, gp.x, wm.x, gm.x, (met & 1) != 0, (met & 2) != 0, any),
         Across(wp.z, gp.z, wm.z, gm.z, (met & 16) != 0, (met & 32) != 0, any), 1.0);
+}
+
+// 2: a point that is baked; 1: one that is only marked again if it has no value; 0: one that is not touched.
+int Asked(int3 at)
+{
+    if (_OnlyRun < 0) return 2;
+    int cx = (int)floor((float(at.x) + 0.5) * _GridMin.w / _PlanCell), cz = (int)floor((float(at.z) + 0.5) * _GridMin.w / _PlanCell);
+    if (at.x < 0 || at.z < 0 || cx >= _PlanNX || cz >= _PlanNZ) return 0;
+    return (int)_OnlyKind[cz * _PlanNX + cx];
 }
 
 void RayGenExecute(UnifiedRT::DispatchInfo dispatchInfo)
@@ -260,10 +295,13 @@ void RayGenExecute(UnifiedRT::DispatchInfo dispatchInfo)
     UnifiedRT::RayTracingAccelStruct accel = UNIFIED_RT_GET_ACCEL_STRUCT(_AccelStruct);
     int2 thread = int2(dispatchInfo.dispatchThreadID.xy);
     int3 at = int3(thread.x, thread.y / _BoxSizeZ, thread.y % _BoxSizeZ) + int3(_BoxX, _BoxLayer, _BoxZ);
+    int asked = Asked(at);
+    if (asked == 0) return;
     uint seed = ((uint)at.x * 1973u + (uint)at.z * 9277u + (uint)(at.y + _SlabY) * 26699u + (uint)_Frame * 2654435761u) | 1u;
     Pcg(seed);
     float4 kept;
-    if (_Mode == 1) kept = BakeDoors(dispatchInfo, accel, at, seed);
-    else kept = Bake(dispatchInfo, accel, at, seed);
+    if (_Mode == 1) kept = BakeDoors(dispatchInfo, accel, at, seed, asked == 2);
+    else kept = Bake(dispatchInfo, accel, at, seed, asked == 2);
+    if (kept.a < 0.0) return;
     _Out[uint3(at.x, at.y + _SlabY, at.z)] = kept;
 }

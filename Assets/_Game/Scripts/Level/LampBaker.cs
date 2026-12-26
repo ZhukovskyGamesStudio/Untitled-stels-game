@@ -30,10 +30,12 @@ namespace Stealth.Level
             internal float Range;
         }
 
-        /// <summary>Rays a fixture from a point: a 4 × 4 grid over its face (the measured design).</summary>
+        /// <summary>Rays a fixture from a point at the most: a 4 × 4 grid over its face (the measured design; see <see cref="RaysOf"/>).</summary>
         public const int Rays = 16;
         /// <summary>The points one dispatch takes when a room is baked anew (the scratch kept for it is 256 bytes a point).</summary>
         public const int RoomDispatch = 1 << 16;
+        /// <summary>Rays that look for a solid round a point before any goes to a fixture (the kernel's six axes).</summary>
+        public const int Probes = 6;
 
         static readonly int SamplesId = Shader.PropertyToID("_Samples"), FrameId = Shader.PropertyToID("_Frame"), PlanNXId = Shader.PropertyToID("_PlanNX"),
             PlanNZId = Shader.PropertyToID("_PlanNZ"), PlanCellId = Shader.PropertyToID("_PlanCell"), BoxXId = Shader.PropertyToID("_BoxX"),
@@ -44,7 +46,9 @@ namespace Stealth.Level
             SizeXId = Shader.PropertyToID("_SizeX"), SizeLayersId = Shader.PropertyToID("_SizeLayers"), SizeZId = Shader.PropertyToID("_SizeZ"),
             GridXId = Shader.PropertyToID("_GridX"), GridLayersId = Shader.PropertyToID("_GridLayers"), GridZId = Shader.PropertyToID("_GridZ"),
             LastId = Shader.PropertyToID("_Last"), ModeId = Shader.PropertyToID("_Mode"), DoorMostId = Shader.PropertyToID("_DoorMost"),
-            SidesId = Shader.PropertyToID("_Sides"), CellSidesId = Shader.PropertyToID("_CellSides"), IdsId = Shader.PropertyToID("_Ids");
+            SidesId = Shader.PropertyToID("_Sides"), CellSidesId = Shader.PropertyToID("_CellSides"), IdsId = Shader.PropertyToID("_Ids"),
+            OnlyRunId = Shader.PropertyToID("_OnlyRun"), OnlyKindId = Shader.PropertyToID("_OnlyKind"),
+            CopyId = Shader.PropertyToID("_Copy"), PlanPerId = Shader.PropertyToID("_PlanPer");
 
         const GraphicsBuffer.Target Raw = GraphicsBuffer.Target.Raw;
 
@@ -55,9 +59,19 @@ namespace Stealth.Level
         IRayTracingShader m_Shader;
         IRayTracingAccelStruct m_Accel;
         readonly Dictionary<Mesh, bool> m_Meshes = new();
-        GraphicsBuffer m_Scratch, m_Fixtures, m_Cells, m_Sides, m_CellSides;
-        RenderTexture m_Map, m_Slab, m_DoorMap;
+        GraphicsBuffer m_Scratch, m_Fixtures, m_Cells, m_Sides, m_CellSides, m_Kind;
+        // (a storey's plan cells for a room baked anew — what PlanAnew made of them, and the same on the device: 2 baked, 1 marked again, 0 not touched)
+        readonly uint[] m_KindData;
+        RenderTexture m_Map, m_Slab, m_DoorMap, m_Work;
         readonly Dictionary<int, Vector2Int> m_Runs = new(); // (each room's run of fixtures, as SetFixtures laid them)
+        // a room baked anew a part a frame: each room's run of sides and the sides as SetDoors laid them (the room behind each);
+        // where each fixture hangs, how far it lights, whether it burns and how big it is; the box in work, its pass and the room's run in that pass (-1: none)
+        readonly Dictionary<int, Vector2Int> m_SideRuns = new();
+        Vector3[] m_Faces = Array.Empty<Vector3>();
+        float[] m_Ranges = Array.Empty<float>(), m_Weights = Array.Empty<float>(), m_Sizes = Array.Empty<float>(), m_Areas = Array.Empty<float>();
+        LampBakeDoors.Side[] m_SideList = Array.Empty<LampBakeDoors.Side>();
+        LampBakeGrid.Box m_AnewBox;
+        int m_AnewMode = -1, m_AnewRun = -1;
         readonly bool m_Doors;
         int m_Fill = -1, m_Frame;
         uint m_NextId;
@@ -104,6 +118,9 @@ namespace Stealth.Level
                 m_Slab = Volume("LampBake slab", grid.NX, grid.Layers, grid.NZ);
                 // (a storey's plan cells: the first fixture and the count of each cell's room, filled by SetFixtures)
                 m_Cells = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Mathf.Max(1, plan.NX * plan.NZ * plan.Floors), sizeof(uint)) { name = "LampBake cells" };
+                m_KindData = new uint[Mathf.Max(1, plan.NX * plan.NZ)];
+                m_Kind = new GraphicsBuffer(GraphicsBuffer.Target.Structured, m_KindData.Length, sizeof(uint)) { name = "LampBake kinds" };
+                m_Kind.SetData(m_KindData);
                 // (the kernel names the openings' buffers in either pass: without doors, one empty entry each)
                 if (doors) m_DoorMap = Volume("LampBake doors", grid.NX, grid.NY, grid.NZ);
                 m_CellSides = new GraphicsBuffer(GraphicsBuffer.Target.Structured, doors ? m_Cells.count : 1, sizeof(uint)) { name = "LampBake cells' sides" };
@@ -208,9 +225,22 @@ namespace Stealth.Level
                 m_Cells.SetData(cells);
             }
             var data = new Vector4[n * 2];
+            if (m_Faces.Length != fixtures.Count)
+            {
+                m_Faces = new Vector3[fixtures.Count];
+                m_Ranges = new float[fixtures.Count];
+                m_Weights = new float[fixtures.Count];
+                m_Sizes = new float[fixtures.Count];
+                m_Areas = new float[fixtures.Count];
+            }
             for (int i = 0; i < fixtures.Count; i++)
             {
                 var f = fixtures[i];
+                m_Faces[i] = f.Face;
+                m_Ranges[i] = f.Range;
+                m_Weights[i] = f.Weight;
+                m_Areas[i] = 4f * f.HalfX * f.HalfZ;
+                m_Sizes[i] = Mathf.Sqrt(f.HalfX * f.HalfX + f.HalfZ * f.HalfZ);
                 data[i * 2] = new Vector4(f.Face.x, f.Face.y, f.Face.z, f.HalfX);
                 data[i * 2 + 1] = new Vector4(f.HalfZ, f.Weight, f.Range, 0f);
             }
@@ -248,6 +278,10 @@ namespace Stealth.Level
                 data[i * 3 + 2] = new Vector4(behind.x, behind.y, 0f, 0f);
             }
             m_Sides.SetData(data);
+            m_SideRuns.Clear();
+            foreach (var kv in range) m_SideRuns[kv.Key] = kv.Value;
+            m_SideList = new LampBakeDoors.Side[sides.Count];
+            for (int i = 0; i < sides.Count; i++) m_SideList[i] = sides[i];
             var cells = new uint[m_CellSides.count];
             for (int f = 0; f < m_Plan.Floors; f++)
                 for (int z = 0; z < m_Plan.NZ; z++)
@@ -268,11 +302,12 @@ namespace Stealth.Level
         void Bake(CommandBuffer cmd, LampBakeGrid.Box box)
         {
             if (box.Points <= 0) return;
-            Bake(cmd, box, 0, m_Map);
-            if (m_DoorMap != null) Bake(cmd, box, 1, m_DoorMap);
+            Bake(cmd, box, 0, m_Map, box.Storey * m_Grid.Layers, -1);
+            if (m_DoorMap != null) Bake(cmd, box, 1, m_DoorMap, box.Storey * m_Grid.Layers, -1);
         }
 
-        void Bake(CommandBuffer cmd, LampBakeGrid.Box box, int mode, RenderTexture into)
+        /// <summary><paramref name="slabY"/>: the storey's first layer in <paramref name="into"/>; <paramref name="only"/>: under 0 every point, else those the cells' kinds name (<see cref="PlanAnew"/>).</summary>
+        void Bake(CommandBuffer cmd, LampBakeGrid.Box box, int mode, RenderTexture into, int slabY, int only)
         {
             var min = m_Grid.SlabMin(box.Storey);
             m_Shader.SetAccelerationStructure(cmd, "_AccelStruct", m_Accel);
@@ -286,7 +321,9 @@ namespace Stealth.Level
             m_Shader.SetIntParam(cmd, BoxZId, box.Min.z);
             m_Shader.SetIntParam(cmd, BoxSizeZId, box.Size.z);
             m_Shader.SetIntParam(cmd, CellBaseId, box.Storey * m_Plan.NX * m_Plan.NZ);
-            m_Shader.SetIntParam(cmd, SlabYId, box.Storey * m_Grid.Layers);
+            m_Shader.SetIntParam(cmd, SlabYId, slabY);
+            m_Shader.SetIntParam(cmd, OnlyRunId, only);
+            m_Shader.SetBufferParam(cmd, OnlyKindId, m_Kind); // (named in every run, asked for or not)
             m_Shader.SetVectorParam(cmd, GridMinId, new Vector4(min.x, min.y, min.z, m_Grid.Cell));
             m_Shader.SetBufferParam(cmd, FixturesId, m_Fixtures);
             m_Shader.SetBufferParam(cmd, CellsId, m_Cells);
@@ -310,18 +347,26 @@ namespace Stealth.Level
         void Fill(CommandBuffer cmd, LampBakeGrid.Box box)
         {
             if (box.Points <= 0) return;
-            if (m_Fill < 0) m_Fill = m_Kit.Fill.FindKernel("Fill");
             int slab = box.Storey * m_Grid.Layers;
-            FillPass(cmd, m_Map, slab, m_Slab, 0, m_Grid.Wider(box), false, false);
-            FillPass(cmd, m_Slab, 0, m_Map, slab, box, true, false);
+            FillPass(cmd, m_Map, slab, m_Slab, 0, m_Grid.Wider(box), false, false, -1, false);
+            FillPass(cmd, m_Slab, 0, m_Map, slab, box, true, false, -1, false);
             if (m_DoorMap == null) return;
-            FillPass(cmd, m_DoorMap, slab, m_Slab, 0, m_Grid.Wider(box), false, true);
-            FillPass(cmd, m_Slab, 0, m_DoorMap, slab, box, true, true);
+            FillPass(cmd, m_DoorMap, slab, m_Slab, 0, m_Grid.Wider(box), false, true, -1, false);
+            FillPass(cmd, m_Slab, 0, m_DoorMap, slab, box, true, true, -1, false);
         }
 
-        void FillPass(CommandBuffer cmd, RenderTexture from, int fromY, RenderTexture to, int toY, LampBakeGrid.Box box, bool last, bool ids)
+        /// <summary><paramref name="only"/>: under 0 every point is filled, else those the cells' kinds name; <paramref name="copy"/>: the box as it is.</summary>
+        void FillPass(CommandBuffer cmd, RenderTexture from, int fromY, RenderTexture to, int toY, LampBakeGrid.Box box, bool last, bool ids, int only, bool copy)
         {
+            if (m_Fill < 0) m_Fill = m_Kit.Fill.FindKernel("Fill");
             var fill = m_Kit.Fill;
+            cmd.SetComputeIntParam(fill, CopyId, copy ? 1 : 0);
+            cmd.SetComputeIntParam(fill, OnlyRunId, only);
+            // (the buffer is named in every run: a kernel asked to run with one of its buffers unset does not run)
+            cmd.SetComputeBufferParam(fill, m_Fill, OnlyKindId, m_Kind);
+            cmd.SetComputeIntParam(fill, PlanNXId, m_Plan.NX);
+            cmd.SetComputeIntParam(fill, PlanNZId, m_Plan.NZ);
+            cmd.SetComputeFloatParam(fill, PlanPerId, HousePlan.Res / m_Grid.Cell);
             cmd.SetComputeIntParam(fill, IdsId, ids ? 1 : 0);
             cmd.SetComputeTextureParam(fill, m_Fill, FromId, from);
             cmd.SetComputeTextureParam(fill, m_Fill, ToId, to);
@@ -352,6 +397,219 @@ namespace Stealth.Level
             Graphics.ExecuteCommandBuffer(cmd);
         }
 
+        /// <summary>Whether a room has anything in a pass's map: fixtures of its own (0), openings light comes through (1, only with doors).</summary>
+        public bool Bakes(int room, int mode) => mode == 1 ? m_DoorMap != null && m_SideRuns.ContainsKey(room) : m_Runs.ContainsKey(room);
+
+        /// <summary>
+        /// The rays a fixture gets from a point where it gives this share of the light a surface there could get (the most of
+        /// the six ways one can face): the kernel's own rule. One that gives a fiftieth moves the point's value by no more
+        /// than that whatever its ray meets; a point's rays are cast one after another, so their number is a frame's length.
+        /// </summary>
+        public static int RaysOf(float share) => share >= 0.2f ? Rays : share >= 0.08f ? 9 : share >= 0.02f ? 4 : 1;
+
+        /// <summary>
+        /// The rays a point of a room is counted to cost in a pass, for points over <paramref name="area"/> (a rectangle on
+        /// the plan, x and z) — the six that look for a solid round it and <see cref="Rays"/> a fixture the kernel goes to
+        /// (pass 0: fewer for one that gives little, <see cref="RaysOf"/>): the room's own that burn, or (pass 1) those behind its openings that burn, light as far as the area and
+        /// have a straight way to it through their opening — the kernel's own test, at the area's middle, as loose as the
+        /// area is wide.
+        /// </summary>
+        public long RaysAPoint(int room, int mode, Rect area)
+        {
+            int fixtures = 0;
+            if (mode != 1)
+            {
+                if (!m_Runs.TryGetValue(room, out var own)) return Probes;
+                // (what a fixture gives each way at the area's middle, a metre and a half under its face, as from a point)
+                Vector2 Gives(int k, out float down)
+                {
+                    float dx = m_Faces[k].x - area.center.x, dz = m_Faces[k].z - area.center.y, d2 = dx * dx + dz * dz + 1.5f * 1.5f;
+                    float e = m_Weights[k] * m_Areas[k] * 1.5f / (d2 * d2);
+                    down = e * 1.5f;
+                    return new Vector2(e * dx, e * dz);
+                }
+                float up = 0f, xp = 0f, xm = 0f, zp = 0f, zm = 0f;
+                int to = Mathf.Min(own.x + own.y, m_Weights.Length);
+                for (int k = own.x; k < to; k++)
+                {
+                    var e = Gives(k, out float down);
+                    up += down;
+                    if (e.x > 0f) xp += e.x; else xm -= e.x;
+                    if (e.y > 0f) zp += e.y; else zm -= e.y;
+                }
+                long rays = Probes;
+                for (int k = own.x; k < to; k++)
+                {
+                    if (!(m_Weights[k] > 0f)) continue;
+                    var e = Gives(k, out float down);
+                    float share = Mathf.Max(down / Mathf.Max(up, 1e-12f), Mathf.Abs(e.x) / Mathf.Max(e.x > 0f ? xp : xm, 1e-12f), Mathf.Abs(e.y) / Mathf.Max(e.y > 0f ? zp : zm, 1e-12f));
+                    rays += RaysOf(share);
+                }
+                return rays;
+            }
+            if (!m_SideRuns.TryGetValue(room, out var sides)) return Probes;
+            Vector2 p = area.center;
+            float slack = 0.5f * Mathf.Sqrt(area.width * area.width + area.height * area.height);
+            for (int s = sides.x; s < sides.x + sides.y && s < m_SideList.Length; s++)
+            {
+                var side = m_SideList[s];
+                if (side.Byte == 0 || !m_Runs.TryGetValue(side.Behind, out var behind)) continue; // (the kernel passes by a side without a byte)
+                var n = new Vector2(-side.Along.y, side.Along.x);
+                float mine = Vector2.Dot(side.Centre - p, n);
+                for (int k = behind.x; k < behind.x + behind.y && k < m_Faces.Length; k++)
+                {
+                    if (!(m_Weights[k] > 0f)) continue;
+                    var c = new Vector2(m_Faces[k].x, m_Faces[k].z);
+                    float dx = Mathf.Max(0f, Mathf.Max(area.xMin - c.x, c.x - area.xMax)), dz = Mathf.Max(0f, Mathf.Max(area.yMin - c.y, c.y - area.yMax));
+                    if (!(dx * dx + dz * dz < m_Ranges[k] * m_Ranges[k])) continue;
+                    // (the fixture is past the wall the area is before, and the way to it crosses the wall at the opening)
+                    float across = Vector2.Dot(c - p, n);
+                    float t = Mathf.Abs(across) > 1e-5f ? mine / across : -1f;
+                    if ((t <= 0f || t >= 1f) && Mathf.Abs(mine) > slack) continue;
+                    float along = Vector2.Dot(p + (c - p) * Mathf.Clamp01(t) - side.Centre, side.Along);
+                    if (Mathf.Abs(along) > side.Half + m_Sizes[k] + slack) continue;
+                    fixtures++;
+                }
+            }
+            return Probes + (long)Rays * fixtures;
+        }
+
+        /// <summary>
+        /// What is baked anew of a room on one storey, and in what parts (<see cref="LampBakeGrid.Units"/>). The plan cells
+        /// of <paramref name="box"/> (the room's, <see cref="LampBakeGrid.RoomBox"/>) each get a kind — 2: its points are
+        /// baked: the room's own cells, in the doors' pass with a <paramref name="cause"/> (the one room behind an opening
+        /// whose fixtures changed; −1: any) only those a fixture of that room can light through an opening
+        /// (<see cref="LampBakeDoors.Reaches"/>); 1: a cell within <see cref="LampBakeGrid.RoomMargin"/> points of one of
+        /// those, whose points cost only their probes; 0: not touched. Returns the box round the cells that are touched
+        /// (no points: nothing to bake) and adds its parts: tiles of such cells in runs of layers of about
+        /// <paramref name="most"/> rays, a tile counted by what its own points cost (<see cref="RaysAPoint"/>).
+        /// </summary>
+        public LampBakeGrid.Box PlanAnew(LampBakeGrid.Box box, int room, int mode, int cause, long most, List<LampBakeGrid.Unit> into)
+        {
+            var none = new LampBakeGrid.Box(box.Storey, box.Min, Vector3Int.zero);
+            if (box.Points <= 0) return none;
+            int nx = m_Plan.NX, nz = m_Plan.NZ;
+            float per = HousePlan.Res / m_Grid.Cell; // (grid points a plan cell)
+            int reach = Mathf.Max(1, Mathf.CeilToInt(LampBakeGrid.RoomMargin / per));
+            int Cell(int p) => Mathf.FloorToInt((p + 0.5f) / per);
+            int cx0 = Mathf.Clamp(Cell(box.Min.x), 0, nx - 1), cx1 = Mathf.Clamp(Cell(box.Min.x + box.Size.x - 1), 0, nx - 1);
+            int cz0 = Mathf.Clamp(Cell(box.Min.z), 0, nz - 1), cz1 = Mathf.Clamp(Cell(box.Min.z + box.Size.z - 1), 0, nz - 1);
+            Array.Clear(m_KindData, 0, m_KindData.Length);
+            // (the sides of the room the cause stands behind, and the cause's fixtures: where they cannot reach, nothing changed)
+            Vector2Int sides = default, behind = default;
+            bool narrowed = mode == 1 && cause >= 0 && m_SideRuns.TryGetValue(room, out sides) && m_Runs.TryGetValue(cause, out behind);
+            int ax0 = int.MaxValue, ax1 = int.MinValue, az0 = int.MaxValue, az1 = int.MinValue;
+            for (int z = cz0; z <= cz1; z++)
+                for (int x = cx0; x <= cx1; x++)
+                {
+                    if (m_Plan.RoomAt(box.Storey, x, z) != room) continue;
+                    if (narrowed)
+                    {
+                        var cell = new Rect(m_Grid.Origin.x + x * HousePlan.Res, m_Grid.Origin.y + z * HousePlan.Res, HousePlan.Res, HousePlan.Res);
+                        bool lit = false;
+                        for (int s = sides.x; s < sides.x + sides.y && s < m_SideList.Length && !lit; s++)
+                        {
+                            if (m_SideList[s].Byte == 0 || m_SideList[s].Behind != cause) continue;
+                            for (int k = behind.x; k < behind.x + behind.y && k < m_Faces.Length && !lit; k++)
+                                lit = LampBakeDoors.Reaches(m_SideList[s], new Vector2(m_Faces[k].x, m_Faces[k].z), m_Sizes[k], m_Ranges[k], cell);
+                        }
+                        if (!lit) continue;
+                    }
+                    m_KindData[z * nx + x] = 2;
+                    ax0 = Mathf.Min(ax0, x); ax1 = Mathf.Max(ax1, x); az0 = Mathf.Min(az0, z); az1 = Mathf.Max(az1, z);
+                }
+            if (ax1 < ax0) return none;
+            // (the cells by them, as far as the fill reads: a cell at the least — the kernel asks cell by cell)
+            int bx0 = Mathf.Max(cx0, ax0 - reach), bx1 = Mathf.Min(cx1, ax1 + reach), bz0 = Mathf.Max(cz0, az0 - reach), bz1 = Mathf.Min(cz1, az1 + reach);
+            for (int z = bz0; z <= bz1; z++)
+                for (int x = bx0; x <= bx1; x++)
+                {
+                    if (m_KindData[z * nx + x] != 0) continue;
+                    bool by = false;
+                    for (int dz = -reach; dz <= reach && !by; dz++)
+                        for (int dx = -reach; dx <= reach && !by; dx++)
+                        {
+                            int ox = x + dx, oz = z + dz;
+                            by = ox >= 0 && oz >= 0 && ox < nx && oz < nz && m_KindData[oz * nx + ox] == 2;
+                        }
+                    if (by) m_KindData[z * nx + x] = 1;
+                }
+            // (the points of those cells, inside the room's box: a point p stands in the cell (p + 0.5) / per)
+            int px0 = Mathf.Max(box.Min.x, Mathf.CeilToInt(bx0 * per - 0.5f)), px1 = Mathf.Min(box.Min.x + box.Size.x, Mathf.CeilToInt((bx1 + 1) * per - 0.5f));
+            int pz0 = Mathf.Max(box.Min.z, Mathf.CeilToInt(bz0 * per - 0.5f)), pz1 = Mathf.Min(box.Min.z + box.Size.z, Mathf.CeilToInt((bz1 + 1) * per - 0.5f));
+            if (px1 <= px0 || pz1 <= pz0) return none;
+            var tight = new LampBakeGrid.Box(box.Storey, new Vector3Int(px0, box.Min.y, pz0), new Vector3Int(px1 - px0, box.Size.y, pz1 - pz0));
+            long RaysALayer(int x0, int z0, int sx, int sz)
+            {
+                int own = 0, near = 0;
+                for (int z = z0; z < z0 + sz; z++)
+                    for (int x = x0; x < x0 + sx; x++)
+                    {
+                        int cx = Cell(x), cz = Cell(z);
+                        uint k = cx >= 0 && cz >= 0 && cx < nx && cz < nz ? m_KindData[cz * nx + cx] : 0u;
+                        if (k == 2) own++;
+                        else if (k == 1) near++;
+                    }
+                long rays = (long)near * Probes;
+                if (own > 0) rays += own * RaysAPoint(room, mode, new Rect(m_Grid.Origin.x + x0 * m_Grid.Cell, m_Grid.Origin.y + z0 * m_Grid.Cell, sx * m_Grid.Cell, sz * m_Grid.Cell));
+                return rays;
+            }
+            // (a tile of four plan cells a side; smaller where a single layer of one would be more than is asked for)
+            int from = into.Count;
+            for (int cells = 4; cells >= 1; cells /= 2)
+            {
+                into.RemoveRange(from, into.Count - from);
+                LampBakeGrid.Units(tight, Mathf.Max(1, Mathf.RoundToInt(cells * per)), RaysALayer, most, RoomDispatch, into);
+                bool over = false;
+                for (int i = from; i < into.Count && !over; i++) over = into[i].Rays > most;
+                if (!over) break;
+            }
+            return tight;
+        }
+
+        /// <summary>
+        /// A room is about to be baked anew a part a frame (<see cref="BakeAnew"/>, then <see cref="EndAnew"/>), as
+        /// <see cref="PlanAnew"/> has just laid it out (<paramref name="box"/>: the box it gave): the map round the box goes
+        /// into a storey's scratch, where the parts are baked — the map itself shows the room as it was until the last
+        /// part is done, never half of it. One room and pass at a time.
+        /// </summary>
+        public void BeginAnew(LampBakeGrid.Box box, int room, int mode)
+        {
+            if (!Bakes(room, mode)) throw new InvalidOperationException($"room {room} has nothing in pass {mode}");
+            if (m_Work == null) m_Work = Volume("LampBake work", m_Grid.NX, m_Grid.Layers, m_Grid.NZ);
+            m_AnewBox = box;
+            m_AnewMode = mode;
+            m_AnewRun = 0;
+            m_Kind.SetData(m_KindData);
+            using var cmd = new CommandBuffer { name = "LampBake room begins" };
+            // (two points wider: the fill's first run goes a point past the box and reads a point past that)
+            FillPass(cmd, mode == 1 ? m_DoorMap : m_Map, box.Storey * m_Grid.Layers, m_Work, 0, m_Grid.Wider(m_Grid.Wider(box)), false, mode == 1, -1, true);
+            Graphics.ExecuteCommandBuffer(cmd);
+        }
+
+        /// <summary>A part of the room in work (<see cref="PlanAnew"/>), into the scratch.</summary>
+        public void BakeAnew(LampBakeGrid.Box part)
+        {
+            if (m_AnewRun < 0) throw new InvalidOperationException("no room is being baked anew");
+            if (part.Points <= 0) return;
+            using var cmd = new CommandBuffer { name = "LampBake room" };
+            Bake(cmd, part, m_AnewMode, m_Work, 0, m_AnewRun);
+            Graphics.ExecuteCommandBuffer(cmd);
+        }
+
+        /// <summary>The room in work is whole: its points are filled and go into the map, the points of other rooms stay as the map has them.</summary>
+        public void EndAnew()
+        {
+            if (m_AnewRun < 0) throw new InvalidOperationException("no room is being baked anew");
+            var box = m_AnewBox;
+            bool ids = m_AnewMode == 1;
+            using var cmd = new CommandBuffer { name = "LampBake room ends" };
+            FillPass(cmd, m_Work, 0, m_Slab, 0, m_Grid.Wider(box), false, ids, m_AnewRun, false);
+            FillPass(cmd, m_Slab, 0, ids ? m_DoorMap : m_Map, box.Storey * m_Grid.Layers, box, true, ids, m_AnewRun, false);
+            Graphics.ExecuteCommandBuffer(cmd);
+            m_AnewRun = m_AnewMode = -1;
+        }
+
         public void Dispose()
         {
             m_Scratch?.Dispose();
@@ -359,7 +617,8 @@ namespace Stealth.Level
             m_Cells?.Dispose();
             m_Sides?.Dispose();
             m_CellSides?.Dispose();
-            m_Scratch = m_Fixtures = m_Cells = m_Sides = m_CellSides = null;
+            m_Kind?.Dispose();
+            m_Scratch = m_Fixtures = m_Cells = m_Sides = m_CellSides = m_Kind = null;
             m_Accel?.Dispose();
             m_Context?.Dispose();
             m_Accel = null;
@@ -367,6 +626,7 @@ namespace Stealth.Level
             Drop(ref m_Map);
             Drop(ref m_Slab);
             Drop(ref m_DoorMap);
+            Drop(ref m_Work);
         }
 
         static void Drop(ref RenderTexture rt)

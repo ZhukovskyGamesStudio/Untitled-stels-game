@@ -59,6 +59,8 @@ namespace Stealth.Game
         /// (Stealth.Level.LampFixtures).
         /// </summary>
         public static int LampBake;
+        /// <summary>Rays a frame for the rooms whose baked lamp shadows are baked anew (-rebakerays n; 0: LampBake.RaysAFrame; -rebakerays all, here −1: no limit, a room at once).</summary>
+        public static int RebakeRays;
         /// <summary>The standing lamps draw their static shadows themselves instead of leaving them to the cache (StillLamps; perf runs).</summary>
         public static bool LiveStillLamps;
         /// <summary>The ceiling grids' fixtures without a light of their own have no highlight (PanelLights; -perfoff carried, any run).</summary>
@@ -150,6 +152,7 @@ namespace Stealth.Game
             NoRoomProbes = default;
             NoLampShadows = default;
             LampBake = default;
+            RebakeRays = default;
             LiveStillLamps = default;
             NoCarriedRects = default;
             ClearAir = default;

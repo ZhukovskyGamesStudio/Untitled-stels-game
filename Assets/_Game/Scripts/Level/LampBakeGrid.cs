@@ -126,6 +126,39 @@ namespace Stealth.Level
                     into.Add(new Box(box.Storey, new Vector3Int(box.Min.x, box.Min.y + y, box.Min.z + z), new Vector3Int(box.Size.x, 1, Mathf.Min(rows, box.Size.z - z))));
         }
 
+        /// <summary>A part of a box that is baked in one go, and the rays it is counted to cost.</summary>
+        public readonly struct Unit
+        {
+            public readonly Box Box;
+            public readonly long Rays;
+            public Unit(Box box, long rays) { Box = box; Rays = rays; }
+        }
+
+        /// <summary>
+        /// A box cut for a bake spread over frames: tiles of <paramref name="tile"/> points along x and z, each cut along
+        /// its layers into runs of about <paramref name="most"/> rays and no more than <paramref name="mostPoints"/> points
+        /// (a single layer of a tile is never cut). <paramref name="raysALayer"/>: what one layer of a tile costs (its first
+        /// point along x and z, its size along x and z); a tile that costs nothing is left out.
+        /// </summary>
+        public static void Units(Box box, int tile, System.Func<int, int, int, int, long> raysALayer, long most, int mostPoints, List<Unit> into)
+        {
+            if (box.Points <= 0) return;
+            tile = Mathf.Max(1, tile);
+            for (int z = 0; z < box.Size.z; z += tile)
+                for (int x = 0; x < box.Size.x; x += tile)
+                {
+                    int sx = Mathf.Min(tile, box.Size.x - x), sz = Mathf.Min(tile, box.Size.z - z);
+                    long layer = raysALayer(box.Min.x + x, box.Min.z + z, sx, sz);
+                    if (layer <= 0) continue;
+                    int per = (int)System.Math.Max(1L, System.Math.Min(System.Math.Min(most / layer, (long)mostPoints / (sx * sz)), box.Size.y));
+                    for (int y = 0; y < box.Size.y; y += per)
+                    {
+                        int sy = Mathf.Min(per, box.Size.y - y);
+                        into.Add(new Unit(new Box(box.Storey, new Vector3Int(box.Min.x + x, box.Min.y + y, box.Min.z + z), new Vector3Int(sx, sy, sz)), layer * sy));
+                    }
+                }
+        }
+
         /// <summary>
         /// The points round a room (its rectangle in the world, x and z) on one storey, <paramref name="margin"/> points
         /// wider each way and every layer of the slab: what is baked anew when the room's lamps change.

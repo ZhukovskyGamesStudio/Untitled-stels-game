@@ -14,6 +14,22 @@ int _SizeX, _SizeLayers, _SizeZ; // the box
 int _GridX, _GridLayers, _GridZ; // the storey's slab of points
 int _Last;
 int _Ids;                        // the doors' map (LampBakeDoors.cs): a is an opening's byte, 1 the mark of a point with no value
+// A room baked anew a part a frame (LampBaker.BeginAnew … EndAnew): _Copy — the box as it is, nothing filled (the map into
+// the scratch the room is baked in); _OnlyRun not under 0 — only the points the kernel touched are filled, those of the
+// plan cells _OnlyKind names (not 0; the kernel's own table): the rest pass through the first run as they are and are not
+// written by the last. Under 0: every point.
+int _Copy, _OnlyRun;
+StructuredBuffer<uint> _OnlyKind;
+int _PlanNX, _PlanNZ;            // the plan's cells along x and z
+float _PlanPer;                  // grid points a plan cell
+
+bool Asked(int3 at)
+{
+    if (_OnlyRun < 0) return true;
+    int cx = (int)floor((float(at.x) + 0.5) / _PlanPer), cz = (int)floor((float(at.z) + 0.5) / _PlanPer);
+    if (at.x < 0 || at.z < 0 || cx >= _PlanNX || cz >= _PlanNZ) return false;
+    return _OnlyKind[cz * _PlanNX + cx] != 0u;
+}
 
 [numthreads(4, 4, 4)]
 void Fill(uint3 id : SV_DispatchThreadID)
@@ -21,6 +37,11 @@ void Fill(uint3 id : SV_DispatchThreadID)
     if ((int)id.x >= _SizeX || (int)id.y >= _SizeLayers || (int)id.z >= _SizeZ) return;
     int3 at = int3(id) + int3(_BoxX, _BoxLayer, _BoxZ);
     float4 v = _From[int3(at.x, at.y + _FromY, at.z)];
+    if (_Copy != 0 || !Asked(at))
+    {
+        if (_Copy != 0 || _Last == 0) _To[int3(at.x, at.y + _ToY, at.z)] = v;
+        return;
+    }
     if (_Ids != 0)
     {
         // (the light's mean, and the byte of the brightest of them)
@@ -54,6 +75,9 @@ void Fill(uint3 id : SV_DispatchThreadID)
                 if (to.x < 0 || to.y < 0 || to.z < 0 || to.x >= _GridX || to.y >= _GridLayers || to.z >= _GridZ) continue;
                 float4 w = _From[int3(to.x, to.y + _FromY, to.z)];
                 if (w.a > 0.998 || w.a < 0.002) continue;
+                // (of a room baked anew in part, a neighbour that was not touched may be a filled point inside a solid:
+                // a lit point there lent its byte when it was baked)
+                if (!Asked(to)) continue;
                 float all = w.r + w.g + w.b;
                 if (all > most) { most = all; mark = w.a; }
             }

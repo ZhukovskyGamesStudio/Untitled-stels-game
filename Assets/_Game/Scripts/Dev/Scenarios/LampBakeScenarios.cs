@@ -22,6 +22,8 @@ namespace Stealth.Dev
     /// Step 3 of the render plan: "-show 3" shows the light through the doorways alone in the second pass; "-doors n" — n
     /// doorways between a dark room and a room with fixtures, seen from the dark side with the room behind lit: the door
     /// shut, then open; "-movers n" — in the n rooms lit by the fewest fixtures a guard stood by one, for its shadow.
+    /// Before every view it waits for the rooms baked anew as lamps were forced or let go, and tells how the frames went
+    /// meanwhile (maps, frames, the longest frame); "-rebakerays n" — the rays a frame they are given ("all": a room at once).
     /// With every view: how often the lamps changed while it was timed (their state, what they show), the rooms baked
     /// anew and the frame events (shadow cache faces drawn, lamps in and out of the budget, probe faces). "-profile" — and
     /// where the frame went: the main thread's work and its biggest markers, the game's own scripts, the card's time by
@@ -91,16 +93,38 @@ namespace Stealth.Dev
 
             // (the shots of the share are a pass of their own, after every picture: a room takes its reflection picture
             // as the eye stands in it, the debug view with the rest, and its gloss then mirrored a white room in the views after)
+            // (rooms baked anew as lamps were forced or let go — a part a frame: waits for the last of them and tells how the
+            // frames went meanwhile, the hitch a room baked in one frame was)
+            IEnumerator Anewed(string what)
+            {
+                int maps0 = LampBake.Rebakes, frames = 0;
+                long rays0 = LampBake.AnewRays, points0 = LampBake.AnewPoints;
+                float longest = 0f, sum = 0f, t0 = Time.realtimeSinceStartup;
+                // (a forced lamp shows it on its next frame, the bake weighs it the frame after: four frames at the least)
+                while ((frames < 4 || LampBake.Pending > 0) && Time.realtimeSinceStartup - t0 < 60f)
+                {
+                    yield return null;
+                    float ms = Time.unscaledDeltaTime * 1000f;
+                    frames++;
+                    sum += ms;
+                    longest = Mathf.Max(longest, ms);
+                }
+                if (LampBake.Rebakes == maps0 && LampBake.Pending == 0) yield break;
+                Log($"lampbake: {what} baked anew: {LampBake.Rebakes - maps0} maps of {(LampBake.AnewRays - rays0) / 1e6:0.0}M rays in boxes of {(LampBake.AnewPoints - points0) / 1e6:0.0}M points over {frames} frames in {Time.realtimeSinceStartup - t0:0.00} s, "
+                    + $"longest frame {longest:0.0} ms, mean {sum / Mathf.Max(1, frames):0.0} ms{(LampBake.Pending > 0 ? $" - {LampBake.Pending} still wait" : "")}");
+            }
+
             IEnumerator View(PlanRoom r, string name, Vector3 from, Vector3 to, bool share)
             {
                 LookFrom(from, to);
+                yield return Anewed($"room {r.Id} [{name}]");
                 if (share)
                 {
-                    yield return new WaitForSeconds(1.5f); // (a room baked anew as its lamps were forced)
+                    yield return new WaitForSeconds(1.5f); // (the picture settles)
                     yield return Shot($"room{r.Id}_{name}_share");
                     yield break;
                 }
-                yield return new WaitForSeconds(2.5f); // (the budget re-sorts the lamps every 0.2 s, a room baked anew takes a frame; the picture settles)
+                yield return new WaitForSeconds(2.5f); // (the budget re-sorts the lamps every 0.2 s; the picture settles)
                 int state0 = RoomLight.StateVersion, shown0 = RoomLight.ShownVersion, rebakes0 = LampBake.Rebakes, spikes0 = profile.Spikes.Count;
                 FrameEvents.ClearTotals();
                 if (deep)
@@ -193,6 +217,7 @@ namespace Stealth.Dev
                     foreach (var lamp in lamps) lamp.Force(true);
                     if (!door.Shut) { GameManager.Instance.Doors.ToggleDoorServer(Me, door); yield return new WaitForSeconds(2f); }
                     LookFrom(eye, at + inward * 0.7f + Vector3.up * 0.3f);
+                    yield return Anewed($"door {door.Spot}");
                     yield return new WaitForSeconds(2.5f);
                     profile.Begin();
                     for (float t = 0f; t < 2f; t += Time.unscaledDeltaTime) { profile.Sample(); yield return null; }
@@ -248,6 +273,7 @@ namespace Stealth.Dev
                     lamp.Force(true);
                     GameManager.Instance.SpawnRobotServer(RobotKind.Guard, feet, Quaternion.LookRotation(Vector3.forward));
                     LookFrom(eye, feet + Vector3.up * 0.5f);
+                    yield return Anewed($"room {r.Id} [mover]");
                     yield return new WaitForSeconds(3f);
                     profile.Begin();
                     for (float t = 0f; t < 2f; t += Time.unscaledDeltaTime) { profile.Sample(); yield return null; }

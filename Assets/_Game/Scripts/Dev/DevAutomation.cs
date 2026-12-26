@@ -253,6 +253,8 @@ namespace Stealth.Dev
             // shadow map; 3: the light through the doorways baked too, no fixture draws a shadow map; 4: and what moves casts in maps of our own;
             // 5: no ceiling fixture is an engine light — a surface lights itself from the fixtures' list, LampFixtures)
             if (Arg("-lampbake") != null) DevFlags.LampBake = int.TryParse(Arg("-lampbake"), out int bake) ? Mathf.Clamp(bake, 0, 5) : 1;
+            // (rays a frame for the rooms baked anew; "all": no limit, a room at once — a value that starts with a dash is not read as one)
+            if (Arg("-rebakerays") is { Length: > 0 } rebake) DevFlags.RebakeRays = rebake == "all" ? -1 : int.TryParse(rebake, out int rays) ? Mathf.Max(0, rays) : 0;
             if (DevFlags.LampBake > 0 && LampBake.Unsupported() is string cannot)
             {
                 Debug.LogWarning($"[LampBake] the switch is put out: {cannot}");

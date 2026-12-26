@@ -39,6 +39,43 @@ namespace Stealth.Level
             internal byte Byte;
         }
 
+        /// <summary>
+        /// Whether a fixture behind an opening can light any point over <paramref name="cell"/> (a rectangle on the plan, x
+        /// and z, on the side the opening lights) — the kernel's test for a point (LampBake.urtshader, BakeDoors: within the
+        /// light's range, the wall between the point and the fixture, the straight way to the fixture's middle through the
+        /// wall no further from the opening's middle than half its width and the fixture's <paramref name="size"/>), taken
+        /// for every point of the cell at once: never "no" where the kernel would go to the fixture from one of them.
+        /// </summary>
+        public static bool Reaches(in Side side, Vector2 fixture, float size, float range, Rect cell)
+        {
+            float dx = Mathf.Max(0f, Mathf.Max(cell.xMin - fixture.x, fixture.x - cell.xMax)), dz = Mathf.Max(0f, Mathf.Max(cell.yMin - fixture.y, fixture.y - cell.yMax));
+            if (!(dx * dx + dz * dz < range * range)) return false;
+            var n = new Vector2(-side.Along.y, side.Along.x);
+            // (how far past the wall the fixture hangs; a point has the wall between itself and the fixture when it stands
+            // on the wall's other side: the cell's corners on that side, and the wall itself where the cell crosses it)
+            float past = Vector2.Dot(fixture - side.Centre, n);
+            if (past == 0f) return false; // (on the wall's line: no point has the wall between itself and the fixture)
+            float lo = float.MaxValue, hi = float.MinValue;
+            int before = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                var p = new Vector2((i & 1) == 0 ? cell.xMin : cell.xMax, (i & 2) == 0 ? cell.yMin : cell.yMax);
+                float mine = Vector2.Dot(side.Centre - p, n);
+                // (where the corner itself is along the wall: a point on the wall under the cell crosses the wall where it stands)
+                float along = Vector2.Dot(p - side.Centre, side.Along);
+                lo = Mathf.Min(lo, along);
+                hi = Mathf.Max(hi, along);
+                if (!(mine * past > 0f)) continue;
+                before++;
+                along = Vector2.Dot(p + (fixture - p) * (mine / (mine + past)) - side.Centre, side.Along);
+                lo = Mathf.Min(lo, along);
+                hi = Mathf.Max(hi, along);
+            }
+            if (before == 0) return false;
+            float wide = side.Half + size + 0.01f;
+            return lo <= wide && hi >= -wide;
+        }
+
         /// <summary>An opening of this kind passes a lamp's light (a duct, a lift's doors and a painted-on wall do not).</summary>
         public static bool Lets(EdgeType kind) => kind is EdgeType.Door or EdgeType.Open or EdgeType.Breach or EdgeType.Hole or EdgeType.InnerWindow or EdgeType.Squeeze;
 

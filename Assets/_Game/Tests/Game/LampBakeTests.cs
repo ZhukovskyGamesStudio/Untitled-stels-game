@@ -102,6 +102,58 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ABoxIsCutIntoPartsOfAFramesRaysThatTakeEveryAskedPointOnce()
+        {
+            var box = new LampBakeGrid.Box(1, new Vector3Int(3, 0, 5), new Vector3Int(40, 26, 21));
+            // (only the columns with x under 24 are asked for, 100 rays a point)
+            long Layer(int x0, int z0, int sx, int sz) => 100L * Mathf.Max(0, Mathf.Min(x0 + sx, 24) - x0) * sz;
+            var units = new List<LampBakeGrid.Unit>();
+            LampBakeGrid.Units(box, 16, Layer, 60_000, 1 << 16, units);
+            var seen = new HashSet<Vector3Int>();
+            long rays = 0;
+            foreach (var u in units)
+            {
+                Assert.AreEqual(1, u.Box.Storey);
+                Assert.LessOrEqual(u.Box.Size.x, 16);
+                Assert.LessOrEqual(u.Box.Size.z, 16);
+                Assert.AreEqual(Layer(u.Box.Min.x, u.Box.Min.z, u.Box.Size.x, u.Box.Size.z) * u.Box.Size.y, u.Rays, "a part is counted by its layers");
+                Assert.IsTrue(u.Rays <= 60_000 || u.Box.Size.y == 1, $"a part of {u.Rays} rays is over a frame's and more than one layer");
+                Assert.Less(u.Box.Min.x, 24, "a tile nothing is asked of is left out");
+                rays += u.Rays;
+                for (int z = 0; z < u.Box.Size.z; z++)
+                    for (int y = 0; y < u.Box.Size.y; y++)
+                        for (int x = 0; x < u.Box.Size.x; x++) Assert.IsTrue(seen.Add(u.Box.Min + new Vector3Int(x, y, z)), "a point is in two parts");
+            }
+            for (int z = box.Min.z; z < box.Min.z + box.Size.z; z++)
+                for (int y = 0; y < box.Size.y; y++)
+                    for (int x = box.Min.x; x < 24; x++) Assert.IsTrue(seen.Contains(new Vector3Int(x, y, z)), $"asked point {x}, {y}, {z} is in no part");
+            Assert.AreEqual(100L * (24 - 3) * 21 * 26, rays, "the parts cost what the asked points do");
+            // (one layer of a tile over a frame's rays: a layer a part, never cut; a part is never more points than a dispatch takes)
+            units.Clear();
+            LampBakeGrid.Units(box, 16, Layer, 1_000, 1 << 16, units);
+            Assert.IsTrue(units.TrueForAll(u => u.Box.Size.y == 1));
+            units.Clear();
+            LampBakeGrid.Units(box, 16, Layer, long.MaxValue, 1024, units);
+            Assert.IsTrue(units.TrueForAll(u => u.Box.Points <= 1024));
+        }
+
+        [Test]
+        public void AFixtureThatGivesLittleGetsFewRays()
+        {
+            Assert.AreEqual(LampBaker.Rays, LampBaker.RaysOf(1f), "a room's only fixture gets them all");
+            int before = 0;
+            for (float share = 0f; share <= 1f; share += 0.001f)
+            {
+                int n = LampBaker.RaysOf(share);
+                int side = Mathf.RoundToInt(Mathf.Sqrt(n));
+                Assert.AreEqual(n, side * side, "a square grid over the face");
+                Assert.GreaterOrEqual(n, before, "more light, no fewer rays");
+                Assert.Less(share * 0.5f / side, 0.13f, "one fixture's noise stays small");
+                before = n;
+            }
+        }
+
+        [Test]
         public void ARoomsBoxIsWiderThanTheRoomAndInsideTheGrid()
         {
             var grid = new LampBakeGrid(new Vector2(1f, 1f), 10f, 8f, 2, false);
@@ -313,6 +365,41 @@ namespace Stealth.Tests
                 Assert.IsFalse(request.hasError);
                 Assert.Less(At(16, 1, 16).r, 8, "baked anew: the floor under the box");
                 Assert.Greater(At(4, 1, 4).r, 247, "baked anew: the floor in the open");
+                // (and baked anew a part at a time — first with the fixture out, then burning again: the map shows the room
+                // as it was until the last part is in, then what a whole bake of it gives)
+                var before = new Color32[] { At(16, 1, 16), At(4, 1, 4), At(16, 5, 16) };
+                baker.SetFixtures(new[] { new LampBaker.Fixture { Face = new Vector3(2f, 2.7f, 2f), HalfX = 0.58f, HalfZ = 0.28f, Weight = 0f, Room = 0 } });
+                var room = grid.RoomBox(new Rect(0f, 0f, 4f, 4f), 0);
+                var parts = new List<LampBakeGrid.Unit>();
+                var tight = baker.PlanAnew(room, 0, 0, -1, 20_000, parts);
+                Assert.Greater(parts.Count, 4, "the room is baked in several parts");
+                Assert.AreEqual(room.Points, tight.Points, "all of a room is baked for its own fixtures");
+                baker.BeginAnew(tight, 0, 0);
+                foreach (var part in parts) baker.BakeAnew(part.Box);
+                request = AsyncGPUReadback.Request(baker.Map, 0, 0, grid.NX, 0, grid.NY, 0, grid.NZ);
+                request.WaitForCompletion();
+                Assert.AreEqual(before[0], At(16, 1, 16), "until its last part is in, the map shows the room as it was");
+                Assert.AreEqual(before[1], At(4, 1, 4));
+                baker.EndAnew();
+                request = AsyncGPUReadback.Request(baker.Map, 0, 0, grid.NX, 0, grid.NY, 0, grid.NZ);
+                request.WaitForCompletion();
+                Assert.IsFalse(request.hasError);
+                // (the one fixture does not burn: no point has a value of its own, the fill gives every one a full share)
+                Assert.Greater(At(16, 1, 16).r, 247, "baked anew in parts with the fixture out: nothing is hidden under the box");
+                Assert.Greater(At(4, 1, 4).r, 247);
+                baker.SetFixtures(new[] { new LampBaker.Fixture { Face = new Vector3(2f, 2.7f, 2f), HalfX = 0.58f, HalfZ = 0.28f, Weight = 1f, Room = 0 } });
+                parts.Clear();
+                tight = baker.PlanAnew(room, 0, 0, -1, 20_000, parts);
+                baker.BeginAnew(tight, 0, 0);
+                foreach (var part in parts) baker.BakeAnew(part.Box);
+                baker.EndAnew();
+                request = AsyncGPUReadback.Request(baker.Map, 0, 0, grid.NX, 0, grid.NY, 0, grid.NZ);
+                request.WaitForCompletion();
+                Assert.IsFalse(request.hasError);
+                Assert.Less(At(16, 1, 16).r, 8, "baked anew in parts: the floor under the box");
+                Assert.Greater(At(4, 1, 4).r, 247, "baked anew in parts: the floor in the open");
+                Assert.AreEqual(255, At(16, 5, 16).a, "baked anew in parts: a point inside the box took its neighbours' value");
+                Assert.Greater(At(16, 8, 16).r, 247, "baked anew in parts: the air over the box");
             }
             finally
             {

@@ -19,7 +19,8 @@ namespace Stealth.Level
     /// each room gets through its openings from the rooms behind them (<see cref="LampBakeDoors"/>), a table what each
     /// opening gives now — the room behind as it burns, its door as far as it stands open —, a fixture's Light lights
     /// its own room alone and draws no shadow map. A room whose burning fixtures change (a switch in a partly lit room)
-    /// is baked anew, that room alone — and with doors the rooms it lights.
+    /// is baked anew, that room's own share alone — and with doors the light through the openings of the rooms it lights —,
+    /// a part a frame (<see cref="RaysAFrame"/>) into a scratch, shown when it is whole: no frame waits for a whole room.
     /// Ticked by <see cref="LightBudget"/>; the loading waits for it (<see cref="RoomGIField.LightReady"/>).
     /// </summary>
     public static class LampBake
@@ -131,8 +132,21 @@ namespace Stealth.Level
             internal string[] RefusedNames;
         }
         public static Report Last { get; private set; }
-        /// <summary>Rooms baked anew since the house's bake (their lamps changed).</summary>
+        /// <summary>Rooms' maps baked anew since the house's bake (their lamps changed, or the lamps of a room that lights them).</summary>
         public static int Rebakes { get; private set; }
+        /// <summary>Rooms' maps that wait to be baked anew or are being baked (0: the maps are as the lamps burn).</summary>
+        public static int Pending { get; private set; }
+        /// <summary>
+        /// Rays a frame gives the rooms that are baked anew (a trial: a code default; a scenario's -rebakerays n, "all" a room at
+        /// once). A room of the hospital baked whole in one frame took it 64–103 ms (2026-12-26).
+        /// </summary>
+        public const long RaysAFrame = 300_000;
+        /// <summary>What a part costs at the least, in rays: its dispatch, however few points it asks.</summary>
+        const long UnitFloor = 20_000;
+        /// <summary>The rays the parts baked anew in this house were counted to cost (a scenario measures the count against the frames).</summary>
+        public static long AnewRays { get; private set; }
+        /// <summary>The points of the boxes baked anew in this house (each is copied once and filled twice).</summary>
+        public static long AnewPoints { get; private set; }
 
         static readonly int MapId = Shader.PropertyToID("_LampBakeTex"), RoomsId = Shader.PropertyToID("_LampBakeRooms"), GridId = Shader.PropertyToID("_LampBakeGrid"),
             SizeId = Shader.PropertyToID("_LampBakeSize"), PlanId = Shader.PropertyToID("_LampBakePlan"), TuneId = Shader.PropertyToID("_LampBakeTune"),
@@ -162,6 +176,9 @@ namespace Stealth.Level
             Failure = default;
             Last = default;
             Rebakes = default;
+            AnewRays = default;
+            AnewPoints = default;
+            Pending = default;
             s_Of = default;
             s_Merge = -1;
             s_Shown = true;
@@ -184,6 +201,11 @@ namespace Stealth.Level
             s_Runs.Clear();
             s_Signs.Clear();
             s_Queue.Clear();
+            s_Units.Clear();
+            s_Working = default;
+            s_WorkBox = default;
+            s_Work = default;
+            s_WorkStorey = s_WorkNext = default;
             s_Rooms.Clear();
             s_Weights = default;
             s_DoorTable = default;
@@ -257,7 +279,19 @@ namespace Stealth.Level
         static readonly List<LampBaker.Fixture> s_Fixtures = new();
         static readonly Dictionary<int, Vector2Int> s_Runs = new();
         static readonly Dictionary<int, int> s_Signs = new();
-        static readonly List<int> s_Queue = new();
+        // a map of a room that is baked anew: the room, which of its two — 0 its own fixtures' share, 1 the light through
+        // its openings — and of the second the one room behind an opening whose lamps changed (−1: more than one, or its own)
+        struct Job
+        {
+            internal int Room, Mode, Cause;
+        }
+        static readonly List<Job> s_Queue = new();
+        // the one in work: which storey of the room it is at (from the room's first), that storey's parts and the next of them (−1: the storey is not begun)
+        static Job s_Work;
+        static bool s_Working;
+        static int s_WorkStorey, s_WorkNext;
+        static LampBakeGrid.Box s_WorkBox; // (what of the storey is baked: LampBaker.PlanAnew)
+        static readonly List<LampBakeGrid.Unit> s_Units = new();
         static readonly Dictionary<int, PlanRoom> s_Rooms = new();
         static float[] s_Weights; // (a room's weights while they are compared)
         // the doors (LampBakeDoors): the openings' sides as the baker has them; each side's door and what it last let
@@ -307,6 +341,9 @@ namespace Stealth.Level
             s_Runs.Clear();
             s_Signs.Clear();
             s_Queue.Clear();
+            s_Units.Clear();
+            s_Working = false;
+            Pending = 0;
             s_Rooms.Clear();
         }
 
@@ -364,6 +401,9 @@ namespace Stealth.Level
             s_Frames = 0;
             s_Clock = System.Diagnostics.Stopwatch.StartNew();
             Rebakes = 0;
+            AnewRays = 0;
+            AnewPoints = 0;
+            Pending = 0;
         }
 
         static void Advance(LevelLayout layout)
@@ -409,15 +449,97 @@ namespace Stealth.Level
                     if (s_LampsAt != RoomLight.StateVersion && Weigh(false)) s_Baker.SetFixtures(s_Fixtures);
                     LampFixtures.Tick();
                     if (s_DoorTable != null) TellDoors();
-                    if (s_Queue.Count == 0) break;
-                    // (a room a frame: its lamps' new weights are with the baker already)
-                    int id = s_Queue[0];
-                    s_Queue.RemoveAt(0);
-                    if (!s_Rooms.TryGetValue(id, out var room)) break;
-                    for (int f = room.Floor; f < room.Floor + Mathf.Max(1, room.Levels) && f < grid.Floors; f++) s_Baker.Rebake(grid.RoomBox(room.Bounds, f));
-                    Rebakes++;
+                    Anew(grid);
                     break;
             }
+        }
+
+        /// <summary>
+        /// This frame's share of the rooms that wait to be baked anew (their lamps' new weights are with the baker already):
+        /// the room the eye sees most of first; a storey of it at a time — the map into the scratch, its parts, the fill
+        /// back into the map — until the frame's rays are spent.
+        /// </summary>
+        static void Anew(LampBakeGrid grid)
+        {
+            int asked = Stealth.Game.DevFlags.RebakeRays;
+            long most = asked > 0 ? asked : asked < 0 ? long.MaxValue : RaysAFrame, left = most;
+            while (left > 0)
+            {
+                if (!s_Working)
+                {
+                    if (s_Queue.Count == 0) break;
+                    int next = 0;
+                    float best = RoomCulling.ViewShare(s_Queue[0].Room);
+                    for (int i = 1; i < s_Queue.Count; i++)
+                    {
+                        float share = RoomCulling.ViewShare(s_Queue[i].Room);
+                        if (share > best) { best = share; next = i; }
+                    }
+                    s_Work = s_Queue[next];
+                    s_Queue.RemoveAt(next);
+                    if (!s_Rooms.ContainsKey(s_Work.Room) || !s_Baker.Bakes(s_Work.Room, s_Work.Mode)) continue;
+                    s_Working = true;
+                    s_WorkStorey = 0;
+                    s_WorkNext = -1;
+                }
+                var room = s_Rooms[s_Work.Room];
+                int storey = room.Floor + s_WorkStorey;
+                if (s_WorkStorey >= Mathf.Max(1, room.Levels) || storey >= grid.Floors)
+                {
+                    s_Working = false;
+                    Rebakes++;
+                    continue;
+                }
+                if (s_WorkNext < 0)
+                {
+                    s_Units.Clear();
+                    // (parts of half a frame's rays: a frame goes over what it is given by less than one of them)
+                    s_WorkBox = s_Baker.PlanAnew(grid.RoomBox(room.Bounds, storey), s_Work.Room, s_Work.Mode, s_Work.Cause, most == long.MaxValue ? most : System.Math.Max(1, most / 2), s_Units);
+                    if (s_Units.Count == 0 || s_WorkBox.Points <= 0) { s_WorkStorey++; continue; }
+                    s_Baker.BeginAnew(s_WorkBox, s_Work.Room, s_Work.Mode);
+                    s_WorkNext = 0;
+                    AnewPoints += s_WorkBox.Points;
+                    if (most != long.MaxValue) left -= s_WorkBox.Points / 4; // (the copy: a read and a write a point)
+                    continue;
+                }
+                if (s_WorkNext < s_Units.Count)
+                {
+                    var unit = s_Units[s_WorkNext++];
+                    s_Baker.BakeAnew(unit.Box);
+                    AnewRays += unit.Rays;
+                    if (most != long.MaxValue) left -= System.Math.Max(unit.Rays, UnitFloor);
+                    continue;
+                }
+                s_Baker.EndAnew();
+                if (most != long.MaxValue) left -= s_WorkBox.Points; // (the fill's two runs)
+                s_WorkStorey++;
+                s_WorkNext = -1;
+            }
+            Pending = s_Queue.Count + (s_Working ? 1 : 0);
+        }
+
+        /// <summary>
+        /// A room's map waits to be baked anew — its doors' map as far as the fixtures of <paramref name="cause"/> reach
+        /// into it (asked for a second room: all of it); the one in work starts again from its first storey (the weights
+        /// moved under it).
+        /// </summary>
+        static void Ask(int room, int mode, int cause)
+        {
+            if (s_Working && s_Work.Room == room && s_Work.Mode == mode)
+            {
+                if (s_Work.Cause != cause) s_Work.Cause = -1;
+                s_WorkStorey = 0;
+                s_WorkNext = -1;
+                return;
+            }
+            for (int i = 0; i < s_Queue.Count; i++)
+            {
+                var job = s_Queue[i];
+                if (job.Room != room || job.Mode != mode) continue;
+                if (job.Cause != cause) { job.Cause = -1; s_Queue[i] = job; }
+                return;
+            }
+            s_Queue.Add(new Job { Room = room, Mode = mode, Cause = cause });
         }
 
         static void Bind(LevelLayout layout, LampBakeGrid grid)
@@ -587,11 +709,10 @@ namespace Stealth.Level
                 }
                 changed = true;
                 if (first) continue;
-                if (!s_Queue.Contains(kv.Key)) s_Queue.Add(kv.Key);
-                // (the rooms it lights through its openings were baked with its fixtures as they weighed before)
+                Ask(kv.Key, 0, -1);
+                // (the rooms it lights through its openings were baked with its fixtures as they weighed before: their doors' map)
                 if (s_Lit.TryGetValue(kv.Key, out var lit))
-                    foreach (int other in lit)
-                        if (!s_Queue.Contains(other)) s_Queue.Add(other);
+                    foreach (int other in lit) Ask(other, 1, kv.Key);
             }
             return changed;
         }
