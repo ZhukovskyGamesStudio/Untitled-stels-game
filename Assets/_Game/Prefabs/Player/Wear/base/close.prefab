@@ -30,7 +30,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 3965400981111563987}
+  - {fileID: 583298153185694398}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &8375030796755336022
@@ -49,7 +49,7 @@ MonoBehaviour:
   Item: close
   Who: base
   Parts:
-  - Renderer: {fileID: 1611210742666074839}
+  - Renderer: {fileID: 5753793875991440153}
     Bones:
     - hips
     - spine
@@ -111,7 +111,7 @@ MonoBehaviour:
     - foot.R
     - toe.R
     Root: hips
---- !u!1 &9040285134056093814
+--- !u!1 &7780772127263338904
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -119,22 +119,22 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 3965400981111563987}
-  - component: {fileID: 1611210742666074839}
+  - component: {fileID: 583298153185694398}
+  - component: {fileID: 5753793875991440153}
   m_Layer: 0
-  m_Name: Outfit.hair
+  m_Name: Hair.hair
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &3965400981111563987
+--- !u!4 &583298153185694398
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9040285134056093814}
+  m_GameObject: {fileID: 7780772127263338904}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -143,13 +143,13 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2273387315983030249}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!137 &1611210742666074839
+--- !u!137 &5753793875991440153
 SkinnedMeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9040285134056093814}
+  m_GameObject: {fileID: 7780772127263338904}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -168,7 +168,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 057dba429d3cc9b45bf69af666a4dd58, type: 2}
+  - {fileID: 2100000, guid: ba037f471bad59b4c90f022b255d3208, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -195,11 +195,11 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 1
-  m_Mesh: {fileID: 2129086228870089171, guid: 24299bc836ab39341ae1744cd8859c9f, type: 3}
+  m_Mesh: {fileID: 2125349120543742127, guid: 24299bc836ab39341ae1744cd8859c9f, type: 3}
   m_Bones: []
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 0}
   m_AABB:
-    m_Center: {x: 0.00034983456, y: 0.72196186, z: -0.032859083}
-    m_Extent: {x: 0.09059484, y: 0.12309444, z: 0.12881488}
+    m_Center: {x: 0.0013936907, y: 0.71404755, z: -0.025322203}
+    m_Extent: {x: 0.102041945, y: 0.13661945, z: 0.13521335}
   m_DirtyAABB: 0

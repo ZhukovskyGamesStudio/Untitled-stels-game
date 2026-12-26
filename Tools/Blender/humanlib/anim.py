@@ -485,8 +485,8 @@ def _ease(t):
 
 RUN_AHEAD, RUN_BEHIND = 0.38, 0.55      # a run's planted foot: from this far ahead of the hips to this far behind, metres
 RUN_PLANTED = 0.29                      # the share of the run's cycle a foot is planted (under a half: a flight)
-CROUCH_STEP = 0.56                      # a crouched step's length on the floor, metres
-CROUCH_PLANTED = 0.58                   # the share of the crouched walk's cycle a foot is planted
+CROUCH_STEP = 0.90                      # a crouched step's length on the floor, metres (long and slow: the crouch goes 1.8 m/s, short steps were a scurry)
+CROUCH_PLANTED = 0.60                   # the share of the crouched walk's cycle a foot is planted
 IDLE_STANCE = 0.135                     # standing: the balls of the feet this far either side of the middle, metres
 IDLE_SWAY = 0.028                       # standing: the pelvis drifts this far over the leg that carries it, metres
 IDLE_SOFT = 0.009                       # standing: the pelvis this much under the rest pose's height (soft knees: a centimetre and a half bent them by 25°), metres

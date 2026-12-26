@@ -11,7 +11,8 @@ namespace Stealth.Game
     /// <c>Hidden/Stealth/TemporalAA</c>): last frame's depth and view, kept from frame to frame, and this frame's
     /// inverse view-projection. Where a surface was hidden behind something nearer last frame — the wall behind a drawer
     /// that slid away, the floor behind a passing robot — the filter drops its old frames there instead of showing the
-    /// mover's ghost (URP's own resolve rejects old frames only by colour). Only the game camera under TAA; rendering only.
+    /// mover's ghost (URP's own resolve rejects old frames only by colour). The camera's normals go along: hair has a mark in their
+    /// alpha (Hair.shader), the gaps between hairs are not uncovered surfaces. Only the game camera under TAA; rendering only.
     /// </summary>
     public class TaaDisocclusionFeature : ScriptableRendererFeature
     {
@@ -42,6 +43,7 @@ namespace Stealth.Game
             InvViewProjId = Shader.PropertyToID("_StealthTaaInvViewProj"),
             PrevViewId = Shader.PropertyToID("_StealthTaaPrevView"),
             PrevViewProjId = Shader.PropertyToID("_StealthTaaPrevViewProj"),
+            NormalsId = Shader.PropertyToID("_StealthTaaNormals"),
             RejectId = Shader.PropertyToID("_StealthTaaReject");
 
         /// <summary>Before post-processing: the globals the filter reads this frame (off when there is no last frame to compare with).</summary>
@@ -52,8 +54,8 @@ namespace Stealth.Game
 
             class PassData
             {
-                public TextureHandle Prev;
-                public bool Valid;
+                public TextureHandle Prev, Normals;
+                public bool Valid, Marked;
                 public Vector4 Reject, Size;
                 public Matrix4x4 InvViewProj, PrevView, PrevViewProj;
             }
@@ -74,7 +76,14 @@ namespace Stealth.Game
                     builder.UseTexture(data.Prev, AccessFlags.Read);
                     data.Size = new Vector4(1f / depthDesc.width, 1f / depthDesc.height, depthDesc.width, depthDesc.height);
                 }
-                data.Reject = new Vector4(data.Valid ? tuning.Disocclusion : 0f, tuning.DisocclusionMargin, tuning.DisocclusionMetres, 0f);
+                // (the ambient occlusion has them drawn; where nothing does they are all 0: no marks, hair's gaps are tested like the rest)
+                data.Marked = data.Valid && resources.cameraNormalsTexture.IsValid();
+                if (data.Marked)
+                {
+                    data.Normals = resources.cameraNormalsTexture;
+                    builder.UseTexture(data.Normals, AccessFlags.Read);
+                }
+                data.Reject = new Vector4(data.Valid ? tuning.Disocclusion : 0f, tuning.DisocclusionMargin, tuning.DisocclusionMetres, data.Marked ? 1f : 0f);
                 var view = cameraData.GetViewMatrix();
                 var proj = GL.GetGPUProjectionMatrix(cameraData.GetProjectionMatrix(), true);
                 data.InvViewProj = (proj * view).inverse;
@@ -92,6 +101,7 @@ namespace Stealth.Game
                     if (!d.Valid) return;
                     cmd.SetGlobalTexture(PrevDepthId, d.Prev);
                     cmd.SetGlobalVector(PrevDepthSizeId, d.Size);
+                    if (d.Marked) cmd.SetGlobalTexture(NormalsId, d.Normals);
                 });
             }
         }
@@ -145,6 +155,8 @@ namespace Stealth.Game
                 data.Target = renderGraph.ImportTexture(m_Prev);
                 builder.UseTexture(data.Source, AccessFlags.Read);
                 builder.UseTexture(data.Target, AccessFlags.Write);
+                // (read by the filter through a global: held here past it, or the graph gives its memory to another texture before)
+                if (resources.cameraNormalsTexture.IsValid()) builder.UseTexture(resources.cameraNormalsTexture, AccessFlags.Read);
                 builder.AllowPassCulling(false);
                 builder.SetRenderFunc((PassData d, UnsafeGraphContext ctx) => ctx.cmd.CopyTexture(d.Source, d.Target));
                 PrevView = cameraData.GetViewMatrix();

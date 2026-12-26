@@ -798,11 +798,6 @@ ModelImporter:
       position: {x: 0, y: 0, z: 0}
       rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
       scale: {x: 1, y: 1, z: 1}
-    - name: BodyClothes.top
-      parentName: 
-      position: {x: 0, y: 0, z: 0}
-      rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
-      scale: {x: 1, y: 1, z: 1}
     - name: Brows0
       parentName: 
       position: {x: 0, y: 0, z: 0}
@@ -1169,7 +1164,7 @@ ModelImporter:
   importBlendShapeDeformPercent: 0
   remapMaterialsIfMaterialImportModeIsNone: 0
   additionalBone: 0
-  userData: 'humanoid: T-pose from the bind pose, facing +Z, palms down, the feet where the rest pose stands; twist on the keyed bone; fifteen finger bones a hand, straight in the T-pose, the palm level by the knuckles; no shape curves in the takes #54-0B-3B-69-46-7C'
+  userData: 'humanoid: T-pose from the bind pose, facing +Z, palms down, the feet where the rest pose stands; twist on the keyed bone; fifteen finger bones a hand, straight in the T-pose, the palm level by the knuckles; no shape curves in the takes #03-E4-4D-CF-A7-BA'
   assetBundleName: 
   assetBundleVariant: 
   script: {fileID: 21018, guid: 0000000000000000e000000000000000, type: 0}

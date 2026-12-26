@@ -321,8 +321,8 @@ namespace Stealth.EditorTools
                         {
                             int i = HumanLookRules.Index(slider);
                             float from = HumanLookRules.Get(look, i);
-                            // (the form runs 0 … 1: from the person's own to the other and back)
-                            look = HumanLookRules.Set(look, i, i == HumanLookRules.Sex ? Mathf.Lerp(from, 1f - from, Mathf.Abs(k)) : k);
+                            // (the forms run 0 … 1: from the person's own to the other and back)
+                            look = HumanLookRules.Set(look, i, i == HumanLookRules.Sex || i == HumanLookRules.SexFace ? Mathf.Lerp(from, 1f - from, Mathf.Abs(k)) : k);
                         }
                         s.Rig.ApplyLook(HumanLookRules.Resolve(look, s.Rig.PresetLook));
                         Orbit(s, new Vector3(0f, 0.95f, 0f), walk ? 4.3f : 3.7f, 0.35f, walk ? 60f : 25f);
@@ -356,7 +356,7 @@ namespace Stealth.EditorTools
         {
             ("shape_fullness", new[] { "waist", "belly", "cheek" }, false), ("shape_height", new[] { "height" }, false),
             ("shape_shoulders", new[] { "shoulders", "chest" }, false), ("shape_hips", new[] { "hips" }, false),
-            ("shape_limbs", new[] { "limbs" }, false), ("shape_neck", new[] { "neck" }, false), ("shape_sex", new[] { "sex" }, false),
+            ("shape_limbs", new[] { "limbs" }, false), ("shape_neck", new[] { "neck" }, false), ("shape_sex", new[] { "sex", "sex_face" }, false),
             ("shape_walk", new[] { "waist", "belly", "shoulders", "chest" }, true),
         };
 

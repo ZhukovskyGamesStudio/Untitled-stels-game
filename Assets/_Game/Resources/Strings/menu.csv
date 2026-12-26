@@ -134,7 +134,11 @@ look.hair_halves,пополам,half and half
 look.hair_afro,афро,afro
 look.hair_long,длинная,long
 look.hair_forelock,чуб,forelock
-look.p_sex,Мужская — женская форма,Male — female form
+look.p_sex,Тело: мужское — женское,Body: male — female
+look.p_sex_face,Лицо: мужское — женское,Face: male — female
+look.man,Мужчина,Man
+look.woman,Женщина,Woman
+look.ready_face,"Лицо {0} / {1}","Face {0} / {1}"
 look.p_height,Рост,Height
 look.p_shoulders,Плечи,Shoulders
 look.p_waist,Талия,Waist

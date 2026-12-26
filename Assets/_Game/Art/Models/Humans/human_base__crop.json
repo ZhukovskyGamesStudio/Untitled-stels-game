@@ -1,5 +1,6 @@
 {
  "who": "base",
  "item": "crop",
- "slot": "hair"
+ "slot": "hair",
+ "sheen": 0.65
 }

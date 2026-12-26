@@ -49,12 +49,13 @@ namespace Stealth.Level
 
         /// <summary>
         /// The chief's look: the same person every run and on every peer (index −2 of the camp's people stream: the courier
-        /// is −1, the residents 0…), grey, bearded, in glasses, a vest, boots and a cap — not like anyone else down here.
+        /// is −1, the residents 0…), an old man, grey, bearded, in glasses, a vest, boots and a cap — not like anyone else down here.
         /// </summary>
         public static HumanLook Look()
         {
             var rng = new System.Random(LevelRandom.Mix(Salt.CampPeople, -2, 0));
-            var look = HumanLookRules.Random(() => (float)rng.NextDouble());
+            var look = HumanLookRules.Set(HumanLookRules.Random(() => (float)rng.NextDouble()), HumanLookRules.Sex, 0f);
+            look = HumanFaces.Put(look, HumanFaces.Man("old"));
             look.Person = (byte)(1 + rng.Next(PlayerLooks.Slots));
             look.Hair = (byte)(System.Array.IndexOf(HumanLookRules.HairStyles, "crop") + 1);
             look.HairTone = (byte)HumanLookRules.HairColours.Length; // grey: the last

@@ -554,31 +554,33 @@ PEOPLE = {
     # Four faces told apart by their proportions before their details: a long narrow one, a broad short one, a round small
     # one, a heart — and by their eyes: deep-set and tired, small wide-set under heavy lids, big and round, long and
     # tilted up; each crooked in its own way (asym).
+    # (Read as the editor's sliders over the pilot's head, whose own features are strong already: chosen by pictures there, half of
+    # what the first sculpts took. The women's jaws go past what `Face` sculpts: a slider's end on top of the "sex" shape.)
     # the backend developer: a lean long face, a long nose with a hump, deep-set tired eyes, two days of stubble
-    "backend": Person(Face(skull_w=0.97, face_w=0.90, face_len=1.14, jaw_w=0.90, jaw_sq=0.35, chin_w=0.95, chin_fwd=0.003, cheekbone=1.0, cheek=0.90,
-                           brow=1.15, eye_deep=0.0022, eye_size=0.98, eye_open=0.88, eye_tilt=0.0, eye_gap=0.97, lid=0.55,
-                           nose_len=1.14, nose_out=1.14, nose_hump=0.0024, nose_w=0.93, lips=0.72, mouth_w=1.0, folds=0.22,
+    "backend": Person(Face(skull_w=0.98, face_w=0.94, face_len=1.08, jaw_w=0.94, jaw_sq=0.41, chin_w=0.97, chin_fwd=0.0018, cheekbone=1.0, cheek=0.94,
+                           brow=1.09, eye_deep=0.0013, eye_size=0.99, eye_open=0.93, eye_tilt=0.04, eye_gap=0.98, lid=0.33,
+                           nose_len=1.08, nose_out=1.08, nose_hump=0.0014, nose_w=0.96, lips=0.83, mouth_w=1.0, folds=0.22,
                            asym=(0.8, -0.6, 1.0, 0.5, 0.7, -0.6)),
                       "messy", (0.10, 0.075, 0.06), (0.30, 0.22, 0.13), stubble=0.8, brow_thick=1.0, eye_shadow=0.45,
                       brow_arch=0.45, brow_peak=0.5, brow_slant=0.0005, brow_len=1.0),                # straight, low
     # the QA engineer: a round small face, a short turned-up nose, big round eyes set a little low, freckles
-    "qa": Person(Face(skull_w=0.96, face_w=1.02, face_len=0.88, jaw_w=0.97, jaw_sq=0.2, chin_w=0.92, cheekbone=0.85, cheek=1.3, brow=0.3,
-                      forehead=0.003, eye_size=1.10, eye_open=1.02, eye_tilt=0.06, eye_gap=0.98, eye_z=-0.0015,
-                      nose_len=0.84, nose_w=0.92, nose_out=0.84, nose_up=0.0030, lips=1.10, mouth_w=0.92, smile=0.0012, folds=0.0, ear=0.94,
+    "qa": Person(Face(skull_w=0.97, face_w=0.97, face_len=0.89, jaw_w=0.66, jaw_sq=-0.28, chin_w=0.61, cheekbone=0.97, cheek=1.14, brow=-0.35,
+                      forehead=0.0012, eye_size=1.19, eye_open=1.1, eye_tilt=0.08, eye_gap=0.99, eye_z=-0.0006,
+                      nose_len=0.79, nose_w=0.66, nose_out=0.88, nose_up=0.0012, lips=1.48, mouth_w=0.98, smile=0.0006, folds=0.0, ear=0.94,
                       neck=0.86, female=True, asym=(0.5, 0.7, -0.4, 0.3, -0.8, 0.5)),
                  "bob", (0.19, 0.085, 0.04), (0.20, 0.42, 0.30), brow_thick=0.72, lip_colour=0.75, freckles=0.6, eye_shadow=0.1,
                  brow_arch=1.5, brow_peak=0.45, brow_slant=0.0, brow_len=0.92),                       # a high round arc, short
     # the sysadmin: a broad short square head, small wide-set eyes under heavy lids, a wide nose, a wide mouth
-    "sysadmin": Person(Face(skull_w=1.07, face_w=1.12, face_len=0.94, jaw_w=1.20, jaw_sq=1.0, chin_w=1.3, cheekbone=0.95, cheek=1.25, brow=1.35,
-                            eye_size=0.90, eye_open=0.85, eye_tilt=-0.08, eye_deep=0.0015, eye_gap=1.06, lid=0.45,
-                            nose_w=1.25, nose_len=0.94, nose_out=0.96, lips=0.84, mouth_w=1.08, folds=0.3, ear=1.06, neck=1.12,
+    "sysadmin": Person(Face(skull_w=1.04, face_w=1.07, face_len=0.96, jaw_w=1.12, jaw_sq=0.8, chin_w=1.18, cheekbone=0.97, cheek=1.15, brow=1.21,
+                            eye_size=0.94, eye_open=0.91, eye_tilt=-0.01, eye_deep=0.0009, eye_gap=1.04, lid=0.27,
+                            nose_w=1.15, nose_len=0.96, nose_out=0.98, lips=0.9, mouth_w=1.05, folds=0.3, ear=1.06, neck=1.12,
                             asym=(-0.6, 0.9, -0.7, -0.8, -0.5, 0.7)),
                        "buzz", (0.33, 0.20, 0.11), (0.25, 0.38, 0.52), beard=True, brow_thick=1.25, eye_shadow=0.3,
                        brow_arch=0.3, brow_peak=0.35, brow_slant=-0.0022, brow_len=1.06),             # heavy, flat, falling outwards
     # the designer: a heart — a broad forehead and cheekbones, a narrow jaw, a pointed chin —, long eyes tilted up, full lips
-    "designer": Person(Face(skull_w=0.95, face_w=1.0, face_len=0.96, jaw_w=0.80, jaw_sq=0.0, chin_w=0.74, chin_fwd=0.001, cheekbone=1.08, cheek=1.0,
-                            brow=0.35, forehead=0.003, eye_size=1.10, eye_open=0.84, eye_tilt=0.30, eye_gap=1.03, eye_z=0.001,
-                            nose_len=0.95, nose_w=0.78, nose_out=0.84, nose_up=0.0012, lips=1.35, mouth_w=1.02, folds=0.0, ear=0.92,
+    "designer": Person(Face(skull_w=0.96, face_w=0.97, face_len=0.96, jaw_w=0.68, jaw_sq=-0.28, chin_w=0.65, chin_fwd=0.0005, cheekbone=1.23, cheek=1.0,
+                            brow=-0.35, forehead=0.0015, eye_size=1.18, eye_open=1.03, eye_tilt=0.23, eye_gap=1.01, eye_z=0.0005,
+                            nose_len=0.94, nose_w=0.72, nose_out=0.9, nose_up=0.0006, lips=1.51, mouth_w=1.01, folds=0.0, ear=0.92,
                             neck=0.84, female=True, asym=(-0.7, -0.5, 0.5, -0.4, 0.6, -0.5)),
                        "bun", (0.045, 0.04, 0.045), (0.16, 0.11, 0.07), brow_thick=0.78, lip_colour=1.0, eye_shadow=0.15,
                        brow_arch=0.55, brow_peak=0.55, brow_slant=0.0008, brow_len=1.04),             # an arched brow peaking over the eye (rising 4 mm out to a peak far out, the brows read as a scowl)

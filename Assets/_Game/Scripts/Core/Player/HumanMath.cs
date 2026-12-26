@@ -286,7 +286,7 @@ namespace Stealth.Player
         /// The speeds the walking takes step at, metres a second (Tools/Blender/humanlib/anim.py: a planted foot goes back
         /// under the body this fast): where the blend of the legs plays each take, so the feet do not slide.
         /// </summary>
-        public const float WalkTakeSpeed = 1.0f, RunTakeSpeed = 4.2f, CrouchTakeSpeed = 0.95f;
+        public const float WalkTakeSpeed = 1.0f, RunTakeSpeed = 4.2f, CrouchTakeSpeed = 1.45f;
 
         /// <summary>
         /// How fast the walking takes play for a speed: their own rate up to the fastest take's speed (the blend slows the

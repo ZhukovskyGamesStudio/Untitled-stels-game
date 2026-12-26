@@ -18,7 +18,7 @@ namespace Stealth.Player
     {
         /// <summary>The player made it in the editor; false — wear the department's preset.</summary>
         public bool Custom;
-        /// <summary>A value per <see cref="HumanLookRules.Params"/>: -127 … 127 for -1 … 1 (the form: 0 … 127, a man … a woman).</summary>
+        /// <summary>A value per <see cref="HumanLookRules.Params"/>: -127 … 127 for -1 … 1 (the two forms: 0 … 127, a man … a woman).</summary>
         public sbyte[] Values;
         /// <summary>The hairstyle: 0 — the preset's, 1 … <see cref="HumanLookRules.HairStyles"/> — one of the styles.</summary>
         public byte Hair;
@@ -45,9 +45,10 @@ namespace Stealth.Player
     public static class HumanLookRules
     {
         /// <summary>
-        /// Every slider, in the saved order: the form, the height, then every parameter of the base (morph.py PARAMS —
-        /// the same names, the same order; HumanLookTests checks them against the model's sidecar). A parameter's shapes
-        /// are "&lt;name&gt;+" and "&lt;name&gt;-"; the form's is "sex"; the height is the rig's scale.
+        /// Every slider, in the saved order: the body's form, the height, then every parameter of the base (morph.py PARAMS —
+        /// the same names, the same order; HumanLookTests checks them against the model's sidecar) and the face's form.
+        /// A parameter's shapes are "&lt;name&gt;+" and "&lt;name&gt;-"; the forms' are "sex" and "sex_face" (a man … a woman, the
+        /// body and the face apart); the height is the rig's scale. A save counts on the order: a new slider goes to the end.
         /// </summary>
         public static readonly string[] Params =
         {
@@ -58,6 +59,8 @@ namespace Stealth.Player
             "nose_len", "nose_w", "nose_out", "nose_hump", "nose_up", "mouth_w", "lips", "smile", "folds", "ear",
             // the skin's paint (no shapes: Stealth/Skin lays baked masks by them), 0 … 1
             "stubble", "freckles", "lip_colour", "eye_shadow",
+            // the face's form, 0 … 1
+            "sex_face",
         };
 
         /// <summary>The first of the paint sliders in <see cref="Params"/> (they run 0 … 1).</summary>
@@ -65,10 +68,13 @@ namespace Stealth.Player
 
         public const int Sex = 0, Height = 1;
 
+        /// <summary>The face's form in <see cref="Params"/> (0 a man's … 1 a woman's): a shape, and a skin of its own (Stealth/Skin).</summary>
+        public static readonly int SexFace = Array.IndexOf(Params, "sex_face");
+
         /// <summary>The sliders the editor shows now (the rest the presets set; the editor gets more later): parameter indices.</summary>
         public static readonly int[] EditorSliders =
         {
-            Sex, Height, Index("shoulders"), Index("waist"), Index("belly"), Index("face_w"), Index("face_len"), Index("jaw_w"),
+            Sex, SexFace, Height, Index("shoulders"), Index("waist"), Index("belly"), Index("face_w"), Index("face_len"), Index("jaw_w"),
             Index("chin_w"), Index("cheek"), Index("eye_size"), Index("nose_len"), Index("nose_w"), Index("lips"), Index("ear"),
             Index("freckles"), Index("lip_colour"), Index("eye_tilt"), Index("eye_open"), Index("lid"),
         };
@@ -76,7 +82,7 @@ namespace Stealth.Player
         /// <summary>The text key of each editor slider (in <see cref="EditorSliders"/>' order).</summary>
         public static readonly string[] EditorKeys =
         {
-            "look.p_sex", "look.p_height", "look.p_shoulders", "look.p_waist", "look.p_belly", "look.p_face_w", "look.p_face_len", "look.p_jaw_w",
+            "look.p_sex", "look.p_sex_face", "look.p_height", "look.p_shoulders", "look.p_waist", "look.p_belly", "look.p_face_w", "look.p_face_len", "look.p_jaw_w",
             "look.p_chin_w", "look.p_cheek", "look.p_eye_size", "look.p_nose_len", "look.p_nose_w", "look.p_lips", "look.p_ear",
             "look.p_freckles", "look.p_lip_colour", "look.p_eye_tilt", "look.p_eye_open", "look.p_lid",
         };
@@ -140,6 +146,9 @@ namespace Stealth.Player
             new[] { "", "glasses" },
             new[] { "", "stubble", "beard" },
         };
+
+        /// <summary>The beard's slot in <see cref="WearSlots"/>.</summary>
+        public static readonly int Beard = Array.IndexOf(WearSlots, "beard");
 
         /// <summary>The text key of a slot's button ("Top: {0}").</summary>
         public static string WearSlotKey(int slot) => "look.w_" + WearSlots[slot];
@@ -224,7 +233,7 @@ namespace Stealth.Player
 
         public static int Index(string param) => Array.IndexOf(Params, param);
 
-        /// <summary>A slider's range (the form runs 0 … 1, every other -1 … 1).</summary>
+        /// <summary>A slider's range (the forms and the paint run 0 … 1, every other -1 … 1).</summary>
         public static (float min, float max) Range(int param) => param == Sex || param >= FirstPaint ? (0f, 1f) : (-1f, 1f);
 
         public static float Get(HumanLook look, int param) =>
@@ -252,13 +261,14 @@ namespace Stealth.Player
         }
 
         /// <summary>
-        /// A blend shape's weight, 0 … 1, by its name: "sex" — the form; "&lt;param&gt;+" / "&lt;param&gt;-" — a
+        /// A blend shape's weight, 0 … 1, by its name: "sex", "sex_face" — the forms; "&lt;param&gt;+" / "&lt;param&gt;-" — a
         /// slider's two ends. Unknown shapes stay at 0.
         /// </summary>
         public static float ShapeWeight(HumanLook look, string shape)
         {
             if (string.IsNullOrEmpty(shape)) return 0f;
             if (shape == "sex") return Math.Max(0f, Get(look, Sex));
+            if (shape == "sex_face") return Math.Max(0f, Get(look, SexFace));
             char end = shape[shape.Length - 1];
             if (end != '+' && end != '-') return 0f;
             int i = Index(shape.Substring(0, shape.Length - 1));
@@ -340,8 +350,8 @@ namespace Stealth.Player
 
         /// <summary>
         /// The saved and wire form: hex of flags, hair, hair colour, brows, eyes, the template person, the count of outfit
-        /// slots and a byte each, then a byte per parameter (fewer in an older save: the rest at 0; a save made before the
-        /// outfit has neither the person nor the outfit). Anything unreadable is the slot's person.
+        /// slots and a byte each, then a byte per parameter (fewer in an older save: the rest at 0, the
+        /// face's form as the body's; a save made before the outfit has neither the person nor the outfit). Anything unreadable is the slot's person.
         /// </summary>
         public static string Save(HumanLook look)
         {
@@ -379,30 +389,39 @@ namespace Stealth.Player
                 for (int i = 0; i < Params.Length && at + i < saved.Length / 2; i++) look.Values[i] = (sbyte)At(at + i);
                 for (int i = 0; i < Params.Length; i++)
                     if (Range(i).min >= 0f && look.Values[i] < 0) look.Values[i] = 0;
+                if (at + SexFace >= saved.Length / 2) look.Values[SexFace] = look.Values[Sex];       // (one form for both then)
                 return look;
             }
             catch (FormatException) { return default; }
         }
 
         /// <summary>
-        /// A random person (the editor's dice), by random numbers 0 … 1: a form, every slider round the middle more often
-        /// than at its ends (a crowd, not a gallery of extremes), a hairstyle, a hair colour and an outfit.
+        /// A random person (the editor's dice), by random numbers 0 … 1: a man or a woman, every slider round the middle more often
+        /// than at its ends (a crowd, not a gallery of extremes), a hairstyle, a hair colour and an outfit. The face is one of the
+        /// ready ones of that form (<see cref="HumanFaces"/>) with the rolled sliders laid over it by half; a woman has no beard and
+        /// one of the women's brows. What needs no roll of its own takes a part of another's: the streams of those who roll people go on as they did.
         /// </summary>
         public static HumanLook Random(Func<float> next)
         {
             var look = default(HumanLook);
             for (int i = 0; i < Params.Length; i++)
             {
+                if (i == SexFace) continue;                                          // (the ready face brings it)
                 var (min, max) = Range(i);
                 float t = i == Sex ? (next() < 0.5f ? 0f : 1f) : i >= FirstPaint ? next() * next() : (next() + next() + next()) / 3f;
                 look = Set(look, i, min + (max - min) * t);
             }
-            look.Hair = (byte)(1 + Math.Min(HairStyles.Length - 1, (int)(next() * HairStyles.Length)));
+            bool woman = Get(look, Sex) >= 0.5f;
+            float hair = next() * HairStyles.Length;
+            look.Hair = (byte)(1 + Math.Min(HairStyles.Length - 1, (int)hair));
+            var faces = HumanFaces.Of(woman);
+            look = HumanFaces.Over(look, faces[Math.Min(faces.Count - 1, (int)((hair - (int)hair) * faces.Count))], 0.5f);
             look.HairTone = (byte)(1 + Math.Min(HairColours.Length - 1, (int)(next() * HairColours.Length)));
-            look.Brow = (byte)(1 + Math.Min(BrowStyles.Length - 1, (int)(next() * BrowStyles.Length)));
+            look.Brow = HumanFaces.BrowOf(woman, next() < 0.5f ? 0 : 1);
             look.EyeTone = (byte)(1 + Math.Min(EyeColours.Length - 1, (int)(next() * EyeColours.Length)));
             look.Wear = new byte[WearSlots.Length];
             for (int s = 0; s < WearSlots.Length; s++) look.Wear[s] = (byte)(1 + Math.Min(WearItems[s].Length - 1, (int)(next() * WearItems[s].Length)));
+            if (woman) look.Wear[Beard] = 1;                                       // ("" — none)
             return look;
         }
     }

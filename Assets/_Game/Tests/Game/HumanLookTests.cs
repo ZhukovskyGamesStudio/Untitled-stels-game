@@ -16,7 +16,7 @@ namespace Stealth.Tests
         {
             var look = default(HumanLook);
             Assert.IsFalse(look.Custom);
-            foreach (var shape in new[] { "sex", "waist+", "waist-", "nose_len+", "jaw_w-" })
+            foreach (var shape in new[] { "sex", "sex_face", "waist+", "waist-", "nose_len+", "jaw_w-" })
                 Assert.AreEqual(0f, HumanLookRules.ShapeWeight(look, shape), shape);
             Assert.AreEqual(1f, HumanLookRules.HeightScale(look));
             var preset = HumanLookRules.Set(default, HumanLookRules.Index("jaw_w"), 0.5f);
@@ -52,8 +52,10 @@ namespace Stealth.Tests
             look = HumanLookRules.Set(look, HumanLookRules.Index("nose_w"), -0.4f);
             Assert.AreEqual(0.4f, HumanLookRules.ShapeWeight(look, "nose_w-"), 0.01f);
             Assert.AreEqual(1f, HumanLookRules.ShapeWeight(HumanLookRules.Set(default, HumanLookRules.Sex, 1f), "sex"), 0.01f);
+            Assert.AreEqual(1f, HumanLookRules.ShapeWeight(HumanLookRules.Set(default, HumanLookRules.SexFace, 1f), "sex_face"), 0.01f);
             Assert.AreEqual(1f + HumanLookRules.HeightRange, HumanLookRules.HeightScale(HumanLookRules.Set(default, HumanLookRules.Height, 1f)), 1e-3f);
             Assert.AreEqual(HumanLookRules.EditorSliders.Length, HumanLookRules.EditorKeys.Length, "a name for every slider shown");
+            foreach (var key in HumanLookRules.EditorKeys.Concat(new[] { "look.man", "look.woman", "look.ready_face" })) Assert.IsTrue(Loc.Has(key), key);
         }
 
         [Test]
@@ -71,6 +73,83 @@ namespace Stealth.Tests
                     Assert.That(HumanLookRules.Get(look, i), Is.InRange(min, max), HumanLookRules.Params[i]);
                 }
             }
+        }
+
+        [Test]
+        public void TheDiceMakeMenAndWomenThatLookIt()
+        {
+            var rng = new System.Random(11);
+            int women = 0, rolls = 0;
+            for (int n = 0; n < 200; n++)
+            {
+                rolls = 0;
+                var look = HumanLookRules.Random(() => { rolls++; return (float)rng.NextDouble(); });
+                bool woman = HumanLookRules.Get(look, HumanLookRules.Sex) > 0.5f;
+                women += woman ? 1 : 0;
+                Assert.AreEqual(woman, HumanFaces.IsWoman(look), "the face goes with the body");
+                Assert.IsTrue(HumanFaces.Of(woman).Any(f => f.Brow == look.Brow), "brows of the form's own");
+                if (woman) Assert.AreEqual("", HumanLookRules.WornIn(look, HumanLookRules.Beard, null), "no beard on a woman");
+            }
+            Assert.That(women, Is.InRange(70, 130));
+            // (who rolls people goes on with the same stream after them: a roll more would move everything behind)
+            int threes = HumanLookRules.FirstPaint - 1, paints = 4;
+            Assert.AreEqual(1 + 3 * threes + 2 * paints + 4 + HumanLookRules.WearSlots.Length, rolls);
+        }
+
+        [Test]
+        public void AReadyFaceIsPutOnAndLeavesTheRest([Values(false, true)] bool woman)
+        {
+            var faces = HumanFaces.Of(woman);
+            Assert.GreaterOrEqual(faces.Count, 5);
+            CollectionAssert.AllItemsAreUnique(faces.Select(f => f.Name));
+            var look = HumanLookRules.Set(HumanLookRules.Set(default, HumanLookRules.Index("waist"), 0.6f), HumanLookRules.Index("freckles"), 0.4f);
+            look.Hair = 7;
+            look.HairTone = 3;
+            look = HumanFaces.Make(look, woman);
+            byte hair = look.Hair;
+            for (int i = 0; i < faces.Count; i++)
+            {
+                var put = HumanFaces.Put(look, faces[i]);
+                Assert.That(faces[i].Brow, Is.InRange(1, HumanLookRules.BrowStyles.Length), faces[i].Name);
+                Assert.That(faces[i].Hair, Is.InRange(1, HumanLookRules.HairStyles.Length), faces[i].Name);
+                Assert.AreEqual(woman, HumanFaces.IsWoman(put), faces[i].Name);
+                Assert.AreEqual(i, HumanFaces.Nearest(put), "each is itself: " + faces[i].Name);
+                Assert.AreEqual((i + 1) % faces.Count, HumanFaces.Nearest(HumanFaces.Step(put, 1)), "the arrow goes to the next");
+                Assert.AreEqual(put, HumanFaces.Step(HumanFaces.Step(put, 1), -1), "and back");
+                Assert.AreEqual(0.6f, HumanLookRules.Get(put, HumanLookRules.Index("waist")), 0.01f, "the build stays");
+                Assert.AreEqual(0.4f, HumanLookRules.Get(put, HumanLookRules.Index("freckles")), 0.01f, "the freckles stay");
+                Assert.AreEqual(hair, put.Hair, "the hair stays");
+                Assert.AreEqual(3, put.HairTone);
+            }
+        }
+
+        [Test]
+        public void ManAndWomanMakeThePersonOneAndTheOther()
+        {
+            var bearded = HumanLookRules.Set(new HumanLook { Hair = 1, Brow = 1, Wear = new byte[] { 2, 4, 3, 1, 2, 3 } }, HumanLookRules.Index("belly"), 0.5f);
+            var her = HumanFaces.Make(bearded, true);
+            Assert.AreEqual(1f, HumanLookRules.Get(her, HumanLookRules.Sex), 0.01f);
+            Assert.IsTrue(HumanFaces.IsWoman(her));
+            Assert.AreEqual("", HumanLookRules.WornIn(her, HumanLookRules.Beard, null), "no beard");
+            Assert.AreEqual("beard", HumanLookRules.WornIn(bearded, HumanLookRules.Beard, null), "the look it was made from keeps its own");
+            Assert.AreEqual("shirt", HumanLookRules.WornIn(her, 0, null), "the clothes stay");
+            Assert.AreEqual(0.5f, HumanLookRules.Get(her, HumanLookRules.Index("belly")), 0.01f, "the build stays");
+            var own = HumanLookRules.Set(her, HumanLookRules.Index("nose_len"), 1f);
+            Assert.AreEqual(own, HumanFaces.Make(own, true), "a woman already: her face stays as it is");
+            var him = HumanFaces.Make(her, false);
+            Assert.AreEqual(0f, HumanLookRules.Get(him, HumanLookRules.Sex), 0.01f);
+            Assert.IsFalse(HumanFaces.IsWoman(him));
+            Assert.IsFalse(HumanFaces.IsWoman(Stealth.Level.CampChiefRules.Look()), "the camp's chief is a man");
+        }
+
+        [Test]
+        public void ASaveOfOneFormForBothGivesTheFaceTheBodys()
+        {
+            var her = HumanLookRules.Set(new HumanLook { Hair = 2 }, HumanLookRules.Sex, 1f);
+            string saved = HumanLookRules.Save(her);
+            Assert.AreEqual(0f, HumanLookRules.Get(HumanLookRules.Load(saved), HumanLookRules.SexFace), "a woman's body with a man's face, chosen so");
+            string before = saved.Substring(0, saved.Length - 2);                   // (one parameter fewer: made before the face had a form of its own)
+            Assert.AreEqual(1f, HumanLookRules.Get(HumanLookRules.Load(before), HumanLookRules.SexFace), 0.01f, "it was one form then");
         }
 
         /// <summary>The game's sliders are the base's parameters, in its order (morph.py PARAMS, written to the sidecar).</summary>
@@ -99,11 +178,12 @@ namespace Stealth.Tests
                 var rig = go.GetComponent<HumanRig>();
                 Assert.IsTrue(rig.PresetLook.Custom, "a preset");
                 Assert.AreEqual(department == 1 || department == 3 ? 1f : 0f, HumanLookRules.Get(rig.PresetLook, HumanLookRules.Sex), 0.01f, "the tester and the designer are women");
+                Assert.AreEqual(department == 1 || department == 3, HumanFaces.IsWoman(rig.PresetLook), "and their faces");
                 var skin = System.Array.Find(go.GetComponentsInChildren<SkinnedMeshRenderer>(true), r => r.name == "AccentHead");
                 Assert.IsNotNull(skin);
-                foreach (var shape in new[] { "sex", "jaw_w+", "jaw_w-", "nose_len+", "face_w-" })
+                foreach (var shape in new[] { "sex", "sex_face", "jaw_w+", "jaw_w-", "nose_len+", "face_w-" })
                     Assert.GreaterOrEqual(skin.sharedMesh.GetBlendShapeIndex(shape), 0, $"the skin's shape {shape}");
-                Assert.IsTrue(System.Array.Exists(go.GetComponentsInChildren<SkinnedMeshRenderer>(true), r => r.name.StartsWith("BodyClothes") && r.sharedMesh.GetBlendShapeIndex("waist+") >= 0),
+                Assert.IsTrue(System.Array.Exists(go.GetComponentsInChildren<SkinnedMeshRenderer>(true), r => WardrobeRules.SlotOfPart(r.name) == "top" && r.sharedMesh.GetBlendShapeIndex("waist+") >= 0),
                     "the garment follows the body");
                 var look = HumanLookRules.Set(HumanLookRules.Set(rig.PresetLook, HumanLookRules.Index("jaw_w"), 1f), HumanLookRules.Height, 1f);
                 rig.ApplyLook(look);
@@ -123,6 +203,9 @@ namespace Stealth.Tests
         /// <summary>How near an item's spot must be to the skin or the own outfit to be held to what they do, metres.</summary>
         const float Near = 0.008f;
 
+        /// <summary>How far such a spot may lag behind the skin's nearest point, metres. A whole face's form at once is steeper from one point to the next.</summary>
+        static float Lag(string shape) => shape == "sex_face" ? 0.006f : 0.004f;
+
         /// <summary>
         /// Every slider of the body and the face moves the model, both ways, and whatever can be worn goes with what lies
         /// beside it: an item left behind by a slider would be drawn inside the body, or hang off it.
@@ -135,7 +218,7 @@ namespace Stealth.Tests
             var skin = own.First(r => r.name == "AccentHead");
             var body = new ShapedMesh(skin.sharedMesh, Matrix4x4.identity);
             var shapes = Enumerable.Range(0, HumanLookRules.FirstPaint).Where(i => i != HumanLookRules.Height)
-                .SelectMany(i => i == HumanLookRules.Sex ? new[] { "sex" } : new[] { HumanLookRules.Params[i] + "+", HumanLookRules.Params[i] + "-" }).ToArray();
+                .SelectMany(i => i == HumanLookRules.Sex ? new[] { "sex" } : new[] { HumanLookRules.Params[i] + "+", HumanLookRules.Params[i] + "-" }).Append("sex_face").ToArray();
             var wrong = new System.Collections.Generic.List<string>();
             var cells = body.Cells(Near);
             // (the trunk has no skin of its own under the clothes: its sliders are the outfit's)
@@ -158,7 +241,7 @@ namespace Stealth.Tests
                 {
                     Vector3[] mine = item.Of(shape), its = body.Of(shape);
                     float worst = pairs.Max(p => ((mine != null ? item.Turn(mine[p.Item1]) : Vector3.zero) - (its != null ? its[p.Item2] : Vector3.zero)).magnitude);
-                    if (worst > 0.004f) wrong.Add($"{piece.Item}/{part.Renderer.name} {shape}: {worst * 1000f:0.0} mm apart from the skin");
+                    if (worst > Lag(shape)) wrong.Add($"{piece.Item}/{part.Renderer.name} {shape}: {worst * 1000f:0.0} mm apart from the skin");
                 }
             }
             Assert.IsEmpty(wrong, string.Join("\n", wrong));

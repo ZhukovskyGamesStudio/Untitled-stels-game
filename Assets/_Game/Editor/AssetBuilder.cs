@@ -463,6 +463,7 @@ namespace Stealth.EditorTools
                 config.PlayerHumans = HumansBuilder.BuildDepartmentHumans();
                 Debug.Log($"[Builder] step departments: {watch.Elapsed.TotalSeconds:F1} s");
                 EditorUtility.SetDirty(config);
+                StreamingBuilder.StreamTextures();
                 AssetDatabase.SaveAssets();
                 Debug.Log($"[Builder] Humans built in {watch.Elapsed.TotalSeconds:F1} s");
             }

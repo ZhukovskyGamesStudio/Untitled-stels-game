@@ -22,6 +22,7 @@ from humanlib import anim
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
+anim.use_figure()            # (the game's human: human.py's assemble)
 rig = anim.skeleton()
 acts = anim.animate(rig)
 only = [a for a in args if a != "frames"]

@@ -31,7 +31,7 @@ namespace Stealth.EditorTools
         static readonly (string name, System.Func<HumanLook, HumanLook> look)[] Looks =
         {
             ("preset", p => p),
-            ("other form", p => With(p, "sex", 1f - HumanLookRules.Get(p, HumanLookRules.Sex))),
+            ("other form", p => HumanFaces.Make(p, !HumanFaces.IsWoman(p))),
             ("full", p => With(With(With(p, "waist", 1f), "belly", 1f), "cheek", 1f)),
             ("lean", p => With(With(With(p, "waist", -1f), "belly", -1f), "cheek", -1f)),
             ("broad face", p => With(With(p, "face_w", 1f), "jaw_w", 1f)),
@@ -149,24 +149,8 @@ namespace Stealth.EditorTools
                     for (int i = 0; i < shots.Length; i++)
                     {
                         if (int.TryParse(System.Environment.GetEnvironmentVariable("HAIR_TILE"), out int onlyTile) && i != onlyTile) continue;   // (HAIR_TILE=4: only this picture of every strip)
-                        // a new rig for every picture: a hairstyle swapped on a rig already drawn in this editor frame is
-                        // drawn with part of its cards missing (a bald forehead that the game does not have)
-                        stage.Show((Department)((d + 1) % PlayerLooks.Slots), default);
-                        stage.Show(dept, shots[i].look);
-                        var rig = stage.Spot.GetComponentInChildren<HumanRig>();
-                        foreach (var r in rig.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.forceMatrixRecalculationPerRender = true;
-                        rig.Animator.Rebind();
-                        for (int f = 0; f < 3; f++)
-                        {
-                            rig.Pose(0f, false, false, 0f);
-                            rig.Animator.Update(0.05f);
-                            s_LateUpdate?.Invoke(rig, null);
-                        }
                         float yaw = float.TryParse(System.Environment.GetEnvironmentVariable("HAIR_YAW"), out float y) ? y : shots[i].yaw;   // (HAIR_YAW=90: every picture from this side)
-                        stage.Spot.localRotation = Quaternion.Euler(0f, yaw, 0f);
-                        stage.Frame(true);
-                        stage.Aim();
-                        stage.Camera.fieldOfView = 6.2f;                 // (the head alone)
+                        var rig = Head(stage, dept, shots[i].look, yaw);
                         // HAIR_BARE=1: without the skin — is the hair there, under it?
                         bool bare = System.Environment.GetEnvironmentVariable("HAIR_BARE") == "1";
                         foreach (var r in rig.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -188,6 +172,100 @@ namespace Stealth.EditorTools
             Object.DestroyImmediate(stage.gameObject);
             Object.DestroyImmediate(rt);
             Debug.Log("[LookSheet] hair -> Logs/look/hair_<department>_styles.png, _turn.png");
+        }
+
+        /// <summary>A new person on the stage, posed, turned by <paramref name="yaw"/>, the camera on the head alone.</summary>
+        static HumanRig Head(HumanLookStage stage, Department dept, HumanLook look, float yaw)
+        {
+            // a new rig for every picture: a hairstyle swapped on a rig already drawn in this editor frame is
+            // drawn with part of its cards missing (a bald forehead that the game does not have)
+            stage.Show((Department)(((int)dept + 1) % PlayerLooks.Slots), default);
+            stage.Show(dept, look);
+            var rig = stage.Spot.GetComponentInChildren<HumanRig>();
+            foreach (var r in rig.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.forceMatrixRecalculationPerRender = true;
+            rig.Animator.Rebind();
+            for (int f = 0; f < 3; f++)
+            {
+                rig.Pose(0f, false, false, 0f);
+                rig.Animator.Update(0.05f);
+                s_LateUpdate?.Invoke(rig, null);
+            }
+            stage.Spot.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            stage.Frame(true);
+            stage.Aim();
+            stage.Camera.fieldOfView = 6.2f;
+            return rig;
+        }
+
+        /// <summary>
+        /// The ready faces (<see cref="HumanFaces"/>), each with its own hairstyle: Logs/look/faces_men.png, faces_women.png. Four rows: the
+        /// front, three quarters, three quarters under one ceiling lamp in a dark room, and as small as the game shows a head five metres
+        /// away (its pixels enlarged): whether the hair holds together there.
+        /// Batch: <c>-executeMethod Stealth.EditorTools.HumanLookSheet.FacesBatch</c> (Tools/human_look.sh faces).
+        /// </summary>
+        [MenuItem("Stealth/Human Face Pictures")]
+        public static void RenderFaces()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            Color room = new(0.42f, 0.42f, 0.44f), dark = new(0.06f, 0.06f, 0.065f);
+            var stage = Object.Instantiate(AssetDatabase.LoadAssetAtPath<HumanLookStage>("Assets/_Game/Prefabs/UI/LookStage.prefab"));
+            var own = stage.GetComponentsInChildren<Light>();
+            var lamp = new GameObject("Lamp").AddComponent<Light>();
+            lamp.transform.position = new Vector3(0.5f, 2.7f, 0.7f);
+            (lamp.type, lamp.range, lamp.intensity, lamp.color, lamp.shadows) = (LightType.Point, 7f, 5f, new Color(1f, 0.93f, 0.82f), LightShadows.Soft);
+            var old = stage.Camera.targetTexture;
+            const int size = 480, small = 48;                                 // (a head five metres off at 1080 lines is ~35 pixels high)
+            var rt = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32) { antiAliasing = old != null ? Mathf.Max(1, old.antiAliasing) : 1 };
+            stage.Camera.targetTexture = rt;
+            string dir = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "look");
+            Directory.CreateDirectory(dir);
+            var far = new Texture2D(small, small, TextureFormat.RGB24, false);
+            foreach (bool woman in new[] { false, true })
+            {
+                var faces = HumanFaces.Of(woman);
+                var sheet = new Texture2D(size * faces.Count, size * 4, TextureFormat.RGB24, false);
+                for (int i = 0; i < faces.Count; i++)
+                for (int row = 0; row < 4; row++)
+                {
+                    var look = HumanFaces.Make(new HumanLook { Custom = true }, woman);
+                    look = HumanFaces.Put(look, faces[i]);
+                    (look.Hair, look.HairTone, look.EyeTone) = (faces[i].Hair, (byte)(1 + i % HumanLookRules.HairColours.Length), (byte)(1 + i % HumanLookRules.EyeColours.Length));
+                    bool night = row == 2;
+                    foreach (var light in own) light.enabled = !night;
+                    lamp.enabled = night;
+                    RenderSettings.ambientLight = night ? dark : room;
+                    Head(stage, (Department)(i % PlayerLooks.Slots), look, row == 0 ? 0f : 38f);
+                    if (row == 3) stage.Camera.fieldOfView = 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(3.1f * Mathf.Deg2Rad) * size / small);
+                    stage.Camera.Render();
+                    RenderTexture.active = rt;
+                    int x = i * size, y = (3 - row) * size;
+                    if (row < 3) sheet.ReadPixels(new Rect(0, 0, size, size), x, y);
+                    else
+                    {
+                        far.ReadPixels(new Rect((size - small) / 2, (size - small) / 2, small, small), 0, 0);
+                        for (int v = 0; v < size; v++)
+                        for (int u = 0; u < size; u++)
+                            sheet.SetPixel(x + u, y + v, far.GetPixel(u * small / size, v * small / size));
+                    }
+                    RenderTexture.active = null;
+                }
+                sheet.Apply();
+                File.WriteAllBytes(Path.Combine(dir, woman ? "faces_women.png" : "faces_men.png"), sheet.EncodeToPNG());
+            }
+            stage.Camera.targetTexture = old;
+            Object.DestroyImmediate(stage.gameObject);
+            Object.DestroyImmediate(lamp.gameObject);
+            Object.DestroyImmediate(rt);
+            Debug.Log("[LookSheet] the ready faces -> Logs/look/faces_men.png, faces_women.png");
+        }
+
+        public static void FacesBatch()
+        {
+            int code = 0;
+            try { RenderFaces(); }
+            catch (System.Exception e) { Debug.LogException(e); code = 1; }
+            BatchExit.Quit(code);
         }
 
         public static void HairBatch()

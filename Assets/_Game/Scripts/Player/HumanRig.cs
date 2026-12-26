@@ -105,10 +105,10 @@ namespace Stealth.Player
                 }
                 else if (WardrobeRules.PartOf(r.gameObject.name) == "AccentHead" || r == OwnSkin)
                 {
-                    // the skin's paint (Stealth/Skin): freckles, lips, the shadow round the eyes (no hair is painted: brows are cards)
+                    // the skin's paint (Stealth/Skin): a woman's face's own colour, freckles, lips, the shadow round the eyes (no hair is painted: it is all cards)
                     r.GetPropertyBlock(block);
                     int p = HumanLookRules.FirstPaint;
-                    block.SetVector(SkinAmountsId, new Vector4(HumanLookRules.Get(look, p), HumanLookRules.Get(look, p + 1), HumanLookRules.Get(look, p + 2), HumanLookRules.Get(look, p + 3)));
+                    block.SetVector(SkinAmountsId, new Vector4(HumanLookRules.Get(look, HumanLookRules.SexFace), HumanLookRules.Get(look, p + 1), HumanLookRules.Get(look, p + 2), HumanLookRules.Get(look, p + 3)));
                     block.SetColor(IrisColorId, new Color(0.62f, 0.62f, 0.62f));     // (the skin's blue is the scalp, not an iris)
                     r.SetPropertyBlock(block);
                 }

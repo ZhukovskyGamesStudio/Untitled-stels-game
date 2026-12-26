@@ -131,12 +131,12 @@ def main():
         side = json.load(f)
     people = {"neutral": {}}
     for p in side["presets"]:
-        people[p["who"]] = {n if n == "sex" else n + ("+" if v > 0 else "-"): abs(v) for n, v in zip(["sex", "height"] + side["params"], p["values"]) if v}
+        people[p["who"]] = {n if n in ("sex", "sex_face") else n + ("+" if v > 0 else "-"): abs(v) for n, v in zip(["sex", "height"] + side["params"], p["values"]) if v}
     for top in arg.get("tops", "hoodie,shirt,vest,jumper,parka,tracksuit,trench").split(","):
         rig, parts, *_ = look.dress("base", models, [top, arg.get("bottom", "jeans"), "sneakers", "buzz"])
         textures = arg.get("textures") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(models))), "Textures", "Humans")
         worn = [n for n in parts if n.endswith(".top")]
-        shade = shades(parts, worn, os.path.join(textures, "human_base_outfit_base.png" if top == "hoodie" else f"human_base__{top}_outfit_base.png"))
+        shade = shades(parts, worn, os.path.join(textures, f"human_base__{top}_outfit_base.png"))
         takes = {a.name.split("|")[-1]: a for a in bpy.data.actions}
         rig.animation_data_create()
         for who, shapes in people.items():
