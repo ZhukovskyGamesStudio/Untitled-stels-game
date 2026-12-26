@@ -87,7 +87,15 @@ void LitRoomFragment(
     #endif
 #endif
     color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
+#ifdef STEALTH_LIT_OWN
+    // (a see-through layer of ours — a stain on a floor, a web, MaterialGloss.Layer: lit as the surface under it is, then
+    // all of it under its coverage, which is what its blend asks, One and OneMinusSrcAlpha; the surface type is a number
+    // here, not a keyword)
+    float cover = _Surface > 0.5 ? saturate(s.alpha) : 1.0;
+    color = half4(color.rgb * cover, cover);
+#else
     color.a = OutputAlpha(color.a, IsSurfaceTypeTransparent());
+#endif
     outColor = color;
 
 #ifdef _WRITE_RENDERING_LAYERS

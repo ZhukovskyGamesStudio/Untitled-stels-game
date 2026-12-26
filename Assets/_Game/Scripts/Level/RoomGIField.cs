@@ -656,8 +656,9 @@ namespace Stealth.Level
                 lamps[room][g].Add(unit);
                 // (a ceiling grid's panels: those without a Light of their own light the probes themselves; one with a
                 // Light does while the light budget has it out — Recombine)
+                // (with the one light path no ceiling lamp is drawn as a light, the big lamp neither: LampBake.OnePath)
                 if (lamp.Carried) carried[room][g].Add(unit);
-                else if (lamp.IsPanel) (parts.Keys[room] ??= new List<(RoomLight, RoomRadiosity.Lamp)>()).Add((lamp, unit));
+                else if (lamp.IsPanel || LampBake.OnePath) (parts.Keys[room] ??= new List<(RoomLight, RoomRadiosity.Lamp)>()).Add((lamp, unit));
             }
             // the standing lamps, each in the room it stands in (their light stays there, like the screens')
             var standing = new List<StandingLamp>();
@@ -974,6 +975,9 @@ namespace Stealth.Level
                     {
                         var lamp = own[k].lamp;
                         if (lamp == null || !lamp.isActiveAndEnabled) continue;
+                        // (the grids' panels alone, as ever: with the one light path the big lamps are among these too —
+                        // LampBake.OnePath — and the eye would meter their rooms brighter than without it)
+                        if (!lamp.IsPanel) continue;
                         var output = lamp.Output;
                         var sum = parts.KeySum[r][k];
                         light += (sum.x * output.r + sum.y * output.g + sum.z * output.b) / 3f;
@@ -1417,6 +1421,7 @@ namespace Stealth.Level
             s_Bound = this;
             FurnitureHeights.Clear(); // (another house's map, until this one's furniture is read)
             Shader.SetGlobalBuffer(CellsId, m_Buffer);
+            LampFixtures.Rest(); // (a house with no fixtures' list — any but the one light path's — still gives the shaders that list's buffers)
             Shader.SetGlobalVector(GridId, new Vector4(m_Grid.NX, m_Grid.NZ, m_Grid.Floors, 1f / HousePlan.Res));
             Shader.SetGlobalVector(HeightsId, new Vector4(LevelMetrics.FloorHeight, LevelMetrics.WallHeight + 0.05f, LightGrid.NormalOffset, 0f));
             Shader.SetGlobalFloat(LampWallRangeId, s_ShutShortLamps ? LightGrid.ShortLamp : 0f);

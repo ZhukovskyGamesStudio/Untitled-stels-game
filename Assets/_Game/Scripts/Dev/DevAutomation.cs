@@ -250,8 +250,9 @@ namespace Stealth.Dev
             if ((Arg("-perfoff") ?? "").Contains("carried")) DevFlags.NoCarriedRects = true; // (any run, also a plain play: the grids' carried fixtures without their highlight)
             if ((Arg("-perfoff") ?? "").Contains("shadows")) DevFlags.NoLampShadows = true; // (any scenario: the lamps light without shadow maps — the light's own cost)
             // (-lampbake 1: the house's lamp shadows baked as it is put up, a room's own fixtures read them; 2: and no lamp draws a
-            // shadow map; 3: the light through the doorways baked too, no fixture draws a shadow map; 4: and what moves casts in maps of our own)
-            if (Arg("-lampbake") != null) DevFlags.LampBake = int.TryParse(Arg("-lampbake"), out int bake) ? Mathf.Clamp(bake, 0, 4) : 1;
+            // shadow map; 3: the light through the doorways baked too, no fixture draws a shadow map; 4: and what moves casts in maps of our own;
+            // 5: no ceiling fixture is an engine light — a surface lights itself from the fixtures' list, LampFixtures)
+            if (Arg("-lampbake") != null) DevFlags.LampBake = int.TryParse(Arg("-lampbake"), out int bake) ? Mathf.Clamp(bake, 0, 5) : 1;
             if (DevFlags.LampBake > 0 && LampBake.Unsupported() is string cannot)
             {
                 Debug.LogWarning($"[LampBake] the switch is put out: {cannot}");

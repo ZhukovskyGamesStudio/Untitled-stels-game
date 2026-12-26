@@ -187,7 +187,7 @@ float4 _LampBakeGrid;                   // the plan's corner in the world (x, z)
 float4 _LampBakeSize;                   // points along x, layers a storey, points along z, storeys
 float4 _LampBakePlan;                   // plan cells along x, along z, plan cells a metre, floor to floor
 float4 _LampBakeTune;                   // the map is read this many cells off the surface, the room this many metres off it, a light's height may be this far from its cell's
-float _LampBake;                        // 0: none, the game as it was; 1: a room's own fixtures read the map; 2: and a fixture without a shadow map stops at the plan's walls (a frame-cost run); 3 and up: a fixture lights its own room alone, the rooms behind its doorways take its light from the doors' map
+float _LampBake;                        // (5: the one light path — no fixture is a light, a surface walks its room's fixtures, below) 0: none, the game as it was; 1: a room's own fixtures read the map; 2: and a fixture without a shadow map stops at the plan's walls (a frame-cost run); 3 and up: a fixture lights its own room alone, the rooms behind its doorways take its light from the doors' map
 // The light through the doorways (LampBakeDoors.cs, step 3 of the render plan): a second map on the same grid — what
 // comes through the room's openings from the fixtures of the rooms behind them, for a surface facing up (r), across x
 // (g), across z (b), square-rooted, and the byte of the opening most of it came through (a; 0 none) — and a table (x that
@@ -239,6 +239,29 @@ float2 StealthLampBakeCell(float3 at)
     if (c.x >= 0.0 && c.y >= 0.0 && c.x < _LampBakePlan.x && c.y < _LampBakePlan.y)
         cell = round(LOAD_TEXTURE3D(_LampBakeRooms, int3((int)c.x, (int)storey, (int)c.y)).rg * 255.0);
     return cell;
+}
+
+// The one light path (LampFixtures.cs, step 4 of the render plan, _LampBake 5): no ceiling fixture is an engine light — a
+// surface walks the fixtures of its room that reach its cell of the plan. The list holds every fixture of the house, four
+// vectors each (LampFixtureRules.Pack): its face's middle (w: 1 / its light's reach squared) · half the face along x and along z,
+// the height its light hangs at, the map of what moves under it + 1 · its light (w 1: a flat face, 0: a point) · a
+// spot's cone as URP takes it (x, y).
+StructuredBuffer<float4> _LampFixtures;
+StructuredBuffer<uint> _LampFixtureCells; // the cells' lists one after another: places in the fixtures' list
+TEXTURE3D(_LampFixtureRuns);            // (loaded) a plan cell's list: where it starts among the cells' lists (r + 256 g + 65536 b) and how many it holds (a) — LampFixtureRules.Cells
+// The fixtures that reach the cell a place stands in: x where its list starts, y how many (0: no room there, or none reaches).
+int2 StealthFixtureRun(float3 at)
+{
+    float storey = clamp(floor(at.y / _LampBakePlan.w), 0.0, _LampBakeSize.w - 1.0);
+    float2 c = floor((at.xz - _LampBakeGrid.xy) * _LampBakePlan.z);
+    int2 run = 0;
+    UNITY_BRANCH
+    if (c.x >= 0.0 && c.y >= 0.0 && c.x < _LampBakePlan.x && c.y < _LampBakePlan.y)
+    {
+        float4 v = round(LOAD_TEXTURE3D(_LampFixtureRuns, int3((int)c.x, (int)storey, (int)c.y)) * 255.0);
+        run = int2((int)(v.r + 256.0 * v.g + 65536.0 * v.b), (int)v.a);
+    }
+    return run;
 }
 
 // A lamp at lampAt (w 0: a directional light, nowhere) is a ceiling fixture's light: it hangs where the table says one

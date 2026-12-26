@@ -63,6 +63,15 @@ namespace Stealth.Level
                 s_Ltc = Resources.Load<Texture2D>("Lighting/LtcGgx");
                 if (s_Ltc != null) Shader.SetGlobalTexture(LtcId, s_Ltc);
             }
+            // (the one light path: every fixture's light and highlight comes from the fixtures' list — LampFixtures)
+            if (LampBake.OnePathNow)
+            {
+                Shader.SetGlobalFloat(CountId, 0f);
+                Shader.SetGlobalFloat(RectCountId, 0f);
+                Shader.SetGlobalFloat(RectKeysId, 0f);
+                Rects = RectKeys = 0;
+                return;
+            }
             ListLamps();
             s_Near.Clear();
             foreach (var lamp in s_Lit)

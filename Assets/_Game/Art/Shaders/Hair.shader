@@ -1,4 +1,4 @@
-// (lighting includes as of 2026-12-24b: RoomGI.hlsl - a line to change when only an include did, so that builds see it)
+// (lighting includes as of 2026-12-24c: RoomGI.hlsl - a line to change when only an include did, so that builds see it)
 // Stealth/Hair: hair cards (humanlib/cards.py) lit as hair, not as flat strips.
 //  - the card's second UV ("Card"): x across it (-1 … 1) rounds its normal into a lock's, y how much light reaches it
 //    (a card deep at the scalp, a root: darker) — without them every card was lit alike and a hairdo had no depth;

@@ -612,19 +612,16 @@ float2 StealthMoverRead(int tile, float2 at, float lod, float side, float far)
     float covered = saturate(1.0 - kept.y);
     return float2(covered, covered > 0.002 ? (kept.x - kept.y) / covered * far : far);
 }
-// What of a fixture's light the things that move leave a place (x), and whether the fixture has a map this frame that
+// What of a fixture's light the things that move leave a place (x), and whether its map — number `tile` of this frame's —
 // covers the place (y; MoverShadows): the light is a panel, so a shadow's edge is as wide as the panel is seen past what
 // casts it — first the mean drop of what stands over the place as far round as a panel could be hidden, then the share
 // covered in a square as wide as the edge that makes (MoverShadowRules.Penumbra, Level, Open: the same lines).
-float2 StealthMoverShade(float3 lampAt, float3 P)
+float2 StealthMoverTile(int tile, float3 P)
 {
     float2 shade = float2(1.0, 0.0);
-    int n = (int)min(_MoverShadowCount, 8.0);
-    [loop] for (int tile = 0; tile < n; tile++)
     {
         float4 map = _MoverShadowAt[tile];
-        float3 off = lampAt - map.xyz, d = P - map.xyz;
-        if (dot(off, off) > 0.0025) continue;
+        float3 d = P - map.xyz;
         float drop = -d.y, side = _MoverShadowTune.z, far = _MoverShadowTune.y;
         UNITY_BRANCH
         if (drop > 0.1 && drop < far)
@@ -650,6 +647,19 @@ float2 StealthMoverShade(float3 lampAt, float3 P)
                 shade = float2(open, 1.0);
             }
         }
+    }
+    return shade;
+}
+// The same for the fixture whose light hangs at lampAt: its map found among this frame's by where it hangs.
+float2 StealthMoverShade(float3 lampAt, float3 P)
+{
+    float2 shade = float2(1.0, 0.0);
+    int n = (int)min(_MoverShadowCount, 8.0);
+    [loop] for (int tile = 0; tile < n; tile++)
+    {
+        float3 off = lampAt - _MoverShadowAt[tile].xyz;
+        if (dot(off, off) > 0.0025) continue;
+        shade = StealthMoverTile(tile, P);
         break;
     }
     return shade;
@@ -736,6 +746,9 @@ bool StealthAdditionalLight(uint i, InputData inputData, half4 shadowMask, Ambie
         bool fixture = StealthLampBakeFixture(fixtureAt, fixtureRoom);
         own = fixture && baked.y > 0.5 && abs(fixtureRoom - baked.y) < 0.5;
         if (fixture && !own && _LampBake > 2.5) return false;
+        // (the one light path: a fixture's light comes from the fixtures' list — StealthFragmentPBR — and its Light is out;
+        // in the frame it is not yet, it is not counted twice)
+        if (fixture && _LampBake > 4.5) return false;
         UNITY_BRANCH
         if (fixture && !own && _LampBake > 1.5 && GetAdditionalLightShadowParams(lightIndex).w < 0.0)
         {
@@ -904,7 +917,7 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     bool rects = _StealthArea > 0.5 && _StealthRectCount > 0.5 && (_StealthRectsOff < 0.5 || _StealthRectsOff > 3.5);
     bool panels = _StealthArea > 0.5 && _StealthPanelCount > 0.5;
     float3x3 basis = 0, invM = 0;
-    if (panels || rects)
+    if (panels || rects || _LampBake > 4.5)
     {
         // the frame round the normal with x towards the eye (the LTC table's), and the matrix for this roughness and view
         float3 t1 = V - N * dot(V, N);
@@ -980,6 +993,110 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
         }
     }
 
+    // The one light path (_LampBake 5, LampFixtures.cs): no ceiling fixture is an engine light. The surface walks the
+    // fixtures of its own room that reach its cell — every one, whether it had a Light of its own or the room's probes
+    // carried it — and
+    // takes from each the light of its face (a flat face's form factor near it, four points of the face far off; a
+    // spot's as a point in its cone) and its highlight, under the fade to its reach, the room's baked share and what
+    // moves: in the fixture's own map where it has one this frame, by the bodies' capsules otherwise (gathered apart).
+    // LampFixtureRules.Far holds the far form line for line, Near the fade between the two.
+    int2 fixtureRun = 0;
+    UNITY_BRANCH
+    if (_LampBake > 4.5 && baked.z > 0.5 && baked.y > 0.5) fixtureRun = StealthFixtureRun(P + flatN * _LampBakeTune.y);
+    bool onePath = fixtureRun.y > 0;
+    float3 faceLight = 0.0, faceGlint = 0.0, bareLight = 0.0, bareGlint = 0.0;
+    UNITY_BRANCH
+    if (onePath)
+    {
+        bool glossyFace = b.perceptualRoughness < 0.8 && _StealthRectsOff < 0.5;
+        float3 moverAt = P + flatN * 0.03;
+        float3x3 identity = float3x3(1, 0, 0, 0, 1, 0, 0, 0, 1);
+        int fixtureEnd = fixtureRun.x + fixtureRun.y;
+        [loop] for (int listed = fixtureRun.x; listed < fixtureEnd; listed++)
+        {
+            int fixture = (int)_LampFixtureCells[listed];
+            float4 face = _LampFixtures[fixture * 4];
+            float4 size = _LampFixtures[fixture * 4 + 1];
+            float3 toFace = face.xyz - P;
+            float3 toLamp = float3(toFace.x, size.z - P.y, toFace.z);
+            float lampD2 = dot(toLamp, toLamp), reach = lampD2 * face.w;
+            UNITY_BRANCH
+            if (face.w > 0.0 && reach < 1.0 && toFace.y > 1e-3)        // (level with its face or above it: it gives nothing up)
+            {
+                float4 lamp = _LampFixtures[fixture * 4 + 2];
+                float2 cone = _LampFixtures[fixture * 4 + 3].xy;
+                float3 Lf = toLamp * rsqrt(max(lampD2, 1e-6));
+                float fade = saturate(1.0 - reach * reach);
+                float spot = saturate(Lf.y * cone.x + cone.y);
+                float lampWindow = fade * fade * spot * spot;
+                UNITY_BRANCH
+                if (lampWindow > 0.0 && lamp.r + lamp.g + lamp.b > 0.0)
+                {
+                    float3 halfX = mul(basis, float3(size.x, 0.0, 0.0)), halfZ = mul(basis, float3(0.0, 0.0, size.y));
+                    float faceD2 = dot(toFace, toFace), perArea = PI / max(4.0 * size.x * size.y, 1e-3);
+                    float falls = 0.0;                                 // (the light on the surface, against the fixture's own)
+                    UNITY_BRANCH
+                    if (lamp.w < 0.5) falls = saturate(dot(N, Lf)) / max(lampD2, 1e-4);
+                    else
+                    {
+                        // (LampFixtureRules.FarFrom, FarTo, Near: the face walked through its corners close by; from three
+                        // of its half diagonals off it fades into four points of it, each a small flat diffuser — all of it
+                        // from five on, within 1 % of the light under the face there)
+                        float walked = saturate((25.0 - faceD2 / max(size.x * size.x + size.y * size.y, 1e-4)) * 0.0625);
+                        UNITY_BRANCH
+                        if (walked < 1.0)
+                        {
+                            float3 ox = float3(size.x * 0.57735, 0.0, 0.0), oz = float3(0.0, 0.0, size.y * 0.57735);
+                            float3 r0 = toFace - ox - oz, r1 = toFace + ox - oz, r2 = toFace - ox + oz, r3 = toFace + ox + oz;
+                            float4 dd = float4(dot(r0, r0), dot(r1, r1), dot(r2, r2), dot(r3, r3));
+                            float4 nn = max(float4(dot(N, r0), dot(N, r1), dot(N, r2), dot(N, r3)), 0.0);
+                            falls = toFace.y * 0.25 * dot(nn, 1.0 / (dd * dd));
+                        }
+                        UNITY_BRANCH
+                        if (walked > 0.0) falls = lerp(falls, StealthLtcRect(identity, mul(basis, toFace), halfX, halfZ) * perArea, walked);
+                    }
+                    float glint = 0.0;
+                    UNITY_BRANCH
+                    if (glossyFace) glint = StealthLtcRect(invM, mul(basis, toFace), halfX, halfZ) * perArea;
+                    UNITY_BRANCH
+                    if (falls + glint > 0.0)
+                    {
+                        float NoLf = saturate(dot(N, Lf)), LoHf = saturate(dot(Lf, SafeNormalize(Lf + V)));
+                        float fd90f = 0.5 + 2.0 * b.perceptualRoughness * LoHf * LoHf;
+                        float scatterF = (1.0 + (fd90f - 1.0) * pow(1.0 - NoLf, 5.0)) * (1.0 + (fd90f - 1.0) * pow(1.0 - b.NoV, 5.0));
+                        float under = lampWindow * baked.x;
+                        float3 lightF = lamp.rgb * (falls * under * scatterF * StealthMicroShadow(max(NoLf, 0.5)));
+                        float3 glintF = lamp.rgb * (glint * under * StealthMicroShadow(NoLf));
+                        float2 movers = float2(1.0, 0.0);
+                        int tile = (int)size.w - 1;
+                        UNITY_BRANCH
+                        if (tile >= 0 && tile < (int)min(_MoverShadowCount, 8.0))
+                        {
+                            float3 off = float3(face.x, size.z, face.z) - _MoverShadowAt[tile].xyz;
+                            UNITY_BRANCH
+                            if (dot(off, off) < 0.0025) movers = StealthMoverTile(tile, moverAt);
+                        }
+                        UNITY_BRANCH
+                        if (movers.y > 0.5)
+                        {
+                            faceLight += lightF * movers.x;
+                            faceGlint += glintF * movers.x;
+                        }
+                        else
+                        {
+                            // (no map: the bodies' capsules shade it, towards where such fixtures' light comes from — below)
+                            bareLight += lightF;
+                            bareGlint += glintF;
+                            float weightF = saturate(dot(flatN, Lf)) * lampWindow / max(lampD2, 0.05) * dot(lamp.rgb, 0.3333);
+                            shadeAll += weightF;
+                            shadeFrom += Lf * weightF;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // the room's light from its probes: what comes straight from the carried fixtures keeps the share of them the
     // furniture leaves in sight; the rest — the bounce off the ceiling and the walls — what the furniture leaves of above
     float3 bounce = inputData.bakedGI;
@@ -992,15 +1109,28 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     {
         bodies = StealthBodyShade(P, N, shadeFrom / max(shadeAll, 1e-5));
         carried *= bodies.y;
+        bareLight *= bodies.y;
+        bareGlint *= bodies.y;
     }
     // (with the baked map the probes carry their fixtures' light unhidden — RoomRadiosity.Room.Direct — and the map's
     // share hides it, whether or not the room's fixtures are among the rectangles listed above)
     float lampOpen = baked.z > 0.5 ? baked.x : (shadeAll > 0.0 ? shadeLit / shadeAll : 1.0);
     UNITY_BRANCH
-    if (lampOpen < 0.995 || sky < 0.995 || min(bodies.x, bodies.y) < 0.995)
+    if (onePath)
     {
+        // (every fixture's straight light is in the probes then, for what does not walk the list — RoomLight.CarriedNow —
+        // and this surface has it from the faces themselves: the bounce alone stays)
         float3 direct = min(RoomGIDirectAt(P, N), bounce);
-        bounce = (bounce - direct) * (sky * bodies.x) + direct * (lampOpen * bodies.y);
+        bounce = (bounce - direct) * (sky * bodies.x);
+    }
+    else
+    {
+        UNITY_BRANCH
+        if (lampOpen < 0.995 || sky < 0.995 || min(bodies.x, bodies.y) < 0.995)
+        {
+            float3 direct = min(RoomGIDirectAt(P, N), bounce);
+            bounce = (bounce - direct) * (sky * bodies.x) + direct * (lampOpen * bodies.y);
+        }
     }
     // the light through the room's doorways from the fixtures of the rooms behind them, as their doors stand now (the
     // doors' map: walls, furniture and the doorway's own edges are in it; what moves is not)
@@ -1117,8 +1247,9 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     LIGHT_LOOP_END
     #endif
 
-    // (the carried fixtures' highlights, gathered above)
-    color += carried * aoFactor.directAmbientOcclusion * b.specAlbedo * b.energy;
+    // (the carried fixtures' highlights, gathered above; with the one light path every fixture's light and highlight)
+    color += (carried + faceGlint + bareGlint) * aoFactor.directAmbientOcclusion * b.specAlbedo * b.energy;
+    color += (faceLight + bareLight) * b.diffuse * ((1.0 - b.specAlbedo) * aoFactor.directAmbientOcclusion);
 
     color += surfaceData.emission;
     // (look tools: the baked share this surface read, or its room's colour, in place of the picture)

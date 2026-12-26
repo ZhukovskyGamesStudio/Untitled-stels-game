@@ -23,6 +23,16 @@ namespace Stealth.Level
         /// <summary>Whether the rule is about this material at all: a lit one of ours.</summary>
         public static bool Lit(Material m) => m != null && m.shader != null && (m.shader.name == SurfaceShader || Plain(m.shader));
 
+        /// <summary>
+        /// A see-through material that is a layer on a surface or a thread in a room, not glass or water: a stain of a
+        /// room's decay, a spider's web. It wears our version of the lit shader too and reads the room's light as the
+        /// surface under it does (with URP's it knew only the engine's lights: lit through walls by a lamp without a
+        /// shadow map, dark where no ceiling fixture is an engine light). By the material's name: the asset builder's
+        /// rule (RoomLitBuilder) and the tests go by this.
+        /// </summary>
+        public static bool Layer(string material) =>
+            material != null && (material == "Web" || material.StartsWith("Dc_floor_", System.StringComparison.Ordinal) || material.StartsWith("Dc_wall_", System.StringComparison.Ordinal));
+
         /// <summary>URP's lit shader or our version of it: the same properties and keywords, a material made without a surface of ours.</summary>
         public static bool Plain(Shader shader) => shader != null && shader.name is LitShader or RoomLitShader;
 

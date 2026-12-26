@@ -84,9 +84,11 @@ namespace Stealth.Level
         public bool Carried => m_Carried;
         /// <summary>
         /// The room's solved light carries the panel now: one that always is, or one with shadows of its own that the light
-        /// budget has put out for the moment (it would be dark otherwise — or light the next room through the wall).
+        /// budget has put out for the moment (it would be dark otherwise — or light the next room through the wall). With
+        /// the one light path (<see cref="LampBake.OnePath"/>) any ceiling lamp whose Light is not drawn, the big lamp too:
+        /// what reads the room's light and not the fixtures' list (skin, hair, smoke) has every fixture's light from there.
         /// </summary>
-        public bool CarriedNow => m_Carried || (m_Panel && m_Light != null && m_Light.enabled && m_Light.cullingMask == 0);
+        public bool CarriedNow => m_Carried || ((m_Panel || LampBake.OnePath) && m_Light != null && m_Light.enabled && m_Light.cullingMask == 0);
 
         /// <summary>
         /// Makes the lamp a ceiling grid's panel (before <see cref="Init(Color, float, bool, float, int, bool, Color, float)"/>):
@@ -146,6 +148,15 @@ namespace Stealth.Level
         /// times a second walks them again only when it moved (RoomGIField, PanelLights, ContactShadows, RoomProbeField).
         /// </summary>
         public static int StateVersion; // survives Play: a change counter, only compared for change
+
+        /// <summary>
+        /// What the lamp shows now (linear colour × intensity), flicker and alarm pulse in it: what its Light is drawn with
+        /// before the look's scale. Black when off.
+        /// </summary>
+        public Color Shown => m_Shown;
+        Color m_Shown;
+        /// <summary>Counts the changes of any lamp's <see cref="Shown"/> (LampFixtures writes its list anew when it moved).</summary>
+        public static int ShownVersion; // survives Play: a change counter, only compared for change
 
         void OnEnable()
         {
@@ -421,6 +432,8 @@ namespace Stealth.Level
             // (set only when it differs from what the Light holds: a steady house's hundreds of lamps were told the same
             // colour and state at every look; read off the Light, so a hand that set it meanwhile is still put right)
             if (!m_Light.color.Equals(color)) m_Light.color = color;
+            var shown = color.linear * Mathf.Max(0f, intensity);
+            if (!shown.Equals(m_Shown)) { m_Shown = shown; ShownVersion++; }
             if (m_Source == null) m_Source = m_Light.GetComponent<LightSource>();
             if (m_Source != null) m_Source.Set(intensity); else m_Light.intensity = intensity;
             bool enabled = !m_Carried && intensity > 0.001f; // (a carried panel's Light only holds its numbers)

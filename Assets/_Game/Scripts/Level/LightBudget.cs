@@ -101,6 +101,7 @@ namespace Stealth.Level
         bool m_Gone;                             // a light of the list is no more
         float m_NextSort;
         bool m_BelowDark;
+        bool m_OnePath;
 
         /// <summary>
         /// Shadow atlas cost of a light (pure): a point light renders six maps; room-sized lights use medium maps (512²),
@@ -298,7 +299,9 @@ namespace Stealth.Level
             {
                 if (e.Light == null) continue;
                 bool shadowed = e.Light.shadows != LightShadows.None;
-                bool hidden = e.Light.cullingMask == 0 && e.Mask != 0 && RoomProbes.Reaches(e.Light.transform.position, e.Light.range, eye, sight);
+                // (not a fixture of the one light path: the probe's picture is drawn by the same surfaces, from the fixtures' list)
+                bool hidden = e.Light.cullingMask == 0 && e.Mask != 0 && RoomProbes.Reaches(e.Light.transform.position, e.Light.range, eye, sight)
+                    && !LampBake.OnePathFor(e.Light);
                 if (!shadowed && !hidden) continue;
                 m_Muted.Add((e.Light, e.Light.shadows, e.Light.cullingMask));
                 if (shadowed) e.Light.shadows = LightShadows.None;
@@ -596,6 +599,11 @@ namespace Stealth.Level
             bool belowDark = RoomCulling.BelowDark;
             if (belowDark != m_BelowDark) m_NextSort = 0f;
             m_BelowDark = belowDark;
+            // (the one light path came on or went: the fixtures' Lights out or back in the same frame — for up to 0.2 s a
+            // fixture lit twice, or not at all)
+            bool onePath = LampBake.OnePathNow;
+            if (onePath != m_OnePath) m_NextSort = 0f;
+            m_OnePath = onePath;
             if (Time.time < m_NextSort) return;
             m_NextSort = Time.time + 0.2f;
             var lbContactEquipmentMark = s_LbContactEquipment.Auto();
@@ -694,6 +702,10 @@ namespace Stealth.Level
                 // (a shaft's light or the sewer's, with nothing of the underground in the picture: two of them took shadows from
                 // the rooms' lamps all over the house, 2026-12-17)
                 if (known && belowDark && e.Light != ownFlash && e.At.y < LevelLayout.Underground) allowed = false;
+                // (the one light path: a ceiling fixture is no engine light — the surfaces walk the fixtures' list, and
+                // the room's solved light carries it for what does not: RoomLight.CarriedNow)
+                // (any of the bake's fixtures, a tall room's narrow spot too: it is in the list)
+                if (allowed && LampBake.OnePathFor(e.Light)) allowed = false;
                 s_Allowed.Add(allowed);
                 s_Rooms.Add(e.Room);
                 s_Lead.Add(CanLead(e.SeenFrom < 0f ? -1f : now - e.SeenFrom, e.WasOn));

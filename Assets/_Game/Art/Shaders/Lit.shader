@@ -1,9 +1,10 @@
-// (lighting includes as of 2026-12-24b: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl — a line to change when only an include did, so that builds see it)
+// (lighting includes as of 2026-12-24c: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl — a line to change when only an include did, so that builds see it)
 // URP's Lit for opaque things that are not a Stealth/Surface — robots, players' clothes, items, scans, lamps' bodies — with
 // the room's solved bounce light read per pixel and the game's own lighting (SurfaceLighting.hlsl). On URP's shader they got
 // that light as one sample an object in a property block of their own (out of the SRP Batcher, late after a switch) and
 // another BRDF than the furniture beside them. Same properties and keywords as URP's: a material moves between the two
-// by its shader alone (RoomLitBuilder does, for every opaque one). Glass and the city stay on URP's.
+// by its shader alone (RoomLitBuilder does, for every opaque one, and for the see-through layers that lie on a surface or
+// hang in a room: stains and webs — MaterialGloss.Layer). Glass and the city stay on URP's.
 // The material's features are runtime switches, not variants: the lighting is compiled once, not for each of their eight sets.
 Shader "Stealth/Lit"
 {
@@ -100,7 +101,10 @@ Shader "Stealth/Lit"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
-            ZWrite On
+            // (the material's own, as URP's Lit: opaque — One Zero, written to depth; a see-through layer of ours, a stain
+            // or a web — MaterialGloss.Layer — One, OneMinusSrcAlpha over what is there, LitRoom.hlsl)
+            Blend [_SrcBlend] [_DstBlend], [_SrcBlendAlpha] [_DstBlendAlpha]
+            ZWrite [_ZWrite]
             Cull [_Cull]
             HLSLPROGRAM
             #pragma target 4.5

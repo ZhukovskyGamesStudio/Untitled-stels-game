@@ -52,6 +52,32 @@ namespace Stealth.Level
         public static bool Doors => Wanted && Stealth.Game.DevFlags.LampBake >= 3;
 
         /// <summary>
+        /// The one light path is asked for (-lampbake 5, step 4 of the render plan): once the house's maps are whole no
+        /// ceiling fixture is an engine light — the surfaces walk their room's fixtures (<see cref="LampFixtures"/>).
+        /// </summary>
+        public static bool OnePath => Wanted && Stealth.Game.DevFlags.LampBake >= 5;
+
+        /// <summary>
+        /// This Light is a ceiling fixture's and is not to be drawn: the surfaces light themselves from the fixtures' list
+        /// and the standing house's maps. Asked by <see cref="LightBudget"/>, which puts it out; while the maps are being
+        /// baked, or are not shown, the fixture is a light as ever.
+        /// </summary>
+        public static bool OnePathFor(Light light)
+        {
+#if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
+            return OnePath && Ready && s_Shown && LampFixtures.Live && s_FixtureLights.Contains(light);
+#else
+            return false;
+#endif
+        }
+
+        /// <summary>The mode the shaders are told (_LampBake): the switch's, but the one light path only while its list is with them.</summary>
+        static int Mode => Mathf.Min(Stealth.Game.DevFlags.LampBake, LampFixtures.Live ? 5 : 4);
+
+        /// <summary>The surfaces walk the fixtures' list now: nothing else is to draw a ceiling fixture's light or its highlight.</summary>
+        public static bool OnePathNow => OnePath && Ready && s_Shown && LampFixtures.Live;
+
+        /// <summary>
         /// This Light is a ceiling fixture's and needs no shadow map now: the standing house's maps are whole and carry
         /// its shadows, in its own room and through the doors (<see cref="Doors"/>). Asked by <see cref="LightBudget"/>.
         /// </summary>
@@ -86,7 +112,7 @@ namespace Stealth.Level
         public static bool Shown
         {
             get => s_Shown;
-            set { s_Shown = value; Shader.SetGlobalFloat(ModeId, Ready && value ? Stealth.Game.DevFlags.LampBake : 0); }
+            set { s_Shown = value; Shader.SetGlobalFloat(ModeId, Ready && value ? Mode : 0); }
         }
 
         /// <summary>What the last bake was, for the logs: points, megabytes of the map, what cast, how long from the first dispatch to the GPU's last.</summary>
@@ -260,6 +286,7 @@ namespace Stealth.Level
             s_Run++; // (a readback still on its way answers nobody)
             s_Baker?.Dispose();
             s_Baker = null;
+            LampFixtures.Release();
             s_Probe?.Dispose();
             s_Probe = null;
             if (s_Table != null) UnityEngine.Object.Destroy(s_Table);
@@ -380,6 +407,7 @@ namespace Stealth.Level
                     break;
                 case Stage.Kept:
                     if (s_LampsAt != RoomLight.StateVersion && Weigh(false)) s_Baker.SetFixtures(s_Fixtures);
+                    LampFixtures.Tick();
                     if (s_DoorTable != null) TellDoors();
                     if (s_Queue.Count == 0) break;
                     // (a room a frame: its lamps' new weights are with the baker already)
@@ -408,8 +436,11 @@ namespace Stealth.Level
                 s_TableAt = -1;
                 TellDoors();
             }
+            // (the one light path: the fixtures as the baker has them, for the surfaces to walk; without the doors' map a
+            // fixture would light no room but its own)
+            if (OnePath && s_DoorTable != null) LampFixtures.Bind(new LightGrid(layout.Plan), grid.Origin, s_Lamps, s_Fixtures, s_Runs);
             Ready = true;
-            Shader.SetGlobalFloat(ModeId, s_Shown ? Stealth.Game.DevFlags.LampBake : 0);
+            Shader.SetGlobalFloat(ModeId, s_Shown ? Mode : 0);
         }
 
         /// <summary>
@@ -533,7 +564,7 @@ namespace Stealth.Level
                 for (int i = from; i < to; i++)
                 {
                     var lamp = s_Lamps[i];
-                    var c = lamp != null && !lamp.Dead ? lamp.Output : Color.clear;
+                    var c = lamp != null && !lamp.Dead && lamp.isActiveAndEnabled ? lamp.Output : Color.clear; // (one put out as a component gives nothing, as in the room's solve)
                     float lum = 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
                     var f = s_Fixtures[i];
                     weights[i - from] = lum > 1e-4f ? lum / (4f * f.HalfX * f.HalfZ) : 0f;
@@ -641,7 +672,7 @@ namespace Stealth.Level
                     for (int i = kv.Value.x; i < kv.Value.x + kv.Value.y; i++)
                     {
                         var lamp = s_Lamps[i];
-                        if (lamp == null || lamp.Dead) continue;
+                        if (lamp == null || lamp.Dead || !lamp.isActiveAndEnabled) continue;
                         var c = lamp.Output;
                         float lum = 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
                         if (lum <= 1e-4f) continue;

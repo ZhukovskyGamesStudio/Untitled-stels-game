@@ -10,7 +10,8 @@ namespace Stealth.EditorTools
     /// <summary>
     /// The asset builder's last word on which lit shader a material wears (see <see cref="AssetBuilder"/>): every opaque one
     /// on URP's goes onto the game's own version of it (<see cref="MaterialGloss.RoomLitShader"/>), which reads the room's
-    /// light per pixel. Runs over all of them, whoever made them — a builder goes on making a plain URP Lit material.
+    /// light per pixel, and so does a see-through layer (<see cref="MaterialGloss.Layer"/>: a stain, a web), blended as
+    /// that shader draws it. Runs over all of them, whoever made them — a builder goes on making a plain URP Lit material.
     /// </summary>
     public static class RoomLitBuilder
     {
@@ -32,10 +33,12 @@ namespace Stealth.EditorTools
                 if (!path.EndsWith(".mat") || path.StartsWith(CityPrefabBuilder.CityMaterialsDir + "/")) continue; // (the city: outside, no room's light)
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                 if (m == null || !MaterialGloss.Plain(m.shader)) continue;
-                var to = Opaque(m) && !Missing.Any(m.IsKeywordEnabled) ? ours : stock;
+                bool layer = !Opaque(m) && MaterialGloss.Layer(m.name);
+                var to = (layer || Opaque(m)) && !Missing.Any(m.IsKeywordEnabled) ? ours : stock;
                 if (to == ours) all++;
                 bool cutout = m.IsKeywordEnabled("_ALPHATEST_ON");
-                if (m.shader == to && (to == stock || m.IsKeywordEnabled(CutoutKeyword) == cutout)) continue;
+                bool blended = to == stock || !layer || Covers(m);
+                if (m.shader == to && blended && (to == stock || m.IsKeywordEnabled(CutoutKeyword) == cutout)) continue;
                 var keywords = m.shaderKeywords;
                 int queue = m.rawRenderQueue; // (-1: the shader's own)
                 m.shader = to;
@@ -43,11 +46,27 @@ namespace Stealth.EditorTools
                 m.renderQueue = queue;
                 if (to == ours && cutout) m.EnableKeyword(CutoutKeyword);
                 else m.DisableKeyword(CutoutKeyword);
+                if (to == ours && layer)
+                {
+                    // (our shader hands a layer's colour out under its coverage: LitRoom.hlsl. URP's own check of a
+                    // material, which set these on its shader whatever a builder wrote, does not run on ours)
+                    m.SetFloat("_SrcBlend", (float)BlendMode.One);
+                    m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                    m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+                    m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+                    m.SetFloat("_ZWrite", 0f);
+                }
                 EditorUtility.SetDirty(m);
                 moved++;
             }
             Debug.Log($"[Builder] {all} materials on {MaterialGloss.RoomLitShader} ({moved} changed now)");
         }
+
+        /// <summary>A layer's blend as our shader draws it: its colour comes out under its coverage already.</summary>
+        internal static bool Covers(Material m) =>
+            m.GetFloat("_SrcBlend") == (float)BlendMode.One && m.GetFloat("_DstBlend") == (float)BlendMode.OneMinusSrcAlpha
+            && m.GetFloat("_SrcBlendAlpha") == (float)BlendMode.One && m.GetFloat("_DstBlendAlpha") == (float)BlendMode.OneMinusSrcAlpha
+            && m.GetFloat("_ZWrite") == 0f;
 
         static bool Opaque(Material m) =>
             m.renderQueue < (int)RenderQueue.Transparent && !m.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT") && (!m.HasProperty("_Surface") || m.GetFloat("_Surface") < 0.5f);

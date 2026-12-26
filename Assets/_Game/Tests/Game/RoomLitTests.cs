@@ -12,7 +12,7 @@ namespace Stealth.Tests
         [Test, Category("Assets")] // (scans the built assets: runs when an asset changed)
         public void EveryOpaqueLitThingReadsItsRoomsLight()
         {
-            int ours = 0;
+            int ours = 0, layers = 0;
             foreach (string guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets/_Game" }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
@@ -20,12 +20,28 @@ namespace Stealth.Tests
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                 if (m == null || !MaterialGloss.Plain(m.shader)) continue;
                 bool clear = m.renderQueue >= (int)RenderQueue.Transparent;
-                Assert.AreEqual(clear ? MaterialGloss.LitShader : MaterialGloss.RoomLitShader, m.shader.name, $"{path} — run the asset build (RoomLitBuilder)");
+                // (a see-through layer — a stain, a web — reads the room's light as the surface under it does; glass stays URP's)
+                bool layer = clear && MaterialGloss.Layer(m.name);
+                Assert.AreEqual(clear && !layer ? MaterialGloss.LitShader : MaterialGloss.RoomLitShader, m.shader.name, $"{path} — run the asset build (RoomLitBuilder)");
+                if (layer)
+                {
+                    layers++;
+                    Assert.AreEqual((float)BlendMode.One, m.GetFloat("_SrcBlend"), $"{path}: our shader hands a layer's colour out under its coverage");
+                    Assert.AreEqual((float)BlendMode.OneMinusSrcAlpha, m.GetFloat("_DstBlend"), path);
+                    Assert.AreEqual(0f, m.GetFloat("_ZWrite"), $"{path}: a layer writes no depth");
+                }
+                else if (!clear)
+                {
+                    Assert.AreEqual((float)BlendMode.One, m.GetFloat("_SrcBlend"), $"{path}: an opaque thing is not blended");
+                    Assert.AreEqual((float)BlendMode.Zero, m.GetFloat("_DstBlend"), path);
+                    Assert.AreEqual(1f, m.GetFloat("_ZWrite"), $"{path}: an opaque thing writes depth");
+                }
                 if (clear) continue;
                 ours++;
                 Assert.AreEqual(m.IsKeywordEnabled("_ALPHATEST_ON"), m.IsKeywordEnabled("_STEALTH_CUTOUT"), $"{path}: cut out in the depth passes and not in the colour one, or the other way round");
             }
             Assert.Greater(ours, 300, "the materials are not on Stealth/Lit");
+            Assert.GreaterOrEqual(layers, 10, "the stains and the web are see-through layers of ours");
         }
 
         [Test]

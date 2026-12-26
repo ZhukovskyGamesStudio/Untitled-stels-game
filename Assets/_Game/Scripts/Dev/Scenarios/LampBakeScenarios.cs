@@ -22,6 +22,12 @@ namespace Stealth.Dev
     /// Step 3 of the render plan: "-show 3" shows the light through the doorways alone in the second pass; "-doors n" — n
     /// doorways between a dark room and a room with fixtures, seen from the dark side with the room behind lit: the door
     /// shut, then open; "-movers n" — in the n rooms lit by the fewest fixtures a guard stood by one, for its shadow.
+    /// With every view: how often the lamps changed while it was timed (their state, what they show), the rooms baked
+    /// anew and the frame events (shadow cache faces drawn, lamps in and out of the budget, probe faces). "-profile" — and
+    /// where the frame went: the main thread's work and its biggest markers, the game's own scripts, the card's time by
+    /// render pass (<see cref="GpuPassTimes"/>), what was drawn, the longest frames over 30 ms; reading the markers costs
+    /// main thread time and timing the passes some of the card's — the plain timings are a run without it; "-profile all" —
+    /// the markers summed over every thread instead (the render thread's and the jobs' work), and the lights drawn.
     /// Rendering and timing only; nothing is kept.
     /// </summary>
     public sealed class LampBakeScenarios : DevScenarioSet
@@ -55,6 +61,7 @@ namespace Stealth.Dev
             Log($"lampbake: {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, smoothing {GameSettings.Smoothing}, house seed {l.Seed} ({l.PlanKind}), {l.Rooms.Count} rooms");
             Log($"lampbake: switch {DevFlags.LampBake} (in this build: {LampBake.Compiled}), map ready {LampBake.Ready}{(LampBake.Failure != null ? $", FAILED: {LampBake.Failure}" : "")}; "
                 + $"lamp shadow maps {(DevFlags.NoLampShadows ? "off" : "on")}, static batching {(MeshBatcher.RawBuffers ? "off" : "on")}");
+            if (DevFlags.LampBake >= 5) Log($"lampbake: one light path {(LampBake.OnePathNow ? $"on, {LampFixtures.Count} fixtures in the list" : "OFF - the fixtures are engine lights")}");
             if (LampBake.Ready)
             {
                 var b = LampBake.Last;
@@ -74,7 +81,13 @@ namespace Stealth.Dev
                 if (rooms.Count == 0) Log($"lampbake: the house has no room {only}");
             }
             bool lampsLog = Arg("-lampstate") != null;
-            using var profile = new PerfProfile(markers: false) { SpikeMs = 30f };
+            bool deep = Arg("-profile") != null;
+            // (-profile all: the markers summed over every thread — the render thread's and the jobs' work, of which the main
+            // thread's own list says nothing)
+            bool everyThread = Arg("-profile") == "all";
+            using var profile = new PerfProfile(markers: deep, mainThread: deep && !everyThread) { SpikeMs = 30f };
+            using var card = deep ? new GpuPassTimes() : null;
+            if (deep) Log($"lampbake: profile — {card.Count} passes of the card read (the card can be timed: {SystemInfo.supportsGpuRecorder})");
 
             // (the shots of the share are a pass of their own, after every picture: a room takes its reflection picture
             // as the eye stands in it, the debug view with the rest, and its gloss then mirrored a white room in the views after)
@@ -88,9 +101,35 @@ namespace Stealth.Dev
                     yield break;
                 }
                 yield return new WaitForSeconds(2.5f); // (the budget re-sorts the lamps every 0.2 s, a room baked anew takes a frame; the picture settles)
+                int state0 = RoomLight.StateVersion, shown0 = RoomLight.ShownVersion, rebakes0 = LampBake.Rebakes, spikes0 = profile.Spikes.Count;
+                FrameEvents.ClearTotals();
+                if (deep)
+                {
+                    profile.ClearTop();
+                    profile.Tag = $"room{r.Id}_{name}";
+                    card.TakeNew();
+                    card.Begin();
+                }
                 profile.Begin();
-                for (float t = 0f; t < 3f; t += Time.unscaledDeltaTime) { profile.Sample(); yield return null; }
+                for (float t = 0f; t < 3f; t += Time.unscaledDeltaTime) { profile.Sample(); card?.Sample(); yield return null; }
                 Log($"lampbake: room {r.Id} {r.Type} floor {r.Floor}, {r.Area:0} m2 [{name}] {string.Join(", ", profile.Summary().Split(", ").Take(3))}");
+                Log($"lampbake: room {r.Id} [{name}] over {profile.Frames} frames the lamps' state changed {RoomLight.StateVersion - state0} times, what they show {RoomLight.ShownVersion - shown0}, "
+                    + $"{LampBake.Rebakes - rebakes0} rooms baked anew; events: {FrameEvents.Totals()}");
+                if (deep)
+                {
+                    if (!everyThread) Log($"lampbake: room {r.Id} [{name}] {profile.Work()}"); // (the main thread's list alone times its work and names the scripts)
+                    Log($"lampbake: room {r.Id} [{name}] {(everyThread ? "every thread" : "main thread")}: {string.Join("; ", profile.Top(everyThread ? 60 : 36))}");
+                    if (!everyThread) Log($"lampbake: room {r.Id} [{name}] scripts: {string.Join("; ", profile.Scripts(0.03f))}");
+                    Log($"lampbake: room {r.Id} [{name}] card: {string.Join("; ", card.Top(18, 0.05))}");
+                    Log($"lampbake: room {r.Id} [{name}] drawn: {profile.Counts()}");
+                    int lights = 0, shadowed = 0;
+                    foreach (var light in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+                        if (light.enabled && light.gameObject.activeInHierarchy && light.cullingMask != 0) { lights++; if (light.shadows != LightShadows.None) shadowed++; }
+                    Log($"lampbake: room {r.Id} [{name}] lights: {lights} on, {shadowed} with shadows");
+                    // (each starts with its length, "41 ms [...")
+                    foreach (var spike in profile.Spikes.Skip(spikes0).OrderByDescending(x => float.TryParse(x.Substring(0, Mathf.Max(0, x.IndexOf(' '))), out float ms) ? ms : 0f).Take(3))
+                        Log($"lampbake: room {r.Id} [{name}] long frame {spike}");
+                }
                 yield return Shot($"room{r.Id}_{name}");
                 if (lampsLog) LogLamps(l, r, name, from);
             }
