@@ -10,7 +10,8 @@
   counted   how many hairs lie between each point and the light, whichever way it comes: counted once through the finished hair, stored in four
             numbers a point (Hair.shader: the shade inside the hair, its colour in depth, what glows with a lamp behind it)
 
-A part of a hairstyle is (points, faces, uv, card uv, normals, how many hairs deep each point's drawing is, each point's root)."""
+A part of a hairstyle is (points, faces, uv, card uv, normals, how many hairs deep each point's drawing is, each point's root[, "hangs": a
+hat does not press it])"""
 import numpy as np
 
 import hair
@@ -526,8 +527,8 @@ def made(head, parts, hat, folder, sheen=1.7, weigh=None, by_root=False):
     `by_root`: with the skin it grows on, all of its length."""
     parts = [p for p in parts if len(p[1])]
     if hat:
-        parts = [(*q, np.full(len(q[0]), p[5][0]), q[0]) for p, q in ((p, pressed(hat, p[:5])) for p in parts) if len(q[1])]      # (all of a part is as deep)
-    whole, deep, root = joined(parts)
+        parts = [(*q, np.full(len(q[0]), p[5][0]), q[0]) for p, q in ((p, pressed(hat, p[:5], len(p) > 7)) for p in parts) if len(q[1])]      # (all of a part is as deep)
+    whole, deep, root = joined([p[:7] for p in parts])
     o = hair.mesh("hair", stored(head, whole, deep, atlas(folder)), head, lambda v: (weigh or head.weigh)(root if by_root else v))
     o["sheen"], o["strands"] = sheen, "locks"                            # (its shine is gone deep in the hair: what lies outside may have all of it)
     return o

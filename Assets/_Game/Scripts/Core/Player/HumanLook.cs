@@ -112,7 +112,7 @@ namespace Stealth.Player
             "coils", "sweep", "curtains", "veil", "rolls", "cornrows", "loops", "chopped", "ringlets", "dreads",
             "topknot", "feathered", "shag", "frontbun", "curls", "short_afro", "undercut", "close", "tousled", "wavy",
             "quiff", "antennae", "neatbun", "loose", "fade", "flames", "bouffant", "highbun", "mohawk", "ringed",
-            "sidepart", "layered", "flipped", "pineapple", "halves", "afro", "long", "forelock",
+            "sidepart", "layered", "flipped", "pineapple", "halves", "afro", "long", "forelock", "ponytail",
         };
 
         /// <summary>The text key of each hairstyle (<see cref="HairStyles"/> order).</summary>

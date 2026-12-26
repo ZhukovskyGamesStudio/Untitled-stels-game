@@ -33,7 +33,7 @@ TOPS="hoodie shirt vest jumper parka tracksuit trench"
 SHOES="sneakers red_sneakers boots flats"
 HATS="beanie cap beret torch glasses"
 CUTS="messy crop buzz bun bob"                                               # (each with a file of its own for every hat)
-GROWN="long veil curtains sidepart layered loose wavy flipped shag feathered ringlets curls ringed coils antennae rolls bouffant sweep dreads neatbun highbun topknot frontbun loops pineapple mohawk tousled chopped close fade undercut quiff flames halves forelock cornrows afro short_afro"          # (one for all hats)
+GROWN="long veil curtains sidepart layered loose wavy flipped shag feathered ringlets curls ringed coils antennae rolls bouffant sweep dreads neatbun highbun topknot frontbun loops pineapple mohawk tousled chopped close fade undercut quiff flames halves forelock cornrows afro short_afro ponytail"          # (one for all hats)
 OWN="hoodie jeans sneakers messy"                                            # (what the base wears rides in its file: HumansBuilder makes no item of it)
 
 has() { case " $1 " in *" $2 "*) true ;; *) false ;; esac; }

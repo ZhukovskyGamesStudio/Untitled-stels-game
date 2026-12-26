@@ -5,7 +5,7 @@ description: How hair is made for the USG people — hairstyles, beards, brows, 
 
 # Hair
 
-Hair is **cards**: strips with a picture of a lock, some thousands a head. All 43 hairstyles are grown by one engine from numbers; none is
+Hair is **cards**: strips with a picture of a lock, some thousands a head. All 44 hairstyles are grown by one engine from numbers; none is
 drawn by hand, none comes from a bought pack. A new one is usually a row of numbers or a function of ten lines.
 
 **The user's rules and words.** No hair is painted on the skin, not even stubble. What was rejected: "distinct patches of hair textures, long
@@ -36,7 +36,7 @@ draws them fast only in the other render pipeline.
 | --- | --- |
 | `cuts.py` | the way in for **all** of them (`STYLES`), and the short cuts: messy, tousled, curls, crop, chopped, close, buzz, fade, undercut, quiff, flames, halves, forelock; the tables `SHEEN`, `HANGS` |
 | `falls.py` | what hangs: `FALLS`, a row a style (bob, long, veil, curtains, sidepart, layered, wavy, ringlets, bouffant…); fringe, tendrils, how it lies on collars |
-| `tied.py` | drawn hair and knots (bun, topknot, loops, pineapple), mohawk, dreads, cornrows, afro |
+| `tied.py` | drawn hair, knots and the ponytail (bun, topknot, loops, pineapple), mohawk, dreads, cornrows, afro |
 | `beards.py` | the beard with its moustache |
 | `grown.py` | the engine: guides, cards, layers, hairline, tubes and plaits, the counting |
 | `hair.py` | what hair stands on: `hairline`, `comb`, `worn` (room for the headphones), ears, weights; makes the four brows, the lashes' place, the stubble |
@@ -92,10 +92,10 @@ far, how long), `flick` (ends out or in), `front` (how far the curtains come bef
 
 **It is tied or braided** → `tied.py`: `knot_at` (where), `drawn` (everything to the nearest knot), `coiled` (the knot), `tube` (ropes, dreads), `plaits` (braids),
 `cloud` (an afro). Many small knots: locks between them are short, so many more of them.
-- `drawn` combs straight to the knot. That is right for a knot at the ears' height or above; to a lower tie the shortest way from the forehead is down over the face: comb the front to a place
-  higher up and the sides over the ears, by a `flow` of your own.
-- A tail (there is none yet) needs a middle line that falls from the tie, off the neck and over the collars (`collars.over`), and locks round it; a drawn head takes some 20 k triangles, so about 8 k are
-  left for what hangs. Under a hat what hangs free must not be pressed, or it tears at the edge: `under.pressed` presses every part, so mark the tail's parts and let them be.
+- `drawn` combs straight to the knot. That is right for a knot at the ears' height or above; to a lower tie the shortest way from the forehead is down over the face: `first=` is a place behind him
+  what grows before the ears is combed to first. A parting with the hair swept along the forehead was tried for the ponytail: from the front it was a short cut combed over.
+- `tail` is what hangs from a tie: a middle line that falls off the neck and over the collars, locks round it. A combed head takes some 20 k triangles, so 8–9 k are left for it.
+- A tail's parts are marked `"hangs"` (the last of a part): a hat does not press them, or they tear at its edge. Hair that falls from the scalp is pressed as usual.
 
 **A beard** → a function in `beards.py` by the pattern of `beard`: where it grows (`hair.bearded`), chin and cheeks unlike in length, the moustache with
 guides of its own. Weighed by its roots, so it goes with the jaw. Stubble is `hair.stubble`: patches, blended and not cut out.
@@ -110,7 +110,7 @@ its middle, or she frowns. The four are parts of the base, `Brows0`…`Brows3`.
 | `cuts.py` | comes by itself from `FALLS`, `CUTS` or `tied.STYLES`; its shine in `SHEEN` if not 1.7; in `HANGS` if it hangs or stands far off the head (`tied.py` has a `SHEEN` and a `HANGS` of its own) |
 | `human_pilot/build.sh` | `GROWN` (one file for every hat, `<style>@hat`) |
 | `Tools/Blender/human_look.py` | `HAIRS`: do this first, or `human_beside.py` says "no such item" |
-| `HumanLookRules.HairStyles` (`Scripts/Core/Player/HumanLook.cs`) | at the **end**: saves keep a style by its number. The dice pick by the list's length, so rolled people change |
+| `HumanLookRules.HairStyles` (`Scripts/Core/Player/HumanLook.cs`) | at the **end**: saves keep a style by its number. The dice pick by the list's length and take the face from the same roll: the camp's people, the stalls' keepers and the courier get other hair and faces. Tell the user |
 | `Resources/Strings/menu.csv` | `look.hair_<style>` in ru and en |
 | `Data/Styles/Styles.asset` | by `Tools/dev.sh humans`, not by hand |
 

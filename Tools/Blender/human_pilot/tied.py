@@ -1,6 +1,7 @@
 """Hair that is held by something: drawn into knots, braided to the head, matted into ropes, stiffened, or standing by its own frizz.
 
   bun, neatbun, highbun, topknot, frontbun   everything drawn into one knot, each at its own height, wisps at the temples and the nape
+  ponytail   everything combed back to a tie low behind him, from there it hangs
   loops      small knots all over, the hair parted between them        pineapple  curls standing in a bunch on the crown
   mohawk     a crest stiffened into spikes over clipped sides          dreads     ropes from the top over clipped sides
   cornrows   rows braided to the head from the forehead to the nape    afro, short_afro   coils finer than one can see, one round cloud
@@ -12,7 +13,7 @@ from mathutils import Vector
 import collars
 import falls
 import hair
-from grown import HAIRS, Mane, clipped, coat, coiled, eased, edge, evened, felt, inside, laid, names_of, patches, plaits, tangent, tube, under
+from grown import HAIRS, Mane, at_share, clipped, coat, coiled, eased, edge, evened, felt, frames, inside, laid, names_of, patches, plaits, tangent, tube, under
 from hair import SKULL, hairline
 from maths import step, unit
 
@@ -31,14 +32,19 @@ def knot_at(head, up, x=0.0, off=0.001):
     return at + n * off, unit(n + (0, 0.05, 0.12))
 
 
-def drawn(head, knots, on=None, many=1.0, **more):
-    """Everything drawn tight to the nearest knot. `on`: but what is left out of it; `more`: as coat's."""
+def drawn(head, knots, on=None, many=1.0, first=None, **more):
+    """Everything drawn tight to the nearest knot. `on`: but what is left out of it; `first`: with one knot, a place what grows before the ears is combed to
+    first (straight to a low knot the hair of the forehead would lie down over the face); `more`: as coat's."""
     knots = np.asarray(knots)
     own = lambda p: np.argmin(((p[:, None] - knots[None]) ** 2).sum(-1), 1)                               # noqa: E731
     reach = lambda p: np.linalg.norm(knots[own(p)] - p, axis=1)          # noqa: E731
     flow = lambda p, n: tangent(knots[own(p)] - p, n)                    # noqa: E731
     ground = lambda q: step(reach(q), 0.010, 0.022) * (on(q) if on else 1)                               # noqa: E731
     long_ = lambda q: np.maximum(1.02 * reach(q) - 0.006, 0.012)         # noqa: E731
+    if first is not None:
+        before = lambda p: step(-p[:, 1], -0.045, 0.015)[:, None]        # noqa: E731
+        flow = lambda p, n: tangent(unit(knots[own(p)] - p) * (1 - before(p)) + unit(first - p) * before(p), n)                       # noqa: E731
+        long_ = lambda q: np.maximum(1.07 * 0.21 * np.arcsin(np.clip(reach(q) / 0.21, 0, 1)) - 0.006, 0.012)                         # (round the skull, not through it)      # noqa: E731
     # (a parting between the knots; and few guides to each: a card beside a far one went on straight where the skull turns away, a sprig over the ear)
     several = dict(group=lambda q: own(q).astype(float), worn=lambda q: 0.0080 + 0 * q[:, 0]) if len(knots) > 1 else {}
     m = Mane.combed(head, 150, lambda q: inside(0.000, 0.005)(q) * ground(q), flow, long_, lambda q: 0.0030 + 0 * q[:, 0], 11, stray=0.035, sink=0.0, soon=0.35, **several)
@@ -50,6 +56,56 @@ def drawn(head, knots, on=None, many=1.0, **more):
     return [felt(head, lambda q: hairline(q) - 0.011 + over_ear(q)), under(head, flow, 200, behind=0.004), *coat(m, ground, many, layers=TIGHT, **more),
             roots.cards(150, fine, "hair", "thin", (0.0070, 0.0095), 18, gather=0.3, share=(0.45, 1.0), points=5, own=0.02, low=0.0026),
             *edge(head, flow, short, lambda q: 0.0020 + 0 * q[:, 0], stray=0.12, many=0.75, where=on), *edge(head, flow, lambda q: 0.020 + 0 * q[:, 0], lambda q: 0.0050 + 0 * q[:, 0], stray=0.7, many=0.10, seed=13, where=on)]
+
+
+def tail(head, at, axis, long_, seed=7, thick=0.0210, locks_=9):
+    """Tied hair that hangs from its tie: out of it, over and down, off the neck and on to whatever is worn there. It is made of `locks_` thinner locks,
+    `thick` is half its width where it is widest."""
+    rng, K = np.random.default_rng(seed), 40
+    fat = lambda s: np.interp(s, (0, 0.05, 0.25, 0.65, 1.0), (0.50, 0.62, 1.0, 1.0, 0.72)) * thick       # noqa: E731
+    line, d = [at - axis * 0.002], axis
+    for i in range(1, K):                                                # (its middle)
+        x = line[-1] + d * long_ / (K - 1)
+        _, n, h = (a[0] for a in head.near(x[None]))
+        x = x + n * max(0.85 * fat(i / (K - 1)) - h, 0) * step(np.array([i]), 3, 9)[0]
+        x = collars.over(x[None], gap=0.55 * fat(i / (K - 1)), soft=0.004)[0]
+        line.append(x)
+        d = unit(unit(x - line[-2]) + np.array((0, 0, -0.45)))
+    mid = eased(np.array(line)[None], 8)
+    _, side, out = frames(mid, np.broadcast_to((0, 1.0, 0.25), mid.shape))
+    a = np.linspace(0, 2 * np.pi, locks_, endpoint=False) + rng.normal(0, 0.25, locks_)
+    where = np.stack([np.cos(a), np.sin(a)], 1) * rng.uniform(0.45, 0.72, locks_)[:, None]                # (where each lock is in it)
+    ends, sway, tone = rng.uniform(0.66, 1.0, locks_), rng.uniform(0, 2 * np.pi, (locks_, 2)), rng.uniform(0.66, 1.0, locks_)
+    parts = []
+    for dense, count, wide, (r0, r1), share, gather, points in (("full", 46, (0.013, 0.017), (0.10, 0.60), (0.70, 0.92), 0.35, 10), ("half", 120, (0.0105, 0.0145), (0.55, 0.92), (0.66, 1.0), 0.72, 12),
+                                                               ("thin", 140, (0.0070, 0.0100), (0.80, 1.05), (0.60, 1.05), 0.80, 12), ("few", 44, (0.0050, 0.0075), (0.95, 1.25), (0.50, 1.08), 0.35, 12)):
+        a, r = rng.uniform(0, 2 * np.pi, count), np.sqrt(rng.uniform(r0 ** 2, r1 ** 2, count))
+        own = np.stack([np.cos(a), np.sin(a)], 1) * r[:, None]
+        k = np.argmin(((own[:, None] - where[None]) ** 2).sum(-1), 1)
+        s = np.linspace(0, 1, points)[None] ** 1.25 * (rng.uniform(*share, count) * ends[k])[:, None]
+        shut = (gather * rng.uniform(0.7, 1.2, count))[:, None, None] * step(s, 0.15, 0.95)[..., None]
+        q = own[:, None] * (1 - shut) + (where[k][:, None] * (1 + 0.15 * s[..., None])) * shut
+        q = q + 0.32 * step(s, 0.10, 0.6)[..., None] * np.sin(2 * np.pi * s[..., None] * long_ / 0.125 + sway[k][:, None])                # (each lock swings a little its own way)
+        q = q + rng.normal(0, 0.10 if dense != "few" else 0.35, (count, 1, 2)) * s[..., None] ** 1.5
+        read = lambda b: at_share(np.repeat(b, count, 0), np.clip(s, 0, 1))                               # noqa: E731
+        w = fat(s)[..., None]
+        x = read(mid) + (read(side) * q[..., :1] + read(out) * q[..., 1:]) * w + np.array((0, 0, -1.0)) * (np.maximum(s - 1, 0) * long_)[..., None]
+        look = unit(read(side) * q[..., :1] + read(out) * q[..., 1:] + read(out) * 0.15)
+        v = x.reshape(-1, 3)
+        c, n, h = head.near(v)
+        x = (v + n * (np.maximum(0.0030 - h, 0) * (np.linalg.norm(v - c, axis=1) < 0.012))[:, None]).reshape(x.shape)
+        x[:, 0] = (at - axis * 0.004 + (side[0, 0] * own[:, :1] + out[0, 0] * own[:, 1:]) * fat(0.0) * 0.9)
+        parts.append(laid(rng, x, look, look, rng.uniform(*wide, count), names_of(rng, "hair", dense, x), 0.18, HAIRS[dense], tone=tone[k] + rng.normal(0, 0.03, count)))
+    e, g = side[0, 0], np.cross(axis, side[0, 0])
+    t = np.linspace(0, 2 * np.pi, 15)[:, None]
+    tie = [tube((at + axis * o + (np.cos(t) * e + np.sin(t) * g) * fat(0.0) * 1.12)[None], np.full((1, 15), 0.0030), "felt0") for o in (0.0040, 0.0085, 0.0130)]              # (a band, three times round)
+    return [(*p, "hangs") for p in (*falls.over_collars(head, parts), *tie)]
+
+
+def ponytail(head):
+    at, axis = knot_at(head, -28, off=0.002)
+    axis = unit(axis * (0, 1, 1))
+    return [*drawn(head, [at], first=knot_at(head, 8)[0]), *tail(head, at, axis, 0.215), *falls.tendrils(head, 7, 1.600)]
 
 
 def bun(head, up=34, size=1.0, brow=False):
@@ -203,7 +259,7 @@ def cloud(head, size, many=1.0, puff=0.024, ears=False):
 
 
 STYLES = {"bun": bun, "neatbun": lambda head: bun(head, 8, 1.05), "highbun": lambda head: bun(head, 74, 1.25), "topknot": lambda head: bun(head, 86, 1.1, True),
-          "frontbun": lambda head: bun(head, 116, 1.05), "loops": loops, "pineapple": pineapple, "mohawk": mohawk, "dreads": dreads, "cornrows": cornrows,
+          "frontbun": lambda head: bun(head, 116, 1.05), "ponytail": ponytail, "loops": loops, "pineapple": pineapple, "mohawk": mohawk, "dreads": dreads, "cornrows": cornrows,
           "afro": lambda head: cloud(head, (0.138, 0.140, 0.152, 0.156), ears=True), "short_afro": lambda head: cloud(head, (0.104, 0.122, 0.128, 0.128), 0.85, 0.018)}
 SHEEN = {"afro": 0.8, "short_afro": 0.8, "dreads": 0.8, "cornrows": 1.2}
-HANGS = {"dreads", "cornrows", "afro", "short_afro", "mohawk"}           # (and what stands far off the head: the skin nearest to it is now the neck's, now the head's)
+HANGS = {"ponytail", "dreads", "cornrows", "afro", "short_afro", "mohawk"}   # (and what stands far off the head: the skin nearest to it is now the neck's, now the head's)

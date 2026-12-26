@@ -26,10 +26,10 @@ class Hat:
         return np.max([f(x) for f in self.lines], axis=0) > -HIDDEN
 
 
-def pressed(hat, arrays):
-    """(points, faces, uvs, cards, normals) under a hat."""
+def pressed(hat, arrays, hangs=False):
+    """(points, faces, uvs, cards, normals) under a hat. `hangs`: a tail, that comes out from under the edge as it hangs without a hat."""
     v, f, u, c, n = arrays
-    v, f = hat(np.asarray(v, float)), [tuple(int(i) for i in q) for q in f]
+    v, f = np.asarray(v, float) if hangs else hat(np.asarray(v, float)), [tuple(int(i) for i in q) for q in f]
     show = hat.shows(v)
     was = np.asarray(arrays[0], float)
     torn = lambda q: any(np.linalg.norm(v[a] - v[b]) > max(2 * np.linalg.norm(was[a] - was[b]), 0.020) for a, b in zip(q, q[1:] + q[:1]))      # (half of it held, half let out: a puff of frizz was drawn out to 7 cm)      # noqa: E731

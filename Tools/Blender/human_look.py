@@ -32,7 +32,7 @@ SLOTS = {"hoodie": "top", "shirt": "top", "vest": "top", "jumper": "top", "parka
 # the hairstyles with one file for every hat (<hair>@hat); the five in SLOTS have one for each
 HAIRS = ("coils", "sweep", "curtains", "veil", "rolls", "cornrows", "loops", "chopped", "ringlets", "dreads", "topknot", "feathered", "shag", "frontbun", "curls", "short_afro",
          "undercut", "close", "tousled", "wavy", "quiff", "antennae", "neatbun", "loose", "fade", "flames", "bouffant", "highbun", "mohawk", "ringed", "sidepart", "layered",
-         "flipped", "pineapple", "halves", "afro", "long", "forelock")
+         "flipped", "pineapple", "halves", "afro", "long", "forelock", "ponytail")
 BROWS = {"backend": "Brows0", "qa": "Brows1", "sysadmin": "Brows2", "designer": "Brows3"}
 HEIGHT_RANGE = 0.07                     # (HumanLookRules.HeightRange)
 # open by construction: hair, brows and beards are strips of cards, each a sheet with a rim

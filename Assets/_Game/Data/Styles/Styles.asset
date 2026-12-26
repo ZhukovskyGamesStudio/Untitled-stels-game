@@ -1219,6 +1219,18 @@ MonoBehaviour:
       m_LoadableObjectId: {fileID: 1753562028731485270, loadable: 1, guid: 5582566483ef2654f8f61127a0de24a0, type: 3}
   - Who: base
     Slot: hair
+    Item: ponytail
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 5578077281673386659, loadable: 1, guid: 9e4c64d4654dec9438910221589e654f, type: 3}
+  - Who: base
+    Slot: hair
+    Item: ponytail@hat
+    Linked: {fileID: 0}
+    Prefab:
+      m_LoadableObjectId: {fileID: 4825414937230976045, loadable: 1, guid: 925fe75ab08365242af946638cf0eb82, type: 3}
+  - Who: base
+    Slot: hair
     Item: quiff
     Linked: {fileID: 0}
     Prefab:
