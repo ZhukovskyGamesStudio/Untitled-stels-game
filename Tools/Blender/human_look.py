@@ -29,21 +29,32 @@ SLOTS = {"hoodie": "top", "shirt": "top", "vest": "top", "jumper": "top", "parka
          "sneakers": "feet", "flats": "feet", "boots": "feet", "red_sneakers": "feet",
          "messy": "hair", "crop": "hair", "bob": "hair", "buzz": "hair", "bun": "hair", "beard": "beard", "stubble": "beard",
          "headphones": "head", "torch": "head", "beret": "head", "beanie": "head", "cap": "head", "glasses": "eyes"}
+# the hairstyles with one file for every hat (<hair>@hat); the five in SLOTS have one for each
+HAIRS = ("coils", "sweep", "curtains", "veil", "rolls", "cornrows", "loops", "chopped", "ringlets", "dreads", "topknot", "feathered", "shag", "frontbun", "curls", "short_afro",
+         "undercut", "close", "tousled", "wavy", "quiff", "antennae", "neatbun", "loose", "fade", "flames", "bouffant", "highbun", "mohawk", "ringed", "sidepart", "layered",
+         "flipped", "pineapple", "halves", "afro", "long", "forelock")
 BROWS = {"backend": "Brows0", "qa": "Brows1", "sysadmin": "Brows2", "designer": "Brows3"}
 HEIGHT_RANGE = 0.07                     # (HumanLookRules.HeightRange)
 # open by construction: hair, brows and beards are strips of cards, each a sheet with a rim
 CARDS = ("Hair", "Brows", "Outfit.hair", "Outfit.beard")
 
 
+def slot_of(item):
+    """The slot an item is worn in (afro, long@hat: hair)."""
+    name = item.split("@")[0]
+    if name not in SLOTS and name not in HAIRS:
+        raise SystemExit(f"{item}: no such item")
+    return SLOTS.get(name, "hair")
+
+
 def outfit_of(who, changes=None):
     """A department's outfit with some slots changed: ["parka", "flares", …] each takes its own slot's place."""
     out = list(OUTFITS[who])
     for item in changes or []:
-        slot = SLOTS[item.split("@")[0]]
-        out = [i for i in out if SLOTS[i.split("@")[0]] != slot] + [item]
+        out = [i for i in out if slot_of(i) != slot_of(item)] + [item]
     hat = next((i for i in out if i in HATS), None)
-    plain = [i.split("@")[0] if SLOTS[i.split("@")[0]] == "hair" else i for i in out]
-    return [f"{i}@{hat}" if hat and SLOTS[i] == "hair" else i for i in plain]
+    plain = [i.split("@")[0] if slot_of(i) == "hair" else i for i in out]
+    return [f"{i}@{hat if i in SLOTS else 'hat'}" if hat and slot_of(i) == "hair" else i for i in plain]
 
 
 def _import(path):
@@ -74,7 +85,7 @@ def dress(who, models, outfit=None):
     parts = {o.name: o for o in new if o.type == "MESH"}
     missing = []
     for item in outfit or outfit_of(who):
-        slot = SLOTS[item.split("@")[0]]
+        slot = slot_of(item)
         path = os.path.join(models, f"human_base__{item}.fbx")
         if not os.path.exists(path):
             if item not in side.get("items", {}).values():             # (the base's own: inside human_base.fbx)
@@ -126,8 +137,8 @@ def keys_of(look):
     """The shape keys' values of a look ({slider: −1…1})."""
     w = {}
     for k, v in look.items():
-        if k == "sex":
-            w["sex"] = min(1.0, max(0.0, v))
+        if k in ("sex", "sex_face"):
+            w[k] = min(1.0, max(0.0, v))
         elif v:
             w[k + ("+" if v > 0 else "-")] = min(1.0, abs(v))
     return w

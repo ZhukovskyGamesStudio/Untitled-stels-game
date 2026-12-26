@@ -39,7 +39,8 @@ More in the settings section of [CLAUDE.md](CLAUDE.md).
 **The team** is IT people. In the main menu ("Appearance") each player can make as many characters as they like: face, build,
 hairstyle and any outfit — top, trousers, shoes, headwear, glasses, beard; the selected one is played. While there is no character, the player is
 one of four ready-made people (backend developer, tester, sysadmin, designer) according to the slot in the lobby. The class gives only the main
-item and does not affect the looks. The player's colour is the backpack and the armband.
+item and does not affect the looks. The player's colour is on small things only:
+the shirt's lanyard, the cable on the cargo trousers, the tape on the headphones.
 
 ## Controls
 

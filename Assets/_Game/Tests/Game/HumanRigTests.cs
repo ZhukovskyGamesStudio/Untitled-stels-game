@@ -10,6 +10,39 @@ namespace Stealth.Tests
     /// <summary>The rigged humans shown instead of the player model: real-size people of four departments that can move.</summary>
     public class HumanRigTests
     {
+        /// <summary>
+        /// The strands' picture is imported as hair needs it (HumansBuilder.ConfigureHumanTextures; its own settings were once written for a
+        /// name the search never found): a card seen along its length stays sharp, and the three numbers in its colours apart.
+        /// </summary>
+        [Test]
+        public void TheStrandsPictureIsImportedForHair()
+        {
+            var strands = (UnityEditor.TextureImporter)UnityEditor.AssetImporter.GetAtPath("Assets/_Game/Art/Textures/Humans/hair_strands.png");
+            Assert.IsTrue(strands.mipmapEnabled && strands.sRGBTexture);
+            Assert.GreaterOrEqual(strands.anisoLevel, 8, "cards seen along their length are what a head of hair is made of");
+            Assert.AreEqual(TextureWrapMode.Clamp, strands.wrapMode);
+            Assert.AreEqual(UnityEditor.TextureImporterCompression.CompressedHQ, strands.textureCompression, "three numbers a texel, not a colour");
+        }
+
+        /// <summary>
+        /// Every hair material has the hair's own highlight: started as URP's Lit, they kept Lit's <c>_SpecColor</c>, a dark grey, under the
+        /// same name, and no hair shone.
+        /// </summary>
+        [Test]
+        public void EveryHairMaterialShines()
+        {
+            int seen = 0;
+            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("t:Material", new[] { "Assets/_Game/Data/Styles/Humans" }))
+            {
+                var m = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                if (m.shader.name != "Stealth/Hair") continue;
+                seen++;
+                Assert.Greater(m.GetColor("_SpecColor").maxColorComponent, 0.9f, m.name);
+                Assert.Greater(m.GetFloat("_SpecStrength"), 0f, m.name);
+            }
+            Assert.Greater(seen, 50, "the hair materials are looked for where they are");
+        }
+
         [Test]
         public void HeadFollowsThePitchWithinLimits()
         {
@@ -364,7 +397,8 @@ namespace Stealth.Tests
             // (EyeDetails — headphones, glasses, a belt — is worn by some and not by others)
             // (a part of the person's own outfit is "<part>.<slot>": the wardrobe swaps it by its slot)
             // (no AccentBand on everyone: the team's armband and the scarf are gone, a lanyard and a cable coil remain)
-            foreach (var part in new[] { "BodyClothes", "AccentHead", "Sclera", "Outfit" })
+            // (the clothes are painted in their own colours — Outfit —, none is tinted with a department's: no BodyClothes)
+            foreach (var part in new[] { "AccentHead", "Sclera", "Outfit" })
                 Assert.IsTrue(renderers.Any(r => WardrobeRules.PartOf(r.name) == part), $"no part {part} (PlayerLooks paints by part name)");
             var wardrobe = prefab.GetComponent<HumanWardrobe>();
             Assert.IsNotNull(wardrobe, "the wardrobe on the rig");

@@ -35,7 +35,8 @@
     float4x4 _StealthTaaPrevView;      // last frame: world -> view
     float4x4 _StealthTaaPrevViewProj;  // last frame: world -> clip (the GPU's, into a texture)
     float4 _StealthTaaPrevDepth_TexelSize;
-    float4 _StealthTaaReject;          // x: strength (0 = off, no last frame), y: margin as a share of depth, z: margin in metres
+    float4 _StealthTaaReject;          // x: strength (0 = off, no last frame), y: margin as a share of depth, z: margin in metres, w: 1 — there is a _StealthTaaNormals
+    TEXTURE2D_X_FLOAT(_StealthTaaNormals); // this frame's camera normals: their alpha is a surface's smoothness, −1 — hair (Hair.shader)
 
     CBUFFER_START(TemporalAAData)
         float4 _TaaMotionVectorTex_TexelSize;   // (1/w, 1/h, w, h)
@@ -285,6 +286,17 @@
     // is, and would lose their history whenever it moves away from the camera. Where the surface would have been last
     // frame, the farthest depth of the 2x2 texels around that point (the jitter's reach) must be nearer than the
     // surface would have been, by a margin, so camera motion, jitter and silhouettes keep their history.
+    // Not between hairs: which hair a pixel falls on changes with every frame's jitter, and a gap that had hair all round it a frame
+    // ago was taken for uncovered — its raw wall flashed in one frame of a hundred, the noise of a hair's edge was three times as high.
+    bool StealthByHair(float2 uv)
+    {
+        bool hair = false;
+        [unroll] for (int y = -1; y <= 1; y++)
+            [unroll] for (int x = -1; x <= 1; x++)
+                hair = hair || SAMPLE_TEXTURE2D_X_LOD(_StealthTaaNormals, sampler_PointClamp, uv + _StealthTaaPrevDepth_TexelSize.xy * float2(x, y), 0).a < -0.5;
+        return hair;
+    }
+
     half StealthDisoccluded(float2 uv)
     {
         if (_StealthTaaReject.x <= 0) return 0;
@@ -317,7 +329,10 @@
                 farthest = max(farthest, LinearEyeDepth(d, _ZBufferParams));
             }
         float margin = expected * _StealthTaaReject.y + _StealthTaaReject.z;
-        return (half)(saturate((expected - farthest - margin) / margin) * _StealthTaaReject.x);
+        half hidden = (half)(saturate((expected - farthest - margin) / margin) * _StealthTaaReject.x);
+        [branch] if (hidden > 0 && _StealthTaaReject.w > 0)
+            if (StealthByHair(uv)) hidden = 0;
+        return hidden;
     }
 
     // clampQuality:

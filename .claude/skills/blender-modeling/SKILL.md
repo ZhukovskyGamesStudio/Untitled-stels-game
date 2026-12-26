@@ -163,7 +163,10 @@ Lessons:
 - a "face to face" junction breaks with any rounding of a style — details go into each other by 5 mm and more;
 - an independent critic over the rows (only the PNG + a neutral row for comparison) finds "too much like the base" better than the author.
 
-## Humans: distance fields and baking (`Tools/Blender/human.py`, `humanlib/`)
+## Organic things: distance fields and baking (`Tools/Blender/human.py`, `humanlib/`)
+
+(The players themselves are made another way now — `Tools/Blender/human_pilot`, the `stealth-humans` skill: clothes cut and hung as cloth, maps
+painted texel by texel instead of baked. Take it for anything worn or sewn.)
 
 Organics (body, face, clothes, hair) cannot be assembled from lofts and tubes: seams in the shoulders, a mannequin. Human players are sculpted with **distance
 fields** in numpy and baked onto the game mesh — the same path suits any organic character:

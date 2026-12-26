@@ -1,11 +1,18 @@
-// Stealth/Hair: hair cards (humanlib/cards.py) lit as hair, not as flat strips.
+// Stealth/Hair: hair cards (Tools/Blender/human_pilot/hair.py) lit as hair, not as flat strips.
 //  - the card's second UV ("Card"): x across it (-1 … 1) rounds its normal into a lock's, y how much light reaches it
 //    (a card deep at the scalp, a root: darker) — without them every card was lit alike and a hairdo had no depth;
-//  - two highlights along the hairs (Kajiya-Kay), shifted per hair by the strand texture's brightness: a sheen that
-//    breaks up strand by strand instead of a plastic shine;
+//  - the strands' picture (strands.py): red how light a hair is, green a number of the hair's own (its tint, its shine), blue which way
+//    it runs across the card — a ringlet, a wave, a braid shine along their hairs, not along the strip they are drawn on;
+//  - a hair's three ways of sending light back (Lobes: Marschner's, as Karis fitted them): off its surface (the light's colour with a share of the hair's: _SpecTint; sharp),
+//    in and out again (its own colour, wide, nearer the root), and through it (a light behind it: the rim glows its colour);
+//  - the same shine from the light that only comes off the room's walls, by the way most of it comes from (AmbientWay, a vertex):
+//    in a house lit by its own bounce light there is no lamp for a hair to mirror, and hair without shine is felt;
 //  - wrapped diffuse: light goes a little round a lock (hair lets it through);
-//  - cut out by the texture's alpha, both sides drawn; the strands sampled no coarser than 16 texels a pixel (see Frag);
-//  - soft (_Soft, with the blend and the queue of a transparent material — AssetBuilder.HairCardMaterial): blended by
+//  - what lies under the cards (the shell in the hair's form, cropped patches: x 0 everywhere) hardly shines;
+//  - cut out by the texture's alpha, both sides drawn; the strands sampled no coarser than 16 texels a pixel (SampleBaseMap); the
+//    cut's edge soft: where frames are blended over time (_HairDither, ScreenSmoothing) each pixel cuts at a level of its own, every
+//    frame another; where the picture has several samples a pixel (the character editor's stage) by alpha to coverage;
+//  - soft (_Soft, with the blend and the queue of a transparent material — HumansBuilder.HairCardMaterial): blended by
 //    the alpha instead of cut out — hairs finer than a pixel lying on the skin (stubble, a brow): cut out, they were
 //    either black dots or a solid patch; blended, many sparse cards over one another add up to a soft shade of hairs.
 Shader "Stealth/Hair"
@@ -16,17 +23,22 @@ Shader "Stealth/Hair"
         [MainColor] _BaseColor("Colour", Color) = (0.1, 0.08, 0.06, 1)
         _Cutoff("Alpha Cutoff", Range(0.0, 1.0)) = 0.45
         _SpecColor("Highlight", Color) = (1, 0.95, 0.88, 1)
-        _SpecPower("Highlight Sharpness", Range(8, 400)) = 120
-        _SpecStrength("Highlight Strength", Range(0, 2)) = 0.30
-        _Shift("Highlight Shift", Range(-1, 1)) = 0.12
+        _SpecTint("Highlight In Its Own Colour", Range(0, 1)) = 0.45
+        _SpecStrength("Shine", Range(0, 4)) = 0.9
+        _Roughness("Roughness", Range(0.1, 0.8)) = 0.32
+        _Through("Light Through It", Range(0, 4)) = 1.2
+        _Ambient("Shine Of The Room's Light", Range(0, 4)) = 2
+        _Jitter("Hair By Hair", Range(0, 1)) = 0.30
+        _Vary("Tint Hair By Hair", Range(0, 1)) = 0.35
         _Round("Lock Roundness", Range(0, 1)) = 0.75
         _Wrap("Wrap Lighting", Range(0, 1)) = 0.40
-        _Depth("Depth Shade", Range(0, 1)) = 0.85
+        _Depth("Depth Shade", Range(0, 1)) = 0.7
         [Toggle] _Soft("Soft (blended)", Float) = 0
         _Opacity("Soft Opacity", Range(0, 1)) = 0.8
         [HideInInspector] _SrcBlend("Src", Float) = 1
         [HideInInspector] _DstBlend("Dst", Float) = 0
         [HideInInspector] _ZWrite("ZWrite", Float) = 1
+        [HideInInspector] _AlphaToMask("Alpha To Mask", Float) = 1
     }
 
     SubShader
@@ -47,9 +59,13 @@ Shader "Stealth/Hair"
         half4 _BaseColor;
         half4 _SpecColor;
         half _Cutoff;
-        half _SpecPower;
+        half _SpecTint;
         half _SpecStrength;
-        half _Shift;
+        half _Roughness;
+        half _Through;
+        half _Ambient;
+        half _Jitter;
+        half _Vary;
         half _Round;
         half _Wrap;
         half _Depth;
@@ -61,14 +77,26 @@ Shader "Stealth/Hair"
         // through these getters, which the including shader defines (see URP's Shaders/LitInput.hlsl)
         TEXTURE2D(_BaseMap);            SAMPLER(sampler_BaseMap);
         UNITY_TEXTURE_STREAMING_DEBUG_VARS_FOR_TEX(_BaseMap);
-        // (the shared passes' clip samples the strands as Frag does — no coarser than 16 texels a pixel: the depth prepass
-        // cutting away a card that Frag keeps would bald it again, for the opaque pass tests Equal against the primed depth)
+        float4 _HairDither;             // x: how far the cut's level is spread (0: nothing blends the frames of this camera), y: the frame's number
+        static float2 s_Pixel = 0;      // the pixel being drawn (0 in the shadows: they are cut plainly)
+
+        // Every pass cuts by this: the depth prepass cutting away a card that Frag keeps would bald it, for the opaque pass tests
+        // Equal against the primed depth. No coarser than 16 texels a pixel: a card seen along its length (hair running back over
+        // the crown, seen from the front) took the smallest mips, where a column of the strands is a texel or two and its alpha,
+        // blurred with the gaps and the columns beside it, falls under the cutoff — the whole card was cut out: a bald forehead,
+        // bald temples, hair thinning away at a distance.
         half4 SampleBaseMap(float2 uv)
         {
             float2 dx = ddx(uv), dy = ddy(uv);
             float span = max(length(dx * _BaseMap_TexelSize.zw), length(dy * _BaseMap_TexelSize.zw));
             float fit = min(1.0, 16.0 / max(span, 1e-5));
-            return SAMPLE_TEXTURE2D_GRAD(_BaseMap, sampler_BaseMap, uv, dx * fit, dy * fit);
+            half4 tex = SAMPLE_TEXTURE2D_GRAD(_BaseMap, sampler_BaseMap, uv, dx * fit, dy * fit);
+            if (_HairDither.x > 0 && s_Pixel.x > 0 && _Soft < 0.5h && !IsAlphaToMaskAvailable())
+            {
+                float noise = frac(52.9829189 * frac(dot(s_Pixel + 5.588238 * _HairDither.y, float2(0.06711056, 0.00583715))));   // (interleaved gradient noise)
+                tex.a += (half)((noise - 0.5) * _HairDither.x) * step(0.02h, tex.a);
+            }
+            return tex;
         }
         half4 SampleMetallicGlossMap(float2 uv) { return half4(0, 0, 0, 0); }
         half4 SampleSpecGlossMap(float2 uv)     { return half4(0, 0, 0, 0); }
@@ -87,6 +115,7 @@ Shader "Stealth/Hair"
             Tags { "LightMode" = "UniversalForward" }
             Blend [_SrcBlend] [_DstBlend]
             ZWrite [_ZWrite]
+            AlphaToMask [_AlphaToMask]
 
             HLSLPROGRAM
             #pragma target 4.5
@@ -121,14 +150,33 @@ Shader "Stealth/Hair"
             {
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
-                float2 card : TEXCOORD1;
+                float3 card : TEXCOORD1;                            // (z: 1 on a card, 0 on what lies under them)
                 float3 positionWS : TEXCOORD2;
                 float3 normalWS : TEXCOORD3;
-                float3 tangentWS : TEXCOORD4;
+                float4 tangentWS : TEXCOORD4;                       // (w: which hand the card's picture lies on)
                 half fog : TEXCOORD5;
+                half3 roomWay : TEXCOORD6;                          // the way most of the room's light comes from
+                half3 roomLight : TEXCOORD7;                        // … and what comes that way
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
+
+            // The light the room's walls send here, as one soft lamp: where it stands and how bright (what falls alike from every side has no way)
+            void AmbientWay(float3 p, out half3 way, out half3 light)
+            {
+                half3 from = 0, all = 0;
+                float3 axis = float3(1, 0, 0);
+                [unroll] for (int k = 0; k < 3; k++)
+                {
+                    half3 a = SampleSH(axis) + RoomGIAt(p, axis), b = SampleSH(-axis) + RoomGIAt(p, -axis);
+                    from += axis * (Luminance(a) - Luminance(b));
+                    all += a + b;
+                    axis = axis.zxy;
+                }
+                half whole = max(Luminance(all), 1e-5h);
+                way = from + half3(0, 1e-4h * whole, 0);
+                light = all * saturate(1.6h * length(from) / whole);
+            }
 
             Varyings Vert(Attributes i)
             {
@@ -141,67 +189,100 @@ Shader "Stealth/Hair"
                 o.positionCS = p.positionCS;
                 o.positionWS = p.positionWS;
                 o.normalWS = n.normalWS;
-                o.tangentWS = n.tangentWS;
+                o.tangentWS = float4(n.tangentWS, i.tangentOS.w * GetOddNegativeScale());
+                AmbientWay(p.positionWS, o.roomWay, o.roomLight);
                 o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
-                o.card = i.card;
+                o.card = float3(i.card, step(0.01, abs(i.card.x)));  // (a card's two edges have an x of their own, the shell and the patches on the scalp have 0)
                 o.fog = ComputeFogFactor(p.positionCS.z);
                 return o;
             }
 
-            // Kajiya-Kay: a hair reflects in a cone round itself, brightest where the half vector is across it
-            half Strand(half3 along, half3 h, half power)
+            static half s_Gloss = 1;    // how much of its surface's shine the hair being drawn has (what passes through it stays)
+
+            float Bell(float wide, float x) { return exp(-0.5 * x * x / (wide * wide)) / (2.50663 * wide); }
+            float Glass(float c) { c = 1 - c; float c2 = c * c; return 0.0465 + 0.9535 * c2 * c2 * c; }
+
+            // What one hair along t sends from l to v (a hair of glass with a pigment and tilted scales: Marschner's three ways, in the
+            // short form of Karis, "Physically based hair shading", 2016). `area`: how large the lamp is; the result goes with URP's light colours.
+            float3 Lobes(float3 l, float3 v, float3 t, float3 pigment, float3 sheen, float area, float through)
             {
-                half th = dot(along, h);
-                return pow(max(sqrt(saturate(1.0h - th * th)), 1e-4h), power);
+                float vl = dot(v, l), sl = dot(t, l), sv = dot(t, v);
+                float cd = cos(0.5 * abs(FastASin(clamp(sv, -1, 1)) - FastASin(clamp(sl, -1, 1))));
+                float3 lp = l - sl * t, vp = v - sv * t;
+                float cp = dot(lp, vp) * rsqrt(dot(lp, lp) * dot(vp, vp) + 1e-4), ch = sqrt(saturate(0.5 + 0.5 * cp));
+                float r2 = _Roughness * _Roughness;
+                const float tilt = 0.035;                                                        // the scales' lean, radians
+                // off its surface
+                float shift = 2 * sin(-2 * tilt) * (cos(2 * tilt) * ch * sqrt(saturate(1 - sv * sv)) + sin(-2 * tilt) * sv);
+                float3 s = sheen * (Bell((area + r2) * 1.41421 * max(ch, 0.2), sl + sv - shift) * 0.25 * ch * Glass(sqrt(saturate(0.5 + 0.5 * vl))));
+                // in, off its far side and out again
+                float f = Glass(cd * 0.5);
+                s += pow(pigment, 0.8 / cd) * (Bell(area + r2 * 2, sl + sv - 4 * tilt) * (1 - f) * (1 - f) * f * exp(17 * cp - 16.78));
+                s *= s_Gloss;
+                // through it
+                float a = rcp(1.19 / cd + 0.36 * cd), h = ch * (1 + a * (0.6 - 0.8 * cp)), e = 1 - Glass(cd * sqrt(saturate(1 - h * h)));
+                float3 past = pow(pigment, 0.5 * sqrt(saturate(1 - h * h * a * a)) / cd) * (Bell(area + r2 * 0.5, sl + sv - tilt) * e * e * exp(-3.65 * cp - 3.98) * through);
+                s += past / (1 + max(past.r, max(past.g, past.b)));     // (blond hair straight before a lamp was twenty times a white wall in its light: held to about four)
+                return s * PI;
             }
 
-            half3 Shade(Light light, half3 n, half3 along, half3 v, half3 albedo, half shift, half occ)
+            half3 Shade(Light light, half3 n, half3 t, half3 v, half3 albedo, half3 pigment, half3 sheen, half rim, half occ)
             {
                 half3 l = light.direction;
-                half atten = light.distanceAttenuation * light.shadowAttenuation;
                 half nl = dot(n, l);
                 half diffuse = saturate((nl + _Wrap) / (1.0h + _Wrap));
-                half3 h = SafeNormalize(l + v);
-                // the primary highlight (the light's colour, sharp) and the secondary one (through the hair: its colour, wide, further down)
-                half s1 = Strand(SafeNormalize(along + n * shift), h, _SpecPower);
-                half s2 = Strand(SafeNormalize(along + n * (shift - 0.3h)), h, _SpecPower * 0.3h);
-                half3 spec = (_SpecColor.rgb * s1 + albedo * s2 * 2.0h) * _SpecStrength * saturate(nl * 2.0h + 0.6h);
-                return light.color * atten * (albedo * diffuse + spec) * occ;
+                // (a lamp behind the head reaches the eye through the hair at its outline only: the head is in the way of the rest)
+                half3 shine = (half3)Lobes(l, v, t, pigment, sheen, 0.02, _Through * rim) * _SpecStrength * saturate(nl * 2.0h + 0.6h + rim);
+                return light.color * (light.distanceAttenuation * light.shadowAttenuation * occ) * (albedo * diffuse + shine);
             }
 
-            half4 Frag(Varyings i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC) : SV_Target
+            half4 Frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
-                // no coarser than 16 texels a pixel: a card seen along its length (hair running back over the crown,
-                // seen from the front) took the smallest mips, where a column of the strands is a texel or two and its
-                // alpha, blurred with the gaps and the columns beside it, falls under the cutoff — the whole card was cut
-                // out: a bald forehead, bald temples, hair thinning away at a distance
-                float2 dx = ddx(i.uv), dy = ddy(i.uv);
-                float span = max(length(dx * _BaseMap_TexelSize.zw), length(dy * _BaseMap_TexelSize.zw));
-                float fit = min(1.0, 16.0 / max(span, 1e-5));
-                half4 tex = SAMPLE_TEXTURE2D_GRAD(_BaseMap, sampler_BaseMap, i.uv, dx * fit, dy * fit);
+                s_Pixel = i.positionCS.xy;
+                half4 tex = SampleBaseMap(i.uv);
                 half alpha = 1.0h;
                 if (_Soft > 0.5h)
                 {
                     alpha = tex.a * _Opacity;
                     clip(alpha - 0.01h);
                 }
-                else clip(tex.a - _Cutoff);
-                half3 albedo = tex.rgb * _BaseColor.rgb;
+                else
+                {
+                    half cut = AlphaDiscard(tex.a * _BaseColor.a, _Cutoff);   // (as the shared passes cut)
+                    if (IsAlphaToMaskAvailable()) alpha = cut;
+                }
+                // (no two hairs of one colour: a little lighter or darker, a little redder or greyer, each)
+                half own = tex.g * 2.0h - 1.0h;
+                half3 tint = _BaseColor.rgb * (1.0h + _Vary * own * half3(1.15h, 0.95h, 0.70h));
+                half3 albedo = tex.r * tint;
 
-                half3 n = normalize(i.normalWS) * IS_FRONT_VFACE(face, 1.0h, -1.0h);
-                half3 across = normalize(i.tangentWS);                  // (the tangent runs along u: across the card)
-                half3 along = normalize(cross(n, across));
+                // (the normals are the hair's own round, not the card's: turned over on the card's far side, it was lit as if from
+                // within the head — a pale or a dark leaf among its neighbours)
+                half3 n = normalize(i.normalWS);
+                half3 across = normalize(i.tangentWS.xyz);              // (the tangent runs along u: across the card)
+                half3 along = normalize(cross(n, across) * i.tangentWS.w);     // (from the root to the tip, on a card with its picture mirrored too)
                 half x = clamp(i.card.x, -1.0h, 1.0h) * _Round;
-                n = normalize(n * sqrt(saturate(1.0h - x * x)) + across * x);   // (a lock's round section, not a flat strip)
+                half3 lock = normalize(n * sqrt(saturate(1.0h - x * x)) + across * x);   // (a lock's round section, not a flat strip)
+                half lean = clamp(tex.b * 2.0h - 1.0h, -0.98h, 0.98h);
+                half frizzy = 0.5h * own;                               // (each hair lifted off its neighbours a little its own way: the shine breaks up; evens out with distance as `own` does)
+                half3 t = normalize(along * sqrt(1.0h - lean * lean) + across * lean + n * (frizzy * _Jitter));
 
                 half occ = lerp(1.0h, saturate(i.card.y), _Depth);
-                half shift = _Shift + (tex.r - 0.8h) * 0.6h;           // (each hair its own: the sheen breaks up)
                 half3 v = GetWorldSpaceNormalizeViewDir(i.positionWS);
+                half rim = 1.0h - saturate(dot(n, v));
+                rim *= rim * rim;
+                half3 pigment = saturate(tint * 1.6h + 0.004h);         // (what light passing through a hair keeps: brighter than a heap of them)
+                // (a hair mirrors white, but a heap of them seen as one pixel is never clean of its colour: all white, brown hair went ashy)
+                half3 sheen = _SpecColor.rgb * lerp(1.0h, tint / max(max(tint.r, max(tint.g, tint.b)), 1e-4h), _SpecTint);
+                s_Gloss = lerp(0.15h, 1.0h, (half)i.card.z);            // (the shell's faces run every way: shining like combed hair, a crown was cut like a gem)
+                n = lock;
 
                 half3 colour = (SampleSH(n) + RoomGIAt(i.positionWS, n)) * albedo * occ; // (and the room's solved bounce light)
+                half3 way = SafeNormalize(i.roomWay);
+                colour += i.roomLight * (half3)Lobes(way, v, t, pigment, sheen, 0.16, _Through * rim) * (_SpecStrength * _Ambient * occ * saturate(dot(n, way) + 0.6h));
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
-                colour += Shade(GetMainLight(shadowCoord, i.positionWS, half4(1, 1, 1, 1)), n, along, v, albedo, shift, occ);
+                colour += Shade(GetMainLight(shadowCoord, i.positionWS, half4(1, 1, 1, 1)), n, t, v, albedo, pigment, sheen, rim, occ);
 
                 #if defined(_ADDITIONAL_LIGHTS)
                 InputData inputData = (InputData)0;
@@ -210,10 +291,10 @@ Shader "Stealth/Hair"
                 uint count = GetAdditionalLightsCount();
                 #if USE_CLUSTER_LIGHT_LOOP
                 [loop] for (uint li = 0; li < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); li++)
-                    colour += Shade(GetAdditionalLight(li, i.positionWS, half4(1, 1, 1, 1)), n, along, v, albedo, shift, occ);
+                    colour += Shade(GetAdditionalLight(li, i.positionWS, half4(1, 1, 1, 1)), n, t, v, albedo, pigment, sheen, rim, occ);
                 #endif
                 LIGHT_LOOP_BEGIN(count)
-                    colour += Shade(GetAdditionalLight(lightIndex, i.positionWS, half4(1, 1, 1, 1)), n, along, v, albedo, shift, occ);
+                    colour += Shade(GetAdditionalLight(lightIndex, i.positionWS, half4(1, 1, 1, 1)), n, t, v, albedo, pigment, sheen, rim, occ);
                 LIGHT_LOOP_END
                 #endif
 
@@ -253,7 +334,14 @@ Shader "Stealth/Hair"
             #pragma vertex DepthOnlyVertex
             #pragma fragment DepthOnlyFragment
             #pragma multi_compile_instancing
+            #define DepthOnlyFragment SharedDepthOnly
             #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
+            #undef DepthOnlyFragment
+            half DepthOnlyFragment(Varyings i) : SV_Target
+            {
+                s_Pixel = i.positionCS.xy;
+                return SharedDepthOnly(i);
+            }
             ENDHLSL
         }
 
@@ -269,7 +357,42 @@ Shader "Stealth/Hair"
             #pragma fragment DepthNormalsFragment
             #pragma multi_compile_instancing
             #pragma multi_compile_fragment _ _WRITE_RENDERING_LAYERS
+            #define DepthNormalsFragment SharedDepthNormals
             #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthNormalsPass.hlsl"
+            #undef DepthNormalsFragment
+            void DepthNormalsFragment(Varyings i, out half4 normal : SV_Target0
+            #ifdef _WRITE_RENDERING_LAYERS
+                , out uint layers : SV_Target1
+            #endif
+            )
+            {
+                s_Pixel = i.positionCS.xy;
+                SharedDepthNormals(i, normal
+                #ifdef _WRITE_RENDERING_LAYERS
+                    , layers
+                #endif
+                );
+                normal.a = -1.0h;   // (hair, for the temporal filter: StealthByHair; as a smoothness: no mirror of the screen)
+            }
+            ENDHLSL
+        }
+
+        // Where each pixel was a frame ago: without it the temporal smoothing took a moving head's hair for standing still and smeared it.
+        Pass
+        {
+            Name "MotionVectors"
+            Tags { "LightMode" = "MotionVectors" }
+            ColorMask RG
+
+            HLSLPROGRAM
+            #define frag SharedMotion
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/Shaders/Utils/ObjectMotionVectors.hlsl"
+            #undef frag
+            float4 frag(Varyings i) : SV_Target
+            {
+                s_Pixel = i.positionCS.xy;
+                return SharedMotion(i);
+            }
             ENDHLSL
         }
     }

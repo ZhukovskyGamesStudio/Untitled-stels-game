@@ -51,7 +51,7 @@ namespace Stealth.Player
             if (done && m_Player.Choosing)
             {
                 m_Player.Choosing = false;
-                GameManager.StandUpServer(m_Player); // up from the seat round the common room's rug
+                GameManager.StandUpServer(m_Player); // up from their bed in the bunkroom
                 if (InRun && View != null && View.InCamp) CampItemsServer(); // (the picks kept from the last run: in the backpack at once)
             }
             if (!InRun) return;

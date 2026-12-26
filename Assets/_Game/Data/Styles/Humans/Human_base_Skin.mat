@@ -80,6 +80,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: db2c2962a457fc242b3bc71679492cc2, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _SkinSoftMap:
+        m_Texture: {fileID: 2800000, guid: e903619dac7262249bcbccb3d09bbf03, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _SpecGlossMap:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}

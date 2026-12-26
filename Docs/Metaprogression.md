@@ -12,7 +12,7 @@ Now: the choice screen (`StartScreen`, `GameChoosing`): everyone stands in a sem
 "Ready", then runs to the car (`Boarding`). **This goes away.**
 
 Target:
-- A player (host or client) enters, sits on his own seat in the bunker's common room, chooses **only the look** (the character editor,
+- A player (host or client) enters, sits on the edge of his own bed in the bunkroom, chooses **only the look** (the character editor,
   `HumanLookPrefs`, `HumanLookStage`) and stands up already in the camp. Nobody waits for anybody, everyone walks where they like.
 - Class and starting item are chosen **in the camp, at the buildings** (section 3). While there is no building, there is nothing to choose: the first run
   goes with empty hands.

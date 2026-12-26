@@ -1,12 +1,12 @@
-"""Puts changed takes (humanlib/anim.py) into the shared people's file without building the person again (a minute, not a quarter
-of an hour, and the mesh, the shapes and the other takes stay byte for byte what they were).
+"""Puts changed takes (humanlib/anim.py) into the shared people's file without building the person again (in a minute; the mesh,
+the shapes and the other takes stay byte for byte what they were).
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/patch_takes.py -- <human_base.fbx> <out.fbx> CrouchWalk [Take ...]
 
 The takes are baked on the bare skeleton with human.py's own export settings, and the named ones' curves replace those of the
 same bone, property and axis in the file. The takes not named are the check: each must be the file's own already (within
 TOLERANCE), or the skeleton is not the one the file was made with, or anim.py holds a change that was not asked for — then
-nothing is written. A later full build (human.py base) gives the same takes.
+nothing is written. A later build of the whole file (Tools/human_rebuild.sh base) gives the same takes.
 """
 import os
 import sys

@@ -1,5 +1,6 @@
 {
  "who": "base",
  "item": "buzz@beret",
- "slot": "hair"
+ "slot": "hair",
+ "sheen": 0.3
 }

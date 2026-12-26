@@ -31,8 +31,8 @@ LOOKS = {
     "base": {},
     "stout": {"belly+": 1, "waist+": 1, "chest+": 0.6, "hips+": 0.6, "limbs+": 0.6, "soft+": 1, "neck+": 1, "shoulders+": 0.5},
     "thin": {"waist-": 1, "chest-": 1, "limbs-": 1, "hips-": 1, "neck-": 1, "shoulders-": 1, "belly-": 1},
-    "woman": {"sex": 1},
-    "woman_thin": {"sex": 1, "waist-": 1, "limbs-": 1, "shoulders-": 1},
+    "woman": {"sex": 1, "sex_face": 1},
+    "woman_thin": {"sex": 1, "sex_face": 1, "waist-": 1, "limbs-": 1, "shoulders-": 1},
     "broad": {"shoulders+": 1, "chest+": 1, "limbs+": 1, "neck+": 1},
 }
 WHO = arg.get("looks", "base,stout,woman_thin,broad").split(",")

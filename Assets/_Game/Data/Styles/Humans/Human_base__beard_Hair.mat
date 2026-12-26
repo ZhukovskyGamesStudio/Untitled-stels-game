@@ -88,6 +88,7 @@ Material:
     - _AddPrecomputedVelocity: 0
     - _AlphaClip: 1
     - _AlphaToMask: 1
+    - _Ambient: 2
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
     - _BumpScale: 1
@@ -95,7 +96,7 @@ Material:
     - _ClearCoatSmoothness: 0
     - _Cull: 0
     - _Cutoff: 0.45
-    - _Depth: 0.85
+    - _Depth: 0.7
     - _DetailAlbedoMapScale: 1
     - _DetailNormalMapScale: 1
     - _DstBlend: 0
@@ -104,12 +105,14 @@ Material:
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0
+    - _Jitter: 0.3
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _Opacity: 0.85
     - _Parallax: 0.005
     - _QueueOffset: 0
     - _ReceiveShadows: 1
+    - _Roughness: 0.32
     - _Round: 0.55
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
@@ -118,11 +121,14 @@ Material:
     - _SmoothnessTextureChannel: 0
     - _Soft: 0
     - _SpecPower: 120
-    - _SpecStrength: 0.3
+    - _SpecStrength: 0.40499997
+    - _SpecTint: 0.45
     - _SpecularHighlights: 1
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
     - _Surface: 0
+    - _Through: 1.2
+    - _Vary: 0.35
     - _WorkflowMode: 1
     - _Wrap: 0.4
     - _XRMotionVectorsPass: 1
@@ -131,7 +137,7 @@ Material:
     - _BaseColor: {r: 0.9063317, g: 0.9063317, b: 0.9063317, a: 1}
     - _Color: {r: 0.9063317, g: 0.9063317, b: 0.9063317, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
+    - _SpecColor: {r: 1, g: 0.95, b: 0.88, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &5372243814717584507

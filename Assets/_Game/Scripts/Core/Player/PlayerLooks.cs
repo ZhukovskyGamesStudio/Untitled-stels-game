@@ -4,7 +4,7 @@ namespace Stealth.Player
 {
     /// <summary>
     /// How a player looks (pure): the person of a slot before the player makes their own and the colour of every part of
-    /// the player model. The team colour is kept to small things — the backpack, an armband, the lanyard or the scarf (part
+    /// the player model. The team colour is kept to small things — the shirt's lanyard, the cargo trousers' cable, the headphones' tape (part
     /// "Accent"); the clothes wear the colour of the top worn ("Body", <see cref="ClothesColor"/>), the face is skin
     /// ("AccentHead"), hair, glasses and headphones are dark ("EyeGlasses"). The class a player picks changes none of it.
     /// </summary>

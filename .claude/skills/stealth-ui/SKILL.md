@@ -155,7 +155,7 @@ not shown to the autopilot; the menu music is silent for the duration of the spl
 
 - The record bar at the safe (`SafeScope`) is a bare dark strip with a faint grid, without a backing sheet and a frame around it (it took much room).
 - The house results on the drive are not a HUD but world canvases: `UI/DriveScreen` on the van's own screens, `UI/DriveReport` in front of a car without them (see `stealth-sewer-car`); the tunnel plates darken by the light.
-- The character editor: without the "Template" and the "custom" variants (see `stealth-humans`).
+- The character editor: without the "Template" and the "custom" variants (see `stealth-humans`). Its title row carries "Man", "Woman" and the ready faces' arrows (`LookBuilder`, `GameMenu.MakeLook`/`MakeFace`, the rule — `HumanFaces`).
 
 ## Keys and buttons (02.12.2026, at the user's request)
 

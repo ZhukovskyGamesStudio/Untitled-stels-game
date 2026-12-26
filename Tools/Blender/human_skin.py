@@ -2,7 +2,7 @@
 always under clothes) — cut out of human_body/figure.blend, its UV islands packed into the game's 2048 atlas.
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/human_skin.py
-then: python Tools/Blender/human_skin_maps.py        (the maps: the painted hair off the skin, the game's channels)
+then: Tools/human_rebuild.sh head      (the maps: human_skin_maps.py, human_pilot/skin.py)
 
 Writes human_body/skin.npz, which human.py builds the base from: points, triangles, per corner the atlas' UV and the source's,
 normals (the sculpt's corner normals its own map was

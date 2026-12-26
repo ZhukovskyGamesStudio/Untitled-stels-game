@@ -1,6 +1,6 @@
 // (lighting includes as of 2026-12-20: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl - a line to change when only an include did, so that builds see it)
-// The players' skin (AssetBuilder.HumanMaps): URP's Lit with the skin's paint — stubble, freckles, lips, the shadow round
-// the eyes, one of four brows — laid over its albedo from baked masks, as much as the player's person has (SkinInput.hlsl).
+// The players' skin (AssetBuilder.HumanMaps): URP's Lit with a woman's face's own colour and the skin's paint — freckles, lips, the
+// shadow round the eyes — laid over its albedo from baked maps, as much as the player's person has (SkinInput.hlsl).
 Shader "Stealth/Skin"
 {
     Properties
@@ -9,10 +9,11 @@ Shader "Stealth/Skin"
         _WorkflowMode("WorkflowMode", Float) = 1.0
 
         [MainTexture] _BaseMap("Albedo", 2D) = "white" {}
-        _SkinPaint1("Paint: stubble, freckles, lips", 2D) = "black" {}
+        _SkinSoftMap("Albedo of a woman's face", 2D) = "white" {}
+        _SkinPaint1("Paint: freckles (green), lips (blue)", 2D) = "black" {}
         _SkinPaint2("Paint: eye shadow", 2D) = "black" {}
         _SkinPaint3("Paint: the iris (blue)", 2D) = "black" {}
-        _SkinAmounts("Stubble, freckles, lips, eye shadow", Vector) = (0, 0, 0, 0)
+        _SkinAmounts("The face's form, freckles, lips, eye shadow", Vector) = (0, 0, 0, 0)
         _IrisColor("The eyes' colour", Color) = (0.35, 0.25, 0.15, 1)
         [MainColor] _BaseColor("Color", Color) = (1,1,1,1)
 
