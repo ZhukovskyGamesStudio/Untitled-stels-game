@@ -160,6 +160,8 @@ namespace Stealth.Enemies
         RobotTakes m_Takes;
         /// <summary>A body on four wheels and springs (the worker).</summary>
         TruckBody m_Truck;
+        /// <summary>A body on four propellers with a net under it (the drone).</summary>
+        DroneBody m_Drone;
 
         /// <summary>How far the body goes with an attack's pose: degrees of lean, metres of lift and of push, share of swelling, metres of tremble.</summary>
         const float AttackLean = 14f, AttackLift = 0.1f, AttackPush = 0.12f, AttackSwell = 0.14f, AttackShake = 0.012f;
@@ -392,6 +394,7 @@ namespace Stealth.Enemies
             m_Takes = GetComponentInChildren<RobotTakes>(true);
             if (m_Takes != null) m_Takes.Setup(this, m_Detector, m_Seed);
             m_Truck = GetComponentInChildren<TruckBody>(true);
+            m_Drone = GetComponentInChildren<DroneBody>(true);
             // a device with nothing of its own to move (a plate, a motion sensor): its frame would do nothing — the body's
             // motion, the capsule and passing through are a robot's only, an attack is shown only by a robot (RobotTelegraph)
             if (m_Robot == null && m_Rotors.Count == 0 && m_Wheels.Count == 0 && m_Drills.Count == 0 && m_Legs.Count == 0 && m_WalkLegs == null
@@ -486,6 +489,18 @@ namespace Stealth.Enemies
                 Model.localPosition = m_ModelBase + sunk;
                 return;
             }
+            if (m_Drone != null)
+            {
+                m_Drone.ShowNet(m_Robot.NetSpentShown);
+                m_Drone.Fly(new DroneMotion
+                {
+                    Velocity = local, TurnRate = m_TurnRate, Lean = m_Attack.Lean, Lift = m_Attack.Lift, Push = m_Attack.Push, Start = m_Recoil, Stomp = m_Stomp,
+                    Off = hacked, Alert = state is RobotState.Alerted or RobotState.Chase, Tip = Lean, RotorSpeed = RotorSpeed,
+                }, m_Robot.Traits.HoverHeight, m_Seed, dt, out var tilt, out var shift);
+                Model.localRotation = m_ModelRest * tilt;
+                Model.localPosition = m_ModelBase + shift;
+                return;
+            }
             if (Lean > 0f)
             {
                 // Flyers tilt towards the local velocity (forward speed pitches, sideways rolls) and wobble on the air.
@@ -555,7 +570,15 @@ namespace Stealth.Enemies
 
         void FitCapsule()
         {
-            if (m_Capsule == null || m_Robot == null || Mathf.Approximately(m_Slump, m_CapSlump)) return;
+            if (m_Capsule == null || m_Robot == null) return;
+            if (m_Drone != null)
+            {
+                // it goes down whole, as far as the body fell
+                float middle = (m_CapTop + m_CapBottom) * 0.5f - m_Drone.Fallen;
+                if (m_Capsule.center.y != middle) m_Capsule.center = new Vector3(m_Capsule.center.x, middle, m_Capsule.center.z);
+                return;
+            }
+            if (Mathf.Approximately(m_Slump, m_CapSlump)) return;
             m_CapSlump = m_Slump;
             float top = m_CapTop - m_Slump * (Lean > 0f ? 0.6f : 0.08f);
             float bottom = Mathf.Lerp(m_CapBottom, 0f, m_Slump);

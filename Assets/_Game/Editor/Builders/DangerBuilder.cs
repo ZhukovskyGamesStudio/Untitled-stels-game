@@ -237,7 +237,7 @@ namespace Stealth.EditorTools
             }).GetComponent<HazardView>();
         }
 
-        /// <summary>What a held player wears (a cocoon, a net): a model under the player's root, hidden until needed.</summary>
+        /// <summary>What a held player wears (a cocoon): a model under the player's root, hidden until needed.</summary>
         static GameObject HeldView(GameObject player, string name, string model, string standIn, Vector3 at, Vector3 scale, Material material)
         {
             var view = Model(ModelOr(model, standIn));
@@ -256,12 +256,12 @@ namespace Stealth.EditorTools
             return view;
         }
 
-        /// <summary>The cocoon and the net on the player prefab (PlayerController.CocoonView / NetView).</summary>
+        /// <summary>The cocoon and the net on the player prefab (PlayerController.CocoonView / NetPrefab).</summary>
         internal static void AddHeldViews(GameObject player)
         {
             var pc = player.GetComponent<PlayerController>();
             pc.CocoonView = HeldView(player, "Cocoon", "cocoon", "web_sheet", Vector3.zero, Vector3.one, WebMaterial());
-            pc.NetView = HeldView(player, "Net", "net", "web_sheet", Vector3.zero, Vector3.one, WebMaterial());
+            pc.NetPrefab = DroneBuilder.Net();
         }
 
         /// <summary>The sweeper leaves goo (its patch prefab); called for its prefab.</summary>

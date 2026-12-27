@@ -72,11 +72,20 @@ namespace Stealth.Enemies
             m_AttackKind = kind;
             m_AttackWindup = windup;
             m_AttackStart = Time.time;
-            m_AttackAim = at;
+            m_AttackAim = AimAt(target, at, windup);
             m_AimStopped = false;
             if (TelegraphRules.Aimed(kind)) m_Robot.SetAnchor(Detector.NoAnchor);
             bool atRobot = target is RobotTarget;
             m_Robot.Pulse(Blow != null ? BlowRules.Pulse(Blow.Blow, atRobot) : atRobot ? RobotController.PulseReadyFoe : RobotController.PulseReady);
+        }
+
+        /// <summary>Where the attack goes at a target now: a net flies a while, so it is aimed ahead of who walks (not through a wall).</summary>
+        Vector3 AimAt(IIntruder target, Vector3 at, float wait)
+        {
+            if (m_AttackKind != AttackKind.Net) return at;
+            var from = m_Robot.Muzzle != null ? m_Robot.Muzzle.position : m_Robot.transform.position;
+            var ahead = NetThrow.Aim(from, at, target.GroundVelocity, wait);
+            return Perception.WallBetween(at, ahead) ? at : ahead;
         }
 
         /// <summary>Server, every frame after the brain: the windup runs — it stands, follows its target until the aim stops, then acts.</summary>
@@ -97,7 +106,7 @@ namespace Stealth.Enemies
             float t = now - m_AttackStart;
             if (TelegraphRules.Follows(t, m_AttackWindup))
             {
-                m_AttackAim = Perception.AimPoint(target, 0.6f);
+                m_AttackAim = AimAt(target, Perception.AimPoint(target, 0.6f), m_AttackWindup - t);
                 m_Robot.FaceNow(target.Position, dt);
             }
             else if (!m_AimStopped)

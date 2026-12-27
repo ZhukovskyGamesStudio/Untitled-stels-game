@@ -25,13 +25,14 @@ namespace Stealth.EditorTools
         internal static RobotBody Body()
         {
             RiggedRobots.ConfigureMaps(Textures, "worker_");
-            ConfigureModel();
+            ConfigureRigid(File);
             return Prefab(ActorsBuilder.RobotBodies + "/RobotWorkerBody.prefab", Build).GetComponent<RobotBody>();
         }
 
-        static void ConfigureModel()
+        /// <summary>The import of a robot in rigid pieces with baked maps (the drone's too).</summary>
+        internal static void ConfigureRigid(string file)
         {
-            var imp = (ModelImporter)AssetImporter.GetAtPath(File);
+            var imp = (ModelImporter)AssetImporter.GetAtPath(file);
             if (imp.materialImportMode == ModelImporterMaterialImportMode.None && imp.animationType == ModelImporterAnimationType.None && !imp.importAnimation
                 && !imp.isReadable && imp.importNormals == ModelImporterNormals.Import && imp.importTangents == ModelImporterTangents.CalculateMikk) return;
             imp.materialImportMode = ModelImporterMaterialImportMode.None;

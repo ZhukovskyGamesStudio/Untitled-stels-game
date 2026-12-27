@@ -93,6 +93,7 @@ Blender in `B` (the path is in `blender-modeling`). The output root is the first
 | `guards/build.py` | copy for one file with kits: the simpler start. **First rename `Textures/Guard`, `guard_` and `Models/Robots/Guard/guard.fbx` in it**, or copying into `Art` overwrites the guard. Add `outward` and `clearance` (section 8), which it does not call |
 | `nurses/build.py` | copy for a shared body in different dresses. Yours to replace: `LOOKS`, `TAKES`, `RIGID`, `mover`, `shapes`, `solids`, `rigged`, what `made_by` hashes, the `Nurse` folders and `nurse_` names |
 | `workers/build.py`, `workers/truck.py` | copy for a machine without a skeleton: rigid pieces, an atlas each for what is looked at and for the works (baked side by side), `check` — every motion of the game tried on the game mesh. Its Unity side is `WorkerBuilder` |
+| `drones/build.py`, `drones/drone.py`, `rigid.py` | the same for a flyer with one atlas; `rigid.py` is what both share (bake, export, the check of what cuts into what). Its Unity side is `DroneBuilder` |
 | the body, the kits, the materials' colours | write anew in `Tools/Blender/<enemy>/` |
 
 **How the kit works.** Each call (`surf`, `limb`, `lathe`, `box`, `wire`, `pipe`, `motor`, `piston`, `hose`, `strap`, `wrap`, `hand`…) makes a dense shape

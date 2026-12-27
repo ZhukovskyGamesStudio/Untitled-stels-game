@@ -207,14 +207,25 @@ namespace Stealth.EditorTools
                 }
                 return go;
             });
-            Robot(RobotKind.Drone, RobotPrefabs + "/RobotDrone.prefab", () => MobileRobot("RobotDrone", "robot_drone", "DroneBody", 0.45f, new Vector3(0, -0.1f, 0.25f), ripple, (s, t, anim) =>
+            // The drone, a flying vacuum cleaner with a net, is made of parts too (DroneBuilder).
+            var drone = RobotDefinitionAsset("RobotDrone", DroneBuilder.Body(), RobotKind.Drone, (s, t, anim) =>
             {
                 anim.Lean = 14f;
                 s.ViewDistance = 11f; s.ViewAngle = 120f; s.EyePitch = 35f; s.HearingMultiplier = 0.5f; // looks down-forward
                 t.HoverHeight = 2.1f; t.AlarmOnDetect = true;
                 t.AttacksPerCharge = 1; t.RechargeTime = 10f; // one net: thrown, the alarm, off to a charging dock for a new one
                 t.PatrolSpeed = 2.6f; t.InvestigateSpeed = 3.6f; t.ChaseSpeed = 4.7f; t.AttackRange = 1.4f;
-            }));
+            }, sounds =>
+            {
+                var motor = MotorFor("RobotDrone", true);
+                sounds.Motor = motor.Clip;
+                sounds.MotorPitch = motor.Pitch;
+                sounds.MotorFullSpeed = motor.FullSpeed;
+                sounds.Charging = sounds.Patrolling = sounds.Chasing = null;
+                sounds.Steps = Stealth.Audio.AudioRules.StepOf(RobotKind.Drone);
+                sounds.VoicePitch = Stealth.Audio.AudioRules.VoicePitch(RobotKind.Drone);
+            });
+            Robot(RobotKind.Drone, RobotPrefabs + "/RobotDrone.prefab", () => RobotShell("RobotDrone", drone, ripple, visuals));
             Robot(RobotKind.Thumper, RobotPrefabs + "/RobotThumper.prefab", () => MobileRobot("RobotThumper", "robot_thumper", "ThumperBody", 0.7f, new Vector3(0, 0.3f, 0.8f), ripple, (s, t, anim) =>
             {
                 s.HasEyes = false; s.HearingMultiplier = 0f; // deaf; it listens with its feet

@@ -35,6 +35,9 @@ namespace Stealth.Enemies
         [SerializeField] internal Renderer[] Lamps = new Renderer[0];
         [SerializeField] internal Light StatusLight;
 
+        [Tooltip("Where a shot or a net leaves it, forward along the barrel; empty for a robot that throws nothing.")]
+        [SerializeField] internal Transform Muzzle;
+
         [Header("Dragging a body")]
         [Tooltip("The upper link of the arm it drags a body with, a pivot at the shoulder; empty for a robot that carries no one.")]
         [SerializeField] internal Transform DragUpper;

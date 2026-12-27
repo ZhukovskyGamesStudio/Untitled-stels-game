@@ -98,14 +98,18 @@ namespace Stealth.Enemies
         [SerializeField] internal ItemVisuals CargoVisuals;
 
         /// <summary>What it is doing (the replicated mode's low bits; the top bit: resting on its dock).</summary>
-        public RobotState State => (RobotState)(Mode & 0x1F);
+        public RobotState State => (RobotState)(Mode & 0x0F);
         /// <summary>After another robot (every peer: a bit of the replicated mode): it draws its weapon, the nurse her hammer.</summary>
         public bool ArmedShown => (Mode & 0x20) != 0;
         /// <summary>Resting on its charging dock (every peer: the top bit of the replicated mode).</summary>
         public bool RestingShown => (Mode & 0x80) != 0;
         /// <summary>Up a wall at its work (the repairman at a high grille; every peer: a bit of the replicated mode).</summary>
         public bool ClimbingShown => (Mode & 0x40) != 0;
-        byte ModeOf(RobotState s) => (byte)((byte)s | (m_Brain != null && m_Brain.Resting ? 0x80 : 0) | (Roles.Climbing ? 0x40 : 0) | (Feud.Armed ? 0x20 : 0));
+        /// <summary>Its net is thrown and there is no new one yet (the drone; every peer: a bit of the replicated mode).</summary>
+        public bool NetSpentShown => (Mode & 0x10) != 0;
+        /// <summary>The drone's body (null on any other robot).</summary>
+        internal DroneBody Drone { get; set; }
+        byte ModeOf(RobotState s) => (byte)((byte)s | (Roles.NetSpent ? 0x10 : 0) | (m_Brain != null && m_Brain.Resting ? 0x80 : 0) | (Roles.Climbing ? 0x40 : 0) | (Feud.Armed ? 0x20 : 0));
 
         internal NavMeshAgent Agent;
         internal RobotBrain m_Brain;
@@ -423,6 +427,7 @@ namespace Stealth.Enemies
             if (!IsServer || m_Brain == null || !Agent.isOnNavMesh) return;
             UpdateChargeRateServer(Time.time); // (even hacked or frozen: its battery follows the dial all along)
             FollowAwarenessServer(Time.time);
+            Roles.UpdateNetServer(Time.time); // (a net in the air comes down whatever became of who threw it)
             if (DevFlags.FreezeRobots || UpdateHackServer() || !GameManager.IsPlaying)
             {
                 Agent.isStopped = true;

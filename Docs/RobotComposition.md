@@ -59,7 +59,7 @@ Robot<Kind>.prefab  (shell: network object, agent, capsule, RobotController, Rob
 ## Phases
 
 1. **Guard pilot** (this change): the parts above, the guard on them, every test green; the other robots untouched.
-2. **The other mobile robots**: listener (tripod rig), drone, thumper, worker (arm, cargo), sweeper (lidar),
+2. **The other mobile robots**: listener (tripod rig), thumper, sweeper (lidar) — the worker and the drone are done —
    the danger robots. Extras that are code (`MimicBait`, `TripodRig`, `RobotLidar`, tracer) become body parts or
    add-on prefabs listed in the definition. Then the old fields on `RobotController`/`RobotAnimator` and the code-table
    fallbacks in `AudioRules`/`RobotTelegraph` go.

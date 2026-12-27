@@ -29,8 +29,8 @@ namespace Stealth.Player
         /// <summary>How far the cocoon's point hangs under the held body's soles, metres for a person of the model's height.</summary>
         const float CocoonBelowSoles = 0.1f;
 
-        /// <summary>How much wider the net is pulled with each heave of a struggling player (a share of its size).</summary>
-        const float NetStretch = 0.12f;
+        /// <summary>The net they are in, every peer.</summary>
+        ThrownNet m_Net;
 
         /// <summary>Every peer: the cocoon and the net show while the player is in them.</summary>
         internal void ShowHeld()
@@ -45,12 +45,12 @@ namespace Stealth.Player
                 m_Player.CocoonView.transform.localScale = Vector3.one * tall;
                 m_Player.CocoonView.transform.localPosition = Vector3.down * (CocoonBelowSoles * tall);
             }
-            if (m_Player.NetView != null && m_Player.NetView.activeSelf != net) m_Player.NetView.SetActive(net);
-            if (m_Player.NetView != null && net)
+            // the net a drone threw lies down over them and holds to them; torn, it slides off
+            if (net && m_Net == null && m_Player.NetPrefab != null) m_Net = ThrownNet.Over(m_Player, m_Player.NetPrefab);
+            else if (!net && m_Net != null)
             {
-                // torn at: the net stretches across with each pull of the hands (the same clock as the body's struggle)
-                float pull = m_Player.Pose == BodyPose.Struggle ? HumanMath.StrugglePull(Time.time) : 0f;
-                m_Player.NetView.transform.localScale = new Vector3(1f + NetStretch * pull, 1f - NetStretch * 0.5f * pull, 1f + NetStretch * 0.5f * pull);
+                m_Net.TearOff();
+                m_Net = null;
             }
         }
 

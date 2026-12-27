@@ -1,4 +1,5 @@
-"""Pictures of the truck (worker.blend; draft.blend — its dense shapes) beside a guard: blender.exe -b <root>/worker.blend --python-exit-code 1 --python Tools/Blender/workers/shots.py -- <out folder> [names of VIEWS] [--wide 1400] [--samples 48]"""
+"""Pictures of a machine without a skeleton (<root>/<robot>.blend with its maps; draft.blend, its dense shapes) beside a guard:
+blender.exe -b <root>/<robot>.blend --python-exit-code 1 --python Tools/Blender/rigid_shots.py -- <worker|drone> <out folder> [names of its views] [--wide 1400] [--samples 48]"""
 import math
 import os
 import sys
@@ -6,16 +7,29 @@ import sys
 import bpy
 from mathutils import Matrix as M, Vector as V
 
-ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../Assets/_Game/Art")
-# where from, what at, the lens, with the guard
+ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../Assets/_Game/Art")
+# (how high it hovers, {where from, what at, the lens, with the guard})
 VIEWS = {
-    "beside": ((2.3, -4.1, 1.55), (.42, 0, .80), 50, True),
-    "front": ((1.55, -2.6, 1.15), (0, .03, .70), 45, False),
-    "side": ((3.5, .02, .80), (0, .02, .72), 58, False),
-    "back": ((-1.75, 2.45, 1.55), (0, .03, .68), 45, False),
-    "right": ((-1.75, -2.35, .95), (0, -.02, .70), 45, False),
-    "reach": ((2.6, -2.1, 1.05), (0, -.22, .48), 45, False),
-    "face": ((.50, -1.35, .62), (.0, -.45, .45), 50, False),
+    "worker": (0, {
+       "beside": ((2.3, -4.1, 1.55), (.42, 0, .80), 50, True),
+        "front": ((1.55, -2.6, 1.15), (0, .03, .70), 45, False),
+        "side": ((3.5, .02, .80), (0, .02, .72), 58, False),
+        "back": ((-1.75, 2.45, 1.55), (0, .03, .68), 45, False),
+        "right": ((-1.75, -2.35, .95), (0, -.02, .70), 45, False),
+        "reach": ((2.6, -2.1, 1.05), (0, -.22, .48), 45, False),
+        "face": ((.50, -1.35, .62), (.0, -.45, .45), 50, False),
+    }),
+    "drone": (2.1, {
+        "beside": ((1.9, -4.0, 1.45), (.50, 0, 1.30), 50, True),
+        "front": ((.95, -1.75, 1.80), (0, 0, 2.08), 50, False),
+        "side": ((2.4, .02, 2.12), (0, 0, 2.05), 58, False),
+        "back": ((-1.05, 1.70, 2.45), (0, 0, 2.06), 50, False),
+        "below": ((-.75, -1.25, 1.00), (0, 0, 2.02), 45, False),
+        "above": ((-1.0, -1.35, 3.05), (0, 0, 2.08), 50, False),
+        "face": ((.28, -.90, 1.86), (0, -.10, 2.02), 50, False),
+        "net": ((-.62, -.55, 1.62), (-.02, -.02, 1.85), 50, False),
+        "motor": ((.95, -.85, 2.38), (.40, -.40, 2.20), 60, False),
+    }),
 }
 
 
@@ -80,9 +94,13 @@ def light(name, at, to, size, power, colour):
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
-    out = os.path.abspath(args[0])
+    hover, views = VIEWS[args[0]]
+    out = os.path.abspath(args[1])
     val = lambda k, d: int(args[args.index(k) + 1]) if k in args else d
-    names = [a for a in args[1:] if a in VIEWS] or list(VIEWS)
+    names = [a for a in args[2:] if a in views] or list(views)
+    for o in bpy.data.objects:
+        if o.parent is None:
+            o.location.z += hover
     s = bpy.context.scene
     s.render.engine = "CYCLES"
     prefs = bpy.context.preferences.addons["cycles"].preferences
@@ -106,15 +124,16 @@ def main():
     b = next(n for n in f.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     b.inputs["Base Color"].default_value, b.inputs["Roughness"].default_value = (.10, .10, .105, 1), .7
     bpy.context.object.data.materials.append(f)
-    light("key", (2.6, -3.2, 3.6), (0, 0, .5), 1.6, 260, (1, .95, .87))
-    light("fill", (-3.4, -2.2, 1.8), (0, 0, .5), 2.4, 85, (.75, .85, 1))
-    light("rim", (-1.4, 3.4, 2.8), (0, 0, .7), 1.4, 210, (.85, .92, 1))
-    folk = guard(1.12, .10, -.15) if any(VIEWS[n][3] for n in names) else []
+    up = hover * .6
+    light("key", (2.6, -3.2, 3.6 + up), (0, 0, .5 + up), 1.6, 260, (1, .95, .87))
+    light("fill", (-3.4, -2.2, 1.8 + up * .5), (0, 0, .5 + up), 2.4, 85, (.75, .85, 1))
+    light("rim", (-1.4, 3.4, 2.8 + up), (0, 0, .7 + up), 1.4, 210, (.85, .92, 1))
+    folk = guard(1.12, .10, -.15) if any(views[n][3] for n in names) else []
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     s.collection.objects.link(cam)
     s.camera = cam
     for n in names:
-        at, to, lens, both = VIEWS[n]
+        at, to, lens, both = views[n]
         for o in folk:
             o.hide_render = not both or "off" in o
         cam.location, cam.rotation_euler, cam.data.lens = at, (V(to) - V(at)).to_track_quat("-Z", "Y").to_euler(), lens

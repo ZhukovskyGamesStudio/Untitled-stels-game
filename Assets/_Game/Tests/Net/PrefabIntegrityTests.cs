@@ -93,6 +93,7 @@ namespace Stealth.Tests
             "RobotTakes.StaffForearm",
             "RobotTakes.StaffHand",
             "RobotTakes.Wheel",
+            "RobotBody.Muzzle",              // a body: only the robots that throw or shoot something
             "RobotBody.CargoSlot",           // a body: only the robots that carry something show it
             "BatteryGauge.Robot",            // on a body, given its robot as the robot is put together (RobotParts; checked assembled)
         };

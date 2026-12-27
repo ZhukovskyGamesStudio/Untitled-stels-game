@@ -258,6 +258,61 @@ namespace Stealth.Player
             Hand(false, m_Rig.m_UpperArmR, m_Rig.m_ForearmR, m_Rig.HandR);
         }
 
+        /// <summary>The middles of the closed hands, world space. False without a skeleton.</summary>
+        internal bool Fists(out Vector3 left, out Vector3 right)
+        {
+            left = right = default;
+            m_Rig.BindBones();
+            if (m_Rig.m_HandL == null || m_Rig.HandR == null || m_Rig.m_ForearmL == null || m_Rig.m_ForearmR == null) return false;
+            left = Fist(m_Rig.m_ForearmL, m_Rig.m_HandL);
+            right = Fist(m_Rig.m_ForearmR, m_Rig.HandR);
+            return true;
+        }
+
+        Vector3 Fist(Transform fore, Transform hand) => hand.position + (hand.position - fore.position).normalized * (0.08f * m_Rig.transform.lossyScale.y);
+
+        /// <summary>
+        /// The dressed body as capsules a net lies on, the head first. Measured on the dressed people: the bones run down the
+        /// back, the face, the chest and the knees stand out before them. False without a skeleton.
+        /// </summary>
+        internal bool Limbs(System.Collections.Generic.List<Enemies.NetLimb> into)
+        {
+            into.Clear();
+            m_Rig.BindBones();
+            if (m_Rig.HeadBone == null || m_Rig.Chest == null || m_Rig.m_UpperArmL == null || m_Rig.m_UpperArmR == null || m_Rig.m_ThighL == null || m_Rig.m_ThighR == null
+                || m_Rig.m_ShinL == null || m_Rig.m_ShinR == null || !Fists(out var fistL, out var fistR)) return false;
+            float size = m_Rig.transform.lossyScale.y;
+            void Add(Vector3 a, Vector3 b, float radius) => into.Add(new Enemies.NetLimb { A = a, B = b, Radius = radius * size });
+            Vector3 armL = m_Rig.m_UpperArmL.position, armR = m_Rig.m_UpperArmR.position;
+            var shoulders = (armL + armR) * 0.5f;
+            var hips = (m_Rig.m_ThighL.position + m_Rig.m_ThighR.position) * 0.5f;
+            var up = (shoulders - hips).normalized;
+            var right = (armR - armL).normalized;
+            var ahead = Vector3.Cross(right, up);
+            var head = m_Rig.HeadBone.position;
+            var crown = (head - shoulders + up * (0.3f * size)).normalized;
+            var face = Vector3.Cross(right, crown).normalized * (0.035f * size);
+            Add(head + face + crown * (0.08f * size), head + face + crown * (0.145f * size), 0.125f);
+            foreach (float side in new[] { -0.075f, 0.075f })
+                Add(hips + (right * side + ahead * 0.01f) * size, shoulders + (right * side + ahead * 0.015f - up * 0.07f) * size, 0.15f);
+            Add(armL, armR, 0.09f);
+            Add(armL, m_Rig.m_ForearmL.position, 0.07f);
+            Add(armR, m_Rig.m_ForearmR.position, 0.07f);
+            Add(m_Rig.m_ForearmL.position, fistL, 0.06f);
+            Add(m_Rig.m_ForearmR.position, fistR, 0.06f);
+            Leg(m_Rig.m_ThighL, m_Rig.m_ShinL);
+            Leg(m_Rig.m_ThighR, m_Rig.m_ShinR);
+            return true;
+
+            void Leg(Transform thigh, Transform shin)
+            {
+                Add(thigh.position, shin.position, 0.1f);
+                var foot = shin.childCount > 0 ? shin.GetChild(0).position : shin.position;
+                Add(shin.position, foot, 0.085f);
+                Add(foot, foot + Vector3.ProjectOnPlane(ahead, Vector3.up).normalized * (0.13f * size), 0.065f);
+            }
+        }
+
         /// <summary>
         /// After the animation, tearing out of a net: the chest twists and heaves with the pull, both hands hold the net
         /// before the face and drag it apart and back (<see cref="HumanMath.StrugglePull"/>, <see cref="HumanMath.StruggleWrist"/>) -

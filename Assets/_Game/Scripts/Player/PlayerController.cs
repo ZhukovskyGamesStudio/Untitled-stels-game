@@ -723,8 +723,8 @@ namespace Stealth.Player
         [Tooltip("The spider's cocoon round the player (shown while held in one).")]
         [SerializeField] internal GameObject CocoonView;
 
-        [Tooltip("The drone's net over the player (shown while netted).")]
-        [SerializeField] internal GameObject NetView;
+        [Tooltip("The drone's net: hung over a player found netted with none thrown at them in sight (someone who joined later).")]
+        [SerializeField] internal Enemies.ThrownNet NetPrefab;
 
         /// <summary>A teammate can bring this player round with E right now.</summary>
         public bool CanBeFreed => Downed && CaptiveRules.CanFree(Captive);
