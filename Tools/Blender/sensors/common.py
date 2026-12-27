@@ -9,6 +9,7 @@ from mathutils import Vector as V
 
 def materials():
     kit.materials()
+    kit.group("Sensor")
     own = dict(
         # hammered grey-green factory paint, brushed over once more by somebody with what was left in another tin
         hammer=dict(base=(.125, .150, .128), rough=.40, metal=.10, under=(.34, .33, .31), edge=1.0, dirt=1.2, second=(.095, .112, .105), cover=.45, rust=.55, bump=.7),

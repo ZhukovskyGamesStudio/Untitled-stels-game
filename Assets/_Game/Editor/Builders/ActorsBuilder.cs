@@ -21,7 +21,7 @@ using static Stealth.EditorTools.MaterialsBuilder;
 namespace Stealth.EditorTools
 {
     /// <summary>
-    /// The asset builder's actors (see <see cref="AssetBuilder"/>): BuildActors, BuildWorldItem, BuildPlayer, BuildSecurityCamera, BuildLaser, BuildStompRipple.
+    /// The asset builder's actors (see <see cref="AssetBuilder"/>): BuildActors, BuildWorldItem, BuildPlayer, BuildStompRipple.
     /// </summary>
     public static class ActorsBuilder
     {
@@ -91,7 +91,7 @@ namespace Stealth.EditorTools
             {
                 Item = Prefab(PrefabsDir + "/Items/WorldItem.prefab", () => BuildWorldItem(visuals)),
                 Player = Prefab(PrefabsDir + "/Player/Player.prefab", BuildPlayer),
-                Laser = Prefab(SensorPrefabs + "/LaserGate.prefab", BuildLaser),
+                Laser = Prefab(SensorPrefabs + "/LaserGate.prefab", SensorsBuilder.Laser),
                 Robots = new GameObject[RobotRoster.KindCount],
                 Looks = new List<GameObject>(),
             };
@@ -344,7 +344,7 @@ namespace Stealth.EditorTools
                 return go;
             });
             Robot(RobotKind.LiveFloor, SensorPrefabs + "/SensorFloor.prefab", LiveFloorBuilder.Build);
-            Robot(RobotKind.Camera, SensorPrefabs + "/SecurityCamera.prefab", BuildSecurityCamera);
+            Robot(RobotKind.Camera, SensorPrefabs + "/SecurityCamera.prefab", SensorsBuilder.Camera);
             return a;
         }
 
@@ -482,7 +482,7 @@ namespace Stealth.EditorTools
             return root;
         }
 
-        static GameObject NetworkedRoot(string name, bool moves, bool fullRotation)
+        internal static GameObject NetworkedRoot(string name, bool moves, bool fullRotation)
         {
             var root = new GameObject(name) { layer = LevelMetrics.RobotLayer };
             root.AddComponent<NetworkObject>();
@@ -999,71 +999,6 @@ namespace Stealth.EditorTools
             lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             lr.enabled = false;
             return lr;
-        }
-
-        static GameObject BuildSecurityCamera()
-        {
-            var root = NetworkedRoot("SecurityCamera", false, false);
-            var model = Model("security_camera");
-            model.transform.SetParent(root.transform, false);
-            Paint(model, "RobotAccent", "RobotBody", "SensorGlow");
-            // Only the head turns: the wall plate stays, the arm and housing swivel at the bracket.
-            var pivot = Child(root.transform, "Pivot", new Vector3(0f, 0f, -0.24f));
-            foreach (var part in model.GetComponentsInChildren<MeshRenderer>(true).Select(r => r.transform).ToArray())
-                if (part.name.StartsWith("Accent") || part.name.StartsWith("Eye")) part.SetParent(pivot.transform, true);
-
-            var spotGo = Child(pivot.transform, "Spot", new Vector3(0, -0.02f, 0.49f));
-            var spot = spotGo.AddComponent<Light>();
-            spot.type = LightType.Spot;
-            LevelLightBuilder.ShadowedLight(spot, UnityEngine.Rendering.Universal.UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium);
-
-            var sc = root.AddComponent<SecurityCamera>();
-            root.AddComponent<DetectorNet>();
-            sc.Point = spotGo.transform;
-            sc.Pivot = pivot.transform;
-            sc.Spot = spot;
-            sc.Profile = ConfigBuilder.Profile<CameraProfile>("SecurityCamera");
-            sc.Status.Renderers = Parts(root, "Eye"); // (the lens has moved from the model to the pivot by now)
-            return root;
-        }
-
-        static GameObject BuildLaser()
-        {
-            var root = NetworkedRoot("LaserGate", false, false);
-            Transform Emitter(string n, float yaw)
-            {
-                var holder = Child(root.transform, n);
-                var model = Model("laser_emitter");
-                model.transform.SetParent(holder.transform, false);
-                model.transform.localRotation = Quaternion.Euler(0, yaw, 0);
-                Paint(model, "LaserPost", "LaserPost", "Laser");
-                return holder.transform;
-            }
-            var gate = root.AddComponent<LaserGate>();
-            gate.Profile = ConfigBuilder.Profile<LaserGateProfile>("LaserGate");
-            root.AddComponent<LaserGateNet>();
-            gate.EmitterA = Emitter("EmitterA", 90f);
-            gate.EmitterB = Emitter("EmitterB", -90f);
-            gate.Beams = Enumerable.Range(0, 3)
-                .Select(i => Cube(root.transform, $"Beam{i}", new Vector3(0, 1f, 0), new Vector3(1.8f, LaserGate.BeamThickness, LaserGate.BeamThickness), M("LaserCore"), false).transform)
-                .ToArray();
-            // a beam of light, not a painted rod: two crossed sheets of soft glow along each core (children of the beam:
-            // they stretch with it — the gate scales its length — and hide with it), 13 cm across
-            foreach (var beam in gate.Beams)
-                for (int k = 0; k < 2; k++)
-                {
-                    var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                    Object.DestroyImmediate(q.GetComponent<Collider>());
-                    q.name = k == 0 ? "GlowUp" : "GlowFlat";
-                    q.transform.SetParent(beam, false);
-                    q.transform.localRotation = Quaternion.Euler(k * 90f, 0f, 0f);
-                    q.transform.localScale = new Vector3(1f, 0.13f / LaserGate.BeamThickness, 1f);
-                    var r = q.GetComponent<MeshRenderer>();
-                    r.sharedMaterial = M("LaserGlow");
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    r.receiveShadows = false;
-                }
-            return root;
         }
 
         static RadioRipple s_StompRipple;

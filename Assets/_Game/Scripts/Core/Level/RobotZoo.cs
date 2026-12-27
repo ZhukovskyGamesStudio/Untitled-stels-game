@@ -87,7 +87,7 @@ namespace Stealth.Level
                 case RobotKind.LiveFloor:
                     return new Pose(new Vector3(c.x, LiveFloorPlan.BoxHeight, pen.yMax - 0.1f), Quaternion.LookRotation(Vector3.back));
                 case RobotKind.Camera:
-                    return new Pose(new Vector3(c.x, LevelMetrics.WallHeight - 0.3f, pen.yMax - 0.1f), Quaternion.LookRotation(Vector3.back));
+                    return new Pose(new Vector3(c.x, LevelMetrics.WallHeight - 0.3f, pen.yMax - 0.45f), Quaternion.LookRotation(Vector3.back));
                 default:
                     return new Pose(new Vector3(c.x, 0f, c.y), Quaternion.LookRotation(Vector3.back));
             }

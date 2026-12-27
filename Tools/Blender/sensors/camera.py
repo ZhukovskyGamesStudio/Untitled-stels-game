@@ -30,13 +30,13 @@ def shell(u, y, off=0.0):
     soft = min(1, max(0, (y - FRONT - .050) / .012), max(0, (.118 - y) / .012))
     under = min(1, max(0, (z + .060) / .02))                        # (its floor is smooth)
     off += .0024 * soft * under * (abs(sin(pi * u * 58)) ** .6 * 2 - 1)
-    hit = .010 * math.exp(-((V((x, y, z)) - V((A, .060, .050))).length / .045) ** 2)
+    hit = .008 * math.exp(-((V((x, y, z)) - V((A, .060, .050))).length / .045) ** 2)
     return V((x + nx * (off - hit), y, z + nz * (off - hit)))
 
 
 def housing():
     bind(HEAD)
-    plate(lambda u, v: shell(u, BACK + (FRONT - BACK) * v), 460, 60, .003, "hammer", H, dn=.0010, grid=(48, [0, .05, .12, .17, .40, .7, .9, 1]), low=lambda u, v: shell(u, BACK + (FRONT - BACK) * v))
+    plate(lambda u, v: shell(u, BACK + (FRONT - BACK) * v), 460, 60, .003, "hammer", H, dn=.0010, grid=(48, [0, .05, .12, .17, .25, .33, .42, .52, .7, .9, 1]), low=lambda u, v: shell(u, BACK + (FRONT - BACK) * v))
     back = lambda u, v: V((*(c * (1 - v) for c in rounded(1 - u, A - .024, B - .024, CORNER)[:2]), 0)).xzy + V((0, BACK - .001, 0))
     thin(back, 64, 8, .002, "hammer2", H, grid=(28, 1))
     # a flange where its front is bolted on
@@ -96,18 +96,18 @@ def belongings():
     """What was put on it since: an ear, a rod aerial, a lamp, tape."""
     bind(HEAD, texel=1.2)
     # the microphone, on its right cheek
-    X = H @ at(-A - .020, -.060, .010) @ AY
+    X = H @ at(-A - .020, -.074, .010) @ AY
     lathe([(0, -.036), (.012, -.036), (.0145, -.030), (.0145, .010), (.0165, .012), (.0165, .018), (0, .018)], "cast", X, 28)
     lathe([(0, .018), (.0150, .018), (.0150, .028), (.0110, .036), (0, .039)], "chrome", X, 28)
     for z in (-.018, .002):
-        bar((.022, .012, .006), "steel", H @ at(-A - .006, -.060 - z, .010), .001)
-    wire([[H @ V(p) for p in ((-A - .020, -.024, .010), (-A - .024, .010, .000), (-A - .010, .050, .012), (-A + .004, .062, .014))]], "cable", .0030)
+        bar((.022, .012, .006), "steel", H @ at(-A - .006, -.074 - z, .010), .001)
+    wire([[H @ V(p) for p in ((-A - .020, -.040, .010), (-A - .012, -.022, .034), (-A - .009, .012, .040), (-A - .010, .050, .030), (-A + .004, .062, .026))]], "cable", .0030)
     # a tuning knob on its left cheek
     K = H @ at(A, -.050, -.045) @ AX
     lathe([(0, 0), (.021, 0), (.021, .006), (.0155, .008), (.0145, .022), (.0125, .024), (0, .024)], "knob", K, 36)
     # an aerial wound round a screw, bent back
     lathe([(0, 0), (.010, 0), (.010, .007), (.0055, .010), (.0055, .018), (0, .018)], "chrome", H @ at(.066, .125, B - .006, rx=radians(-50)), 24)
-    P = [(.066, .130, B + .004), (.070, .185, B + .022), (.078, .225, B + .030), (.082, .262, B + .052)]
+    P = [(.066, .130, B + .004), (.064, .155, B + .002), (.060, .180, B - .007), (.057, .208, B - .006)]      # (flat: hung down, it goes under the fork)
     wire([[H @ V(p) for p in P]], "steel", .0024)
     lathe([(0, -.0055), (.004, -.004), (.0055, 0), (.004, .004), (0, .0055)], "chrome", H @ at(*P[-1]), 16, lo=8)
     # blue tape round the front, where the flange leaks light

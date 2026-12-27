@@ -11,9 +11,11 @@ from guards.kit import AY, at, bind, bolts, box, lathe, pipe, wire
 from nurses.stuff import bar, to
 from workers.truck import _round, thin
 
-POLE_Y, POLE_R, TOP = -.078, .0105, 1.76
+POLE_Y, POLE_R, TOP = -.098, .0105, 1.80
 STILL, LAMP = to("Body", "body"), to("Lamp", "lamp")
 P = M.Translation((0, POLE_Y, 0))
+LAMP_SCALE = 1.2
+RIDES = (.25, 1.6)                              # the lowest and the highest beam (LaserGate.MovingHeight)
 
 
 def stand():
@@ -27,12 +29,12 @@ def stand():
     lathe([(0, .895), (.0150, .895), (.0165, .900), (.0165, .925), (.0135, .931), (0, .931)], "chrome", P, 28)
     lathe([(0, 0), (.0125, 0), (.0125, .010), (.0070, .014), (.0135, .024), (.0110, .037), (0, .041)], "chrome", P @ at(.003, -.002, TOP - .004), 28)
     # clamped to the jamb, so that nobody knocks it over
-    for z in (.118, TOP - .030):                                     # (out of a sliding lamp's way: it goes from .25 to 1.6)
-        bar((.022, .074, .003), "rusty", at(.0135, POLE_Y + .037, z), .0008)
+    for z in (.099, TOP - .030):                                     # (out of a sliding lamp's way: it goes from .25 to 1.6)
+        bar((.022, .102, .003), "rusty", at(.0135, POLE_Y + .051, z), .0008)
         bolts([(V((.0165, POLE_Y - .004, z)), M.Rotation(pi / 2, 4, "Y"))], "steel", None, .005, .006)
         thin(lambda u, v, z=z: V((.0135 * cos(pi * (.0 - u)), .0135 * sin(pi * (.0 - u)), z - .011 + .022 * v)), 20, 2, .002, "rusty", P, grid=(8, 1))
     # its cord, from the foot to a socket box on the jamb
-    wire([[P @ V(p) for p in ((.012, 0, .076), (.040, .000, .070), (.088, -.010, .030), (.150, .010, .010), (.140, .050, .060), (.118, .062, .150), (.112, .064, .215))]], "braid", .0032)
+    wire([[P @ V(p) for p in ((.012, 0, .076), (.040, .000, .070), (.088, -.010, .030), (.150, .010, .010), (.140, .060, .060), (.118, .080, .150), (.112, .084, .215))]], "braid", .0032)
     box((.060, .030, .080), "knob", at(.112, -.012, .250), .008)
     bolts([(V((.112, -.029, .250)), AY)], "steel", None, .005, .004)
 
@@ -40,12 +42,13 @@ def stand():
 def lamp():
     """A tin shade with a spotlight's throat let into its side, and the frame it hangs in. z = 0 is the beam."""
     bind(LAMP)
+    P = M.Translation((0, POLE_Y, 0)) @ M.Scale(LAMP_SCALE, 4)
     can = [(.0330, -.070), (.0360, -.066), (.0530, -.012), (.0550, -.006), (.0545, .020), (.0500, .060), (.0530, .066), (.0530, .072)]
     thin(lambda u, v: _round(can, u, v), 96, 40, .0016, "pot", P, grid=(28, [k / 7 for k in range(8)]), dn=.0014)
     lathe([(0, -.071), (.0335, -.071), (.0335, -.064), (0, -.064)], "tar", P, 32, lo=20)
     lathe([(0, .056), (.0480, .056), (.0490, .062), (0, .066)], "pot", P, 40, lo=24)
-    for z, m in ((-.009, "chrome"), (.0665, "chrome")):
-        wire([[P @ V((.0560 * cos(a), .0560 * sin(a), z)) for a in np.linspace(0, 2 * pi, 33)]], m, .0026, 3)
+    for z, r, thick in ((-.009, .0560, .0026), (.0725, .0530, .0036)):       # (the upper one is the shade's rolled rim)
+        wire([[P @ V((r * cos(a), r * sin(a), z)) for a in np.linspace(0, 2 * pi, 33)]], "chrome", thick, 3)
     # the frame: two wire bails to a collar above and one below
     for s in (-1, 1):
         wire([[P @ V((s * x, .006, z)) for x, z in ((.012, .098), (.034, .097), (.059, .080), (.0605, .040), (.0600, -.030), (.0440, -.078), (.012, -.096))]], "steel", .0030, 5)
