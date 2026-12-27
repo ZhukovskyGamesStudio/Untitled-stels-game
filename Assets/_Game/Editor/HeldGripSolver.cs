@@ -35,6 +35,10 @@ namespace Stealth.EditorTools
         const float PalmSkin = 0.013f, LastBone = 0.9f, Ease = 0.85f;
         /// <summary>How deep skin may lie in other skin or in the held thing and still be flesh pressed in (the user's rule), metres.</summary>
         const float Give = 0.002f;
+        /// <summary>A board is taken by its near edge this far from its right corner, metres (of its box as the anchor turns it: up to a centimetre more on the board itself), the fingers under it slanted so far from straight across the edge, degrees.</summary>
+        const float FromCorner = 0.054f, BoardSlant = 34.5f;
+        /// <summary>A thumb this near to its place on a flat thing lies on it, metres.</summary>
+        const float ThumbThere = 0.004f;
 
         public static GripKind KindOf(int shape, Vector3 size)
         {
@@ -218,7 +222,7 @@ namespace Stealth.EditorTools
             }
 
             // how deep one finger's skin is in another finger (its bones as lines as thick as their own skin), metres
-            float InFingers(int finger, bool fingersOnly = false)
+            float InFingers(int finger, bool fingersOnly = false, int but = -1)
             {
                 float worst = 0f;
                 for (int j = 0; j < 3; j++)
@@ -230,7 +234,7 @@ namespace Stealth.EditorTools
                         var w = m.MultiplyPoint(lp);
                         for (int k = 0; k < bones.Length; k++)
                         {
-                            if (k / 3 == finger || (fingersOnly && (k / 3 == 0 || k % 3 == 0 || j == 0))) continue;   // (not the thumb; not the roots, which share a web)
+                            if (k / 3 == finger || k / 3 == but || (fingersOnly && (k / 3 == 0 || (k % 3 == 0 && j == 0)))) continue;   // (not the thumb; not two roots, which share a web)
                             worst = Mathf.Max(worst, fitted[k] * 0.9f - OffLine(w, bones[k].position, End(k)));
                         }
                     }
@@ -273,13 +277,80 @@ namespace Stealth.EditorTools
                 return b;
             }
 
+            // The thumb is LAID where it belongs — its tip on its place, its joints found for that — not closed towards
+            // the hand joint by joint: closed so, it met the index finger's side first and ended tucked in between the
+            // fingers, through them, or stood off a handle in the air.
+            void Lay(Vector3 tip, Vector3 from)
+            {
+                var root = bones[0].position;
+                float l0 = length[0], l1 = length[1], l2 = length[2];
+                var last = tip + (from - tip).normalized * l2;                              // the thumb's last joint
+                if ((last - root).magnitude > (l0 + l1) * 0.985f) last = root + (last - root).normalized * ((l0 + l1) * 0.985f);
+                LimbIK.Solve(root, l0, l1, last, root + P * 0.06f + T * 0.03f, out var knuckle, out var reached);
+                bones[0].rotation = Quaternion.FromToRotation(bones[0].TransformDirection(along[0]), knuckle - root) * bones[0].rotation;
+                bones[1].rotation = Quaternion.FromToRotation(bones[1].TransformDirection(along[1]), reached - bones[1].position) * bones[1].rotation;
+                bones[2].rotation = Quaternion.FromToRotation(bones[2].TransformDirection(along[2]), tip - bones[2].position) * bones[2].rotation;
+            }
+
+            float thumbCut = 0f, thumbOff = 0f;                     // how deep the thumb is in a finger; how badly it lies on a flat thing (off its place, lifted, in a finger or in the thing), metres
+
+            // A board in one hand: its near edge in the web of the thumb, the fingers flat under it, the thumb's pad down on its
+            // face — clamped, not laid on the palm like a tray (the heel of the hand under it, the fingertips bent over its far
+            // edge, the thumb beside it holding nothing). `edge`: how far behind `under` (both in the still hand's axes) its edge is.
+            void Clamp(Vector3 underL, float edge)
+            {
+                for (int f = 1; f < 5; f++) Close(f, 0f);
+                bool Lies() => PalmHits(0.8f) || Hits(1, 0, 0.85f, 1) || Hits(2, 0, 0.85f, 1) || Hits(3, 0, 0.85f, 1) || Hits(4, 0, 0.85f, 1);
+                void Move(Vector3 by)
+                {
+                    thing.position += by;
+                    Physics.SyncTransforms();
+                }
+                float web = 1.05f * palmLen, middle = Vector3.Dot(bones[6].position - hand.position, T), index = Vector3.Dot(bones[3].position - hand.position, T);
+                Move(hand.position + F * (web + edge) + T * middle + P * 0.06f - thing.TransformPoint(underL));
+                for (int n = 0; n < 70 && !Lies(); n++) Move(-P * 0.001f);          // let down onto the open fingers
+                Move(P * 0.001f);
+                for (; web > 0.8f * palmLen && !Lies(); web -= 0.001f) Move(-F * 0.001f);   // and into the web
+                Move(F * 0.001f);
+                web += 0.001f;
+
+                // the thumb over its edge, as far onto its face as it gets; if it does not get over, the thing a little further out
+                float best = float.MaxValue;
+                var laid = new[] { rest[0], rest[1], rest[2] };
+                var at = thing.position;
+                for (int n = 0; n < 10 && best > ThumbThere; n++)
+                {
+                    foreach (float over in new[] { 0.03f, 0.024f, 0.018f, 0.012f })
+                    {
+                        if (!Surface(hand.position + F * (web + over) + T * index + P * 0.25f, -P, out var on)) continue;
+                        for (int lift = 0; lift < 6; lift++)
+                        {
+                            for (int j = 0; j < 3; j++) bones[j].localRotation = rest[j];
+                            var tip = on + P * (fitted[2] - Give * 0.5f + 0.0015f * lift);
+                            Lay(tip, tip - F * 0.03f + T * 0.012f + P * 0.016f);
+                            float cost = (End(2) - tip).magnitude + 0.0015f * lift + Mathf.Max(0f, InFingers(0) - Give) + (Hits(0, 0, 0.85f) ? 0.02f : 0f);
+                            if (cost >= best) continue;
+                            best = cost;
+                            for (int j = 0; j < 3; j++) laid[j] = bones[j].localRotation;
+                            at = thing.position;
+                        }
+                        if (best <= ThumbThere) break;
+                    }
+                    if (best <= ThumbThere) break;
+                    Move(F * 0.002f);
+                    web += 0.002f;
+                }
+                Move(at - thing.position);
+                for (int j = 0; j < 3; j++) bones[j].localRotation = laid[j];
+                thumbOff = best;
+            }
+
             var pose = ItemCatalog.HeldPoseOf(shape);
             var kind = force ?? KindOf(shape, modelSize * thing.localScale.x);
             var share = new float[5];
             bool round = false;
             var turnAbout = P;                                      // what the thing may be turned about in the hand (its length; a flat thing's face)
             var pinchTip = Vector3.zero;
-            float thumbCut = 0f;
 
             if (kind == GripKind.Wrap)
             {
@@ -461,10 +532,19 @@ namespace Stealth.EditorTools
                     faceW = thing.rotation * thinAxis;
                     if (Vector3.Dot(faceW, anchor.up - anchor.forward * 0.5f) < 0f) faceW = -faceW;
                 }
-                // by its near right part (the thumb reaches over its edge), a small thing by its middle
+                // by its near right part, a small thing by its middle
                 var right = Vector3.ProjectOnPlane(anchor.right, faceW).normalized;
                 float half = Mathf.Abs(Vector3.Dot(box.extents, new Vector3(Mathf.Abs(right.x), Mathf.Abs(right.y), Mathf.Abs(right.z))));
-                var under = kind == GripKind.Plate ? box.center + right * Mathf.Max(0f, half - 0.07f) : box.center;
+                var under = box.center;
+                // (a board: the hand takes its near edge, slanted, a palm's half and a bit from its right corner — nearer, the corner lay in the palm)
+                var ahead = Vector3.Cross(right, faceW).normalized;                      // in its plane, away from its near edge
+                if (Vector3.Dot(ahead, anchor.forward + anchor.up) < 0f) ahead = -ahead;
+                if (kind == GripKind.Plate)
+                {
+                    float deep = Mathf.Abs(Vector3.Dot(box.extents, new Vector3(Mathf.Abs(ahead.x), Mathf.Abs(ahead.y), Mathf.Abs(ahead.z))));
+                    float over = deep * Mathf.Tan(BoardSlant * Mathf.Deg2Rad);          // (the slanted fingers cross the edge so much farther right)
+                    under += right * (sizeOf != null ? Mathf.Max(0f, half - 0.09f) : (Mathf.Max(0f, half - FromCorner) - over));
+                }
                 if (sizeOf != null) under -= Vector3.ProjectOnPlane(anchor.up, faceW).normalized * 0.07f;      // (a sheet held up in both hands: a little below its middle)
                 if (kind == GripKind.Plate)
                 {
@@ -479,27 +559,46 @@ namespace Stealth.EditorTools
                 }
                 if (!Surface(under - faceW * 0.4f, faceW, out var touch)) touch = under - faceW * box.extents.y;
                 // the thing turned onto the still hand: its under face on the palm, its length across the fingers
-                var along0 = Vector3.ProjectOnPlane(-anchor.right * 0.55f + anchor.forward * 0.8f, faceW).normalized;      // where the fingers point under it
+                // where the fingers point under it (an open sheet, upright, is held by its side)
+                var along0 = kind == GripKind.Plate && sizeOf == null ? Quaternion.AngleAxis(BoardSlant, Vector3.Cross(ahead, -right)) * ahead
+                    : Vector3.ProjectOnPlane(-anchor.right * 0.55f + anchor.forward * 0.8f, faceW).normalized;
                 var turn = Quaternion.LookRotation(F, P) * Quaternion.Inverse(Quaternion.LookRotation(along0, faceW));
                 var touchL = thing.InverseTransformPoint(touch);
                 thing.rotation = turn * thing.rotation;
-                var palmAt = hand.position + F * (0.72f * palmLen) + T * Vector3.Dot(bones[6].position - hand.position, T) + P * 0.06f;
-                thing.position += palmAt - thing.TransformPoint(touchL);
-                Physics.SyncTransforms();
-                // let down onto the palm till it lies on it
-                for (int n = 0; n < 60 && !PalmHits(0.8f); n++)
+                if (kind == GripKind.Plate)
                 {
-                    thing.position -= P * 0.001f;
+                    Physics.SyncTransforms();
+                    var from = thing.TransformPoint(touchL);
+                    float edge = 0f;
+                    while (edge < 0.4f && Surface(from - F * (edge + 0.002f) - P * 0.3f, P, out _)) edge += 0.002f;
+                    Clamp(touchL, edge);
+                }
+                else
+                {
+                    var palmAt = hand.position + F * (0.72f * palmLen) + T * Vector3.Dot(bones[6].position - hand.position, T) + P * 0.06f;
+                    thing.position += palmAt - thing.TransformPoint(touchL);
+                    Physics.SyncTransforms();
+                    // let down onto the palm till it lies on it
+                    for (int n = 0; n < 60 && !PalmHits(0.8f); n++)
+                    {
+                        thing.position -= P * 0.001f;
+                        Physics.SyncTransforms();
+                    }
+                    thing.position += P * 0.001f;
                     Physics.SyncTransforms();
                 }
-                thing.position += P * 0.001f;
-                Physics.SyncTransforms();
+                // (under a board the fingers lie a little apart: side by side their hinges, converging, crossed them)
+                void Apart(int f)
+                {
+                    if (kind == GripKind.Plate) bones[f * 3].rotation = Quaternion.AngleAxis((2 - f) * 5f, P) * bones[f * 3].rotation;
+                }
                 for (int f = 1; f < 5; f++)
                 {
                     // from wide open up to the thing; a finger that meets nothing stays loose
                     share[f] = 0.3f;
                     bool met = false;
                     Close(f, 0f);
+                    Apart(f);
                     for (int n = 0; n < 10 && Hits(f); n++)
                         bones[f * 3].rotation = Quaternion.AngleAxis(-2f, hinge[f]) * bones[f * 3].rotation;
                     for (int j = 0; j < 3; j++)
@@ -512,7 +611,11 @@ namespace Stealth.EditorTools
                             if (Hits(f, j, 0.85f)) { bones[f * 3 + j].rotation = keep; met = true; break; }
                         }
                     }
-                    if (!met) Close(f, 0.32f);
+                    if (!met)
+                    {
+                        Close(f, 0.32f);
+                        Apart(f);
+                    }
                     share[f] = met ? 0.5f : 0.32f;
                 }
             }
@@ -527,8 +630,19 @@ namespace Stealth.EditorTools
 
             // ---- The fingers of a closed hand lie side by side. Skin gives (Give: a couple of millimetres of one finger in
             // another is flesh pressed in); deeper, a finger is IN its neighbour — it is moved off it about the palm's
-            // normal a little at a time, and if that is not enough its last two joints are let out (the fingers' hinges
-            // converge: bent far, the fingertips cross).
+            // normal a little at a time (a turn about the palm's normal goes to the thumb's side: the index finger that way, the
+            // others the other), and if that is not enough its last two joints are let out (the fingers' hinges
+            // converge: bent far, the fingertips cross). Of the ring and the little finger only the little one: both moved the same
+            // way, they stayed as deep in one another.
+            // A finger's two outer joints let out a little — no farther than straight: past it, the finger bent backwards.
+            void LetOut(int f)
+            {
+                Vector3 a = bones[f * 3].position, b = bones[f * 3 + 1].position, c = bones[f * 3 + 2].position;
+                float middle = Mathf.Clamp(Vector3.SignedAngle(b - a, c - b, hinge[f]), 0f, 3f), last = Mathf.Clamp(Vector3.SignedAngle(c - b, End(f * 3 + 2) - c, hinge[f]), 0f, 2f);
+                bones[f * 3 + 1].rotation = Quaternion.AngleAxis(-middle, hinge[f]) * bones[f * 3 + 1].rotation;
+                bones[f * 3 + 2].rotation = Quaternion.AngleAxis(-last, hinge[f]) * bones[f * 3 + 2].rotation;
+            }
+
             for (int pass = 0; pass < 14; pass++)
             {
                 bool any = false;
@@ -536,17 +650,17 @@ namespace Stealth.EditorTools
                 {
                     if (InFingers(f, true) < Give) continue;
                     any = true;
-                    if (pass < 6 && f != 2) bones[f * 3].rotation = Quaternion.AngleAxis(f == 1 ? -1.5f : 1.5f, P) * bones[f * 3].rotation;
-                    else
-                    {
-                        bones[f * 3 + 1].rotation = Quaternion.AngleAxis(-3f, hinge[f]) * bones[f * 3 + 1].rotation;
-                        bones[f * 3 + 2].rotation = Quaternion.AngleAxis(-2f, hinge[f]) * bones[f * 3 + 2].rotation;
-                    }
+                    // (the middle finger stays: the one it is in goes)
+                    int m = f == 3 && InFingers(3, true, 4) < Give ? 4 : f == 2 ? (InFingers(2, true, 1) < Give ? 1 : 3) : f;
+                    if (pass < 6) bones[m * 3].rotation = Quaternion.AngleAxis(m == 1 ? 1.5f : -1.5f, P) * bones[m * 3].rotation;
+                    else LetOut(f);
                 }
                 if (!any) break;
             }
+            if (kind == GripKind.Plate) thumbCut = Mathf.Max(0f, InFingers(0));
 
-            // ---- the thumb: over the fingers of a fist, or onto the thing
+            // ---- the thumb: over the fingers of a fist, or onto the thing (a flat one's is on it already)
+            if (kind != GripKind.Plate)
             {
                 bool fist = kind == GripKind.Wrap && share[1] > 0.72f && share[2] > 0.72f;
                 // where it closes to: the middle phalanx of the index and middle fingers (a fist), else the thing's far side
@@ -563,21 +677,6 @@ namespace Stealth.EditorTools
                     var dir = bones[j].TransformDirection(along[j]);
                     var axis = Vector3.Cross(dir, (target - bones[j].position).normalized);
                     if (axis.sqrMagnitude > 1e-6f) bones[j].rotation = Quaternion.AngleAxis(degrees, axis.normalized) * bones[j].rotation;
-                }
-
-                // The thumb is LAID where it belongs — its tip on its place, its joints found for that — not closed towards
-                // the hand joint by joint: closed so, it met the index finger's side first and ended tucked in between the
-                // fingers, through them, or stood off a handle in the air.
-                void Lay(Vector3 tip, Vector3 from)
-                {
-                    var root = bones[0].position;
-                    float l0 = length[0], l1 = length[1], l2 = length[2];
-                    var last = tip + (from - tip).normalized * l2;                              // the thumb's last joint
-                    if ((last - root).magnitude > (l0 + l1) * 0.985f) last = root + (last - root).normalized * ((l0 + l1) * 0.985f);
-                    LimbIK.Solve(root, l0, l1, last, root + P * 0.06f + T * 0.03f, out var knuckle, out var reached);
-                    bones[0].rotation = Quaternion.FromToRotation(bones[0].TransformDirection(along[0]), knuckle - root) * bones[0].rotation;
-                    bones[1].rotation = Quaternion.FromToRotation(bones[1].TransformDirection(along[1]), reached - bones[1].position) * bones[1].rotation;
-                    bones[2].rotation = Quaternion.FromToRotation(bones[2].TransformDirection(along[2]), tip - bones[2].position) * bones[2].rotation;
                 }
 
                 Vector3 Back(int f, out Vector3 middleOf)
@@ -651,23 +750,6 @@ namespace Stealth.EditorTools
                         }
                     }
                 }
-                else if (sizeOf != null)
-                {
-                    // a sheet held up: the thumb's pad down on its face, over the fingers behind it (closed joint by joint it
-                    // stopped in the air before the paper)
-                    var start = bones[0].position + P * 0.06f + T * 0.02f + F * 0.04f;
-                    if (Surface(start, -P, out var on))
-                    {
-                        var thumbRest = new[] { bones[0].localRotation, bones[1].localRotation, bones[2].localRotation };
-                        for (int n = 0; n < 12; n++)
-                        {
-                            for (int j = 0; j < 3; j++) bones[j].localRotation = thumbRest[j];
-                            var off = P * (fitted[2] + 0.0015f * n);
-                            Lay(on + off, start + off);
-                            if (!Hits(0, 0, 0.85f) && InFingers(0) < Give) break;
-                        }
-                    }
-                }
                 else
                 {
                     // onto the thing: out of the way first, then in joint by joint till it lies on something
@@ -736,7 +818,7 @@ namespace Stealth.EditorTools
             };
             foreach (var c in colliders) Object.DestroyImmediate(c);
             Physics.queriesHitBackfaces = hitBehind;
-            log?.Append($"{ItemCatalog.Shapes[shape].Id}: {kind}{(round ? " round" : "")}, fist {share[1]:0.00}/{share[2]:0.00}/{share[3]:0.00}/{share[4]:0.00}, wrist {bestStrain}, tilted {bestTilt:0.00}{(thumbCut > Give ? $", THUMB CUT {thumbCut * 1000f:0.0} mm" : "")}");
+            log?.Append($"{ItemCatalog.Shapes[shape].Id}: {kind}{(round ? " round" : "")}, fist {share[1]:0.00}/{share[2]:0.00}/{share[3]:0.00}/{share[4]:0.00}, wrist {bestStrain}, tilted {bestTilt:0.00}{(thumbCut > Give ? $", THUMB CUT {thumbCut * 1000f:0.0} mm" : "")}{(thumbOff > ThumbThere ? $", THUMB OFF {thumbOff * 1000f:0.0} mm" : "")}");
             return made;
         }
 

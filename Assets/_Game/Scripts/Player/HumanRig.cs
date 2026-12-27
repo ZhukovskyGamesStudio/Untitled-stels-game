@@ -28,6 +28,8 @@ namespace Stealth.Player
         public HumanRigReach Reach => m_ReachPart ??= new HumanRigReach(this);
         /// <summary>A hand's shape on its bones (<see cref="HumanRigFingers"/>).</summary>
         public HumanRigFingers Fingers => m_FingersPart ??= new HumanRigFingers(this);
+        HumanRigWork m_WorkPart;
+        public HumanRigWork Work => m_WorkPart ??= new HumanRigWork(this);
 
         public Animator Animator;
         [Tooltip("The head bone: tilted by the look pitch after the animation")]
@@ -146,6 +148,12 @@ namespace Stealth.Player
         /// its turns (<see cref="HeldGrip"/>). Given together with it.
         /// </summary>
         [System.NonSerialized] internal HeldGrip Hold;
+
+        /// <summary>
+        /// The held tool at work on a thing of the world (a screwdriver on a screw): its working end goes there, the hand
+        /// and the arm with it, the body helping (<see cref="PlaceTool"/>) — in its owner's view and in everyone else's.
+        /// </summary>
+        [System.NonSerialized] internal ToolAtWork Tool;
         /// <summary>The left hand's grip of the same thing (the map, held in both hands), in the same frame; null: the left hand is free.</summary>
         [System.NonSerialized] internal HeldGrip HoldLeft;
         /// <summary>Where <see cref="Held"/> hangs from this body's eyes (another player's: <see cref="PlaceHeld"/>) — what its owner's view has it at.</summary>
@@ -351,6 +359,10 @@ namespace Stealth.Player
         internal Transform m_Neck;
 
         bool m_Planted, m_Holding, m_Crouching;
+        /// <summary>Down on its knees at some low work: the hips are where the take has them.</summary>
+        internal bool Kneels { get; private set; }
+        /// <summary>Crouching: down already, the hips go no lower for a quick hand.</summary>
+        internal bool Crouches => m_Crouching;
         float m_CrouchFit;
 
         /// <summary>The state of the player this frame. <paramref name="climb"/>: metres a second up the ladder (negative: down).</summary>
@@ -365,12 +377,12 @@ namespace Stealth.Player
             m_Yaw = HumanMath.HeadYaw(yaw, pose, still);
             m_Planted = HumanMath.Planted(downed, seated, pose);
             m_Crouching = crouching && !downed && !seated && pose == BodyPose.None;
+            Kneels = pose == BodyPose.Kneel;
             m_Seated = seated && !downed;
             m_Holding = HumanMath.Carries(holding, downed, seated && Controls.m_Driving, pose); // (a passenger's hand holds its thing; the driver's are on the wheel)
             m_Hold = Mathf.MoveTowards(m_Hold, m_Holding ? 1f : 0f, Time.deltaTime * 4f);
             m_Type = Mathf.MoveTowards(m_Type, Types && m_Holding ? 1f : 0f, Time.deltaTime * 5f);
             Controls.m_Wheel = Mathf.MoveTowards(Controls.m_Wheel, Controls.m_Driving && seated && !downed ? 1f : 0f, Time.deltaTime * HumanMath.WheelReachRate);
-            Controls.m_Dial = Mathf.MoveTowards(Controls.m_Dial, Controls.m_Dialing && !seated && !downed ? 1f : 0f, Time.deltaTime * HumanMath.WheelReachRate);
             m_Pitch = HumanMath.HeadPitch(pitch, HumanMath.HeadShare(HeadFollow, pose), still);
             m_Look = pitch;
             m_ClimbFeet = pose == BodyPose.Ladder ? m_ClimbFeet + climb * Time.deltaTime : 0f;
@@ -393,8 +405,8 @@ namespace Stealth.Player
             if (frozen != m_Frozen) Animator.speed = frozen ? 0f : 1f;
             m_Frozen = frozen;
             // the right fingers close round the wheel's rim as they do round a handle (the fist, not the cupped palm)
-            if (Animator.layerCount > HumanLayers.RightHand) Animator.SetLayerWeight(HumanLayers.RightHand, Mathf.Max(m_Hold, Mathf.Max(Controls.m_Wheel, Controls.m_Dial)));
-            Animator.SetFloat(CupId, Cupped && Controls.m_Wheel <= 0f && Controls.m_Dial <= 0f ? 1f : 0f, 0.08f, Time.deltaTime);
+            if (Animator.layerCount > HumanLayers.RightHand) Animator.SetLayerWeight(HumanLayers.RightHand, Mathf.Max(m_Hold, Controls.m_Wheel));
+            Animator.SetFloat(CupId, Cupped && Controls.m_Wheel <= 0f ? 1f : 0f, 0.08f, Time.deltaTime);
         }
 
         /// <summary>Skips the blend of the hold (a still picture: Stealth → Human Pose Pictures).</summary>
@@ -421,11 +433,6 @@ namespace Stealth.Player
             if (layer == HumanLayers.UpperBody && Controls.m_Wheel > 0f)
             {
                 Controls.OnTheWheel(size);
-                return;
-            }
-            if (layer == HumanLayers.UpperBody && Controls.m_Dial > 0f)
-            {
-                Controls.OnTheDial(size);
                 return;
             }
             if (layer == HumanLayers.UpperBody)
@@ -487,7 +494,10 @@ namespace Stealth.Player
             Controls.FeetOnPedals(dt);
             FaceTheCeiling();
             TurnHead();
+            m_AtThing = Work.AtThing || Controls.AtDial;
+            Controls.AtDial = false;
             FirstPerson();
+            if (AtTool) Reach.Help(false, ToolWrist(), Tool.Weight, Tool.Lean);
             Reach.Body();
             ViewAtTheEyes();
             Captive.WrapLimbs();
@@ -495,6 +505,7 @@ namespace Stealth.Player
             OnTheRungs();
             Controls.GripTheRim();
             PlaceHeld();
+            PlaceTool();
             HoldInView();
             Reach.Arms();
             UntwistForearms();
@@ -633,12 +644,16 @@ namespace Stealth.Player
             float upper = (forearm.position - upperArm.position).magnitude, fore = (hand.position - forearm.position).magnitude;
             // (the elbow by the VIEW, not by the thing: a screwdriver turned in the hand swung the elbow up to the shoulder with it)
             var view = Eyes != null ? Eyes.rotation : Quaternion.AngleAxis(m_Look, transform.right) * transform.rotation;
+            if (!left && AtTool) view = Quaternion.Slerp(view, FacesTool, Tool.Weight); // (a tool at a thing: the arm is turned to it, wherever the look goes)
             var elbow = wrist + view * fromWrist.normalized * fore;
             Girdle(left, upperArm, forearm, elbow, weight);
             // the wrist kept near straight: the elbow lifts and goes out until the forearm runs on in the hand's line (a hand
             // bent far back at the wrist under a hanging upper arm is what made the held things look held unnaturally)
             if (StraightForearm(forearm, hand, keep, out var along))
                 elbow = LimbIK.EaseWrist(elbow, wrist, along, fore, upperArm.position, transform.up, WristEase, ElbowRise * size);
+            // (the open map is wider than the arms are long: short of it, the fingers went through the paper)
+            if (HoldLeft != null) StretchTo(left, wrist, weight);
+            else if (!left && AtTool) StretchTo(false, wrist, weight * Tool.Weight);
             LimbIK.Reach(upperArm, forearm, hand, wrist, elbow, weight);
             keep = Quaternion.Slerp(hand.rotation, keep, weight);
             TurnForearmWith(forearm, keep);
@@ -648,10 +663,11 @@ namespace Stealth.Player
 
         /// <summary>
         /// A hand to a place in the world (<see cref="HumanRigReach"/>), <paramref name="weight"/> of the way from where the
-        /// take has it, turned as given (none: straight on its forearm): the elbow bending as an elbow does
-        /// (<see cref="ReachRules.ElbowPole"/>, eased from the take's), the shoulder girdle going with the arm.
+        /// take has it, turned as given (none: straight on its forearm; <paramref name="turned"/>: that much of the turn, the
+        /// rest straight): the elbow bending as an elbow does (<see cref="ReachRules.ElbowPole"/>, eased from the take's), the
+        /// shoulder girdle going with the arm.
         /// </summary>
-        internal void ReachTo(bool left, Vector3 wrist, Quaternion? turn, float weight)
+        internal void ReachTo(bool left, Vector3 wrist, Quaternion? turn, float weight, float turned = 1f)
         {
             Transform upperArm = left ? m_UpperArmL : m_UpperArmR, forearm = left ? m_ForearmL : m_ForearmR, hand = left ? m_HandL : HandR;
             if (upperArm == null || forearm == null || hand == null || weight <= 0f) return;
@@ -663,18 +679,15 @@ namespace Stealth.Player
             Vector3 Hint() => Vector3.Lerp(forearm.position, ReachRules.ElbowPole(upperArm.position, target, transform.up, transform.forward, outward, upper), weight);
             LimbIK.Solve(upperArm.position, upper, fore, target, Hint(), out var elbow, out _);
             Girdle(left, upperArm, forearm, elbow, weight);
+            StretchTo(left, target, weight);
             var was = hand.rotation;
             LimbIK.Reach(upperArm, forearm, hand, target, Hint());
-            if (turn.HasValue)
-            {
-                var keep = Quaternion.Slerp(was, turn.Value, weight);
-                TurnForearmWith(forearm, keep);
-                hand.rotation = keep;
-                return;
-            }
+            var straight = was;
             foreach (var f in Forearms)
-                if (f.Bone == forearm && f.HandRest != default)
-                    hand.rotation = Quaternion.Slerp(was, forearm.rotation * f.HandRest, weight);
+                if (f.Bone == forearm && f.HandRest != default) straight = forearm.rotation * f.HandRest;
+            var keep = Quaternion.Slerp(was, turn.HasValue ? Quaternion.Slerp(straight, turn.Value, turned) : straight, weight);
+            if (turn.HasValue && turned > 0f) TurnForearmWith(forearm, keep);
+            hand.rotation = keep;
         }
 
         /// <summary>
@@ -772,8 +785,8 @@ namespace Stealth.Player
         /// <summary>After the animation and the feet: the owner's own body under his eyes (<see cref="Eyes"/>).</summary>
         void FirstPerson()
         {
-            m_Standing = false;
-            if (Eyes == null || HeadBone == null || Hips == null || Wrapped) { m_EyeShift = Vector3.zero; return; }
+            m_Standing = m_SitsUp = false;
+            if (Eyes == null || HeadBone == null || Hips == null || Wrapped) { AsItsOwnerHasIt(); return; }
             if (LyingEyes && m_FaceKnown)
             {
                 // knocked out: the body lies where it fell (pulled under the standing eyes, the view was inside its chest):
@@ -795,6 +808,16 @@ namespace Stealth.Player
                 m_LyingView = false;
                 Eyes.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             }
+            if (m_Seated && AtDesk)
+            {
+                // in the chair at a console: the body stays on it, the view goes to the sitting head's eyes as to a standing one's
+                // (ViewAtTheEyes) and looks at the screens from there; as far as the body was moved under it standing, it is let go of
+                m_EyeShift = Vector3.MoveTowards(m_EyeShift, Vector3.zero, SettleSpeed * m_Dt);
+                Hips.position += m_EyeShift;
+                m_SeatEyeSet = false;
+                m_SitsUp = true;
+                return;
+            }
             if (m_Seated)
             {
                 // in a seat the body stays on it (pulled under the standing eyes it went back through the backrest and up off
@@ -810,40 +833,93 @@ namespace Stealth.Player
             }
             m_SeatEyeSet = false;
             // (kept: the wheel's IK targets allow for last frame's shift)
-            // (the body upright under the view: a bow to reach something carried the view with the head last frame, ViewLean)
-            m_EyeShift = HumanMath.OwnShift(Eyes.position - ViewLean, EyesNow(), transform.forward, m_Size, m_Planted, m_OnLadder > 0f, -Eyes.forward.y);
+            // (the body upright under the view: a bow to reach something carried the view with the head last frame, m_Bowed)
+            m_EyeShift = HumanMath.OwnShift(Eyes.position - m_Bowed, EyesNow(), transform.forward, m_Size, m_Planted, m_OnLadder > 0f, -Eyes.forward.y);
             Hips.position += m_EyeShift;
             m_Standing = m_Planted;
         }
 
-        bool m_Standing;
+        /// <summary>
+        /// Another player's body, its hands at a thing of the house: standing as its owner has it under
+        /// their view, the eyes over the middle of the capsule — the takes hold the head ahead of it (a crouch a third of a
+        /// metre), and from there the arms were folded up against the door their owner reached for at ease.
+        /// </summary>
+        void AsItsOwnerHasIt()
+        {
+            m_EyeShift = Vector3.zero;
+            bool under = m_AtThing && m_Planted && !m_Seated && !Wrapped && Eyes == null;
+            m_Under = Mathf.MoveTowards(m_Under, under ? 1f : 0f, m_Dt / UnderTime);
+            if (m_Under <= 0f || HeadBone == null || Hips == null || !m_Planted || m_Seated) return;
+            m_EyeShift = HumanMath.OwnShift(transform.position, EyesNow(), transform.forward, m_Size, true) * HandMotion.MinJerk(m_Under);
+            Hips.position += m_EyeShift;
+        }
+
+        float m_Under;
+        /// <summary>It goes there with the step up to the thing, seconds.</summary>
+        const float UnderTime = 0.35f;
+
+        /// <summary>The hands are at a thing of the house this frame (<see cref="HumanRigWork.AtThing"/>, a safe's dial).</summary>
+        bool m_AtThing;
+
+        /// <summary>Its owner's body stands under the view this frame; sits up in the chair at a console.</summary>
+        bool m_Standing, m_SitsUp;
+        /// <summary>How far the bow to reach something has carried the view (world); how far before the body's middle a sitting head has it (the body's frame).</summary>
+        Vector3 m_Bowed, m_Ahead;
+        /// <summary>A body that sits down is let go of from under the view this fast, metres a second.</summary>
+        const float SettleSpeed = 0.4f;
 
         /// <summary>
-        /// After the body bent to help a hand reach (<see cref="HumanRigReach"/>): standing, the view is in these eyes — it
-        /// comes to their height (<see cref="EyeHeight"/>, eased: a step's bob is the view's own) and goes level with a bowing
-        /// head (<see cref="ViewLean"/>); <see cref="PlayerMotor"/> takes both.
+        /// After the body bent to help a hand reach (<see cref="HumanRigReach"/>): standing, and in the chair at a console, the
+        /// view is in these eyes — it comes to their height (<see cref="EyeHeight"/>, eased: a step's bob is the view's own)
+        /// and goes with a bowing head at once (<see cref="ViewLean"/>: left behind over it, it looked out of the hood), over to
+        /// a sitting one's and back from it eased; <see cref="PlayerMotor"/> takes both.
         /// </summary>
         void ViewAtTheEyes()
         {
-            if (!m_Standing) { EyeHeight = 0f; ViewLean = Vector3.zero; return; }
-            m_Standing = false;
-            ViewLean = Vector3.ProjectOnPlane(Reach.m_EyesMoved, transform.up);
-            float over = EyesNow().y - transform.position.y;
-            EyeHeight = EyeHeight > 0f ? Mathf.Lerp(EyeHeight, over, 1f - Mathf.Exp(-EyeHeightEase * Time.deltaTime)) : over;
+            if (!m_Standing && !m_SitsUp) { EyeHeight = 0f; ViewLean = m_Bowed = m_Ahead = Vector3.zero; return; }
+            float ease = 1f - Mathf.Exp(-EyeHeightEase * m_Dt);
+            var eyes = EyesNow() - transform.position;
+            m_Bowed = m_SitsUp ? Vector3.zero : Reach.m_EyesMoved;
+            m_Ahead = Vector3.Lerp(m_Ahead, m_SitsUp ? Quaternion.Inverse(transform.rotation) * Vector3.ProjectOnPlane(eyes, transform.up) : Vector3.zero, ease);
+            ViewLean = m_Bowed + transform.rotation * m_Ahead;
+            float over = eyes.y - m_Bowed.y;
+            // (typing on one's feet: once it is there — got up from a crouch to it, it hung under the eyes for a second)
+            float gap = Mathf.Abs(over - EyeHeight);
+            m_Nods = Work.Types && !m_SitsUp && gap < (m_Nods ? NodsWithin : ThereWithin);
+            EyeHeight = EyeHeight > 0f ? Mathf.Lerp(EyeHeight, over, m_Nods ? 1f - Mathf.Exp(-TypingEase * m_Dt) : ease) : over;
+            m_Rises = Kneels || m_SitsUp ? RiseTime : Mathf.Max(0f, m_Dt > 0f ? m_Rises - m_Dt : m_Rises);
+            m_Standing = m_SitsUp = false;
+            if (Rises) EyeHeight = Mathf.Max(EyeHeight, over - HumanMath.EyesUnder);
         }
 
         /// <summary>
-        /// The owner's body's own eyes over its feet, metres (0: not standing — on a ladder, in a seat, lying): where his view
-        /// goes (<see cref="PlayerMotor"/>), so it looks out of the head and not out of the chin or the forehead.
+        /// Getting up off its knees, or out of a console's chair: the view keeps up with the head (no farther under it than <see cref="HumanMath.EyesUnder"/>)
+        /// — eased as a step's bob it was left behind in the neck, looking out through the collar.
+        /// </summary>
+        public bool Rises => m_Rises > 0f && !Kneels;
+        float m_Rises;
+        /// <summary>From the knees to standing, the view settled, seconds (the Kneel take's blend and a little more).</summary>
+        const float RiseTime = 0.7f;
+
+        /// <summary>
+        /// The owner's body's own eyes over its feet, metres (0: not standing — on a ladder, in a car's seat, lying; in a console's chair over the root of its sitting body): where his view
+        /// goes (<see cref="PlayerMotor"/>), so it looks out of the head and not out of the chin or the forehead — but for a
+        /// bow to reach something (<see cref="ViewLean"/>).
         /// </summary>
         public float EyeHeight { get; private set; }
         /// <summary>
-        /// How far the owner's body moved its eyes level this frame to help a hand reach (<see cref="HumanRigReach"/>, world):
+        /// How far the owner's body moved its eyes this frame to help a hand reach (<see cref="HumanRigReach"/>, world):
         /// his view goes with them (<see cref="PlayerMotor"/>) — a person leaning over a table looks from over the table.
         /// </summary>
         public Vector3 ViewLean { get; private set; }
         /// <summary>How fast <see cref="EyeHeight"/> follows the head, 1/s: the crouch's sinking, not a step's bob.</summary>
         const float EyeHeightEase = 6f;
+        /// <summary>...and typing on one's feet: the take nods from the keys to the screens and back, the view on the screens does not rock with it.</summary>
+        const float TypingEase = 1f;
+        /// <summary>A nod is no more than this, metres: farther off its eyes the body is getting up from a crouch, the view with it — until it is this near them.</summary>
+        const float NodsWithin = 0.12f, ThereWithin = 0.02f;
+        /// <summary>The view is there, and only the typing take's nods take the eyes off it.</summary>
+        bool m_Nods;
 
         /// <summary>
         /// After the animation and the feet, for everyone's view of the body: a crouching body brought down to
@@ -852,7 +928,7 @@ namespace Stealth.Player
         /// </summary>
         void FitCrouch()
         {
-            m_CrouchFit = Mathf.MoveTowards(m_CrouchFit, m_Crouching ? 1f : 0f, Time.deltaTime * HumanMath.CrouchFitRate);
+            m_CrouchFit = Mathf.MoveTowards(m_CrouchFit, m_Crouching && !Kneels ? 1f : 0f, Time.deltaTime * HumanMath.CrouchFitRate);
             if (m_CrouchFit <= 0f || HeadBone == null || Hips == null || FootL == null || FootR == null) return;
             BindBones();
             if (m_ThighL == null || m_ShinL == null || m_ThighR == null || m_ShinR == null) return;
@@ -867,6 +943,9 @@ namespace Stealth.Player
 
         /// <summary>A passenger in a car's seat (the player's body sets it): his legs drawn in, see <see cref="DrawKneesIn"/>.</summary>
         [System.NonSerialized] internal bool Passenger;
+
+        /// <summary>In the chair at a console's keyboard (the player's body sets it): the view stays in this head's eyes, looking at the screens.</summary>
+        [System.NonSerialized] internal bool AtDesk;
 
         /// <summary>The floor under a passenger's feet over the body's root, metres (<see cref="Vehicles.CarSeat.Height"/>).</summary>
         [System.NonSerialized] internal float SeatFloor;
@@ -939,6 +1018,52 @@ namespace Stealth.Player
             if (Held == null || Hold == null || HeadBone == null || !m_Holding) return;
             var look = Quaternion.AngleAxis(m_Look, transform.right) * transform.rotation;
             Held.SetPositionAndRotation(EyesNow() + look * HeldAt, look * HeldTurn);
+        }
+
+        /// <summary>The held tool is on its way to a thing or on it.</summary>
+        bool AtTool => Tool.Weight > 0f && Grip != null && Hold != null && m_Hold > 0f;
+
+        /// <summary>The farthest from the shoulder the right wrist gets while it turns the tool on the thing the trunk leans for.</summary>
+        Vector3 ToolWrist()
+        {
+            Vector3 Wrist(float spin)
+            {
+                HeldGripRules.AtWork(FacesTool, Tool.Tip, Tool.End, Tool.LeansFor, Tool.Into, spin, out var at, out var turn);
+                return at + turn * Hold.Wrist;
+            }
+            Vector3 a = Wrist(Tool.SpinFrom), b = Wrist(Tool.SpinTo), shoulder = m_UpperArmR != null ? m_UpperArmR.position : transform.position;
+            return (a - shoulder).sqrMagnitude > (b - shoulder).sqrMagnitude ? a : b;
+        }
+
+        /// <summary>
+        /// Which way one faces with a tool at its thing: a wall squarely, wherever the look (and the body under it) turns — with the
+        /// body the wrist swung round the tool as its owner looked over to the next screw; a floor as the body stands.
+        /// </summary>
+        Quaternion FacesTool
+        {
+            get
+            {
+                var level = Vector3.ProjectOnPlane(Tool.Into, transform.up);
+                return level.magnitude > 0.3f * Tool.Into.magnitude ? Quaternion.LookRotation(level, transform.up) : transform.rotation;
+            }
+        }
+
+        /// <summary>
+        /// After the held thing has its place before the eyes: a tool at work goes from there to its thing
+        /// (<see cref="Tool"/>); the hand is then brought to it as to any held thing (<see cref="HoldInView"/>).
+        /// </summary>
+        void PlaceTool()
+        {
+            if (!AtTool) return;
+            HeldGripRules.AtWork(FacesTool, Tool.Tip, Tool.End, Tool.Point, Tool.Into, Tool.Spin, out var at, out var turn);
+            // (out of the arm's reach: as near as it gets, not out of the hand)
+            if (Reach.ArmNow(false, out var shoulder, out float arm) && m_ClavicleR != null)
+            {
+                var wrist = at + turn * Hold.Wrist;
+                shoulder = ReachRules.Stretched(m_ClavicleR.position, shoulder, wrist, ReachRules.Stretch(m_ClavicleR.position, shoulder, wrist, arm));
+                HeldGripRules.AsFarAsTheArm(shoulder, arm * ReachRules.StretchArm, Hold.Wrist, Tool.End, Tool.Point, ref at, ref turn);
+            }
+            Grip.SetPositionAndRotation(Vector3.Lerp(Grip.position, at, Tool.Weight), Quaternion.Slerp(Grip.rotation, turn, Tool.Weight));
         }
 
         /// <summary>

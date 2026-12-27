@@ -78,23 +78,26 @@ namespace Stealth.Player
         public const float MaxHeadYaw = 110f, NeckShare = 0.4f;
 
         /// <summary>
-        /// How far the wrist is twisted on a safe's dial, degrees (about the dial's axis out of the door): the dial's turn, but
-        /// a wrist turns only so far — within ±<see cref="DialRollSpan"/>/2 it follows the knob, then it lets go and takes a
+        /// How far the wrist is twisted on a dial, degrees (about the dial's axis out of the door): the dial's turn, but
+        /// a wrist turns only so far — within ±<paramref name="span"/>/2 it follows the knob, then it lets go and takes a
         /// new hold (pure: every peer twists the same from the replicated turn).
         /// </summary>
-        public static float DialRoll(float turn) => Mathf.Repeat(-turn * 360f + DialRollSpan / 2f, DialRollSpan) - DialRollSpan / 2f;
+        public static float DialRoll(float turn, float span = DialRollSpan) => Mathf.Repeat(-turn * 360f + span / 2f, span) - span / 2f;
 
         /// <summary>The wrist's twist on a dial between two holds, degrees.</summary>
         public const float DialRollSpan = 90f;
-        /// <summary>The wrist on a safe's dial: out of the knob's face (the fist is round the knob), and a little under its middle, metres for a person of scale 1.</summary>
-        public const float DialWristOut = 0.09f, DialWristDrop = 0.025f;
+        /// <summary>...on a power dial, which stops at ±135° (<see cref="Level.ChargePower.Angle"/>): a little more, or the hand would let go for a new hold at the very stop.</summary>
+        public const float PowerRollSpan = 96f;
+        /// <summary>How fast the wrist goes back for a new hold of a dial, degrees a second.</summary>
+        public const float DialRegrip = 700f;
 
         /// <summary>The speed the walk blend gets: none in a seat (riding in the car is not walking) or busy with the hands.</summary>
         public static float WalkSpeed(float speed, bool seated) => seated ? 0f : speed;
 
-        /// <summary>What the body is busy with: a ladder first, then a terminal, then the hands at work.</summary>
-        public static BodyPose PoseOf(bool climbing, bool atTerminal, bool working, bool struggling = false) =>
-            climbing ? BodyPose.Ladder : struggling ? BodyPose.Struggle : atTerminal ? BodyPose.Terminal : working ? BodyPose.Work : BodyPose.None;
+        /// <summary>What the body is busy with: a ladder first, then a terminal (in its chair or before it), then the hands at work (on its knees, if the work is low).</summary>
+        public static BodyPose PoseOf(bool climbing, bool atTerminal, bool working, bool struggling = false, bool kneeling = false, bool sitting = false) =>
+            climbing ? BodyPose.Ladder : struggling ? BodyPose.Struggle : sitting ? BodyPose.Sit : atTerminal ? BodyPose.Terminal
+            : kneeling ? BodyPose.Kneel : working ? BodyPose.Work : BodyPose.None;
 
         /// <summary>The pose the rig shows: lying or seated, the body is busy with nothing else.</summary>
         public static BodyPose Shown(BodyPose pose, bool downed, bool seated) => downed || seated ? BodyPose.None : pose;
@@ -123,7 +126,7 @@ namespace Stealth.Player
         /// works, the right keeps its tool). Seated a passenger's (a newcomer's seat's, a bench's) hand still holds it.
         /// </summary>
         public static bool Carries(bool holding, bool downed, bool driving, BodyPose pose) =>
-            holding && !downed && !driving && pose is BodyPose.None or BodyPose.Work;
+            holding && !downed && !driving && pose is BodyPose.None or BodyPose.Work or BodyPose.Kneel;
 
         /// <summary>
         /// Where a held thing's grip is in the carrying hand (palm up, the fingers folded over it): by the knuckles, a
@@ -281,6 +284,9 @@ namespace Stealth.Player
         /// </summary>
         public static float PlantShift(float lowerAnkle, float floor, float ankleHeight) =>
             Mathf.Clamp(floor + ankleHeight - lowerAnkle, -0.15f, 0.08f);
+
+        /// <summary>The view of a person getting up off their knees is no farther than this under their eyes, metres (<see cref="HumanRig.Rises"/>).</summary>
+        public const float EyesUnder = 0.015f;
 
         /// <summary>
         /// The speeds the walking takes step at, metres a second (Tools/Blender/humanlib/anim.py: a planted foot goes back

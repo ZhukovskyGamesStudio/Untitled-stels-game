@@ -76,19 +76,6 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheEyesStandFarEnoughToSeeEveryMonitor()
-        {
-            // three monitors on a desk (1.5 m wide, 0.35 m high) seen with a 60° camera at 16:9
-            float d = MonitorRules.FitDistance(0.75f, 0.175f, 60f, 16f / 9f);
-            float tanV = Mathf.Tan(30f * Mathf.Deg2Rad), tanH = tanV * 16f / 9f;
-            Assert.GreaterOrEqual(d * tanH, 0.75f, "the width fits");
-            Assert.GreaterOrEqual(d * tanV, 0.175f, "the height fits");
-            Assert.Less(d, 1.2f, "and no further than a seat at the desk");
-            Assert.Greater(MonitorRules.FitDistance(0.75f, 0.4f, 60f, 1f), d, "a narrower window stands back further");
-            Assert.Greater(MonitorRules.FitDistance(0.25f, 0.6f, 60f, 16f / 9f), MonitorRules.FitDistance(0.25f, 0.3f, 60f, 16f / 9f), "two rows: further than one");
-        }
-
-        [Test]
         public void TheKioskShowsItsFloorsSideBySideOnItsOneScreen()
         {
             Assert.AreEqual((1, 1), MonitorRules.Grid(1));

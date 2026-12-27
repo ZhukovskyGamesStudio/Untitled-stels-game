@@ -276,11 +276,14 @@ def model_operator_chair():
     duty officer sits in through a twelve-hour shift. Real construction (intensive-use chair): a heavy black nylon
     five-star base 0.56 across on 65 mm twin-wheel castors; a gas column in a three-step shroud; a big synchro
     mechanism with two paddles on the right and a tension crank under the front; a deep moulded-foam seat 52 x 52 cm,
-    10 cm thick, top at 0.56, with bolsters and a waterfall front, on its pan; a tall contoured back (52 x 48 cm, lumbar
+    10 cm thick, top at 0.505, with bolsters and a waterfall front, on its pan; a tall contoured back (52 x 48 cm, lumbar
     bulge, wings) set into a full plastic outer shell; a headrest cushion on its own shell carried by a flat steel bar
     sliding in a sleeve on the back of the shell; a broad steel spine; arm columns (an L of steel from under the pan in a
     plastic cover with the height button) under wide soft pads. Reads from 4 m: the tall dark back with the separate
-    headrest over it, the big black star and castors, the arm columns, the welt seams round seat, back and headrest."""
+    headrest over it, the big black star and castors, the arm columns, the welt seams round seat, back and headrest.
+    Drawn below with the gas column up (seat top 0.56), then let down LOWERED on it to the height one types at: at a
+    0.75 m console the sitter's thighs go under the top (0.71) and the arm pads with them."""
+    LOWERED = 0.055
     parts = {}
     # --- base (black nylon), chrome column, castors
     r_tip = 0.278
@@ -386,6 +389,8 @@ def model_operator_chair():
     det += shapebake.rivets([to_world(Vector((sx * 0.032, y_bar + 0.0245, bh / 2 - 0.08))) for sx in (-1, 1)], axis="Y", r=0.004)
     for sx, axis in ((-1, "-X"), (1, "X")):
         det += shapebake.rivets([(sx * 0.1205, y, 0.41) for y in (-0.08, 0.1)], axis=axis, r=0.0055)
+    for bm in det + [b for name, bms in parts.items() if name not in ("AccentBase", "AccentCastor") for b in bms]:
+        bmesh.ops.translate(bm, vec=(0, 0, -LOWERED), verts=bm.verts)
     shapebake.detail("operator_chair", det, waves=0.0)
     return export("operator_chair", parts)
 

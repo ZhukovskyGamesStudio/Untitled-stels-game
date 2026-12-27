@@ -371,6 +371,7 @@ namespace Stealth.EditorTools
                     var go = LevelPrefabBuilder.PropObject(kind.ToString(), file, body, accent, eye, collider: !NoCollider.Contains(kind));
                     PaintTrim(go, trim);
                     if (kind == PropKind.HandDryer) DressDryer(go);
+                    if (kind == PropKind.OperatorChair) LevelPrefabBuilder.Rolling(go, 0.475f); // (the foam at 0.505 gives: office_seating2.py)
                     if (PropOpening.Opens.Contains(kind)) LevelPrefabBuilder.Opening(go, kind); // (one list of what opens: the furnisher's — two lists had drifted apart)
                     if (EmptyInside.Contains(kind)) go.GetComponent<Stealth.Items.Storage>().NoLoot = true;
                     if (kind == PropKind.DrugDispenser) LockLikeASafe(go);

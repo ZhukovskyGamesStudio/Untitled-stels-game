@@ -55,6 +55,8 @@ namespace Stealth.Net
         readonly NetworkVariable<int> m_Dial = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         // the vault panel the player works and its face (PlayerController.ConsolePacked): everyone sees its toggles, lamps, keys and knob
         readonly NetworkVariable<int> m_Console = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        /// <summary>What the player's hands do with which thing (PlayerHandWork.Packed, HandAct): everyone sees the hand on the door, the key, the screw.</summary>
+        readonly NetworkVariable<long> m_HandWork = new(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         /// <summary>The person from the character editor (PlayerController.Look, HumanLookRules.Save): purely visual, the owner's word.</summary>
         readonly NetworkVariable<FixedString128Bytes> m_Look = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         readonly NetworkVariable<FixedString32Bytes> m_Name = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
@@ -99,6 +101,7 @@ namespace Stealth.Net
             m_Pose.OnValueChanged += (_, _) => Pull();
             m_Dial.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.SafeCracking.ApplyDial(now); };
             m_Console.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.VaultPanels.ApplyConsole(now); };
+            m_HandWork.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.HandWork.Apply(now); };
             m_Name.OnValueChanged += (_, _) => Pull();
             m_Look.OnValueChanged += (_, now) => { if (!IsOwner) m_Player.BodyView.ApplyLook(now.ToString()); };
             m_Identity.OnValueChanged += (_, now) => m_Player.Placement.ApplyIdentity(now.ToString());
@@ -114,6 +117,7 @@ namespace Stealth.Net
             if (!IsOwner) m_Player.ApplyCarSpot(m_CarSpot.Value);
             if (!IsOwner) m_Player.SafeCracking.ApplyDial(m_Dial.Value);
             if (!IsOwner) m_Player.VaultPanels.ApplyConsole(m_Console.Value);
+            if (!IsOwner) m_Player.HandWork.Apply(m_HandWork.Value);
             Pull();
         }
 
@@ -159,6 +163,7 @@ namespace Stealth.Net
             NetSync.Set(m_CarSpot, m_Player.CarSpot);
             NetSync.Set(m_Dial, m_Player.DialPacked);
             NetSync.Set(m_Console, m_Player.ConsolePacked);
+            NetSync.Set(m_HandWork, m_Player.HandWork.Packed);
             if (m_PushedLook != m_Player.LookSaved)
             {
                 m_PushedLook = m_Player.LookSaved;

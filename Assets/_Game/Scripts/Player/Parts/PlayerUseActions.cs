@@ -186,6 +186,7 @@ namespace Stealth.Player
             float hold = m_Player.UseTarget.HoldTime;
             bool done = hold <= 0f ? Controls.Pressed(GameAction.Interact) : holdE && m_UseHeld.Hold(m_Player.UseTarget, m_Player.Loadout.WorkDt, hold);
             m_Player.UseProgress = hold > 0f ? m_UseHeld.Of(m_Player.UseTarget) / hold : 0f; // the ring is a share of the hold, not seconds
+            if (hold > 0f && holdE) m_Player.HandWork.Works(m_Player.UseTarget, done ? 1f : m_Player.UseProgress); // (done, its count is back at nothing)
             if (!done) return;
             UseWaitRelease = true; // one use per press
             if (m_Player.UseTarget is NameSign sign) { sign.Copy(); return; } // a showroom sign: its name into this player's clipboard, here
@@ -197,7 +198,8 @@ namespace Stealth.Player
             if (m_Player.UseTarget is Vehicles.CarTerminal terminal && !terminal.Ask()) return; // the car's terminal: the AI answers here; the server only gives an errand
             if (m_Player.UseTarget.Kind == UseKind.CarOut) m_OutByDoor = true;
             if (m_Player.UseTarget.Kind == UseKind.SafeKey) m_Player.Noise.WorkNoise(Tuning.Player.Noise.KeysRadius); // (a key of a keypad: a wrong code's clank is the server's, GameCodeSafes)
-            Use(m_Player.UseTarget.Kind, m_Player.UseTarget.Index);
+            if (hold > 0f) Use(m_Player.UseTarget.Kind, m_Player.UseTarget.Index); // (the hands were at it all along)
+            else m_Player.HandWork.Use(m_Player.UseTarget);
         }
 
         /// <summary>Owner: a thing used, asked of the server; the HUD's speaker shows how loud it is (the server makes the robots' noise when it is done).</summary>

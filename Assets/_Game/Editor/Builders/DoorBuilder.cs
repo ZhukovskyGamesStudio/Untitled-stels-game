@@ -260,6 +260,9 @@ namespace Stealth.EditorTools
             return m;
         }
 
+        /// <summary>How thick a lever and a pull bar are from their middle line, metres (doors.py door_lever, door_pull).</summary>
+        const float LeverRadius = 0.0095f, PullRadius = 0.014f;
+
         internal static GameObject BuildHingedDoor(string name, DoorKind kind, float nominal, string leaf, string second, string paint, string accent, string frame,
             bool exterior = false)
         {
@@ -335,6 +338,7 @@ namespace Stealth.EditorTools
             float leafH = height - lining - 0.012f;
             const float ModelW = 0.8f, ModelH = 2.24f;
             var mHw = M(accent);
+            var bars = new List<DoorBar>(); // what a hand takes: each leaf's front, then its back (DoorHandle.Bars)
             Transform Leaf(string hingeName, float side, float w, string model, bool hardware)
             {
                 var hinge = Child(root.transform, hingeName, new Vector3(side * (edge - (both ? t / 2f : 0f)), 0f, hingeZ)).transform;
@@ -353,8 +357,13 @@ namespace Stealth.EditorTools
                     BlocksLight(leafGo);
                     if (hardware)
                         // (where the levers are: DoorRulesTests finds the handle by them)
-                        foreach (var (lever, z) in new[] { ("LeverA", leafZ + t / 2f), ("LeverB", leafZ - t / 2f) })
-                            Child(hinge, lever, new Vector3(w - 0.075f, 1.0f, z));
+                        // (one mesh with the leaf: they do not turn under a hand)
+                        foreach (var (lever, back) in new[] { ("LeverA", false), ("LeverB", true) })
+                        {
+                            var at = Child(hinge, lever, new Vector3(w - 0.075f, 1.0f, leafZ + (back ? -t / 2f : t / 2f)));
+                            at.transform.localScale = new Vector3(1f, 1f, back ? -1f : 1f);
+                            bars.Add(new DoorBar { On = at.transform, Middle = new Vector3(-0.075f, -0.0025f, 0.0953f - t / 2f), Along = Vector3.left, Radius = LeverRadius });
+                        }
                     return hinge;
                 }
                 var body = Model(model);
@@ -374,7 +383,7 @@ namespace Stealth.EditorTools
                 BlocksLight(body);
                 float free = w - 0.075f; // the handle side, from the hinges
                 float faceF = leafZ + t / 2f, faceB = leafZ - t / 2f;
-                void Piece(string file, string partName, Vector3 at, bool back, Material mat)
+                Transform Piece(string file, string partName, Vector3 at, bool back, Material mat)
                 {
                     var go = Model(file);
                     go.name = partName;
@@ -386,29 +395,48 @@ namespace Stealth.EditorTools
                         r.sharedMaterial = r.gameObject.name.StartsWith("Eye") ? M("PropScreen") : r.gameObject.name.StartsWith("Body") ? M("Metal") : mat;
                         r.shadowCastingMode = ShadowCastingMode.Off;
                     }
+                    return go.transform;
+                }
+                void Levers(Material mat)
+                {
+                    foreach (bool back in new[] { false, true })
+                        bars.Add(new DoorBar
+                        {
+                            On = Piece("door_lever", back ? "LeverB" : "LeverA", new Vector3(free, 1.0f, back ? faceB : faceF), back, mat),
+                            Middle = new Vector3(-0.078f, -0.0015f, 0.0595f), Along = Vector3.left, Radius = LeverRadius, Turns = true,
+                        });
                 }
                 if (hardware)
                 {
                     switch (kind)
                     {
                         case DoorKind.Wood: case DoorKind.WoodDouble: case DoorKind.Clinic:
-                            Piece("door_lever", "LeverA", new Vector3(free, 1.0f, faceF), false, mHw);
-                            Piece("door_lever", "LeverB", new Vector3(free, 1.0f, faceB), true, mHw);
+                            Levers(mHw);
                             break;
                         case DoorKind.Steel:
-                            Piece("door_lever", "LeverA", new Vector3(free, 1.0f, faceF), false, M("Metal"));
-                            Piece("door_lever", "LeverB", new Vector3(free, 1.0f, faceB), true, M("Metal"));
+                            Levers(M("Metal"));
                             Piece("door_closer", "Closer", new Vector3(0.22f, leafH - 0.06f, faceF), false, M("Metal"));
                             break;
                         case DoorKind.Entrance:
-                            Piece("door_pull", "PullA", new Vector3(free - 0.02f, 1.1f, faceF), false, M("Metal"));
-                            Piece("door_pull", "PullB", new Vector3(free - 0.02f, 1.1f, faceB), true, M("Metal"));
+                            foreach (bool back in new[] { false, true })
+                                bars.Add(new DoorBar
+                                {
+                                    On = Piece("door_pull", back ? "PullB" : "PullA", new Vector3(free - 0.02f, 1.1f, back ? faceB : faceF), back, M("Metal")),
+                                    Middle = new Vector3(0f, 0f, 0.07f), Along = Vector3.up, Radius = PullRadius,
+                                });
                             Piece("door_closer", "Closer", new Vector3(0.22f, leafH - 0.06f, faceF), false, M("Metal"));
                             Piece("intercom", "Intercom", new Vector3(free - 0.2f, 1.42f, faceF), false, M("Metal"));
                             break;
                         case DoorKind.ClinicSwing:
                             foreach (float f in new[] { faceF + 0.003f, faceB - 0.003f })
                                 ChamferBox(hinge, "PushPlate", new Vector3(w - 0.12f, 1.25f, f), new Vector3(0.1f, 0.3f, 0.006f), M("Metal"), 0.002f);
+                            foreach (bool back in new[] { false, true })
+                            {
+                                // (nothing to take: the palm on the plate, DoorHandle.PalmOff from here)
+                                var at = Child(hinge, back ? "PushB" : "PushA", new Vector3(w - 0.12f, 1.25f, back ? faceB - 0.006f : faceF + 0.006f) - DoorHandle.PalmOff).transform;
+                                at.localScale = new Vector3(1f, 1f, back ? -1f : 1f);
+                                bars.Add(new DoorBar { On = at });
+                            }
                             break;
                     }
                 }
@@ -459,7 +487,9 @@ namespace Stealth.EditorTools
             float unitY = kind == DoorKind.ClinicSwing ? 0.86f : KeyLockY; // (under a swing door's push plate)
             LockUnits(door, door.Swing, door.Swing.TransformPoint(new Vector3(keyX, unitY, leafZ + t / 2f)), door.Swing.TransformPoint(new Vector3(keyX, unitY, leafZ - t / 2f)));
             if (bakedModel != null) Object.DestroyImmediate(bakedModel); // (the model's empty holder: its pieces are taken)
-            root.AddComponent<DoorHandle>().Door = door;
+            var handle = root.AddComponent<DoorHandle>();
+            handle.Door = door;
+            handle.Bars = bars.ToArray();
             Muffles(root, SoundMaterial.Door); // (only while shut: an open leaf is not in LevelMetrics.SolidMask)
             return root;
         }

@@ -116,7 +116,7 @@ namespace Stealth.Items
         /// <summary>A frame at the dial: it turns on to where it is going, its lamps show the numbers found; false once it stands and nobody is at it.</summary>
         bool Step()
         {
-            bool turns = PoseDial();
+            bool turns = PoseDial(Time.deltaTime);
             bool worked = Time.frameCount - m_FoundAt <= 2;
             ShowDigits(Opened ? -1 : HasCode ? m_Entry : Found);
             return turns || worked;
@@ -215,13 +215,13 @@ namespace Stealth.Items
         }
 
         /// <summary>The dial a frame nearer to its target; false — it stands there.</summary>
-        bool PoseDial()
+        internal bool PoseDial(float dt)
         {
             if (m_Dial.Count == 0) return false;
             float was = m_DialShown;
             // the shorter way round, quickly (a remote player's turns come a tick at a time)
             float d = Mathf.Repeat(m_DialTarget - m_DialShown + 0.5f, 1f) - 0.5f;
-            m_DialShown = Mathf.Repeat(m_DialShown + d * Mathf.Min(1f, Time.deltaTime * 20f), 1f);
+            m_DialShown = Mathf.Repeat(m_DialShown + d * Mathf.Min(1f, dt * 20f), 1f);
             if (Mathf.Abs(d) < 1e-4f) m_DialShown = m_DialTarget;
             if (m_PosedAt >= 0f && Mathf.Approximately(was, m_DialShown)) return m_DialShown != m_DialTarget;
             m_PosedAt = Time.time;

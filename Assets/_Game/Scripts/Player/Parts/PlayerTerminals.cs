@@ -91,10 +91,10 @@ namespace Stealth.Player
         }
 
         /// <summary>
-        /// Owner: E at a terminal sits down at it. At a map terminal the house's map opens on the whole screen (the HUD's big
+        /// Owner: E at a terminal sits down at it, the eyes go to its monitors (<see cref="ShowTerminalView"/>). At a map terminal
+        /// the house's map opens over them on the whole screen (the HUD's big
         /// map, one floor at a time: the wheel, A/D or the mouse buttons flip the floors — user, 2026-12-14: the old way back);
-        /// at the others the eyes go to its monitors (<see cref="ShowTerminalView"/>), they show what it does (the cameras'
-        /// pictures, the hacking list). At the hacking terminal A/D (or the
+        /// at the others they show what it does (the cameras' pictures, the hacking list). At the hacking terminal A/D (or the
         /// mouse buttons, the wheel) pick a robot on its list and holding E hacks it (a charge of the terminal is spent on the
         /// server). A tap of E or Esc stands up.
         /// </summary>
@@ -140,7 +140,11 @@ namespace Stealth.Player
                          - (Controls.Pressed(GameAction.Left) || Controls.AltClickPressed || scroll < 0f ? 1 : 0);
                 int floors = Mathf.Max(1, ActiveLevel.Layout != null ? ActiveLevel.Layout.Floors : 1);
                 int floor = Mathf.Clamp(Floor + step, 0, floors - 1);
-                if (floor != Floor) TerminalKeySound();
+                if (floor != Floor)
+                {
+                    TerminalKeySound();
+                    m_Player.HandWork.Flips(floor < Floor);
+                }
                 Floor = floor;
                 return;
             }
@@ -161,7 +165,11 @@ namespace Stealth.Player
             int shown = TerminalAt;
             if (Controls.Pressed(GameAction.Right) || Controls.ClickPressed || wheel < 0f) TerminalAt++;
             if (Controls.Pressed(GameAction.Left) || Controls.AltClickPressed || wheel > 0f) TerminalAt--;
-            if (TerminalAt != shown) TerminalKeySound();
+            if (TerminalAt != shown)
+            {
+                TerminalKeySound();
+                m_Player.HandWork.Flips(TerminalAt < shown);
+            }
             int n = TerminalList.Count;
             TerminalAt = (TerminalAt % n + n) % n;
             var view = TerminalList[TerminalAt];
@@ -208,7 +216,7 @@ namespace Stealth.Player
             Floor = Mathf.Max(0, LevelLayout.FloorOf(m_Player.transform.position.y)); // the map opens on the floor one stands on
             m_TerminalWaitRelease = waitRelease; // the E that sat us down is not a hack
             m_TerminalPress = waitRelease ? -1f : 0f; // …nor a tap to leave
-            m_TerminalLook = 0f;
+            if (!m_AtKeys) m_TerminalLook = 0f;
         }
 
         /// <summary>Test hook: the next robot on the hacking terminal's list (as if D was pressed).</summary>
@@ -222,29 +230,52 @@ namespace Stealth.Player
             m_Player.TerminalView = null;
             SendTerminalState(-1, true);
             TerminalHold = 0f;
-            if (m_Player.Camera == null) return;
-            m_Player.Camera.transform.localPosition = Vector3.zero;
-            m_Player.Camera.transform.localRotation = Quaternion.identity;
+            if (!m_AtKeys) m_TerminalLook = 0f; // (off the keys the look comes back by itself: LookBack)
         }
 
-        /// <summary>How far the eyes have gone from the head to the terminal's monitors (0..1) and how fast, a second.</summary>
+        /// <summary>How far the look has gone from where the head has it to the terminal's monitors (0..1) and how fast, a second.</summary>
         float m_TerminalLook;
 
         const float TerminalLookRate = 3.5f;
 
+        /// <summary>The look is on the screens of a terminal the hands work, or on its way there or back; which way that is, and how wide (degrees).</summary>
+        bool m_AtKeys;
+        Quaternion m_ScreensLook;
+        float m_ScreensFov;
+
         /// <summary>
-        /// Owner at a terminal: the eyes go to its monitors and stay there — in front of them, as far as it takes to see every
-        /// lit one comfortably (<see cref="SecurityTerminal.ViewPose"/>), easing over from the head (like a safe's dial: no
-        /// screen of the HUD, nothing to steer).
+        /// Owner at a terminal (like a safe's dial: no screen of the HUD but the map, nothing to steer): the view stays in the
+        /// body's own eyes, which sit, stand or crouch before it with the hands on it, and only turns to the monitors, as wide as it
+        /// takes to see every lit one and the hands (<see cref="SecurityTerminal.LookFrom"/>) — put before the monitors on its own,
+        /// it was inside the chest that sat there.
         /// </summary>
-        internal void ShowTerminalView()
+        internal void ShowTerminalView(float dt)
         {
             var t = m_Player.UsingTerminal;
-            var head = m_Player.Camera.transform.parent;
-            if (t == null || head == null || t.Kind == TerminalKind.Map || !t.ViewPose(m_Player.Camera.fieldOfView, m_Player.Camera.aspect, out var at, out var rotation)) return;
-            m_TerminalLook = Mathf.MoveTowards(m_TerminalLook, 1f, TerminalLookRate * Time.unscaledDeltaTime);
-            float k = m_TerminalLook * m_TerminalLook * (3f - 2f * m_TerminalLook);
-            m_Player.Camera.transform.SetPositionAndRotation(Vector3.Lerp(head.position, at, k), Quaternion.Slerp(head.rotation, rotation, k));
+            var camera = m_Player.Camera;
+            if (t == null) return;
+            // (the camera is on the head itself, not under it: the motor has put it in the body's eyes this frame, and this goes on from there)
+            if (!t.LookFrom(camera.transform.position, camera.aspect, out var look, out float fov)) return;
+            (m_AtKeys, m_ScreensLook, m_ScreensFov) = (true, look, fov);
+            m_TerminalLook = Mathf.MoveTowards(m_TerminalLook, 1f, TerminalLookRate * dt);
+            LookAtScreens(camera);
+        }
+
+        /// <summary>The eyes stay where the body has them: only their look turns to the screens.</summary>
+        void LookAtScreens(Camera camera)
+        {
+            float k = Mathf.SmoothStep(0f, 1f, m_TerminalLook);
+            camera.transform.rotation = Quaternion.Slerp(camera.transform.rotation, m_ScreensLook, k);
+            camera.fieldOfView = Mathf.Lerp(camera.fieldOfView, m_ScreensFov, k); // (the motor sets the player's own every frame)
+        }
+
+        /// <summary>Owner, away from a terminal the hands worked: the look comes back from the screens to where the head looks, as it went there.</summary>
+        internal void LookBack(float dt)
+        {
+            if (!m_AtKeys) return;
+            m_TerminalLook = Mathf.MoveTowards(m_TerminalLook, 0f, TerminalLookRate * dt);
+            if (m_TerminalLook <= 0f || m_Player.Downed) { m_AtKeys = false; m_TerminalLook = 0f; }
+            else LookAtScreens(m_Player.Camera);
         }
 
         /// <summary>

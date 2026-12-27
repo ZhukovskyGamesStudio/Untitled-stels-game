@@ -2,12 +2,13 @@
 
 - vent_duct: the sheet-metal lining of the hole (1.0 x 1.5 m clear, through a 0.3 m wall) with folded seams along its
   corners, and a flange on both faces of the wall with screws round it;
-- vent_grille: the grille (0.96 x 1.46 m): a bevelled frame, seven louvres, a screw in each corner, a pull tab.
+- vent_grille: the grille (0.96 x 1.46 m): a bevelled frame, seven louvres, a pull tab, and in each corner of the frame a
+  cross-head screw, a part of its own (Screw0..3: a player turns them out one by one, VentGrille.Screws).
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/vent.py -- Assets/_Game/Art/Models
 
 Both along X (the wall's length), the duct's floor at z = 0 (the builder lifts it to the sill), the wall's thickness
-along Y; the grille's foot at z = 0, its face towards -Y. One part each, Body (the builder paints it metal).
+along Y; the grille's foot at z = 0, its face towards -Y. Everything but the screws is one part, Body (the builder paints it metal).
 """
 import math
 import os
@@ -58,6 +59,17 @@ def duct():
     export("vent_duct")
 
 
+def screw(x, z):
+    """A screw through the frame's corner: a cross head on its face, the shank through it, its end with a cross too on the
+    back (a crawler works it from inside); seen when it comes out."""
+    def head(radius, depth, y, face):
+        bm = s.rcyl(radius, depth, (x, y, z), axis="Y", seg=14, r=0.002)
+        for size in ((0.0024, 0.006, radius * 1.4), (radius * 1.4, 0.006, 0.0024)):
+            bm = s.boolean(bm, s.rbox(size, (x, face, z), r=0, seg=1), "DIFFERENCE")
+        return bm
+    return [head(0.011, 0.007, -0.0145, -0.018), s.rcyl(0.005, 0.026, (x, 0, z), axis="Y", seg=10, r=0.001), head(0.009, 0.006, 0.013, 0.016)]
+
+
 def grille():
     gw, gh, b = W - 2 * SHEET, H - 2 * SHEET, 0.05
     parts = [s.rbox((gw, 0.025, b), (0, 0, gh - b / 2), r=0.008, seg=2), s.rbox((gw, 0.025, b), (0, 0, b / 2), r=0.008, seg=2)]
@@ -67,11 +79,10 @@ def grille():
         s.place(slat, rot=(math.radians(35), 0, 0))
         s.place(slat, (0, 0, gh * i / 8))
         parts.append(slat)
-    for x in (-1, 1):                                              # a screw in each corner of the frame
-        for z in (b / 2, gh - b / 2):
-            parts.append(s.rcyl(0.01, 0.008, (x * (gw / 2 - b / 2), -0.014, z), axis="Y", seg=10, r=0.002))
     parts.append(s.rbox((0.08, 0.02, 0.03), (0, -0.02, b / 2), r=0.008, seg=1))       # the pull tab at its foot
     s.part("Body", parts)
+    for i, (x, z) in enumerate(((-1, 1), (1, 1), (1, -1), (-1, -1))):
+        s.part(f"Screw{i}", screw(x * (gw / 2 - b / 2), gh / 2 + z * (gh / 2 - b / 2)))
     export("vent_grille")
 
 

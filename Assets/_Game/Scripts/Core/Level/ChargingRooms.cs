@@ -48,6 +48,16 @@ namespace Stealth.Level
         /// <summary>The dial's turn for a setting, degrees clockwise as seen from the front (0 at 100 %).</summary>
         public static float Angle(float level) => (level - Default) / Default * HalfSweep;
 
+        /// <summary>
+        /// The dial a moment later on its way from <paramref name="shown"/> to <paramref name="level"/>: a hand's turn of it — many steps at an
+        /// even pace, the last one slowing down (the server's setting is there at once, the hand and the knob follow).
+        /// </summary>
+        public static float Turned(float shown, int level, float dt) =>
+            Mathf.MoveTowards(shown, level, Mathf.Clamp(Mathf.Abs(level - shown) * TurnEase, TurnSlowest, TurnFastest) * dt);
+
+        /// <summary>How a hand turns the dial: it slows down to its setting (1/s), but never under the slowest, nor goes over the fastest, steps a second.</summary>
+        const float TurnEase = 10f, TurnSlowest = 2f, TurnFastest = 14f;
+
         /// <summary>A request to set terminal <paramref name="terminal"/>'s dial (one int: the use's index).</summary>
         public static int Pack(int terminal, int level) => terminal * Span + Mathf.Clamp(level, 0, Steps);
         public static (int terminal, int level) Unpack(int packed) => (packed / Span, packed % Span);

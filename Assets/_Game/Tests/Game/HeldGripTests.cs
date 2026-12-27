@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using Stealth.Configs;
 using Stealth.Player;
 using UnityEngine;
 
@@ -192,6 +193,80 @@ namespace Stealth.Tests
             Assert.Greater(right.Wrist.x, 0.15f, "the right hand on the sheet's right part");
             Assert.AreEqual(-right.Wrist.x, left.Wrist.x, 1e-4f);
             Assert.Less(Mathf.Abs(right.Wrist.x), 0.4f);
+        }
+
+        /// <summary>
+        /// Both hands get to their places on the open map, whoever is short or tall, before their own eyes and (<paramref name="seen"/>)
+        /// before a teammate's, looking level, up over it and down at it: an arm short of it comes nearer to the body, its fingers through the paper.
+        /// </summary>
+        [Test]
+        public void BothHandsReachTheOpenMap([Values(0.93f, 1f, 1.07f)] float size, [Values(false, true)] bool seen, [Values(-40f, 0f, 30f)] float pitch)
+        {
+            const float dt = 1f / 30f;
+            var grips = UnityEditor.AssetDatabase.LoadAssetAtPath<HeldGrips>("Assets/_Game/Data/HeldGrips.asset");
+            var go = Object.Instantiate(GameConfig.Load().Styles.PlayerHumans[0]);
+            var head = new GameObject("View").transform;
+            try
+            {
+                go.transform.localScale *= size;
+                var sheet = Object.Instantiate(TestAssets.Player.GetComponent<PlayerController>().HeldMap, head, false).transform;
+                sheet.gameObject.SetActive(true);
+                var turn = HeldGripRules.MapTurn(pitch);
+                sheet.SetLocalPositionAndRotation(turn * HeldGripRules.MapFromEyes, turn);
+                var rig = go.GetComponent<HumanRig>();
+                rig.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                rig.Animator.Rebind();
+                rig.Eyes = seen ? null : head;
+                rig.Grip = sheet;
+                rig.Held = seen ? sheet : null;
+                (rig.HeldAt, rig.HeldTurn) = (turn * HeldGripRules.MapFromEyes, turn);
+                (rig.Hold, rig.HoldLeft) = (grips.Map(false), grips.Map(true));
+                rig.Cupped = true;
+                for (int i = 0; i < 45; i++)
+                {
+                    head.SetPositionAndRotation(Vector3.up * (rig.EyeHeight > 0f ? rig.EyeHeight : 1.65f * size) + rig.ViewLean, Quaternion.Euler(pitch, 0f, 0f));
+                    rig.Pose(0f, false, false, pitch, holding: true);
+                    if (i == 0) rig.Settle();
+                    rig.Animator.Update(dt);
+                    rig.AfterAnimation(dt);
+                }
+                float Off(HeldGrip g, HumanBodyBones hand) => (sheet.position + sheet.rotation * g.Wrist - rig.Animator.GetBoneTransform(hand).position).magnitude;
+                Assert.Less(Off(rig.Hold, HumanBodyBones.RightHand), 0.004f, "the right hand is short of its place");
+                Assert.Less(Off(rig.HoldLeft, HumanBodyBones.LeftHand), 0.004f, "the left hand is short of its place");
+            }
+            finally { foreach (var o in new[] { go, head.gameObject }) Object.DestroyImmediate(o); }
+        }
+
+        /// <summary>No finger of a baked grip is bent backwards at its middle or last joint: let out of its neighbour too far, it looked broken.</summary>
+        [Test]
+        public void NoHoldingFingerIsBentBackwards()
+        {
+            var grips = UnityEditor.AssetDatabase.LoadAssetAtPath<HeldGrips>("Assets/_Game/Data/HeldGrips.asset");
+            var go = Object.Instantiate(GameConfig.Load().Styles.PlayerHumans[0]);
+            try
+            {
+                var rig = go.GetComponent<HumanRig>();
+                Assert.IsTrue(rig.Fingers.Axes(false, out var along, out var palm));
+                var bones = new Transform[HeldGrip.FingerBones];
+                for (int i = 0; i < bones.Length; i++) bones[i] = rig.Animator.GetBoneTransform(HeldGrip.Bone(i));
+                var hinge = rig.HandR.TransformDirection(Vector3.Cross(along, palm));
+                var bad = new System.Text.StringBuilder();
+                void Check(string id, HeldGrip g)
+                {
+                    for (int i = 0; i < bones.Length; i++) bones[i].localRotation = g.Fingers[i];
+                    for (int f = 1; f < 5; f++)
+                    {
+                        Vector3 a = bones[f * 3].position, b = bones[f * 3 + 1].position, c = bones[f * 3 + 2].position;
+                        float bend = Vector3.SignedAngle(b - a, c - b, hinge), last = Vector3.SignedAngle(c - b, rig.Fingers.TipNow(false, f) - c, hinge);
+                        if (bend < -4f || last < -4f) bad.AppendLine($"{id}: finger {f} (1 the index) is bent backwards: the middle joint {bend:0}°, the last {last:0}°");
+                    }
+                }
+                for (int shape = 0; shape < grips.ByShape.Length; shape++)
+                    if (grips.Of(shape) is { } g) Check(Stealth.Items.ItemCatalog.Shapes[shape].Id, g);
+                Check("the open map", grips.Map(false));
+                Assert.IsEmpty(bad.ToString());
+            }
+            finally { Object.DestroyImmediate(go); }
         }
 
         [Test]

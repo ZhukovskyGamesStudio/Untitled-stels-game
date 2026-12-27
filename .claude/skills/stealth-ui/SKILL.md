@@ -96,8 +96,8 @@ Game code asks `Controls.Held/Pressed(GameAction.X)`, not `Keyboard.current`; te
 A new action goes in `GameAction` and `Controls.All` (name, group, key), it appears by itself in the list on pause (`ControlsPanel`).
 
 **Terminals have no HUD screen but the map terminal's** (the big map `GameHUD.BigMap`, one floor at a time, flipped by the wheel, A/D or the mouse buttons: `PlayerController.TerminalFloor`):
-the cameras, the floor maps for whoever stands by and the hack list are shown by the terminal's own monitors, the view stops in front of them
-(`SecurityTerminal.ViewPose`); the maps (`MapView` with `WholeHouse`, one monitor per floor) are canvases `UI.TerminalScreens`, shot by an ortho camera into the
+the cameras, the floor maps for whoever stands by and the hack list are shown by the terminal's own monitors, the look goes to them from the body's own eyes
+(`SecurityTerminal.LookFrom`); the maps (`MapView` with `WholeHouse`, one monitor per floor) are canvases `UI.TerminalScreens`, shot by an ortho camera into the
 screens' render texture twice a second, the hack list is a world-space canvas on the monitor, the camera pictures are a render texture once a second (`SecurityTerminal.Feed`). In detail — `stealth-house-features`.
 Whoever sits at a terminal (`PlayerController.AtTerminal`, `IPlayerLink.SendTerminal`) is not seen by the cameras; a ping and a mark come from his eyes. The map has north at the top.
 

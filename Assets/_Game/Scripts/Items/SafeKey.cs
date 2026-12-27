@@ -18,6 +18,9 @@ namespace Stealth.Items
         [Tooltip("The safe it is on: its own body does not stand between the hands and the key.")]
         [SerializeField] internal SafeBox Safe;
 
+        [Tooltip("The key's cap: it goes in under a finger.")]
+        [SerializeField] internal Transform Cap;
+
         /// <summary>What it types into (its keypad's <see cref="SafeKeypad.Setup"/>): the safe, or a lock of the conspiracy hatch.</summary>
         internal ICodePad Pad;
 
@@ -26,6 +29,37 @@ namespace Stealth.Items
         public override float AimRadius => 0.026f;
         public override float Reach => 1.5f;
         public override Transform ReachRoot => Pad != null ? Pad.Root : transform;
+
+        public override HandJob HandFor(Vector3 from, bool hurry, out int side)
+        {
+            side = 0;
+            return HandJob.Press;
+        }
+
+        public override HandPlace HandOn(HandJob job, int side) => new() { Job = job, Point = Point, Normal = transform.forward };
+
+        /// <summary>How far the cap goes in, metres.</summary>
+        const float CapTravel = 0.003f;
+
+        SpringPart m_Cap;
+        Vector3 m_CapAt;
+
+        public override void HandWorks(int side, float amount)
+        {
+            if (Cap == null) return;
+            if (m_Cap == null)
+            {
+                m_CapAt = Cap.localPosition;
+                m_Cap = new SpringPart(this, k => Cap.position = Cap.parent.TransformPoint(m_CapAt) - transform.forward * (CapTravel * k));
+            }
+            m_Cap.Hold(amount);
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            m_Cap?.Stop();
+        }
 
         public override bool Usable(PlayerController player) => Pad != null && Pad.HasCode && !Pad.Opened;
 

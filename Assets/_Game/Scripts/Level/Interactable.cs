@@ -66,6 +66,32 @@ namespace Stealth.Level
         /// <summary>The hint for this player, and whether pressing E does something now.</summary>
         public abstract string Prompt(PlayerController player, out bool available);
 
+        /// <summary>
+        /// How a hand takes it, for a person at <paramref name="from"/> (<see cref="HandJob.None"/>: used without a hand on
+        /// it); <paramref name="hurry"/>: they come at a run. <paramref name="side"/>: which of its faces or handles — kept
+        /// while the hand is on it, given back to <see cref="HandOn"/>.
+        /// </summary>
+        public virtual HandJob HandFor(Vector3 from, bool hurry, out int side)
+        {
+            side = 0;
+            return HandJob.None;
+        }
+
+        /// <summary>Where the hand goes on it now (it may move under the hand: a door's leaf).</summary>
+        public virtual HandPlace HandOn(HandJob job, int side) => default;
+
+        /// <summary>A hand works it this frame, <paramref name="amount"/> 0…1 of the way: a lever goes down, a key's cap in. Let go, it comes back by itself.</summary>
+        public virtual void HandWorks(int side, float amount) { }
+
+        /// <summary>The step up to it (<paramref name="step"/> from <paramref name="from"/>, over the floor) as far as one may stand there: not in a door's way — out of it, if one stands in it and shuts the door.</summary>
+        internal virtual Vector3 StepClear(Vector3 from, Vector3 step) => step;
+
+        /// <summary>How far open it stands, 0…1 (a door): the hand leads it that far.</summary>
+        public virtual float OpenShare => 0f;
+
+        /// <summary>How it stands by the house's word, as a number (a door: shut, or swung to either side): a use that waited for the hand is dropped if somebody else has changed it meanwhile.</summary>
+        internal virtual int StandsAs => 0;
+
         /// <summary>Taken by E at all just now (an open vent grate is climbed through, not used).</summary>
         public virtual bool Usable(PlayerController player) => true;
 

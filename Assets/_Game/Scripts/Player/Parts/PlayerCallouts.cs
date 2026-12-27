@@ -69,15 +69,8 @@ namespace Stealth.Player
         public void Callout(bool mark)
         {
             if (m_Player.Camera == null) return;
-            var eye = m_Player.Camera.transform.position;
-            var forward = m_Player.Camera.transform.forward;
-            if (m_Player.UsingTerminal != null && m_Player.Camera.transform.parent != null)
-            {
-                // at a terminal the camera is at its monitors: a callout still comes from the player's own eyes
-                eye = m_Player.Camera.transform.parent.position;
-                forward = m_Player.Camera.transform.parent.forward;
-            }
-            var view = (position: eye, forward: forward);
+            // (after the motor and before the view goes to a terminal's screens: the player's own eyes, at a terminal too)
+            var view = (position: m_Player.Camera.transform.position, forward: m_Player.Camera.transform.forward);
             if (mark)
             {
                 var target = PlayerCallouts.MarkTarget(view.position, view.forward, Team.MarkRange, m_Player.UsingTerminal != null ? m_Player.TerminalView : null);

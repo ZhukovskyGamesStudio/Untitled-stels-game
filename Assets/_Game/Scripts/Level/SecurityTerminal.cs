@@ -11,7 +11,7 @@ namespace Stealth.Level
     /// building (a monitor a floor, up to three, live: <see cref="UI.TerminalScreens"/>). How many monitors and which —
     /// <see cref="MonitorRules"/>. Built on every peer with the level; its screens glow in its colour (green cameras,
     /// blue hacking, amber map, dim when spent). The player uses it (<see cref="Player.PlayerController"/>: no screen of
-    /// the HUD, the eyes go to the monitors — <see cref="ViewPose"/>); the server counts the hacks (<see cref="Game.GameManager"/>).
+    /// the HUD, the look goes to the monitors — <see cref="LookFrom"/>); the server counts the hacks (<see cref="Game.GameManager"/>).
     /// </summary>
     public class SecurityTerminal : MonoBehaviour, IReachTarget
     {
@@ -27,8 +27,6 @@ namespace Stealth.Level
         public const float FeedPeriod = 1f;
         /// <summary>Its monitors live (pictures taken, maps drawn) only for eyes this close, metres.</summary>
         public const float LiveRange = 9f;
-        /// <summary>The eyes come no nearer to its monitors than this, metres.</summary>
-        const float NearestView = 0.45f;
 
         [Tooltip("The glowing screens (kept out of the merged furniture by their property block).")]
         [SerializeField] internal Renderer Screens;
@@ -64,8 +62,9 @@ namespace Stealth.Level
         [Tooltip("The kiosk's screen, the same way (a map terminal standing as a kiosk shows its floors side by side on it).")]
         [SerializeField] internal Transform KioskFrame;
         public Vector2 KioskSize;
-        [Tooltip("Where the seated operator's eyes are: every monitor of the console is turned to face them, the view goes there.")]
-        [SerializeField] internal Transform SeatEye;
+        [Tooltip("The console's keyboard: the middle of its caps, +Y out of them, +Z away from the operator; its size, metres.")]
+        [SerializeField] internal Transform Keyboard;
+        [SerializeField] internal Vector2 KeysSize;
         [Tooltip("Takes the camera terminal's pictures: put where a camera's lens is and on for a frame, into its feed.")]
         [SerializeField] internal Camera FeedCamera;
         [Tooltip("The camera terminal's pictures, one per monitor (shared by every camera terminal: the one watched draws them).")]
@@ -98,6 +97,25 @@ namespace Stealth.Level
 
         /// <summary>Standing as a kiosk (the door's station, or a map terminal with no desk): one screen, no monitors.</summary>
         public bool OnKiosk { get; private set; }
+        /// <summary>It is worked at a keyboard, before its screens (a kiosk has none).</summary>
+        public bool HasKeys => Keyboard != null && Player.TerminalRules.HasKeys(Kind, OnKiosk);
+        /// <summary>It is worked by a finger on its one screen (a kiosk).</summary>
+        public bool HasTouch => KioskFrame != null && Player.TerminalRules.HasTouch(Kind, OnKiosk);
+        /// <summary>It is worked by a hand on its power dial (a charging room's).</summary>
+        public bool HasDial => DialFrame != null && Player.TerminalRules.HasDial(Kind);
+        /// <summary>One types at it all along; at the others a key, or the screen, is touched only as what they show is flipped: the hands rest while one reads.</summary>
+        internal bool TypedAt => HasKeys && Kind != TerminalKind.Map;
+        /// <summary>What the hands work: its keyboard, the screen one touches or its dial (+Z away from the person, X to their right); null — none of them.</summary>
+        internal Transform WorkedAt => HasKeys ? Keyboard : HasTouch ? KioskFrame : HasDial ? DialFrame : null;
+        /// <summary>Where a finger touches the kiosk's screen for the next of what it shows (low on its right half), or for the one before (<paramref name="back"/>: on its left).</summary>
+        internal Player.HandPlace TouchOn(bool back) => new()
+        {
+            Job = Player.HandJob.Press,
+            Point = KioskFrame.TransformPoint(new Vector3((back ? -TouchAside : TouchAside) * KioskSize.x, -TouchUnder * KioskSize.y, 0f)),
+            Normal = -KioskFrame.forward,
+        };
+        /// <summary>...off its middle, shares of its size.</summary>
+        const float TouchAside = 0.26f, TouchUnder = 0.28f;
         /// <summary>How many pictures it shows: monitors lit on a console, tiles on a kiosk's screen (<see cref="MonitorRules.Count"/>).</summary>
         public int Shown => Mathf.Max(0, m_Count);
         /// <summary>The places of the lit monitors, left to right (<see cref="MonitorRules.Slots"/>).</summary>
@@ -156,7 +174,7 @@ namespace Stealth.Level
             Sound(); // (first: it times the overflow that Show reads — Off)
             Feed();
             Show();
-            if (Kind == TerminalKind.Overload) PoseDial();
+            if (Kind == TerminalKind.Overload) PoseDial(Time.deltaTime);
         }
 
         /// <summary>The monitors its work needs lit, the rest dark (again when a camera more or less is in the house: they come with the robots).</summary>
@@ -168,12 +186,17 @@ namespace Stealth.Level
             if (m_Count >= 0 && cameras == m_Cameras && floors == m_Storeys) return;
             m_Storeys = floors;
             m_Cameras = cameras;
-            int count = MonitorRules.Count(Kind, floors, cameras);
+            MonitorRules.MapFloors(floors, Mathf.Max(0, LevelLayout.FloorOf(transform.position.y)), m_Floors);
+            Light(MonitorRules.Count(Kind, floors, cameras));
+        }
+
+        /// <summary>So many monitors lit, the rest dark.</summary>
+        internal void Light(int count)
+        {
             m_Count = count;
             m_Shown = -1;
             m_Slots.Clear();
             m_Slots.AddRange(MonitorRules.Slots(count));
-            MonitorRules.MapFloors(floors, Mathf.Max(0, LevelLayout.FloorOf(transform.position.y)), m_Floors);
             if (Monitors == null) return;
             for (int i = 0; i < Monitors.Length; i++)
                 if (Monitors[i] != null && Monitors[i].activeSelf != m_Slots.Contains(i)) Monitors[i].SetActive(m_Slots.Contains(i));
@@ -214,13 +237,27 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// Where the eyes go to see all its lit monitors comfortably (a camera of this vertical field of view and aspect):
-        /// straight in front of them, at the distance that fits them with a little air (<see cref="MonitorRules.FitDistance"/>).
+        /// For whoever works at its keyboard, its touch screen or its dial, from their own eyes: the look that has all its lit monitors and
+        /// the hands on the keys, or the whole dial, in the picture (<see cref="MonitorRules.LookAt"/>).
         /// </summary>
-        public bool ViewPose(float verticalFov, float aspect, out Vector3 position, out Quaternion rotation)
+        internal bool LookFrom(Vector3 eyes, float aspect, out Quaternion rotation, out float verticalFov)
         {
-            position = default;
             rotation = Quaternion.identity;
+            verticalFov = 0f;
+            if (WorkedAt == null || !PictureCorners()) return false;
+            for (int k = 0; k < 4 && !HasTouch; k++)
+            {
+                Vector2 corner = new((k & 1) == 0 ? -0.5f : 0.5f, k < 2 ? -0.5f : 0.5f);
+                s_Corners.Add(HasKeys ? Keyboard.TransformPoint(new Vector3(corner.x * KeysSize.x, 0f, corner.y * KeysSize.y)) : DialFrame.TransformPoint(corner * DialSize));
+            }
+            if (HasTouch) MonitorRules.LookAt(eyes, s_Corners, aspect, out rotation, out verticalFov, MonitorRules.LookLeastKiosk);
+            else MonitorRules.LookAt(eyes, s_Corners, aspect, out rotation, out verticalFov);
+            return true;
+        }
+
+        /// <summary>The corners of all its lit pictures (<see cref="s_Corners"/>); false — it has none.</summary>
+        bool PictureCorners()
+        {
             s_Corners.Clear();
             for (int i = 0; i < Shown; i++)
             {
@@ -228,29 +265,7 @@ namespace Stealth.Level
                 for (int k = 0; k < 4; k++)
                     s_Corners.Add(frame.TransformPoint(centre + new Vector3((k & 1) == 0 ? -size.x / 2f : size.x / 2f, k < 2 ? -size.y / 2f : size.y / 2f, 0f)));
             }
-            if (Kind == TerminalKind.Overload && DialFrame != null)
-                for (int k = 0; k < 4; k++) // (the dial under the screen: in view too)
-                    s_Corners.Add(DialFrame.TransformPoint(new Vector3((k & 1) == 0 ? -DialSize.x / 2f : DialSize.x / 2f, k < 2 ? -DialSize.y / 2f : DialSize.y / 2f, 0f)));
-            if (s_Corners.Count == 0) return false;
-            var middle = Vector3.zero;
-            foreach (var c in s_Corners) middle += c;
-            middle /= s_Corners.Count;
-            // from the seat the monitors are turned to (a console's SeatEye; the kiosk: straight in front of it, a little above)
-            bool seat = SeatEye != null && !OnKiosk;
-            var toEye = seat ? (SeatEye.position - middle).normalized : (transform.forward + Vector3.up * 0.08f).normalized;
-            var inverse = Quaternion.Inverse(Quaternion.LookRotation(-toEye, Vector3.up));
-            Vector2 min = new(float.MaxValue, float.MaxValue), max = new(float.MinValue, float.MinValue);
-            foreach (var c in s_Corners)
-            {
-                Vector2 local = inverse * (c - middle);
-                min = Vector2.Min(min, local);
-                max = Vector2.Max(max, local);
-            }
-            // (one monitor alone fills the view from a hand's breadth: not nearer than a seat at the desk)
-            float distance = Mathf.Max(NearestView, MonitorRules.FitDistance((max.x - min.x) / 2f, (max.y - min.y) / 2f, verticalFov, aspect));
-            position = middle + toEye * distance;
-            rotation = Quaternion.LookRotation(middle - position, Vector3.up);
-            return true;
+            return s_Corners.Count > 0;
         }
 
         static readonly List<Vector3> s_Corners = new();
@@ -516,13 +531,42 @@ namespace Stealth.Level
             m_DialShown = float.NaN;
         }
 
-        /// <summary>The dial turns to the setting it shows (quickly, smoothly: a remote player's turns come a step at a time).</summary>
-        void PoseDial()
+        /// <summary>The middle of the dial's knob, of its face (world), and its axis out of the panel: where a hand takes it.</summary>
+        internal Vector3 KnobPoint => DialFrame.position;
+        internal Vector3 KnobOutward => -DialFrame.forward;
+        /// <summary>The knob's radius, metres (terminals.py overload_terminal_parts: without the skirt behind it).</summary>
+        internal const float KnobRadius = 0.048f;
+        /// <summary>How far the knob is turned as it is seen now, a share of a whole turn, the way a safe's dial counts it (<see cref="Player.HumanMath.DialRoll"/>).</summary>
+        internal float KnobTurn => -ChargePower.Angle(float.IsNaN(m_DialShown) ? ShownLevel : m_DialShown) / 360f;
+        /// <summary>The knob is not at its setting yet: it turns, or waits for the hand.</summary>
+        internal bool KnobTurns => !float.IsNaN(m_DialShown) && m_DialShown != ShownLevel;
+
+        bool m_HandComes, m_HandOn;  // since the dial was last posed: somebody who works it has no hand on it yet; somebody's hand is on it
+        float m_HandWaited;          // the knob has waited for the hand so long, seconds
+
+        /// <summary>
+        /// Told every frame by a body that works the dial, whether its hand is <paramref name="on"/> the knob: the knob does not turn by itself under a hand on its
+        /// way — but it waits <see cref="HandWait"/> at most, and for nobody else once a hand is on it.
+        /// </summary>
+        internal void HandAtKnob(bool on)
         {
+            m_HandOn |= on;
+            m_HandComes |= !on;
+        }
+
+        const float HandWait = 0.8f;
+
+        /// <summary>The dial turns to the setting it shows, as a hand turns it (<see cref="ChargePower.Turned"/>; a remote player's turns come a step at a time).</summary>
+        internal void PoseDial(float dt)
+        {
+            bool waits = m_HandComes && !m_HandOn;
+            m_HandComes = m_HandOn = false;
             if (m_Dial.Count == 0) return;
-            float target = ShownLevel;
+            int target = ShownLevel;
             float was = m_DialShown;
-            m_DialShown = float.IsNaN(was) ? target : Mathf.MoveTowards(was, target, Time.deltaTime * 30f);
+            if (was == target) m_HandWaited = 0f;
+            else if (waits && (m_HandWaited += dt) < HandWait) return;
+            m_DialShown = float.IsNaN(was) ? target : ChargePower.Turned(was, target, dt);
             if (was == m_DialShown) return;
             // clockwise seen from the front: a positive turn about the axis out of the panel (toward the one looking: left-handed)
             var turn = Quaternion.AngleAxis(ChargePower.Angle(m_DialShown), m_Axis);

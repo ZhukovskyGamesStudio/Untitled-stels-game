@@ -19,6 +19,8 @@ namespace Stealth.Player
         public float WalkSpeed => m_S.WalkSpeed;
         public float SprintSpeed => m_S.SprintSpeed;
         public float CrouchSpeed => m_S.CrouchSpeed;
+        /// <summary>How fast a whole key moves it now, not sprinting.</summary>
+        internal float StepSpeed => (IsCrouching ? CrouchSpeed : WalkSpeed) * SpeedScale;
         float GroundAccel => m_S.GroundAccel;
         float GroundDecel => m_S.GroundDecel;
         float AirAccel => m_S.AirAccel;
@@ -86,7 +88,9 @@ namespace Stealth.Player
         /// of): the view stands and crouches at them, not at a height of its own.
         /// </summary>
         public float BodyEyes { get; set; }
-        /// <summary>How far the body's own eyes moved level to help a hand reach (world; <see cref="HumanRig.ViewLean"/>): the view goes with them.</summary>
+        /// <summary>The body gets up off its knees (<see cref="HumanRig.Rises"/>): the view keeps up with its eyes.</summary>
+        public bool BodyRises { get; set; }
+        /// <summary>How far the body's own eyes moved to help a hand reach (world; <see cref="HumanRig.ViewLean"/>): the view goes with them.</summary>
         public Vector3 BodyLean { get; set; }
         /// <summary>The free view turns by itself this fast, degrees per second, and the body with it (a dizzy head: <see cref="PlayerAilments"/> sets it every frame); not in a menu, not held to a seat or a ladder.</summary>
         public float Spin { get; set; }
@@ -292,6 +296,7 @@ namespace Stealth.Player
             m_Controller.center = new Vector3(0, m_Controller.height / 2f, 0);
             float targetHead = InHatch ? HatchEyeHeight : downed ? 0.35f : BodyEyes > 0f ? BodyEyes : (crouch ? HumanMath.CrouchEyes : 1.6f);
             m_HeadHeight = Mathf.SmoothDamp(m_HeadHeight, targetHead, ref m_HeadVelocity, 0.09f, Mathf.Infinity, dt);
+            if (BodyRises && BodyEyes > 0f) m_HeadHeight = Mathf.Max(m_HeadHeight, BodyEyes - HumanMath.EyesUnder);
 
             // Head bob follows the distance travelled, so it matches the footsteps at any speed.
             float speedNow = HorizontalSpeed;

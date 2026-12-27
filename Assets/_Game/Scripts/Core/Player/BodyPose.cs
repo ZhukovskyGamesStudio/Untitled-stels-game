@@ -15,5 +15,9 @@ namespace Stealth.Player
         /// <summary>Caught in a drone's net, holding E to tear out: both hands pull it apart before the face, the body
         /// twists and heaves (no take of its own: <see cref="HumanRig"/> moves the limbs after the standing take).</summary>
         Struggle,
+        /// <summary>Down on both knees before something low the hands work at (a grille's lower screws).</summary>
+        Kneel,
+        /// <summary>In the chair at a console's keyboard (<see cref="PlayerDeskSeat"/>): the Sit take, the hands on the keys.</summary>
+        Sit,
     }
 }

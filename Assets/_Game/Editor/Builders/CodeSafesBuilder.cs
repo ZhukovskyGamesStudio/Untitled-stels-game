@@ -89,6 +89,7 @@ namespace Stealth.EditorTools
                 key.Key = k;
                 key.Safe = box;
                 key.Lamp = Parts(b, "Eye").FirstOrDefault();
+                key.Cap = Parts(b, "Body").First().transform;
                 keys.Add(key);
                 var label = R(rt, k < CodeLock.Symbols ? $"Glyph{k}" : "Enter", UIBuilder.Center, UIBuilder.Center, OnCanvas(at), new Vector2(30f, 30f));
                 if (k < CodeLock.Symbols)

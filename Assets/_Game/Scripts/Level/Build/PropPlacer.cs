@@ -83,6 +83,7 @@ namespace Stealth.Level
             }
             if (go.TryGetComponent<Interactable>(out var use)) use.Configure(i);
             if (go.TryGetComponent<Items.Storage>(out var storage)) storage.Configure(i);
+            if (go.TryGetComponent<DeskChair>(out var chair) && ConsoleSeats.ConsoleOf(l, i) is var console and >= 0) chair.StandAt(console, l.Props[console]);
             if (go.TryGetComponent<PropVariants>(out var variants)) variants.Dress(LevelRandom.Mix(l.Seed, Salt.PropVariants, i)); // its coats, its books
             if (go.TryGetComponent<PropFiller>(out var filler)) filler.Fill(l.Seed, i, m_Dressed != null && m_Dressed.TryGetValue(i, out var dressed) ? dressed : null); // its books and magazines
             if (!PropLooks.IsBroken(p.Look)) DressScreens(go, p.Kind, LevelRandom.Mix(l.Seed, Salt.Screens, i));

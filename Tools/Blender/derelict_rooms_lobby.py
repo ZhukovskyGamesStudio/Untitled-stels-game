@@ -619,7 +619,7 @@ def shredder():
 
 def operator_chair():
     """Operator chair: a five-star base with one caster gone (that leg resting on the floor), a gas column, a torn
-    vinyl seat with foam showing, a tall back with a crooked headrest, one armrest, the other snapped off."""
+    vinyl seat with foam showing, a tall back with a crooked headrest, one armrest, the other snapped off. The seat at 0.495, as ours (office_seating2.py): typed from at a console."""
     for i in range(5):
         a = -math.pi / 2 + i * 2 * math.pi / 5
         tip = 0.28
@@ -628,18 +628,18 @@ def operator_chair():
         if i != 2:
             sphere("Rubber", tip * math.cos(a), tip * math.sin(a), 0.035, 0.035, seg=10)
     cyl("Paint", 0, 0, 0.06, 0.14, 0.05, seg=12)
-    cyl("Steel", 0, 0, 0.12, 0.46, 0.025, seg=12)
-    box("Paint", -0.12, 0.12, -0.12, 0.12, 0.42, 0.47)
-    box("Vinyl", -0.27, 0.27, -0.31, 0.2, 0.45, 0.55, panel=True)
-    sphere("Composite", 0.1, -0.12, 0.545, 0.08, seg=10, sz=0.35)                              # foam through the tear
-    box("Paint", -0.035, 0.035, 0.17, 0.27, 0.45, 0.8)                                         # spine
-    box("Vinyl", -0.24, 0.24, 0.22, 0.31, 0.6, 1.05, rx=-0.1, panel=True)
-    box("Vinyl", -0.14, 0.14, 0.27, 0.34, 1.02, 1.145, rz=0.12, panel=True)                    # headrest, crooked
-    box("Paint", -0.3, -0.25, -0.08, -0.02, 0.5, 0.68)
-    box("Vinyl", -0.335, -0.255, -0.2, 0.12, 0.66, 0.7, bev=0.01)
-    box("Paint", 0.25, 0.3, -0.08, -0.02, 0.5, 0.6)
-    box("Rust", 0.248, 0.302, -0.082, -0.018, 0.59, 0.61, bev=0.0)                             # snapped off
-    cable((0.3, -0.05, 0.6), (0.31, -0.12, 0.47), sag=-0.02, r=0.005, n=3)
+    cyl("Steel", 0, 0, 0.12, 0.405, 0.025, seg=12)
+    box("Paint", -0.12, 0.12, -0.12, 0.12, 0.365, 0.415)
+    box("Vinyl", -0.27, 0.27, -0.31, 0.2, 0.395, 0.495, panel=True)
+    sphere("Composite", 0.1, -0.12, 0.49, 0.08, seg=10, sz=0.35)                              # foam through the tear
+    box("Paint", -0.035, 0.035, 0.17, 0.27, 0.395, 0.745)                                         # spine
+    box("Vinyl", -0.24, 0.24, 0.22, 0.31, 0.545, 0.995, rx=-0.1, panel=True)
+    box("Vinyl", -0.14, 0.14, 0.27, 0.34, 0.965, 1.09, rz=0.12, panel=True)                    # headrest, crooked
+    box("Paint", -0.3, -0.25, -0.08, -0.02, 0.445, 0.625)
+    box("Vinyl", -0.335, -0.255, -0.2, 0.12, 0.605, 0.645, bev=0.01)
+    box("Paint", 0.25, 0.3, -0.08, -0.02, 0.445, 0.545)
+    box("Rust", 0.248, 0.302, -0.082, -0.018, 0.535, 0.555, bev=0.0)                             # snapped off
+    cable((0.3, -0.05, 0.545), (0.31, -0.12, 0.415), sag=-0.02, r=0.005, n=3)
     dp.export("operator_chair")
 
 

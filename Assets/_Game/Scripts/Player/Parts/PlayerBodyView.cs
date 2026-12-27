@@ -29,6 +29,9 @@ namespace Stealth.Player
         /// <summary>How deep the body has sunk into the hatch, metres.</summary>
         float m_Sink;
 
+        /// <summary>How far the body's root is under the floor while it sits in a console's chair, metres: its hips on the seat.</summary>
+        float m_DeskSink;
+
         GameObject m_RigPrefab;
 
         internal HumanRig Rig;
@@ -158,7 +161,8 @@ namespace Stealth.Player
             Rig.Eyes = inside && m_Player.Camera != null ? m_Player.Camera.transform : watcher != null ? watcher.transform : null;
             if (m_Player.IsOwner)
             {
-                m_Player.Motor.BodyEyes = inside ? Rig.EyeHeight : 0f;
+                m_Player.Motor.BodyEyes = inside && Rig.EyeHeight > 0f ? Rig.EyeHeight - m_DeskSink : 0f; // (over the player's feet: a sitting body's root is under them)
+                m_Player.Motor.BodyRises = inside && Rig.Rises;
                 m_Player.Motor.BodyLean = inside ? Rig.ViewLean : Vector3.zero;
             }
             // One way for every eye: the thing hangs before the holder's eyes and his right hand takes it there by its
@@ -177,6 +181,7 @@ namespace Stealth.Player
             Rig.TypeHand = m_Player.Grips != null ? m_Player.Grips.Typing : null;
             // the shelter map: open in both of the body's own hands (its sheet is the frame both grips are in)
             var map = m_Player.HeldMap != null && m_Player.HeldMap.activeSelf && m_Player.Grips != null && m_Player.Grips.Map(false) != null ? m_Player.HeldMap.transform : null;
+            float looks = m_Player.IsOwner ? m_Player.Motor.Pitch : m_Player.LookPitch;
             if (map != null)
             {
                 holding = true;
@@ -184,18 +189,24 @@ namespace Stealth.Player
                 Rig.Grip = map;
                 Rig.Hold = m_Player.Grips.Map(false);
                 Rig.HoldLeft = m_Player.Grips.Map(true);
-                Rig.HeldAt = HeldGripRules.MapFromEyes;
-                Rig.HeldTurn = Quaternion.identity;
+                Rig.HeldTurn = HeldGripRules.MapTurn(looks);
+                Rig.HeldAt = Rig.HeldTurn * HeldGripRules.MapFromEyes;
             }
+            m_Player.HandWork.Show(Rig, holding && grip != null, map != null);
             HoldTheWheel();
             HoldTheLadder();
             Rig.Wrapped = m_Player.Downed && m_Player.Captive == CaptiveKind.Cocoon;
             Rig.LyingEyes = m_Player.Downed && m_Player.Captive != CaptiveKind.Carried; // (carried off: the view from behind, PlayerCarriedView)
             Rig.FaceUp = m_Player.Downed && m_Player.Captive == CaptiveKind.Ward; // laid in her bed: face up at the ceiling
             m_Player.Captivity.DragRig();
-            Rig.Passenger = m_Player.SeatIndex > 0;
-            if (Rig.Passenger) Rig.SeatFloor = PlayerUseActions.ModelUnderSeat - TheCar.SeatHeight(m_Player.SeatIndex);
-            Rig.Pose(speed, m_Player.Crouching, m_Player.Downed, m_Player.IsOwner ? m_Player.Motor.Pitch : m_Player.LookPitch, m_Player.SeatIndex >= 0 || m_Player.Choosing, m_Player.Pose, m_ClimbSpeed, holding, m_Player.ShownLookYaw);
+            // in the chair at a console: the legs under the desk, the eyes on the screens, whatever way the player last looked
+            bool desk = m_Player.Pose == BodyPose.Sit;
+            Rig.AtDesk = desk;
+            Rig.Passenger = m_Player.SeatIndex > 0 || desk;
+            if (desk) Rig.SeatFloor = m_DeskSink;
+            else if (Rig.Passenger) Rig.SeatFloor = PlayerUseActions.ModelUnderSeat - TheCar.SeatHeight(m_Player.SeatIndex);
+            float pitch = desk ? DeskSeatRules.LooksDown : looks;
+            Rig.Pose(speed, m_Player.Crouching && !Rig.Work.AtScreen, m_Player.Downed, pitch, m_Player.SeatIndex >= 0 || m_Player.Choosing || desk, m_Player.Pose, m_ClimbSpeed, holding, desk ? 0f : m_Player.ShownLookYaw);
         }
 
         /// <summary>
@@ -385,9 +396,12 @@ namespace Stealth.Player
             if (HumanMath.Growing(hold.x, m_HoldWas.x) || HumanMath.Growing(hold.y, m_HoldWas.y) || HumanMath.Growing(hold.z, m_HoldWas.z)
                 || HumanMath.Growing(hold.w, m_HoldWas.w)) m_WorkingUntil = Time.time + 0.2f;
             m_HoldWas = hold;
-            // (at a safe's dial the body crouches before it, the right hand on the knob: HumanRig.Controls.HoldDial — no take of its own)
-            bool atTerminal = m_Player.UsingTerminal != null || (m_Player.Cracking != null && m_Player.CrackingSafe == null) || m_Player.AtConsole != null;
-            m_Player.Pose = m_Player.Downed ? BodyPose.None : HumanMath.PoseOf(m_Player.Climbing, atTerminal, Time.time < m_WorkingUntil, m_Player.Tearing && m_Player.Netted);
+            // (at a safe's dial the body crouches before it, a hand on the knob: HumanRig.Controls.HoldDial — no take of its own)
+            // (at a kiosk it stands as it is, a finger to the screen now and then, before a power dial it crouches: HumanRigWork.TouchScreen, TurnKnob)
+            bool atTerminal = (m_Player.UsingTerminal != null && !m_Player.UsingTerminal.HasTouch && !m_Player.UsingTerminal.HasDial) || (m_Player.Cracking != null && m_Player.CrackingSafe == null) || m_Player.AtConsole != null;
+            bool stands = !m_Player.HandWork.SteppingUp && !m_Player.DeskSeat.Holds; // (walking up to its work first, or over to the chair)
+            m_Player.Pose = m_Player.Downed ? BodyPose.None
+                : HumanMath.PoseOf(m_Player.Climbing, atTerminal && stands, Time.time < m_WorkingUntil && stands, m_Player.Tearing && m_Player.Netted, m_Player.HandWork.Kneels && stands, m_Player.DeskSeat.Sits);
         }
 
         internal bool BodyShown;
@@ -440,9 +454,14 @@ namespace Stealth.Player
             m_MirrorWas.Clear();
         }
 
+        /// <summary>How fast the body goes down on a console's chair, and up off it, metres a second.</summary>
+        const float SinkSpeed = 0.35f / DeskSeatRules.SitTime;
+
         internal void UpdateBody()
         {
             UpdateRig();
+            m_Player.DeskSeat.Show();
+            m_DeskSink = Mathf.MoveTowards(m_DeskSink, m_Player.Pose == BodyPose.Sit ? PlayerUseActions.ModelUnderSeat - m_Player.DeskSeat.SeatTop : 0f, Time.deltaTime * SinkSpeed);
             m_Sink = Mathf.MoveTowards(m_Sink, m_Player.InHatch ? PlayerController.HatchDepth : 0f, Time.deltaTime * 4f);
             if (!m_Player.IsOwner && Time.deltaTime > 0f) UpdateRemote();
             FollowRig();
@@ -484,7 +503,7 @@ namespace Stealth.Player
             if (seat >= 0 && car.Seats[seat] != null) Rig.transform.position = car.Seats[seat].position - Vector3.up * PlayerUseActions.ModelUnderSeat;
             // on the edge of their bed in the bunkroom while picking the look: the player stands on the seat's top, the sitting body
             // under it as in the car (its hips on the seat)
-            else Rig.transform.localPosition = Vector3.down * (m_Sink + (m_Player.Choosing ? PlayerUseActions.ModelUnderSeat : 0f));
+            else Rig.transform.localPosition = Vector3.down * (m_Sink + m_DeskSink + (m_Player.Choosing ? PlayerUseActions.ModelUnderSeat : 0f));
         }
 
         internal void SyncLookPitch()

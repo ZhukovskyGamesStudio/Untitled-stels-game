@@ -21,6 +21,8 @@ namespace Stealth.Configs
         [SerializeField] internal GasSettings Gas = new();
         [Tooltip("Holding E: reviving teammates and hacking.")]
         [SerializeField] internal InteractionSettings Interaction = new();
+        [Tooltip("The hands on the things used: how fast they go to a door or a key, how long a use waits for them.")]
+        [SerializeField] internal HandWorkSettings HandWork = new();
         [Tooltip("Pings, marking robots, how far the map reveals.")]
         [SerializeField] internal TeamSettings Team = new();
         [Tooltip("Smoothing of edges over time (temporal anti-aliasing).")]

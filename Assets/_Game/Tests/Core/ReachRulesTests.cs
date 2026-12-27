@@ -75,6 +75,32 @@ namespace Stealth.Tests
             Assert.LessOrEqual(Gap(help, target), Arm * ReachRules.Comfort + 0.005f, "within an easy arm's length");
         }
 
+        /// <summary>A low thing the trunk may not bow all the way to (a keypad pressed standing): the knees bend deeper until the hand gets there.</summary>
+        [Test]
+        public void WhereTheTrunkMayNotBowFurtherTheKneesBendDeeper()
+        {
+            var target = new Vector3(0.2f, 0.45f, 0.4f);
+            var free = ReachRules.For(Shoulder, Arm, Hips, 0f, Vector3.up, 1f, target);
+            float most = free.Lean - 15f;
+            Assert.Greater(most, 5f);
+            var help = ReachRules.For(Shoulder, Arm, Hips, 0f, Vector3.up, 1f, target, most);
+            Assert.LessOrEqual(help.Lean, most + 1e-3f);
+            Assert.Greater(help.Drop, free.Drop + 0.02f);
+            Assert.LessOrEqual(Gap(help, target), Arm * ReachRules.Comfort + 0.01f, "the hand still gets there");
+            var ahead = ReachRules.For(Shoulder, Arm, Hips, 0f, Vector3.up, 1f, new Vector3(0.2f, 1f, 0.9f), 10f);
+            Assert.AreEqual(0f, ahead.Drop, "nobody squats for a door's lever too far ahead");
+        }
+
+        /// <summary>Down on the knees the hips go no lower: the trunk leans for all of it (it stayed upright, as if the knees had bent, and the hand stopped short).</summary>
+        [Test]
+        public void WhereTheHipsMayNotSinkTheTrunkLeansForIt()
+        {
+            Vector3 hips = new(0f, 0.41f, 0f), shoulder = new(0.18f, 0.88f, 0.05f), target = new(0.2f, 0.3f, 0.3f);
+            var help = ReachRules.For(shoulder, Arm, hips, 0f, Vector3.up, 1f, target, deepest: 0f);
+            Assert.AreEqual(0f, help.Drop);
+            Assert.Greater(help.Lean, 15f);
+        }
+
         /// <summary>A thing nobody could reach: the lean that brings the hand closest, not the most there is.</summary>
         [Test]
         public void OutOfAnyReachTheBodyLeansAsFarAsHelps()

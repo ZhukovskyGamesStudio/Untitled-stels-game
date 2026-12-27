@@ -37,6 +37,33 @@ namespace Stealth.Tests
             Assert.IsFalse(door.Open);
         }
 
+        /// <summary>Shut from the doorway itself: nothing happened, and the hand shut in the air (play of 2026-12-27).</summary>
+        [Test]
+        public void ADoorShutFromItsDoorwayShutsOnceTheyAreOutOfIt()
+        {
+            var door = new DoorState();
+            door.Toggle(false);
+            var within = new DoorInput { Occupied = true };
+            Assert.IsFalse(door.Toggle(true));
+            Assert.IsTrue(door.WaitsToShut);
+            for (float t = 0f; t < 1f; t += 0.02f) Assert.IsFalse(door.Step(within, 0.02f, S), "they are in it yet");
+            Assert.IsTrue(door.Step(default, 0.02f, S), "out of it");
+            Assert.IsFalse(door.Open);
+            Assert.IsFalse(door.WaitsToShut);
+            Assert.AreEqual(-1f, Until(door, default, true), "and it stays shut");
+
+            door.Toggle(false);
+            door.Toggle(true);
+            for (float t = 0f; t < S.WaitToShut + 0.1f; t += 0.02f) door.Step(within, 0.02f, S);
+            Assert.IsFalse(door.WaitsToShut, "they stay in it");
+            Assert.AreEqual(-1f, Until(door, default, false), "long after, it does not shut by itself behind them");
+
+            door.Toggle(true);
+            Assert.IsTrue(door.Toggle(false), "asked again meanwhile, the doorway clear: at once");
+            Assert.IsFalse(door.Open);
+            Assert.IsFalse(door.WaitsToShut);
+        }
+
         [Test]
         public void AShutDoorDelaysARobotAndShutsBehindIt()
         {

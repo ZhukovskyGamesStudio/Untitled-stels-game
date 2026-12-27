@@ -96,16 +96,33 @@ namespace Stealth.Player
         /// What the body does so a hand reaches <paramref name="target"/>: its shoulder at <paramref name="shoulder"/>, the
         /// arm <paramref name="arm"/> long, the hips at <paramref name="hips"/>, the floor at <paramref name="floor"/>
         /// (height), <paramref name="up"/> the body's up, <paramref name="size"/> its scale. A low thing: the knees bend first;
-        /// then the trunk leans towards the thing, the least that brings the shoulder within <see cref="Comfort"/> of it.
+        /// then the trunk leans towards the thing, the least that brings the shoulder within <see cref="Comfort"/> of it, but
+        /// no further than <paramref name="most"/> degrees: for a low thing the knees bend deeper then. The hips go down no
+        /// further than <paramref name="deepest"/> metres (0: down on its knees already) — the trunk leans the more for it.
         /// </summary>
-        public static Help For(Vector3 shoulder, float arm, Vector3 hips, float floor, Vector3 up, float size, Vector3 target)
+        public static Help For(Vector3 shoulder, float arm, Vector3 hips, float floor, Vector3 up, float size, Vector3 target,
+            float most = MostLean, float deepest = float.PositiveInfinity)
         {
             up = up.normalized;
-            float low = KneeHigh * size - (Vector3.Dot(target, up) - floor);
-            float drop = Mathf.Clamp(low * DropShare, 0f, MostDrop * size);
-            var down = up * drop;
-            float lean = LeanFor(shoulder - down, arm, hips - down, up, size, target, out var axis);
-            return new Help(drop, lean, axis);
+            var axis = Vector3.right;
+            float Lean(float drop) => LeanFor(shoulder - up * drop, arm, hips - up * drop, up, size, target, out axis);
+            float low = KneeHigh * size - (Vector3.Dot(target, up) - floor), limit = Mathf.Min(MostDrop * size, deepest);
+            float drop = Mathf.Clamp(low * DropShare, 0f, limit);
+            float lean = Lean(drop);
+            if (low > 0f && lean > most && drop < limit)
+            {
+                float lo = drop, hi = limit;
+                if (Lean(limit) <= most)
+                    for (int i = 0; i < 10; i++)
+                    {
+                        float mid = (lo + hi) * 0.5f;
+                        if (Lean(mid) > most) lo = mid;
+                        else hi = mid;
+                    }
+                drop = hi;
+                lean = Lean(drop);
+            }
+            return new Help(drop, Mathf.Min(lean, most), axis);
         }
 
         /// <summary>

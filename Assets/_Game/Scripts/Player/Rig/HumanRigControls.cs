@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Stealth.Player
 {
     /// <summary>
-    /// The hands and feet on what the body works: both fists on the car's steering wheel, the feet on its pedals, the right hand on a safe's dial — the IK aims the hands, after the animation the fingers close round the rim, the fist on the knob, the soles on the pedals.
+    /// The hands and feet on what the body works: both fists on the car's steering wheel, the feet on its pedals — the IK aims the hands, after the animation the fingers close round the rim, the soles on the pedals; a hand on a safe's or a charging room's dial, the fingertips round its knob.
     /// </summary>
     public sealed class HumanRigControls
     {
@@ -20,9 +20,6 @@ namespace Stealth.Player
         /// car's own space: between the game's frame and the rig's the network may move the car, and the hands go with it.
         /// </summary>
         struct WheelHands { public Transform Car; public Vector3 Left, Right, Hub, Column; }
-
-        /// <summary>A safe's dial this body turns (<see cref="HoldDial"/>, every frame; <see cref="LetGoOfDial"/>): the knob's face, its axis out of the door, its radius, the turn.</summary>
-        struct DialHand { public Vector3 Knob, Out; public float Radius, Turn; }
 
         WheelHands m_WheelAt;
 
@@ -97,21 +94,54 @@ namespace Stealth.Player
             Foot(m_Rig.m_ThighL, m_Rig.m_ShinL, m_Rig.FootL, m_Rig.ToeL, -1f, At(m_PedalsAt.Rest), At(m_PedalsAt.Clutch), m_ClutchFoot, HumanMath.RestPitch, Mathf.Lerp(HumanMath.DriverKnee, HumanMath.ClutchKnee, m_ClutchFoot));
         }
 
-        DialHand m_DialAt;
+        float m_DialRoll;
+        Vector3 m_OnDial;       // where the wrist last was wanted on the knob (world)
+        /// <summary>A hand is on a dial this frame (<see cref="HoldDial"/>, asked every frame; the rig puts it back).</summary>
+        internal bool AtDial;
 
-        internal bool m_Dialing;
-
-        internal float m_Dial;
-
-        /// <summary>The right hand on a safe's dial this frame (world): the fist on the knob, the wrist twisting with the dial (<see cref="HumanMath.DialRoll"/>).</summary>
-        public void HoldDial(Vector3 knob, Vector3 outward, float radius, float turn)
+        /// <summary>
+        /// A hand on a dial (a safe's, a charging room's) this frame (world): the fingertips round the knob, the thumb across from them,
+        /// the wrist twisting with the dial — a few dozen degrees either way, then the fingers open and it goes back for a new
+        /// hold (<see cref="HumanMath.DialRoll"/>). It goes there and back as any hand (<see cref="HumanRigReach"/>).
+        /// <paramref name="left"/>: the left one (the right holds a thing); <paramref name="time"/>: how long it takes there, seconds;
+        /// <paramref name="beside"/>: it waits open beside the knob, whose face is to be read, for its next turn; <paramref name="span"/>: how far the wrist twists on one hold;
+        /// <paramref name="by"/>: how the hand takes it (a safe's, if not said).
+        /// </summary>
+        public void HoldDial(Vector3 knob, Vector3 outward, float radius, float turn, bool left = false, float time = DialReach, bool beside = false, float span = HumanMath.DialRollSpan, KnobHold? by = null)
         {
-            m_DialAt = new DialHand { Knob = knob, Out = outward.normalized, Radius = radius, Turn = turn };
-            m_Dialing = true;
+            if (!m_Rig.Fingers.Axes(left, out var alongLocal, out var palmLocal)) return;
+            AtDial = true;
+            outward = outward.normalized;
+            float roll = beside ? 0f : HumanMath.DialRoll(turn, span);
+            // the fingers open as they leave the knob and close over the last of the way to it, and the wrist turns back only clear of it: closed, they cut through its edge
+            bool goes = m_Rig.Reach.OnWay(left, beside ? BesideMark : DialMark, out var at, out float yet);
+            float away = beside && goes ? (at - m_OnDial).magnitude : 0f;
+            // (called back while it leaves: as far open as it is off the knob)
+            if (!beside && !goes && m_Rig.Reach.OnWay(left, BesideMark, out at, out _)) (goes, yet) = (true, (at - m_OnDial).magnitude);
+            float opened = beside ? Mathf.InverseLerp(-DialEases, DialLetsGo, away) : goes ? Mathf.InverseLerp(0f, DialCloses, yet) : 1f;
+            if (!beside || away >= DialCloses) m_DialRoll = Mathf.MoveTowards(m_DialRoll, roll, HumanMath.DialRegrip * m_Rig.m_Dt);
+            var hold = by ?? KnobHold.Safe;
+            hold.Place(outward, m_DialRoll, left, out var rim, out var finger, out var palm);
+            var hand = HandContact.Turn(alongLocal, palmLocal, finger, palm);
+            var tip = beside ? Vector3.Cross(outward, Vector3.up).normalized * (left ? -BesideAcross : BesideAcross) + outward * BesideOff : rim * (radius + hold.Off) - outward * hold.Deep;
+            var wrist = HandContact.Wrist(knob + tip, hand, m_Rig.Fingers.Tip(left, hold.On) * m_Rig.transform.lossyScale.y);
+            if (!beside)
+            {
+                m_OnDial = wrist;
+                opened = Mathf.Max(opened, Mathf.InverseLerp(4f, 30f, Mathf.Abs(roll - m_DialRoll)));
+            }
+            var shape = HandShape.Lerp(hold.OnFor(m_Rig.transform.lossyScale.y), hold.Open, opened);
+            m_Rig.Reach.Want(left, wrist, hand, shape: shape, pace: new ReachPace { Time = time, Mark = beside ? BesideMark : DialMark, Steady = true, Lean = HandWorkRules.DoorLean, Swing = beside ? Vector3.zero : outward * (hold.Before * m_Rig.transform.lossyScale.y) });
         }
 
-        /// <summary>Off the dial: the hand goes back to what the take does with it.</summary>
-        public void LetGoOfDial() => m_Dialing = false;
+        /// <summary>How long the hand takes to a dial, seconds.</summary>
+        const float DialReach = 0.45f;
+        // the fingers close over the last so many metres to a knob, and open over the first so many off it, a little open as they start (a frame late, they were still in its edge)
+        const float DialCloses = 0.03f, DialLetsGo = 0.006f, DialEases = 0.003f;
+        const int DialMark = -77, BesideMark = -78; // (an act's are counted up from 1)
+
+        // a hand waiting beside a dial: how far to its own side of the knob's middle the index fingertip is and off its face, metres — clear of the scale round it
+        const float BesideAcross = 0.15f, BesideOff = 0.068f;
 
         /// <summary>
         /// Both hands to the wheel's rim (the IK pass of the upper body: it brings the arms, the elbows low and out; the
@@ -138,34 +168,6 @@ namespace Stealth.Player
                 m_Rig.Animator.SetIKPosition(goal, HumanMath.WheelWrist(m_WheelAt.Car.TransformPoint(at), hub, column, size) - shift);
                 m_Rig.Animator.SetIKHintPosition(hint, chest - shift + (body.right * (side * elbow.x) + body.up * elbow.y + body.forward * elbow.z) * size);
             }
-        }
-
-        /// <summary>
-        /// The right fist on a safe's dial (the IK pass of the upper body): the carrying fist (<see cref="HumanSkeleton.CarryHand"/>)
-        /// turned to face the door, its middle on the knob, the wrist twisting with the dial — a few dozen degrees either way,
-        /// then it takes a new hold (<see cref="HumanMath.DialRoll"/>); the elbow low and out to the side. The left hand keeps
-        /// the take's. The owner's body is moved under the eyes after the animation: the target allows for last frame's shift.
-        /// </summary>
-        internal void OnTheDial(float size)
-        {
-            var d = m_DialAt;
-            var shift = m_Rig.Eyes != null ? m_Rig.m_EyeShift : Vector3.zero;
-            var up = Vector3.ProjectOnPlane(Vector3.up, d.Out);
-            up = up.sqrMagnitude > 1e-4f ? up.normalized : Vector3.up;
-            var facing = Quaternion.LookRotation(-d.Out, up);               // a body square to the door
-            var twist = Quaternion.AngleAxis(HumanMath.DialRoll(d.Turn), d.Out);
-            var wrist = d.Knob + d.Out * (HumanMath.DialWristOut * size) - up * (HumanMath.DialWristDrop * size);
-            var chest = m_Rig.Chest != null ? m_Rig.Chest.position : m_Rig.transform.position + m_Rig.transform.up * (m_Rig.ChestStanding.y * 0.6f * size);
-            var elbow = HumanSkeleton.WheelElbow;
-            m_Rig.Animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, 0f);
-            m_Rig.Animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
-            m_Rig.Animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
-            m_Rig.Animator.SetIKPositionWeight(AvatarIKGoal.RightHand, m_Dial);
-            m_Rig.Animator.SetIKRotationWeight(AvatarIKGoal.RightHand, m_Dial);
-            m_Rig.Animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, m_Dial);
-            m_Rig.Animator.SetIKPosition(AvatarIKGoal.RightHand, wrist - shift);
-            m_Rig.Animator.SetIKRotation(AvatarIKGoal.RightHand, twist * facing * HumanSkeleton.CarryHand);
-            m_Rig.Animator.SetIKHintPosition(AvatarIKHint.RightElbow, chest - shift + facing * new Vector3(elbow.x, elbow.y, elbow.z) * size);
         }
 
         /// <summary>

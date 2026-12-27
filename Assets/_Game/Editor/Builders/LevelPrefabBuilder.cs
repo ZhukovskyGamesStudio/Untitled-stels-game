@@ -102,7 +102,7 @@ namespace Stealth.EditorTools
 
             string p = PropPrefabs + "/";
             var desk = Prefab(p + "Desk.prefab", () => Opening(PropObject("Desk", "desk", "PropBody", "PropAccent", "PropScreen"))); // the pedestal's drawers open (office_desks.py)
-            var chair = Prefab(p + "Chair.prefab", () => PropObject("Chair", "chair", "PropAccent", "PropBody", "PropScreen"));
+            var chair = Prefab(p + "Chair.prefab", () => Rolling(PropObject("Chair", "chair", "PropAccent", "PropBody", "PropScreen"), 0.47f)); // (the foam at 0.49 gives: office_seating.py)
             var rack = Prefab(p + "ServerRack.prefab", () => PropObject("ServerRack", "server_rack", "Rack", "Rack", "RackLights"));
             var cabinet = Prefab(p + "Cabinet.prefab", () =>
             {
@@ -221,7 +221,7 @@ namespace Stealth.EditorTools
                     }
                     if (knob != null)
                     {
-                        // the dial's frame: on the knob's middle, facing into the panel as a screen's frame does (ViewPose frames it)
+                        // the dial's frame: on the knob's middle, facing into the panel as a screen's frame does (a hand takes it there, LookFrom has it in the picture)
                         var b = ScreensBuilder.BoundsIn(go.transform, knob);
                         var dial = Child(overload.transform, "DialFrame").transform;
                         dial.position = go.transform.TransformPoint(new Vector3(b.center.x, b.center.y, b.max.z));
@@ -239,6 +239,11 @@ namespace Stealth.EditorTools
                 if (terminal.AccessPictures != null) terminal.AccessPictures.sharedMaterial = screenMat;
                 if (terminal.OverloadPictures != null) terminal.OverloadPictures.sharedMaterial = screenMat;
                 ScreensBuilder.BuildTerminalMonitors(go, console, access, terminal, screenMat);
+                // the console's keyboard (terminals.py, keyboard.py): between its home keys F and J, on the caps' tops —
+                // the letters' part of it is where the hands are; the caps go down to the operator (+Z) a little
+                terminal.Keyboard = Child(console.transform, "Keyboard", new Vector3(0.183f, 0.772f, 0.2135f)).transform;
+                terminal.Keyboard.localRotation = Quaternion.LookRotation(new Vector3(0f, 0.075f, -1f), Vector3.up);
+                terminal.KeysSize = new Vector2(0.24f, 0.09f);
                 terminal.CamerasPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_cameras.png");
                 terminal.HackingPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_hack.png");
                 terminal.DoorsPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_doors.png");
@@ -510,25 +515,36 @@ namespace Stealth.EditorTools
             // side A (its collider keeps everyone out) until a player works it loose (VentGrille), then leaning on the wall
             // beside the hole (a high vent's: on the desk under it)
             float gw = w * 0.9f, gh = h * 0.9f;
-            void Louvres(Transform grille, float lw, float lh)
+            GameObject Louvres(Transform grille, float lw, float lh)
             {
                 var g = Model("vent_grille");
                 g.transform.SetParent(grille, false);
                 g.transform.localScale = new Vector3(lw / (w - 2f * sheet), lh / (h - 2f * sheet), 1f);
                 Paint(g, "Metal", "Metal", "Metal");
+                return g;
             }
             var removed = new GameObject("GrilleRemoved").transform;
             removed.SetParent(root.transform, false);
             removed.localPosition = high ? new Vector3(w / 2f + flange + gw / 2f + 0.06f, LevelMetrics.DeskTop, t / 2f + 0.25f)
                 : new Vector3(w / 2f + flange + gw / 2f + 0.06f, 0f, t / 2f + 0.25f); // the top rests on the wall face
             removed.localRotation = Quaternion.Euler(-10f, 0f, 0f); // its foot down, its top against the wall
-            Louvres(removed, gw, gh * (high ? 0.8f : 1f));
+            foreach (var screw in Parts(Louvres(removed, gw, gh * (high ? 0.8f : 1f)), "Screw").ToList())
+                Object.DestroyImmediate(screw.gameObject); // (they are in a pocket)
             removed.gameObject.SetActive(false);
             removed.gameObject.AddComponent<KeepUnmerged>(); // shown and hidden in play: never merged
             var mounted = new GameObject("GrilleMounted").transform;
             mounted.SetParent(root.transform, false);
             mounted.localPosition = new Vector3(0f, y0 + sheet, t / 2f - 0.01f);
-            Louvres(mounted, w - 2f * sheet, h - 2f * sheet);
+            var shutGrille = Louvres(mounted, w - 2f * sheet, h - 2f * sheet);
+            // each screw under a pivot of its own in the cross of its head: it is turned out about its middle (VentGrille)
+            var screws = Parts(shutGrille, "Screw").ToList().ConvertAll(r =>
+            {
+                var b = r.bounds;
+                var pivot = Child(mounted, r.name + "Pivot").transform;
+                pivot.position = new Vector3(b.center.x, b.center.y, b.max.z - 0.002f);
+                r.transform.SetParent(pivot, true);
+                return pivot;
+            });
             mounted.gameObject.AddComponent<KeepUnmerged>();
             var shut = mounted.gameObject.AddComponent<BoxCollider>();
             shut.center = new Vector3(0f, (h - 2f * sheet) / 2f, 0f);
@@ -538,6 +554,7 @@ namespace Stealth.EditorTools
             vent.Mounted = mounted.gameObject;
             vent.Removed = removed.gameObject;
             vent.Hole = hole;
+            vent.Screws = screws.ToArray();
             return root;
         }
 
@@ -728,6 +745,13 @@ namespace Stealth.EditorTools
 
         /// <summary>The height of a balcony parapet's collider, metres: under a jump, so one can jump off the balcony.</summary>
         const float BalconyClimb = 0.75f;
+
+        /// <summary>A desk's chair that rolls up to a console with its sitter; <paramref name="seat"/>: its seat's top under them.</summary>
+        internal static GameObject Rolling(GameObject go, float seat)
+        {
+            go.AddComponent<DeskChair>().SeatTop = seat;
+            return go;
+        }
 
         /// <summary>
         /// Furniture whose BodyDoor{n} / BodyDrawer{n} parts open for real (Items.Storage). A drawer whose front stands

@@ -54,7 +54,7 @@ namespace Stealth.EditorTools
                 .OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview")).ToArray();
             AnimationClip Clip(string n) => clips.FirstOrDefault(c => c.name == n);
             var controller = BuildHumanController(Clip("Idle"), Clip("Walk"), Clip("Run"), Clip("CrouchIdle"), Clip("CrouchWalk"), Clip("Down"), Clip("Sit"),
-                Clip("Climb"), Clip("Terminal"), Clip("Work"));
+                Clip("Climb"), Clip("Terminal"), Clip("Work"), Clip("Kneel"));
 
             // the person's own maps: the skin and the eyes on one atlas (human_<who>_skin_*), each item of the own outfit on its
             // own as the wardrobe's are (human_<who>__<item>_outfit_*); an older person's outfit all on one (human_<who>_outfit_*)
@@ -592,14 +592,14 @@ namespace Stealth.EditorTools
         /// </summary>
         static AnimatorController BuildHumanController(AnimationClip idle, AnimationClip walk, AnimationClip run,
                                                        AnimationClip crouchIdle, AnimationClip crouchWalk, AnimationClip down, AnimationClip sit,
-                                                       AnimationClip climb, AnimationClip terminal, AnimationClip work)
+                                                       AnimationClip climb, AnimationClip terminal, AnimationClip work, AnimationClip kneel)
         {
             // (rewritten every time: their muscles are tuned in HumanSkeleton.Grip / Cup)
             var grip = HandClip(HumanGripPath, "Grip", HumanSkeleton.Grip);
             var cup = HandClip(HumanCupPath, "Cup", HumanSkeleton.Cup);
             var existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(HumanControllerPath);
-            // the prefab references it: keep its GUID — unless it is older than its layers or takes (no Pose, not layered, other
-            // clips) or its clips are gone (the takes were exported anew)
+            // left as it is unless it is older than its layers or takes (no Pose, not layered, a take it does not have) or its
+            // clips are gone (the takes were exported anew)
             if (existing != null && !s_Force && existing.layers.Length == HumanLayers.Count && !existing.layers[HumanLayers.Head].iKPass
                 && existing.parameters.Any(p => p.name == "Pose") && existing.parameters.Any(p => p.name == "Cup")
                 && existing.parameters.Any(p => p.name == "Stride") && existing.parameters.Any(p => p.name == "ClimbPhase")
@@ -607,9 +607,10 @@ namespace Stealth.EditorTools
                 && existing.layers[HumanLayers.Legs].stateMachine.states.All(s => s.state.iKOnFeet)
                 && existing.layers[HumanLayers.Legs].stateMachine.states.Any(s => s.state.motion is BlendTree tree
                     && tree.children.Any(m => m.motion == crouchWalk && Mathf.Approximately(m.threshold, HumanMath.CrouchTakeSpeed))) // (the take's own speed)
-                && existing.animationClips.All(c => c != null) && (idle == null || existing.animationClips.Contains(idle))) return existing;
-            AssetDatabase.DeleteAsset(HumanControllerPath);      // generated, never tuned by hand
-            var c = AnimatorController.CreateAnimatorControllerAtPath(HumanControllerPath);
+                && existing.animationClips.All(c => c != null)
+                && new[] { idle, walk, run, crouchIdle, crouchWalk, down, sit, climb, terminal, work, kneel }.All(t => t == null || existing.animationClips.Contains(t))) return existing;
+            // (generated, never tuned by hand: emptied and built anew in the same file — every person's prefab refers to it, also one not built now)
+            var c = existing != null ? Emptied(existing) : AnimatorController.CreateAnimatorControllerAtPath(HumanControllerPath);
             c.AddParameter("Speed", AnimatorControllerParameterType.Float);
             c.AddParameter("Crouch", AnimatorControllerParameterType.Bool);
             c.AddParameter("Down", AnimatorControllerParameterType.Bool);
@@ -646,7 +647,7 @@ namespace Stealth.EditorTools
             Layer("Head", HumanMask("HumanHead", AvatarMaskBodyPart.Head), false, 1f);
             Layer("RightHand", HumanMask("HumanRightHand", AvatarMaskBodyPart.RightFingers), false, 0f);
             for (int i = 0; i < HumanLayers.RightHand; i++)
-                BodyStates(c, i, idle, walk, run, crouchIdle, crouchWalk, down, sit, climb, terminal, work);
+                BodyStates(c, i, idle, walk, run, crouchIdle, crouchWalk, down, sit, climb, terminal, work, kneel);
             var hand = c.layers[HumanLayers.RightHand].stateMachine;
             // one state: the fist round a handle blending into the palm cupped under a compact thing (Cup 0 … 1)
             var held = hand.AddState("Grip");
@@ -660,10 +661,21 @@ namespace Stealth.EditorTools
             return c;
         }
 
+        /// <summary>A controller as a new one is: one empty layer, no parameters, nothing else in its file.</summary>
+        static AnimatorController Emptied(AnimatorController c)
+        {
+            c.layers = System.Array.Empty<AnimatorControllerLayer>();
+            c.parameters = System.Array.Empty<AnimatorControllerParameter>();
+            foreach (var part in AssetDatabase.LoadAllAssetsAtPath(HumanControllerPath))
+                if (part != null && part != c) Object.DestroyImmediate(part, true);
+            c.AddLayer("Base Layer");
+            return c;
+        }
+
         /// <summary>The same states in a layer of the controller (the legs, the upper body and the head each play them).</summary>
         static void BodyStates(AnimatorController c, int layer, AnimationClip idle, AnimationClip walk, AnimationClip run,
                                AnimationClip crouchIdle, AnimationClip crouchWalk, AnimationClip down, AnimationClip sit,
-                               AnimationClip climb, AnimationClip terminal, AnimationClip work)
+                               AnimationClip climb, AnimationClip terminal, AnimationClip work, AnimationClip kneel)
         {
             var sm = c.layers[layer].stateMachine;
             var move = c.CreateBlendTreeInController("Move", out var moveTree, layer);
@@ -741,6 +753,7 @@ namespace Stealth.EditorTools
             Busy("Climb", climb, BodyPose.Ladder, 0.2f, byClimbPhase: true);
             Busy("Terminal", terminal, BodyPose.Terminal, 0.3f);
             Busy("Work", work, BodyPose.Work, 0.22f);
+            Busy("Kneel", kneel, BodyPose.Kneel, 0.4f); // (down on the knees and up again: a body's weight takes its time)
             // the legs' layer puts the feet where the take put them (Foot IK): the humanoid retargeting alone rebuilds the
             // legs from their muscles and the standing feet slid 2-3 cm under a swaying body (HumanRigTests.TheFeetStayPutStandingStill)
             if (layer == HumanLayers.Legs)

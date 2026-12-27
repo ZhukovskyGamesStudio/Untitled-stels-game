@@ -292,7 +292,7 @@ namespace Stealth.Level
             if (Boarded) return false; // (shut for good: not even for a robot)
             // a player's open door without a lock stays open whoever is near (DoorState.Step's first case): no asking the
             // physics for robots and the doorway for people — every open door of the house asked twice a frame
-            if (State.Open && !State.ByRobot && !Locked) return State.Step(default, dt, Configs.Tuning.Level.Doors);
+            if (State.Open && !State.ByRobot && !Locked && !State.WaitsToShut) return State.Step(default, dt, Configs.Tuning.Level.Doors);
             var here = transform.position;
             bool waits = Time.time < m_RobotUntil;
             var bot = TheStorageBot; // the team's storage robot: the door opens for it at once, it does not stop
@@ -308,7 +308,7 @@ namespace Stealth.Level
             }, dt, Configs.Tuning.Level.Doors);
         }
 
-        /// <summary>Server: a player opens or shuts it; false when it stays as it is (someone in the doorway).</summary>
+        /// <summary>Server: a player opens or shuts it; false when it stays as it is (someone in the doorway: it shuts once they are out of it).</summary>
         public bool ToggleServer(Vector3 player)
         {
             if (!State.Open) OpenedWay = AwayFrom(transform.position, transform.forward, player);
@@ -321,20 +321,50 @@ namespace Stealth.Level
         /// <summary>How much wider the physics is asked for robots than their feet are measured, metres: a drone hovers over its place, a body is a step behind.</summary>
         const float BodyMargin = 1f;
 
-        /// <summary>Someone stands in the doorway.</summary>
-        bool Occupied()
+        /// <summary>Someone stands in the doorway (<paramref name="but"/> one player).</summary>
+        internal bool Occupied(PlayerController but = null)
         {
-            foreach (var p in PlayerController.All) if (p != null && InDoorway(p.transform.position)) return true;
+            // (a leaf still ajar keeps to its side, whichever way it was asked to open since)
+            float way = m_Open.Value < 0.02f ? OpenedWay : m_Way;
+            foreach (var p in PlayerController.All) if (p != null && p != but && DoorRoom.HasPerson(Local(p.transform.position), Width, LeafSide(way))) return true;
             foreach (var d in Detector.Around(transform.position + Vector3.up, Width / 2f + BodyMargin))
                 if (d is RobotController r && InDoorway(r.Feet)) return true;
             var bot = TheStorageBot;
             return bot != null && !bot.InDuct && InDoorway(bot.transform.position);
         }
 
-        bool InDoorway(Vector3 p)
+        bool InDoorway(Vector3 p) => DoorRoom.Has(Local(p), Width);
+
+        /// <summary>A place off the door: x across it, z out of it.</summary>
+        Vector3 Local(Vector3 p) => Quaternion.Inverse(transform.rotation) * (p - transform.position);
+
+        /// <summary>The side its leaves swing out to, ±1 (<paramref name="way"/>: a both-ways door's); 0: they slide.</summary>
+        float LeafSide(float way) => Swing == null ? 0f : BothWays ? way : 1f;
+
+        /// <summary>A step up to it that leaves the doorway free: whoever stepped into it could not shut the door after a look (<see cref="DoorRoom.StepShare"/>).</summary>
+        internal Vector3 StepClear(Vector3 from, Vector3 step) =>
+            step * DoorRoom.StepShare(Local(from), Local(from + step), Width, LeafSide(IsOpen ? m_Way : AwayFrom(transform.position, transform.forward, from)));
+
+        /// <summary>
+        /// The step of who shuts it, standing open, from <paramref name="from"/>: out of its way (a door does not shut on who stands
+        /// in it), else up to its handle, <paramref name="step"/>, as far as its leaves leave them room (<see cref="DoorRoom.ShutStep"/>).
+        /// </summary>
+        internal Vector3 ShutStep(Vector3 from, Vector3 step)
         {
-            var d = p - transform.position;
-            return Mathf.Abs(d.y) < 1.6f && Mathf.Abs(Vector3.Dot(d, transform.right)) < Width / 2f + 0.1f && Mathf.Abs(Vector3.Dot(d, transform.forward)) < 0.5f;
+            var turn = transform.rotation;
+            return turn * DoorRoom.ShutStep(Local(from), Quaternion.Inverse(turn) * step, Swings);
+        }
+
+        /// <summary>Its leaves as a person meets them (a door-and-a-half's narrow one stays shut for people).</summary>
+        DoorSwing Swings
+        {
+            get
+            {
+                if (Swing == null) return new DoorSwing(Width, 0f);
+                float side = LeafSide(m_Way), span = Width - 2f * DoorRules.Lining;
+                if (SwingB == null || SecondForRobots) return new DoorSwing(Width, side, Swing.localPosition, SwingB == null ? span : span * DoorRules.MainShare);
+                return new DoorSwing(Width, side, Swing.localPosition, span / 2f, SwingB.localPosition, span / 2f);
+            }
         }
 
         /// <summary>A robot can walk through it now: the leaves are out of its way.</summary>
@@ -411,6 +441,14 @@ namespace Stealth.Level
             if (SwingB != null) SwingB.localRotation = Quaternion.Euler(0f, -sign * SwingAngle * Mathf.SmoothStep(0f, 1f, second), 0f);
             DoorLeaf.SetSolid(Leaf, main < DoorLeaf.SolidUntil);
             DoorLeaf.SetSolid(LeafB, second < DoorLeaf.SolidUntil);
+        }
+
+        /// <summary>It stands this far open (0 shut .. 1 open), said and shown: for the films and the tests, where no frames of the game move it.</summary>
+        internal void StandAt(float open, float way = 1f)
+        {
+            m_Open.Value = open;
+            m_Way = way;
+            ShowSwing(open, SecondForRobots ? 0f : open, way);
         }
 
         /// <summary>Slides the panels apart: <paramref name="open"/> 0 shut .. 1 open.</summary>
@@ -491,7 +529,10 @@ namespace Stealth.Level
 
         /// <summary>What the house's state says of this door, as one number: locked, with a lock, swung open (which way), the vault's opened.</summary>
         int Word(bool locked) => (locked ? 1 : 0) | (HasLock ? 2 : 0) | (SwungOpen ? 4 : 0)
-            | (m_Spot >= 0 && World.IsOpened(OpenKeys.DoorSwung(m_Spot, true)) ? 8 : 0) | (m_Spot >= 0 && World.IsOpened(OpenKeys.DoorSwung(m_Spot, false)) ? 16 : 0);
+            | SwungTo switch { 1 => 8, 2 => 16, _ => 0 };
+
+        /// <summary>How it stands by the house's word (its leaves may be on their way yet): 0 — shut, 1 or 2 — swung open, to one side or the other.</summary>
+        internal int SwungTo => m_Spot < 0 ? 0 : World.IsOpened(OpenKeys.DoorSwung(m_Spot, true)) ? 1 : World.IsOpened(OpenKeys.DoorSwung(m_Spot, false)) ? 2 : 0;
 
         KeyWatch m_Watch;
 

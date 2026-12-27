@@ -92,6 +92,9 @@ namespace Stealth.Player
         /// <summary>The shelter map, held open in both hands, from the eyes (its own frame: the sheet's middle).</summary>
         public static readonly Vector3 MapFromEyes = new(0f, -0.2f, 0.42f);
 
+        /// <summary>The open map's turn about the eyes on top of the look's (<paramref name="pitch"/>, degrees, down is more): it goes down with the look but not up over the level — one looks up over it; held up there, the arms were too short for it.</summary>
+        public static Quaternion MapTurn(float pitch) => Quaternion.Euler(Mathf.Max(0f, -pitch), 0f, 0f);
+
         /// <summary>
         /// Out of the pocket and back: where the anchor is when the thing is in the pocket, from its place before the eyes
         /// (down by the right hip, a little back), how it is tipped there, and how long the hand takes up and down, seconds.
@@ -144,6 +147,32 @@ namespace Stealth.Player
             var off = pivot - r * pivot + aim * tip * (UnscrewReach * blend);
             at += turn * off;
             turn *= r;
+        }
+
+        /// <summary>
+        /// The anchor of a tool whose working end is on a thing of the world: the end (<paramref name="end"/>, and the way it
+        /// points, <paramref name="tip"/> — in the anchor's frame) at <paramref name="point"/>, pointing
+        /// <paramref name="into"/> it, the hand otherwise turned as it holds the tool before a body turned
+        /// <paramref name="body"/>, and <paramref name="spin"/> degrees about the tool itself.
+        /// </summary>
+        public static void AtWork(Quaternion body, Vector3 tip, Vector3 end, Vector3 point, Vector3 into, float spin, out Vector3 at, out Quaternion turn)
+        {
+            var held = body * AnchorTurn;
+            turn = Quaternion.AngleAxis(spin, into) * Quaternion.FromToRotation(held * tip, into) * held;
+            at = point - turn * end;
+        }
+
+        /// <summary>
+        /// The same for an arm that does not get there: the hand (its <paramref name="wrist"/>, in the anchor's frame) comes no
+        /// farther than <paramref name="arm"/> from its <paramref name="shoulder"/>, and the tool points at its thing from there.
+        /// </summary>
+        public static void AsFarAsTheArm(Vector3 shoulder, float arm, Vector3 wrist, Vector3 end, Vector3 point, ref Vector3 at, ref Quaternion turn)
+        {
+            var way = at + turn * wrist - shoulder;
+            if (way.magnitude <= arm) return;
+            var hand = shoulder + way.normalized * arm;
+            turn = Quaternion.FromToRotation(turn * (end - wrist), point - hand) * turn;
+            at = hand - turn * wrist;
         }
 
         // ---- a keyboard typed on: the other hand's index finger from key to key
