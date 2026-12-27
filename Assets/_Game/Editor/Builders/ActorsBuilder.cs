@@ -281,27 +281,8 @@ namespace Stealth.EditorTools
                 t.Head = Find(root, "AccentHead" + RobotAnimator.PivotSuffix);
                 t.Point.localPosition = new Vector3(0, 1.35f, 0);
             }));
-            // a sheet of the spider's web, the unit square along +Z and up +Y (stretched to each sheet), threads as geometry in
-            // three variants (Web0..2, Tools/Blender/web.py sheet); SpiderBot shows one variant a sheet; no collider, no shadow
-            var strand = Prefab(RobotPrefabs + "/SpiderStrand.prefab", () =>
-            {
-                var go = new GameObject("SpiderStrand");
-                var model = Model("web_sheet");
-                model.transform.SetParent(go.transform, false);
-                var mat = WebMaterial();
-                foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
-                {
-                    r.sharedMaterial = mat;
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                }
-                foreach (var c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
-                return go;
-            });
-            Robot(RobotKind.Spider, RobotPrefabs + "/RobotSpider.prefab", () => Device<SpiderBot>("RobotSpider", "robot_spider", "SpiderBody", true, true, (root, s) =>
-            {
-                s.Profile = ConfigBuilder.Profile<SpiderProfile>("RobotSpider");
-                s.Strand = strand;
-            }));
+            var strand = Prefab(RobotPrefabs + "/SpiderStrand.prefab", SpiderBuilder.Strand);
+            Robot(RobotKind.Spider, RobotPrefabs + "/RobotSpider.prefab", () => SpiderBuilder.Spider(strand));
             Robot(RobotKind.Vacuum, RobotPrefabs + "/RobotVacuum.prefab", () => Device<CeilingVacuum>("RobotVacuum", "robot_vacuum", "VacuumBody", true, true, (root, v) =>
             {
                 v.Profile = ConfigBuilder.Profile<VacuumProfile>("RobotVacuum", p => p.ForgetRate = 0.6f);

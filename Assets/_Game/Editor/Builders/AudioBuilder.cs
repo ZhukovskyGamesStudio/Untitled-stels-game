@@ -140,7 +140,7 @@ namespace Stealth.EditorTools
                 Bank.RobotWheels = Clip("Robots/robot_wheels");
                 EditorUtility.SetDirty(Bank);
             }
-            if (Bank.MotionBeep == null || Bank.NoticeCamera == null || Bank.SmotherStatic == null || Bank.FloorOn == null)
+            if (Bank.MotionBeep == null || Bank.NoticeCamera == null || Bank.SmotherStatic == null || Bank.FloorOn == null || Bank.SpiderCoil == null || Bank.SpiderLeap == null)
             {
                 FillNoticeClips(Bank);
                 EditorUtility.SetDirty(Bank);
@@ -220,7 +220,7 @@ namespace Stealth.EditorTools
 
         static bool RecordedClipsMissing(SoundBank b) =>
             new[] { b.StepConcrete, b.StepTile, b.StepWood, b.StepSoft, b.StepCarpet, b.StepMetal, b.StepWet, b.CrouchConcrete, b.CrouchTile, b.CrouchWood, b.CrouchSoft, b.CrouchCarpet, b.CrouchMetal, b.CrouchWet, b.GasCough, b.WorkHack, b.WorkPick, b.WorkScrew, b.WorkUnit, b.LadderFoot, b.LadderHand,
-                     b.MuleStep, b.MulePack, b.MuleDuct, b.MuleChatter, b.Cassettes, b.GuardSteps, b.HeavySteps, b.StompSteps, b.LightSteps, b.SpiderSteps,
+                     b.MuleStep, b.MulePack, b.MuleDuct, b.MuleChatter, b.Cassettes, b.GuardSteps, b.HeavySteps, b.StompSteps, b.LightSteps, b.SpiderSteps, b.SpiderStitch,
                      b.HauntChild, b.HauntGiggle, b.HauntLaugh, b.HauntWhisperRu, b.HauntWhisperEn }
                 .Any(a => a == null || a.Length == 0 || a.Any(c => c == null))
             || new[] { b.UnlockUnit, b.DoorHeavyOpen, b.DoorHeavyShut, b.DrawerOpen, b.DrawerClose, b.SteelDrawerOpen, b.SteelDrawerClose, b.CupboardOpen, b.CupboardClose,
@@ -261,6 +261,7 @@ namespace Stealth.EditorTools
             b.StompSteps = Takes("Robots/stomp_step", 4);
             b.LightSteps = Takes("Robots/light_step", 4);
             b.SpiderSteps = Takes("Robots/spider_step", 4);
+            b.SpiderStitch = Takes("Robots/spider_stitch", 3);
             b.MulePack = Takes("Mule/mule_pack", 3);
             b.MuleDuct = Takes("Mule/mule_duct", 3);
             b.MuleChatter = Takes("Mule/mule_chatter", 3);
@@ -345,6 +346,8 @@ namespace Stealth.EditorTools
             b.NoticeTurret = Clip("Robots/notice_turret");
             b.NoticeVacuum = Clip("Robots/notice_vacuum");
             b.NoticeSpider = Clip("Robots/notice_spider");
+            b.SpiderCoil = Clip("Robots/spider_coil");
+            b.SpiderLeap = Clip("Robots/spider_leap");
             b.NoticeRelay = Clip("Robots/notice_relay");
         }
 

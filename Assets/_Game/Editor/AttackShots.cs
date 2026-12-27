@@ -98,12 +98,12 @@ namespace Stealth.EditorTools
                 Physics.SyncTransforms();
                 if (anim != null) anim.Setup();
                 if (legs != null) legs.Setup();
-                var modelRest = model != null ? model.localPosition : Vector3.zero;
                 // settle on its legs before anything starts
                 for (int i = 0; i < 30; i++)
                 {
                     if (anim != null) anim.Tick(Step);
                     if (takes != null) takes.Step(Step);
+                    if (spider != null) spider.Body.Step(-1f, windup, spider.Profile.LeapTime, false, Step);
                     if (legs != null) legs.Step(Step);
                 }
 
@@ -128,10 +128,8 @@ namespace Stealth.EditorTools
                         if (takes != null) takes.Step(Step);
                         if (spider != null)
                         {
-                            // (SpiderBot.TickLocal: drawn in through the windup, flung out with the leap)
-                            float coil = Mathf.Max(-TelegraphRules.Swing(clock, windup), 0f);
-                            if (legs != null) legs.Tuck = coil;
-                            if (model != null) model.localPosition = modelRest + Vector3.down * (0.07f * coil);
+                            // (SpiderBot.TickLocal: its needle drawn up and its legs in through the windup, flung out with the leap)
+                            spider.Body.Step(clock, windup, spider.Profile.LeapTime, false, Step);
                         }
                         if (legs != null) legs.Step(Step);
                     }

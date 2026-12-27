@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Stealth.Enemies
 {
     /// <summary>
-    /// Wall crawler without eyes: its room is strung with wires like a simple maze (<see cref="SpiderWebs"/>, every peer
+    /// Wall crawler without eyes, a sewing machine on needles (<see cref="SpiderBody"/>): its room is strung with wires like a simple maze (<see cref="SpiderWebs"/>, every peer
     /// strings the same). It runs around the room along the walls (above the doors), now and then over the ceiling to the
     /// opposite wall. A player who touches a wire is found: it scurries along the walls towards them, leaps on them, hits
     /// on landing and crawls back up. Never leaves its room.
@@ -24,8 +24,9 @@ namespace Stealth.Enemies
 
         [Tooltip("Tuning (SpiderProfile) — a separate asset next to the prefab.")]
         [SerializeField] internal SpiderProfile Profile;
-        [Tooltip("One wire of its web: a unit length along local Z (scaled to the wire), its pivot at one end.")]
+        [Tooltip("A sheet of its web: the unit square along local Z and up Y (stretched to the sheet), in its variants.")]
         [SerializeField] internal GameObject Strand;
+        [SerializeField] internal SpiderBody Body;
         protected override DeviceProfile Device => Profile;
 
         enum Mode { Crawl, Leap, Return, Cross, Rush, Coil }
@@ -47,16 +48,8 @@ namespace Stealth.Enemies
         readonly List<(Vector3 pos, Quaternion rot)> m_Path = new();
         int m_Step;
 
-        /// <summary>Gap between the wall face and the spider's underside, metres.</summary>
-        const float WallGap = 0.05f;
         /// <summary>How fast the spider turns on its wall (at corners, when it turns back), degrees a second.</summary>
         const float TurnRate = 300f;
-        /// <summary>Where a wall meets the ceiling the body passes this far below the corner, and this far out from the wall.</summary>
-        const float CornerDrop = 0.3f, CornerOut = 0.3f;
-
-        /// <summary>Height of the spider's feet plane on the ceiling.</summary>
-        float CeilingY => m_FloorY + LevelMetrics.WallHeight - WallGap;
-
         public float Perimeter => 2f * ((m_Max.x - m_Min.x) + (m_Max.z - m_Min.z));
 
         protected override Color IdleColor => new(0.6f, 1f, 0.3f);
@@ -67,9 +60,8 @@ namespace Stealth.Enemies
             var rect = layout != null ? layout.RoomRectAt(transform.position) : new Rect(transform.position.x - 5f, transform.position.z - 5f, 10f, 10f);
             m_Room = rect;
             StringWeb(layout, rect);
-            if (!IsServer) return;
-            // Hugging the wall: the body a few centimetres off its face, the feet planted on it (ProceduralLegs).
-            float inset = LevelMetrics.WallThickness / 2f + WallGap;
+            if (!IsServer) return; // (a client's house is mostly not there yet: OnHouseStands)
+            float inset = LevelMetrics.WallThickness / 2f + SpiderPath.Off;
             m_FloorY = layout != null ? LevelLayout.FloorY(LevelLayout.FloorOf(transform.position.y)) : transform.position.y;
             m_Min = new Vector3(rect.xMin + inset, 0, rect.yMin + inset);
             m_Max = new Vector3(rect.xMax - inset, 0, rect.yMax - inset);
@@ -78,6 +70,15 @@ namespace Stealth.Enemies
             m_NextCross = Time.time + Profile.CeilingEvery * m_Rng.Range(0.3f, 1f);
             var (p, rot) = OnWall(m_T, m_Dir);
             transform.SetPositionAndRotation(p, rot);
+        }
+
+        /// <summary>A client's house stands only now: the spider, wherever it is on its walls, is in its room — the web is strung.</summary>
+        protected override void OnHouseStands()
+        {
+            var layout = ActiveLevel.Layout;
+            if (IsServer || layout == null) return;
+            m_Room = layout.RoomRectAt(transform.position);
+            StringWeb(layout, m_Room);
         }
 
         /// <summary>Every peer: the wires of its room, from the room and the house (not from the spider's moves), drawn from the prefab.</summary>
@@ -99,14 +100,13 @@ namespace Stealth.Enemies
             var parent = ActiveLevel.Root != null ? ActiveLevel.Root.transform : null;
             foreach (var w in m_Web)
             {
-                // one web over the whole sheet (the unit square of the model stretched to it), one of its variants — a big orb,
-                // an orb and a cobweb's tangle, two orbs — the same on every peer
+                // one web over the whole sheet (the unit square of the model stretched to it), one of its variants, the same on every peer
                 if ((w.B - w.A).magnitude < 0.1f) continue;
                 var (at, turn, size) = SpiderWebs.Pose(w);
                 var view = Instantiate(Strand, at, turn, parent);
                 view.transform.localScale = size;
                 var variants = view.GetComponentsInChildren<MeshRenderer>(true);
-                int show = variants.Length > 0 ? rng.Next(variants.Length) : -1;
+                int show = SpiderWebs.Variant(w.Kind, rng.Next(SpiderWebs.Sheets));
                 for (int v = 0; v < variants.Length; v++) variants[v].enabled = v == show;
                 m_WebViews.Add(view);
             }
@@ -134,41 +134,14 @@ namespace Stealth.Enemies
             return t;
         }
 
-        /// <summary>Point on the room's wall loop at distance <paramref name="t"/>, oriented legs-to-wall.</summary>
-        public (Vector3 pos, Quaternion rot) OnWall(float t, float dir)
-        {
-            float w = m_Max.x - m_Min.x, d = m_Max.z - m_Min.z;
-            t = Mathf.Repeat(t, 2f * (w + d));
-            Vector3 p, tangent, inward;
-            if (t < w) { p = new Vector3(m_Min.x + t, 0, m_Min.z); tangent = Vector3.right; inward = Vector3.forward; }
-            else if (t < w + d) { p = new Vector3(m_Max.x, 0, m_Min.z + (t - w)); tangent = Vector3.forward; inward = Vector3.left; }
-            else if (t < 2 * w + d) { p = new Vector3(m_Max.x - (t - w - d), 0, m_Max.z); tangent = Vector3.left; inward = Vector3.back; }
-            else { p = new Vector3(m_Min.x, 0, m_Max.z - (t - 2 * w - d)); tangent = Vector3.back; inward = Vector3.right; }
-            p.y = m_FloorY + Profile.CrawlHeight;
-            return (p, Quaternion.LookRotation(tangent * dir, inward));
-        }
+        /// <summary>Its place on the room's wall loop at distance <paramref name="t"/>, in the corner of the wall and the ceiling.</summary>
+        public (Vector3 pos, Quaternion rot) OnWall(float t, float dir) => SpiderPath.Wall(m_Min, m_Max, m_FloorY + Profile.CrawlHeight, t, dir);
 
-        /// <summary>
-        /// The way over the ceiling to the opposite wall: up its wall to under the corner, onto the ceiling, straight across,
-        /// down the far wall to its crawl height (a polyline with the body's orientation at every point).
-        /// </summary>
+        /// <summary>Over the ceiling to the opposite wall (<see cref="SpiderPath.Crossing"/>).</summary>
         void StartCrossing()
         {
             float t1 = m_T + Perimeter * (0.5f + m_Rng.Range(-0.12f, 0.12f));
-            var (a, rotA) = OnWall(m_T, m_Dir);
-            var (b, rotB) = OnWall(t1, m_Dir);
-            Vector3 inA = rotA * Vector3.up, inB = rotB * Vector3.up; // legs to the wall: up = into the room
-            var across = b + inB * CornerOut - (a + inA * CornerOut);
-            across.y = 0f;
-            if (across.sqrMagnitude < 1f) return; // a tiny room: nothing to cross
-            var overhead = Quaternion.LookRotation(across.normalized, Vector3.down);
-            float under = CeilingY - CornerDrop;
-            m_Path.Clear();
-            m_Path.Add((new Vector3(a.x, under, a.z), Quaternion.LookRotation(Vector3.up, inA)));
-            m_Path.Add((new Vector3(a.x, CeilingY, a.z) + inA * CornerOut, overhead));
-            m_Path.Add((new Vector3(b.x, CeilingY, b.z) + inB * CornerOut, overhead));
-            m_Path.Add((new Vector3(b.x, under, b.z), Quaternion.LookRotation(Vector3.down, inB)));
-            m_Path.Add((b, rotB));
+            if (!SpiderPath.Crossing(m_Path, OnWall(m_T, m_Dir), OnWall(t1, m_Dir), m_FloorY + LevelMetrics.WallHeight)) return; // a tiny room: nothing to cross
             m_Step = 0;
             m_T = t1; // a leap from up there returns to the far wall
             m_Mode = Mode.Cross;
@@ -348,37 +321,25 @@ namespace Stealth.Enemies
         // ------------------------------------------------------------------ the coil shown (every peer)
 
         const byte PulseCoil = 20;
-        /// <summary>Coiled, the body sinks this far onto what it stands on, metres.</summary>
-        const float CoilPress = 0.07f;
 
         float m_CoilAt = -1f;
-        ProceduralLegs m_Legs;
-        Transform m_Model;
-        Vector3 m_ModelRest;
 
         protected override void OnPulse(byte effect)
         {
             if (effect != PulseCoil) return;
             m_CoilAt = Time.time;
-            Audio.Sfx.At(Audio.Sfx.Bank?.SpiderStep, Position, 1f, Audio.Sfx.Group.Robots, 1.7f); // a dry click of the legs
+            Audio.Sfx.At(Audio.Sfx.Bank?.SpiderCoil, Position); // the needle drawn up: the spring behind it
         }
 
         protected override void TickLocal()
         {
-            if (m_CoilAt < 0f) return;
-            if (m_Legs == null)
-            {
-                m_Legs = GetComponent<ProceduralLegs>();
-                m_Model = transform.Find("Model");
-                if (m_Model != null) m_ModelRest = m_Model.localPosition;
-            }
-            float t = Time.time - m_CoilAt;
-            bool over = IsHacked || TelegraphRules.Done(t, Profile.CoilTime);
-            // drawn in through the windup, flung out with the leap
-            float coil = over ? 0f : Mathf.Max(-TelegraphRules.Swing(t, Profile.CoilTime), 0f);
-            if (m_Legs != null) m_Legs.Tuck = coil;
-            if (m_Model != null) m_Model.localPosition = m_ModelRest + Vector3.down * (CoilPress * coil);
-            if (over) m_CoilAt = -1f;
+            if (Body == null) return;
+            float was = m_CoilAt < 0f ? -1f : Time.time - Time.deltaTime - m_CoilAt, since = m_CoilAt < 0f ? -1f : Time.time - m_CoilAt;
+            if (IsHacked || since > Profile.CoilTime + Profile.LeapTime) m_CoilAt = since = -1f;
+            if (since >= Profile.CoilTime && was < Profile.CoilTime) Audio.Sfx.At(Audio.Sfx.Bank?.SpiderLeap, Position); // its shears
+            // its needle is heard as it is seen: a tick a stitch, a chatter as it rushes
+            if (Body.Step(since, Profile.CoilTime, Profile.LeapTime, IsHacked, Time.deltaTime) > 0 && Audio.Sfx.Bank != null)
+                Audio.Sfx.At(Audio.SoundBank.Any(Audio.Sfx.Bank.SpiderStitch), Position, Audio.AudioRules.StitchVolume(Body.Rate));
         }
     }
 }

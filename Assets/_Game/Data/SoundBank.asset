@@ -124,6 +124,12 @@ MonoBehaviour:
   FloorWarning: {fileID: 8300000, guid: a1f4efcd28814ff4e8ca336a46c0b91f, type: 3}
   FloorOn: {fileID: 8300000, guid: 1f7b4564cb732e146884201547bfd6f0, type: 3}
   FloorOff: {fileID: 8300000, guid: 4cbe061587d9d8a44a988cda55e37f98, type: 3}
+  SpiderStitch:
+  - {fileID: 8300000, guid: e4af62c9a5b242540ab3363c6868c8d2, type: 3}
+  - {fileID: 8300000, guid: 8f93e6135825c2e4bbbb48c634f17c1f, type: 3}
+  - {fileID: 8300000, guid: cfc6031acdd6c3141bea0981406f415a, type: 3}
+  SpiderCoil: {fileID: 8300000, guid: c51162309f6ad8f40b291f752a8165f7, type: 3}
+  SpiderLeap: {fileID: 8300000, guid: d55d9cb9fabac0c4282de8e74474a84d, type: 3}
   StepLight: {fileID: 8300000, guid: 523b2da1f23c09c439c05e2a093a3e40, type: 3}
   SpiderStep: {fileID: 8300000, guid: fb1bed33b5a2410489f36237abc38a7d, type: 3}
   GuardSteps:

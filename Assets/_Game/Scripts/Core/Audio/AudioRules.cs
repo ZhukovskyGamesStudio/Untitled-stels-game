@@ -113,6 +113,9 @@ namespace Stealth.Audio
             _ => 0.6f,
         };
 
+        /// <summary>How loud one stitch of the spider's needle is at so many stitches a second: a tick as it crawls, a chatter as it rushes at someone.</summary>
+        public static float StitchVolume(float rate) => Mathf.Lerp(0.22f, 0.6f, Mathf.InverseLerp(2f, 11f, rate));
+
         /// <summary>Rungs of a ladder are this far apart, metres: robots hear a noise on each (people hear the climber's own feet and hands: ClimbRules.Contacts).</summary>
         public const float RungSpacing = 0.3f;
 

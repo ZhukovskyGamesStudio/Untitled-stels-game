@@ -165,7 +165,7 @@ and the moon; where the light does not reach, it is completely dark (there is no
 | Guard | eyes; hears noises and comes to look (asleep on its dock it does not; with a flat battery it gives up soon) | outside the cone, behind furniture, crouching, darkness; quiet work; step aside from its staff or duck under the sweep | takes stairs |
 | Listener | microphone on a tripod: blind, stands still; it walks and strikes with the microphone only while it hears | freeze — in silence it neither moves nor strikes | tripod — its own floor |
 | Drone | camera from above, raises the alarm, throws a net | cover overhead, a step aside while the net flies | flies everywhere |
-| Spider | eyes from the wall and the ceiling, leaps | do not stand under it, dodge | its own room |
+| Spider (a sewing machine on needles) | blind: feels its web of string, rushes round the walls and leaps | do not touch the web; its needle stops drawn up — dodge | its own room |
 | Vacuum (ceiling) | laser fan from the ceiling to the floor | stay out from under the fan: go around while it faces away, or hack it | its own room |
 | Turret | eyes, aims with a laser and shoots | get out of its aim within a second | stands still |
 | Thumper | strikes the floor, a wave runs along the floor (a ring is visible, through walls) | freeze while the wave passes | tracks — its own floor |

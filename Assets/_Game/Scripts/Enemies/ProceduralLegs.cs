@@ -38,9 +38,16 @@ namespace Stealth.Enemies
             [NonSerialized] internal float StepT;
             [NonSerialized] public bool Ready;
             [NonSerialized] internal bool Stepping;
+            /// <summary>Out of the surface it stands on or steps to, and the same eased (the knee bends out of it).</summary>
+            [NonSerialized] internal Vector3 Normal, Eased;
         }
 
         [SerializeField] internal Leg[] Legs = Array.Empty<Leg>();
+        [Tooltip("Climbs (the spider): a foot takes hold of whatever its leg meets on its own side — in a corner some stand on one wall, some on the other, some on the ceiling.")]
+        [SerializeField] internal bool Climbs;
+
+        /// <summary>How far the feet stand from their rest spots on the average, in the robot's space (climbing: the body gives after them).</summary>
+        internal Vector3 Give { get; private set; }
 
         /// <summary>The robot or device these legs carry.</summary>
         public Detector Detector { get; private set; }
@@ -89,20 +96,25 @@ namespace Stealth.Enemies
             float speed = Vector3.ProjectOnPlane(m_Velocity, up).magnitude;
             var lead = Vector3.ProjectOnPlane(m_Velocity, up) * m_S.StepTime * 0.6f; // step a little ahead of the body
 
+            var give = Vector3.zero;
             foreach (var leg in Legs)
             {
                 if (leg.Hip == null || leg.Knee == null) continue;
                 float length = leg.Upper + leg.Lower;
                 // (a planted foot waiting for the other group stays where it is: its ground is not looked for)
-                bool waits = leg.Ready && !teleport && !leg.Stepping && OtherGroupStepping(leg.Group);
-                var target = waits ? leg.Planted : Ground(transform.TransformPoint(leg.RestFoot), up, length) + lead;
+                // one that no longer reaches its foot steps out of turn
+                bool late = Climbs && leg.Ready && (leg.Hip.position - leg.Planted).sqrMagnitude > length * length * 0.96f;
+                bool waits = leg.Ready && !teleport && !leg.Stepping && !late && !MayStep(leg.Group);
+                var normal = up;
+                var target = waits ? leg.Planted : Climbs ? Hold(leg, transform.TransformPoint(leg.RestFoot) + lead, up, 1f, out normal) : Ground(transform.TransformPoint(leg.RestFoot), up, length) + lead;
                 if (!leg.Ready || teleport)
                 {
                     leg.Planted = target;
                     leg.Stepping = false;
                     leg.Ready = true;
+                    leg.Normal = leg.Eased = normal;
                 }
-                if (!waits && !leg.Stepping && LegMath.ShouldStep(leg.Planted, target, length * m_S.StepStride) && !OtherGroupStepping(leg.Group))
+                if (!waits && !leg.Stepping && (late || LegMath.ShouldStep(leg.Planted, target, length * m_S.StepStride) && MayStep(leg.Group)))
                 {
                     leg.Stepping = true;
                     leg.StepT = 0f;
@@ -112,8 +124,9 @@ namespace Stealth.Enemies
                 if (leg.Stepping)
                 {
                     leg.To = target;
+                    leg.Normal = normal;
                     leg.StepT += dt / Mathf.Max(0.05f, LegMath.StepTimeAt(m_S.StepTime, length, speed));
-                    foot = LegMath.Swing(leg.From, leg.To, leg.StepT, up, length * m_S.StepLift);
+                    foot = LegMath.Swing(leg.From, leg.To, leg.StepT, Climbs ? (up + leg.Normal).normalized : up, length * m_S.StepLift);
                     if (leg.StepT >= 1f)
                     {
                         leg.Stepping = false;
@@ -122,37 +135,108 @@ namespace Stealth.Enemies
                     }
                 }
                 else foot = leg.Planted;
-                if (Tuck > 0f)
+                if (Climbs)
+                {
+                    give += transform.InverseTransformPoint(foot) - leg.RestFoot;
+                    leg.Eased = Vector3.Slerp(leg.Eased, leg.Normal, 1f - Mathf.Exp(-12f * dt));
+                    if (Tuck > 0f) foot = Hold(leg, foot, up, 1f - Tuck * TuckIn, out _); // (drawn in along what it stands on)
+                }
+                else if (Tuck > 0f)
                 {
                     // drawn in along the surface it stands on, towards the point under the body
                     var under = transform.position + Vector3.Project(foot - transform.position, up);
                     foot = Vector3.Lerp(foot, under, Tuck * TuckIn);
                 }
-                Solve(leg, foot);
+                if (Climbs) KeepKneeOut(leg, foot);
+                Solve(leg, foot, Climbs ? leg.Eased : Vector3.zero);
             }
+            if (Legs.Length > 0) Give = give / Legs.Length;
         }
 
-        bool OtherGroupStepping(int group)
+        /// <summary>A step under way can be joined by its group till this share of it.</summary>
+        const float JoinTill = 0.35f;
+
+        /// <summary>No leg of the other group is in a step; climbing, its own group's step has only begun (joined late, and again, a group never let the other one step).</summary>
+        bool MayStep(int group)
         {
             foreach (var l in Legs)
-                if (l.Stepping && l.Group != group) return true;
-            return false;
+                if (l.Stepping && (l.Group != group || Climbs && l.StepT > JoinTill)) return false;
+            return true;
+        }
+
+        /// <summary>What feet stand on: the house, the ceilings too (a spider on the top floor's ceiling stands on the roof), no moving body.</summary>
+        static int Solid => LevelMetrics.SolidAndCeilingMask & ~LevelMetrics.MovingMask;
+
+        /// <summary>
+        /// What a climbing leg takes hold of: the surface it meets reaching from its hip to <paramref name="rest"/>, held as far
+        /// from the hip as the leg likes to stand (<paramref name="share"/> of it), along that surface — or on the next
+        /// one, if that comes first. The straight line from the hip to the foot is always free. Nothing there (an open
+        /// door): it feels closer under itself; nothing at all (in the air): <paramref name="rest"/>.
+        /// </summary>
+        Vector3 Hold(Leg leg, Vector3 rest, Vector3 up, float share, out Vector3 normal)
+        {
+            var hip = leg.Hip.position;
+            var way = rest - hip;
+            float likes = Mathf.Min(way.magnitude, (leg.Upper + leg.Lower) * 0.95f) * share, reach = (leg.Upper + leg.Lower) * 0.99f;
+            var out_ = Vector3.ProjectOnPlane(way, up).normalized;
+            normal = up;
+            RaycastHit hit = default;
+            bool met = false;
+            for (int i = 0; i < 4 && !met; i++) // from where it stands at rest to straight under itself
+                met = Physics.Raycast(hip, Vector3.Slerp(way.normalized, -up, i / 3f), out hit, reach, Solid, QueryTriggerInteraction.Ignore);
+            if (!met) return share < 1f ? hip + way * share : rest;
+            for (int i = 0; i < 2; i++)
+            {
+                float height = Vector3.Dot(hip - hit.point, hit.normal);
+                // along the surface away from the hip; met head on: up it, out of the corner
+                var along = Vector3.ProjectOnPlane(out_ + up * 0.6f, hit.normal).normalized;
+                var spot = hip - hit.normal * height + along * Mathf.Sqrt(Mathf.Max(0f, likes * likes - height * height));
+                if (!Physics.Raycast(hip, spot - hip, out var next, (spot - hip).magnitude + 0.05f, Solid, QueryTriggerInteraction.Ignore)) break; // (an edge: the first hold is good)
+                bool same = Vector3.Dot(next.normal, hit.normal) > 0.95f;
+                hit = next;
+                if (same) break;
+            }
+            normal = hit.normal;
+            return hit.point;
         }
 
         /// <summary>The surface under the foot's rest spot along the robot's −up (the house's, not a body's), or the spot itself.</summary>
         Vector3 Ground(Vector3 rest, Vector3 up, float length)
         {
-            // every layer: a spider on the top floor's ceiling plants its feet on the roof (kept out of vision checks)
-            return Physics.Raycast(rest + up * length, -up, out var hit, length * 2f, LevelMetrics.SolidAndCeilingMask & ~LevelMetrics.MovingMask, QueryTriggerInteraction.Ignore)
+            return Physics.Raycast(rest + up * length, -up, out var hit, length * 2f, Solid, QueryTriggerInteraction.Ignore)
                 ? hit.point : rest;
         }
 
-        void Solve(Leg leg, Vector3 foot)
+        /// <summary>How near a surface a climbing leg's knee may come, metres.</summary>
+        const float KneeRoom = 0.05f;
+
+        /// <summary>
+        /// A knee that would go into a wall is turned about the line from hip to foot, the least that gets it out of there (it
+        /// eases back by itself).
+        /// </summary>
+        void KeepKneeOut(Leg leg, Vector3 foot)
+        {
+            var hip = leg.Hip.position;
+            var out_ = transform.TransformDirection(leg.KneeHint);
+            var hint = out_ + leg.Eased;
+            var line = (foot - hip).normalized;
+            for (int i = 0; i < 12; i++)
+            {
+                // 0, 30, -30, 60, -60… degrees
+                var turned = Quaternion.AngleAxis((i + 1) / 2 * (i % 2 == 0 ? -30f : 30f), line) * hint;
+                var knee = LegMath.Knee(hip, foot, leg.Upper, leg.Lower, turned);
+                if (Physics.Raycast(hip, knee - hip, leg.Upper + KneeRoom, Solid, QueryTriggerInteraction.Ignore)) continue;
+                if (i > 0) leg.Eased = turned - out_;
+                return;
+            }
+        }
+
+        void Solve(Leg leg, Vector3 foot, Vector3 normal)
         {
             leg.Hip.localRotation = leg.HipRest;
             leg.Knee.localRotation = leg.KneeRest;
             var hip = leg.Hip.position;
-            var knee = LegMath.Knee(hip, foot, leg.Upper, leg.Lower, transform.TransformDirection(leg.KneeHint));
+            var knee = LegMath.Knee(hip, foot, leg.Upper, leg.Lower, transform.TransformDirection(leg.KneeHint) + normal);
             leg.Hip.rotation = Quaternion.FromToRotation(leg.Knee.position - hip, knee - hip) * leg.Hip.rotation;
             var kneeAt = leg.Knee.position;
             var footNow = leg.Knee.TransformPoint(leg.FootInKnee);

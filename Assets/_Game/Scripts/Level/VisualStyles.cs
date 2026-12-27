@@ -581,7 +581,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// The robots' own make looks the same in every style (their creature models, Tools/Blender/creatures; the charging
-        /// room's pieces): no mesh, material or palette of a style on them. The spider keeps its style versions.
+        /// room's pieces): no mesh, material or palette of a style on them.
         /// </summary>
         public static bool Invariant(Renderer r)
         {
@@ -592,20 +592,20 @@ namespace Stealth.Level
 
         /// <summary>
         /// The robots' creature models (Tools/Blender/creatures): the same in every style, so the editor does not collect
-        /// their style versions (the spider and its web keep theirs).
+        /// their style versions.
         /// </summary>
         public static bool Creature(string model) =>
             !Styled.Contains(model) && (model.StartsWith("robot_") || model.StartsWith("sensor_") || model.StartsWith("attach_")
                 || model == "security_camera" || model == "laser_emitter" || model == "worker_lift");
 
         /// <summary>
-        /// The robots that do have a version in every style (Tools/Blender/build_bestiary.py): the spider and the robots
+        /// The robots that do have a version in every style (Tools/Blender/build_bestiary.py): the robots
         /// of the danger zones. The old creature robots stay the same everywhere, and so does the nurse (her own model,
         /// Tools/Blender/nurses).
         /// </summary>
         public static readonly HashSet<string> Styled = new()
         {
-            "robot_spider", "robot_warden", "robot_repairman", "robot_smoker", "robot_relay", "robot_mimic",
+            "robot_warden", "robot_repairman", "robot_smoker", "robot_relay", "robot_mimic",
             "robot_salesman", "robot_gunner", "robot_driller", "robot_exterminator", "robot_banshee", "robot_maniac",
         };
 

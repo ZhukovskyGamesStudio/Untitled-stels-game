@@ -624,8 +624,8 @@ namespace Stealth.Tests
                 Assert.Greater(p.Scale.x, 0.05f); Assert.Greater(p.Scale.y, 0.05f); Assert.Greater(p.Scale.z, 0.05f);
                 foreach (var c in config.PrefabOf(p).GetComponentsInChildren<Collider>(true)) Assert.Fail($"{config.PrefabOf(p).name} has a collider");
             }
-            // the robots are creatures of their own, the same in every style (VisualStyles.Invariant): only the spider has
-            // its style versions (Tools/Blender/build_bestiary.py) — every part of it, or the original would show through
+            // the robots are creatures of their own, the same in every style (VisualStyles.Invariant): only some of the danger zones'
+            // have style versions (Tools/Blender/build_bestiary.py) — every part of it, or the original would show through
             string[] robots = VisualStyles.Styled.ToArray();
             foreach (var m in config.StyleModels.Concat<object>(config.AllFamilies().Select(c => c.Meshes)))
             {
@@ -638,7 +638,7 @@ namespace Stealth.Tests
                     .Select(AssetDatabase.GUIDToAssetPath).Where(path => System.IO.Path.GetFileNameWithoutExtension(path) == name)
                     .SelectMany(path => AssetDatabase.LoadAllAssetsAtPath(path).OfType<Mesh>()))
                 .ToList();
-            Assert.Greater(originals.Count, 4, "the spider's model is missing");
+            Assert.Greater(originals.Count, 4, "the styled robots' models are missing");
             foreach (var style in config.Styles.Where(s => s.Geometry.Family != ModelFamily.None))
             {
                 var own = config.StyleModels.Where(m => m.Style == style).SelectMany(m => m.From).ToHashSet();
@@ -653,7 +653,7 @@ namespace Stealth.Tests
                 Assert.Greater(mats.To.Length, 40, $"{t}: too few materials have a version");
                 var set = config.FamilyOf(t)?.Meshes;
                 Assert.IsNotNull(set, $"no {t} meshes");
-                Assert.Greater(set.From.Length, 60, $"{t}: too few meshes have a variant"); // (the robots have none: they look the same in every style; nor the designed furniture — one model for every style, 45 pieces by batch 3: the count falls as more are designed)
+                Assert.Greater(set.From.Length, 40, $"{t}: too few meshes have a variant"); // (the robots have none: they look the same in every style; nor does the spider; nor the designed furniture — one model for every style, 45 pieces by batch 3: the count falls as more are designed)
                 for (int i = 0; i < set.From.Length; i++)
                 {
                     // same size, give or take the reshaping (a variant must not poke through walls or float)

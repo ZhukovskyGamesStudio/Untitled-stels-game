@@ -213,30 +213,11 @@ namespace Stealth.EditorTools
             }).GetComponent<HazardView>();
         }
 
-        /// <summary>What a held player wears (a cocoon): a model under the player's root, hidden until needed.</summary>
-        static GameObject HeldView(GameObject player, string name, string model, string standIn, Vector3 at, Vector3 scale, Material material)
-        {
-            var view = Model(ModelOr(model, standIn));
-            view.name = name;
-            view.transform.SetParent(player.transform, false);
-            view.transform.localPosition = at;
-            view.transform.localScale = scale;
-            foreach (var c in view.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
-            foreach (var r in view.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                if (!r.gameObject.name.StartsWith("Accent")) r.sharedMaterial = material;
-                else r.sharedMaterial = M("RobotAccent");
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
-            view.SetActive(false);
-            return view;
-        }
-
         /// <summary>The cocoon and the net on the player prefab (PlayerController.CocoonView / NetPrefab).</summary>
         internal static void AddHeldViews(GameObject player)
         {
             var pc = player.GetComponent<PlayerController>();
-            pc.CocoonView = HeldView(player, "Cocoon", "cocoon", "web_sheet", Vector3.zero, Vector3.one, WebMaterial());
+            pc.CocoonView = SpiderBuilder.Cocoon(player);
             pc.NetPrefab = DroneBuilder.Net();
         }
 

@@ -142,6 +142,12 @@ namespace Stealth.Enemies
             return list;
         }
 
+        /// <summary>The web's models (Tools/Blender/spiders/web.py, Web0…): the first <see cref="Sheets"/> stand across a room, then one for a wall's face, one for under the ceiling.</summary>
+        public const int Sheets = 3, Variants = Sheets + 2;
+
+        /// <summary>Which of the web's models hangs there; <paramref name="roll"/>, 0 up to <see cref="Sheets"/>, picks among those that stand across.</summary>
+        public static int Variant(Place kind, int roll) => kind switch { Place.Wall => Sheets, Place.Ceiling => Sheets + 1, _ => roll };
+
         /// <summary>
         /// How the web's model (a unit square: up along its Y, along its Z) is put over a sheet: its corner at A, turned
         /// along A→B and leant (a ceiling sheet: laid level to the left of A→B, drooping), stretched to it.
