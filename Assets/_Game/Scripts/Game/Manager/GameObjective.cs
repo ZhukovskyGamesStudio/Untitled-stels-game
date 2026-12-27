@@ -101,6 +101,7 @@ namespace Stealth.Game
             if (m_Game.Phase != RunPhase.Playing || l == null || l.Objective != ObjectiveKind.Vault || door != l.VaultDoor
                 || !m_Game.IsOpened(OpenKeys.Door(door)) || m_Game.IsOpened(OpenKeys.Stage(JobStage.VaultOpen))) return;
             m_Game.OpenedKeys.Add(OpenKeys.Stage(JobStage.VaultOpen));
+            m_Game.Camp.VaultOpened();
             m_Game.Danger.RaiseDangerServer(DangerEvent.Vault);
         }
 

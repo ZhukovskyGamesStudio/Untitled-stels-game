@@ -513,6 +513,7 @@ namespace Stealth.EditorTools
             pc.Grips = AssetDatabase.LoadAssetAtPath<HeldGrips>(HeldGripBaker.Path);     // (baked apart: Stealth → Bake Held Grips)
             pc.Voice = AudioBuilder.AddVoice(root.transform);
             pc.Voice.Owner = pc;
+            pc.Voice.Twin = AudioBuilder.AddVoiceTwin(root.transform);
             DangerBuilder.AddHeldViews(root);
             return root;
         }

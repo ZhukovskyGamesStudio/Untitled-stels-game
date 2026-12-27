@@ -41,8 +41,8 @@ namespace Stealth.Tests
         public void SendFallHurt() => FallHurts++;
         public readonly List<(GearAction action, Detector target, Vector3 point)> Gear = new();
         public void SendGear(GearAction action, Detector target, Vector3 point) => Gear.Add((action, target, point));
-        public readonly List<(byte cls, byte item, bool ready)> Loadouts = new();
-        public void SendLoadout(byte cls, byte item, bool ready) => Loadouts.Add((cls, item, ready));
+        public readonly List<(byte cls, byte item, byte radio, bool ready)> Loadouts = new();
+        public void SendLoadout(byte cls, byte item, byte radio, bool ready) => Loadouts.Add((cls, item, radio, ready));
         public readonly List<(Cheat cheat, int arg)> Cheats = new();
         public void SendCheat(Cheat cheat, int arg) => Cheats.Add((cheat, arg));
         public readonly List<(Stealth.Level.UseKind kind, int index)> Uses = new();

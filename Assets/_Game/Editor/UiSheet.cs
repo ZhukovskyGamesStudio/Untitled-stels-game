@@ -78,6 +78,7 @@ namespace Stealth.EditorTools
             Shot("safe", "Builds/shots/tour_5_5/tour_04_f0_Kitchen_27_16m.png", Safe);
             Shot("start", "Builds/shots/tour_5_5/tour_03_f0_Restroom_24_20m.png", Start);
             Shot("upgrades", "Builds/shots/tour_5_5/tour_03_f0_Restroom_24_20m.png", Upgrades);
+            Shot("radios", "Builds/shots/tour_5_5/tour_03_f0_Restroom_24_20m.png", Radios);
             Shot("inventory", "Builds/shots/tour_5_5/tour_05_f0_Kitchen_33_54m.png", Inventory);
             Shot("menu_main", null, MenuMain);
             Shot("menu_pause", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", MenuPause);
@@ -539,6 +540,32 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>The car upgrade bench: the engine half way, the trunk at its top, Linus's backpack (5 x 3) short of things, the teleport, the planned two.</summary>
+        /// <summary>The radio station's sheet: three radios open, the jamming one picked.</summary>
+        static List<GameObject> Radios()
+        {
+            const int open = 3, picked = 1;
+            var hud = Hud(out var go);
+            On(hud.Content, false);
+            var view = go.GetComponentInChildren<CampPickScreen>(true);
+            On(view.Root);
+            view.Title.text = Loc.T("camp.radio");
+            On(view.Effect);
+            view.Effect.text = Loc.T(Audio.RadioRules.EffectKey((Audio.RadioKind)picked));
+            for (int i = 0; i < view.Cards.Length; i++)
+            {
+                var v = view.Cards[i];
+                On(v.Icon, i < open);
+                On(v.Unknown, i >= open);
+                On(v.Name, i < open);
+                v.Icon.sprite = view.RadioIcons[i];
+                v.Name.text = Loc.T(Audio.RadioRules.NameKey((Audio.RadioKind)i));
+                On(v.Picked, i == picked);
+                On(v.PickedStamp, i == picked);
+                v.Plate.color = i == picked ? UiPalette.PickedSteel : i < open ? Color.white : UiPalette.ClosedSteel;
+            }
+            return new List<GameObject> { go };
+        }
+
         static List<GameObject> Upgrades()
         {
             var hud = Hud(out var go);
@@ -598,8 +625,11 @@ namespace Stealth.EditorTools
             if (ui.BodyPanel != null) ui.BodyPanel.alpha = 1f;
             On(ui.LegsMark);
             Items(ui, true);
+            ui.RadioIcon.sprite = ui.RadioIcons[(int)Audio.RadioKind.Drift];
+            ui.RadioName.text = Loc.T(Audio.RadioRules.NameKey(Audio.RadioKind.Drift));
             On(ui.Tooltip);
-            ui.Tooltip.text = "Отвёртка · 5 очк.";
+            ui.Tooltip.text = Loc.T(Audio.RadioRules.EffectKey(Audio.RadioKind.Drift));
+            ui.Tooltip.rectTransform.sizeDelta = new Vector2(420, 42);
             ui.Tooltip.rectTransform.anchoredPosition = new Vector2(760, 330);
             ui.ResultLabel.text = "Результат неизвестен";
             return new List<GameObject> { inv };

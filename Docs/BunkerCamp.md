@@ -83,17 +83,16 @@ Each building of the progress becomes one **station**: a handmade machine with a
 of parts, a "?" note taped to the wall — so the goal is still a riddle. Every level adds a **visible piece of the machine**, so the silhouette and the
 light change, not only a number.
 
-### 4.1 Outfitting room — the specialist rig (classes: screwdriver → keyboard → radio → tablet)
+### 4.1 Outfitting room — the specialist rig (classes: screwdriver → keyboard → tablet)
 
-A **wall rig of four tool stations** on a frame of scaffold pipes, each built round its class's tool; picking a class is taking that station's kit.
+A **wall rig of three tool stations** on a frame of scaffold pipes, each built round its class's tool; picking a class is taking that station's kit.
 
 | Level | Look |
 | --- | --- |
 | 0 | a bare scaffold frame, a tarp over a pile of parts, a "?" note |
 | 1 | the screwdriver bench: a vice, a pegboard of tools, a car headlamp as a work light |
 | 2 | + the keyboard station: a CRT terminal, a car-seat chair, cables in loops |
-| 3 | + the radio desk: a valve radio with a wire antenna up to the ceiling, a headset, a lit dial |
-| 4 | + the tablet dock: a pre-war charging cradle in a scrap frame, a row of glowing tablets |
+| 3 | + the tablet dock: a pre-war charging cradle in a scrap frame, a row of glowing tablets |
 
 ### 4.2 Outfitting room — the dispenser (starting items: flashlight + medkit → coffee → finder → boots)
 
@@ -106,6 +105,18 @@ A **pre-war vending machine gutted and rebuilt** as the team's dispenser: its gl
 | 2 | + a coffee contraption bolted to its side (a pressure tank, a gauge, copper pipes, a jug) |
 | 3 | + a test rig for the finders on top (an antenna, a dish, an oscilloscope) |
 | 4 | + a boot press beside it (a lever press with a pre-war servo), a conveyor from full shelves |
+
+### 4.2a Outfitting room — the radio station (radios: jamming → dynamo → musical → echoing)
+
+Beside the crew rig, along the same wall; built from the camp's own models (`CampPlan.StationParts`).
+
+| Level | Look |
+| --- | --- |
+| 0 | its parts in crates |
+| 1 | the radio desk: a valve radio with a wire antenna up to the ceiling, a headset, a lit dial |
+| 2 | + a stand of monitors beside it |
+| 3 | + a tape cabinet |
+| 4 | + two loudspeakers on the wall |
 
 ### 4.3 Quarters — the bunks and the rescued personnel (stalls under the houses)
 
@@ -171,6 +182,7 @@ The user keeps these as working names: the rooms may change in the next design s
 | food store | Supplies (user, 2026-12-25): the dispenser, in the Outfitting room | Припасы |
 | barracks | Quarters | Жилой отсек |
 | reactor | Generator room | Генераторная |
+| radio station | Radio station, in the Outfitting room | Радиостанция |
 | chief | the AI | ИИ |
 | board | Operations room | Штаб |
 

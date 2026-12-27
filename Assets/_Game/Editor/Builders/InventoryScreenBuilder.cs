@@ -144,18 +144,19 @@ namespace Stealth.EditorTools
 
         /// <summary>
         /// The body panel at the screen's right (shown while the inventory is open): a steel plate with the blueprint of the
-        /// body — a red mark on the legs or the chest while they are hurt — and the head, belt and feet slots beside it.
+        /// body — a red mark on the legs or the chest while they are hurt — and the head, belt and feet slots beside it,
+        /// and under them the radio everybody carries (its name; what is wrong with it is the tooltip).
         /// </summary>
         static void BuildBodyPanel(Transform root, InventoryUI ui, List<ItemSlot> slots)
         {
-            const float w = 300f, h = 380f, slot = 64f;
+            const float w = 300f, h = 458f, slot = 64f, radio = 60f;
             var panel = R(root, "Body", Right, Right, new Vector2(-20, 30), new Vector2(w, h));
             ui.BodyPanel = panel.gameObject.AddComponent<CanvasGroup>();
             ui.BodyPanel.alpha = 0f;
             ui.BodyPanel.blocksRaycasts = false;
             MetalBuilder.Plate(Stretch(panel, "Plate"));
             MetalBuilder.Caption(R(panel, "Title", TopLeft, TopLeft, new Vector2(22, -12), new Vector2(w - 44, 20)), L("inventory.body"), 14);
-            var print = R(panel, "Blueprint", TopLeft, TopLeft, new Vector2(18, -38), new Vector2(170, h - 58));
+            var print = R(panel, "Blueprint", TopLeft, TopLeft, new Vector2(18, -38), new Vector2(170, h - 58 - radio - 18f));
             var figure = MetalBuilder.Blueprint(print, new Vector2(150, 300));
             // the figure's own drawing is 160 x 320: the chest about 85 down from its top, the knees about 236
             float k = 300f / 320f;
@@ -168,6 +169,16 @@ namespace Stealth.EditorTools
                 var label = MetalBuilder.Caption(R(rt, "Label", BottomCenter, TopCenter, new Vector2(0, -2), new Vector2(slot + 30, 18)), L(places[i].Item2), 12, TextAnchor.UpperCenter);
                 slots.Add(Slot(rt, places[i].Item1, slot - 12, label, true));
             }
+            // the radio: no slot — it is never put down or handed over
+            var row = R(panel, "Radio", BottomLeft, BottomLeft, new Vector2(18, 18), new Vector2(w - 36, radio));
+            MetalBuilder.Well(Stretch(row, "Well"));
+            ui.RadioIcon = Img(R(row, "Icon", Left, Left, new Vector2(8, 0), new Vector2(radio - 14, radio - 14)), Color.white);
+            ui.RadioIcon.preserveAspect = true;
+            ui.RadioIcon.raycastTarget = false;
+            MetalBuilder.Caption(R(row, "Caption", TopLeft, TopLeft, new Vector2(radio + 6, -7), new Vector2(w - 36 - radio - 14, 16)), L("inventory.radio"), 12);
+            ui.RadioName = MetalBuilder.Etched(R(row, "Name", BottomLeft, BottomLeft, new Vector2(radio + 6, 7), new Vector2(w - 36 - radio - 14, 28)), "", 17, TextAnchor.MiddleLeft, Face.Bold);
+            ui.RadioRow = row;
+            ui.RadioIcons = HudBuilder.RadioIcons();
         }
 
         /// <summary>

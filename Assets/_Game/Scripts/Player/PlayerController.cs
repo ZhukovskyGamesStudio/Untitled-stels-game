@@ -424,6 +424,7 @@ namespace Stealth.Player
             var input = DevFlags.Autopilot ?? PlayerInputState.FromDevices(!freeCursor && !cracking);
             if (InHatch) input = new PlayerInputState { Look = input.Look };
             input = Ailments.AilInput(input);
+            if (Audio.VoiceCapture.CranksRadio) input.Jump = false; // (talking over the dynamo radio: Space turns the dynamo)
             EnterHatchIfNeeded();
             Motor.InHatch = InHatch;
             Placement.UpdateLadder(input, Time.deltaTime);
@@ -772,14 +773,17 @@ namespace Stealth.Player
         /// <summary>The start item picked at the camp's Supplies (the dispenser) (index in <see cref="ItemCatalog.StartItems"/>; <see cref="MetaRules.NoPick"/>: none), replicated.</summary>
         public int LoadoutItem { get; internal set; } = MetaRules.NoPick;
 
+        /// <summary>The radio this player carries, always (picked at the camp's radio station; the first one until then), server-decided, replicated: its fault is heard in their voice.</summary>
+        public Audio.RadioKind LoadoutRadio { get; internal set; }
+
         /// <summary>
         /// Just joined the camp and picking the look on the start screen (server-decided, replicated): the figure stands on its
         /// spot before the car, nobody else waits; the car cannot leave until this player is out and sitting in it.
         /// </summary>
         public bool Choosing { get; internal set; }
 
-        /// <summary>The loadout as one number for the wire: class | item &lt;&lt; 4 | choosing &lt;&lt; 8 (no pick: 15, <see cref="MetaRules.PackPick"/>).</summary>
-        public ushort LoadoutPacked => (ushort)(MetaRules.PackPick(LoadoutClass) | MetaRules.PackPick(LoadoutItem) << 4 | (Choosing ? 1 << 8 : 0));
+        /// <summary>The loadout as one number for the wire: class | item &lt;&lt; 4 | choosing &lt;&lt; 8 | radio &lt;&lt; 9 (no pick: 15, <see cref="MetaRules.PackPick"/>).</summary>
+        public ushort LoadoutPacked => (ushort)(MetaRules.PackPick(LoadoutClass) | MetaRules.PackPick(LoadoutItem) << 4 | (Choosing ? 1 << 8 : 0) | (int)LoadoutRadio << 9);
 
         /// <summary>Server time the instant coffee wears off (0: none), replicated: the owner runs and works faster until then.</summary>
         public double CoffeeUntil { get; internal set; }
@@ -794,6 +798,7 @@ namespace Stealth.Player
             LoadoutClass = MetaRules.UnpackPick(loadout);
             LoadoutItem = MetaRules.UnpackPick(loadout >> 4);
             Choosing = (loadout & 1 << 8) != 0;
+            LoadoutRadio = Audio.RadioRules.Allowed(loadout >> 9 & 7, Audio.RadioKind.Drift, Audio.RadioRules.Count);
         }
 
         /// <summary>Owner: 0..1, how fast it feels running on coffee now (the HUD's speed lines, the wider view).</summary>
@@ -801,9 +806,6 @@ namespace Stealth.Player
 
         /// <summary>Held-E work (hacking, unscrewing, picking, searching) runs this many times faster now: the coffee.</summary>
         public float WorkScale => Caffeinated ? PlayerLoadout.Gear.CoffeeWorkScale : 1f;
-
-        /// <summary>The radio is in this player's hand: they hear the team from anywhere, and the radio sounds when they talk.</summary>
-        public bool HoldsRadio => Inventory is { } inv && inv.Backpack.Holds(ItemCatalog.Radio);
 
         /// <summary>The keyboard is in this player's hand: robots can be hacked (devices need none).</summary>
         public bool HoldsKeyboard => Inventory is { } inv && inv.Backpack.Holds(ItemCatalog.Keyboard);

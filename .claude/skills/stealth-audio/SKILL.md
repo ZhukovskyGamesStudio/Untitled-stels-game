@@ -67,6 +67,10 @@ clips `gas_breath`/`gas_cough_0..2`; the voice pitch is by department, `PeopleSo
   voice in the world is `VoicePlayback` (a child `Voice` of the player prefab: a flat clip × the voice in `OnAudioFilterRead`, then Low-pass/Echo/Reverb),
   the route is `VoiceHub` (the server makes the noise `NoiseSystem.EmitServer` from the raw level and forwards it), the network is `Net/VoiceNet` (named messages, Unreliable);
   the settings are `Data/Config/Audio` → `Voice`, the player's choice is `VoicePrefs` (the second column of the settings page), the button is `GameAction.PushToTalk` (CapsLock).
+- **Radios** (`Core/Audio/Radio`, `RadioSettings` in `Data/Config/Audio` → `Radio`): everybody carries one with a fault, `PlayerController.LoadoutRadio`; the drifting and
+  the musical bend the voice at the listener (`VoiceShifter` in `VoicePlayback`), the jamming and the dynamo spoil it at the speaker (`VoiceCapture.Send`), the echoing is a
+  second mouth (`VoiceTwin`); the radio's reception (`RadioRules.Receive`) is mixed with the air's in `VoiceOutlet`. The relay's faked voice takes the fault of whoever it imitates
+  (`VoicePlayback.FakedRadio`). In detail — [Docs/VoiceChat.md](Docs/VoiceChat.md).
 - Voice behind walls (`VoiceAcoustics.Blocked`): counted in walls — behind one wall the cutoff is `VoiceSettings.WallCutoff` (4.5 kHz, words
   are intelligible) and the volume is `WallVolume` (0.75; the play of 2026-12-17: a teammate went silent too soon), each next wall halves the cutoff and multiplies the volume again, down to a mumble (`BlockedCutoff`/`BlockedVolume`);
   a closed door counts for about half a wall; furniture does not muffle voice (`Perception.SoundTransmission(..., furniture: false)`). A single wall would give ~950 Hz,

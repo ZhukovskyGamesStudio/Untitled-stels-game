@@ -13,7 +13,7 @@ namespace Stealth.Player
     /// <summary>
     /// The player: picking the look on joining the camp (<see cref="Choosing"/>), the starting gear — the class and the extra
     /// item (<see cref="GiveLoadoutServer"/>),
-    /// the medkit and the instant coffee used from the hand, hard landings (the boots take them), the radio and the keyboard
+    /// the medkit and the instant coffee used from the hand, hard landings (the boots take them), the keyboard
     /// in the hand (see <see cref="PlayerController"/>).
     /// </summary>
     public sealed class PlayerLoadout
@@ -38,15 +38,15 @@ namespace Stealth.Player
         /// <summary>Owner: the look is picked — into the camp (the start screen closes, the figure walks).</summary>
         public void FinishChoosing()
         {
-            if (m_Player.Choosing) m_Player.Link.SendLoadout((byte)MetaRules.PackPick(m_Player.LoadoutClass), (byte)MetaRules.PackPick(m_Player.LoadoutItem), true);
+            if (m_Player.Choosing) m_Player.Link.SendLoadout((byte)MetaRules.PackPick(m_Player.LoadoutClass), (byte)MetaRules.PackPick(m_Player.LoadoutItem), (byte)m_Player.LoadoutRadio, true);
         }
 
         /// <summary>
-        /// Server: a loadout request — <paramref name="done"/>: the look is picked, into the camp; a class or a start item
+        /// Server: a loadout request — <paramref name="done"/>: the look is picked, into the camp; a class, a start item or a radio
         /// different from the one held: picked at its stand in the camp, if the server allows it there
         /// (<see cref="GameManager.CampPickAllowed"/>: in reach, the building's level has it open).
         /// </summary>
-        public void OnLoadoutRequest(byte cls, byte item, bool done)
+        public void OnLoadoutRequest(byte cls, byte item, byte radio, bool done)
         {
             if (done && m_Player.Choosing)
             {
@@ -58,6 +58,7 @@ namespace Stealth.Player
             int c = MetaRules.UnpackPick(cls), i = MetaRules.UnpackPick(item);
             if (c != m_Player.LoadoutClass && CampSite.CampPickAllowed(m_Player, CampBuilding.Hr, c)) m_Player.LoadoutClass = c;
             if (i != m_Player.LoadoutItem && CampSite.CampPickAllowed(m_Player, CampBuilding.Storehouse, i)) m_Player.LoadoutItem = i;
+            if (radio != (byte)m_Player.LoadoutRadio && CampSite.CampPickAllowed(m_Player, CampBuilding.Radio, radio)) m_Player.LoadoutRadio = (Audio.RadioKind)radio;
             if (!m_Player.Choosing && View != null && View.InCamp) CampItemsServer();
         }
 

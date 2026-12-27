@@ -198,14 +198,6 @@ MonoBehaviour:
       Only: []
       Favoured: []
       FavouredBoost: 0
-    - Item: radio
-      Weight: 20
-      Only: []
-      Favoured:
-      - 14
-      - 5
-      - 23
-      FavouredBoost: 3
     - Item: keyboard
       Weight: 20
       Only: []

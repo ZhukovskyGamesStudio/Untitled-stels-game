@@ -114,12 +114,6 @@ namespace Stealth.Game
             if (loudest <= 0f || player.Downed || player.Invisible) return;
             NoiseSystem.EmitVoiceServer(player.transform.position, loudest, id);
             Stats?.NoteServer(player, StatKind.Talk, s.NoiseEvery);
-            // every radio in a teammate's hand sounds with the voice: the robots near it hear it, wherever the speaker is
-            float radio = Tuning.Items.Gadgets.RadioNoise;
-            if (radio <= 0f) return;
-            foreach (var listener in PlayerController.All)
-                if (listener != player && !listener.Invisible && listener.HoldsRadio)
-                    NoiseSystem.EmitVoiceServer(listener.transform.position, radio, listener.ClientId);
         }
 
         /// <summary>A session ended: forget the speakers.</summary>
@@ -158,7 +152,8 @@ namespace Stealth.Game
             int max = Mathf.Min(MaxLureFrames, Mathf.FloorToInt(maxSeconds / VoiceMemory.FrameSeconds));
             if (!s_Memory.Pick(candidates, roll, min, max, Time.time, s_ForgetAfter, s_Snippet, out speaker)) return false;
             var message = new byte[VoicePacket.LureSize(s_Snippet)];
-            int n = VoicePacket.WriteLure(message, relay, s_Snippet);
+            var imitated = PlayerController.Find(speaker);
+            int n = VoicePacket.WriteLure(message, relay, imitated != null ? imitated.LoadoutRadio : default, s_Snippet);
             s_Snippet.Clear();
             Transport?.LureToClients(message, n);
             ReceiveLure(message, 0, n); // the host hears it too
@@ -168,8 +163,8 @@ namespace Stealth.Game
         /// <summary>Every peer: the server's relay call — the relay plays the recorded words.</summary>
         public static void ReceiveLure(byte[] buffer, int offset, int length)
         {
-            if (!VoicePacket.ReadLure(buffer, offset, length, out ulong relay, s_LureIn)) return;
-            if (Stealth.Enemies.Detector.Find(relay) is Stealth.Enemies.LureRelay r) r.PlayVoice(s_LureIn);
+            if (!VoicePacket.ReadLure(buffer, offset, length, out ulong relay, out var radio, s_LureIn)) return;
+            if (Stealth.Enemies.Detector.Find(relay) is Stealth.Enemies.LureRelay r) r.PlayVoice(s_LureIn, radio);
             s_LureIn.Clear();
         }
 

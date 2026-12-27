@@ -97,6 +97,15 @@ namespace Stealth.UI
         [Tooltip("The warning marks on the blueprint's legs and chest: hurt legs, hurt lungs (Trauma).")]
         [SerializeField] internal Image LegsMark, LungsMark;
 
+        [Header("Radio")]
+        [Tooltip("The radio everybody carries, under the blueprint: its row, picture and name; pointed at, its fault is the tooltip.")]
+        [SerializeField] internal RectTransform RadioRow;
+        [SerializeField] internal Image RadioIcon;
+        [SerializeField] internal Text RadioName;
+        [Tooltip("The radios' pictures, one per RadioKind.")]
+        [SerializeField] internal Sprite[] RadioIcons = System.Array.Empty<Sprite>();
+        readonly LabelCache m_RadioName = new(), m_RadioTip = new();
+
         internal enum DragSource { None, Inventory, World, Stash, Cargo, Bench, Crate, Robot }
         internal enum Target { None, Backpack, Stash, Sell, Slot, Belt, Bench, Combine, Info, Crate, Body }
 
@@ -236,13 +245,27 @@ namespace Stealth.UI
                 CancelDrag();
                 m_Hover = null; m_HoverCargo = null;
                 if (Board != null) Board.Show(false);
+                ShowRadio(me.Watching);
                 GridView.Draw(me, watched);
                 return;
             }
             var inv = me.Inventory;
             UpdateBoard(me);
             HandleInput(me, inv);
+            ShowRadio(me);
             GridView.Draw(me, inv);
+        }
+
+        /// <summary>The radio <paramref name="player"/> carries on the body panel, and under the cursor what is wrong with it.</summary>
+        void ShowRadio(PlayerController player)
+        {
+            if (RadioRow == null || m_Expand <= 0f) return;
+            int kind = (int)player.LoadoutRadio;
+            var sprite = kind < RadioIcons.Length ? RadioIcons[kind] : null;
+            if (RadioIcon.sprite != sprite) RadioIcon.sprite = sprite;
+            Ui.Set(RadioName, m_RadioName.Track(kind) ? m_RadioName.Keep(Loc.T(Audio.RadioRules.NameKey(player.LoadoutRadio))) : m_RadioName.Text, UiPalette.Etch);
+            if (m_Expand <= 0.5f || Source != DragSource.None || !RectTransformUtility.RectangleContainsScreenPoint(RadioRow, MouseScreen, null)) return;
+            TooltipText = m_RadioTip.Track(kind) ? m_RadioTip.Keep(Loc.T(Audio.RadioRules.EffectKey(player.LoadoutRadio))) : m_RadioTip.Text;
         }
 
         void UpdateBoard(PlayerController me)

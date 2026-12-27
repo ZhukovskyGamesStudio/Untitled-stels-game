@@ -25,8 +25,8 @@ namespace Stealth.Game
         sealed class Data
         {
             public int Version;
-            [SerializeField] internal int Houses, Burned, Rescued, Parts;
-            [SerializeField] internal int SeenHr, SeenStorehouse, SeenBarracks, SeenReactor;
+            [SerializeField] internal int Houses, Burned, Rescued, Parts, Vaults;
+            [SerializeField] internal int SeenHr, SeenStorehouse, SeenBarracks, SeenReactor, SeenRadio;
         }
 
         /// <summary>The progress as the file's text.</summary>
@@ -39,10 +39,12 @@ namespace Stealth.Game
                 Burned = progress.Count(CampBuilding.Storehouse),
                 Rescued = progress.Count(CampBuilding.Barracks),
                 Parts = progress.Count(CampBuilding.Reactor),
+                Vaults = progress.Count(CampBuilding.Radio),
                 SeenHr = progress.Seen(CampBuilding.Hr),
                 SeenStorehouse = progress.Seen(CampBuilding.Storehouse),
                 SeenBarracks = progress.Seen(CampBuilding.Barracks),
                 SeenReactor = progress.Seen(CampBuilding.Reactor),
+                SeenRadio = progress.Seen(CampBuilding.Radio),
             };
             return JsonUtility.ToJson(d, true);
         }
@@ -60,10 +62,12 @@ namespace Stealth.Game
             progress.Set(CampBuilding.Storehouse, d.Burned);
             progress.Set(CampBuilding.Barracks, d.Rescued);
             progress.Set(CampBuilding.Reactor, d.Parts);
+            progress.Set(CampBuilding.Radio, d.Vaults);
             progress.MarkSeen(CampBuilding.Hr, d.SeenHr);
             progress.MarkSeen(CampBuilding.Storehouse, d.SeenStorehouse);
             progress.MarkSeen(CampBuilding.Barracks, d.SeenBarracks);
             progress.MarkSeen(CampBuilding.Reactor, d.SeenReactor);
+            progress.MarkSeen(CampBuilding.Radio, d.SeenRadio);
             return true;
         }
 

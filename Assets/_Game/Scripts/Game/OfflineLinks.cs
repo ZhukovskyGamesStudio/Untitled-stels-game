@@ -39,7 +39,7 @@ namespace Stealth.Game
         public void SendHitFeedback(Vector3 awayFromSource) => m_P.OnHitFeedback(awayFromSource);
         public void SendFallHurt() => m_P.Loadout.OnFallHurtRequest();
         public void SendGear(GearAction action, Detector target, Vector3 point) => m_P.CraftedGear.OnGearRequest(action, target, point);
-        public void SendLoadout(byte cls, byte item, bool ready) => m_P.Loadout.OnLoadoutRequest(cls, item, ready);
+        public void SendLoadout(byte cls, byte item, byte radio, bool ready) => m_P.Loadout.OnLoadoutRequest(cls, item, radio, ready);
     }
 
     /// <summary>The backpack's requests on a peer that is its own server (<see cref="OfflinePlayerLink"/>).</summary>

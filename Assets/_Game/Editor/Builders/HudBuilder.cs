@@ -24,6 +24,14 @@ namespace Stealth.EditorTools
     {
         const string IconsDir = SpritesDir + "/Icons";
 
+        /// <summary>The radios' pictures, one per <see cref="Audio.RadioKind"/>.</summary>
+        internal static Sprite[] RadioIcons()
+        {
+            var icons = new Sprite[Audio.RadioRules.Count];
+            for (int i = 0; i < icons.Length; i++) icons[i] = Icon("radio_" + ((Audio.RadioKind)i).ToString().ToLowerInvariant());
+            return icons;
+        }
+
         /// <summary>A PNG from <c>Art/Sprites/Icons</c> (drawn by Tools/Art/generate_icons.py) as a sprite.</summary>
         internal static Sprite Icon(string name, Vector4 border = default)
         {
@@ -460,8 +468,8 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// A camp stand's steel sheet (<see cref="CampPickScreen"/>): the building's name, a row of plates — one per class or
-        /// start item, each a button with its picture and name, a big «?» instead while the building has not opened it, a
+        /// A camp stand's steel sheet (<see cref="CampPickScreen"/>): the building's name, a row of plates — one per class,
+        /// start item or radio, each a button with its picture and name, a big «?» instead while the building has not opened it, a
         /// tick on the player's pick — and a close button. Outside the HUD's content, with its own canvas and raycaster.
         /// </summary>
         static void BuildCampPickScreen(UiElements e, Transform root)
@@ -475,10 +483,11 @@ namespace Stealth.EditorTools
             var screen = Stretch(holder, "Screen");
             view.Root = screen.gameObject;
             view.Visuals = AssetDatabase.LoadAssetAtPath<ItemVisuals>(DataDir + "/ItemVisuals.asset");
-            int most = Mathf.Max(ItemCatalog.ClassTools.Length, ItemCatalog.StartItems.Length);
+            view.RadioIcons = RadioIcons();
+            int most = Mathf.Max(Audio.RadioRules.Count, ItemCatalog.ClassTools.Length, ItemCatalog.StartItems.Length);
             const float cw = 176f, gap = 16f;
             float width = most * cw + (most - 1) * gap + 80f;
-            var (sheet, _) = MetalBuilder.Sheet(screen, "Sheet", UIBuilder.Center, UIBuilder.Center, new Vector2(0, 24), new Vector2(width, 360));
+            var (sheet, _) = MetalBuilder.Sheet(screen, "Sheet", UIBuilder.Center, UIBuilder.Center, new Vector2(0, 24), new Vector2(width, 392));
             view.Title = MetalBuilder.Etched(R(sheet, "Title", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -24), new Vector2(600, 40)), "—", 30, TextAnchor.MiddleCenter, Face.Caps);
             MetalBuilder.Rule(sheet, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -66), width - 80f, UiPalette.Amber.A(0.7f));
             view.Close = Instance<Button>(e.Button, sheet, "Close");
@@ -490,11 +499,13 @@ namespace Stealth.EditorTools
             var ct = view.Close.GetComponentInChildren<Text>();
             if (ct != null) { ct.text = ""; ct.enabled = false; }
             Img(R(cb, "Glyph", UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(22, 22)), UiPalette.Etch, PaperSprite("cross")).raycastTarget = false;
+            view.Effect = MetalBuilder.Etched(R(sheet, "Effect", BottomCenter, BottomCenter, new Vector2(0, 26), new Vector2(width - 80f, 32)), "", 16, TextAnchor.MiddleCenter, Face.Sans, UiPalette.EtchSoft);
+            view.Effect.raycastTarget = false;
             view.Cards = new CampPickCardView[most];
             for (int i = 0; i < most; i++)
             {
                 float x = -(most - 1) * (cw + gap) / 2f + i * (cw + gap);
-                var card = R(sheet, $"Card{i}", UIBuilder.Center, UIBuilder.Center, new Vector2(x, -28), new Vector2(cw, 220));
+                var card = R(sheet, $"Card{i}", UIBuilder.Center, UIBuilder.Center, new Vector2(x, -12), new Vector2(cw, 220));
                 var v = card.gameObject.AddComponent<CampPickCardView>();
                 var plate = MetalBuilder.Plate(card, light: true);
                 plate.raycastTarget = true; // (the button's graphic: Img leaves it deaf, and the card took no click)

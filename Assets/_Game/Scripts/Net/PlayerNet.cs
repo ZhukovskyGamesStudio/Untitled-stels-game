@@ -243,7 +243,7 @@ namespace Stealth.Net
         public void SendHatch(bool hide) => HatchRpc(hide);
         public void SendUseHand() => UseHandRpc();
         public void SendFallHurt() => FallHurtRpc();
-        public void SendLoadout(byte cls, byte item, bool ready) => LoadoutRpc(cls, item, ready);
+        public void SendLoadout(byte cls, byte item, byte radio, bool ready) => LoadoutRpc(cls, item, radio, ready);
 
         [Rpc(SendTo.Server)]
         void FallHurtRpc() => m_Player.Loadout.OnFallHurtRequest();
@@ -256,7 +256,7 @@ namespace Stealth.Net
             m_Player.CraftedGear.OnGearRequest((GearAction)action, hasTarget && target.TryGet(out var obj) ? obj.GetComponent<Detector>() : null, point);
 
         [Rpc(SendTo.Server)]
-        void LoadoutRpc(byte cls, byte item, bool ready) => m_Player.Loadout.OnLoadoutRequest(cls, item, ready);
+        void LoadoutRpc(byte cls, byte item, byte radio, bool ready) => m_Player.Loadout.OnLoadoutRequest(cls, item, radio, ready);
 
         [Rpc(SendTo.Server)]
         void UseHandRpc() => m_Player.Hand.UseHandServer();

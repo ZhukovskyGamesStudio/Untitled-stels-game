@@ -234,8 +234,8 @@ namespace Stealth.UI
             if (OnlyInteractive.image != null) OnlyInteractive.image.color = m_OnlyInteractive ? CurrentColor : Color.white; // (ticked: lit like an open tab)
         }
 
-        /// <summary>An item's button is shown (pure): never an old tetris piece; with the filter, only what does something.</summary>
-        public static bool Shown(int shape, bool onlyInteractive) => !ItemCatalog.IsPiece(shape) && (!onlyInteractive || ItemCatalog.Interactive(shape));
+        /// <summary>An item's button is shown (pure): never an old tetris piece or a retired thing; with the filter, only what does something.</summary>
+        public static bool Shown(int shape, bool onlyInteractive) => !ItemCatalog.IsPiece(shape) && !ItemCatalog.Retired(shape) && (!onlyInteractive || ItemCatalog.Interactive(shape));
 
         /// <summary>Each upgrade's current level highlighted.</summary>
         void RefreshUpgrades()

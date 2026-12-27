@@ -18,7 +18,7 @@ namespace Stealth.Game
     /// <summary>
     /// The camp of survivors (Docs/Metaprogression.md): the host's all-time progress (<see cref="MetaProgress"/>). The server
     /// loads it from the host's file when it binds, counts into it as the run goes — a house cleared once the team gets to
-    /// the next one, every item that becomes fuel, every hostage freed — and saves it a moment after it changes and when the
+    /// the next one, every item that becomes fuel, every hostage freed, every big vault opened — and saves it a moment after it changes and when the
     /// session ends; the network twin sends it to the others (<see cref="ApplyCamp"/>). Levels come from
     /// <see cref="MetaRules"/> and the camp's config (<see cref="Configs.Tuning.Meta"/>).
     /// </summary>
@@ -55,7 +55,7 @@ namespace Stealth.Game
             m_CampDirtySince = -1f;
             CampHousePending = false;
             Debug.Log($"[Camp] {(string.IsNullOrEmpty(m_CampPath) ? "in memory only" : m_CampPath)}: houses {m_Game.Camp.Count(CampBuilding.Hr)}, " +
-                      $"burned {m_Game.Camp.Count(CampBuilding.Storehouse)}, rescued {m_Game.Camp.Count(CampBuilding.Barracks)}, parts {m_Game.Camp.Count(CampBuilding.Reactor)}");
+                      $"burned {m_Game.Camp.Count(CampBuilding.Storehouse)}, rescued {m_Game.Camp.Count(CampBuilding.Barracks)}, parts {m_Game.Camp.Count(CampBuilding.Reactor)}, vaults {m_Game.Camp.Count(CampBuilding.Radio)}");
         }
 
         /// <summary>Server, every frame: a change is written once it has settled for <see cref="CampSaveDelay"/>.</summary>

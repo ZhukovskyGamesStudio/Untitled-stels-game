@@ -13,6 +13,7 @@ inventory.head,Голова,Head
 inventory.belt_slot,Пояс,Belt
 inventory.feet,Ноги,Feet
 inventory.body,Снаряжение,Gear
+inventory.radio,Рация,Radio
 inventory.full_charge,Фонарик заряжен,Flashlight is full
 hint.drawer.open,открыть ящик,open drawer
 hint.drawer.close,закрыть ящик,close drawer
@@ -32,6 +33,7 @@ hint.struggle,вырваться из сети,tear out of the net
 hint.watch_next,другой союзник,next teammate
 hint.call_help,позвать,call for help
 hint.leave,встать,stand up
+hint.crank_radio,крутить динамо,crank the dynamo
 hint.terminal.next_camera,другая камера,next camera
 hint.terminal.next_target,другая цель,next target
 hint.mark,метка,mark
@@ -190,10 +192,20 @@ stats.did.none,ничем не выделялся — и это тоже тал�
 start.title,Выберите персонажа,Pick your character
 start.ready,В лагерь,Into the camp
 start.choosing,выбирает…,choosing…
+# the radios everybody carries: each with a fault
+radio.drift,Сбитая рация,Drifting radio
+radio.drift.effect,"Скорость и высота голоса медленно плывут: то глухой бас, то гелий","The voice's speed and pitch slowly wander: now a dull bass, now helium"
+radio.jam,Заедающая рация,Jamming radio
+radio.jam.effect,Иногда отправляет реплику с задержкой в несколько секунд. Иногда повторяет её,Sometimes sends a line a few seconds late. Sometimes says it twice
+radio.dynamo,Динамо-рация,Dynamo radio
+radio.dynamo.effect,"Без батареи: чтобы говорить, постоянно жмите [Пробел]","No battery: keep pressing [Space] to be heard"
+radio.music,Музыкальная рация,Musical radio
+radio.music.effect,Подгоняет всё сказанное под какую-то мелодию,Tunes everything you say to some melody
+radio.echo,Эхо-рация,Echoing radio
+radio.echo.effect,"Вас слышно сразу из двух мест: не понять, где вы на самом деле",You are heard from two places at once: no telling where you really are
 start.class.0,Монтажник,Fitter
 start.class.1,Хакер,Hacker
-start.class.2,Связист,Radio operator
-start.class.3,Картограф,Cartographer
+start.class.2,Картограф,Cartographer
 # the car's workbench (InventoryUI.Bench)
 use.bench,верстак,workbench
 use.crates,ящики,crates
@@ -246,6 +258,7 @@ camp.storehouse,Припасы,Supplies
 camp.barracks,Бараки,Barracks
 camp.picked,Выбрано,Picked
 camp.reactor,Реактор,Reactor
+camp.radio,Радиостанция,Radio station
 camp.board,Лагерь,The camp
 camp.level,ур. {0}/{1},lvl {0}/{1}
 camp.parts,деталей: {0} из {1},parts: {0} of {1}
@@ -263,6 +276,9 @@ camp.goal.barracks.many,Спасите {0} человек,Rescue {0} people
 camp.goal.reactor.one,Доставьте {0} деталь,Deliver {0} part
 camp.goal.reactor.few,Доставьте {0} детали,Deliver {0} parts
 camp.goal.reactor.many,Доставьте {0} деталей,Deliver {0} parts
+camp.goal.radio.one,Вскройте {0} комнату-сейф,Open {0} big vault
+camp.goal.radio.few,Вскройте {0} комнаты-сейфа,Open {0} big vaults
+camp.goal.radio.many,Вскройте {0} комнат-сейфов,Open {0} big vaults
 camp.stall.draftsman,чертёжник,draftsman
 camp.stall.collector,коллекционер,collector
 camp.stall.third,незнакомец,stranger
@@ -277,6 +293,7 @@ camp.errand.hr,Исследовать район {0}/{1},Explore a district {0}/
 camp.errand.storehouse,Сжечь вещи в шредере {0}/{1},Burn things in the shredder {0}/{1}
 camp.errand.barracks,Спасти людей {0}/{1},Rescue people {0}/{1}
 camp.errand.reactor,Доставить детали реактора {0}/{1},Deliver reactor parts {0}/{1}
+camp.errand.radio,Вскрыть комнаты-сейфы {0}/{1},Open big vaults {0}/{1}
 chief.call.first.one,"Айтишник, ты готов к первой вылазке?","Hey, techie, are you ready for your first run?"
 chief.call.first.many,"Айтишники, вы готовы к первой вылазке?","Techies, are you ready for your first run?"
 chief.call.talk.one,"Айтишник, подойди на разговор","Techie, come over, let's talk"
@@ -295,6 +312,8 @@ chief.give.barracks.one,Там наверху ещё есть люди. Выта
 chief.give.barracks.many,Там наверху ещё есть люди. Вытащите их,There are still people up there. Get them out
 chief.give.reactor.one,Реактору нужны детали. Найди и передай курьеру,"The reactor needs parts. Find one, hand it to the courier"
 chief.give.reactor.many,Реактору нужны детали. Найдите и передайте курьеру,"The reactor needs parts. Find one, hand it to the courier"
+chief.give.radio.one,"Рации у нас дрянь. Запчасти заперты в комнатах-сейфах, вскрой одну","Our radios are junk. The spares are locked in the big vaults, crack one"
+chief.give.radio.many,"Рации у нас дрянь. Запчасти заперты в комнатах-сейфах, вскройте одну","Our radios are junk. The spares are locked in the big vaults, crack one"
 car.ai.give,"Задание принято. Оно на экране.","The errand is yours. It is on the screen."
 car.ai.errand,"Задание прежнее. Бункер ждёт.","The errand stands. The Bunker is waiting."
 car.ai.done,"Задание выполнено. Записано.","Errand done. It is on record."

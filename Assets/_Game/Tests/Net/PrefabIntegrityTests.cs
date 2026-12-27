@@ -76,6 +76,7 @@ namespace Stealth.Tests
             "AutoDoor.Number",               // only a flat's entry door carries its number
             "PropVariants.Frame",            // only shelves swap their books for a style's own model
             "SecurityTerminal.Pictures",     // the kiosk's screen (set when it stands as one): the console's monitors have their own
+            "VoicePlayback.Twin",            // nor from a second place
             "VoicePlayback.Owner",           // the relay's loudspeaker plays a voice that is nobody's own
             "RobotBody.DragUpper",           // a body: only the robots that drag bodies away have that arm
             "RobotBody.DragFore",
@@ -107,6 +108,8 @@ namespace Stealth.Tests
             var sewer = Load("Assets/_Game/Prefabs/Level/Sewer.prefab").GetComponent<SewerLocation>();
             Assert.AreEqual((int)CampPieceKind.RigBare, sewer.Camp.Pieces.Length, "a prefab per room piece kind: rebuild with REBUILD=Sewer");
             for (int k = 0; k < sewer.Camp.Pieces.Length; k++) Assert.IsNotNull(sewer.Camp.Pieces[k], ((CampPieceKind)k).ToString());
+            Assert.AreEqual(Stealth.Game.MetaProgress.BuildingCount, sewer.Camp.Buildings.Length, "a station per camp building: rebuild with REBUILD=Sewer");
+            for (int b = 0; b < sewer.Camp.Buildings.Length; b++) Assert.AreEqual((Stealth.Game.CampBuilding)b, sewer.Camp.Buildings[b]?.Building, "each in its place");
             Assert.IsNotNull(sewer.CampStandPrefab, "the stand");
             Assert.IsNotNull(sewer.CampStandPrefab.Notice, "the stand's notice: rebuild with REBUILD=CampStand");
             Assert.IsEmpty(sewer.CampStandPrefab.GetComponentsInChildren<Collider>(true).Where(c => !c.isTrigger), "the stand blocks nothing");
@@ -355,6 +358,7 @@ namespace Stealth.Tests
                 var owned = new HashSet<AudioSource>(loops.Select(l => l.Source));
                 foreach (var g in prefab.GetComponentsInChildren<Stealth.Audio.GuardSounds>(true)) owned.Add(g.Source);
                 foreach (var v in prefab.GetComponentsInChildren<Stealth.Audio.VoicePlayback>(true)) owned.Add(v.Source);
+                foreach (var v in prefab.GetComponentsInChildren<Stealth.Audio.VoiceTwin>(true)) owned.Add(v.Source);
                 foreach (var m in prefab.GetComponentsInChildren<Stealth.Audio.RobotMouth>(true)) owned.Add(m.Source); // (silent hacked: RobotMouth.Update)
                 foreach (var source in prefab.GetComponentsInChildren<AudioSource>(true))
                     Assert.IsTrue(owned.Contains(source), $"{path}: {source.name}'s sound is nobody's — it would play on after a hack");

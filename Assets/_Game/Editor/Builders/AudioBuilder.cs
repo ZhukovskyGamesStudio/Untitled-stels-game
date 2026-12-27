@@ -411,6 +411,28 @@ namespace Stealth.EditorTools
         internal static VoicePlayback AddVoice(Transform parent)
         {
             var go = Child(parent, "Voice", new Vector3(0f, 1.5f, 0.12f));
+            var source = VoiceSource(go);
+            var voice = go.AddComponent<VoicePlayback>(); // before the filters: they process what it writes
+            voice.Source = source;
+            (voice.LowPass, voice.Echo, voice.Reverb) = VoiceFilters(go);
+            return voice;
+        }
+
+        /// <summary>The second place an echoing radio is heard from (off until its player carries one): a mouth of its own.</summary>
+        internal static VoiceTwin AddVoiceTwin(Transform parent)
+        {
+            var go = Child(parent, "VoiceTwin", new Vector3(0f, 1.5f, 0f));
+            var source = VoiceSource(go);
+            var twin = go.AddComponent<VoiceTwin>();
+            twin.Source = source;
+            (twin.LowPass, twin.Echo, twin.Reverb) = VoiceFilters(go);
+            go.SetActive(false);
+            return twin;
+        }
+
+        /// <summary>A 3D source of the flat clip a voice is multiplied into.</summary>
+        static AudioSource VoiceSource(GameObject go)
+        {
             var source = go.AddComponent<AudioSource>();
             source.clip = VoiceFlatClip();
             source.loop = true;
@@ -423,7 +445,12 @@ namespace Stealth.EditorTools
             source.SetCustomCurve(AudioSourceCurveType.CustomRolloff, AnimationCurve.Constant(0f, 1f, 1f));
             source.minDistance = 1f;
             source.maxDistance = 60f;
-            var voice = go.AddComponent<VoicePlayback>(); // before the filters: they process what it writes
+            return source;
+        }
+
+        /// <summary>What places the voice in the house: the walls' muffling, the room's echo and reverb.</summary>
+        static (AudioLowPassFilter, AudioEchoFilter, AudioReverbFilter) VoiceFilters(GameObject go)
+        {
             var low = go.AddComponent<AudioLowPassFilter>();
             low.cutoffFrequency = 22000f;
             low.lowpassResonanceQ = 1f;
@@ -432,11 +459,7 @@ namespace Stealth.EditorTools
             var reverb = go.AddComponent<AudioReverbFilter>();
             reverb.reverbPreset = AudioReverbPreset.Off;
             reverb.enabled = false;
-            voice.Source = source;
-            voice.LowPass = low;
-            voice.Echo = echo;
-            voice.Reverb = reverb;
-            return voice;
+            return (low, echo, reverb);
         }
 
         /// <summary>

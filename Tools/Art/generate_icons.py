@@ -1138,6 +1138,64 @@ def upgrade_planned(g):
     g.ellipse((0.47, 0.81, 0.53, 0.87), on="d")
 
 
+def radio(mark):
+    """A walkie-talkie (stub antenna, display, speaker slots, talk key) with the mark of its fault beside it."""
+    def draw(g):
+        g.line([(0.17, 0.30), (0.17, 0.05)], 0.07)
+        g.rrect((0.08, 0.26, 0.48, 0.95), 0.06)
+        g.rrect((0.02, 0.44, 0.08, 0.62), 0.02)
+        g.rrect((0.15, 0.34, 0.41, 0.48), 0.02, on="d")
+        for i in range(3):
+            g.rrect((0.16, 0.59 + i * 0.10, 0.40, 0.63 + i * 0.10), 0.01, on="d")
+        mark(g)
+    return draw
+
+
+def mark_drift(g):
+    """A wave that runs from long to short."""
+    pts = [(0.58 + 0.38 * t, 0.52 + 0.24 * math.sin(2 * math.pi * (0.7 * t + 2.0 * t * t))) for t in [i / 60 for i in range(61)]]
+    g.line(pts, 0.06)
+
+
+def mark_jam(g):
+    """The same words again, late: two arrows round."""
+    cx, cy, r = 0.76, 0.52, 0.19
+    for a in (20, 200):
+        g.arc((cx - r, cy - r, cx + r, cy + r), a, a + 125, 0.06)
+        e = math.radians(a + 140)
+        x, y = cx + (r - 0.03) * math.cos(e), cy + (r - 0.03) * math.sin(e)
+        dx, dy = -math.sin(e), math.cos(e)
+        g.poly([(x + dx * 0.09, y + dy * 0.09), (x - dx * 0.05 - dy * 0.10, y - dy * 0.05 + dx * 0.10), (x - dx * 0.05 + dy * 0.10, y - dy * 0.05 - dx * 0.10)])
+
+
+def mark_dynamo(g):
+    """A crank: hub, arm, handle."""
+    g.line([(0.50, 0.60), (0.66, 0.60)], 0.07)
+    g.line([(0.66, 0.63), (0.66, 0.30)], 0.07)
+    g.rrect((0.64, 0.24, 0.94, 0.36), 0.05)
+    g.poly([(0.84, 0.48), (0.68, 0.74), (0.79, 0.74), (0.74, 0.94), (0.94, 0.66), (0.82, 0.66), (0.90, 0.48)])
+
+
+def mark_music(g):
+    """Two quavers."""
+    g.ellipse((0.54, 0.62, 0.70, 0.75))
+    g.ellipse((0.80, 0.56, 0.96, 0.69))
+    g.line([(0.675, 0.68), (0.675, 0.30)], 0.05)
+    g.line([(0.935, 0.62), (0.935, 0.24)], 0.05)
+    g.poly([(0.65, 0.28), (0.96, 0.21), (0.96, 0.32), (0.65, 0.39)])
+
+
+def mark_echo(g):
+    """Two places sounding at once."""
+    for cy in (0.30, 0.74):
+        g.ellipse((0.56, cy - 0.05, 0.66, cy + 0.05))
+        for r in (0.15, 0.26):
+            g.arc((0.61 - r, cy - r, 0.61 + r, cy + r), -48, 48, 0.055)
+
+
+RADIOS = {"radio_drift": mark_drift, "radio_jam": mark_jam, "radio_dynamo": mark_dynamo, "radio_music": mark_music, "radio_echo": mark_echo}
+
+
 UPGRADES = {"upgrade_engine": upgrade_engine, "upgrade_trunk": upgrade_trunk, "upgrade_backpack": upgrade_backpack, "upgrade_radio": upgrade_radio,
             "upgrade_teleport": upgrade_teleport, "upgrade_planned": upgrade_planned}
 
@@ -1194,6 +1252,8 @@ def main(only=None):
         jobs.append((name, lambda n=name, d=draw: make(n, d)))
     for name, draw in UPGRADES.items():
         jobs.append((name, lambda n=name, d=draw: make(n, d, size=96)))
+    for name, mark in RADIOS.items():
+        jobs.append((name, lambda n=name, d=mark: make(n, radio(d), size=128)))
     for level in range(4):
         jobs.append((f"noise_{level}", lambda lv=level: make(f"noise_{lv}", speaker(lv))))
     frames = 8

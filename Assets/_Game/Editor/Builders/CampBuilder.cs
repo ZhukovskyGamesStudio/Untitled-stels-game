@@ -215,9 +215,10 @@ namespace Stealth.EditorTools
             Tape(rt, UIBuilder.TopRight, new Vector2(-40, -6), 120, 8f);
             Ink(R(rt, "Title", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -12), new Vector2(900, 70)), L("camp.board"), 54, TextAnchor.MiddleCenter, Face.Hand);
             var rows = new CampBoardRowView[MetaProgress.BuildingCount];
+            const float pitch = 111f;
             for (int i = 0; i < rows.Length; i++)
             {
-                var row = R(rt, $"Row{i}", TopLeft, TopLeft, new Vector2(34, -96 - i * 138), new Vector2(932, 128));
+                var row = R(rt, $"Row{i}", TopLeft, TopLeft, new Vector2(34, -88 - i * pitch), new Vector2(932, pitch - 8f));
                 var v = row.gameObject.AddComponent<CampBoardRowView>();
                 Text T(string name, Vector2 anchor, Vector2 pos, Vector2 size, int fontSize, TextAnchor align, Face f)
                 {
@@ -228,13 +229,13 @@ namespace Stealth.EditorTools
                     t.resizeTextMaxSize = fontSize;
                     return t;
                 }
-                v.Name = T("Name", TopLeft, new Vector2(0, 0), new Vector2(440, 60), 46, TextAnchor.MiddleLeft, Face.Hand);
-                v.Level = T("Level", TopLeft, new Vector2(446, -10), new Vector2(150, 44), 26, TextAnchor.MiddleLeft, Face.Mono);
-                v.Open = T("Open", TopLeft, new Vector2(0, -62), new Vector2(590, 60), 24, TextAnchor.UpperLeft, Face.Sans);
-                v.Goal = T("Goal", UIBuilder.TopRight, new Vector2(0, -4), new Vector2(340, 52), 28, TextAnchor.MiddleRight, Face.Bold);
-                v.Count = T("Count", UIBuilder.TopRight, new Vector2(-64, -60), new Vector2(220, 56), 38, TextAnchor.MiddleRight, Face.Hand);
-                v.Reward = T("Reward", UIBuilder.TopRight, new Vector2(0, -58), new Vector2(56, 60), 46, TextAnchor.MiddleCenter, Face.Hand);
-                var note = Note(row, "New", TopLeft, UIBuilder.Center, new Vector2(-12, 6), new Vector2(112, 44), UiPalette.NoteYellow, -9f);
+                v.Name = T("Name", TopLeft, new Vector2(0, 0), new Vector2(440, 52), 44, TextAnchor.MiddleLeft, Face.Hand);
+                v.Level = T("Level", TopLeft, new Vector2(446, -6), new Vector2(150, 44), 26, TextAnchor.MiddleLeft, Face.Mono);
+                v.Open = T("Open", TopLeft, new Vector2(0, -53), new Vector2(590, 48), 22, TextAnchor.UpperLeft, Face.Sans);
+                v.Goal = T("Goal", UIBuilder.TopRight, new Vector2(0, -2), new Vector2(340, 48), 28, TextAnchor.MiddleRight, Face.Bold);
+                v.Count = T("Count", UIBuilder.TopRight, new Vector2(-64, -50), new Vector2(220, 50), 36, TextAnchor.MiddleRight, Face.Hand);
+                v.Reward = T("Reward", UIBuilder.TopRight, new Vector2(0, -49), new Vector2(56, 52), 42, TextAnchor.MiddleCenter, Face.Hand);
+                var note = Note(row, "New", TopLeft, UIBuilder.Center, new Vector2(384, -26), new Vector2(100, 42), UiPalette.NoteYellow, -9f);
                 Ink(R(note, "Text", UIBuilder.Center, UIBuilder.Center, Vector2.zero, new Vector2(104, 40)), L("camp.new"), 26, TextAnchor.MiddleCenter, Face.Hand).raycastTarget = false;
                 v.New = note.gameObject;
                 if (i < rows.Length - 1) RuleLine(row, BottomLeft, BottomLeft, new Vector2(0, -4), 932f);

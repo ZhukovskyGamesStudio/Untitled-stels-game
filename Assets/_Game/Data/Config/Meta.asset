@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Meta
   m_EditorClassIdentifier: Stealth.Game::Stealth.Configs.MetaConfig
   Rules:
-    HrSteps: 0100000003000000070000000f000000i
+    HrSteps: 010000000300000007000000i
     StorehouseSteps: 32000000960000005e010000ee020000i
     BarracksSteps: 010000000300000007000000i
     StartItemsByLevel: 02000000030000000400000005000000i
