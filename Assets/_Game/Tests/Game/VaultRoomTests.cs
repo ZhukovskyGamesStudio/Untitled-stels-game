@@ -54,22 +54,6 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheVaultsPlateWaitsInItsMiddle()
-        {
-            int plates = 0;
-            foreach (var l in TestHouses.Sample.Where(h => h.Objective == ObjectiveKind.Vault && h.WardedRooms.Contains(h.VaultRoom)))
-            {
-                var room = l.Plan.Rooms[l.VaultRoom];
-                var inVault = l.RobotSpawns.Where(s => s.Kind == RobotKind.PressurePlate && l.Plan.RoomAt(s.Position + Vector3.up * 0.3f)?.Id == l.VaultRoom).ToList();
-                if (inVault.Count == 0) continue; // (no way in found for a plate)
-                plates++;
-                Assert.IsTrue(inVault.Any(s => Vector2.Distance(new Vector2(s.Position.x, s.Position.z), new Vector2(room.Center.x, room.Center.z)) < 0.05f),
-                    $"seed {l.Seed} house {l.LevelIndex}: the vault's plate is not in its middle");
-            }
-            Assert.Greater(plates, 0, "the sample's vaults have plates");
-        }
-
-        [Test]
         public void ALyingBlueprintShowsTheQuestionMark()
         {
             var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Items/BlueprintModel.prefab");

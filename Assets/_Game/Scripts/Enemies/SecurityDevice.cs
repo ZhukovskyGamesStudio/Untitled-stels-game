@@ -7,7 +7,7 @@ namespace Stealth.Enemies
 {
     /// <summary>
     /// Base for robots / devices with their own movement and a suspicion meter instead of a navmesh brain
-    /// (camera, turret, spider, vacuum, lidar, PIR, pressure plate).
+    /// (camera, turret, spider, vacuum, lidar, PIR, live floor).
     /// Subclasses sense in <see cref="TickServer"/> through <see cref="Notice"/> / <see cref="Decay"/> / <see cref="Trip"/>
     /// and react in <see cref="OnDetected"/> (default: building-wide alarm).
     /// </summary>
@@ -143,7 +143,7 @@ namespace Stealth.Enemies
         /// <summary>Nobody in sight: forget at the configured rate.</summary>
         protected void Forget() => Decay(Device.ForgetRate);
 
-        /// <summary>Instant detection (pressure plates, beams).</summary>
+        /// <summary>Instant detection (a live floor, beams).</summary>
         protected void Trip(IIntruder p)
         {
             Suspect = p;

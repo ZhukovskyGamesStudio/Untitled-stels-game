@@ -169,9 +169,9 @@ namespace Stealth.EditorTools
                 case MotionSensor m:
                     var mp = m.Profile;
                     return ("hangs mid-ceiling; four heads turn to motion, a full meter scans 1.5 s: a player is an alarm, a robot all clear", mp != null ? $"motion {mp.Range:0.#} m, {mp.ViewDown:0}° down, faster than {mp.SpeedThreshold:0.##} m/s" : "motion", mic);
-                case PressurePlate pl:
-                    var pp = pl.Profile;
-                    return ("a plate on the floor: stepping on it is an alarm", pp != null ? $"touch, {pp.HalfSize * 2f:0.##} m square" : "touch", mic);
+                case LiveFloor lf:
+                    var fp = lf.Profile;
+                    return ("a room's floor that goes on and off by a beat: standing on it while it is on is an alarm", fp != null ? $"touch, on {fp.Beat.On:0.#} s, off {fp.Beat.Off:0.#} s" : "touch", mic);
                 case LureRelay r:
                     var rp = r.Profile;
                     return ("calls for help in a player's own recorded voice", "none",

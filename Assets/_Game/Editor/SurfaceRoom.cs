@@ -223,7 +223,7 @@ namespace Stealth.EditorTools
                 var idleOf = typeof(Enemies.SecurityDevice).GetProperty("IdleColor", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
                 foreach (var (name, path, y, flip) in new[]
                 {
-                    ("plate", "Sensors/SensorPlate", 0f, false), ("lidar", "Sensors/SensorLidar", 0f, false),
+                    ("floor", "Sensors/SensorFloor", 1.4f, false), ("lidar", "Sensors/SensorLidar", 0f, false),
                     ("vacuum", "Robots/RobotVacuum", 1.6f, false), ("spider", "Robots/RobotSpider", 0f, false),
                 })
                 {

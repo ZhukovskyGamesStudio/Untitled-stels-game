@@ -343,14 +343,7 @@ namespace Stealth.EditorTools
                 sensor.Mouth = AudioBuilder.AddRobotMouth(go.transform, sensor);
                 return go;
             });
-            Robot(RobotKind.PressurePlate, SensorPrefabs + "/SensorPlate.prefab", () => Device<PressurePlate>("SensorPlate", "sensor_plate", "LaserPost", false, false, (root, p) =>
-            {
-                p.Profile = ConfigBuilder.Profile<PressurePlateProfile>("SensorPlate", c => { c.ForgetRate = 0.4f; c.HalfSize = 0.55f; });
-                Object.DestroyImmediate(root.GetComponent<BoxCollider>()); // flush with the floor
-                // A steel slab with a glowing border in the status colour: seen by anyone who
-                // watches where they walk (it lies in a doorway — jump over it or hack it).
-                foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }));
+            Robot(RobotKind.LiveFloor, SensorPrefabs + "/SensorFloor.prefab", LiveFloorBuilder.Build);
             Robot(RobotKind.Camera, SensorPrefabs + "/SecurityCamera.prefab", BuildSecurityCamera);
             return a;
         }

@@ -44,7 +44,7 @@ namespace Stealth.Enemies
 
     /// <summary>
     /// Base of everything that watches the players: mobile robots (<see cref="RobotController"/>) and devices
-    /// (<see cref="SecurityDevice"/>: camera, turret, spider, vacuum, lidar, PIR, pressure plate).
+    /// (<see cref="SecurityDevice"/>: camera, turret, spider, vacuum, lidar, PIR, live floor).
     ///
     /// Owns what they all share:
     ///  * identity (<see cref="Kind"/>) and the indicator point for the HUD;

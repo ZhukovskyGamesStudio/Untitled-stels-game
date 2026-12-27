@@ -58,7 +58,7 @@ Microphone (UnityEngine.Microphone, 10 ms blocks) → resampling to 48 kHz (Voic
   speaker only: a held line makes its noise late, a dynamo not cranked makes none, the echo's second place and the listeners' radios make none.
 - **Robots** hear a voice as a footstep of the same loudness: a whisper is 2 m, speech is 8 m, a shout is 20 m (`VoiceSettings`), through walls by the
   usual hearing rules; they do not hear players who are down or invisible. The player sees their own voice on the noise icon in the HUD.
-  **Devices with a microphone** (`DeviceProfile.Hearing`: camera 0.8, turret 0.6, motion sensor 0.5; lidar, plate, vacuum,
+  **Devices with a microphone** (`DeviceProfile.Hearing`: camera 0.8, turret 0.6, motion sensor 0.5; lidar, live floor, vacuum,
   spider, laser — deaf) hear only voices (`NoiseSystem.OnVoice`, not footsteps): each heard noise frame adds
   suspicion `NoiseSuspicion` × loudness — a conversation near a camera raises the alarm.
 - **Player settings** (pause → Settings, second column, `VoicePrefs`): mode (by voice / by button `CapsLock` — action

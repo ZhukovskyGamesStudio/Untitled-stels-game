@@ -1,5 +1,5 @@
 """Pictures of a machine without a skeleton (<root>/<robot>.blend with its maps; draft.blend, its dense shapes) beside a guard:
-blender.exe -b <root>/<robot>.blend --python-exit-code 1 --python Tools/Blender/rigid_shots.py -- <worker|drone|washer> <out folder> [names of its views] [--wide 1400] [--samples 48]"""
+blender.exe -b <root>/<robot>.blend --python-exit-code 1 --python Tools/Blender/rigid_shots.py -- <worker|drone|washer|camera|laser> <out folder> [names of its views] [--wide 1400] [--samples 48]"""
 import math
 import os
 import sys
@@ -29,6 +29,18 @@ VIEWS = {
         "face": ((.28, -.90, 1.86), (0, -.10, 2.02), 50, False),
         "net": ((-.62, -.55, 1.62), (-.02, -.02, 1.85), 50, False),
         "motor": ((.95, -.85, 2.38), (.40, -.40, 2.20), 60, False),
+    }),
+    "camera": (2.45, {
+        "beside": ((2.3, -3.9, 1.50), (.45, 0, 1.50), 42, True),
+        "front": ((.55, -1.05, 1.95), (0, -.03, 2.45), 55, False),
+        "side": ((1.35, .05, 2.40), (0, .02, 2.47), 58, False),
+        "back": ((-.80, .95, 2.25), (0, .02, 2.47), 58, False),
+        "right": ((-.85, -.80, 2.20), (0, -.02, 2.46), 58, False),
+    }),
+    "laser": (0, {
+        "beside": ((1.0, -4.2, 1.45), (0, 0, 1.22), 45, False),
+        "lamp": ((-.05, -.85, 1.25), (-.70, 0, 1.52), 62, False),
+        "foot": ((-.10, -1.05, .65), (-.72, 0, .24), 55, False),
     }),
     "washer": (0, {
         "beside": ((2.1, -4.0, 1.45), (.50, 0, .82), 50, True),

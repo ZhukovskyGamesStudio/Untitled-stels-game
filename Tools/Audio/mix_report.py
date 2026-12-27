@@ -148,7 +148,7 @@ def situations(mix, r):
             ("explore music", "Music/music_explore", music, 0, 0, False),
             ("office hum (loop, 2 m)", "Environment/office_hum", mix["Ambience"] * fade(2, mix, "LoopMaxDistance"), 0, 0, False),
             ("spider chitters, 6 m", "Robots/notice_spider", R * r["NoticeVolume"] * d(6), 1.0, 0, True),
-            ("pressure plate clacks, 3 m", "Robots/notice_plate", R * r["NoticeVolume"] * d(3), 3.0, 0, True),
+            ("live floor clacks, 3 m", "Robots/notice_floor", R * r["NoticeVolume"] * d(3), 3.0, 0, True),
             ("motion sensor rattles, 6 m", "Robots/motion_beep", R * r["CameraBeepVolume"] * d(6), 4.0, 0.4, True),
         ]),
     ]

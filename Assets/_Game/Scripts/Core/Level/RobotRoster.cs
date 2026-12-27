@@ -16,7 +16,7 @@ namespace Stealth.Level
         Worker = 9,             // harmless, but snitches (alarm)
         Lidar = 11,             // floor pole, spinning laser line at knee height
         MotionSensor = 12,      // wall PIR: notices fast movement
-        PressurePlate = 13,     // floor tile: stepping on it raises an alarm
+        LiveFloor = 13,         // a room's floor laid with sensors that go on and off by a beat (placed by the wards, not the roster)
         Camera = 14,            // wall camera sweeping left-right, raises alarms (placed by the camera spots, not the roster)
         Sweeper = 15,           // floor cleaner, blind; a lidar spins at ankle height — stand on a chair or a desk
         Warden = 17,            // green: shuts doors, sets hacked locks again; snitches
@@ -113,7 +113,6 @@ namespace Stealth.Level
 
         public static RosterEntry[] DefaultDevices() => new RosterEntry[]
         {
-            new(RobotKind.PressurePlate, 0, 2f),
             new(RobotKind.MotionSensor, 0, 2f),
             new(RobotKind.Lidar, 1, 1.5f),
             new(RobotKind.Relay, 2, 1f),
@@ -244,7 +243,7 @@ namespace Stealth.Level
         /// <summary>Who comes in when the house is fully aware (Game.Awareness): the guard with a gun.</summary>
         public const RobotKind ArmedGuard = RobotKind.Gunner;
 
-        public static bool IsDevice(RobotKind k) => k == RobotKind.Lidar || k == RobotKind.MotionSensor || k == RobotKind.PressurePlate || k == RobotKind.Relay;
+        public static bool IsDevice(RobotKind k) => k == RobotKind.Lidar || k == RobotKind.MotionSensor || k == RobotKind.LiveFloor || k == RobotKind.Relay;
 
         /// <summary>Robots with legs / propellers can change floors; wheels, tracks and fixed devices cannot.</summary>
         public static bool CanUseStairs(RobotKind k) =>

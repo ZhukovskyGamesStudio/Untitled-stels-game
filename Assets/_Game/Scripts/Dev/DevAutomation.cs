@@ -676,7 +676,6 @@ namespace Stealth.Dev
             m_Scenarios["map"] = Map.MapScenario;
             m_Scenarios["sewer"] = Sewer.SewerScenario;
             m_Scenarios["legs"] = Legs.LegsScenario;
-            m_Scenarios["plate"] = Legs.PlateScenario;
             m_Scenarios["terminals"] = Terminals.TerminalsScenario;
             m_Scenarios["cheats"] = Hud.CheatsScenario;
             m_Scenarios["features"] = Features.FeaturesScenario;

@@ -139,7 +139,7 @@ namespace Stealth.Tests
         public void HackingADeviceIsDecidedOnTheServer()
         {
             m_Player = Spawn("Player/Player.prefab", Vector3.zero);
-            m_Plate = Spawn("Sensors/SensorPlate.prefab", new Vector3(1f, 0, 0));
+            m_Plate = Spawn("Sensors/SensorFloor.prefab", new Vector3(1f, 0, 0));
             var me = m_Player.GetComponent<PlayerController>();
             var plate = m_Plate.GetComponent<Detector>();
             me.Bind(new FakePlayerLink(), 1, false, true);
@@ -149,7 +149,7 @@ namespace Stealth.Tests
             Assert.IsTrue(m_Player.GetComponent<PlayerInventory>().GiveToHandServer(ItemCatalog.Keyboard, 0));
             me.Holds.OnHackRequest(plate);
             Assert.IsTrue(plate.IsHacked);
-            Assert.AreEqual(SecurityPalette.Off, plate.Status.Current, "a plate senses with neither eyes nor ears: nothing glows on it");
+            Assert.AreEqual(SecurityPalette.Off, plate.Status.Current, "a floor senses with neither eyes nor ears: nothing glows on its box");
         }
 
         /// <summary>The network twin sends a detector's state only when told: a change nobody told of would never reach the clients.</summary>

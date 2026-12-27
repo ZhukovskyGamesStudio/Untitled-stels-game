@@ -48,7 +48,7 @@ the shirt's lanyard, the cable on the cargo trousers, the tape on the headphones
 | --- | --- |
 | WASD | walk (quick acceleration, sharp stop) |
 | Shift | run — loud (stamina is turned off: you can run as long as you like; it is switched on in `Data/Config/Player` → Stamina) |
-| Space | jump (over a pressure plate, a lidar beam, a moving laser near the floor) |
+| Space | jump (onto furniture, over a lidar beam, a moving laser near the floor) |
 | Ctrl (hold) / C (toggle) | crouch — quiet, lets you crawl into a vent and under a laser |
 | LMB on an item | hold and drag it into the backpack (the camera stays still while the button is held); a click puts it into the first free spot |
 | Tab (hold) | "hands": a cursor, drag items between the backpack, its quick slots and the hand, the body's head, belt and feet slots (the panel at the right), the floor and the stash at the hatch; R rotates, T mirrors |
@@ -175,11 +175,11 @@ and the moon; where the light does not reach, it is completely dark (there is no
 | Polluter | a washing machine on wheels: notices no one, pours out sticky goo that spreads through doorways and down the stairs | go around the goo or wait until it dries | wheels — its own floor |
 | Lidar | a beam at floor level | jump over | stands still |
 | Motion sensor | any movement (the faster, the sooner it notices): four heads turn to it, then scan | freeze | on the ceiling, in the middle of a room |
-| Pressure plate | weight | jump over or hack (you cannot go around: it lies right in the doorway) | a steel plate in the doorway with a glowing frame |
+| Live floor | steps, over a whole guarded room (one a house) | it goes on for 4 s and off for 2.6 s: while it is red stand on the furniture, dash when it goes dark; or hack its box on the wall | a control box with a clock dial and a lamp; violet studs in the floor at rest |
 | Warden (green zone) | eyes — does not fight, informs after 3 s | never shuts a door: locks shut ones — hacked locks again, padlocks — three per charge, then recharges at a dock | wheels — its own floor |
 | Repairman (green) | eyes — does not fight, informs | puts the grilles of crawlspaces and vents back, climbs the wall to ceiling ones | legs — takes stairs |
 | Smoke machine (green) | nothing | every ~20 s puffs a cloud of smoke: you can see a couple of steps in it | wheels — its own floor |
-| Relay (yellow) | nothing: calls with a player's voice from the voice chat and a "help" ping, in the plate's room | do not believe the voice, hack it | stands still |
+| Relay (yellow) | nothing: calls with a player's voice from the voice chat and a "help" ping, in the live floor's room | do not believe the voice, hack it | stands still |
 | Nurse (yellow, renegade, hospital only) | eyes and ears; walks her own ward and raises no alarm; puts you to sleep with a syringe and drags you to a cot; if she sees a guard dragging a player, she knocks the guards out with her hammer and takes the player for herself | you wake up on your own, but with one after-effect: scrambled controls, a swimming room, teammates' voices backwards, haunted ears or wrong colours; a guard she hit is off for ~25 s | one wheel — its own floor |
 | Mimic (yellow, renegade) | sleeps as a "crate" until someone searches it | look closely at the crate: a seam and tucked-in legs | legs |
 | Salesman (yellow, renegade) | eyes; runs to a person and talks loudly | everyone who has ears comes to the noise | wheels — its own floor |

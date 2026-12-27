@@ -148,7 +148,7 @@ belong to the zone they serve.
 |---|---|---|---|
 | Feels like | a building still being looked after | a building that guards itself | a part the robots have made theirs |
 | Robots | **utility only**: workers, cleaners, repairers | patrols: listener, drone, thumper; docked guards | more of them, turrets, spiders, the strongest guards |
-| Traps | none | pressure plates, motion sensors, some lasers, cameras | dense: lasers that move, plates, lidars, cameras; **other hazards later** |
+| Traps | none | a live floor, motion sensors, some lasers, cameras | dense: lasers that move, a live floor, lidars, cameras; **other hazards later** |
 | When a player is seen | it raises the alarm and goes on with its work | chase | chase by all of the zone, locked doors |
 | Doors | open, few locked | some locked, robot locks | robot locks, key doors |
 | Light | mostly on | mixed | mostly dark, the robots' own glow |

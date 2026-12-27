@@ -21,8 +21,8 @@ robot.lidar.name,Лидар,Lidar
 robot.lidar.senses,луч у пола,beam at floor level
 robot.motionsensor.name,Датчик движения,Motion sensor
 robot.motionsensor.senses,видит движение и сканирует его источник,sees motion and scans what moved
-robot.pressureplate.name,Нажимная плита,Pressure plate
-robot.pressureplate.senses,срабатывает под ногой,triggers underfoot
+robot.livefloor.name,Живой пол,Live floor
+robot.livefloor.senses,чувствует шаги — когда горит,feels steps — while it is lit
 robot.camera.name,Камера,Camera
 robot.camera.senses,обзор · тревога,view · alarm
 robot.sweeper.name,Подметальщик,Sweeper

@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using Stealth.Configs;
 using Stealth.Enemies;
+using Stealth.Level;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -271,12 +272,16 @@ namespace Stealth.EditorTools
                 Drop(go);
             }
             {
-                var go = Place("Sensors/SensorPlate", new Vector3(0f, 0f, 0.6f), 0f);
-                var plate = go.GetComponent<Detector>();
-                plate.Spawned(null, 1, false);
-                shoot("plate_calm", eye, new Vector3(0f, 0.2f, 0.8f), 55f);
-                plate.SetMode(2);
-                shoot("plate_alarm", eye, new Vector3(0f, 0.2f, 0.8f), 55f);
+                var go = Place("Sensors/SensorFloor", new Vector3(-1.99f, LiveFloorPlan.BoxHeight, 0.6f), 90f);
+                var floor = go.GetComponent<LiveFloor>();
+                floor.Spawned(null, 1, false);
+                floor.Lay(null);
+                var beat = floor.Profile.Beat;
+                foreach (var (name, clock) in new[] { ("rest", beat.Off * 0.4f), ("warning", beat.Off - beat.Warning / 6f), ("on", beat.Off + beat.On * 0.4f) })
+                {
+                    floor.Show(clock);
+                    shoot($"floor_{name}", eye, new Vector3(-1f, 0.2f, 0.8f), 60f);
+                }
                 Drop(go);
             }
             {

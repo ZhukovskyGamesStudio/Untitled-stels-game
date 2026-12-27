@@ -116,11 +116,14 @@ MonoBehaviour:
   NoticeCamera: {fileID: 8300000, guid: 5c26cab459ceb9a4d9c48f6bf1d9ee32, type: 3}
   NoticeMotion: {fileID: 8300000, guid: 90a37e8173d9cb64c94191f4b95bec8b, type: 3}
   NoticeLidar: {fileID: 8300000, guid: bec01740abe98ad4fa72c300c21568c0, type: 3}
-  NoticePlate: {fileID: 8300000, guid: bd90bd1b59ec04645bef6e4683f766cd, type: 3}
+  NoticeFloor: {fileID: 8300000, guid: bd90bd1b59ec04645bef6e4683f766cd, type: 3}
   NoticeTurret: {fileID: 8300000, guid: 92e32e9fb47ec074b9d3754ed38350d7, type: 3}
   NoticeVacuum: {fileID: 8300000, guid: 1641f70e91f152a4a8e9ea6e2515f931, type: 3}
   NoticeSpider: {fileID: 8300000, guid: 7915bcd567670334c84080470a8192d3, type: 3}
   NoticeRelay: {fileID: 8300000, guid: 362f222e01544104380d4413f5f00c3b, type: 3}
+  FloorWarning: {fileID: 8300000, guid: a1f4efcd28814ff4e8ca336a46c0b91f, type: 3}
+  FloorOn: {fileID: 8300000, guid: 1f7b4564cb732e146884201547bfd6f0, type: 3}
+  FloorOff: {fileID: 8300000, guid: 4cbe061587d9d8a44a988cda55e37f98, type: 3}
   StepLight: {fileID: 8300000, guid: 523b2da1f23c09c439c05e2a093a3e40, type: 3}
   SpiderStep: {fileID: 8300000, guid: fb1bed33b5a2410489f36237abc38a7d, type: 3}
   GuardSteps:

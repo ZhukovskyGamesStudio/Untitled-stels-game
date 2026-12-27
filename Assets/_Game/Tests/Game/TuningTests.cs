@@ -63,7 +63,7 @@ namespace Stealth.Tests
         {
             // Robots and devices keep only references on the prefab; numbers belong to their config.
             foreach (var type in new[] { typeof(SentryTurret), typeof(SpiderBot), typeof(CeilingVacuum), typeof(LidarScanner),
-                         typeof(MotionSensor), typeof(PressurePlate), typeof(SecurityCamera), typeof(LaserGate), typeof(RobotController), typeof(RobotAnimator) })
+                         typeof(MotionSensor), typeof(LiveFloor), typeof(SecurityCamera), typeof(LaserGate), typeof(RobotController), typeof(RobotAnimator) })
             {
                 var numbers = type.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                     .Where(f => f.IsPublic || f.IsDefined(typeof(SerializeField), false)) // what the prefab saves

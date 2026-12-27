@@ -239,26 +239,6 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void PressurePlatesLieInDoorways()
-        {
-            int plates = 0;
-            foreach (var l in TestHouses.Sample)
-            {
-                int seed = l.Seed;
-                foreach (var r in l.RobotSpawns.Where(r => r.Kind == RobotKind.PressurePlate))
-                {
-                    plates++;
-                    int f = LevelLayout.FloorOf(r.Position.y);
-                    bool inDoorway = l.Doorways.Any(d => d.Kind == EdgeType.Door && !d.Exterior && (d.Position - r.Position).sqrMagnitude < 0.01f);
-                    bool inRoom = l.RoomAt(r.Position) != null;
-                    Assert.IsTrue(inDoorway || inRoom, $"seed {seed}: a plate in a doorway (or a walkway when doorways ran out)");
-                    Assert.IsFalse(l.LaserSpots.Any(s => (l.Doorways[s.Doorway].Position - r.Position).sqrMagnitude < 0.01f), "never together with a laser");
-                }
-            }
-            Assert.Greater(plates, 0, "the sample has plates");
-        }
-
-        [Test]
         public void TheHatchIsOnlyNearOnItsOwnFloor()
         {
             var hatch = new Vector3(5f, 0f, 5f);

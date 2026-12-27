@@ -814,13 +814,15 @@ def robot_motionsensor(g):
         g.arc((0.82 - r, 0.18 - r, 0.82 + r, 0.18 + r), 110, 160, RS * 0.75)
 
 
-def robot_pressureplate(g):
-    # a floor tile in perspective with an arrow pressing down onto it
-    g.poly([(0.20, 0.64), (0.80, 0.64), (0.94, 0.88), (0.06, 0.88)])
-    g.poly([(0.30, 0.69), (0.70, 0.69), (0.78, 0.83), (0.22, 0.83)], on="d")
-    g.poly([(0.34, 0.71), (0.66, 0.71), (0.72, 0.81), (0.28, 0.81)])
-    g.rrect((0.41, 0.06, 0.59, 0.36), 0.03)
-    g.poly([(0.24, 0.32), (0.76, 0.32), (0.50, 0.58)])
+def robot_livefloor(g):
+    # a floor of tiles in perspective, a boot print lifted off it and the waves of its sensors between them
+    g.poly([(0.22, 0.60), (0.78, 0.60), (0.97, 0.94), (0.03, 0.94)])
+    for x0, x1 in ((0.41, 0.35), (0.59, 0.65)):
+        g.line([(x0, 0.62), (x1, 0.92)], 0.03, on="d")
+    g.line([(0.15, 0.75), (0.85, 0.75)], 0.03, on="d")
+    g.arc((0.24, 0.40, 0.76, 0.72), 200, 340, RS * 0.7)
+    g.rrect((0.38, 0.05, 0.58, 0.30), 0.07)
+    g.rrect((0.38, 0.22, 0.72, 0.36), 0.06)
 
 
 def robot_camera(g):
@@ -1205,7 +1207,7 @@ ROBOTS = {
     "robot_guard": robot_guard, "robot_listener": robot_listener, "robot_drone": robot_drone, "robot_spider": robot_spider,
     "robot_vacuum": robot_vacuum, "robot_turret": robot_turret, "robot_thumper": robot_thumper, 
     "robot_worker": robot_worker, "robot_lidar": robot_lidar,
-    "robot_motionsensor": robot_motionsensor, "robot_pressureplate": robot_pressureplate, "robot_camera": robot_camera,
+    "robot_motionsensor": robot_motionsensor, "robot_livefloor": robot_livefloor, "robot_camera": robot_camera,
     "robot_sweeper": robot_sweeper,
     "robot_warden": robot_warden, "robot_repairman": robot_repairman, "robot_smoker": robot_smoker, "robot_polluter": robot_polluter, "robot_relay": robot_relay,
     "robot_nurse": robot_nurse, "robot_mimic": robot_mimic, "robot_salesman": robot_salesman, "robot_gunner": robot_gunner,

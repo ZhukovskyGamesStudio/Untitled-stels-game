@@ -67,7 +67,7 @@ Robot<Kind>.prefab  (shell: network object, agent, capsule, RobotController, Rob
    already gets (`RosterSettings`), so Core reads data, not switches; `RobotRoster.FactionOf/ZoneOf` go.
 4. **One shared shell** (optional): the kind sent with the spawn (`DetectorNet`), every peer assembling the parts —
    one network prefab for all mobile robots. Worth it only if per-kind shells get in the way.
-5. **Devices** (camera, turret, spider, vacuum, lidar, plate): their behaviour is their class, so for them only
+5. **Devices** (camera, turret, spider, vacuum, lidar, live floor): their behaviour is their class, so for them only
    the model, the config and the sounds split off. **Started with the ceiling motion sensor (2026-12-14)**, see below.
 
 ## Devices made of parts (the motion sensor first)

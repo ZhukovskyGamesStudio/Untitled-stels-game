@@ -75,7 +75,7 @@ namespace Stealth.Tests
         [Test]
         public void ADeviceShinesNoLightOfItsOwn()
         {
-            foreach (string path in new[] { "Robots/RobotTurret", "Robots/RobotVacuum", "Robots/RobotSpider", "Sensors/SensorMotion", "Sensors/SensorLidar", "Sensors/SensorPlate" })
+            foreach (string path in new[] { "Robots/RobotTurret", "Robots/RobotVacuum", "Robots/RobotSpider", "Sensors/SensorMotion", "Sensors/SensorLidar", "Sensors/SensorFloor" })
             {
                 var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/{path}.prefab"));
                 try

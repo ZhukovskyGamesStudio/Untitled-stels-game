@@ -195,28 +195,6 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// A random doorway for a pressure plate out of <paramref name="doors"/> (indices in <see cref="LevelLayout.Doorways"/>;
-        /// not next to the hatch, not a calm one); it is removed from the list. False if none.
-        /// </summary>
-        internal static bool TakeDoorway(LevelLayout l, List<int> doors, System.Random rng, out int doorway, System.Func<int, bool> calm)
-        {
-            doorway = -1;
-            var free = new List<int>();
-            for (int i = 0; i < doors.Count; i++)
-            {
-                if (calm(doors[i])) continue;
-                var p = l.Doorways[doors[i]].Position;
-                if (LevelLayout.FloorOf(p.y) == 0 && Vector3.Distance(p, l.HatchPosition) < MinDeviceDistanceToHatch) continue;
-                free.Add(i);
-            }
-            if (free.Count == 0) return false;
-            int k = free[rng.Next(free.Count)];
-            doorway = doors[k];
-            doors.RemoveAt(k);
-            return true;
-        }
-
-        /// <summary>
         /// The doors every house has, guarded or not: a flat's entry, a bathroom, a toilet, a bedroom, the plant room
         /// (<see cref="DoorRules.Always"/>), and the paint booth's sliding door (wide enough for a car, never locked).
         /// </summary>

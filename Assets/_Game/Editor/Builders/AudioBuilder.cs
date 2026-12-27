@@ -140,7 +140,7 @@ namespace Stealth.EditorTools
                 Bank.RobotWheels = Clip("Robots/robot_wheels");
                 EditorUtility.SetDirty(Bank);
             }
-            if (Bank.MotionBeep == null || Bank.NoticeCamera == null || Bank.SmotherStatic == null)
+            if (Bank.MotionBeep == null || Bank.NoticeCamera == null || Bank.SmotherStatic == null || Bank.FloorOn == null)
             {
                 FillNoticeClips(Bank);
                 EditorUtility.SetDirty(Bank);
@@ -338,7 +338,10 @@ namespace Stealth.EditorTools
             b.NoticeCamera = Clip("Robots/notice_camera");
             b.NoticeMotion = Clip("Robots/notice_motion");
             b.NoticeLidar = Clip("Robots/notice_lidar");
-            b.NoticePlate = Clip("Robots/notice_plate");
+            b.NoticeFloor = Clip("Robots/notice_floor");
+            b.FloorWarning = Clip("Robots/floor_warning");
+            b.FloorOn = Clip("Robots/floor_on");
+            b.FloorOff = Clip("Robots/floor_off");
             b.NoticeTurret = Clip("Robots/notice_turret");
             b.NoticeVacuum = Clip("Robots/notice_vacuum");
             b.NoticeSpider = Clip("Robots/notice_spider");
