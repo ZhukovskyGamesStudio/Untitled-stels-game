@@ -64,6 +64,38 @@ namespace Stealth.Tests
             Assert.AreEqual(sheets, Sheets(), "strung once");
         }
 
+        /// <summary>The user 2026-12-27: it walks over its web as over the walls.</summary>
+        [Test]
+        public void ItsRoundsTakeTheSpiderOverItsWebsWithoutAJump()
+        {
+            int crossed = 0, rooms = 0;
+            foreach (var room in TestHouses.Corpus(1)[0].Rooms.OrderByDescending(r => r.Bounds.width * r.Bounds.height).Take(3))
+            {
+                var house = TestHouses.Corpus(1)[0];
+                ActiveLevel.Load(house, TestAssets.LevelArt);
+                float floor = LevelLayout.FloorY(room.Floor);
+                var spider = Make<SpiderBot>("RobotSpider", new Vector3(room.Bounds.center.x, floor + 1f, room.Bounds.center.y));
+                spider.Spawned(new FakeDetectorLink(), (ulong)(74 + rooms++), isServer: true);
+                var rect = house.RoomRectAt(spider.transform.position);
+                var was = spider.transform.position;
+                float dt = 1f / 30f, now = Time.time;
+                bool on = false;
+                for (int i = 0; i < 30 * 240; i++)
+                {
+                    spider.Walk(now += dt, dt);
+                    var at = spider.transform.position;
+                    Assert.Less(Vector3.Distance(was, at), 0.09f, $"a jump at {at} after {i * dt:0.0} s, on a web: {spider.OnWeb}");
+                    Assert.IsTrue(rect.Contains(new Vector2(at.x, at.z)), $"out of its room at {at}");
+                    Assert.That(at.y - floor, Is.InRange(1.2f, LevelMetrics.WallHeight), "over people's heads");
+                    if (spider.OnWeb && !on) crossed++;
+                    on = spider.OnWeb;
+                    was = at;
+                }
+            }
+            TestContext.WriteLine($"over a web {crossed} times in {rooms} rooms, four minutes each");
+            Assert.Greater(crossed, 3);
+        }
+
         [Test]
         public void ACeilingVacuumThatCameBeforeTheClientsHouseLightsItsFloor()
         {

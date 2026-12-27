@@ -1,6 +1,6 @@
 #!/bin/bash
 # A film of the spider in its room (Stealth → Spider Film) in batch → Logs/spider_film.mp4, with the game's own sounds where
-# its needle and feet fall. ONLY=wall,corner,ceiling,rush,eyes,cocoon — these clips; STILL=1 — five frames of each, no film;
+# its needle and feet fall. ONLY=wall,corner,ceiling,web,rush,eyes,cocoon — these clips; STILL=1 — five frames of each, no film;
 # NORENDER=1 — the film again of the frames that are there.
 P="$(cd "$(dirname "$0")/.." && pwd -W 2>/dev/null || pwd)"
 . "$(dirname "${BASH_SOURCE[0]}")/paths.sh"  # UNITY, BLENDER
@@ -12,7 +12,7 @@ if [ -z "$NORENDER" ]; then
 fi
 [ -n "$STILL" ] && exit 0
 cd "$P/Logs/spider_film" || exit 1
-python - "$P/Assets/_Game/Art/Audio/Robots" wall corner ceiling rush eyes cocoon <<'PY'
+python - "$P/Assets/_Game/Art/Audio/Robots" wall corner ceiling web rush eyes cocoon <<'PY'
 import glob, os, sys, wave
 import numpy as np
 clips, rate = sys.argv[1], 44100
@@ -32,7 +32,7 @@ for d in (d for d in sys.argv[2:] if os.path.isdir(d)):
         w.writeframes((np.clip(out, -1, 1) * 32767).astype(np.int16).tobytes())
 PY
 rm -f list.txt
-for c in wall corner ceiling rush eyes cocoon; do
+for c in wall corner ceiling web rush eyes cocoon; do
   [ -f "$c/f_0001.jpg" ] || continue
   ffmpeg -y -loglevel error -framerate 30 -i "$c/f_%04d.jpg" -i "$c.wav" -c:v libx264 -pix_fmt yuv420p -crf 19 -c:a aac -b:a 160k -shortest "$c.mp4" && echo "file '$c.mp4'" >> list.txt
 done

@@ -16,7 +16,7 @@ namespace Stealth.EditorTools
     /// <summary>
     /// A film of the spider in a room strung with its web, without the game: its own prefab, legs, needle and ways
     /// (<see cref="SpiderBot"/>'s wall loop and ceiling crossing, its config's speeds and times), frame by frame under the
-    /// style's grade. Clips: wall, corner, ceiling, rush (from the side), eyes (the same from the person's own eyes), cocoon →
+    /// style's grade. Clips: wall, corner, ceiling, web, rush (from the side), eyes (the same from the person's own eyes), cocoon →
     /// Logs/spider_film/&lt;clip&gt;/f_0001.jpg… and sounds.txt (when, which, how loud). Tools/spider_film.sh makes the film of
     /// them; ONLY=wall,rush — these clips, STILL=1 — five frames of each.
     /// </summary>
@@ -37,6 +37,7 @@ namespace Stealth.EditorTools
             public List<(Vector3 pos, Quaternion rot)> Path = new();
             public int Point;
             public Vector3 From, To, Prey;
+            public Quaternion FromRot;
             public string Mode = "crawl";
             public List<string> Sounds;
             Vector3 m_Feet;
@@ -64,6 +65,15 @@ namespace Stealth.EditorTools
                 (T, Point, Mode) = (to, 0, "cross");
             }
 
+            /// <summary>Over the web it is before, to the opposite wall.</summary>
+            public void Web(SpiderWebs.Sheet sheet, float dip)
+            {
+                (T, m_EndDir) = SpiderPath.Bridge(Path, sheet, (At.position, At.rotation), Min, Max, Bot.Profile.CrawlHeight, LevelMetrics.WallHeight, dip);
+                (Point, Mode) = (1, "web");
+            }
+
+            float m_EndDir;
+
             void Say(string clip, float volume) => Sounds?.Add($"{Clock.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)} {clip} {volume.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}");
 
             public void Step(float dt)
@@ -81,6 +91,12 @@ namespace Stealth.EditorTools
                         At.SetPositionAndRotation(Vector3.MoveTowards(At.position, target, p.CrawlSpeed * dt), Quaternion.RotateTowards(At.rotation, facing, 300f * dt));
                         if ((At.position - target).sqrMagnitude < 0.0004f && ++Point >= Path.Count) Mode = "crawl";
                         break;
+                    case "web":
+                        var (at, on) = (At.position, At.rotation);
+                        bool over = SpiderPath.Follow(Path, ref Point, ref at, ref on, p.CrawlSpeed * dt);
+                        At.SetPositionAndRotation(at, on);
+                        if (over) (Mode, Dir) = ("crawl", m_EndDir);
+                        break;
                     case "rush":
                         float left = Mathf.Repeat(Nearest() - T + Loop / 2f, Loop) - Loop / 2f;
                         Dir = left >= 0f ? 1f : -1f;
@@ -90,14 +106,13 @@ namespace Stealth.EditorTools
                         break;
                     case "coil":
                         if (Clock - m_Started < p.CoilTime) break;
-                        (Mode, m_Started, From, To) = ("leap", Clock, At.position, Prey + Vector3.up * 0.2f);
+                        (Mode, m_Started, From, FromRot, To) = ("leap", Clock, At.position, At.rotation, Prey + Vector3.up * 0.2f);
                         Say("spider_leap", 1f);
                         break;
                     case "leap":
                         float k = Mathf.Clamp01((Clock - m_Started) / p.LeapTime);
-                        At.position = Vector3.Lerp(From, To, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * 0.8f);
-                        var flat = Vector3.ProjectOnPlane(To - From, Vector3.up);
-                        At.rotation = Quaternion.LookRotation(flat, Vector3.up);
+                        var (flies, turned) = SpiderPath.Leap((From, FromRot), To, k);
+                        At.SetPositionAndRotation(flies, turned);
                         if (k >= 1f) Mode = "there";
                         break;
                 }
@@ -129,7 +144,7 @@ namespace Stealth.EditorTools
                 Bot.Body.Legs.Step(dt);
                 var feet = Vector3.zero;
                 foreach (var leg in Bot.Body.Legs.Legs) feet += leg.Ready && !leg.Stepping ? leg.To : Vector3.zero;
-                if (heard && (feet - m_Feet).sqrMagnitude > 1e-6f && Mode is "crawl" or "cross" or "rush" && Clock - m_StepAt > 0.09f)
+                if (heard && (feet - m_Feet).sqrMagnitude > 1e-6f && Mode is "crawl" or "cross" or "web" or "rush" && Clock - m_StepAt > 0.09f)
                 {
                     m_StepAt = Clock;
                     Say("spider_step_" + Sounds?.Count % 4, 0.3f);
@@ -204,12 +219,12 @@ namespace Stealth.EditorTools
             volume.sharedProfile = profile;
         }
 
-        static readonly List<(GameObject view, bool across)> s_Sheets = new();
+        static readonly List<(GameObject view, bool across, SpiderWebs.Sheet surface)> s_Sheets = new();
 
         /// <summary>Only the sheets that do not stand between the camera and what it looks at (<paramref name="all"/>: none of those across the room).</summary>
         static void Clear(Vector3 from, Vector3 to, bool all = false)
         {
-            foreach (var (view, across) in s_Sheets)
+            foreach (var (view, across, _) in s_Sheets)
             {
                 Vector3 a = view.transform.InverseTransformPoint(from), b = view.transform.InverseTransformPoint(to);
                 bool cut = a.x * b.x < 0f;
@@ -231,7 +246,7 @@ namespace Stealth.EditorTools
                 var (at, turn, size) = SpiderWebs.Pose(sheet);
                 var view = Object.Instantiate(strand, at, turn);
                 view.transform.localScale = size;
-                s_Sheets.Add((view, sheet.Kind == SpiderWebs.Place.Across));
+                s_Sheets.Add((view, sheet.Kind == SpiderWebs.Place.Across, SpiderWebs.Surface(sheet)));
                 var all = view.GetComponentsInChildren<MeshRenderer>(true);
                 int show = SpiderWebs.Variant(sheet.Kind, rng.Next(SpiderWebs.Sheets));
                 for (int i = 0; i < all.Length; i++) all[i].enabled = i == show;
@@ -281,6 +296,7 @@ namespace Stealth.EditorTools
                     Min = new Vector3(s_Room.xMin + inset, 0f, s_Room.yMin + inset), Max = new Vector3(s_Room.xMax - inset, 0f, s_Room.yMax - inset),
                 };
                 begin(actor);
+                actor.Bot.Body.Legs.Webs = s_Sheets.Where(s => s.view.activeSelf).Select(s => s.surface).ToArray();
                 int frames = Mathf.RoundToInt(seconds * Fps), every = still ? frames / 5 : 1;
                 direct(actor, 0f);
                 for (int i = 0; i < 3; i++) cam.Render(); // (a new material's first frame is not its own)
@@ -330,6 +346,27 @@ namespace Stealth.EditorTools
             {
                 var s = a.Bot.transform;
                 Look(new Vector3(-1.9f, 1.3f, 0.2f + 0.15f * Mathf.Sin(t * 0.5f)), s.position, 58f, t <= 0f ? 0f : 0.12f);
+            });
+            // onto a web as onto a wall: along it, past its free edge, onto the wall behind
+            var sheet = default(SpiderWebs.Sheet);
+            Film("web", 6.5f, a =>
+            {
+                Clear(default, default, true);
+                float spun = 0f;
+                foreach (var (view, across, surface) in s_Sheets)
+                    if (across && surface.Origin.x is > -1.5f and < 1.5f && SpiderPath.Walkable(surface, a.Min, a.Max, a.Bot.Profile.CrawlHeight, out float at) && !view.activeSelf && spun == 0f)
+                    {
+                        (sheet, spun) = (surface, at);
+                        view.SetActive(true);
+                    }
+                a.Place(spun - 1.7f, 1f);
+            }, (a, t) =>
+            {
+                if (a.Mode == "crawl" && a.Point == 0 && t >= (1.7f - SpiderPath.TurnOff) / a.Bot.Profile.CrawlSpeed) a.Web(sheet, 0.9f);
+                var s = a.Bot.transform.position;
+                float from = Mathf.Sign(Vector3.Dot(a.Bot.transform.position - sheet.Origin, sheet.Normal));
+                if (t <= 0f) follow = sheet.Origin + sheet.Along * (sheet.Length / 2f) + Vector3.up * 1.5f + new Vector3(sheet.Normal.x, 0f, sheet.Normal.z).normalized * (from * 2.4f);
+                Look(follow, Vector3.Lerp(s, sheet.Origin + sheet.Along * (sheet.Length / 2f) + Vector3.up * 2f, 0.3f), 62f, t <= 0f ? 0f : 0.15f);
             });
             var spot = new Vector3(1.0f, 0f, 1.2f);
             var side = new Vector3(-0.1f, 1.35f, -1.9f);

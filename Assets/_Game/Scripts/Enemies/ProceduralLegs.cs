@@ -40,11 +40,20 @@ namespace Stealth.Enemies
             [NonSerialized] internal bool Stepping;
             /// <summary>Out of the surface it stands on or steps to, and the same eased (the knee bends out of it).</summary>
             [NonSerialized] internal Vector3 Normal, Eased;
+            /// <summary>Climbing, it holds nothing (a leap): the foot goes with the body, near its rest.</summary>
+            [NonSerialized] internal bool Loose;
+            /// <summary>In the knee's space at rest: away from the hip, where the shin bows.</summary>
+            [NonSerialized] internal Vector3 Bow;
+            /// <summary>Degrees its shin is turned aside about its own line, out of a surface.</summary>
+            [NonSerialized] internal float Roll;
         }
 
         [SerializeField] internal Leg[] Legs = Array.Empty<Leg>();
         [Tooltip("Climbs (the spider): a foot takes hold of whatever its leg meets on its own side — in a corner some stand on one wall, some on the other, some on the ceiling.")]
         [SerializeField] internal bool Climbs;
+
+        /// <summary>The spider's webs in its room: they hold its feet as walls do (they have no colliders: nothing else stands on them).</summary>
+        [NonSerialized] internal SpiderWebs.Sheet[] Webs = Array.Empty<SpiderWebs.Sheet>();
 
         /// <summary>How far the feet stand from their rest spots on the average, in the robot's space (climbing: the body gives after them).</summary>
         internal Vector3 Give { get; private set; }
@@ -73,6 +82,7 @@ namespace Stealth.Enemies
                 if (leg.Hip == null || leg.Knee == null) continue;
                 leg.HipRest = leg.Hip.localRotation;
                 leg.KneeRest = leg.Knee.localRotation;
+                leg.Bow = leg.Knee.InverseTransformDirection(leg.Knee.position - leg.Hip.position);
             }
             m_LastPos = transform.position;
         }
@@ -102,19 +112,38 @@ namespace Stealth.Enemies
                 if (leg.Hip == null || leg.Knee == null) continue;
                 float length = leg.Upper + leg.Lower;
                 // (a planted foot waiting for the other group stays where it is: its ground is not looked for)
-                // one that no longer reaches its foot steps out of turn
-                bool late = Climbs && leg.Ready && (leg.Hip.position - leg.Planted).sqrMagnitude > length * length * 0.96f;
-                bool waits = leg.Ready && !teleport && !leg.Stepping && !late && !MayStep(leg.Group);
+                // one that no longer reaches its foot, or has it right under its hip, steps out of turn
+                float least = Climbs ? LegMath.LeastReach(leg.Upper, leg.Lower) : 0f, apart = (leg.Hip.position - leg.Planted).magnitude;
+                bool late = Climbs && leg.Ready && (apart > length * 0.98f || apart < least);
+                bool waits = leg.Ready && !teleport && !leg.Stepping && !leg.Loose && !late && !MayStep(leg.Group);
                 var normal = up;
-                var target = waits ? leg.Planted : Climbs ? Hold(leg, transform.TransformPoint(leg.RestFoot) + lead, up, 1f, out normal) : Ground(transform.TransformPoint(leg.RestFoot), up, length) + lead;
+                bool holds = true;
+                var target = waits ? leg.Planted : Climbs ? Hold(leg, transform.TransformPoint(leg.RestFoot) + lead, up, 1f, out normal, out holds) : Ground(transform.TransformPoint(leg.RestFoot), up, length) + lead;
+                if (!holds && leg.Ready && !teleport)
+                {
+                    // nothing to hold (a leap): it comes along, trailing a little, and takes hold with a step
+                    var rest = transform.TransformPoint(leg.RestFoot);
+                    var from = leg.Loose ? leg.Planted + move : leg.Stepping ? LegMath.Swing(leg.From, leg.To, leg.StepT, up, 0f) : leg.Planted;
+                    leg.Planted = Vector3.Lerp(from, rest, 1f - Mathf.Exp(-LooseRate * dt));
+                    var reaches = leg.Planted - leg.Hip.position;
+                    if (Meets(leg.Hip.position, reaches, reaches.magnitude, out var stops, out _)) leg.Planted = stops;
+                    leg.Loose = true;
+                    leg.Stepping = false;
+                }
+                else if (leg.Loose && !waits)
+                {
+                    leg.Loose = false;
+                    late = true;
+                }
                 if (!leg.Ready || teleport)
                 {
+                    leg.Loose = false;
                     leg.Planted = target;
                     leg.Stepping = false;
                     leg.Ready = true;
                     leg.Normal = leg.Eased = normal;
                 }
-                if (!waits && !leg.Stepping && (late || LegMath.ShouldStep(leg.Planted, target, length * m_S.StepStride) && MayStep(leg.Group)))
+                if (!waits && !leg.Loose && !leg.Stepping && (late || LegMath.ShouldStep(leg.Planted, target, length * m_S.StepStride) && MayStep(leg.Group)))
                 {
                     leg.Stepping = true;
                     leg.StepT = 0f;
@@ -139,7 +168,7 @@ namespace Stealth.Enemies
                 {
                     give += transform.InverseTransformPoint(foot) - leg.RestFoot;
                     leg.Eased = Vector3.Slerp(leg.Eased, leg.Normal, 1f - Mathf.Exp(-12f * dt));
-                    if (Tuck > 0f) foot = Hold(leg, foot, up, 1f - Tuck * TuckIn, out _); // (drawn in along what it stands on)
+                    if (Tuck > 0f) foot = Hold(leg, foot, up, 1f - Tuck * TuckIn, out _, out _); // (drawn in along what it stands on)
                 }
                 else if (Tuck > 0f)
                 {
@@ -147,11 +176,20 @@ namespace Stealth.Enemies
                     var under = transform.position + Vector3.Project(foot - transform.position, up);
                     foot = Vector3.Lerp(foot, under, Tuck * TuckIn);
                 }
-                if (Climbs) KeepKneeOut(leg, foot);
+                if (Climbs)
+                {
+                    var bent = foot - leg.Hip.position;
+                    if (bent.sqrMagnitude < least * least) foot = leg.Hip.position + bent.normalized * least;
+                    KeepKneeOut(leg, foot);
+                }
                 Solve(leg, foot, Climbs ? leg.Eased : Vector3.zero);
+                if (Climbs) RollShin(leg, foot, dt);
             }
             if (Legs.Length > 0) Give = give / Legs.Length;
         }
+
+        /// <summary>How quickly a foot that holds nothing comes to its rest beside the body, a second.</summary>
+        const float LooseRate = 14f;
 
         /// <summary>A step under way can be joined by its group till this share of it.</summary>
         const float JoinTill = 0.35f;
@@ -167,37 +205,55 @@ namespace Stealth.Enemies
         /// <summary>What feet stand on: the house, the ceilings too (a spider on the top floor's ceiling stands on the roof), no moving body.</summary>
         static int Solid => LevelMetrics.SolidAndCeilingMask & ~LevelMetrics.MovingMask;
 
+        /// <summary>The first surface a climbing leg meets this way: the house's, or a web's.</summary>
+        bool Meets(Vector3 from, Vector3 way, float reach, out Vector3 point, out Vector3 normal)
+        {
+            way.Normalize();
+            bool met = Physics.Raycast(from, way, out var hit, reach, Solid, QueryTriggerInteraction.Ignore);
+            (point, normal) = met ? (hit.point, hit.normal) : (from + way * reach, -way);
+            if (met) reach = hit.distance;
+            foreach (var web in Webs)
+                if (web.Meets(from, way, reach, out float at, out var face)) (met, reach, point, normal) = (true, at, from + way * at, face);
+            return met;
+        }
+
         /// <summary>
         /// What a climbing leg takes hold of: the surface it meets reaching from its hip to <paramref name="rest"/>, held as far
         /// from the hip as the leg likes to stand (<paramref name="share"/> of it), along that surface — or on the next
         /// one, if that comes first. The straight line from the hip to the foot is always free. Nothing there (an open
         /// door): it feels closer under itself; nothing at all (in the air): <paramref name="rest"/>.
         /// </summary>
-        Vector3 Hold(Leg leg, Vector3 rest, Vector3 up, float share, out Vector3 normal)
+        Vector3 Hold(Leg leg, Vector3 rest, Vector3 up, float share, out Vector3 normal, out bool met)
         {
             var hip = leg.Hip.position;
             var way = rest - hip;
-            float likes = Mathf.Min(way.magnitude, (leg.Upper + leg.Lower) * 0.95f) * share, reach = (leg.Upper + leg.Lower) * 0.99f;
-            var out_ = Vector3.ProjectOnPlane(way, up).normalized;
+            float likes = Mathf.Min(way.magnitude, (leg.Upper + leg.Lower) * 0.95f) * share, least = LegMath.LeastReach(leg.Upper, leg.Lower) * 1.05f, reach = (leg.Upper + leg.Lower) * 0.99f;
+            likes = Mathf.Max(likes, least); // (nearer, along the surface: never folded under its hip)
+            var out_ = Vector3.ProjectOnPlane(way, up);
+            if (out_.sqrMagnitude < 1e-3f) out_ = Vector3.ProjectOnPlane(hip - transform.position, up);
+            out_.Normalize();
             normal = up;
-            RaycastHit hit = default;
-            bool met = false;
+            var at = rest;
+            met = false;
             for (int i = 0; i < 4 && !met; i++) // from where it stands at rest to straight under itself
-                met = Physics.Raycast(hip, Vector3.Slerp(way.normalized, -up, i / 3f), out hit, reach, Solid, QueryTriggerInteraction.Ignore);
-            if (!met) return share < 1f ? hip + way * share : rest;
+                met = Meets(hip, Vector3.Slerp(way.normalized, -up, i / 3f), reach, out at, out normal);
+            if (!met)
+            {
+                normal = up;
+                return share < 1f ? hip + way * share : rest;
+            }
             for (int i = 0; i < 2; i++)
             {
-                float height = Vector3.Dot(hip - hit.point, hit.normal);
+                float height = Vector3.Dot(hip - at, normal);
                 // along the surface away from the hip; met head on: up it, out of the corner
-                var along = Vector3.ProjectOnPlane(out_ + up * 0.6f, hit.normal).normalized;
-                var spot = hip - hit.normal * height + along * Mathf.Sqrt(Mathf.Max(0f, likes * likes - height * height));
-                if (!Physics.Raycast(hip, spot - hip, out var next, (spot - hip).magnitude + 0.05f, Solid, QueryTriggerInteraction.Ignore)) break; // (an edge: the first hold is good)
-                bool same = Vector3.Dot(next.normal, hit.normal) > 0.95f;
-                hit = next;
+                var along = Vector3.ProjectOnPlane(out_ + up * 0.6f, normal).normalized;
+                var spot = hip - normal * height + along * Mathf.Sqrt(Mathf.Max(0f, likes * likes - height * height));
+                if (!Meets(hip, spot - hip, (spot - hip).magnitude + 0.05f, out var next, out var face)) break; // (an edge: the first hold is good)
+                bool same = Vector3.Dot(face, normal) > 0.95f;
+                (at, normal) = (next, face);
                 if (same) break;
             }
-            normal = hit.normal;
-            return hit.point;
+            return at;
         }
 
         /// <summary>The surface under the foot's rest spot along the robot's −up (the house's, not a body's), or the spot itself.</summary>
@@ -225,7 +281,7 @@ namespace Stealth.Enemies
                 // 0, 30, -30, 60, -60… degrees
                 var turned = Quaternion.AngleAxis((i + 1) / 2 * (i % 2 == 0 ? -30f : 30f), line) * hint;
                 var knee = LegMath.Knee(hip, foot, leg.Upper, leg.Lower, turned);
-                if (Physics.Raycast(hip, knee - hip, leg.Upper + KneeRoom, Solid, QueryTriggerInteraction.Ignore)) continue;
+                if (Meets(hip, knee - hip, leg.Upper + KneeRoom, out _, out _)) continue;
                 if (i > 0) leg.Eased = turned - out_;
                 return;
             }
@@ -241,6 +297,36 @@ namespace Stealth.Enemies
             var kneeAt = leg.Knee.position;
             var footNow = leg.Knee.TransformPoint(leg.FootInKnee);
             leg.Knee.rotation = Quaternion.FromToRotation(footNow - kneeAt, foot - kneeAt) * leg.Knee.rotation;
+        }
+
+        /// <summary>How quickly a shin turns about its own line, degrees a second.</summary>
+        const float RollRate = 900f;
+
+        /// <summary>
+        /// The shin of a climbing leg is a bow (its needle bends out, away from the hip): it is turned about its own line so that
+        /// it bows outwards, or, where that would be into a surface (drawn in before a leap, the knee hangs out over the foot),
+        /// as little aside as clears it.
+        /// </summary>
+        void RollShin(Leg leg, Vector3 foot, float dt)
+        {
+            var knee = leg.Knee.position;
+            var line = (foot - knee).normalized;
+            var bows = Vector3.ProjectOnPlane(leg.Knee.TransformDirection(leg.Bow), line);
+            var outwards = Vector3.ProjectOnPlane(knee - leg.Hip.position, line);
+            if (bows.sqrMagnitude < 1e-6f || outwards.sqrMagnitude < 1e-6f) return;
+            outwards.Normalize();
+            float aside = 0f, sense = leg.Roll != 0f ? Mathf.Sign(leg.Roll) : leg.RestFoot.x * leg.RestFoot.z < 0f ? -1f : 1f;
+            for (int i = 0; i < 11; i++)
+            {
+                // 0, 30, -30, 60, -60… degrees, first the way it is already turned
+                float turned = (i + 1) / 2 * (i % 2 == 0 ? -30f : 30f) * sense;
+                var out_ = Quaternion.AngleAxis(turned, line) * outwards;
+                if (Meets(foot - line * (leg.Lower * 0.13f), out_, leg.Lower * 0.15f, out _, out _) || Meets(foot - line * (leg.Lower * 0.4f), out_, leg.Lower * 0.2f, out _, out _)) continue;
+                aside = turned;
+                break;
+            }
+            leg.Roll = Mathf.MoveTowards(leg.Roll, aside, RollRate * dt);
+            leg.Knee.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(bows, outwards, line) + leg.Roll, line) * leg.Knee.rotation;
         }
 
         // ------------------------------------------------------------------ baking (asset builder)
