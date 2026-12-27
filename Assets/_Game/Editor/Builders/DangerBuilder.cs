@@ -14,7 +14,7 @@ namespace Stealth.EditorTools
 {
     /// <summary>
     /// The robots of the danger zones (warden, repairman, smoke machine, relay, nurse, mimic, salesman, armed guard,
-    /// driller, exterminator, banshee, maniac), the patches they leave (goo, smoke, gas) and what a held player wears
+    /// driller, exterminator, banshee, maniac), the clouds they leave (smoke, gas) and what a held player wears
     /// (a cocoon, a net). Models: Tools/Blender/danger_bots_*.py; until a model is exported its stand-in is used.
     /// </summary>
     public static class DangerBuilder
@@ -136,7 +136,7 @@ namespace Stealth.EditorTools
             return mat;
         }
 
-        /// <summary>A patch a robot leaves: a puddle (the model scaled to its radius) or a cloud (particles).</summary>
+        /// <summary>A cloud a robot leaves (particles).</summary>
         internal static HazardView BuildPatch(string name, HazardKind kind)
         {
             return Prefab($"{PrefabsDir}/FX/{name}.prefab", () =>
@@ -144,30 +144,6 @@ namespace Stealth.EditorTools
                 var go = new GameObject(name);
                 var view = go.AddComponent<HazardView>();
                 view.Kind = kind;
-                if (kind == HazardKind.Goo)
-                {
-                    GameObject body;
-                    if (ModelOr("goo_puddle", "") == "goo_puddle") body = Model("goo_puddle");
-                    else
-                    {
-                        body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                        body.transform.localScale = new Vector3(2f, 0.01f, 2f);
-                        var holder = new GameObject("Model");
-                        body.transform.SetParent(holder.transform, false);
-                        body = holder;
-                    }
-                    body.name = "Body";
-                    body.transform.SetParent(go.transform, false);
-                    body.transform.localPosition = new Vector3(0f, 0.01f, 0f);
-                    foreach (var c in body.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
-                    foreach (var r in body.GetComponentsInChildren<MeshRenderer>(true))
-                    {
-                        r.sharedMaterial = M("Goo");
-                        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    }
-                    view.Body = body.transform;
-                    return go;
-                }
                 // a cloud of billowing puffs (Tools/Art/generate_smoke.py: four shapes on a sheet), lit by the room's lamps:
                 // born small and thin, each swells, turns slowly, drifts on a gentle turbulence and thins out; the smoke
                 // rises a little and rolls along the ceiling, the gas hugs the floor
@@ -264,7 +240,7 @@ namespace Stealth.EditorTools
             pc.NetPrefab = DroneBuilder.Net();
         }
 
-        /// <summary>The sweeper leaves goo (its patch prefab); called for its prefab.</summary>
+        /// <summary>The cloud a robot leaves (its patch prefab); called for its prefab.</summary>
         static void GivePatch(GameObject robot, HazardView patch) => robot.GetComponent<RobotController>().PatchPrefab = patch;
 
         /// <summary>
@@ -338,7 +314,7 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>The new kinds' prefabs. <paramref name="robot"/>: registers a prefab for a kind (BuildActors' Robot).</summary>
-        internal static void BuildDangerRobots(Action<RobotKind, string, Func<GameObject>> robot, Action<RobotKind, string, Func<GameObject>> look, RadioRipple ripple, Stealth.Items.ItemVisuals visuals, HazardView goo, HazardView smoke, HazardView gas)
+        internal static void BuildDangerRobots(Action<RobotKind, string, Func<GameObject>> robot, Action<RobotKind, string, Func<GameObject>> look, RadioRipple ripple, Stealth.Items.ItemVisuals visuals, HazardView smoke, HazardView gas)
         {
             robot(RobotKind.Warden, ActorsBuilder.RobotPrefabs + "/RobotWarden.prefab", () => ActorsBuilder.MobileRobot("RobotWarden", ModelOr("robot_warden", "robot_worker"), "WorkerBody", 0.4f, new Vector3(0, 1.2f, 0.27f), ripple, (s, t, anim) =>
             {
@@ -368,24 +344,26 @@ namespace Stealth.EditorTools
                 GivePatch(go, smoke);
                 return go;
             });
-            // a floor washer gone wrong: it notices nobody, rolls about the house and now and then leaves a puddle of the
-            // sticky goo it should have mopped up
-            robot(RobotKind.Polluter, ActorsBuilder.RobotPrefabs + "/RobotPolluter.prefab", () =>
+            // a washing machine gone wrong (PolluterBuilder): it notices nobody, rolls about the house and now and then pours
+            // out the sticky goo it washes with
+            var polluter = ActorsBuilder.RobotDefinitionAsset("RobotPolluter", PolluterBuilder.Body(), RobotKind.Polluter, (s, t, anim) =>
             {
-                var go = ActorsBuilder.MobileRobot("RobotPolluter", ModelOr("robot_polluter", "robot_sweeper"), "SweeperBody", 0.42f, new Vector3(0, 0.6f, 0.3f), ripple, (s, t, anim) =>
-                {
-                    s.HasEyes = false; s.HearingMultiplier = 0f; // it senses nothing
-                    t.CanAttack = false; t.CanUseStairs = false;
-                    t.PatrolSpeed = 1.3f; t.InvestigateSpeed = 1.3f; t.ChaseSpeed = 1.3f;
-                    t.PatrolWaitMin = 1f; t.PatrolWaitMax = 3f;
-                    t.Role = RobotRole.Mopper; t.RolePeriod = 9f; t.RoleRadius = 1.4f; t.RoleDuration = 35f;
-                });
-                GivePatch(go, goo);
-                // what leaks out of it is the puddles' own goo
-                foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
-                    if (r.gameObject.name.StartsWith("Goo")) r.sharedMaterial = M("Goo");
-                return go;
+                s.HasEyes = false; s.HearingMultiplier = 0f; // it senses nothing
+                t.CanAttack = false; t.CanUseStairs = false;
+                t.PatrolSpeed = 1.3f; t.InvestigateSpeed = 1.3f; t.ChaseSpeed = 1.3f;
+                t.PatrolWaitMin = 1f; t.PatrolWaitMax = 3f;
+                t.Role = RobotRole.Mopper; t.RolePeriod = 9f; t.RoleRadius = 1.4f; t.RoleDuration = 35f; t.PourTime = 4.5f;
+            }, sounds =>
+            {
+                var motor = ActorsBuilder.MotorFor("RobotPolluter", false);
+                sounds.Motor = motor.Clip;
+                sounds.MotorPitch = motor.Pitch;
+                sounds.MotorFullSpeed = motor.FullSpeed;
+                sounds.Charging = sounds.Patrolling = sounds.Chasing = null;
+                sounds.Steps = Stealth.Audio.AudioRules.StepOf(RobotKind.Polluter);
+                sounds.VoicePitch = Stealth.Audio.AudioRules.VoicePitch(RobotKind.Polluter);
             });
+            robot(RobotKind.Polluter, ActorsBuilder.RobotPrefabs + "/RobotPolluter.prefab", () => ActorsBuilder.RobotShell("RobotPolluter", polluter, ripple, visuals));
             // The nurse is made of parts (Docs/RobotComposition.md) and has three looks, one machine in three dresses (NurseBuilder,
             // Tools/Blender/nurses): the uniform, the corset and the short dress. Each look is a shell with its own body; the
             // behaviour, the animation and the sounds are the same assets. Which one a nurse is — GameManager.RobotLooks.

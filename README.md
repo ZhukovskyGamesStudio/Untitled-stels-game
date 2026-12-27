@@ -172,7 +172,7 @@ and the moon; where the light does not reach, it is completely dark (there is no
 | Sweeper | lidar right at the floor (red line) — blind and deaf; leaves no puddles; never attacks — it raises the alarm | stand on a chair, a table, a table-tennis table; jump over the line | wheels — its own floor |
 | Sorter | sees only loot of its own colour | do not carry that colour | takes stairs |
 | Worker | a little truck with an arm: eyes (deaf) — does not fight, informs; carries loot in its bed | walk up and take it from the bed (E) — it notices the loss only at the stash and raises the alarm | wheels — its own floor |
-| Polluter | a broken floor scrubber: notices no one, leaves sticky puddles | go around the puddles | wheels — its own floor |
+| Polluter | a washing machine on wheels: notices no one, pours out sticky goo that spreads through doorways and down the stairs | go around the goo or wait until it dries | wheels — its own floor |
 | Lidar | a beam at floor level | jump over | stands still |
 | Motion sensor | any movement (the faster, the sooner it notices): four heads turn to it, then scan | freeze | on the ceiling, in the middle of a room |
 | Pressure plate | weight | jump over or hack (you cannot go around: it lies right in the doorway) | a steel plate in the doorway with a glowing frame |

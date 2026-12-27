@@ -896,17 +896,18 @@ def robot_smoker(g):
 
 
 def robot_polluter(g):
-    # a broken floor washer: a boxy tank on two wheels with a bent pipe at the back, drops falling into a puddle behind it
-    g.rrect((0.30, 0.26, 0.90, 0.66), 0.10)
-    g.rrect((0.50, 0.14, 0.74, 0.28), 0.03)
-    g.line([(0.42, 0.40), (0.78, 0.40)], 0.04, on="d")
-    for cx in (0.44, 0.76):
-        _dot(g, cx, 0.72, 0.10)
-        _dot(g, cx, 0.72, 0.035, on="d")
-    g.line([(0.32, 0.50), (0.16, 0.50), (0.16, 0.60)], RS * 0.8)
-    for cx, cy, r in ((0.16, 0.70, 0.035), (0.10, 0.78, 0.03)):
-        _dot(g, cx, cy, r)
-    g.rrect((0.03, 0.86, 0.50, 0.94), 0.04)
+    # a washing machine on two wheels: a wringer on top, a round door, goo out of it into a puddle
+    g.rrect((0.22, 0.24, 0.80, 0.78), 0.08)
+    g.rrect((0.34, 0.05, 0.68, 0.17), 0.05)
+    g.line([(0.40, 0.17), (0.40, 0.26)], 0.05)
+    g.line([(0.62, 0.17), (0.62, 0.26)], 0.05)
+    _dot(g, 0.51, 0.53, 0.17, on="d")
+    _dot(g, 0.51, 0.53, 0.09)
+    g.line([(0.30, 0.31), (0.44, 0.31)], 0.035, on="d")
+    for cx in (0.32, 0.70):
+        _dot(g, cx, 0.82, 0.08)
+        _dot(g, cx, 0.82, 0.03, on="d")
+    g.rrect((0.05, 0.89, 0.95, 0.96), 0.035)
 
 
 def robot_relay(g):

@@ -109,6 +109,8 @@ namespace Stealth.Enemies
         public bool NetSpentShown => (Mode & 0x10) != 0;
         /// <summary>The drone's body (null on any other robot).</summary>
         internal DroneBody Drone { get; set; }
+        /// <summary>The polluter's body (null on any other robot).</summary>
+        internal WasherBody Washer { get; set; }
         byte ModeOf(RobotState s) => (byte)((byte)s | (Roles.NetSpent ? 0x10 : 0) | (m_Brain != null && m_Brain.Resting ? 0x80 : 0) | (Roles.Climbing ? 0x40 : 0) | (Feud.Armed ? 0x20 : 0));
 
         internal NavMeshAgent Agent;
@@ -976,7 +978,7 @@ namespace Stealth.Enemies
         /// <summary>Server: it thinks it is loaded though its bed is empty (a test's and the HUD's question).</summary>
         public bool Robbed => Errands.WasRobbed;
 
-        [Tooltip("The patch this robot leaves (goo, smoke or gas): shown on every peer where it is announced.")]
+        [Tooltip("The cloud this robot leaves (smoke or gas; the polluter's goo comes out of its body): shown on every peer where it is announced.")]
         [SerializeField] internal HazardView PatchPrefab;
 
         [Tooltip("The line of a shot (a robot with a gun): flashes from the muzzle to where it hit.")]

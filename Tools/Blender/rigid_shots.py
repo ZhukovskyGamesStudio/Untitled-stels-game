@@ -1,5 +1,5 @@
 """Pictures of a machine without a skeleton (<root>/<robot>.blend with its maps; draft.blend, its dense shapes) beside a guard:
-blender.exe -b <root>/<robot>.blend --python-exit-code 1 --python Tools/Blender/rigid_shots.py -- <worker|drone> <out folder> [names of its views] [--wide 1400] [--samples 48]"""
+blender.exe -b <root>/<robot>.blend --python-exit-code 1 --python Tools/Blender/rigid_shots.py -- <worker|drone|washer> <out folder> [names of its views] [--wide 1400] [--samples 48]"""
 import math
 import os
 import sys
@@ -29,6 +29,15 @@ VIEWS = {
         "face": ((.28, -.90, 1.86), (0, -.10, 2.02), 50, False),
         "net": ((-.62, -.55, 1.62), (-.02, -.02, 1.85), 50, False),
         "motor": ((.95, -.85, 2.38), (.40, -.40, 2.20), 60, False),
+    }),
+    "washer": (0, {
+        "beside": ((2.1, -4.0, 1.45), (.50, 0, .82), 50, True),
+        "front": ((1.05, -1.85, 1.15), (0, 0, .47), 50, False),
+        "side": ((2.5, .02, .75), (0, 0, .48), 58, False),
+        "back": ((-1.2, 1.80, 1.25), (0, .02, .47), 50, False),
+        "right": ((-1.35, -1.65, .85), (0, 0, .46), 50, False),
+        "face": ((.30, -1.35, .62), (0, -.10, .42), 55, False),
+        "top": ((.65, -.85, 1.45), (0, .02, .72), 55, False),
     }),
 }
 

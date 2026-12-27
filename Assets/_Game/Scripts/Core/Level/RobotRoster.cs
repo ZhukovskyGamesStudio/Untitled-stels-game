@@ -31,7 +31,7 @@ namespace Stealth.Level
         Exterminator = 26,      // red: sprays laughing gas round itself
         Banshee = 27,           // red renegade: blind, hunts by ear, deafens with a shriek
         Maniac = 28,            // red renegade: stalks one player, carries them to its lair
-        Polluter = 29,          // green: a broken floor washer — senses nothing, rolls about and leaves puddles of sticky goo
+        Polluter = 29,          // green: a broken washing machine — senses nothing, rolls about and pours out sticky goo
     }
 
     /// <summary>One line of the security roster: from which house a kind appears and how often.</summary>

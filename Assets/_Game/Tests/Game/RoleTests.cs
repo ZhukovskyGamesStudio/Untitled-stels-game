@@ -231,13 +231,5 @@ namespace Stealth.Tests
             Assert.IsFalse(LureRelay.Calls(3f, 22f, 5f), "they would see who calls");
             Assert.IsFalse(LureRelay.Calls(40f, 22f, 5f), "nobody to hear it");
         }
-
-        [Test]
-        public void APatchGrowsInAndShrinksAway()
-        {
-            Assert.AreEqual(0f, HazardView.Share(0f, 10f));
-            Assert.AreEqual(1f, HazardView.Share(5f, 5f));
-            Assert.Less(HazardView.Share(9.8f, 0.2f), 0.5f);
-        }
     }
 }

@@ -162,6 +162,7 @@ namespace Stealth.Enemies
         TruckBody m_Truck;
         /// <summary>A body on four propellers with a net under it (the drone).</summary>
         DroneBody m_Drone;
+        WasherBody m_Washer;
 
         /// <summary>How far the body goes with an attack's pose: degrees of lean, metres of lift and of push, share of swelling, metres of tremble.</summary>
         const float AttackLean = 14f, AttackLift = 0.1f, AttackPush = 0.12f, AttackSwell = 0.14f, AttackShake = 0.012f;
@@ -395,6 +396,7 @@ namespace Stealth.Enemies
             if (m_Takes != null) m_Takes.Setup(this, m_Detector, m_Seed);
             m_Truck = GetComponentInChildren<TruckBody>(true);
             m_Drone = GetComponentInChildren<DroneBody>(true);
+            m_Washer = GetComponentInChildren<WasherBody>(true);
             // a device with nothing of its own to move (a plate, a motion sensor): its frame would do nothing — the body's
             // motion, the capsule and passing through are a robot's only, an attack is shown only by a robot (RobotTelegraph)
             if (m_Robot == null && m_Rotors.Count == 0 && m_Wheels.Count == 0 && m_Drills.Count == 0 && m_Legs.Count == 0 && m_WalkLegs == null
@@ -487,6 +489,13 @@ namespace Stealth.Enemies
                 }, dt, out var tilt, out var sunk);
                 Model.localRotation = m_ModelRest * tilt;
                 Model.localPosition = m_ModelBase + sunk;
+                return;
+            }
+            if (m_Washer != null)
+            {
+                m_Washer.Ride(new WasherMotion { Speed = local.z, TurnRate = m_TurnRate, Off = m_Slump, Stomp = m_Stomp }, m_Seed, dt, out var tilt, out var shaken);
+                Model.localRotation = m_ModelRest * tilt;
+                Model.localPosition = m_ModelBase + shaken;
                 return;
             }
             if (m_Drone != null)

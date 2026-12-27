@@ -649,7 +649,7 @@ namespace Stealth.Player
         /// <summary>Owner: 0..1 of tearing out of the net.</summary>
         public float StruggleShare => Ailments.AilmentTuning.NetHoldTime > 0f ? Mathf.Clamp01(Ailments.Struggle / Ailments.AilmentTuning.NetHoldTime) : 0f;
 
-        /// <summary>Owner: standing in the cleaner's goo / in smoke right now.</summary>
+        /// <summary>Owner: standing in the polluter's goo / in smoke right now.</summary>
         public bool InGoo { get; internal set; }
 
         public bool InSmoke { get; internal set; }

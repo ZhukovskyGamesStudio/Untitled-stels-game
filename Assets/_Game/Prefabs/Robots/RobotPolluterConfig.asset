@@ -57,6 +57,7 @@ MonoBehaviour:
     RolePeriod: 9
     RoleRadius: 1.4
     RoleDuration: 35
+    PourTime: 4.5
     RoleLimit: 0
     Attack: 0
     AttacksPerCharge: 0

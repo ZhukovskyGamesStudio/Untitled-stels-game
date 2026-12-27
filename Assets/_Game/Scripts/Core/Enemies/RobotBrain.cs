@@ -109,6 +109,8 @@ namespace Stealth.Enemies
         public float RoleRadius = 4f;
         [Tooltip("Seconds the role's or the attack's effect lasts (a cloud, a puddle, a stun).")]
         public float RoleDuration = 10f;
+        [Tooltip("The polluter: seconds it pours one puddle for (it rolls on meanwhile: the puddle is a trail).")]
+        public float PourTime = 4.5f;
         [Tooltip("Uses of the role, 0 = no limit: per house (the driller's breaches); a warden's locks per charge — set or hung, " +
                  "then it goes to a charging dock to recharge them (RechargeTime).")]
         public int RoleLimit;

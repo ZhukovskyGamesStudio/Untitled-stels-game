@@ -71,7 +71,7 @@ The twelve danger-zone robots (`D.DANGER`, their base models are `Tools/Blender/
 design: `designs.DESIGNS` maps them to `None`, so a style builds one only when its file adds `DESIGNS["robot_warden"] = fn`
 (the constants and leg helpers are in the DANGER section of `designs.py`). Without one the game shows the base model.
 `build_bestiary.ANCHORS` checks their lenses, the muzzle and its line of fire, the drill, the crate box, the floor and the
-cradle. The cocoon, net and goo puddle are effects, not styled.
+cradle. The cocoon and the net are effects, not styled; the goo is a liquid (`Stealth/Goo`).
 S06_Storybook designs all twelve (concepts `Logs/comfy/danger_s06`); the worker carries the warehouse plaque
 (`D.worker_plaque`: a box-on-pallet pictogram glowing on a plate at the front of the deck) in the base model and in S06.
 

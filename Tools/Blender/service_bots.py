@@ -144,7 +144,7 @@ def tripod(spread=0.0, boom_pitch=0.0):
     return objs
 
 
-# =========================================================================== the polluter: a floor washer gone wrong
+# =========================================================================== the old polluter (not in the game: polluters/)
 def polluter():
     """A ride-behind floor scrubber left to rot: a boxy tank with a staved-in flank and its lid sprung open, a brush
     deck hanging askew under its nose, a squeegee bar dragging by one arm, a hose bent out of its clip and dripping,

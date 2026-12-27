@@ -13,7 +13,7 @@ namespace Stealth.Player
     /// <summary>
     /// What robots do to a player short of knocking them out (<see cref="AilmentRules"/>): a drone's net (hold E to tear
     /// out), a banshee's shriek that deafens, what the nurse's sedative leaves after her bed (a muddled head, the room swimming round,
-    /// teammates heard backwards), the goo, smoke and gas left on the floor (<see cref="Hazards"/>). The server owns the
+    /// teammates heard backwards), the goo on the floor (<see cref="GooSheet"/>), smoke and gas (<see cref="Hazards"/>). The server owns the
     /// net, the deafness and the sedative's after-effects; the owner reads the patches it stands in.
     /// </summary>
     public sealed class PlayerAilments
@@ -54,7 +54,7 @@ namespace Stealth.Player
         {
             double now = Session.ServerTime;
             Hazards.Expire(now);
-            m_Player.InGoo = !m_Player.Downed && Hazards.At(HazardKind.Goo, m_Player.transform.position, now);
+            m_Player.InGoo = !m_Player.Downed && GooSheet.At(m_Player.transform.position);
             m_Player.InSmoke = Hazards.At(HazardKind.Smoke, m_Player.transform.position, now);
             var muddle = m_Player.ActiveMuddle;
             input.Move = AilmentRules.Move(input.Move, muddle);

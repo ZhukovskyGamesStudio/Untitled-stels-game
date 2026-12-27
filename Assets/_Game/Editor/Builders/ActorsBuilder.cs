@@ -273,8 +273,7 @@ namespace Stealth.EditorTools
                 rc.Lidar = lidar;
                 return go;
             });
-            var gooPatch = DangerBuilder.BuildPatch("GooPuddle", Stealth.Player.HazardKind.Goo);
-            DangerBuilder.BuildDangerRobots(Robot, Look, ripple, visuals, gooPatch, DangerBuilder.BuildPatch("SmokeCloud", Stealth.Player.HazardKind.Smoke), DangerBuilder.BuildPatch("GasCloud", Stealth.Player.HazardKind.Gas));
+            DangerBuilder.BuildDangerRobots(Robot, Look, ripple, visuals, DangerBuilder.BuildPatch("SmokeCloud", Stealth.Player.HazardKind.Smoke), DangerBuilder.BuildPatch("GasCloud", Stealth.Player.HazardKind.Gas));
             Robot(RobotKind.Turret, RobotPrefabs + "/RobotTurret.prefab", () => Device<SentryTurret>("RobotTurret", "robot_turret", "TurretBody", false, false, (root, t) =>
             {
                 t.Profile = ConfigBuilder.Profile<TurretProfile>("RobotTurret", p => p.ForgetRate = 0.6f);

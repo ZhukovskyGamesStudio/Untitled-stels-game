@@ -463,12 +463,18 @@ namespace Stealth.Enemies
             {
                 case RobotController.PulsePatch:
                 {
+                    if (m_Robot.Washer != null)
+                    {
+                        m_Robot.Washer.Pour(m_Robot.Traits.PourTime, m_Robot.Traits.RoleRadius, m_Robot.Traits.RoleDuration);
+                        Audio.Sfx.At(bank?.GooSplat, m_Robot.Position, 0.8f);
+                        return true;
+                    }
                     if (m_Robot.PatchPrefab == null) return true;
                     double until = Session.ServerTime + m_Robot.Traits.RoleDuration;
                     var at = m_Robot.Feet;
                     Hazards.Add(m_Robot.PatchPrefab.Kind, at, m_Robot.Traits.RoleRadius, until);
                     Object.Instantiate(m_Robot.PatchPrefab, at, Quaternion.Euler(0f, m_Robot.NetId % 360, 0f)).Show(m_Robot.Traits.RoleRadius, until);
-                    Audio.Sfx.At(m_Robot.PatchPrefab.Kind == HazardKind.Goo ? bank?.GooSplat : bank?.GasHiss, m_Robot.Position, 0.8f);
+                    Audio.Sfx.At(bank?.GasHiss, m_Robot.Position, 0.8f);
                     return true;
                 }
                 case RobotController.PulseShriek:

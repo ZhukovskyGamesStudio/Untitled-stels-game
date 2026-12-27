@@ -75,6 +75,7 @@ namespace Stealth.Enemies
             robot.CargoSlot = body.CargoSlot;
             if (body.Muzzle != null) robot.Muzzle = body.Muzzle;
             robot.Drone = body.GetComponent<DroneBody>();
+            robot.Washer = body.GetComponent<WasherBody>();
             // what glows says what it senses (SecurityPalette.Glow): the lens is blue on a robot that sees; on a blind one
             // it is a lamp like the rest, which go with its hearing
             bool sees = Definition.Behaviour.Senses.HasEyes;
