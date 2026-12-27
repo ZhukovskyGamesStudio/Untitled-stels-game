@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 00dacb3dda716114bb9d90cc0f22eabb
+guid: 30d1a9cb52e60724eb12f7094717a1c1
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
@@ -31,7 +31,7 @@ ModelImporter:
     extraExposedTransformPaths: []
     extraUserProperties: []
     clipAnimations: []
-    isReadable: 1
+    isReadable: 0
   meshes:
     lODScreenPercentages: []
     globalScale: 1
@@ -114,3 +114,9 @@ ModelImporter:
   userData: 
   assetBundleName: 
   assetBundleVariant: 
+  script: {fileID: 21018, guid: 0000000000000000e000000000000000, type: 0}
+  blockCollection:
+    blocks: []
+  references:
+    version: 2
+    RefIds: []

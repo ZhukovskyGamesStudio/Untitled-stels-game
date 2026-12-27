@@ -54,6 +54,7 @@ namespace Stealth.Tests
             "RobotAnimator.DragFore",
             "RobotAnimator.ArmFore",
             "RobotAnimator.ArmHand",
+            "RobotBody.ArmUpper", "RobotBody.ArmFore", "RobotBody.ArmHand",
             "RobotController.Tripod",        // only the listener is a tripod
             "Resident.Pack",                 // only the camp's people carry a rucksack (not the courier)
             "Car.Grinder2",                  // the pickup's shredder has one drum, the minibus's two

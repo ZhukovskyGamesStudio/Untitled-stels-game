@@ -20,7 +20,7 @@ namespace Stealth.Enemies
     /// over the cab and lets it go in the bed. To leave a thing it does the same the other way: down into the bed, grip,
     /// over the cab, onto the floor or into the shelf (level, from its front), let go (<see cref="TouchAt"/>), back to rest.
     /// The truck stands still all the while. Robot-local space (+Z forward); the geometry is the model's
-    /// (Tools/Blender/worker_truck.py): keep them equal.
+    /// (Tools/Blender/workers/truck.py): keep them equal.
     /// </summary>
     public static class CargoMotion
     {
@@ -60,7 +60,7 @@ namespace Stealth.Enemies
         /// <summary>Taking a thing: the gripper is back over the bed and lets it go here.</summary>
         public const float StowAt = 0.86f;
         /// <summary>The truck dips on its springs under the reach, degrees.</summary>
-        public const float BowAngle = 2.5f;
+        public const float BowAngle = 2f;
 
         public struct Pose
         {
@@ -111,6 +111,9 @@ namespace Stealth.Enemies
 
         /// <summary>The arm at rest.</summary>
         public static Pose AtRest => Make(Rest, 0f, false, 0f);
+
+        /// <summary>The arm with its wrist at <paramref name="hand"/> and nothing in the gripper, closed by <paramref name="grip"/> (0..1).</summary>
+        public static Pose Empty(Vector3 hand, float grip) => Make(hand, Mathf.Clamp01(grip), false, 0f);
 
         /// <summary>The pose at <paramref name="t"/> (0..1) of a pick-up from the floor.</summary>
         public static Pose At(float t) => At(t, SwingKind.Pickup);

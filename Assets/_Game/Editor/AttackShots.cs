@@ -20,7 +20,7 @@ namespace Stealth.EditorTools
         static readonly string[] Robots =
         {
             "Guard", "Gunner", "Maniac", "Nurse", "NurseCorset", "NurseMicro", "Thumper", "Sweeper", "Driller", "Mimic", "Drone", "Banshee",
-            "Exterminator", "Salesman", "Spider",
+            "Exterminator", "Salesman", "Spider", "Worker",
         };
         static readonly StaffBlow[] Staff = { StaffBlow.Thrust, StaffBlow.Chop, StaffBlow.Sweep, StaffBlow.Rise };
         /// <summary>The nurse's: with the needle at a player, with the mallet at another robot.</summary>
@@ -89,11 +89,12 @@ namespace Stealth.EditorTools
                 var model = anim != null && anim.Model != null ? anim.Model : go.transform.Find("Model");
                 float hover = robot != null ? robot.Traits.HoverHeight : 0f;
                 go.transform.SetPositionAndRotation(Vector3.up * hover, Quaternion.identity);
-                bool atRobot = Mallet.Contains(blow), draws = blow == StaffBlow.None && name.StartsWith("Nurse");
+                bool atRobot = Mallet.Contains(blow), draws = blow == StaffBlow.None && name.StartsWith("Nurse"), loads = name == "Worker";
                 var kind = robot == null || atRobot ? AttackKind.Hit : robot.Traits.Attack;
                 float windup = robot != null ? BlowRules.Of(robot.Traits.Blows, blow)?.Windup ?? (atRobot ? robot.Traits.FoeWindup : robot.Traits.Windup) : spider.Profile.CoilTime;
                 float reach = robot != null ? Mathf.Min(robot.Traits.AttackRange * 0.85f, 3.2f) : 2.4f;
                 post.transform.position = new Vector3(0f, 0.88f, reach);
+                post.SetActive(!loads); // (it strikes no one: its arm takes a thing off the floor into its bed)
                 Physics.SyncTransforms();
                 if (anim != null) anim.Setup();
                 if (legs != null) legs.Setup();
@@ -107,7 +108,7 @@ namespace Stealth.EditorTools
                 }
 
                 float act = TelegraphRules.ActTime;
-                float[] moments = draws ? MalletMoments : new[] { -1f, windup * 0.5f, windup - 0.01f, windup + act, windup + act + TelegraphRules.RecoverTime * 0.45f };
+                float[] moments = draws ? MalletMoments : loads ? new[] { -1f, 0.16f, CargoMotion.TouchAt, 0.74f, CargoMotion.StowAt }.Select(m => m * robot.Traits.LootHandleTime).ToArray() : new[] { -1f, windup * 0.5f, windup - 0.01f, windup + act, windup + act + TelegraphRules.RecoverTime * 0.45f };
                 var strip = new Texture2D(tile * moments.Length, tile * 2, TextureFormat.RGB24, false);
                 float clock = 0f;
                 bool started = false;
@@ -119,7 +120,8 @@ namespace Stealth.EditorTools
                         else if (!started)
                         {
                             started = true;
-                            if (anim != null && robot != null) anim.Telegraph(kind, windup, atRobot, blow);
+                            if (loads) anim.HandleCargo(SwingKind.Pickup, robot.Traits.LootHandleTime);
+                            else if (anim != null && robot != null) anim.Telegraph(kind, windup, atRobot, blow);
                         }
                         clock += Step;
                         if (anim != null) anim.Tick(Step);

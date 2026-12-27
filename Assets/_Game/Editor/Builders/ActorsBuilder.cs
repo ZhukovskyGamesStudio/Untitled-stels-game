@@ -223,65 +223,26 @@ namespace Stealth.EditorTools
                 t.PatrolSpeed = 1.2f; t.InvestigateSpeed = 2.2f; t.ChaseSpeed = 3f; t.AttackRange = 1.9f;
                 t.SuspicionDecay = 0.12f; // waves come seconds apart: it keeps what it felt between them
             }));
-            Robot(RobotKind.Worker, RobotPrefabs + "/RobotWorker.prefab", () =>
+            // The worker, a little truck with an arm, is made of parts too (WorkerBuilder).
+            var worker = RobotDefinitionAsset("RobotWorker", WorkerBuilder.Body(), RobotKind.Worker, (s, t, anim) =>
             {
-                // a little truck (Tools/Blender/worker_truck.py): a cab in front, an open bed behind, an arm on a post between
-                // them; until the truck's model is exported the old worker stands in (and has no arm)
-                bool truck = RoomsBuilder.HasModel("worker_truck") && RoomsBuilder.HasModel("worker_arm");
-                var go = MobileRobot("RobotWorker", truck ? "worker_truck" : "robot_worker", "WorkerBody", 0.45f,
-                    truck ? new Vector3(0, 0.56f, CargoMotion.CabFront - 0.07f) : new Vector3(0, 0.5f, 0.4f), ripple, (s, t, anim) =>
-                {
-                    s.ViewDistance = 10f; s.ViewAngle = 90f; s.DetectionSpeed = 0.5f; s.HearingMultiplier = 0f; // eyes only: no sound sensors
-                    t.CanAttack = false;    // harmless, but a snitch
-                   
-                    t.CanUseStairs = false; // wheels
-                    t.PatrolSpeed = 1.6f; t.InvestigateSpeed = 1.8f; t.ChaseSpeed = 1.8f;
-                    t.CargoChance = 0.6f;   // carries loot in its bed: walk up and take it — it finds out at the storage
-                    t.MovesLoot = true;     // its arm puts loot lying about into its bed and leaves it elsewhere
-                });
-                var rc = go.GetComponent<RobotController>();
-                var anim = go.GetComponent<RobotAnimator>();
-                // under the animated body: it leans and sags with it (the poses are the robot's own: the body sits at its origin)
-                var arm = new GameObject("Arm");
-                arm.transform.SetParent(anim.Model != null ? anim.Model : go.transform, false);
-                if (truck)
-                {
-                    // The arm (Tools/Blender/worker_truck.py arm): modelled straight up from the shoulder — the upper link,
-                    // the fore link on top of it, the gripper at the wrist with its fingers down. Each on a pivot at its
-                    // joint; RobotAnimator poses them (CargoMotion).
-                    var model = Model("worker_arm");
-                    model.name = "ArmModel";
-                    model.transform.SetParent(arm.transform, false);
-                    Paint(model, "WorkerBody", "RobotAccent", "SensorGlow");
-                    foreach (var c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
-                    var elbow = CargoMotion.Shoulder + Vector3.up * CargoMotion.UpperLength;
-                    var wrist = elbow + Vector3.up * CargoMotion.ForeLength;
-                    var upper = Child(arm.transform, "ArmUpperPivot", CargoMotion.Shoulder);
-                    var fore = Child(arm.transform, "ArmForePivot", elbow);
-                    var hand = Child(arm.transform, "ArmHandPivot", wrist);
-                    Find(model, "AccentArmUpper").SetParent(upper.transform, true);
-                    Find(model, "BodyArmFore").SetParent(fore.transform, true);
-                    Find(model, "AccentArmHand").SetParent(hand.transform, true);
-                    var fingers = new[] { Find(model, "BodyArmFingerL"), Find(model, "BodyArmFingerR") };
-                    // (each finger on its own pivot at its place by the wrist: it slides to the middle to close)
-                    anim.ArmFingers = fingers.Select((f, i) =>
-                    {
-                        var b = f.GetComponent<Renderer>().bounds;
-                        var p = Child(hand.transform, "ArmFinger" + i, new Vector3(b.center.x, 0f, b.center.z - wrist.z));
-                        f.SetParent(p.transform, true);
-                        return p.transform;
-                    }).ToArray();
-                    anim.ArmUpper = upper.transform;
-                    anim.ArmFore = fore.transform;
-                    anim.ArmHand = hand.transform;
-                    rc.Status.Dark = rc.Status.Dark.Concat(Parts(model, "Eye")).ToArray(); // the arm's lamps: no sense of its own
-                }
-                // what it carries: in the bed, in the gripper on the way there and back (RobotAnimator)
-                var cargo = Child(arm.transform, "Cargo", truck ? CargoMotion.BedSpot : new Vector3(0f, 1.4f, 0.15f));
-                rc.CargoSlot = cargo.transform;
-                rc.CargoVisuals = visuals;
-                return go;
+                s.ViewDistance = 10f; s.ViewAngle = 90f; s.DetectionSpeed = 0.5f; s.HearingMultiplier = 0f; // eyes only: no sound sensors
+                t.CanAttack = false;    // harmless, but a snitch
+                t.CanUseStairs = false; // wheels
+                t.PatrolSpeed = 1.6f; t.InvestigateSpeed = 1.8f; t.ChaseSpeed = 1.8f;
+                t.CargoChance = 0.6f;   // carries loot in its bed: walk up and take it — it finds out at the storage
+                t.MovesLoot = true;     // its arm puts loot lying about into its bed and leaves it elsewhere
+            }, sounds =>
+            {
+                var motor = MotorFor("RobotWorker", false);
+                sounds.Motor = motor.Clip;
+                sounds.MotorPitch = motor.Pitch;
+                sounds.MotorFullSpeed = motor.FullSpeed;
+                sounds.Charging = sounds.Patrolling = sounds.Chasing = null;
+                sounds.Steps = Stealth.Audio.AudioRules.StepOf(RobotKind.Worker);
+                sounds.VoicePitch = Stealth.Audio.AudioRules.VoicePitch(RobotKind.Worker);
             });
+            Robot(RobotKind.Worker, RobotPrefabs + "/RobotWorker.prefab", () => RobotShell("RobotWorker", worker, ripple, visuals));
             Robot(RobotKind.Sweeper, RobotPrefabs + "/RobotSweeper.prefab", () =>
             {
                 var go = MobileRobot("RobotSweeper", "robot_sweeper", "SweeperBody", 0.4f, new Vector3(0, 0.5f, 0.35f), ripple, (s, t, anim) =>

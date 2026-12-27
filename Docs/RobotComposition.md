@@ -121,3 +121,10 @@ value sent with the spawn — the parts are put together in `Awake`, before any 
 New on `RobotBody` for her: a weapon shown in one of two places (`WeaponStowed`, `WeaponDrawn`). Like the guard she is a skinned model
 with takes (`NurseBuilder`, `RobotTakes`).
 Her behaviour — `stealth-robots`, "The nurse".
+
+## The worker: a robot on parts without a skeleton (2026-12-27)
+
+`RobotWorker.prefab` is a shell, `RobotWorker.asset` names its body `RobotWorkerBody`, its own animation and sound sets and
+its behaviour, the same `RobotWorkerConfig.asset` as before. The body is rigid pieces (`WorkerBuilder`): the model on its springs with the arm's pivots
+and the cargo slot (`RobotBody.ArmUpper`, `ArmFore`, `ArmHand`, `ArmFingers`, `CargoSlot`: `RobotParts` hands them to
+`RobotAnimator`), the wheels beside it (`TruckBody`, `TruckRide`). Details — `stealth-robots`, "The worker".

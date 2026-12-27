@@ -49,6 +49,11 @@ namespace Stealth.Enemies
         [SerializeField] internal GameObject WeaponDrawn;
 
         [Header("Cargo")]
+        [Tooltip("The arm it loads with (the worker): its two links and the gripper, pivots at the shoulder, the elbow and the wrist, beside the cargo slot; empty for a robot without one.")]
+        [SerializeField] internal Transform ArmUpper;
+        [SerializeField] internal Transform ArmFore, ArmHand;
+        [Tooltip("The gripper's two fingers, children of the wrist.")]
+        [SerializeField] internal Transform[] ArmFingers = new Transform[0];
         [Tooltip("Where what it carries shows (the thing's model hangs here); empty for a robot that carries nothing.")]
         [SerializeField] internal Transform CargoSlot;
     }

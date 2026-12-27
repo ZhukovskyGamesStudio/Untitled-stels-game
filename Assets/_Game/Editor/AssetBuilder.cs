@@ -354,6 +354,7 @@ namespace Stealth.EditorTools
                 if (path.StartsWith(ModelsDir + "/Raccoon/")) continue; // the rigged raccoon and its pack: AssetBuilder.Raccoon
                 if (path.StartsWith(GuardBuilder.Models + "/")) continue; // the rigged guards: GuardBuilder sets them up
                 if (path.StartsWith(NurseBuilder.Files)) continue; // the rigged nurse: NurseBuilder
+                if (path == WorkerBuilder.File) continue; // the baked truck: WorkerBuilder
                 var importer = (ModelImporter)AssetImporter.GetAtPath(path);
                 bool dirty = false;
                 if (importer.materialImportMode != ModelImporterMaterialImportMode.None) { importer.materialImportMode = ModelImporterMaterialImportMode.None; dirty = true; }
