@@ -911,6 +911,10 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     float horizon = saturate(1.0 + dot(dominant, normalize(inputData.geometricNormalWS)));
     specOcclusion *= horizon * horizon;
     float3 reflection = GlossyEnvironmentReflection(dominant, P, b.perceptualRoughness, 1.0, inputData.normalizedScreenSpaceUV);
+    // (a lift's steel walls mirror each other: no room's picture is taken in the cab, and it was black)
+    int cab = StealthLiftCab(P, N);
+    UNITY_BRANCH
+    if (cab >= 0 && UseEnvironmentReflections()) reflection = max(reflection, StealthLiftCabSeen(cab, dominant, b.perceptualRoughness));
 
     // (_StealthRectsOff, look and frame tools: 1 none of the fixtures' part; 4 their shade without their highlights —
     // the highlights are 2.5–3 ms of a 1440p frame in a big hall, the walks through the height map under 1, 2026-12-12)
@@ -1102,7 +1106,8 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     float3 bounce = inputData.bakedGI;
     float sky = 1.0;
     UNITY_BRANCH
-    if (_RoomHeightScale.w > 0.5 && _StealthSkyOff < 0.5 && dot(bounce, 1.0) > 1e-4) sky = StealthFurnitureSky(P, N);
+    // (not in a lift's cab: the height map has its own roof over its floor, and the floor was black)
+    if (cab < 0 && _RoomHeightScale.w > 0.5 && _StealthSkyOff < 0.5 && dot(bounce, 1.0) > 1e-4) sky = StealthFurnitureSky(P, N);
     float2 bodies = 1.0;
     UNITY_BRANCH
     if (_StealthBodyCount > 0.5 && _StealthBodiesOff < 0.5 && dot(bounce, 1.0) > 1e-4)

@@ -40,6 +40,7 @@ MonoBehaviour:
     Reflections: 1
     RoomGI: 1
     ScreenGlow: {r: 0.3, g: 0.42, b: 0.55, a: 1}
+    ShaftGlow: {r: 2.2, g: 1.35, b: 0.59, a: 1}
     HouseExposure: -0.25
     EyeAdapt: 1.8
     PanelLamps: 1
@@ -69,17 +70,21 @@ MonoBehaviour:
     Night:
       SunColor: {r: 0.7, g: 0.8, b: 1, a: 1}
       SunShown: 1.6
+      SunInLit: 0.15
       GasFog: {r: 0.04, g: 0.055, b: 0.038, a: 1}
       Sky: {fileID: 0}
       SkyExposure: 1
       WindowGlow: {r: 0.1, g: 0.11, b: 0.13, a: 1}
+      OpenLight: {r: 0, g: 0, b: 0, a: 1}
     Day:
       SunColor: {r: 1, g: 0.86, b: 0.66, a: 1}
       SunShown: 7
+      SunInLit: 1
       GasFog: {r: 0.32, g: 0.44, b: 0.29, a: 1}
       Sky: {fileID: 8900000, guid: 864b65ecd03cd8a43b6cdb4bbde346f7, type: 3}
       SkyExposure: 0.8
-      WindowGlow: {r: 0.4, g: 0.37, b: 0.31, a: 1}
+      WindowGlow: {r: 0.6, g: 0.555, b: 0.465, a: 1}
+      OpenLight: {r: 0.4, g: 0.42, b: 0.4, a: 1}
   Palette:
     Building:
       Tint: {r: 1, g: 1, b: 1, a: 1}

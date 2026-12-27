@@ -44,7 +44,7 @@ namespace Stealth.Tests
             Assert.IsNotNull(style.World.Sky, "the world outside");
             Assert.IsNotNull(Shader.Find("Stealth/GasFog"));
             var window = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Game/Art/Materials/Environment/Window.mat");
-            Assert.AreEqual("Universal Render Pipeline/Lit", window.shader.name, "window glass takes light");
+            Assert.AreEqual(MaterialGloss.GlassShader, window.shader.name, "window glass takes light and mirrors its room");
             Assert.GreaterOrEqual(window.renderQueue, 3000, "and is see-through: the real outside shows through the hole");
             Assert.Less(window.GetColor("_BaseColor").a, 0.5f, "clear glass, not a white panel");
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Level/Window.prefab");

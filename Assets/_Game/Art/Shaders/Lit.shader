@@ -1,4 +1,4 @@
-// (lighting includes as of 2026-12-24c: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl — a line to change when only an include did, so that builds see it)
+// (lighting includes as of 2026-12-27: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl — a line to change when only an include did, so that builds see it)
 // URP's Lit for opaque things that are not a Stealth/Surface — robots, players' clothes, items, scans, lamps' bodies — with
 // the room's solved bounce light read per pixel and the game's own lighting (SurfaceLighting.hlsl). On URP's shader they got
 // that light as one sample an object in a property block of their own (out of the SRP Batcher, late after a switch) and
@@ -114,6 +114,9 @@ Shader "Stealth/Lit"
             #pragma dynamic_branch_local _ _DETAIL_MULX2 _DETAIL_SCALED
             // (_ALPHATEST_ON is asked with #if by URP: the depth passes have it as a variant; here the same switch under its own name)
             #pragma dynamic_branch_local_fragment _ _STEALTH_CUTOUT
+            // (a see-through layer of ours, a stain or a web. Not URP's _SURFACE_TYPE_TRANSPARENT, which also takes the corners' shade off;
+            // and not the material's _Surface: the number is a constant 0 in URP 17.7's SurfaceType.hlsl)
+            #pragma dynamic_branch_local_fragment _ _STEALTH_LAYER
             #pragma dynamic_branch_local_fragment _ _EMISSION
             #pragma dynamic_branch_local_fragment _ _METALLICSPECGLOSSMAP
             #pragma dynamic_branch_local_fragment _ _OCCLUSIONMAP

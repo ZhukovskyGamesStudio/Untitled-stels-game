@@ -316,6 +316,65 @@ namespace Stealth.Tests
         }
 
         /// <summary>
+        /// How far a room probe sees, on the GPU (skipped where there is none; <see cref="GlassRooms"/>): from over a floor
+        /// with a box on it each way's distance is the ray's, in the slice asked for and in no other.
+        /// </summary>
+        [Test]
+        public void AProbeKnowsHowFarItSees()
+        {
+            var kit = LampBakeKit.Load();
+            string why = LampBaker.Unsupported(kit);
+            if (why != null) Assert.Ignore(why);
+            var house = new HousePlan(1, 8, 8);
+            for (int z = 0; z < 8; z++)
+                for (int x = 0; x < 8; x++) house.Set(0, x, z, CellKind.Room, 0);
+            house.Rooms.Add(new PlanRoom { Id = 0, Area = 16f });
+            house.DeriveWalls();
+            Bounds ground = new(), crate = new();
+            ground.SetMinMax(new Vector3(-9f, -0.3f, -9f), new Vector3(13f, 0f, 13f));
+            crate.SetMinMax(new Vector3(2.6f, 0f, 0.5f), new Vector3(3.4f, 1.2f, 1.5f));
+            var floor = Box(ground.min, ground.max);
+            var box = Box(crate.min, crate.max);
+            var eye = new Vector3(2f, 1.5f, 2f);
+            const int side = 64;
+            var baker = new LampBaker(kit, new LampBakeGrid(Vector2.zero, 4f, 4f, 1, false), new LightGrid(house));
+            var depth = new RenderTexture(side, side, 0, UnityEngine.Experimental.Rendering.GraphicsFormat.R16_SFloat) { dimension = TextureDimension.Tex3D, volumeDepth = 2, enableRandomWrite = true };
+            depth.Create();
+            try
+            {
+                baker.Add(floor, 0, Matrix4x4.identity);
+                baker.Add(box, 0, Matrix4x4.identity);
+                baker.Build(1 << 16);
+                baker.SetFixtures(new[] { new LampBaker.Fixture { Face = new Vector3(2f, 2.7f, 2f), HalfX = 0.58f, HalfZ = 0.28f, Weight = 1f, Room = 0 } });
+                baker.Shrink();
+                baker.See(eye + Vector3.up, depth, 0);
+                baker.See(eye, depth, 1);
+                var request = AsyncGPUReadback.Request(depth, 0, 0, side, 0, side, 0, 2, TextureFormat.RFloat);
+                request.WaitForCompletion();
+                Assert.IsFalse(request.hasError, "the distances could not be read back");
+                var seen = request.GetData<float>(1);
+                int onBox = 0;
+                for (int y = 0; y < side; y++)
+                    for (int x = 0; x < side; x++)
+                    {
+                        var ray = new Ray(eye, GlassRooms.Way(new Vector2((x + 0.5f) / side * 2f - 1f, (y + 0.5f) / side * 2f - 1f)));
+                        float want = ground.IntersectRay(ray, out float d) ? d : 100f;
+                        if (crate.IntersectRay(ray, out d) && d < want) { want = d; onBox++; }
+                        Assert.AreEqual(want, seen[y * side + x], want * 0.01f + 0.01f, $"way {ray.direction}");
+                    }
+                Assert.Greater(onBox, 30, "the box is seen");
+            }
+            finally
+            {
+                baker.Dispose();
+                depth.Release();
+                Object.DestroyImmediate(depth);
+                Object.DestroyImmediate(floor);
+                Object.DestroyImmediate(box);
+            }
+        }
+
+        /// <summary>
         /// The bake on the GPU (skipped where there is none: the usual test run has no graphics device): a room 4 x 4 m,
         /// one fixture over its middle, a box 1 x 1 m on legs of air under it — the floor under the box gets nothing of
         /// the fixture, the floor in the open all of it, and a point inside the box takes its neighbours' value.

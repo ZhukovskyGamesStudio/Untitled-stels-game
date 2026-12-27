@@ -145,6 +145,7 @@ namespace Stealth.Level
         static int s_Holes;
         static List<Rect> s_Shafts;
         static int[] s_ShaftRooms;
+        static int s_OpenShafts;
         static SewerLocation s_Sewer;
         static bool s_SewerBuilt;
         /// <summary>What stands in each opening of the plan, as the last look had it (the look's thread reads it: written only between looks).</summary>
@@ -184,18 +185,29 @@ namespace Stealth.Level
         public static bool BelowShown { get; private set; } = true;
 
         /// <summary>
-        /// Nothing of the underground shows in the picture, neither it nor the light that comes up a shaft: it is not drawn and
-        /// no shaft's room is. Its lamps need no light then (<see cref="LightBudget"/>).
+        /// The underground is not drawn: every shaft in sight is shut. Its lamps give no light then (<see cref="LightBudget"/>):
+        /// what is not drawn casts no shadow, and they would shine through the shaft's walls and its shut lid.
         /// </summary>
-        public static bool BelowDark
+        public static bool BelowDark => s_Rooms != null && !BelowShown;
+
+        /// <summary>The shafts whose lids are not shut now, a bit each (as in the layout's shaft holes: the entry, the exit).</summary>
+        static int OpenShafts()
         {
-            get
+            int open = 0;
+            for (int i = 0; s_Shafts != null && i < s_Shafts.Count; i++)
             {
-                if (BelowShown || s_Rooms == null || s_ShaftRooms == null || !s_InHouse || s_All) return false;
-                foreach (int id in s_ShaftRooms)
-                    if (id < 0 ? s_SawOut : Shows(id)) return false;
-                return true;
+                int key = i == 0 ? OpenKeys.Shaft : OpenKeys.ExitShaft;
+                if (World.IsOpened(key) || ShaftHatch.OpenShare(key) > 0f) open |= 1 << i;
             }
+            return open;
+        }
+
+        /// <summary>One of these shafts is in a room that is drawn.</summary>
+        static bool ShaftSeen(int shafts)
+        {
+            for (int i = 0; s_ShaftRooms != null && i < s_ShaftRooms.Length; i++)
+                if ((shafts & (1 << i)) != 0 && Shows(s_ShaftRooms[i])) return true;
+            return false;
         }
 
         /// <summary>
@@ -316,6 +328,10 @@ namespace Stealth.Level
                     }
                 }
             }
+            // (a lid moved: what is under it shows or goes in this frame)
+            int shafts = OpenShafts();
+            if (shafts != s_OpenShafts) s_NextApply = 0f;
+            s_OpenShafts = shafts;
             if (now < s_NextApply) return;
             s_NextApply = now + ApplyEvery;
             Apply(now, eye);
@@ -380,7 +396,7 @@ namespace Stealth.Level
                 if (a.Renderer.forceRenderingOff == show) a.Renderer.forceRenderingOff = !show;
             }
             // the zones round the house
-            var view = ViewZones.Of(eye, s_InHouse, s_SawOut, s_Shafts);
+            var view = ViewZones.Of(eye, s_InHouse, s_SawOut, s_Shafts, ShaftSeen(s_OpenShafts));
             Show(s_City, CityShown = !Enabled || s_Paused || view.City);
             Show(s_Below, BelowShown = !Enabled || s_Paused || view.Below);
             ApplyCar();
@@ -611,6 +627,7 @@ namespace Stealth.Level
             s_Holes = default;
             s_Shafts = default;
             s_ShaftRooms = default;
+            s_OpenShafts = default;
             s_Sewer = default;
             s_SewerBuilt = default;
             s_DoorStates = default;

@@ -22,6 +22,10 @@ namespace Stealth.Level
             public float Up, Down;
             /// <summary>How fast the eye follows, per second of the remaining way: into a brighter room, into a darker one.</summary>
             public float ToBright, ToDark;
+            /// <summary>How many stops over what it would be shown at from inside a lit room in sight may be shown.</summary>
+            public float Glare;
+            /// <summary>The same for a room seen across a distance, drawn darker by itself (<see cref="Held"/>).</summary>
+            public float GlareFar;
         }
 
         /// <summary>The lightest room the policy tells apart from black (a room with nothing burning is this dark).</summary>
@@ -45,6 +49,52 @@ namespace Stealth.Level
         /// only through a door) by up to <paramref name="adapt"/>, the way an eye gets used to the dark.
         /// </summary>
         public static float UpFor(bool lampsOn, float adapt, float lit) => lampsOn ? Mathf.Min(adapt, lit) : adapt;
+
+        /// <summary>The share of the eye's all-round view a lit room begins to hold the eye back at, and the one it does in full from (4° and 14° of the circle).</summary>
+        public const float GlareFrom = 0.01f, GlareFull = 0.04f;
+
+        /// <summary>
+        /// What the eye wants with another room in sight (pure): <paramref name="want"/> stops for the room it is in, but a
+        /// room seen from there, which from inside would be shown at <paramref name="theirs"/> stops, is shown at most the
+        /// policy's Glare over that — a lit room at the end of a dark corridor is bright, not a white hole. The less of the
+        /// view it takes (<paramref name="share"/> of the full circle), the less it holds the eye back. Never brightens.
+        /// </summary>
+        public static float InSight(float want, float theirs, float share, in Policy p)
+        {
+            float most = theirs + Mathf.Max(0f, p.Glare);
+            if (want <= most) return want;
+            float k = Mathf.Clamp01((share - GlareFrom) / (GlareFull - GlareFrom));
+            return Mathf.Lerp(want, most, k * k * (3f - 2f * k));
+        }
+
+        /// <summary>
+        /// The share of the moon the picture draws for an eye in a room lit at <paramref name="level"/> (pure): all of it up
+        /// to a tenth of the pivot, <paramref name="lit"/> from the pivot on.
+        /// </summary>
+        public static float MoonIn(float level, float pivot, float lit)
+        {
+            if (pivot <= 0f) return 1f;
+            float k = Mathf.Clamp01((level / pivot - 0.1f) / 0.9f);
+            return Mathf.Lerp(1f, lit, k * k * (3f - 2f * k));
+        }
+
+        /// <summary>From this far from the eye a brighter room is drawn darker by itself, metres, and from this far in full.</summary>
+        public const float HeldFrom = 4f, HeldFull = 12f;
+
+        /// <summary>
+        /// The share of its light a room seen from another is drawn with (pure): the picture is brightened by
+        /// <paramref name="lift"/> stops for the eye's own room, and a room which from inside would be shown at
+        /// <paramref name="theirs"/> stops is shown at most <paramref name="glare"/> over that. The eye does the same: the
+        /// far end of a dark corridor is dim and the lit hall behind it is a hall, not a white hole (2026-12-26). The eye's
+        /// own room is never held once the eye is used to it.
+        /// </summary>
+        public static float Held(float lift, float theirs, float glare) => Mathf.Pow(2f, -Mathf.Max(0f, lift - theirs - Mathf.Max(0f, glare)));
+
+        /// <summary>
+        /// The same for the open air, lit at <paramref name="level"/>: the eye used to a dim room does not blow the daylight
+        /// in its windows out to white; at most brightened, never drawn darker than the style's own exposure.
+        /// </summary>
+        public static float HeldOutdoors(float lift, float level, float glare, in Policy p) => Held(lift, Mathf.Max(0f, Target(level, p) + glare), 0f);
 
         /// <summary>
         /// One frame of the eye's way from <paramref name="current"/> to <paramref name="target"/> stops: an exponential

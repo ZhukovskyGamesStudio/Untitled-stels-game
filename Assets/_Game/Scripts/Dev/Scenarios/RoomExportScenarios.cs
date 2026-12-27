@@ -265,7 +265,7 @@ namespace Stealth.Dev
                 for (int k = 0; k < powers.Count; k++)
                 {
                     string name = $"{(char)('e' + k)}_dark_street_{Mathf.RoundToInt(powers[k] * 100f)}";
-                    LightSource.SetIntensity(moon, powers[k] / Mathf.Max(0.01f, LightSource.MoonShown)); // (the strength drawn)
+                    LightSource.SetIntensity(moon, powers[k] / Mathf.Max(0.01f, LightSource.MoonShown * LightSource.MoonShare)); // (the strength drawn)
                     LookFrom(from, room.Center + Vector3.up * 0.9f);
                     yield return new WaitForSeconds(2f);
                     yield return Shot(name);

@@ -15,6 +15,8 @@ namespace Stealth.Level
         public const uint BlockX = 1u << 31, BlockZ = 1u << 30, OpenUp = 1u << 29;
         /// <summary>More of a cell's bits: it is a room's (not the yard, not a sealed shaft); a slanted wall runs by it, so the raster's sides are not where its walls are.</summary>
         public const uint Inside = 1u << 28, Slanted = 1u << 27;
+        /// <summary>And: the open air (a yard, a court, a terrace) — not a sealed shaft, which is nobody's either; the cell's room + 1 in the low bits (0: none).</summary>
+        public const uint Outdoor = 1u << 26, RoomBits = 0xFFFu;
         /// <summary>
         /// A spot with no shadow map and a range up to this (metres) is shut in by the plan's walls (<see cref="WallBetween"/>,
         /// StealthWallBetween in the shader): the desk lamps, the equipment's working lights, a table lamp the budget left
@@ -82,7 +84,8 @@ namespace Stealth.Level
                         if (room < 0 || RoomAt(f, x + 1, z) != room) m_Cells[i] |= BlockX;
                         if (room < 0 || RoomAt(f, x, z + 1) != room) m_Cells[i] |= BlockZ;
                         if (plan.KindAt(f + 1, x, z) == CellKind.Void) m_Cells[i] |= OpenUp;
-                        if (room >= 0) m_Cells[i] |= Inside;
+                        if (room >= 0) m_Cells[i] |= Inside | (room + 1 <= RoomBits ? (uint)(room + 1) : 0u);
+                        else if (plan.KindAt(f, x, z) == CellKind.Outside) m_Cells[i] |= Outdoor;
                     }
             // by a slanted wall the raster's steps are not the wall: nothing is said of the cells along it
             foreach (var w in plan.Walls)

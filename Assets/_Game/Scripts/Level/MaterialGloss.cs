@@ -15,6 +15,8 @@ namespace Stealth.Level
         public const string LitShader = "Universal Render Pipeline/Lit";
         /// <summary>The game's own version of it, for opaque things: the room's light per pixel and our lighting (Art/Shaders/Lit.shader).</summary>
         public const string RoomLitShader = "Stealth/Lit";
+        /// <summary>And of it for glass: a pane mirrors its room where the room's things stand (Art/Shaders/Glass.shader, <see cref="GlassRooms"/>).</summary>
+        public const string GlassShader = "Stealth/Glass";
         /// <summary>URP's switch: the material takes no reflection probe (screen reflections stay).</summary>
         public const string NoMirrorKeyword = "_ENVIRONMENTREFLECTIONS_OFF";
         /// <summary>The switch's property on the material (1 — mirrors).</summary>
@@ -33,8 +35,11 @@ namespace Stealth.Level
         public static bool Layer(string material) =>
             material != null && (material == "Web" || material.StartsWith("Dc_floor_", System.StringComparison.Ordinal) || material.StartsWith("Dc_wall_", System.StringComparison.Ordinal));
 
-        /// <summary>URP's lit shader or our version of it: the same properties and keywords, a material made without a surface of ours.</summary>
-        public static bool Plain(Shader shader) => shader != null && shader.name is LitShader or RoomLitShader;
+        /// <summary>A see-through material that is a pane of glass (not water): by its name, as <see cref="Layer"/>.</summary>
+        public static bool Glass(string material) => material is "Window" or "StairGlass" or "CarWindow" or "CarGlass" or "MachinePane";
+
+        /// <summary>URP's lit shader or our versions of it: the same properties and keywords, a material made without a surface of ours.</summary>
+        public static bool Plain(Shader shader) => shader != null && shader.name is LitShader or RoomLitShader or GlassShader;
 
         /// <summary>The material's smoothness and metal on the whole, 0..1.</summary>
         public static (float smoothness, float metal) Of(Material m)

@@ -6,13 +6,14 @@ namespace Stealth.Level
     /// <summary>
     /// What of the world round the house an eye can see (pure, unit tested; rendering only — <see cref="RoomCulling"/>):
     /// the city round it, the underground (the basement under the lobby, the sewer under the house) and, from down there,
-    /// which of the house's shafts it looks up. From the house the underground shows only near the mouth of a shaft; from
-    /// underground the city never shows and the house only through the shaft the eye stands at. The city shows from the
+    /// which of the house's shafts it looks up. From the house the underground shows only down an open shaft in a room that is
+    /// seen, however far the eye is from it (what is not drawn casts no shadow: hidden by distance, the shaft's lamps shone
+    /// through its walls); from underground the city never shows and the house only through the shaft the eye stands at. The city shows from the
     /// house only when a look saw out of it (<see cref="RoomSight.YardSeen"/>).
     /// </summary>
     public static class ViewZones
     {
-        /// <summary>The underground shows this near a shaft's mouth (horizontally, from the ground floor or in the shaft), metres.</summary>
+        /// <summary>The eye stands at a shaft this near its mouth (horizontally), metres.</summary>
         public const float ShaftView = 4f;
 
         /// <summary>What an eye sees of the zones.</summary>
@@ -32,7 +33,8 @@ namespace Stealth.Level
         /// <param name="inHouse">The eye is inside the house's plan (<see cref="RoomSight.See"/> said so).</param>
         /// <param name="sawOut">The house look saw out of the house.</param>
         /// <param name="shafts">The shafts down from the ground floor (<see cref="LevelLayout.ShaftHoles"/>).</param>
-        public static View Of(Vector3 eye, bool inHouse, bool sawOut, IReadOnlyList<Rect> shafts)
+        /// <param name="openShaftSeen">A shaft whose lid is not shut is in a room that is drawn.</param>
+        public static View Of(Vector3 eye, bool inHouse, bool sawOut, IReadOnlyList<Rect> shafts, bool openShaftSeen)
         {
             int near = NearestShaft(eye, shafts);
             bool under = eye.y < LevelLayout.Underground;
@@ -40,7 +42,7 @@ namespace Stealth.Level
             {
                 Underground = under,
                 City = !under && (!inHouse || sawOut),
-                Below = under || (near >= 0 && eye.y < LevelMetrics.FloorHeight - 0.75f),
+                Below = under || openShaftSeen || (near >= 0 && eye.y < 0f),
                 Shaft = under ? near : -1,
             };
         }

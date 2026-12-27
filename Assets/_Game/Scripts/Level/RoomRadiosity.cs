@@ -221,12 +221,13 @@ namespace Stealth.Level
             public float[] Top;
             internal Vector3[] Albedo;
             /// <summary>
-            /// The sides of cells where a door of glass stands shut between two rooms (storey, the lower cell of the two,
+            /// The sides of cells where a door of glass stands shut between two rooms or a crawl way, a hole or a gap leads through the wall (storey, the lower cell of the two,
             /// 0: its +x side, 1: its +z side — <see cref="DoorSides"/>), the share of the light meeting the doorway that
-            /// its panes let through and the share the door sends back (the rest it keeps). Bounced light follows through
-            /// such a door as through a window between rooms, that much of it; null: no such doors.
+            /// its panes let through and the share the door sends back (the rest it keeps), and the heights over the floor
+            /// the way through starts and ends at. Bounced light follows through such a door as through a window between
+            /// rooms, that much of it; null: no such doors or holes.
             /// </summary>
-            public Dictionary<(int f, int x, int z, int axis), (float passes, float returns)> Panes;
+            public Dictionary<(int f, int x, int z, int axis), (float passes, float returns, float sill, float head)> Panes;
 
             public bool HasFurniture(int cell) => Bottom != null && cell < Bottom.Length && Top[cell] > Bottom[cell];
         }
@@ -545,6 +546,16 @@ namespace Stealth.Level
             Occluders m_Block;
 
             public int PatchCount => m_Patches.Count;
+            /// <summary>The area of all its patches, passages included, m² (tests: a hole takes from the wall what it adds).</summary>
+            internal float TotalArea
+            {
+                get
+                {
+                    float sum = 0f;
+                    foreach (var p in m_Patches) sum += p.Area;
+                    return sum;
+                }
+            }
             public int ProbeCount => m_Probes.Count;
             /// <summary>Open passages out of the room (the length of <see cref="Solve"/>'s incoming and through).</summary>
             public int LinkCount => m_LinkPatch.Count;
@@ -1332,14 +1343,14 @@ namespace Stealth.Level
             // a passage is cut the same on both sides (a storey's height, the same pieces: they pair by index); above it, wall
             // (a window between rooms: the hole from its sill to its head, wall under and over it)
             bool window = !passage && grid.Window(f, x, z, dx, dz);
-            // (a shut door of glass between two rooms: a hole as high as the door, what its panes let through)
-            (float passes, float returns) pane = (1f, 0f);
+            // (a shut door of glass between two rooms, a crawl way or a hole in the wall: from its sill to its head, what it lets through)
+            (float passes, float returns, float sill, float head) pane = (1f, 0f, 0f, 0f);
             bool glazed = !passage && !window && things?.Panes != null && grid.RoomAt(f, x + dx, z + dz) >= 0
                 && things.Panes.TryGetValue((f, dx < 0 ? x - 1 : x, dz < 0 ? z - 1 : z, dx != 0 ? 0 : 1), out pane);
-            if (!glazed) pane = (1f, 0f);
-            float sill = window ? Mathf.Min(top, LevelMetrics.InnerWindowSill) : 0f;
+            if (!glazed) pane = (1f, 0f, 0f, 0f);
+            float sill = window ? Mathf.Min(top, LevelMetrics.InnerWindowSill) : glazed ? Mathf.Min(top, pane.sill) : 0f;
             float cut = passage ? Mathf.Min(top, LevelMetrics.WallHeight) : window ? Mathf.Min(top, LevelMetrics.InnerWindowSill + LevelMetrics.InnerWindowHeight)
-                : glazed ? Mathf.Min(top, LevelMetrics.DoorHeight) : 0f;
+                : glazed ? Mathf.Min(top, pane.head) : 0f;
             int underPieces = sill > 0.05f ? Mathf.Max(1, Mathf.RoundToInt(sill / WallStep)) : 0;
             int openPieces = passage || window || glazed ? Mathf.Max(1, Mathf.RoundToInt((cut - sill) / WallStep)) : 0;
             int wallPieces = top - cut > 0.05f ? Mathf.Max(1, Mathf.RoundToInt((top - cut) / WallStep)) : 0;

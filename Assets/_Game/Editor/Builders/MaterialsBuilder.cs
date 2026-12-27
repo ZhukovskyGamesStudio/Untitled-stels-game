@@ -171,6 +171,22 @@ namespace Stealth.EditorTools
             EditorUtility.SetDirty(m);
         }
 
+        /// <summary>
+        /// What lies on a pane that is used and wiped (alpha: what it takes of the view behind, colour: what it throws back
+        /// of that; Tools/Art/generate_surfaces.py film), a tile <paramref name="metres"/> wide (the models' UVs are metres).
+        /// Clean glass is seen only by what it mirrors: from a standing eye a cabinet's door mirrors the far wall's foot and
+        /// the floor, and looked like no glass at all (a playtest, 2026-12-27). Missing picture: the glass stays clean.
+        /// </summary>
+        static void Film(Material m, string path, float metres)
+        {
+            var map = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (map == null) { Debug.LogWarning($"[Builder] no {path}: the glass stays clean"); return; }
+            m.SetTexture("_BaseMap", map);
+            m.SetTextureScale("_BaseMap", Vector2.one / metres);
+            m.SetColor("_BaseColor", Color.white);
+            EditorUtility.SetDirty(m);
+        }
+
         /// <summary>Lit glass you see through (balustrades): transparent, alpha-blended, both sides, no depth write.</summary>
         internal static void Translucent(Material mat)
         {
@@ -427,7 +443,9 @@ namespace Stealth.EditorTools
             Beam(Mat(fx, "Laser", LaserRed(0.4f, 1f), unlit: true), solid: true);
             // every prop's glass (cabinet doors, the shower, display cases, fume hoods) and the stairs' balustrades: thicker
             // than a window, so a little greener and a little more taken from the view (the colour was a blue film)
-            Glass(Mat(props, "StairGlass", new Color(0.72f, 0.86f, 0.95f, 0.22f), smoothness: 0.92f), new Color(0.11f, 0.14f, 0.13f), 0.12f);
+            var pieces = Mat(props, "StairGlass", new Color(0.72f, 0.86f, 0.95f, 0.22f), smoothness: 0.92f);
+            Glass(pieces, new Color(0.11f, 0.14f, 0.13f), 0.12f);
+            Film(pieces, SurfacesBuilder.SurfaceTextures + "/pane/film.png", 1.1f);
             Translucent(Mat(props, "AquariumWater", new Color(0.45f, 0.72f, 0.80f, 0.3f), smoothness: 0.95f)); // a fish tank's water: the fish and plants show through
             Mat(fx, "Radio", new Color(1f, 0.6f, 0.2f), unlit: true);
             Mat(fx, "Stomp", new Color(1f, 0.75f, 0.25f), unlit: true);

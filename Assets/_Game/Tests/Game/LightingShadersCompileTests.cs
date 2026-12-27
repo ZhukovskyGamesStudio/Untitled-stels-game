@@ -14,7 +14,7 @@ namespace Stealth.Tests
     /// </summary>
     public class LightingShadersCompileTests
     {
-        static readonly string[] Shaders = { "Stealth/Surface", "Stealth/Lit", "Stealth/Skin", "Stealth/Hair", "Stealth/Cloud" };
+        static readonly string[] Shaders = { "Stealth/Surface", "Stealth/Lit", "Stealth/Skin", "Stealth/Hair", "Stealth/Cloud", "Stealth/Glass" };
 
         [Test, Explicit]
         public void TheLightingShadersCompile([ValueSource(nameof(Shaders))] string name, [Values(true, false)] bool clustered)

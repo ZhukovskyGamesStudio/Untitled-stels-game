@@ -185,7 +185,7 @@ namespace Stealth.Tests
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
                 if (mat == null || mat.shader == null || mat.renderQueue < (int)RenderQueue.Transparent) continue;
-                if (mat.shader.name != "Universal Render Pipeline/Lit") continue;
+                if (mat.shader.name is not (MaterialGloss.LitShader or MaterialGloss.GlassShader)) continue;
                 checkedCount++;
                 Assert.IsFalse(mat.GetShaderPassEnabled("DepthNormals"), $"{path} draws into the depth-normals prepass");
                 Assert.IsTrue(mat.IsKeywordEnabled("_SCREENSPACEREFLECTIONS_OFF"), $"{path} takes screen-space reflections");

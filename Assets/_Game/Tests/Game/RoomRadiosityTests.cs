@@ -793,8 +793,8 @@ namespace Stealth.Tests
 
             RoomRadiosity.Room[] With(float share, float returns = 0f)
             {
-                var panes = new System.Collections.Generic.Dictionary<(int f, int x, int z, int axis), (float passes, float returns)>();
-                for (int z = 2; z <= 5; z++) panes[(0, 7, z, 0)] = (share, returns);
+                var panes = new System.Collections.Generic.Dictionary<(int f, int x, int z, int axis), (float passes, float returns, float sill, float head)>();
+                for (int z = 2; z <= 5; z++) panes[(0, 7, z, 0)] = (share, returns, 0f, LevelMetrics.DoorHeight);
                 return RoomRadiosity.Build(grid, plan.Rooms.Count, new RoomRadiosity.Surfaces { Panes = panes });
             }
             Vector3 Beyond(RoomRadiosity.Room[] rooms)
@@ -842,6 +842,30 @@ namespace Stealth.Tests
             var beyondGrey = Beyond(With(0.5f, 0.5f));
             Assert.GreaterOrEqual(beyondGrey.x, dim.x * 0.98f, "what came through is not dimmed by what the door sends back");
             Assert.Less(beyondGrey.x, dim.x * 1.35f);
+        }
+
+        /// <summary>A crawl way in the wall between two rooms lets the bounced light through from its sill to its head: wall under it and over it.</summary>
+        [Test]
+        public void ACrawlWayLetsTheBounceThroughAboveItsSill()
+        {
+            var plan = TwoRooms();
+            var grid = new LightGrid(plan);
+            RoomRadiosity.Room[] With(float sill, float head)
+            {
+                var panes = new System.Collections.Generic.Dictionary<(int f, int x, int z, int axis), (float passes, float returns, float sill, float head)>
+                {
+                    [(0, 7, 3, 0)] = (LampBakeDoors.Grille, 0f, sill, head), [(0, 7, 4, 0)] = (LampBakeDoors.Grille, 0f, sill, head),
+                };
+                return RoomRadiosity.Build(grid, plan.Rooms.Count, new RoomRadiosity.Surfaces { Panes = panes });
+            }
+            var rooms = With(LevelMetrics.VentSill, LevelMetrics.VentSill + LevelMetrics.VentHeight);
+            Assert.Greater(rooms[0].LinkCount, 0, "a hole in the wall");
+            Assert.AreEqual(rooms[0].LinkCount, rooms[1].LinkCount, "the same from both sides");
+            for (int k = 0; k < rooms[1].LinkCount; k++) Assert.AreEqual((0, k), rooms[1].LinkTo(k), "each piece meets its other side");
+            Assert.Less(rooms[0].LinkCount, With(0f, LevelMetrics.WallHeight)[0].LinkCount, "not the whole wall");
+            // (the wall's pieces and the hole's together are the wall as it was)
+            float Wall(RoomRadiosity.Room[] of) => of[0].TotalArea;
+            Assert.AreEqual(Wall(RoomRadiosity.Build(grid, plan.Rooms.Count)), Wall(rooms), 1e-3f, "wall under it and over it, nothing twice");
         }
 
         /// <summary>

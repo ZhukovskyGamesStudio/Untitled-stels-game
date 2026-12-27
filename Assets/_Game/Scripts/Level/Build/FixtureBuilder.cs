@@ -41,10 +41,11 @@ namespace Stealth.Level
             if (r.Floor < Layout.Ground) { intensity *= Layout.BasementLight; litIntensity *= Layout.BasementLight; } // the basement: dim bulbs
             float ceiling = LevelLayout.FloorY(r.Floor + r.Levels - 1) + LevelMetrics.WallHeight;
             var (extraRange, boost) = RoomLighting.TallRoom(r.Levels, LampRange); // an atrium: its floor lies storeys below the lamps
-            var spots = LevelGeometry.LightSpots(Layout, r);
+            var lies = new List<bool>();
+            var spots = LevelGeometry.LightSpots(Layout, r, lies);
             if (CeilingGrid.Hangs(Layout, r) && Art.Troffer != null)
             {
-                BuildGrid(r, spots, zone, color, intensity, litColor, litIntensity, dead, ceiling);
+                BuildGrid(r, spots, lies, zone, color, intensity, litColor, litIntensity, dead, ceiling);
                 return;
             }
             float share = RoomLighting.LampShare(r, spots.Count); // (a work room's panels hang closer together, each dimmer)
@@ -70,7 +71,7 @@ namespace Stealth.Level
         /// A partly lit room (one panel left on, or lit over its work places) burns the panels over what stands in it
         /// (<see cref="CeilingFocus"/>, the grid's Focus setting).
         /// </summary>
-        void BuildGrid(PlanRoom r, List<Vector2> spots, DangerZone zone, Color color, float intensity, Color litColor, float litIntensity, bool dead, float ceiling)
+        void BuildGrid(PlanRoom r, List<Vector2> spots, List<bool> lies, DangerZone zone, Color color, float intensity, Color litColor, float litIntensity, bool dead, float ceiling)
         {
             var grid = Layout.Ceiling;
             int seed = Layout.Seed;
@@ -80,7 +81,6 @@ namespace Stealth.Level
             float each = grid.Intensity * CeilingGrid.OutputOf(fixture, grid) / LightMath.RoomIntensity;
             var state = CeilingGrid.StateOf(r.Type, zone, seed, r.Id, grid);
             var prefab = Art.FixtureOf(fixture);
-            var turn = CeilingGrid.AlongX(r.Bounds) ? Quaternion.identity : Quaternion.Euler(0f, 90f, 0f); // (the long ones along the room)
             // an abandoned house: a room or its circuit without power, dead panels, one failing tube that flickers
             bool powerless = dead || CeilingGrid.Unpowered(Layout, r);
             int flickerer = r.Flicker && !powerless ? CeilingGrid.Flickerer(seed, r.Id, spots.Count) : -1;
@@ -96,6 +96,7 @@ namespace Stealth.Level
             bool dark = dead || (r.Dark && !Layout.DarkRoomsDim);
             for (int k = 0; k < spots.Count; k++)
             {
+                var turn = lies[k] ? Quaternion.identity : Quaternion.Euler(0f, 90f, 0f); // (the long ones along the room, or the corridor's arm)
                 var go = Place(prefab, $"Light_{r.Id}_{k}", new Vector3(spots[k].x, ceiling, spots[k].y), turn);
                 var lamp = go.GetComponent<RoomLight>();
                 float radius = CeilingGrid.RadiusShareOf(fixture), face = CeilingGrid.AreaOf(fixture);
@@ -321,10 +322,8 @@ namespace Stealth.Level
         {
             if (Art.RoomProbe != null)
                 foreach (var r in Layout.Rooms) // the room's own reflections (RoomProbes): a picture, robots do not read it
-                {
-                    var (eye, centre, size) = RoomProbes.Box(r);
-                    Place(Art.RoomProbe, $"Probe_{r.Id}", eye, Quaternion.identity).GetComponent<RoomProbe>().Setup(r.Id, eye, centre, size);
-                }
+                    foreach (var (eye, centre, size) in RoomProbes.Boxes(Plan, r))
+                        Place(Art.RoomProbe, $"Probe_{r.Id}", eye, Quaternion.identity).GetComponent<RoomProbe>().Setup(r.Id, eye, centre, size);
         }
     }
 }

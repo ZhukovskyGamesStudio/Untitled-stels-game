@@ -18,8 +18,8 @@ namespace Stealth.Dev
     /// <summary>
     /// The scenario "faults" (2026-12-24): four faults of the picture named in play, each shown so that it can be judged
     /// and its fix checked — the gas cloud's cost in the frame, a mirror in a room whose light is off, the floor's screen
-    /// reflections under each smoothing, glass over frames that follow each other. "-part gas,mirrors,ssr,glass" picks
-    /// them (all by default), "-housekind" the house (a hospital). Rendering and timing only; nothing is kept.
+    /// reflections under each smoothing, glass over frames that follow each other. "-part gas,mirrors,ssr,glass,lift,places,panes" picks
+    /// them (gas to glass by default), "-housekind" the house (a hospital). Rendering and timing only; nothing is kept.
     /// </summary>
     public sealed class FaultsScenarios : DevScenarioSet
     {
@@ -51,6 +51,9 @@ namespace Stealth.Dev
             if (parts.Contains("mirrors")) yield return MirrorsUnlit();
             if (parts.Contains("ssr")) yield return FloorReflections();
             if (parts.Contains("glass")) yield return Glass();
+            if (parts.Contains("lift")) yield return LiftFloor();
+            if (parts.Contains("places")) yield return Places();
+            if (parts.Contains("panes")) yield return Panes();
             Log("faults: done");
         }
 
@@ -81,6 +84,186 @@ namespace Stealth.Dev
         {
             foreach (var lamp in RoomLight.All)
                 if (lamp != null && lamp.Room == room.Id) lamp.Force(on);
+        }
+
+        // ---- a lift's floor (2026-12-27) ----
+
+        /// <summary>What the lifts' floors are and how bright they are drawn, with one part of their light changed at a time.</summary>
+        IEnumerator LiftFloor()
+        {
+            float t0 = Time.realtimeSinceStartup;
+            while (!LampBake.Settled(ActiveLevel.Layout.Seed) && Time.realtimeSinceStartup - t0 < 240f) yield return null;
+            foreach (var cab in LiftCab.All)
+            {
+                var feet = cab.Middle - Vector3.up * (cab.Half.y - 0.05f);
+                var corner = cab.Car.right * (cab.Half.x - 0.45f) + cab.Car.forward * (cab.Half.z - 0.45f);
+                LookFrom(feet + corner, feet - corner * 0.3f);
+                yield return new WaitForSeconds(2.5f);
+                var floor = cab.Car.GetComponentsInChildren<MeshRenderer>().FirstOrDefault(r => r.name.StartsWith("Floor", StringComparison.Ordinal) && r.GetComponent<LiftButton>() == null);
+                if (floor == null) { Log("faults lift: no floor"); continue; }
+                var m = floor.sharedMaterial;
+                var light = Shader.GetGlobalVectorArray("_LiftCabLight");
+                Log($"faults lift {cab.Lift}: floor {m.name} ({m.shader.name}) colour {(m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : default)}, bounds {floor.bounds}, cab {cab.Middle} half {cab.Half}, cabs {Shader.GetGlobalFloat("_LiftCabCount")}, light up {string.Join(" ", light.Where((_, i) => i % 6 == 2))}, room {ActiveLevel.Layout.RoomAt(feet + Vector3.up)?.Id ?? -1}, grid {Shader.GetGlobalVector("_RoomGIGrid")}, bake {Shader.GetGlobalFloat("_LampBake")}, rects {Shader.GetGlobalFloat("_StealthRectCount")}");
+                IEnumerator Read(string name, Action set)
+                {
+                    void Before(ScriptableRenderContext _, Camera __) => set?.Invoke();
+                    RenderPipelineManager.beginCameraRendering += Before;
+                    yield return new WaitForSeconds(0.6f);
+                    yield return new WaitForEndOfFrame();
+                    var shot = ScreenCapture.CaptureScreenshotAsTexture();
+                    RenderPipelineManager.beginCameraRendering -= Before;
+                    var px = shot.GetPixels(shot.width * 4 / 10, shot.height * 45 / 100, shot.width / 20, shot.height / 20);
+                    Object.Destroy(shot);
+                    Log($"faults lift {cab.Lift}: [{name}] {px.Average(Luma) * 255f:0.0}");
+                }
+                yield return Shot($"lift{cab.Lift}_look");
+                yield return Read("as it is", null);
+                var grid = Shader.GetGlobalVector("_RoomGIGrid");
+                yield return Read("no rooms' light grid", () => Shader.SetGlobalVector("_RoomGIGrid", new Vector4(grid.x, grid.y, 0f, grid.w)));
+                Shader.SetGlobalVector("_RoomGIGrid", grid);
+                yield return Shot($"lift{cab.Lift}_back");
+                yield return Read("no bake", () => Shader.SetGlobalFloat("_LampBake", 0f));
+                yield return Read("no bake, no rects", () => { Shader.SetGlobalFloat("_LampBake", 0f); Shader.SetGlobalFloat("_StealthRectsOff", 1f); });
+                LampBake.Shown = LampBake.Shown; // (binds what is baked again)
+                Shader.SetGlobalFloat("_StealthRectsOff", 0f);
+                yield return Read("the cab's light at 9.5", () => { var a = Shader.GetGlobalVectorArray("_LiftCabLight"); for (int i = 0; i < a.Length; i++) if (a[i].x < 9f) a[i] = new Vector4(9.5f, 9.5f, 9.5f, a[i].w); Shader.SetGlobalVectorArray("_LiftCabLight", a); });
+                yield return Read("as it is again", null);
+            }
+        }
+
+        // ---- places named in play (2026-12-26) ----
+
+        /// <summary>
+        /// Each hatch shut and open from several distances (with the frame's time), a lift's cab inside, a glass-fronted
+        /// fridge, a ward's window aslant, a corridor's window with its lamps on and off.
+        /// </summary>
+        IEnumerator Places()
+        {
+            var l = ActiveLevel.Layout;
+            float t0 = Time.realtimeSinceStartup;
+            while (!LampBake.Settled(l.Seed) && Time.realtimeSinceStartup - t0 < 240f) yield return null;
+            Log($"faults places: the bake {(LampBake.Wanted ? "on" : "off")}, settled after {Time.realtimeSinceStartup - t0:0} s, {LiftCab.All.Count} lifts");
+
+            var opened = GameManager.Instance.OpenedKeys;
+            foreach (var hatch in Object.FindObjectsByType<ShaftHatch>())
+            {
+                if (hatch.Key == OpenKeys.ConspiracyShaft) continue;
+                var middle = hatch.transform.position;
+                string name = hatch.Exit ? "exit" : "entry";
+                foreach (float far in new[] { 1.8f, 3.2f, 4.6f, 7f, 10f })
+                {
+                    if (!Clear(middle, far, out var stand)) { Log($"faults places: hatch {name}: no clear {far:0.0} m"); continue; }
+                    foreach (bool open in new[] { false, true })
+                    {
+                        if (open && !opened.Contains(hatch.Key)) opened.Add(hatch.Key);
+                        if (!open) opened.Remove(hatch.Key);
+                        LookFrom(stand, middle);
+                        yield return new WaitForSeconds(3f);
+                        float from = Time.realtimeSinceStartup;
+                        for (int i = 0; i < 120; i++) yield return null;
+                        Log($"faults places: hatch {name} {far:0.0} m {(open ? "open" : "shut")}: {(Time.realtimeSinceStartup - from) / 120f * 1000f:0.0} ms a frame, underground drawn {RoomCulling.BelowShown}");
+                        yield return Shot($"hatch_{name}_{far:0.0}_{(open ? "open" : "shut")}");
+                    }
+                }
+                opened.Remove(hatch.Key);
+            }
+
+            foreach (var cab in LiftCab.All)
+            {
+                var feet = cab.Middle - Vector3.up * (cab.Half.y - 0.05f);
+                var corner = cab.Car.right * (cab.Half.x - 0.45f) + cab.Car.forward * (cab.Half.z - 0.45f);
+                LookFrom(feet + corner, feet - corner);
+                yield return new WaitForSeconds(2.5f);
+                yield return Shot($"lift{cab.Lift}_floor");
+                LookFrom(feet + corner, feet - corner + Vector3.up * (cab.Half.y * 2f));
+                yield return new WaitForSeconds(1.5f);
+                yield return Shot($"lift{cab.Lift}_ceiling");
+            }
+
+            int shown = 0;
+            foreach (var fridge in Object.FindObjectsByType<Transform>().Where(t => t.name.StartsWith("MedFridge", StringComparison.Ordinal) && t.parent != null && !t.parent.name.StartsWith("MedFridge", StringComparison.Ordinal)))
+            {
+                var room = l.RoomAt(fridge.position + Vector3.up);
+                if (room == null || shown >= 3) continue;
+                Whole(room, true);
+                var target = fridge.position + Vector3.up * 1.1f;
+                var pose = ViewPoint(target, 1.7f);
+                var aside = Vector3.Cross(Vector3.up, pose.rotation * Vector3.forward).normalized * 0.6f;
+                LookFrom(pose.position + aside, target);
+                yield return new WaitForSeconds(3f);
+                Log($"faults places: fridge {shown} in room {room.Id} {room.Type}");
+                yield return Shot($"fridge{shown}_{room.Type}");
+                LookFrom(room.Center + Vector3.up * 0.05f, room.Center + Flat(room.Center - target) + Vector3.up * 1.2f); // (what stands opposite: what the door should mirror)
+                yield return new WaitForSeconds(2f);
+                yield return Shot($"fridge{shown++}_opposite");
+                Whole(room, false);
+            }
+
+            var moon = Object.FindObjectsByType<Light>().Where(x => x.type == LightType.Directional && x.isActiveAndEnabled).OrderByDescending(x => x.intensity).FirstOrDefault();
+            // (Moonlit: any room, where no corridor of this house has the moon in it)
+            foreach (string type in new[] { "Ward", "Corridor", "Moonlit" })
+            {
+                int n = 0, away = 0, narrow = 0, shut = 0;
+                string by = "";
+                foreach (var cut in LevelGeometry.WindowCuts(l))
+                {
+                    if (n >= 3) break;
+                    var way = Quaternion.Euler(0f, cut.yaw, 0f) * Vector3.forward;
+                    var at = cut.pos;
+                    at.y = LevelLayout.FloorY(Mathf.FloorToInt((cut.pos.y + 0.1f) / LevelMetrics.FloorHeight));
+                    var room = l.RoomAt(at + way * 0.8f + Vector3.up);
+                    if (room == null) { way = -way; room = l.RoomAt(at + way * 0.8f + Vector3.up); }
+                    if (room == null || type != "Moonlit" && room.Type.ToString() != type || n > 0 && room.Id == s_LastWindowRoom) continue;
+                    // (all but the wards': one the moon does shine through, down to the floor)
+                    var spot = at + way * 1.2f;
+                    if (type != "Ward")
+                    {
+                        if (moon == null) break;
+                        var falls = moon.transform.forward;
+                        var pane = at + Vector3.up * 1.5f;
+                        if (falls.y > -0.1f || Vector3.Dot(falls, way) < 0.1f) { away++; continue; }
+                        spot = pane + falls * (1.5f / -falls.y);
+                        if (l.RoomAt(spot + Vector3.up) != room) { narrow++; continue; }
+                        if (Physics.Raycast(pane - way * 0.6f, -falls, out var stop, 80f, LevelMetrics.SolidMask & ~LevelMetrics.PlayersMask, QueryTriggerInteraction.Ignore)) { shut++; by = stop.collider.name; continue; }
+                    }
+                    s_LastWindowRoom = room.Id;
+                    var side = Vector3.Cross(Vector3.up, way);
+                    var stand = at + way * 1.6f + side * 1.2f + Vector3.up * 0.05f;
+                    if (l.RoomAt(stand + Vector3.up) != room) stand = at + way * 1.6f - side * 1.2f + Vector3.up * 0.05f;
+                    if (l.RoomAt(stand + Vector3.up) != room) continue;
+                    foreach (bool lit in new[] { true, false })
+                    {
+                        yield return Light(room, lit);
+                        Whole(room, lit);
+                        LookFrom(stand, at + Vector3.up * 1.4f);
+                        yield return new WaitForSeconds(5f); // (the eye and the moon settle)
+                        yield return Shot($"window_{type}{n}_{(lit ? "lit" : "dark")}");
+                        LookFrom(stand, type != "Ward" ? spot : at + way * 1.2f - (stand - at - way * 1.6f) * 0.5f); // (the floor the moon falls on)
+                        yield return new WaitForSeconds(1.5f);
+                        yield return Shot($"window_{type}{n}_{(lit ? "lit" : "dark")}_floor");
+                        Log($"faults places: window {type}{n} room {room.Id} {(lit ? "lit" : "dark")}: lamps {Lamps(room.Id):0.0}, moon {(moon != null ? moon.intensity : 0f):0.000}");
+                    }
+                    n++;
+                }
+                Log($"faults places: {n} windows of {type}; moon {(moon != null ? moon.transform.forward.ToString("0.00") : "none")}, passed by: {away} away from it, {narrow} where it falls outside the room, {shut} behind something ({by})");
+            }
+        }
+
+        static int s_LastWindowRoom = -1;
+
+        /// <summary>A place to stand this far from a point on the floor with nothing solid between the eye and it.</summary>
+        static bool Clear(Vector3 middle, float far, out Vector3 stand)
+        {
+            for (int k = 0; k < 24; k++)
+            {
+                stand = middle + Quaternion.Euler(0f, 15f * k, 0f) * Vector3.forward * far;
+                stand.y = middle.y + 0.05f;
+                if (ActiveLevel.Layout.RoomAt(stand + Vector3.up) == null) continue;
+                if (Physics.CheckSphere(stand + Vector3.up * 0.9f, 0.4f, LevelMetrics.SolidMask & ~LevelMetrics.PlayersMask, QueryTriggerInteraction.Ignore)) continue;
+                if (!Physics.Linecast(stand + Vector3.up * 1.6f, middle + Vector3.up * 0.9f, LevelMetrics.SolidMask & ~LevelMetrics.PlayersMask, QueryTriggerInteraction.Ignore)) return true;
+            }
+            stand = middle;
+            return false;
         }
 
         // ---- the gas cloud ----
@@ -188,7 +371,7 @@ namespace Stealth.Dev
                 stand.y = floor;
                 var back = face.Centre + face.Normal * 0.35f;
                 back.y = floor;
-                var probe = RoomProbe.All.FirstOrDefault(p => p != null && p.Room == room.Id);
+                var probe = RoomProbe.All.Where(p => p != null && p.Room == room.Id).OrderBy(p => p.Box.SqrDistance(face.Centre)).FirstOrDefault();
 
                 IEnumerator Shots(string state)
                 {
@@ -392,6 +575,60 @@ namespace Stealth.Dev
             GameSettings.Smoothing = was;
             yield return new WaitForSeconds(2.5f);
             foreach (var v in views) Whole(v.room, false);
+        }
+
+        // ---- furniture's glass (2026-12-27: nearly invisible in play) ----
+
+        static readonly int GlassOldId = Shader.PropertyToID("_GlassOld");
+
+        /// <summary>
+        /// Up to two of each piece of furniture with a pane, its room lit, stood before and looked at from low down (the
+        /// ceiling's lamps mirror in it): the glass as it was before 2026-12-27 and as it is.
+        /// </summary>
+        IEnumerator Panes()
+        {
+            var l = ActiveLevel.Layout;
+            float t0 = Time.realtimeSinceStartup;
+            while (!LampBake.Settled(l.Seed) && Time.realtimeSinceStartup - t0 < 240f) yield return null;
+            var per = new Dictionary<string, int>();
+            var panes = new List<(Vector3 at, string name, PlanRoom room)>();
+            foreach (var r in Object.FindObjectsByType<MeshRenderer>())
+            {
+                if (r == null || !r.gameObject.activeInHierarchy || r.bounds.size.sqrMagnitude > 9f) continue;
+                if (!r.sharedMaterials.Any(m => m != null && (m.name.StartsWith("StairGlass", StringComparison.Ordinal) || m.name.StartsWith("MachinePane", StringComparison.Ordinal)))) continue;
+                string piece = r.transform.parent != null ? r.transform.parent.name.Replace("(Clone)", "") : r.name;
+                var room = l.RoomAt(r.bounds.center);
+                if (room == null || r.bounds.size.y < 0.3f) continue;
+                per.TryGetValue(piece, out int had);
+                if (had >= 2) continue;
+                per[piece] = had + 1;
+                panes.Add((r.bounds.center, piece, room));
+            }
+            Log($"faults panes: the bake {(LampBake.Wanted ? "on" : "off")}, {panes.Count} panes: {string.Join(", ", per.Select(p => $"{p.Key} {p.Value}"))}");
+            int n = 0;
+            foreach (var (at, name, room) in panes.Take(16))
+            {
+                Whole(room, true);
+                var pose = ViewPoint(at, 1.8f);
+                var aside = Vector3.Cross(Vector3.up, pose.rotation * Vector3.forward).normalized * 0.5f;
+                Log($"faults panes: {n} {name} in room {room.Id} {room.Type}");
+                foreach (bool low in new[] { false, true })
+                {
+                    Drive(Vector2.zero, crouch: low);
+                    yield return new WaitForSeconds(0.5f);
+                    LookFrom(pose.position + aside, at + (low ? Vector3.up * 1.1f : Vector3.zero)); // (the aim is reckoned from a standing head)
+                    yield return new WaitForSeconds(2.5f);
+                    foreach (bool old in new[] { true, false })
+                    {
+                        Shader.SetGlobalFloat(GlassOldId, old ? 1f : 0f);
+                        yield return new WaitForSeconds(0.7f);
+                        yield return Shot($"pane{n:00}_{name}_{(low ? "low" : "up")}_{(old ? "before" : "after")}");
+                    }
+                }
+                Whole(room, false);
+                n++;
+            }
+            DevFlags.Autopilot = null;
         }
 
         // ---- glass ----

@@ -60,6 +60,10 @@ WAVE = 0.35          # metres across a wave of sheet metal
 # model's name (a style's variant, "<name>__<family>", is the same piece).
 SWAPPED = {"bookshelf": ("Accent", "Trim"), "tall_bookcase": ("Accent", "Trim")}
 
+# models whose own floor plate lies at height 0: they stand on no floor for the bake (it lay on the plate and shut it in — the
+# lift's floor was baked black, and no light in the cab could show it)
+OWN_FLOOR = {"lift_cab"}
+
 _details = {}        # model name -> (list of bmeshes, waves amplitude in metres, names of the parts that wave)
 _swap = ()           # the parts of the model being baked that the game swaps out (SWAPPED)
 
@@ -509,7 +513,7 @@ def for_export(path, objs):
     if not objs:
         return None
     try:
-        return bake(objs, name, out)
+        return bake(objs, name, out, floor=name not in OWN_FLOOR)
     except Exception as e:  # noqa: BLE001 — one model's bake must not stop the others' export
         import traceback
         traceback.print_exc()

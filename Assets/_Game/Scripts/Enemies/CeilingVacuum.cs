@@ -8,7 +8,8 @@ namespace Stealth.Enemies
     /// <summary>
     /// Robot vacuum riding the ceiling of its room upside down, bouncing off the walls. It projects a rotating laser fan
     /// down to the floor — a thin flat pyramid of light from the robot's lens, seen where it falls: a red strip over the floor, the
-    /// walls and the furniture (<see cref="Field"/>; the user 2026-12-19: a sheet hanging in the air was a solid wall). Each of its
+    /// walls and the furniture, and faintly in the air above it (<see cref="Field"/>; the user 2026-12-19: a bright sheet in the
+    /// air was a solid wall; 2026-12-26: a strip alone does not show where it comes from). Each of its
     /// rays stops at the first thing it meets and never passes a wall. Touching the light with any part of the
     /// body raises an alarm (it is not a tripwire: jumping does not help). It never attacks.
     /// Keep out of its reach, slip past while it turns away, or hack it.

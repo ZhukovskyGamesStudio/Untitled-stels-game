@@ -119,6 +119,32 @@ namespace Stealth.Level
 
         // ------------------------------------------------------------------ ducts
 
+        /// <summary>A corridor narrower than this has no duct: a lamp's fixture (0.6 m across) would hang in it.</summary>
+        const float DuctAcross = 1.7f;
+
+        /// <summary>
+        /// The strip of ceiling a corridor's duct may run along in one of its rectangles (pure; <paramref name="alongX"/>:
+        /// which way): by the long side with the lower coordinate. False: no duct there (not a corridor or a hall, a
+        /// rectangle too short or too narrow, stairs in the way). The ceiling lamps keep clear of it
+        /// (<see cref="LevelGeometry.LightSpots(LevelLayout, PlanRoom)"/>), whether the duct is cut there or not.
+        /// </summary>
+        public static bool DuctStrip(LevelLayout l, PlanRoom room, RectInt cells, out Rect line, out bool alongX)
+        {
+            var r = new Rect(cells.xMin * HousePlan.Res, cells.yMin * HousePlan.Res, cells.width * HousePlan.Res, cells.height * HousePlan.Res);
+            alongX = r.width >= r.height;
+            line = default;
+            if (room.Type is not (RoomType.Corridor or RoomType.Hall) || room.Levels > 1) return false;
+            float length = alongX ? r.width : r.height, across = alongX ? r.height : r.width;
+            if (length < 3f || across < DuctAcross) return false;
+            // along the rect's long side on its "low" edge: x along, z = edge + wall half + gap + half the duct
+            float side = (alongX ? r.yMin : r.xMin) + T / 2f + DuctOff + DuctWidth / 2f;
+            float a = (alongX ? r.xMin : r.yMin) + 0.35f, b = (alongX ? r.xMax : r.yMax) - 0.35f;
+            line = alongX ? Rect.MinMaxRect(a, side - DuctWidth / 2f, b, side + DuctWidth / 2f) : Rect.MinMaxRect(side - DuctWidth / 2f, a, side + DuctWidth / 2f, b);
+            foreach (var s in l.Stairs)
+                if ((s.Floor == room.Floor || s.Floor + 1 == room.Floor) && StairHoles.StairArea(s, 0.1f).Overlaps(line)) return false; // no duct through a stairwell
+            return true;
+        }
+
         static void Ducts(List<UtilityPart> parts, LevelLayout l, LevelShell shell)
         {
             foreach (var room in l.Rooms)
@@ -128,17 +154,9 @@ namespace Stealth.Level
                 foreach (var cells in room.Rects)
                 {
                     var r = new Rect(cells.xMin * HousePlan.Res, cells.yMin * HousePlan.Res, cells.width * HousePlan.Res, cells.height * HousePlan.Res);
-                    bool alongX = r.width >= r.height;
-                    float length = alongX ? r.width : r.height, across = alongX ? r.height : r.width;
-                    if (length < 3f || across < 1.4f) continue;
-                    // along the rect's long side on its "low" edge: x along, z = edge + wall half + gap + half the duct
-                    float side = (alongX ? r.yMin : r.xMin) + T / 2f + DuctOff + DuctWidth / 2f;
-                    float a = (alongX ? r.xMin : r.yMin) + 0.35f, b = (alongX ? r.xMax : r.yMax) - 0.35f;
-                    var line = alongX ? Rect.MinMaxRect(a, side - DuctWidth / 2f, b, side + DuctWidth / 2f) : Rect.MinMaxRect(side - DuctWidth / 2f, a, side + DuctWidth / 2f, b);
-                    bool stair = false;
-                    foreach (var s in l.Stairs)
-                        if ((s.Floor == room.Floor || s.Floor + 1 == room.Floor) && StairHoles.StairArea(s, 0.1f).Overlaps(line)) stair = true;
-                    if (stair) continue; // no duct through a stairwell
+                    if (!DuctStrip(l, room, cells, out var line, out bool alongX)) continue;
+                    float side = alongX ? line.center.y : line.center.x;
+                    float a = alongX ? line.xMin : line.yMin, b = alongX ? line.xMax : line.yMax;
                     // the high vents in the wall it runs along stay clear (a duct across a vent's top would block its look)
                     var cuts = new List<(float, float)>();
                     foreach (var o in shell.Openings)

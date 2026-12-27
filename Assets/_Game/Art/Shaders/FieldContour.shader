@@ -5,7 +5,8 @@
 // CPU's rays met (FieldShape.ConeCell / FloorCell), read bilinear: for a cone the plane each ray met (a point in front of it
 // or on it is seen: lengths alone left dark holes along every corner of a room), for a floor field the rays' lengths. A faint fill inside, its edge
 // anti-aliased by the distance's own screen-space slope, so it is smooth at any distance. A third shape, the ceiling vacuum's
-// wedge (FieldShape.InsideWedge): a thin flat pyramid straight down — its light, a strip over what it falls on.
+// wedge (FieldShape.InsideWedge): a thin flat pyramid straight down — its light, a strip over what it falls on, and the
+// light itself faint in the air between the lens and the strip (AirInWedge; the user 2026-12-26: where it comes from is seen).
 Shader "Stealth/FieldContour"
 {
     SubShader
@@ -35,6 +36,7 @@ Shader "Stealth/FieldContour"
             float4 _FieldMapPos[MAX_FIELDS];  // the lens when its map was cast, w: tan of half the opening then (a wedge: its half thickness a metre off)
             float4 _FieldMapDir[MAX_FIELDS];  // the axis then, w: where its map starts in _FieldMaps
             float4 _FieldLook;                // x: the fill's alpha, y: colour dim, z: a wedge's alpha, w: the cone grid's size
+            float _FieldAir;                  // a wedge's light in the air looked at square on (FieldContours.AirAlpha)
             StructuredBuffer<float4> _FieldMaps; // a cone's: the plane the ray met (its normal, its offset from the lens); a floor field's: w — the ray's length
 
             #define RING_OF(res) ((res) * 2.0)
@@ -76,6 +78,9 @@ Shader "Stealth/FieldContour"
             // in front of the plane a ray met, or on it, 0..1 (FieldShape.Seen)
             float Before(int at, float3 to) { float4 m = _FieldMaps[at]; return saturate((dot(m.xyz, to) - m.w + 0.16) / 0.08); }
 
+            // the same for the air, with no slack behind the plane: the light in it ends at a table's top, not under it
+            float AirBefore(int at, float3 to) { float4 m = _FieldMaps[at]; return saturate((dot(m.xyz, to) - m.w) / 0.04); }
+
             // a cone: is the point seen from the lens, 0..1 (of the four rays round it)
             float SeenInCone(int i, float3 p)
             {
@@ -100,7 +105,7 @@ Shader "Stealth/FieldContour"
             }
 
             // a wedge: is the point lit from the lens, 0..1 (of the two rays beside it: FieldShape.WedgeU)
-            float SeenInWedge(int i, float3 p)
+            float SeenInWedge(int i, float3 p, bool air)
             {
                 float rays = RING_OF(_FieldLook.w);
                 int start = (int)_FieldMapDir[i].w;
@@ -108,7 +113,31 @@ Shader "Stealth/FieldContour"
                 float u = atan2(dot(to, _FieldMapDir[i].xyz), -to.y) / _FieldDir[i].w * 0.5 + 0.5;
                 float t = clamp(u * rays - 0.5, 0.0, rays - 1.0);
                 int a = (int)floor(t), b = min(a + 1, (int)rays - 1);
-                return lerp(Before(start + a, to), Before(start + b, to), t - a);
+                return air ? lerp(AirBefore(start + a, to), AirBefore(start + b, to), t - a) : lerp(Before(start + a, to), Before(start + b, to), t - a);
+            }
+
+            // A wedge's light in the air on the way from the eye to the surface p: the sheet is thin, so it is met at one point,
+            // where the way crosses its plane; the more along the sheet one looks, the longer the way in it and the brighter it is
+            // (up to four times). Only where the lens lights: it ends at what stops the light, as the strip does.
+            float AirInWedge(int i, float3 p)
+            {
+                float3 eye = _WorldSpaceCameraPos, way = p - eye;
+                float far = max(length(way), 1e-4);
+                float3 dir = way / far;
+                float3 across = float3(_FieldDir[i].z, 0.0, -_FieldDir[i].x); // (off the sheet, level)
+                float slope = dot(dir, across);
+                if (abs(slope) < 1e-4) return 0.0;
+                float t = dot(_FieldPos[i].xyz - eye, across) / slope;
+                if (t <= 0.0 || t >= far) return 0.0;
+                float3 q = eye + dir * t, to = q - _FieldPos[i].xyz;
+                float dist = length(to);
+                if (dist >= _FieldPos[i].w || to.y >= 0.0) return 0.0;
+                float ends = dist * sin(clamp(_FieldDir[i].w - atan2(abs(dot(to, _FieldDir[i].xyz)), -to.y), -1.5707, 1.5707));
+                float edge = saturate(ends / 0.06);
+                if (edge <= 0.0) return 0.0;
+                // thinner towards the floor, and none right at the eye and at the surface behind it: no hard cut where they meet
+                float fade = lerp(1.0, 0.3, dist / _FieldPos[i].w) * saturate((t - 0.1) / 0.5) * saturate((far - t) / 0.08) * saturate((_FieldPos[i].w - dist) / 0.05);
+                return edge * fade * min(1.0 / abs(slope), 4.0) * SeenInWedge(i, q, true);
             }
 
             // a floor field: how far its flat ray reaches towards the point (walls stop it)
@@ -135,9 +164,11 @@ Shader "Stealth/FieldContour"
                 if (count <= 0) return half4(col, 1);
                 float raw = SampleSceneDepth(uv);
                 #if UNITY_REVERSED_Z
-                    if (raw <= 1e-6) return half4(col, 1);
+                    bool open = raw <= 1e-6; // (the sky: no surface to lie on, only the light in the air before it)
+                    raw = max(raw, 1e-6);
                 #else
-                    if (raw >= 1.0 - 1e-6) return half4(col, 1);
+                    bool open = raw >= 1.0 - 1e-6;
+                    raw = min(raw, 1.0 - 1e-6);
                 #endif
                 float3 p = ComputeWorldSpacePosition(uv, raw, UNITY_MATRIX_I_VP);
                 // the surface's step to the next pixel either way: the edge's anti-aliasing comes from how fast
@@ -145,7 +176,7 @@ Shader "Stealth/FieldContour"
                 float3 dx = ddx(p), dy = ddy(p);
                 float3 facing = normalize(cross(dx, dy) + 1e-9);
                 if (dot(facing, _WorldSpaceCameraPos - p) < 0) facing = -facing;
-                float3 total = 0;
+                float3 total = 0, air = 0;
                 float alpha = 0;
                 for (int i = 0; i < MAX_FIELDS; i++)
                 {
@@ -154,6 +185,8 @@ Shader "Stealth/FieldContour"
                     float3 apex = _FieldPos[i].xyz;
                     bool wedge = _FieldColor[i].a > 1.5;
                     bool floorField = !wedge && _FieldColor[i].a > 0.5;
+                    if (wedge && _FieldAir > 0.0) air += _FieldColor[i].rgb * _FieldLook.y * _FieldAir * AirInWedge(i, p);
+                    if (open) continue;
                     if (floorField)
                     {
                         // the thumper's field is drawn on the floor round its feet only
@@ -167,7 +200,7 @@ Shader "Stealth/FieldContour"
                     float sx = Inside(i, p + dx, reach) - s, sy = Inside(i, p + dy, reach) - s;
                     // (a wedge is a thin strip: soft at its sides, and far off — fainter, not broken into dots)
                     float fw = wedge ? clamp(abs(sx) + abs(sy), 0.02, 0.2) : clamp(abs(sx) + abs(sy), 1e-5, 0.08);
-                    float seen = floorField ? 1.0 : wedge ? SeenInWedge(i, p) : SeenInCone(i, p);
+                    float seen = floorField ? 1.0 : wedge ? SeenInWedge(i, p, false) : SeenInCone(i, p);
                     if (seen <= 0.0) continue;
                     float a = saturate(s / fw + 0.5) * (wedge ? _FieldLook.z : _FieldLook.x) * seen;
                     // light falls on what is turned to the lens: not on the far side of a leg or a box
@@ -175,9 +208,8 @@ Shader "Stealth/FieldContour"
                     total += _FieldColor[i].rgb * _FieldLook.y * a;
                     alpha += a;
                 }
-                if (alpha <= 0.0) return half4(col, 1);
-                float3 tint = total / alpha;
-                return half4(lerp(col, tint, saturate(alpha)), 1);
+                if (alpha > 0.0) col = lerp(col, total / alpha, saturate(alpha));
+                return half4(col + air, 1);
             }
             ENDHLSL
         }

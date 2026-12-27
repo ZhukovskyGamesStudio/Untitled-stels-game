@@ -107,7 +107,7 @@ namespace Stealth.Level
         public static string Failure { get; private set; }
 
         /// <summary>The house of this seed needs no more waiting for its lamp shadows: baked, not wanted, or given up.</summary>
-        public static bool Settled(int seed) => !Wanted || Failure != null || (Ready && s_Of != null && s_Of.Seed == seed);
+        public static bool Settled(int seed) => !Wanted || Failure != null || (Ready && !GlassRooms.Busy && s_Of != null && s_Of.Seed == seed);
 
         /// <summary>The surfaces read the map (development: put out to see the same frame without it — the probes still carry their fixtures unhidden).</summary>
         public static bool Shown
@@ -300,6 +300,7 @@ namespace Stealth.Level
         struct Way
         {
             internal AutoDoor Door;
+            internal VentGrille Grille;
             internal bool Glazed;
             internal float Let;
             /// <summary>Its entry in the table (−1 none); no other side has its byte — its entry is written in every row (a pixel at a room's edge may ask by the next room's colour).</summary>
@@ -321,6 +322,7 @@ namespace Stealth.Level
             s_Baker?.Dispose();
             s_Baker = null;
             LampFixtures.Release();
+            GlassRooms.Release();
             s_Probe?.Dispose();
             s_Probe = null;
             if (s_Table != null) UnityEngine.Object.Destroy(s_Table);
@@ -389,7 +391,7 @@ namespace Stealth.Level
             if (doors) ListDoors(layout, colourOf);
             s_Report = new Report
             {
-                Size = new Vector3Int(grid.NX, grid.NY, grid.NZ), Cell = grid.Cell, Points = grid.Points, Megabytes = grid.Points * 4 / 1048576f,
+                Size = new Vector3Int(grid.NX, grid.NY, grid.NZ), Cell = grid.Cell, Points = grid.Points, Megabytes = grid.Points * (Mode >= 3 ? 12 : 4) / 1048576f,
                 Instances = s_Baker.Instances, Triangles = s_Baker.Triangles, Refused = s_Baker.Refused, RefusedMeshes = s_Baker.RefusedMeshes.Count,
                 RefusedNames = s_Baker.RefusedMeshes.OrderByDescending(kv => kv.Value).Take(16).Select(kv => $"{(kv.Key != null ? kv.Key.name : "?")} x{kv.Value}").ToArray(),
                 Fixtures = s_Fixtures.Count, Rooms = s_Runs.Count, GatherMs = clock.Elapsed.TotalMilliseconds,
@@ -404,6 +406,21 @@ namespace Stealth.Level
             AnewRays = 0;
             AnewPoints = 0;
             Pending = 0;
+        }
+
+        /// <summary>The glass's share of the rays, from the start with a <paramref name="begin"/>: a fault there is the glass's alone, the lamps' maps stay.</summary>
+        static void MeasureGlass(LevelLayout begin, LampBakeGrid grid)
+        {
+            try
+            {
+                if (begin != null) GlassRooms.Begin(new LightGrid(begin.Plan), grid.Origin, ActiveLevel.Root.transform);
+                else GlassRooms.Step(s_Baker);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[LampBake] the glass mirrors its rooms by their boxes only: {e}");
+                GlassRooms.Release();
+            }
         }
 
         static void Advance(LevelLayout layout)
@@ -439,6 +456,7 @@ namespace Stealth.Level
                     s_Report.Frames = s_Frames;
                     Last = s_Report;
                     Bind(layout, grid);
+                    MeasureGlass(layout, grid);
                     s_Stage = Stage.Kept;
                     Debug.Log($"[LampBake] house {layout.Seed}: {grid.NX} x {grid.NY} x {grid.NZ} points at {grid.Cell:0.###} m ({Last.Megabytes:0} MB), "
                         + $"{Last.Instances} submeshes of {Last.Triangles} triangles cast ({Last.Refused} of {Last.RefusedMeshes} meshes cannot be read and cast nothing), "
@@ -449,7 +467,7 @@ namespace Stealth.Level
                     if (s_LampsAt != RoomLight.StateVersion && Weigh(false)) s_Baker.SetFixtures(s_Fixtures);
                     LampFixtures.Tick();
                     if (s_DoorTable != null) TellDoors();
-                    Anew(grid);
+                    if (GlassRooms.Busy) MeasureGlass(null, grid); else Anew(grid);
                     break;
             }
         }
@@ -623,7 +641,7 @@ namespace Stealth.Level
             }
         }
 
-        /// <summary>A door's leaves and locks, a lift's cab, a robot or a device, loot, a person: they move, the map knows nothing of them.</summary>
+        /// <summary>A door's leaves and locks, a crawl way's grille, a lift's cab, a robot or a device, loot, a person: they move, the map knows nothing of them.</summary>
         static bool Moves(MeshRenderer r, Dictionary<AutoDoor, Transform[]> moving)
         {
             var door = r.GetComponentInParent<AutoDoor>();
@@ -633,6 +651,8 @@ namespace Stealth.Level
                 foreach (var part in parts)
                     if (part != null && r.transform.IsChildOf(part)) return true;
             }
+            var grille = r.GetComponentInParent<VentGrille>();
+            if (grille != null && grille.Moves(r.transform)) return true; // (its slats count by the share they leave free: LampBakeDoors.Grille)
             return r.GetComponentInParent<LiftCab>() != null || r.GetComponentInParent<Stealth.Enemies.Detector>() != null
                 || r.GetComponentInParent<Stealth.Items.WorldItem>() != null || r.GetComponentInParent<Stealth.Player.HumanRig>() != null;
         }
@@ -740,6 +760,12 @@ namespace Stealth.Level
                 int opening = LampBakeDoors.OpeningAt(layout.Plan, door.transform.position);
                 if (opening >= 0) doorAt[opening] = door;
             }
+            var grilleAt = new Dictionary<int, VentGrille>();
+            foreach (var grille in root.GetComponentsInChildren<VentGrille>(true))
+            {
+                int opening = LampBakeDoors.OpeningAt(layout.Plan, grille.transform.position);
+                if (opening >= 0) grilleAt[opening] = grille;
+            }
             int cols = 1, rows = 1;
             foreach (var side in s_Sides)
             {
@@ -749,11 +775,12 @@ namespace Stealth.Level
             foreach (var side in s_Sides)
             {
                 AutoDoor door = null;
-                if (side.Opening >= 0) doorAt.TryGetValue(side.Opening, out door);
+                VentGrille grille = null;
+                if (side.Opening >= 0) { doorAt.TryGetValue(side.Opening, out door); grilleAt.TryGetValue(side.Opening, out grille); }
                 // (the outer doors come after the inner ones and have no look of their own in the layout)
                 bool glazed = door != null && door.Spot < layout.AutoDoors.Count && RoomSight.ShutState(DoorRules.Of(layout, door.Spot).Kind) == RoomSight.Open;
                 colourOf.TryGetValue(side.Room, out byte row);
-                s_Ways.Add(new Way { Door = door, Glazed = glazed, Let = -1f, Entry = side.Byte == 0 || row == 0 ? -1 : row * cols + side.Byte });
+                s_Ways.Add(new Way { Door = door, Grille = grille, Glazed = glazed, Let = -1f, Entry = side.Byte == 0 || row == 0 ? -1 : row * cols + side.Byte });
                 if (!s_Lit.TryGetValue(side.Behind, out var lit)) s_Lit[side.Behind] = lit = new List<int>();
                 if (!lit.Contains(side.Room)) lit.Add(side.Room);
             }
@@ -811,7 +838,7 @@ namespace Stealth.Level
             for (int i = 0; i < s_Ways.Count; i++)
             {
                 var way = s_Ways[i];
-                float let = way.Door == null ? 1f : LampBakeDoors.Let(true, way.Glazed, way.Door.Shut, way.Door.OpenAmount);
+                float let = way.Door == null ? (way.Grille == null || way.Grille.Off ? 1f : LampBakeDoors.Grille) : LampBakeDoors.Let(true, way.Glazed, way.Door.Shut, way.Door.OpenAmount);
                 // (a door that has come to stand shut or wide open is told whatever the step: nothing leaks by a shut one)
                 bool stands = (let <= 0f || let >= 1f) && let != way.Let;
                 if (!lamps && !stands && Mathf.Abs(let - way.Let) < 0.004f) continue;

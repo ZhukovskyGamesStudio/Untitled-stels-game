@@ -78,5 +78,7 @@ namespace Stealth.Level
         public const int BriefDead = 0xB820;
         /// <summary>A hospital building's shape (<see cref="HospitalBuilding"/>).</summary>
         public const int BriefMass = 0xB821;
+        /// <summary>What stands on the roof terraces (<see cref="TerraceDressing"/>), a stream a terrace.</summary>
+        public const int TerraceDressing = 0x7E44;
     }
 }

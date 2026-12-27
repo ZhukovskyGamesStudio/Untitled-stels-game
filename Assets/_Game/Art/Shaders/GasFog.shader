@@ -26,6 +26,7 @@ Shader "Stealth/GasFog"
             // (xyz a point of it, w 1 while it films; LiveMirror), or the wall's thickness and what lies beyond it would fog it
             float4 _GasFromGlass;
             float4 _GasGlassNormal;
+            float4 _EyeHold; // (x: the share of its light the open air is drawn with while the eye is used to a dim room — RoomGI.hlsl; w 0: all of it)
 
             half4 Frag(Varyings input) : SV_Target
             {
@@ -55,11 +56,12 @@ Shader "Stealth/GasFog"
                 if (!sky && eyeIn && hitIn) return half4(col, 1);
                 float3 dir = normalize(world - eye);
                 float len = sky ? GasSkyDistance() : distance(world, eye);
-                if (sky) col += GasSky(dir);
+                float held = _EyeHold.w > 0.5 ? _EyeHold.x : 1.0;
+                if (sky) col += GasSky(dir) * held;
 
                 float tau = GasDepth(eye, dir, len, InterleavedGradientNoise(input.positionCS.xy, 0));
                 float t = exp(-tau);
-                return half4(col * t + _GasColor.rgb * (1.0 - t), 1);
+                return half4(col * t + _GasColor.rgb * (held * (1.0 - t)), 1);
             }
             ENDHLSL
         }

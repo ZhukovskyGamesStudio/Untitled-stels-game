@@ -59,6 +59,33 @@ namespace Stealth.Level
         /// <summary>The cab's floor height above the ground floor now, metres.</summary>
         public float CabHeight => LiftRules.CabFloor(World.State.LiftAt(Lift), World.State.Now, FloorTime, DoorTime) * LevelMetrics.FloorHeight;
 
+        /// <summary>The cab's height inside, metres (its model: Tools/Blender/doors.py lift_cab).</summary>
+        const float Height = 2.4f;
+        /// <summary>The middle of the cab's inside now (world), and half its size in its own frame.</summary>
+        public Vector3 Middle => Car.position + Vector3.up * (Height * 0.5f);
+        public Vector3 Half => new(HalfSize.x, Height * 0.5f, HalfSize.y);
+
+        Light m_Lamp;
+        (float[] light, float[] seen) m_OwnLight; // (by LiftCabLight.Way, under its lamp at brightness 1)
+
+        /// <summary>The light the cab's lamp leaves on its faces besides its drawn cone (<see cref="LiftCabLight"/>), at brightness 1; false: the lamp is out.</summary>
+        internal bool OwnLight(out Vector3 colour, out float[] light, out float[] seen)
+        {
+            colour = Vector3.zero;
+            light = seen = null;
+            if (m_Lamp == null) m_Lamp = Car.GetComponentInChildren<Light>(true);
+            if (m_Lamp == null || !m_Lamp.isActiveAndEnabled || m_Lamp.intensity <= 0f) return false;
+            var c = m_Lamp.color.linear * m_Lamp.intensity;
+            colour = new Vector3(c.r, c.g, c.b);
+            if (m_OwnLight.light == null) m_OwnLight = LiftCabLight.Solve(Half, new LiftCabLight.Lamp
+            {
+                At = Car.InverseTransformPoint(m_Lamp.transform.position) - Vector3.up * (Height * 0.5f),
+                Range = m_Lamp.range, Outer = m_Lamp.spotAngle, Inner = m_Lamp.innerSpotAngle,
+            });
+            (light, seen) = m_OwnLight;
+            return true;
+        }
+
         /// <summary>A point inside the cab (on its floor, under its ceiling).</summary>
         public bool Holds(Vector3 p)
         {

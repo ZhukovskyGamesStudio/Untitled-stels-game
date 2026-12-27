@@ -48,7 +48,7 @@ namespace Stealth.Level
             LastId = Shader.PropertyToID("_Last"), ModeId = Shader.PropertyToID("_Mode"), DoorMostId = Shader.PropertyToID("_DoorMost"),
             SidesId = Shader.PropertyToID("_Sides"), CellSidesId = Shader.PropertyToID("_CellSides"), IdsId = Shader.PropertyToID("_Ids"),
             OnlyRunId = Shader.PropertyToID("_OnlyRun"), OnlyKindId = Shader.PropertyToID("_OnlyKind"),
-            CopyId = Shader.PropertyToID("_Copy"), PlanPerId = Shader.PropertyToID("_PlanPer");
+            CopyId = Shader.PropertyToID("_Copy"), SecondYId = Shader.PropertyToID("_SecondY"), FromSecondId = Shader.PropertyToID("_FromSecond"), ToSecondId = Shader.PropertyToID("_ToSecond"), PlanPerId = Shader.PropertyToID("_PlanPer");
 
         const GraphicsBuffer.Target Raw = GraphicsBuffer.Target.Raw;
 
@@ -79,7 +79,7 @@ namespace Stealth.Level
         public LampBakeGrid Grid => m_Grid;
         /// <summary>The map: x, storey × layers + layer, z; r, g, b the share for a surface facing up, across x, across z.</summary>
         public RenderTexture Map => m_Map;
-        /// <summary>The doors' map (null without doors): r, g, b the light through the room's openings for a surface facing up, across x, across z (<see cref="LampBakeDoors.Encode"/>), a the opening's byte.</summary>
+        /// <summary>The doors' map (null without doors): r, g, b the light through the room's openings for a surface facing up, across x, across z (<see cref="LampBakeDoors.Encode"/>), a the opening's byte: the opening that gives a point the most and, <see cref="LampBakeGrid.NY"/> layers over it, the next one.</summary>
         public RenderTexture DoorMap => m_DoorMap;
         /// <summary>Submeshes in the structure, their triangles; submeshes whose mesh a compute shader cannot read (they cast nothing here).</summary>
         public int Instances { get; private set; }
@@ -115,14 +115,14 @@ namespace Stealth.Level
                 m_Shader = m_Context.CreateRayTracingShader(kit.Kernel);
                 m_Accel = m_Context.CreateAccelerationStructure(new AccelerationStructureOptions());
                 m_Map = Volume("LampBake", grid.NX, grid.NY, grid.NZ);
-                m_Slab = Volume("LampBake slab", grid.NX, grid.Layers, grid.NZ);
+                m_Slab = Volume("LampBake slab", grid.NX, doors ? grid.Layers * 2 : grid.Layers, grid.NZ); // (the doors' two halves go through it together)
                 // (a storey's plan cells: the first fixture and the count of each cell's room, filled by SetFixtures)
                 m_Cells = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Mathf.Max(1, plan.NX * plan.NZ * plan.Floors), sizeof(uint)) { name = "LampBake cells" };
                 m_KindData = new uint[Mathf.Max(1, plan.NX * plan.NZ)];
                 m_Kind = new GraphicsBuffer(GraphicsBuffer.Target.Structured, m_KindData.Length, sizeof(uint)) { name = "LampBake kinds" };
                 m_Kind.SetData(m_KindData);
                 // (the kernel names the openings' buffers in either pass: without doors, one empty entry each)
-                if (doors) m_DoorMap = Volume("LampBake doors", grid.NX, grid.NY, grid.NZ);
+                if (doors) m_DoorMap = Volume("LampBake doors", grid.NX, grid.NY * 2, grid.NZ);
                 m_CellSides = new GraphicsBuffer(GraphicsBuffer.Target.Structured, doors ? m_Cells.count : 1, sizeof(uint)) { name = "LampBake cells' sides" };
                 m_CellSides.SetData(new uint[m_CellSides.count]);
                 m_Sides = new GraphicsBuffer(GraphicsBuffer.Target.Structured, 3, 16) { name = "LampBake sides" };
@@ -299,6 +299,26 @@ namespace Stealth.Level
             Graphics.ExecuteCommandBuffer(cmd);
         }
 
+        /// <summary>
+        /// How far one sees from a place, every way, into a slice of <paramref name="into"/> (a square of ways, one float each;
+        /// <see cref="GlassRooms"/>): up to <see cref="RoomDispatch"/> rays, so it goes with the scratch a room takes.
+        /// </summary>
+        public void See(Vector3 eye, RenderTexture into, int slice)
+        {
+            if (into.width * into.height > RoomDispatch) throw new ArgumentException("more ways than a dispatch takes");
+            using var cmd = new CommandBuffer { name = "Glass depth" };
+            Name(cmd, 2, slice, -1, into);
+            m_Shader.SetIntParam(cmd, BoxXId, 0);
+            m_Shader.SetIntParam(cmd, BoxLayerId, 0);
+            m_Shader.SetIntParam(cmd, BoxZId, 0);
+            m_Shader.SetIntParam(cmd, BoxSizeZId, into.width);
+            m_Shader.SetIntParam(cmd, CellBaseId, 0);
+            m_Shader.SetIntParam(cmd, SecondYId, 0);
+            m_Shader.SetVectorParam(cmd, GridMinId, eye);
+            m_Shader.Dispatch(cmd, m_Scratch, (uint)into.width, (uint)into.height, 1);
+            Graphics.ExecuteCommandBuffer(cmd);
+        }
+
         void Bake(CommandBuffer cmd, LampBakeGrid.Box box)
         {
             if (box.Points <= 0) return;
@@ -310,21 +330,30 @@ namespace Stealth.Level
         void Bake(CommandBuffer cmd, LampBakeGrid.Box box, int mode, RenderTexture into, int slabY, int only)
         {
             var min = m_Grid.SlabMin(box.Storey);
+            Name(cmd, mode, slabY, only, into);
+            m_Shader.SetIntParam(cmd, BoxXId, box.Min.x);
+            m_Shader.SetIntParam(cmd, BoxLayerId, box.Min.y);
+            m_Shader.SetIntParam(cmd, BoxZId, box.Min.z);
+            m_Shader.SetIntParam(cmd, BoxSizeZId, box.Size.z);
+            m_Shader.SetIntParam(cmd, CellBaseId, box.Storey * m_Plan.NX * m_Plan.NZ);
+            m_Shader.SetIntParam(cmd, SecondYId, SecondOf(into));
+            m_Shader.SetVectorParam(cmd, GridMinId, new Vector4(min.x, min.y, min.z, m_Grid.Cell));
+            // (laid flat: a thread's y counts the box's points along z, layer after layer)
+            m_Shader.Dispatch(cmd, m_Scratch, (uint)box.Size.x, (uint)(box.Size.z * box.Size.y), 1);
+        }
+
+        /// <summary>What every run of the kernel names, asked for or not: one with a buffer unset does not run.</summary>
+        void Name(CommandBuffer cmd, int mode, int slabY, int only, RenderTexture into)
+        {
             m_Shader.SetAccelerationStructure(cmd, "_AccelStruct", m_Accel);
             m_Shader.SetIntParam(cmd, SamplesId, Rays);
             m_Shader.SetIntParam(cmd, FrameId, m_Frame++);
             m_Shader.SetIntParam(cmd, PlanNXId, m_Plan.NX);
             m_Shader.SetIntParam(cmd, PlanNZId, m_Plan.NZ);
             m_Shader.SetFloatParam(cmd, PlanCellId, HousePlan.Res);
-            m_Shader.SetIntParam(cmd, BoxXId, box.Min.x);
-            m_Shader.SetIntParam(cmd, BoxLayerId, box.Min.y);
-            m_Shader.SetIntParam(cmd, BoxZId, box.Min.z);
-            m_Shader.SetIntParam(cmd, BoxSizeZId, box.Size.z);
-            m_Shader.SetIntParam(cmd, CellBaseId, box.Storey * m_Plan.NX * m_Plan.NZ);
             m_Shader.SetIntParam(cmd, SlabYId, slabY);
             m_Shader.SetIntParam(cmd, OnlyRunId, only);
-            m_Shader.SetBufferParam(cmd, OnlyKindId, m_Kind); // (named in every run, asked for or not)
-            m_Shader.SetVectorParam(cmd, GridMinId, new Vector4(min.x, min.y, min.z, m_Grid.Cell));
+            m_Shader.SetBufferParam(cmd, OnlyKindId, m_Kind);
             m_Shader.SetBufferParam(cmd, FixturesId, m_Fixtures);
             m_Shader.SetBufferParam(cmd, CellsId, m_Cells);
             m_Shader.SetIntParam(cmd, ModeId, mode);
@@ -332,8 +361,6 @@ namespace Stealth.Level
             m_Shader.SetBufferParam(cmd, SidesId, m_Sides);
             m_Shader.SetBufferParam(cmd, CellSidesId, m_CellSides);
             m_Shader.SetTextureParam(cmd, OutId, into);
-            // (laid flat: a thread's y counts the box's points along z, layer after layer)
-            m_Shader.Dispatch(cmd, m_Scratch, (uint)box.Size.x, (uint)(box.Size.z * box.Size.y), 1);
         }
 
         /// <summary>Gives the points of a box that have no value their neighbours' (twice over), and the rest of them a full share.</summary>
@@ -355,6 +382,9 @@ namespace Stealth.Level
             FillPass(cmd, m_Slab, 0, m_DoorMap, slab, box, true, true, -1, false);
         }
 
+        /// <summary>How many layers over a point's strongest opening its next one is kept in a doors' map (the house's) or in a scratch (a storey's).</summary>
+        int SecondOf(RenderTexture doors) => doors == m_DoorMap ? m_Grid.NY : m_Grid.Layers;
+
         /// <summary><paramref name="only"/>: under 0 every point is filled, else those the cells' kinds name; <paramref name="copy"/>: the box as it is.</summary>
         void FillPass(CommandBuffer cmd, RenderTexture from, int fromY, RenderTexture to, int toY, LampBakeGrid.Box box, bool last, bool ids, int only, bool copy)
         {
@@ -372,6 +402,8 @@ namespace Stealth.Level
             cmd.SetComputeTextureParam(fill, m_Fill, ToId, to);
             cmd.SetComputeIntParam(fill, FromYId, fromY);
             cmd.SetComputeIntParam(fill, ToYId, toY);
+            cmd.SetComputeIntParam(fill, FromSecondId, SecondOf(from));
+            cmd.SetComputeIntParam(fill, ToSecondId, SecondOf(to));
             cmd.SetComputeIntParam(fill, BoxXId, box.Min.x);
             cmd.SetComputeIntParam(fill, BoxLayerId, box.Min.y);
             cmd.SetComputeIntParam(fill, BoxZId, box.Min.z);
@@ -576,7 +608,7 @@ namespace Stealth.Level
         public void BeginAnew(LampBakeGrid.Box box, int room, int mode)
         {
             if (!Bakes(room, mode)) throw new InvalidOperationException($"room {room} has nothing in pass {mode}");
-            if (m_Work == null) m_Work = Volume("LampBake work", m_Grid.NX, m_Grid.Layers, m_Grid.NZ);
+            if (m_Work == null) m_Work = Volume("LampBake work", m_Grid.NX, m_Doors ? m_Grid.Layers * 2 : m_Grid.Layers, m_Grid.NZ);
             m_AnewBox = box;
             m_AnewMode = mode;
             m_AnewRun = 0;

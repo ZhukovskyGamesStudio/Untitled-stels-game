@@ -1,4 +1,4 @@
-// (lighting includes as of 2026-12-24c: RoomGI.hlsl - a line to change when only an include did, so that builds see it)
+// (lighting includes as of 2026-12-27: RoomGI.hlsl - a line to change when only an include did, so that builds see it)
 // A cloud's puffs (a robot's gas, smoke): each lit once, at its middle, not at each pixel. URP's lit particles asked every
 // lamp's shadow map at every pixel of every puff — a hundred sheets over the whole screen when the player stands in the
 // cloud: 6 ms of a 1080p frame (scenario "faults", 2026-12-24). Here a puff takes, at its middle (its corners reach under
@@ -189,7 +189,8 @@ Shader "Stealth/Cloud"
                 o.uv = TRANSFORM_TEX(i.uvCentre.xy, _BaseMap);
                 float3 middle = TransformObjectToWorld(float3(i.uvCentre.zw, i.centreZ));
                 middle.y = max(middle.y, _CloudBase + CLOUD_OVER_FLOOR);
-                o.lightFog = half4(CloudLight(middle), ComputeFogFactor(o.positionCS.z));
+                int standsIn = StealthStandsIn(middle, 0.0);
+                o.lightFog = half4((CloudLight(middle) + StealthOpenSky(standsIn, 0.0)) * StealthEyeHeld(standsIn, middle), ComputeFogFactor(o.positionCS.z));
                 return o;
             }
 

@@ -42,6 +42,8 @@ void LitRoomFragment(
 #else
     inputData.bakedGI += RoomGIHiddenAt(inputData.positionWS, inputData.normalWS);
 #endif
+    int standsIn = StealthStandsIn(inputData.positionWS, inputData.normalWS);
+    inputData.bakedGI += StealthOpenSky(standsIn, inputData.normalWS);
 
 #ifdef STEALTH_LIT_OWN
     half4 color = StealthFragmentPBR(inputData, s, 0.0);
@@ -86,12 +88,12 @@ void LitRoomFragment(
     }
     #endif
 #endif
-    color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
+    color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS)) * StealthEyeHeld(standsIn, inputData.positionWS);
 #ifdef STEALTH_LIT_OWN
     // (a see-through layer of ours — a stain on a floor, a web, MaterialGloss.Layer: lit as the surface under it is, then
-    // all of it under its coverage, which is what its blend asks, One and OneMinusSrcAlpha; the surface type is a number
-    // here, not a keyword)
-    float cover = _Surface > 0.5 ? saturate(s.alpha) : 1.0;
+    // all of it under its coverage, which is what its blend asks, One and OneMinusSrcAlpha)
+    float cover = 1.0;
+    if (_STEALTH_LAYER) cover = saturate(s.alpha);
     color = half4(color.rgb * cover, cover);
 #else
     color.a = OutputAlpha(color.a, IsSurfaceTypeTransparent());

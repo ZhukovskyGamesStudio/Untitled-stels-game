@@ -70,6 +70,11 @@ namespace Stealth.Level
         /// screens and light panels of furniture without a light of their own are soft emitters of the room's solve, like the windows.
         /// </summary>
         public static Vector3 ScreenGlow;
+        /// <summary>
+        /// What comes up an open hatch out of its lit shaft (linear RGB, at the hole; StyleGrade.ShaftGlow): a soft emitter
+        /// facing up in the hatch's room, as far as its lid is open (<see cref="ShaftHatch.OpenShare"/>).
+        /// </summary>
+        public static Vector3 ShaftGlow;
         /// <summary>The scenario's switch: the moon's patches send nothing round the room (the picture before).</summary>
         public static bool NoMoonBounce;
         /// <summary>The scenario's switch: the standing lamps send nothing round the room (the picture before 2026-12-14).</summary>
@@ -270,6 +275,17 @@ namespace Stealth.Level
         /// faces, r+g+b over 3), the eye's meter (<see cref="EyeExposure"/>); false outside the house's rooms or before a solve.
         /// </summary>
         public static bool RoomLightAt(Vector3 p, out float level) => RoomLightAt(p, out level, out _, out _);
+
+        /// <summary>How many rooms <see cref="RoomLightOf"/> answers for (0: no solve yet).</summary>
+        public static int RoomsMetered => s_Bound?.m_Grid != null && s_Bound.m_Parts is { Metered: true } p ? p.Level.Length : 0;
+
+        /// <summary>A room's mean light, and whether any of its own panels burn (0 ≤ room &lt; <see cref="RoomsMetered"/>).</summary>
+        public static float RoomLightOf(int room, out bool lampsOn)
+        {
+            var field = s_Bound;
+            lampsOn = field.m_Burning != null && room < field.m_Burning.Length && field.m_Burning[room];
+            return field.m_Parts.Level[room];
+        }
 
         /// <summary>As <see cref="RoomLightAt(Vector3, out float)"/>, with the room and whether any of its own panels burn.</summary>
         public static bool RoomLightAt(Vector3 p, out float level, out int room, out bool lampsOn)
@@ -490,6 +506,9 @@ namespace Stealth.Level
             public Vector3 MoonShown = new(-1f, -1f, -1f), MoonBeam; // the moon's colour last combined at; the way its light travelled at the solve
             public Vector3[][] Screen;      // [room][probe × axis]: under its furniture's screens at unit colour; null: none
             public Vector3 ScreenShown = new(-1f, -1f, -1f);
+            public int[] ShaftRoom;          // [hatch: the entry, the exit]: its room (−1: none)
+            public Vector3[][] Shaft;        // [hatch][probe × axis]: under what comes up it at unit colour; null: nothing
+            public Vector3[] ShaftShown;     // [hatch]: the colour last combined at
             public StandingLamp[] Standing;  // the standing lamps of the solve
             public int[] StandingRoom;       // [lamp]: the room it stands in
             public Vector3[][] Down, Up;     // [lamp][probe × axis]: what its drawn cone sends on, what its shade's top sends up — at unit colour; null: nothing
@@ -499,6 +518,8 @@ namespace Stealth.Level
         Vector3[] m_Sum = new Vector3[0];
         readonly HashSet<int> m_Recombine = new();
         static readonly RoomRadiosity.Lamp[] NoLamps = new RoomRadiosity.Lamp[0];
+        /// <summary>The house's hatches down to its lit shafts, as <see cref="Parts.Shaft"/> counts them.</summary>
+        static readonly int[] ShaftKeys = { OpenKeys.Shaft, OpenKeys.ExitShaft };
         int m_SurfaceKey = int.MinValue; // (the decor's version and the furniture's count the surfaces were read at)
         float m_SurfaceAt;
         bool m_SurfaceStale;
@@ -660,6 +681,21 @@ namespace Stealth.Level
                 if (lamp.Carried) carried[room][g].Add(unit);
                 else if (lamp.IsPanel || LampBake.OnePath) (parts.Keys[room] ??= new List<(RoomLight, RoomRadiosity.Lamp)>()).Add((lamp, unit));
             }
+            // the open hatches' light, each in its hatch's room
+            var shaftGlow = new RoomRadiosity.Glow[ShaftKeys.Length][];
+            parts.ShaftRoom = new int[ShaftKeys.Length];
+            parts.Shaft = new Vector3[ShaftKeys.Length][];
+            parts.ShaftShown = new Vector3[ShaftKeys.Length];
+            for (int i = 0; i < ShaftKeys.Length; i++)
+            {
+                var hole = i == 0 ? m_Layout.HatchPosition : m_Layout.ExitHatchPosition;
+                int room = i == 0 ? m_Layout.EntryRoom : m_Layout.ExitRoom;
+                parts.ShaftRoom[i] = room >= 0 && room < n ? room : -1;
+                parts.ShaftShown[i] = new Vector3(-1f, -1f, -1f);
+                const float side = 2f * Basement.ShaftHalf;
+                // (over the lid's frame, whose cells the solve has as furniture)
+                shaftGlow[i] = new[] { new RoomRadiosity.Glow { Position = hole + Vector3.up * 0.2f, Normal = Vector3.up, Area = side * side } };
+            }
             // the standing lamps, each in the room it stands in (their light stays there, like the screens')
             var standing = new List<StandingLamp>();
             var standingRoom = new List<int>();
@@ -766,6 +802,12 @@ namespace Stealth.Level
                         Queue(new RoomRadiosity.Room.Part { Lamps = NoLamps, Glows = glows[r], Beam = beam }, null, local => parts.Moon[r] = local);
                     if (screens[r] != null)
                         Queue(new RoomRadiosity.Room.Part { Lamps = NoLamps, Glows = screens[r] }, null, local => parts.Screen[r] = local);
+                    for (int i = 0; i < shaftGlow.Length; i++)
+                    {
+                        int hatch = i;
+                        if (parts.ShaftRoom[i] == r)
+                            Queue(new RoomRadiosity.Room.Part { Lamps = NoLamps, Glows = shaftGlow[i] }, null, local => parts.Shaft[hatch] = local);
+                    }
                     if (standingOf[r] != null)
                         foreach (int i in standingOf[r])
                         {
@@ -890,7 +932,8 @@ namespace Stealth.Level
             var moonNow = Vector3.zero;
             if (moonLight != null && moonLight.isActiveAndEnabled)
             {
-                var c = moonLight.color.linear * moonLight.intensity;
+                // (as strong as it is outside: the eye's share of it changes from room to room, the rooms' light does not)
+                var c = moonLight.color.linear * (moonLight.intensity / Mathf.Max(0.01f, LightSource.MoonShare));
                 moonNow = new Vector3(c.r, c.g, c.b);
                 // (turned since the solve: its patches lie elsewhere)
                 // (or it came on after it; not while a solve runs or after the solves gave up — the next one reads the moon itself)
@@ -908,6 +951,15 @@ namespace Stealth.Level
             {
                 parts.ScreenShown = screen;
                 for (int r = 0; r < parts.Screen.Length; r++) if (parts.Screen[r] != null) m_Recombine.Add(r);
+            }
+            // the hatches as far as they stand open (in steps of a tenth: a swinging lid is not combined anew every frame)
+            for (int i = 0; parts.Shaft != null && i < parts.Shaft.Length; i++)
+            {
+                if (parts.Shaft[i] == null) continue;
+                var up = Vector3.Max(ShaftGlow, Vector3.zero) * (Mathf.Round(ShaftHatch.OpenShare(ShaftKeys[i]) * 10f) * 0.1f);
+                if ((up - parts.ShaftShown[i]).sqrMagnitude < 1e-8f) continue;
+                parts.ShaftShown[i] = up;
+                m_Recombine.Add(parts.ShaftRoom[i]);
             }
             // the standing lamps as they burn now (a coarse step: a flickering one is not combined again every look)
             if (parts.Standing != null)
@@ -1073,6 +1125,8 @@ namespace Stealth.Level
                 if (parts.Glow != null) Add(parts.Glow[r], glow);
                 if (parts.Screen != null) Add(parts.Screen[r], screen);
                 if (parts.Moon != null) Add(parts.Moon[r], moonNow);
+                for (int i = 0; parts.Shaft != null && i < parts.Shaft.Length; i++)
+                    if (parts.ShaftRoom[i] == r) Add(parts.Shaft[i], Vector3.Max(parts.ShaftShown[i], Vector3.zero));
                 if (parts.Standing != null)
                     for (int i = 0; i < parts.Standing.Length; i++)
                     {
@@ -1145,12 +1199,18 @@ namespace Stealth.Level
         /// <summary>The night's one parallel light (the scene's moon), or null.</summary>
         Light MoonLight()
         {
-            if (m_Moon != null) return m_Moon;
+            if (m_Moon == null) m_Moon = SkyLight();
+            return m_Moon;
+        }
+
+        /// <summary>The scene's one parallel light (the sun or the moon), looked for among the lights the game counts; null when there is none.</summary>
+        internal static Light SkyLight()
+        {
             foreach (var s in LightSource.All)
             {
                 if (s == null) continue;
                 var l = s.Light; // (its own, kept: no GetComponent per light while there is no moon)
-                if (l != null && l.type == LightType.Directional) return m_Moon = l;
+                if (l != null && l.type == LightType.Directional) return l;
             }
             return null;
         }
@@ -1294,6 +1354,7 @@ namespace Stealth.Level
             }
             var glassDoors = ShutGlassDoors ? null : GlassDoors(m_Layout, grid);
             m_GlassDoors = s_GIMode == 2 ? 0 : glassDoors?.Count ?? 0;
+            CrawlWays(m_Layout, grid, ref glassDoors);
             var things = new RoomRadiosity.Surfaces { Finish = Finish, Bottom = bottom, Top = top, Albedo = albedo, Panes = glassDoors };
             try { m_GiTask?.Wait(); } // (none runs: ReadSurfaces waits for it; kept for safety)
             catch (AggregateException e) { Debug.LogException(e); }
@@ -1315,10 +1376,10 @@ namespace Stealth.Level
         /// light follows, as much as the panes' share of the doorway and their satin glass let by. Not in a house
         /// furnished as derelict: its leaf is a steel plate. Read off the doors as built (main thread).
         /// </summary>
-        static Dictionary<(int f, int x, int z, int axis), (float passes, float returns)> GlassDoors(LevelLayout layout, LightGrid grid)
+        static Dictionary<(int f, int x, int z, int axis), (float passes, float returns, float sill, float head)> GlassDoors(LevelLayout layout, LightGrid grid)
         {
             if (layout?.Plan == null || VisualStyles.HouseFamily == Stealth.Configs.ModelFamily.Derelict) return null;
-            Dictionary<(int, int, int, int), (float, float)> panes = null;
+            Dictionary<(int, int, int, int), (float, float, float, float)> panes = null;
             var sides = new List<(int x, int z, int axis)>();
             for (int i = 0; i < layout.AutoDoors.Count && i < layout.DoorLooks.Count; i++)
             {
@@ -1341,19 +1402,55 @@ namespace Stealth.Level
                 if (glass <= 0f) continue;
                 sides.Clear();
                 RoomRadiosity.DoorSides(d.Position, d.Rotation * Vector3.right, d.Width, sides);
-                // (only the sides between the door's own two rooms: on a short wall the clear width may reach past its end)
-                sides.RemoveAll(c =>
-                {
-                    int a = grid.RoomAt(d.Floor, c.x, c.z), b = grid.RoomAt(d.Floor, c.axis == 0 ? c.x + 1 : c.x, c.axis == 0 ? c.z : c.z + 1);
-                    return !((a == d.RoomA && b == d.RoomB) || (a == d.RoomB && b == d.RoomA));
-                });
+                OnlyBetween(sides, d, grid);
                 if (sides.Count == 0) continue;
                 float share = Mathf.Min(RoomRadiosity.SatinPasses, glass * RoomRadiosity.SatinPasses / (sides.Count * HousePlan.Res * LevelMetrics.DoorHeight));
-                panes ??= new Dictionary<(int, int, int, int), (float, float)>();
-                foreach (var c in sides) panes[(d.Floor, c.x, c.z, c.axis)] = (share, RoomRadiosity.GlassDoorAlbedo);
+                panes ??= new Dictionary<(int, int, int, int), (float, float, float, float)>();
+                foreach (var c in sides) panes[(d.Floor, c.x, c.z, c.axis)] = (share, RoomRadiosity.GlassDoorAlbedo, 0f, LevelMetrics.DoorHeight);
             }
             return panes;
         }
+
+        /// <summary>
+        /// The crawl ways, holes and gaps in the walls between two rooms, added to the doors of glass as holes of their own
+        /// width and height (<see cref="RoomRadiosity.Surfaces.Panes"/>): to the grid they are wall (nobody walks through),
+        /// but a lit room's light comes through them. A grille in its place keeps its slats' share; one taken off counts
+        /// from the next time the house's surfaces are read (a third more light through a hole of one and a half square metres).
+        /// </summary>
+        static void CrawlWays(LevelLayout layout, LightGrid grid, ref Dictionary<(int f, int x, int z, int axis), (float passes, float returns, float sill, float head)> panes)
+        {
+            if (layout?.Plan == null || ActiveLevel.Root == null) return;
+            var off = new HashSet<int>();
+            foreach (var g in ActiveLevel.Root.GetComponentsInChildren<VentGrille>(true))
+                if (g.Off) off.Add(g.Index);
+            var sides = new List<(int x, int z, int axis)>();
+            for (int i = 0; i < layout.Doorways.Count; i++)
+            {
+                var d = layout.Doorways[i];
+                if (d.Kind is not (EdgeType.Vent or EdgeType.Hole or EdgeType.Squeeze)) continue;
+                if (d.RoomA < 0 || d.RoomB < 0 || d.Wall < 0 || d.Wall >= layout.Plan.Walls.Count || layout.Plan.Walls[d.Wall].Shaped) continue;
+                sides.Clear();
+                float width = LevelMetrics.OpeningWidth(d.Kind);
+                RoomRadiosity.DoorSides(d.Position, d.Rotation * Vector3.right, width, sides);
+                OnlyBetween(sides, d, grid);
+                if (sides.Count == 0) continue;
+                // (the hole stands on whole cells: what it is narrower than they are is wall)
+                float share = Mathf.Min(1f, LevelMetrics.ClearWidth(width) / (sides.Count * HousePlan.Res));
+                bool vent = d.Kind == EdgeType.Vent;
+                float free = share * (vent && !off.Contains(i) ? LampBakeDoors.Grille : 1f);
+                float sill = !vent ? 0f : d.High ? LevelMetrics.HighVentSill : LevelMetrics.VentSill;
+                float head = vent ? sill + LevelMetrics.VentHeight : d.Kind == EdgeType.Hole ? LevelMetrics.HoleHeight : LevelMetrics.DoorHeight;
+                panes ??= new Dictionary<(int, int, int, int), (float, float, float, float)>();
+                foreach (var c in sides) panes.TryAdd((d.Floor, c.x, c.z, c.axis), (free, (1f - free) * RoomRadiosity.WallAlbedo, sill, head));
+            }
+        }
+
+        /// <summary>Leaves only the cell sides between the doorway's own two rooms: on a short wall the clear width may reach past its end.</summary>
+        static void OnlyBetween(List<(int x, int z, int axis)> sides, Doorway d, LightGrid grid) => sides.RemoveAll(c =>
+        {
+            int a = grid.RoomAt(d.Floor, c.x, c.z), b = grid.RoomAt(d.Floor, c.axis == 0 ? c.x + 1 : c.x, c.axis == 0 ? c.z : c.z + 1);
+            return !((a == d.RoomA && b == d.RoomB) || (a == d.RoomB && b == d.RoomA));
+        });
 
         /// <summary>
         /// A piece's colour: its drawn materials' albedos weighed by the size of the parts that wear them. Lights, screens
@@ -1490,7 +1587,7 @@ namespace Stealth.Level
             s_EyeRoom = default;
             s_GIStrength = default;
             s_ShutShortLamps = true;
-            WindowGlow = ScreenGlow = default;
+            WindowGlow = ScreenGlow = ShaftGlow = default;
             NoMoonBounce = NoStandingBounce = default;
             LastSlowRooms = LastSolveInfo = "";
             MoonBounce = 1f;

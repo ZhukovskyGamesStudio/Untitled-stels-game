@@ -10,7 +10,8 @@ namespace Stealth.Level
     /// goes through one (<see cref="Passes"/> — the kernel's Through, line for line), how a point keeps the light
     /// (<see cref="Encode"/>, <see cref="Light"/> — the shader's StealthLampBakeDoorLight), and what a door lets of it by
     /// (<see cref="Let"/>). The map keeps, a point of <see cref="LampBakeGrid"/>, that light for a surface facing up,
-    /// across x and across z, and the byte of the opening most of it came through; a small table (a column a byte, a row
+    /// across x and across z: of the opening that gives the point the most and, apart, of the next one, each with its
+    /// opening's byte (<see cref="Read"/>: how a place between the points reads them); a small table (a column a byte, a row
     /// a room's colour) holds what that opening gives now — the colour and strength of the room behind, and how far its
     /// door stands open.
     /// </summary>
@@ -22,6 +23,8 @@ namespace Stealth.Level
         public const int FirstByte = 1, LastByte = 254;
         /// <summary>What glazed leaves let through when shut.</summary>
         public const float Glazed = 0.85f;
+        /// <summary>What a crawl way's grille lets through: the free share between its slats and frame (its model: slats 6 cm deep, 1.2 cm thick, tilted 35°, 18 cm apart).</summary>
+        public const float Grille = 0.7f;
 
         /// <summary>One opening seen from one of its two rooms: the room lit through it, the room whose fixtures light it, and where it stands.</summary>
         public struct Side
@@ -76,12 +79,12 @@ namespace Stealth.Level
             return lo <= wide && hi >= -wide;
         }
 
-        /// <summary>An opening of this kind passes a lamp's light (a duct, a lift's doors and a painted-on wall do not).</summary>
-        public static bool Lets(EdgeType kind) => kind is EdgeType.Door or EdgeType.Open or EdgeType.Breach or EdgeType.Hole or EdgeType.InnerWindow or EdgeType.Squeeze;
+        /// <summary>An opening of this kind passes a lamp's light (a lift's doors and a painted-on wall do not; a crawl way is a straight hole through the wall behind a grille, <see cref="Grille"/>).</summary>
+        public static bool Lets(EdgeType kind) => kind is EdgeType.Door or EdgeType.Open or EdgeType.Breach or EdgeType.Hole or EdgeType.InnerWindow or EdgeType.Squeeze or EdgeType.Vent;
 
         /// <summary>
         /// Every opening between two rooms, once from each room, sorted by the room lit (the kernel walks a room's run
-        /// of them): doors, open passages, breaches, holes, windows without glass, and the railings of galleries. On a
+        /// of them): doors, open passages, breaches, holes, crawl ways, windows without glass, and the railings of galleries. On a
         /// floor above its own a tall room is its void: a gallery's railing, or a window onto an atrium, has that room
         /// behind it.
         /// </summary>
@@ -214,6 +217,34 @@ namespace Stealth.Level
         /// </summary>
         public static float Light(Vector3 stored, Vector3 normal) =>
             Mathf.Max(normal.y, 0f) * stored.x * stored.x + Mathf.Abs(normal.x) * stored.y * stored.y + Mathf.Abs(normal.z) * stored.z * stored.z;
+
+        /// <summary>
+        /// The light at a place between the map's points (pure, the shader's rule): <paramref name="points"/> — the eight
+        /// round it (x, then y, then z), each point's strongest opening, then the same eight points' next one —,
+        /// <paramref name="t"/> how far the place is from the first towards the last along each axis. Each opening the
+        /// points name counts by its own light there, times what it gives now (<paramref name="table"/>, by its byte):
+        /// where a neighbour is lit most through another opening, or a shut one, nothing is cut at the cell's side.
+        /// </summary>
+        public static Vector3 Read(IReadOnlyList<(Vector3 light, byte opening)> points, Vector3 t, Vector3 normal, System.Func<int, Vector3> table)
+        {
+            var light = Vector3.zero;
+            float Share(int i) => ((i & 1) != 0 ? t.x : 1f - t.x) * ((i & 2) != 0 ? t.y : 1f - t.y) * ((i & 4) != 0 ? t.z : 1f - t.z);
+            for (int i = 0; i < 16; i++)
+            {
+                int opening = points[i].opening;
+                if (opening == 0) continue;
+                var sum = Vector3.zero;
+                bool met = false;
+                for (int j = 0; j < 16; j++)
+                {
+                    if (points[j].opening != opening) continue;
+                    met |= j < i;
+                    sum += points[j].light * Share(j);
+                }
+                if (!met) light += table(opening) * Light(sum, normal);
+            }
+            return light;
+        }
 
         /// <summary>
         /// What a door lets through of the light behind it (pure): all of it with no door, by how far it stands open

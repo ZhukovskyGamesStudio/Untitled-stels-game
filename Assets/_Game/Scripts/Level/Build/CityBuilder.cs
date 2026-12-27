@@ -55,6 +55,19 @@ namespace Stealth.Level
             foreach (var hole in Layout.ShaftHoles) CityPlan.CutHole(city, hole);
             // over a basement: nothing of the street under the house (its asphalt would close the stairs down)
             if (Layout.Ground > 0) CityPlan.CutHole(city, house);
+            // the roof terraces: paved, with the building's plant on them (drawn with the town; solid to bodies and to the navmesh; after the
+            // holes: these go through all heights)
+            foreach (var t in Plan.Terraces)
+            {
+                var r = TerraceDressing.Floor(t);
+                float y = LevelLayout.FloorY(t.Floor);
+                city.Boxes.Add(new CityBox(new Vector3(r.xMin, y, r.yMin), new Vector3(r.xMax, y + TerraceDressing.Paving, r.yMax), CitySlot.Concrete, CitySlot.Concrete));
+            }
+            foreach (var p in TerraceDressing.Of(Plan, Layout.Seed))
+            {
+                city.Props.Add(p.Prop);
+                Block(Art.RailingBlock, "TerracePlant", p.Solid.center, p.Solid.size);
+            }
             // what players reach (inside the invisible wall and a bit): the pavements to stand on, the buildings, cars, posts to bump into
             var reach = new Bounds(new Vector3(w / 2f, 0f, h / 2f), new Vector3(w + 2f * CityPlan.Yard + 2f, 100f, h + 2f * CityPlan.Yard + 2f));
             if (FrameBudget.Over) yield return true;

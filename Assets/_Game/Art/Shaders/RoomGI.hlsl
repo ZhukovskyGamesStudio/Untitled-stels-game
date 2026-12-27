@@ -87,6 +87,60 @@ bool StealthWallBetween(float3 p, float3 n, float3 lamp)
     return false;
 }
 
+// Where a surface stands, by the plan's cell a little off it: STEALTH_OPEN_AIR, a room's number + 1, or 0 where nothing is
+// said (no house, a sealed shaft, underground past the plan).
+#define GI_OUTDOOR 0x04000000u
+#define GI_ROOM 0xFFFu
+#define STEALTH_OPEN_AIR (-1)
+float4 _OpenSky;            // the sky's light on what stands in the open, on a face looking up (rgb); the street's height (w) — StyleSky.OpenLight
+float4 _EyeHold;            // the open air's share of its light; a room's share comes from y metres off, in full from z; w 0: nothing is held — VisualStyles.Hold
+float4 _EyeHoldRooms[128];  // the rooms' shares, four a vector (EyeExposure.Held)
+int StealthStandsIn(float3 p, float3 n)
+{
+    int where = 0;
+    UNITY_BRANCH
+    if (_RoomGIGrid.z > 0.5)
+    {
+        float3 q = p + n * _RoomGIHeights.z;
+        int f = (int)floor(q.y / _RoomGIHeights.x);
+        int2 c = (int2)floor((q.xz - _RoomGIOrigin.xy) * _RoomGIGrid.w);
+        bool open = true;
+        UNITY_BRANCH
+        if (GIInside(f, c))
+        {
+            uint cell = GICell(f, c);
+            where = (int)(cell & GI_ROOM);
+            open = (cell & GI_OUTDOOR) != 0u;
+        }
+        if (open && q.y > _OpenSky.w - 0.5) where = STEALTH_OPEN_AIR;
+    }
+    return where;
+}
+
+// the sky's soft light on what stands in the open: all of it from above, a third from the ground
+float3 StealthOpenSky(int where, float3 n)
+{
+    return where == STEALTH_OPEN_AIR ? _OpenSky.rgb * lerp(0.35, 1.0, n.y * 0.5 + 0.5) : 0.0;
+}
+
+// The share of its light a surface is drawn with for the eye as it is used to its own room now: a brighter room far off and
+// the daylight outside are not brightened with it (EyeExposure.Held).
+float StealthEyeHeld(int where, float3 p)
+{
+    float held = 1.0;
+    UNITY_BRANCH
+    if (_EyeHold.w > 0.5)
+    {
+        if (where == STEALTH_OPEN_AIR) held = _EyeHold.x;
+        else if (where > 0 && where <= 512)
+        {
+            int r = where - 1;
+            held = lerp(1.0, _EyeHoldRooms[r >> 2][r & 3], smoothstep(_EyeHold.y, _EyeHold.z, distance(p, _WorldSpaceCameraPos)));
+        }
+    }
+    return held;
+}
+
 // (the square of what is packed, in its own steps: GIScale makes light of it, once for the whole read)
 float3 GIRaw(uint c)
 {
@@ -172,7 +226,51 @@ float3 RoomGIReadFrom(float3 p, float3 off, float3 n, bool direct, bool move)
 
 float3 RoomGIRead(float3 p, float3 n, bool direct) { return RoomGIReadFrom(p, n, n, direct, !direct); }
 
-float3 RoomGIAt(float3 p, float3 n) { return RoomGIRead(p, n, false); }
+// The lifts' cabs near the camera (LiftCabLights.cs): steel boxes under a lamp of their own, outside every room. Each its
+// middle and half its size, square to the axes, and the light on its six inner faces (+x, -x, +y, -y, +z, -z the way
+// they look; w: how bright such a face looks over that light).
+#define LIFT_CABS 3
+float _LiftCabCount;
+float4 _LiftCabBox[LIFT_CABS * 2];
+float4 _LiftCabLight[LIFT_CABS * 6];
+// The cab a surface looks into (-1: none).
+int StealthLiftCab(float3 p, float3 n)
+{
+    int cab = -1;
+    UNITY_BRANCH
+    if (_LiftCabCount > 0.5)
+    {
+        float3 q = p + n * 0.1;
+        [loop] for (int i = 0; i < min((int)_LiftCabCount, LIFT_CABS); i++)
+            if (all(abs(q - _LiftCabBox[i * 2].xyz) < _LiftCabBox[i * 2 + 1].xyz + 0.02)) cab = i;
+    }
+    return cab;
+}
+// the light that falls there on what looks along n
+float3 StealthLiftCabLight(int cab, float3 n)
+{
+    float3 sq = n * n;
+    int3 i = cab * 6 + int3(n.x >= 0.0 ? 0 : 1, n.y >= 0.0 ? 2 : 3, n.z >= 0.0 ? 4 : 5);
+    return (sq.x * _LiftCabLight[i.x].rgb + sq.y * _LiftCabLight[i.y].rgb + sq.z * _LiftCabLight[i.z].rgb) * _RoomGIStrength;
+}
+// and what is seen there along r: the faces that look back (rough steel sees more of all of them)
+float3 StealthLiftCabSeen(int cab, float3 r, float rough)
+{
+    float3 sq = lerp(r * r, 0.3333, rough);
+    int3 i = cab * 6 + int3(r.x >= 0.0 ? 1 : 0, r.y >= 0.0 ? 3 : 2, r.z >= 0.0 ? 5 : 4);
+    float4 x = _LiftCabLight[i.x], y = _LiftCabLight[i.y], z = _LiftCabLight[i.z];
+    return (sq.x * x.rgb * x.w + sq.y * y.rgb * y.w + sq.z * z.rgb * z.w) * _RoomGIStrength;
+}
+
+float3 RoomGIAt(float3 p, float3 n)
+{
+    int cab = StealthLiftCab(p, n);
+    float3 light = 0.0;
+    UNITY_BRANCH
+    if (cab >= 0) light = StealthLiftCabLight(cab, n);
+    else light = RoomGIRead(p, n, false);
+    return light;
+}
 // (of that, the light straight from the fixtures the room carries)
 float3 RoomGIDirectAt(float3 p, float3 n) { return RoomGIRead(p, n, true); }
 
@@ -189,8 +287,9 @@ float4 _LampBakePlan;                   // plan cells along x, along z, plan cel
 float4 _LampBakeTune;                   // the map is read this many cells off the surface, the room this many metres off it, a light's height may be this far from its cell's
 float _LampBake;                        // (5: the one light path — no fixture is a light, a surface walks its room's fixtures, below) 0: none, the game as it was; 1: a room's own fixtures read the map; 2: and a fixture without a shadow map stops at the plan's walls (a frame-cost run); 3 and up: a fixture lights its own room alone, the rooms behind its doorways take its light from the doors' map
 // The light through the doorways (LampBakeDoors.cs, step 3 of the render plan): a second map on the same grid — what
-// comes through the room's openings from the fixtures of the rooms behind them, for a surface facing up (r), across x
-// (g), across z (b), square-rooted, and the byte of the opening most of it came through (a; 0 none) — and a table (x that
+// comes through the room's opening that gives the point the most from the fixtures of the room behind it, for a surface
+// facing up (r), across x (g), across z (b), square-rooted, and that opening's byte (a; 0 none); over all of it along y
+// the same again for the opening that gives the point the next most — and a table (x that
 // byte, y the lit room's colour) of what that opening gives now: the room behind as it burns, its door as far as it is open.
 TEXTURE3D(_LampBakeDoorTex);            // (rgb read with sampler_LinearClamp, the byte loaded)
 TEXTURE2D(_LampBakeDoors);              // (loaded)
@@ -275,9 +374,11 @@ bool StealthLampBakeFixture(float4 lampAt, out float room)
 }
 
 // The light a surface in a room (its colour in the table) gets through the room's openings from the fixtures of the rooms
-// behind them, as they burn and as their doors stand now — LampBakeDoors.Light and Entry, line for line: the map's three
-// values, each by the normal's part along it (flatN places the read, N weighs it), times the table's entry of the opening
-// the nearest point names. Diffuse light only.
+// behind them, as they burn and as their doors stand now — LampBakeDoors.Read, Light and Entry, line for line: the map's
+// three values, each by the normal's part along it (flatN places the read, N weighs it), times the table's entry of the
+// opening the light came through. Every opening the eight points round the place name counts by its own light there: a
+// point whose strongest opening is another one, or a shut one, does not cut the light at its cell's side. Where all eight
+// name the same two openings (most of a lit floor) two filtered reads give the same. Diffuse light only.
 float3 StealthLampBakeDoorLight(float3 P, float3 flatN, float3 N, float room)
 {
     float3 light = 0.0;
@@ -286,13 +387,54 @@ float3 StealthLampBakeDoorLight(float3 P, float3 flatN, float3 N, float room)
     if (room > 0.5 && StealthLampBakeAt(P, flatN, at))
     {
         float3 size = float3(_LampBakeSize.x, _LampBakeSize.y * _LampBakeSize.w, _LampBakeSize.z);
-        float door = round(LOAD_TEXTURE3D(_LampBakeDoorTex, int3(clamp(at, 0.0, size - 1.0))).a * 255.0);
+        float3 uvw = at / float3(size.x, size.y * 2.0, size.z);
+        float4 a = SAMPLE_TEXTURE3D_LOD(_LampBakeDoorTex, sampler_LinearClamp, uvw, 0);
         UNITY_BRANCH
-        if (door > 0.5)
+        if (a.a > 0.0)
         {
-            float3 s = SAMPLE_TEXTURE3D_LOD(_LampBakeDoorTex, sampler_LinearClamp, at / size, 0).rgb;
+            float4 b = SAMPLE_TEXTURE3D_LOD(_LampBakeDoorTex, sampler_LinearClamp, uvw + float3(0.0, 0.5, 0.0), 0);
             float3 w = float3(max(N.y, 0.0), abs(N.x), abs(N.z));
-            light = LOAD_TEXTURE2D(_LampBakeDoors, int2((int)door, (int)room)).rgb * dot(w, s * s);
+            int3 here = int3(clamp(at, 0.0, size - 1.0)), over = int3(0, (int)size.y, 0);
+            float first = round(LOAD_TEXTURE3D(_LampBakeDoorTex, here).a * 255.0), second = 0.0;
+            UNITY_BRANCH
+            if (b.a > 0.0) second = round(LOAD_TEXTURE3D(_LampBakeDoorTex, here + over).a * 255.0);
+            UNITY_BRANCH
+            if (abs(a.a * 255.0 - first) <= 0.02 && abs(b.a * 255.0 - second) <= 0.02)
+            {
+                if (first > 0.5) light += LOAD_TEXTURE2D(_LampBakeDoors, int2((int)first, (int)room)).rgb * dot(w, a.rgb * a.rgb);
+                if (second > 0.5) light += LOAD_TEXTURE2D(_LampBakeDoors, int2((int)second, (int)room)).rgb * dot(w, b.rgb * b.rgb);
+            }
+            else
+            {
+                float4 v[16]; // (a point's light through one opening by the point's share of the place; a: the opening)
+                float3 from = floor(at - 0.5), t = at - 0.5 - from;
+                int i, j;
+                UNITY_UNROLL
+                for (i = 0; i < 16; i++)
+                {
+                    int3 o = int3(i & 1, (i >> 1) & 1, (i >> 2) & 1);
+                    float3 k = lerp(1.0 - t, t, float3(o));
+                    v[i] = LOAD_TEXTURE3D(_LampBakeDoorTex, int3(clamp(from + float3(o), 0.0, size - 1.0)) + (i > 7 ? over : int3(0, 0, 0)));
+                    v[i] = float4(v[i].rgb * (k.x * k.y * k.z), round(v[i].a * 255.0));
+                }
+                UNITY_LOOP
+                for (i = 0; i < 16; i++)
+                {
+                    float door = v[i].a;
+                    if (door < 0.5) continue;
+                    // (the opening's light at the points that name it, met once: at the first of them)
+                    float3 s = 0.0;
+                    bool met = false;
+                    UNITY_UNROLL
+                    for (j = 0; j < 16; j++)
+                        if (v[j].a == door)
+                        {
+                            met = met || j < i;
+                            s += v[j].rgb;
+                        }
+                    if (!met) light += LOAD_TEXTURE2D(_LampBakeDoors, int2((int)door, (int)room)).rgb * dot(w, s * s);
+                }
+            }
         }
     }
     return light;

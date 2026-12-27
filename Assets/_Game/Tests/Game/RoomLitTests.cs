@@ -16,15 +16,18 @@ namespace Stealth.Tests
             foreach (string guid in AssetDatabase.FindAssets("t:Material", new[] { "Assets/_Game" }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
-                if (!path.EndsWith(".mat") || path.StartsWith("Assets/_Game/Art/Materials/City/")) continue;
+                if (!path.EndsWith(".mat")) continue;
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                 if (m == null || !MaterialGloss.Plain(m.shader)) continue;
                 bool clear = m.renderQueue >= (int)RenderQueue.Transparent;
-                // (a see-through layer — a stain, a web — reads the room's light as the surface under it does; glass stays URP's)
+                // (a see-through layer — a stain, a web — reads the room's light as the surface under it does; glass has a shader of its own, water stays URP's)
                 bool layer = clear && MaterialGloss.Layer(m.name);
-                Assert.AreEqual(clear && !layer ? MaterialGloss.LitShader : MaterialGloss.RoomLitShader, m.shader.name, $"{path} — run the asset build (RoomLitBuilder)");
+                Assert.AreEqual(!clear || layer ? MaterialGloss.RoomLitShader : MaterialGloss.Glass(m.name) ? MaterialGloss.GlassShader : MaterialGloss.LitShader, m.shader.name, $"{path} — run the asset build (RoomLitBuilder)");
+                // (the shader draws a layer under its coverage by this switch alone: without it a stain is a solid sheet)
+                Assert.AreEqual(layer, m.IsKeywordEnabled("_STEALTH_LAYER"), $"{path} — run the asset build (RoomLitBuilder)");
                 if (layer)
                 {
+                    Assert.IsTrue(m.shader.keywordSpace.FindKeyword("_STEALTH_LAYER").isValid, "Stealth/Lit does not know the layers' switch");
                     layers++;
                     Assert.AreEqual((float)BlendMode.One, m.GetFloat("_SrcBlend"), $"{path}: our shader hands a layer's colour out under its coverage");
                     Assert.AreEqual((float)BlendMode.OneMinusSrcAlpha, m.GetFloat("_DstBlend"), path);

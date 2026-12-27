@@ -16,7 +16,9 @@ namespace Stealth.Dev
     /// the longest corridor: the room as the game lit it, then with every fixture burning, from two corners; each view's
     /// frame time over three seconds. With the bake on it logs what was baked (points, megabytes, what cast, what could
     /// not, how long) and, with "-show", adds shots of the share each surface reads (a second pass, after the pictures). "-rooms n" — how many rooms (6).
-    /// "-housekind" — the house (a hospital). "-only id" — that room alone. "-lampstate" — with each view, how the lamps of
+    /// "-housekind" — the house (a hospital; "asis": the run's own first one).
+    /// "-crawls n" — n crawl ways between a dark room and a room with fixtures, from the dark side, the room behind lit;
+    /// "-corridors n" — the n longest corridors as the house has them, from each end: along the ceiling, and level. "-only id" — that room alone. "-lampstate" — with each view, how the lamps of
     /// the rooms around the eye are lit (drawn by a Light, with a shadow map or without, carried by the room's solved
     /// light, or dark) and what the probes carry on the floor just outside each side of the room.
     /// Step 3 of the render plan: "-show 3" shows the light through the doorways alone in the second pass; "-doors n" — n
@@ -51,7 +53,9 @@ namespace Stealth.Dev
             var kind = Enum.TryParse<HouseKind>(Arg("-housekind"), out var k) ? k : HouseKind.Hospital;
             yield return new WaitForSeconds(6f);
             var before = ActiveLevel.Layout;
-            GameManager.Instance.StartHouseServer(kind);
+            bool asLoaded = Arg("-housekind") == "asis";
+            if (asLoaded) before = null; // (the run's own first house: what a player who starts this seed walks into)
+            else GameManager.Instance.StartHouseServer(kind);
             float t0 = Time.realtimeSinceStartup;
             while ((ActiveLevel.Layout == null || ActiveLevel.Layout == before) && Time.realtimeSinceStartup - t0 < 60f) yield return null;
             t0 = Time.realtimeSinceStartup;
@@ -236,6 +240,63 @@ namespace Stealth.Dev
                 }
                 Log($"lampbake: {done} doorways shot");
             }
+            // The crawl ways: a dark room, the room behind the grille forced lit — the light through the slats.
+            IEnumerator Crawls(int most)
+            {
+                int done = 0;
+                foreach (var d in l.Doorways.Where(x => x.Kind == EdgeType.Vent && x.RoomA >= 0 && x.RoomB >= 0).ToList())
+                {
+                    if (done >= most) break;
+                    int dark = !litRooms.Contains(d.RoomA) ? d.RoomA : !litRooms.Contains(d.RoomB) ? d.RoomB : -1;
+                    if (dark < 0) continue;
+                    int bright = dark == d.RoomA ? d.RoomB : d.RoomA;
+                    var lamps = RoomLight.All.Where(x => x != null && x.Room == bright && !x.Dead).ToList();
+                    var room = l.Rooms.FirstOrDefault(r => r.Id == dark);
+                    if (room == null || room.Levels != 1 || lamps.Count == 0) continue;
+                    var inward = d.Rotation * Vector3.forward;
+                    if (l.RoomAt(d.Position + inward * 0.6f + Vector3.up)?.Id != dark) inward = -inward;
+                    var eye = d.Position + inward * 3f + Vector3.Cross(Vector3.up, inward) * 0.8f;
+                    eye.y = room.Center.y;
+                    if (l.RoomAt(eye)?.Id != dark) { eye = d.Position + inward * 2f; eye.y = room.Center.y; }
+                    if (l.RoomAt(eye)?.Id != dark) continue;
+                    foreach (var lamp in lamps) lamp.Force(true);
+                    LookFrom(eye, d.Position + inward * 0.5f + Vector3.up * 0.7f);
+                    yield return Anewed($"crawl way {l.Doorways.IndexOf(d)}");
+                    yield return new WaitForSeconds(6f); // (the eye gets used to the dark)
+                    Log($"lampbake: crawl way {l.Doorways.IndexOf(d)}{(d.High ? " (high)" : "")} between dark room {dark} {room.Type} and lit room {bright}");
+                    yield return Shot($"crawl{l.Doorways.IndexOf(d)}");
+                    foreach (var lamp in lamps) lamp.Force(false);
+                    yield return new WaitForSeconds(1f);
+                    done++;
+                }
+                Log($"lampbake: {done} crawl ways shot");
+            }
+            if (int.TryParse(Arg("-crawls"), out int crawls) && crawls > 0) yield return Crawls(Mathf.Min(crawls, 12));
+
+            // The corridors: nothing forced, from both ends of the longest arm — the fixtures' rows, and the far room.
+            IEnumerator Corridors(int most)
+            {
+                foreach (var r in l.Rooms.Where(x => x.Levels == 1 && x.Type is RoomType.Corridor or RoomType.Hall && x.Rects.Count > 0).OrderByDescending(x => x.Rects.Max(c => Mathf.Max(c.width, c.height))).ThenBy(x => x.Id).Take(most).ToList())
+                {
+                    var c = r.Rects.OrderByDescending(x => Mathf.Max(x.width, x.height)).First();
+                    bool alongX = c.width >= c.height;
+                    var mid = new Vector3(c.center.x * HousePlan.Res, r.Center.y, c.center.y * HousePlan.Res);
+                    var half = (alongX ? Vector3.right * c.width : Vector3.forward * c.height) * (HousePlan.Res * 0.5f) - (alongX ? Vector3.right : Vector3.forward) * 0.8f;
+                    foreach (int end in new[] { -1, 1 })
+                    {
+                        Vector3 from = mid + half * end, to = mid - half * end;
+                        LookFrom(from, to + Vector3.up * 1.5f);
+                        yield return Anewed($"corridor {r.Id}");
+                        yield return new WaitForSeconds(6f);
+                        yield return Shot($"corridor{r.Id}_{(end < 0 ? "a" : "b")}");
+                        LookFrom(from, from + (to - from).normalized * 4f + Vector3.up * 2.6f);
+                        yield return new WaitForSeconds(1.5f);
+                        yield return Shot($"corridor{r.Id}_{(end < 0 ? "a" : "b")}_ceiling");
+                    }
+                }
+            }
+            if (int.TryParse(Arg("-corridors"), out int corridors) && corridors > 0) yield return Corridors(Mathf.Min(corridors, 12));
+
             if (int.TryParse(Arg("-doors"), out int doors) && doors > 0) yield return Doors(Mathf.Min(doors, 12));
 
             // What moves: in the rooms the house lights with the fewest fixtures (one, where it has such rooms — an

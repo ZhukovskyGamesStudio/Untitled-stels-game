@@ -616,6 +616,8 @@ namespace Stealth.Level
 
         /// <summary>Below this height a point is underground (the basement and its tunnels, the sewer): never in the street's gas, never on the map.</summary>
         public const float Underground = -1.5f;
+        /// <summary>A lamp lower than this hangs under the lowest floor, in a shaft or below it (a shaft's top lamp is over <see cref="Underground"/>).</summary>
+        public const float UnderFloors = -0.5f;
 
         /// <summary>The furniture showroom of the cheat panel, once built here (<see cref="FurnitureShowroom"/>): its platform and its height; no gas on it.</summary>
         [System.NonSerialized] public Rect Showroom;

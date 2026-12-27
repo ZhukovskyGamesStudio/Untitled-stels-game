@@ -71,6 +71,19 @@ namespace Stealth.Level
         }
 
         OpenTween m_Open;
+        static readonly System.Collections.Generic.List<ShaftHatch> s_Standing = new();
+
+        /// <summary>How far the lid with this key stands open now, 0…1 (no such lid: 0).</summary>
+        public static float OpenShare(int key)
+        {
+            foreach (var hatch in s_Standing)
+                if (hatch.Key == key) return hatch.m_Open.Smooth;
+            return 0f;
+        }
+
+        /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ForgetStanding() => s_Standing.Clear();
         static readonly int EmissionId = Shader.PropertyToID("_EmissionColor"), BaseColorId = Shader.PropertyToID("_BaseColor");
 
         Quaternion m_LidBase = Quaternion.identity;
@@ -174,6 +187,7 @@ namespace Stealth.Level
         protected override void OnEnable()
         {
             base.OnEnable();
+            s_Standing.Add(this);
             (m_Watch ??= new KeyWatch(this, Follow)).Set(Key);
             Follow();
         }
@@ -181,6 +195,7 @@ namespace Stealth.Level
         protected override void OnDisable()
         {
             base.OnDisable();
+            s_Standing.Remove(this);
             m_Watch?.Stop();
             m_Swing?.Stop();
         }

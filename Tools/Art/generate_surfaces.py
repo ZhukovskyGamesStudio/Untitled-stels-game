@@ -442,6 +442,30 @@ def pane():
     print(f"wrote pane: smooth {smooth.mean():.3f} min {smooth.min():.2f} share below 0.9 {np.mean(smooth < 0.9):.3f}")
 
 
+def film():
+    """What lies on the glass of furniture that is used and wiped now and then (tileable, one tile about a metre): a thin
+    uneven film of dust, the cloth's strokes through it, the soft smears of hands. Clean glass between them takes a little of
+    the view behind and scatters nothing. Alpha: what the pane takes of the view; colour: of that, what it throws back."""
+    dust = 0.55 + 0.45 * np.clip(0.5 + 0.35 * band(71, 1.5, 7), 0, 1)
+    # the strokes: long along the wipe, thin across it, the wipe itself a slow curve (whole cycles over the tile: it repeats)
+    bend = 0.05 * np.sin(2 * np.pi * X) + 0.03 * band(72, 1, 3)
+    at = [((Y + bend) * N) % N, (X * N) % N]
+    strokes = ndimage.map_coordinates(band(73, 3, 90, sx=0.06, sy=1.0, fall=0.6), at, order=1, mode="wrap")
+    wiped = blobs(74, 1.5, 5, 0.6, 0.6)                        # where the cloth went
+    dust *= 1 - 0.4 * wiped * step(-1.0, 2.2, strokes)
+    smears = blobs(75, 5, 40, 0.12, 1.1, sx=0.7, fall=1.6) * blobs(76, 1.5, 4, 0.4, 0.8) * (0.55 + 0.45 * unit(band(77, 60, 160, sx=0.25)))   # (dragged a little, streaked by the skin)
+    lies = 0.045 * dust + 0.022 * wiped * step(0.9, 2.8, strokes) + 0.035 * smears
+    clean = 0.07
+    alpha = clean + lies
+    colour = (np.array([0.012, 0.018, 0.016]) * clean + np.array([0.50, 0.49, 0.46]) * lies[..., None]) / alpha[..., None]   # (linear)
+    colour = np.where(colour <= 0.0031308, colour * 12.92, 1.055 * np.maximum(colour, 1e-6) ** (1 / 2.4) - 0.055)
+    folder = os.path.join(OUT, "pane")
+    os.makedirs(folder, exist_ok=True)
+    img = np.concatenate([colour, alpha[..., None]], -1)
+    Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(folder, "film.png"), optimize=True)
+    print(f"wrote pane/film: dust {lies.mean():.3f} most {lies.max():.3f}, takes {alpha.mean():.3f}")
+
+
 SURFACES = [powdercoat, gloss, anodised, plastic, plastic_rough, laminate, fabric, wool, cloth, felt, leather, rubber, steel, ceramic, cardboard, paper, wood, oak,
             timber, leaf, stone, wallpaint]
 
@@ -488,3 +512,5 @@ if __name__ == "__main__":
             flat()
         if not args or "pane" in args:              # (a mask only: not in SURFACES, which the contact sheet reads whole)
             pane()
+        if not args or "film" in args:              # (the furniture's glass: in the pane's folder)
+            film()

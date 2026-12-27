@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Stealth.Configs;
@@ -22,9 +23,6 @@ namespace Stealth.Tests
             Assert.AreEqual(2, RoomProbes.Next(new List<RoomProbes.State> { P(0f, age: 99f), P(8f, stale: true), P(2f, stale: true) }), "the nearest stale one");
             Assert.AreEqual(0, RoomProbes.Next(new List<RoomProbes.State> { P(0f, age: RoomProbes.RefreshEvery + 1f), P(2f, age: 99f) }), "only the room the camera stands in is refreshed by age");
             Assert.AreEqual(-1, RoomProbes.Next(new List<RoomProbes.State> { P(RoomProbes.Reach + 1f, taken: false) }), "too far: its lamps are not drawn");
-            var dark = P(0f, taken: false);
-            dark.Dark = true;
-            Assert.AreEqual(-1, RoomProbes.Next(new List<RoomProbes.State> { dark }), "its lamps are out: no picture is taken");
         }
 
         [Test]
@@ -34,7 +32,7 @@ namespace Stealth.Tests
             Assert.AreEqual(0f, RoomProbes.Share(0f, 2f), "the lamps are out: the room mirrors nothing, at once");
             Assert.AreEqual(0.5f, RoomProbes.Share(1f, 2f), 1e-4f);
             Assert.AreEqual(1f, RoomProbes.Share(3f, 2f), "never brighter than it was taken");
-            Assert.AreEqual(0f, RoomProbes.Share(0f, 0f), "a dark room mirrors nothing: its picture would be of whoever walked through with a flashlight");
+            Assert.AreEqual(1f, RoomProbes.Share(0f, 0f), "a dark room mirrors itself, dark: with no picture its glass showed the lit room whose box it stood in");
             Assert.AreEqual(RoomProbes.Share(1f, 2f), RoomProbes.Share(0.1f, 0.2f), 1e-4f, "by the change, not by how many lamps the room has");
             Assert.IsFalse(RoomProbes.Stale(2f, 2.02f));
             Assert.IsTrue(RoomProbes.Stale(0f, 2f));
@@ -43,23 +41,51 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void AProbeStandsInsideItsRoomAndFillsItFloorToCeiling()
+        public void ProbesStandInsideTheirRoomAndFillItFloorToCeiling()
         {
-            foreach (int seed in new[] { 7, 42 })
-            {
-                var l = LevelGenerator.Generate(seed, 2);
+            int several = 0, probes = 0;
+            foreach (var l in new[] { LevelGenerator.Generate(7, 2), LevelGenerator.Generate(42, 2), TestHouses.First(HouseKind.Hospital, 1, seed => 2 + seed % 4).First(), TestHouses.First(HouseKind.Headquarters, 1, seed => 2 + seed % 4).First() })
                 foreach (var r in l.Plan.Rooms)
                 {
-                    var (eye, centre, size) = RoomProbes.Box(r);
-                    var box = new Bounds(centre, size);
-                    Assert.IsTrue(box.Contains(eye), $"seed {seed}, room {r.Id}: the eye is outside its box");
-                    Assert.AreEqual(r.Id, l.Plan.SpaceAt(r.Floor, new Vector2(eye.x, eye.z)), $"seed {seed}, room {r.Id}: the eye is not in its room");
-                    Assert.AreEqual(LevelLayout.FloorY(r.Floor), box.min.y, 1e-3f);
-                    Assert.GreaterOrEqual(size.y, LevelMetrics.WallHeight - 1e-3f);
-                    Assert.AreEqual(r.Bounds.width, size.x, 1e-3f);
-                    Assert.AreEqual(r.Bounds.height, size.z, 1e-3f);
+                    var boxes = RoomProbes.Boxes(l.Plan, r);
+                    probes += boxes.Count;
+                    Assert.IsNotEmpty(boxes);
+                    if (boxes.Count > 1) several++;
+                    string at = $"seed {l.Seed}, room {r.Id}";
+                    foreach (var (eye, centre, size) in boxes)
+                    {
+                        var box = new Bounds(centre, size);
+                        Assert.IsTrue(box.Contains(eye), $"{at}: the eye is outside its box");
+                        Assert.AreEqual(r.Id, l.Plan.SpaceAt(r.Floor, new Vector2(eye.x, eye.z)), $"{at}: the eye is in another room");
+                        if (boxes.Count > 1) Assert.GreaterOrEqual(Mathf.Min(size.x, size.z), RoomProbes.Narrow, $"{at}: a sliver with a picture of its own");
+                        Assert.AreEqual(LevelLayout.FloorY(r.Floor), box.min.y, 1e-3f);
+                        Assert.GreaterOrEqual(size.y, LevelMetrics.WallHeight - 1e-3f);
+                        Assert.LessOrEqual(size.x, r.Bounds.width + 2f * RoomProbes.Past + 1e-3f, at);
+                        Assert.LessOrEqual(size.z, r.Bounds.height + 2f * RoomProbes.Past + 1e-3f, at);
+                        float length = Mathf.Max(size.x, size.z), across = Mathf.Min(size.x, size.z);
+                        Assert.IsTrue(length <= RoomProbes.Longest + 1f || length <= 2f * across + 1f, $"{at}: {size} is one picture stretched along a corridor");
+                    }
+                    for (int z = 0; z < l.Plan.NZ; z++)
+                        for (int x = 0; x < l.Plan.NX; x++)
+                        {
+                            if (l.Plan.KindAt(r.Floor, x, z) != CellKind.Room || l.Plan.IdAt(r.Floor, x, z) != r.Id) continue;
+                            var p = new Vector3((x + 0.5f) * HousePlan.Res, LevelLayout.FloorY(r.Floor) + 1f, (z + 0.5f) * HousePlan.Res);
+                            Assert.IsTrue(boxes.Any(b => new Bounds(b.centre, b.size).Contains(p)), $"{at}: its floor at {p} is in no picture's box");
+                        }
                 }
-            }
+            Assert.Greater(several, 0, "a corridor has several");
+            Debug.Log($"{probes} probes");
+        }
+
+        [Test]
+        public void ARoomUpstairsCountsAsFartherThanOneAlongTheCorridor()
+        {
+            var eye = new Vector3(0f, 1.7f, 0f);
+            float along = RoomProbes.Away(new Bounds(new Vector3(12f, 1.5f, 0f), new Vector3(4f, 3f, 4f)), eye);
+            float above = RoomProbes.Away(new Bounds(new Vector3(0f, LevelMetrics.FloorHeight + 1.5f, 0f), new Vector3(4f, 3f, 4f)), eye);
+            Assert.AreEqual(10f, along, 1e-3f);
+            Assert.Greater(above, along);
+            Assert.AreEqual(0f, RoomProbes.Away(new Bounds(eye, Vector3.one), eye));
         }
 
         [Test]

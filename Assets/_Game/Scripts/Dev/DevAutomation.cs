@@ -740,6 +740,7 @@ namespace Stealth.Dev
             m_Scenarios["finish"] = RoomExport.FinishScenario;
             m_Scenarios["audit"] = RoomExport.AuditScenario;
             m_Scenarios["weather"] = Weather.WeatherScenario;
+            m_Scenarios["terrace"] = Weather.TerraceScenario;
             m_Scenarios["sky"] = Sky.SkyScenario;
             m_Scenarios["tonemap"] = Tonemap.TonemapScenario;
         }

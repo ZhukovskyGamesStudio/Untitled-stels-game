@@ -23,8 +23,9 @@ float4 _GridMin;                 // the corner of the storey's slab of points (i
 StructuredBuffer<float4> _Fixtures;
 // The doors' pass (_Mode 1; LampBakeDoors.cs, step 3 of the render plan): the light a point gets through its room's
 // openings from the fixtures of the rooms behind them.
-int _Mode;                       // 0: the room's own fixtures' share; 1: the light through the room's openings
+int _Mode;                       // 0: the room's own fixtures' share; 1: the light through the room's openings; 2: how far a room probe sees
 float _DoorMost;                 // the most light a point keeps (LampBakeDoors.Most)
+int _SecondY;                    // how many layers over a point's own its second opening is kept
 #define SIDE_STRIDE 3
 // an opening seen from the room it lights: its middle on the plan (x, z) and the wall's direction; half its width, the
 // heights a way through it lies between, its byte; the first fixture of the room behind and how many they are
@@ -141,11 +142,21 @@ float Facing(float plus, float minus, bool solidPlus, bool solidMinus)
     return max(plus, minus);
 }
 
-// Out, the doors' pass: the light that comes through the room's openings, over _DoorMost and square-rooted, for a surface
-// facing up (r), across x (g), across z (b); a: the byte of the opening most of it came through (0: none; 1: the point is
-// inside a solid — LampBakeFill.compute gives it its neighbours').
-float4 BakeDoors(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, int3 at, inout uint seed, bool whole)
+// The light that came through one opening as the map keeps it: over _DoorMost and square-rooted, for a surface facing up
+// (r), across x (g), across z (b); a: the opening's byte.
+float4 Kept(float3 ep, float3 em, float mark, int met)
 {
+    float3 e = float3(ep.y, Facing(ep.x, em.x, (met & 1) != 0, (met & 2) != 0), Facing(ep.z, em.z, (met & 16) != 0, (met & 32) != 0));
+    return float4(sqrt(saturate(e / max(_DoorMost, 1e-4))), mark / 255.0);
+}
+
+// Out, the doors' pass: the light that comes through the opening that gives the point the most (Kept), and through the
+// one after it (second) — each by itself, for the surfaces to count by what stands in it now: a shut door takes its own
+// light away and not the other's. A third opening's light is left out, even where the first two are shut. a 0: none; 1: the point is inside a solid —
+// LampBakeFill.compute gives it its neighbours'.
+float4 BakeDoors(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, int3 at, inout uint seed, bool whole, out float4 second)
+{
+    second = float4(0.0, 0.0, 0.0, 0.0);
     float cell = _GridMin.w;
     float3 P = _GridMin.xyz + (float3(at) + 0.5) * cell;
     int cx = (int)floor((P.x - _GridMin.x) / _PlanCell), cz = (int)floor((P.z - _GridMin.z) / _PlanCell);
@@ -163,12 +174,21 @@ float4 BakeDoors(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct 
         probe.tMax = cell * 1.5;
         UnifiedRT::Hit hit = UnifiedRT::TraceRayClosestHit(info, accel, 0xFFFFFFFF, probe, UnifiedRT::kRayFlagNone);
         if (!hit.IsValid()) continue;
-        if (!hit.isFrontFace) return float4(0.0, 0.0, 0.0, 1.0);
+        if (!hit.isFrontFace)
+        {
+            second = float4(0.0, 0.0, 0.0, 1.0);
+            return second;
+        }
         met |= 1 << s;
     }
-    if (!whole) return LEAVE; // (a point of another room, in the open: its light has not changed)
-    float3 ep = 0.0, em = 0.0; // (a surface facing +x, +y, +z; one facing -x, -y, -z)
-    float best = 0.0, mark = 0.0;
+    if (!whole)
+    {
+        second = LEAVE;
+        return LEAVE; // (a point of another room, in the open: its light has not changed)
+    }
+    // (the strongest opening's light and the next one's: a surface facing +x, +y, +z; one facing -x, -y, -z; how much; the byte)
+    float3 p1 = 0.0, m1 = 0.0, p2 = 0.0, m2 = 0.0;
+    float best = 0.0, next = 0.0, mark1 = 0.0, mark2 = 0.0;
     for (int o = first; o < first + count; o++)
     {
         float4 s0 = _Sides[o * SIDE_STRIDE], s1 = _Sides[o * SIDE_STRIDE + 1], s2 = _Sides[o * SIDE_STRIDE + 2];
@@ -176,6 +196,7 @@ float4 BakeDoors(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct 
         float2 n = float2(-s0.w, s0.z);
         float mine = dot(s0.xy - P.xz, n);
         float through = 0.0;
+        float3 ep = 0.0, em = 0.0;
         int from = (int)s2.x, to = from + (int)s2.y;
         for (int k = from; k < to; k++)
         {
@@ -202,11 +223,15 @@ float4 BakeDoors(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct 
             em += max(-e, 0.0);
             through += length(e);
         }
-        if (through > best) { best = through; mark = s1.w; }
+        if (through > best)
+        {
+            next = best; p2 = p1; m2 = m1; mark2 = mark1;
+            best = through; p1 = ep; m1 = em; mark1 = s1.w;
+        }
+        else if (through > next) { next = through; p2 = ep; m2 = em; mark2 = s1.w; }
     }
-    if (!(best > 0.0)) return float4(0.0, 0.0, 0.0, 0.0);
-    float3 e = float3(ep.y, Facing(ep.x, em.x, (met & 1) != 0, (met & 2) != 0), Facing(ep.z, em.z, (met & 16) != 0, (met & 32) != 0));
-    return float4(sqrt(saturate(e / max(_DoorMost, 1e-4))), mark / 255.0);
+    if (next > 0.0) second = Kept(p2, m2, mark2, met);
+    return best > 0.0 ? Kept(p1, m1, mark1, met) : float4(0.0, 0.0, 0.0, 0.0);
 }
 
 float Across(float wp, float gp, float wm, float gm, bool solidPlus, bool solidMinus, float any)
@@ -290,17 +315,44 @@ int Asked(int3 at)
     return (int)_OnlyKind[cz * _PlanNX + cx];
 }
 
+// A way from its place on the octahedron laid flat, -1..1 (the core library's UnpackNormalOctQuadEncode, GlassRooms.Way).
+float3 WayOf(float2 f)
+{
+    float3 n = float3(f, 1.0 - abs(f.x) - abs(f.y));
+    float t = max(-n.z, 0.0);
+    n.xy += float2(n.x >= 0.0 ? -t : t, n.y >= 0.0 ? -t : t);
+    return normalize(n);
+}
+
 void RayGenExecute(UnifiedRT::DispatchInfo dispatchInfo)
 {
     UnifiedRT::RayTracingAccelStruct accel = UNIFIED_RT_GET_ACCEL_STRUCT(_AccelStruct);
     int2 thread = int2(dispatchInfo.dispatchThreadID.xy);
+    if (_Mode == 2)
+    {
+        // How far a room probe sees (GlassRooms.cs): a thread a way, its octahedron laid flat as URP lays a probe's picture
+        // in its atlas; from _GridMin, into slice _SlabY, _BoxSizeZ points a side.
+        UnifiedRT::Ray look;
+        look.origin = _GridMin.xyz;
+        look.direction = WayOf((float2(thread) + 0.5) / _BoxSizeZ * 2.0 - 1.0);
+        look.tMin = 0.0;
+        look.tMax = 100.0;
+        UnifiedRT::Hit met = UnifiedRT::TraceRayClosestHit(dispatchInfo, accel, 0xFFFFFFFF, look, UnifiedRT::kRayFlagNone);
+        _Out[uint3(thread.x, thread.y, _SlabY)] = met.IsValid() ? met.hitDistance : 100.0;
+        return;
+    }
     int3 at = int3(thread.x, thread.y / _BoxSizeZ, thread.y % _BoxSizeZ) + int3(_BoxX, _BoxLayer, _BoxZ);
     int asked = Asked(at);
     if (asked == 0) return;
     uint seed = ((uint)at.x * 1973u + (uint)at.z * 9277u + (uint)(at.y + _SlabY) * 26699u + (uint)_Frame * 2654435761u) | 1u;
     Pcg(seed);
     float4 kept;
-    if (_Mode == 1) kept = BakeDoors(dispatchInfo, accel, at, seed, asked == 2);
+    if (_Mode == 1)
+    {
+        float4 second;
+        kept = BakeDoors(dispatchInfo, accel, at, seed, asked == 2, second);
+        if (kept.a >= 0.0) _Out[uint3(at.x, at.y + _SlabY + _SecondY, at.z)] = second;
+    }
     else kept = Bake(dispatchInfo, accel, at, seed, asked == 2);
     if (kept.a < 0.0) return;
     _Out[uint3(at.x, at.y + _SlabY, at.z)] = kept;

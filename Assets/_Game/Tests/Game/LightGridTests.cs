@@ -27,6 +27,28 @@ namespace Stealth.Tests
 
         const int Wall = 7; // (the last column of the first room)
 
+        /// <summary>A cell says whose it is, and the open air is told from a sealed shaft (nobody's either: no sky in it).</summary>
+        [Test]
+        public void ACellTellsItsRoomAndTheOpenAir()
+        {
+            int open = 0;
+            foreach (var l in new[] { LevelGenerator.Generate(7, 2), LevelGenerator.Generate(42, 5) })
+            {
+                var grid = new LightGrid(l.Plan);
+                for (int f = 0; f < grid.Floors; f++)
+                    for (int z = 0; z < grid.NZ; z++)
+                        for (int x = 0; x < grid.NX; x++)
+                        {
+                            uint cell = grid.Cells[(f * grid.NZ + z) * grid.NX + x];
+                            Assert.AreEqual(grid.RoomAt(f, x, z) + 1, (int)(cell & LightGrid.RoomBits), $"{f}: {x}, {z}");
+                            bool outside = l.Plan.KindAt(f, x, z) == CellKind.Outside;
+                            Assert.AreEqual(outside, (cell & LightGrid.Outdoor) != 0u, $"{f}: {x}, {z}");
+                            if (outside) open++;
+                        }
+            }
+            Assert.Greater(open, 0);
+        }
+
         [Test]
         public void AWallShutsTheCellsBesideItAndInsideARoomNothingDoes()
         {
@@ -104,6 +126,10 @@ namespace Stealth.Tests
         {
             string hlsl = System.IO.File.ReadAllText("Assets/_Game/Art/Shaders/RoomGI.hlsl");
             StringAssert.Contains($"#define GI_INSIDE 0x{LightGrid.Inside:X8}u", hlsl);
+            StringAssert.Contains($"#define GI_OUTDOOR 0x{LightGrid.Outdoor:X8}u", hlsl);
+            StringAssert.Contains($"#define GI_ROOM 0x{LightGrid.RoomBits:X}u", hlsl);
+            StringAssert.Contains($"_EyeHoldRooms[{VisualStyles.HeldRooms / 4}]", hlsl);
+            StringAssert.Contains($"where <= {VisualStyles.HeldRooms})", hlsl);
             StringAssert.Contains($"#define GI_SLANTED 0x{LightGrid.Slanted:X8}u", hlsl);
             StringAssert.Contains($"#define GI_OPEN_UP 0x{LightGrid.OpenUp:X8}u", hlsl);
             StringAssert.Contains($"#define GI_BLOCK_X 0x{LightGrid.BlockX:X8}u", hlsl);

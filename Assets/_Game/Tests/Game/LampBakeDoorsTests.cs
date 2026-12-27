@@ -30,7 +30,7 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void ADoorwayIsSeenFromBothItsRoomsAndADuctFromNeither()
+        public void ADoorwayAndACrawlWayAreSeenFromBothTheirRoomsAndALiftFromNeither()
         {
             var sides = LampBakeDoors.Sides(TwoRooms());
             Assert.AreEqual(2, sides.Count);
@@ -45,7 +45,7 @@ namespace Stealth.Tests
                 Assert.Less(side.Low, 0f);
                 Assert.Greater(side.High, LevelMetrics.WallHeight);
             }
-            Assert.IsEmpty(LampBakeDoors.Sides(TwoRooms(EdgeType.Vent)), "a duct passes no lamp's light");
+            Assert.AreEqual(2, LampBakeDoors.Sides(TwoRooms(EdgeType.Vent)).Count, "a crawl way is a straight hole through the wall");
             Assert.IsEmpty(LampBakeDoors.Sides(TwoRooms(EdgeType.Lift)));
             Assert.AreEqual(2, LampBakeDoors.Sides(TwoRooms(EdgeType.Breach)).Count);
         }
@@ -152,6 +152,45 @@ namespace Stealth.Tests
             Assert.AreEqual(colour.x / lum, light.x / (came * 3f * 2.26f * 0.5f), 1e-4f, "in their colour");
             Assert.AreEqual(Vector3.zero, LampBakeDoors.Entry(colour, 3f, 2.26f, 0f), "a shut door");
             Assert.AreEqual(Vector3.zero, LampBakeDoors.Entry(Vector3.zero, 0f, 2.26f, 1f), "a dark room behind");
+        }
+
+        /// <summary>
+        /// A place between the map's points takes each opening's light by itself (<see cref="LampBakeDoors.Read"/>, what the
+        /// shader does): the light of one opening does not stop at the side of a cell whose points name another first, and
+        /// a shut opening's light is not lent to an open one.
+        /// </summary>
+        [Test]
+        public void APlaceBetweenPointsTakesEachOpeningsLightByItself()
+        {
+            // points along x: on the first two sides of the cell opening 1 is the strongest, on the last two opening 2 — both reach all
+            var one = new Vector3(0.5f, 0f, 0f);
+            var two = new Vector3(0.6f, 0f, 0f);
+            var points = new (Vector3, byte)[16];
+            for (int i = 0; i < 8; i++)
+            {
+                bool far = (i & 1) != 0;
+                points[i] = far ? (two, (byte)2) : (one, (byte)1);
+                points[i + 8] = far ? (one, (byte)1) : (two, (byte)2);
+            }
+            // (the second opening's door is shut)
+            Vector3 Table(int opening) => opening == 1 ? Vector3.one : Vector3.zero;
+            for (float x = 0f; x <= 1f; x += 0.1f)
+                Assert.AreEqual(0.25f, LampBakeDoors.Read(points, new Vector3(x, 0.3f, 0.7f), Vector3.up, Table).x, 1e-5f, $"the open doorway's light is even across the cell, at {x}");
+            // the first opening's light ends between the points: it fades, whatever the points beyond name
+            for (int i = 0; i < 8; i++)
+                if ((i & 1) != 0) points[i + 8] = (Vector3.zero, (byte)0);
+            float last = 0.25f;
+            for (float x = 0.05f; x <= 1f; x += 0.05f)
+            {
+                float now = LampBakeDoors.Read(points, new Vector3(x, 0.5f, 0.5f), Vector3.up, Table).x;
+                Assert.Less(now, last, "it fades");
+                Assert.Less(last - now, 0.03f, "and is not cut half way");
+                last = now;
+            }
+            Assert.AreEqual(0f, LampBakeDoors.Read(points, Vector3.right, Vector3.up, Table).x, 1e-5f);
+            // both open: they add up
+            Assert.AreEqual(0.25f + 0f, LampBakeDoors.Read(points, Vector3.zero, Vector3.up, Table).x, 1e-5f);
+            Assert.AreEqual(0.25f + 0.36f, LampBakeDoors.Read(points, Vector3.zero, Vector3.up, _ => Vector3.one).x, 1e-5f);
         }
 
         /// <summary>
@@ -394,6 +433,89 @@ namespace Stealth.Tests
                 request.WaitForCompletion();
                 Assert.IsFalse(request.hasError);
                 Assert.AreEqual(0, At(24, 1, 16).r, "the fixture is out: no light before the doorway");
+            }
+            finally
+            {
+                baker.Dispose();
+                foreach (var mesh in meshes) Object.DestroyImmediate(mesh);
+            }
+        }
+
+        /// <summary>
+        /// Two doorways side by side, a fixture behind each (on the GPU, skipped where there is none): the floor between
+        /// them keeps the light of both, each with its own doorway's byte — the stronger in the map's lower half, the
+        /// other in the upper —, baked whole and baked anew.
+        /// </summary>
+        [Test]
+        public void AFloorLitThroughTwoDoorwaysKeepsTheLightOfEach()
+        {
+            var kit = LampBakeKit.Load();
+            string why = LampBaker.Unsupported(kit);
+            if (why != null) Assert.Ignore(why);
+            var house = TwoRooms();
+            int wall = house.Openings[0].Wall;
+            house.Openings.Clear();
+            foreach (float at in new[] { 1.25f, 2.75f }) house.Openings.Add(new PlanOpening { Wall = wall, Kind = EdgeType.Door, At = at, Width = 1f });
+            var plan = new LightGrid(house);
+            var grid = new LampBakeGrid(Vector2.zero, 8f, 4f, 1, false);
+            var meshes = new[]
+            {
+                Box(new Vector3(-1f, -0.3f, -1f), new Vector3(9f, 0f, 5f)),
+                Box(new Vector3(3.85f, 0f, -0.5f), new Vector3(4.15f, 2.75f, 0.75f)),
+                Box(new Vector3(3.85f, 0f, 1.75f), new Vector3(4.15f, 2.75f, 2.25f)),
+                Box(new Vector3(3.85f, 0f, 3.25f), new Vector3(4.15f, 2.75f, 4.5f)),
+                // (a thin shelf where the two fans meet: the points inside it are filled from those over and under it)
+                Box(new Vector3(1.2f, 0.55f, 1.2f), new Vector3(1.8f, 0.7f, 2.8f)),
+            };
+            var baker = new LampBaker(kit, grid, plan, true);
+            try
+            {
+                foreach (var mesh in meshes) Assert.IsTrue(baker.Add(mesh, 0, Matrix4x4.identity));
+                baker.Build(1 << 16);
+                // (the one behind the doorway at z 1.25 burns twice as bright: it is the strongest between them)
+                LampBaker.Fixture Lamp(float z, float weight) => new() { Face = new Vector3(5f, 2.7f, z), HalfX = 0.28f, HalfZ = 0.28f, Weight = weight, Room = 1, Range = 10f };
+                baker.SetFixtures(new[] { Lamp(0.8f, 1f), Lamp(3.2f, 0.5f) });
+                var sides = LampBakeDoors.Sides(house);
+                LampBakeDoors.Bytes(sides, new Dictionary<int, byte> { [0] = 1, [1] = 2 });
+                baker.SetDoors(sides);
+                foreach (var box in grid.Whole(1 << 16)) baker.Bake(box);
+                baker.Fill(new LampBakeGrid.Box(0, Vector3Int.zero, new Vector3Int(grid.NX, grid.Layers, grid.NZ)));
+                byte near = sides.First(s => s.Room == 0 && s.Centre.y < 2f).Byte, far = sides.First(s => s.Room == 0 && s.Centre.y > 2f).Byte;
+                Assert.AreNotEqual(near, far);
+                void Check(string when)
+                {
+                    var request = AsyncGPUReadback.Request(baker.DoorMap, 0, 0, grid.NX, 0, grid.NY * 2, 0, grid.NZ);
+                    request.WaitForCompletion();
+                    Assert.IsFalse(request.hasError, "the doors' map could not be read back");
+                    Color32 At(int x, int y, int z) => request.GetData<Color32>(z)[x + grid.NX * y];
+                    var first = At(24, 1, 16);
+                    var second = At(24, 1 + grid.NY, 16);
+                    Assert.AreEqual(near, first.a, when + "the stronger doorway first");
+                    Assert.AreEqual(far, second.a, when + "the other one beside it");
+                    Assert.Greater(second.r, 20, when + "with its own light");
+                    // (half the light is 0.71 of its root)
+                    Assert.AreEqual(0.707f, second.r / (float)first.r, 0.12f, when + "each doorway's light by itself, not their sum");
+                    Assert.AreEqual(0, At(48, 1 + grid.NY, 16).r, when + "the lit room has nothing behind its doorways");
+                    int both = 0;
+                    for (int z = 0; z < grid.NZ; z++)
+                    {
+                        var slice = request.GetData<Color32>(z);
+                        for (int i = 0; i < grid.NX * grid.NY; i++)
+                        {
+                            byte one = slice[i].a, two = slice[i + grid.NX * grid.NY].a;
+                            if (one != 0 && two != 0) both++;
+                            if (two != 0) Assert.AreNotEqual(one, two, $"{when}point {i % grid.NX}, {i / grid.NX}, {z} names one doorway twice: its light would be added before it is squared");
+                        }
+                    }
+                    Assert.Greater(both, 100, when + "many points are lit through both");
+                }
+                Check("");
+                var parts = new List<LampBakeGrid.Unit>();
+                var tight = baker.PlanAnew(grid.RoomBox(new Rect(0f, 0f, 4f, 4f), 0), 0, 1, 1, 200_000, parts);
+                baker.BeginAnew(tight, 0, 1);
+                foreach (var part in parts) baker.BakeAnew(part.Box);
+                baker.EndAnew();
+                Check("baked anew: ");
             }
             finally
             {

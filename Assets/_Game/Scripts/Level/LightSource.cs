@@ -42,6 +42,20 @@ namespace Stealth.Level
             }
         }
         static float s_MoonShown = 1f;
+        /// <summary>The share of that the picture draws now, by how well the lamps light the room the eye is in (<see cref="EyeExposure.MoonIn"/>).</summary>
+        public static float MoonShare
+        {
+            get => s_MoonShare;
+            internal set
+            {
+                if (s_MoonShare == value) return;
+                s_MoonShare = value;
+                if (!Application.isPlaying) return;
+                foreach (var source in s_All)
+                    if (source != null && !source.m_Undrawn && source.Light is { } l && l != null && l.type == LightType.Directional) source.Show();
+            }
+        }
+        static float s_MoonShare = 1f;
 
         /// <summary>How bright the glowing lamp diffusers look in the current style (<see cref="Configs.StyleWorld.LampGlow"/>). Visual only.</summary>
         public static float GlowScale = 1f;
@@ -159,7 +173,7 @@ namespace Stealth.Level
             var l = Light;
             if (!m_On || l == null) return;
             // (outside play, and where nothing shows its Light, the number it holds is the game's)
-            float scale = m_Undrawn || !Application.isPlaying ? 1f : s_VisualScale * m_Share * (l.type == LightType.Directional ? s_MoonShown : 1f);
+            float scale = m_Undrawn || !Application.isPlaying ? 1f : s_VisualScale * m_Share * (l.type == LightType.Directional ? s_MoonShown * s_MoonShare : 1f);
             m_Shown = m_Raw * scale;
             if (l.intensity != m_Shown) l.intensity = m_Shown;
         }
@@ -204,6 +218,7 @@ namespace Stealth.Level
             s_VisualScale = 1f;
             GlowScale = 1f;
             s_MoonShown = 1f;
+            s_MoonShare = 1f;
             CeilingGlow = default;
             LampPool = default;
         }
