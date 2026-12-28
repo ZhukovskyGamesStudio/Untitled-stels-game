@@ -20,7 +20,7 @@ namespace Stealth.Level
                 Shader.SetGlobalFloat(GlassFullId, value > 0f ? 1f / value : 1f); // (glass mirrors the whole of the picture: Glass.hlsl)
             }
         }
-        static float s_Strength;
+        static float s_Strength; // survives Play: no, ResetStatics puts it back through Strength
         static readonly int GlassFullId = Shader.PropertyToID("_GlassFull");
 
         readonly List<RoomProbes.State> m_States = new();

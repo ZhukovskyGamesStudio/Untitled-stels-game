@@ -79,16 +79,21 @@ namespace Stealth.UI
         /// <summary>The upgraded minimap (in the hand): the devices by their pictures, the locked doors and the crates, searched or not.</summary>
         public bool Upgraded { get; set; }
 
-        ExplorationMap m_Full;
+        static ExplorationMap s_Full;
+        static readonly Unity.Profiling.ProfilerMarker s_FullMark = new("Map.Full"), s_SketchMark = new("Map.Sketch"), s_InkMark = new("Map.Ink"), s_IconsMark = new("Map.Icons");
 
-        /// <summary>Every tile of this house seen: what a map terminal shows (built once per house on this peer).</summary>
-        ExplorationMap FullMap(LevelLayout layout)
+        /// <summary>Every tile of this house seen: what a map terminal shows (built once per house on this peer, for the views of all its floors).</summary>
+        static ExplorationMap FullMap(LevelLayout layout)
         {
-            if (m_Full != null && m_Full.Layout == layout) return m_Full;
-            m_Full = new ExplorationMap(layout);
-            m_Full.RevealAll();
-            return m_Full;
+            if (s_Full != null && s_Full.Layout == layout) return s_Full;
+            using var mark = s_FullMark.Auto();
+            s_Full = new ExplorationMap(layout);
+            s_Full.RevealAll();
+            return s_Full;
         }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => s_Full = null;
 
         // the icons' fills (outlined pictures and marks in colours that read on the blueprint's dark blue)
         static readonly Color RobotColor = UiPalette.AlertText, DeviceColor = UiPalette.MarkOrange, HackedColor = UiPalette.EtchFaint.A(0.7f),
@@ -138,6 +143,7 @@ namespace Stealth.UI
             var centre = FollowPlayer ? me2 : new Vector2(layout.SizeX, layout.SizeZ) / 2f;
             Content.anchoredPosition = -centre * scale;
 
+            using var mark = s_IconsMark.Auto();
             m_Icons.Begin();
             float radius = Mathf.Min(size.x, size.y) / 2f - 9f;
             float now = Time.time;
@@ -267,7 +273,8 @@ namespace Stealth.UI
 
         void Draw(ExplorationMap map, int floor, float scale)
         {
-            MapSketch.Build(map, floor, ActiveLevel.Shell?.Props, m_Rects);
+            using (s_SketchMark.Auto()) MapSketch.Build(map, floor, ActiveLevel.Shell?.Props, m_Rects);
+            using var mark = s_InkMark.Auto();
             InkOf(m_Rects, scale, m_Walls);
             m_LabelAt.Clear();
             Plan.Show(m_Rects, scale, PartColors);

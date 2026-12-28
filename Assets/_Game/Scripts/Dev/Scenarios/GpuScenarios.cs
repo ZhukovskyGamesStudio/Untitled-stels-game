@@ -93,8 +93,7 @@ namespace Stealth.Dev
                     return () => { foreach (var x in changed) if (x != null) x.shadows = LightShadows.Soft; };
                 }),
                 ("ssao half resolution", () => SsaoParam("Downsample", true)),
-                ("ssao blur low", () => SsaoParam("BlurQuality", "Low")),
-                ("ssao samples low", () => SsaoParam("SampleCount", "Low")),
+                ("ssao samples medium", () => SsaoParam("SampleCount", "Medium")),
                 ("ssao off", () => Off(ssao)),
                 ("ssr min smoothness 0.4", () => Param(ssr?.minimumSmoothness, 0.4f)),
                 ("ssr box blur", () => Param(ssr?.roughnessFilter, ScreenSpaceReflectionVolumeSettings.RoughReflectionsQuality.BoxBlur)),
@@ -197,7 +196,7 @@ namespace Stealth.Dev
         /// </summary>
         internal IEnumerator SeenScenario() => PairsScenario(SeenToggles, "seen", 0, 1, 2, 3);
 
-        /// <summary>The scenario "steps": what each step of the reflections costs, and the moon's shadows of what never moves (what drawing them once would save at most).</summary>
+        /// <summary>The scenario "steps": what each step of the reflections costs, and the furniture's shade of the room's light.</summary>
         internal IEnumerator StepsScenario() => PairsScenario(StepToggles, "steps", 0, 2);
 
         /// <summary>
@@ -231,6 +230,16 @@ namespace Stealth.Dev
                 ("the scans' finest levels (twice sooner)", () => Levels(2f)),
                 ("the scans' finest levels (four times sooner)", () => Levels(4f)),
             };
+            Action Ao(params (string field, object value)[] set)
+            {
+                var back = set.Select(x => SsaoParam(x.field, x.value)).ToList();
+                return () => { for (int i = back.Count - 1; i >= 0; i--) back[i]?.Invoke(); };
+            }
+            all.Add(("the occlusion's fine blur (compute with a box instead)", () => Ao(("UseComputeShader", true), ("SpatialFilter", "Box"))));
+            all.Add(("the occlusion's fewer looks (four times as many: a saving reads as a loss)", () => Ao(("SampleCount", "Medium"))));
+            all.Add(("the occlusion on the pixel shader (on compute)", () => Ao(("UseComputeShader", true))));
+            all.Add(("the occlusion of one frame alone (compute with one way and three steps kept over frames)", () => Ao(("UseComputeShader", true), ("DirectionCount", 1), ("StepCount", 3), ("SpatialFilter", "Box"), ("TemporalFilter", true))));
+            all.Add(("the occlusion of one frame (compute with two ways and three steps over frames)", () => Ao(("UseComputeShader", true), ("DirectionCount", 2), ("StepCount", 3), ("SpatialFilter", "Box"), ("TemporalFilter", true))));
             all.Add(("nothing (the noise)", () => null));
             return all;
         }
@@ -239,19 +248,18 @@ namespace Stealth.Dev
         {
             var ssr = Object.FindObjectsByType<Volume>().Select(v => v.sharedProfile).Where(p => p != null)
                 .Select(p => p.TryGet<ScreenSpaceReflectionVolumeSettings>(out var s) ? s : null).FirstOrDefault(s => s != null);
+            // (only a value nothing sets every frame)
+            static Action Global(string name, Vector4 to)
+            {
+                var was = Shader.GetGlobalVector(name);
+                Shader.SetGlobalVector(name, to);
+                return () => Shader.SetGlobalVector(name, was);
+            }
             Action Untraced()
             {
                 var a = Param(ssr?.minimumSmoothness, 1f);
                 var b = Param(ssr?.smoothnessFadeStart, 1f);
                 return () => { b?.Invoke(); a?.Invoke(); };
-            }
-            Action WithoutStill(bool city)
-            {
-                var was = new List<(Renderer r, ShadowCastingMode mode)>();
-                foreach (var r in Object.FindObjectsByType<MeshRenderer>())
-                    if (r.enabled && !r.forceRenderingOff && r.shadowCastingMode != ShadowCastingMode.Off && (ShadowCache.IsStatic(r.gameObject) || (city && KindOf(r) == "City"))) was.Add((r, r.shadowCastingMode));
-                foreach (var (r, mode) in was) if (mode == ShadowCastingMode.ShadowsOnly) r.enabled = false; else r.shadowCastingMode = ShadowCastingMode.Off;
-                return () => { foreach (var (r, mode) in was) if (r != null) { if (mode == ShadowCastingMode.ShadowsOnly) r.enabled = true; else r.shadowCastingMode = mode; } };
             }
             return new()
             {
@@ -260,8 +268,7 @@ namespace Stealth.Dev
                 ("their blur by roughness", () => Param(ssr?.roughnessFilter, ScreenSpaceReflectionVolumeSettings.RoughReflectionsQuality.Disabled)),
                 ("their fine blur (a box instead)", () => Param(ssr?.roughnessFilter, ScreenSpaceReflectionVolumeSettings.RoughReflectionsQuality.BoxBlur)),
                 ("their edge-keeping upscale (a plain one instead)", () => Param(ssr?.upscalingMethod, ScreenSpaceReflectionVolumeSettings.UpscalingMethod.Bilinear)),
-                ("the moon's shadows of the house's still things", () => WithoutStill(false)),
-                ("the moon's shadows of the house's still things and the city", () => WithoutStill(true)),
+                ("the furniture's shade of the room's light (walked by every pixel)", () => Global("_RoomHeightScale", Vector4.zero)),
                 ("nothing (the noise)", () => null),
             };
         }

@@ -149,6 +149,26 @@ namespace Stealth.UI
             return best;
         }
 
+        LevelLayout m_Rehearsed;
+        SecurityTerminal m_Rehearsal;
+
+        /// <summary>
+        /// One redraw of a map terminal nobody is near yet, once a house as soon as it stands (under the loading's cover): its
+        /// floors are sketched and their icons made then — on the first coming near they were a 40 ms frame in the middle of a walk.
+        /// </summary>
+        SecurityTerminal Rehearsal()
+        {
+            if (!ActiveLevel.Ready || ActiveLevel.Layout == null || ActiveLevel.Root == null) return null;
+            if (m_Rehearsed != ActiveLevel.Layout)
+            {
+                m_Rehearsal = null;
+                foreach (var t in SecurityTerminal.All)
+                    // (this house's own: the one before may still be on its way out)
+                    if (t.Kind == TerminalKind.Map && t.Index >= 0 && t.transform.IsChildOf(ActiveLevel.Root.transform)) { m_Rehearsal = t; m_Rehearsed = ActiveLevel.Layout; break; }
+            }
+            return m_Rehearsal;
+        }
+
         /// <summary>The mask of floor <paramref name="i"/>'s map viewport on or off (off between the redraws' photographs).</summary>
         void Clip(int i, bool on)
         {
@@ -162,10 +182,12 @@ namespace Stealth.UI
 
         SecurityTerminal m_MapOn;
         int m_MapStep = -1, m_MapShots;
+        static readonly Unity.Profiling.ProfilerMarker s_ShowMark = new("Map.Show"), s_ClipMark = new("Map.Clip");
+        int m_MapDrawn = -1; // the floors laid out so far in this redraw (−1: none is under way)
 
         /// <summary>
         /// The live map terminal's floors drawn into its screens' own pictures (<see cref="SecurityTerminal.SetLive"/>): twice a
-        /// second each floor's map is redrawn on its canvas, far below the house (<see cref="Offstage"/>, where no other eye looks),
+        /// second each floor's map is redrawn on its canvas (a floor a frame: all at once were a 60–70 ms frame on coming near), far below the house (<see cref="Offstage"/>, where no other eye looks),
         /// and the map camera photographs it into the floor's render texture, a floor a frame — on a console a picture per
         /// monitor, on a kiosk the floors side by side in one. Only for the terminal the local player is at or near.
         /// </summary>
@@ -173,16 +195,21 @@ namespace Stealth.UI
         {
             if (MapScreens == null || Maps == null) return;
             var t = gm != null && Exploration != null ? MapTerminal(me) : null;
+            if (t == null && gm != null && Exploration != null && me.UsingTerminal == null) t = Rehearsal();
             if (t != m_MapOn)
             {
                 if (m_MapOn != null) m_MapOn.ClearLive();
                 m_MapOn = t;
-                m_MapStep = -1;
+                m_MapStep = m_MapDrawn = -1;
                 m_NextMaps = 0f;
             }
             if (t == null || MapCamera == null || MapFeeds == null)
             {
-                for (int i = 0; i < MapScreens.Length; i++) ShowMap(i, false);
+                for (int i = 0; i < MapScreens.Length; i++)
+                {
+                    ShowMap(i, false);
+                    if (i < Maps.Length) Clip(i, false); // (left in the middle of a redraw)
+                }
                 if (MapCamera != null && MapCamera.enabled) MapCamera.enabled = false;
                 return;
             }
@@ -190,26 +217,34 @@ namespace Stealth.UI
             if (m_MapStep < 0)
             {
                 if (MapCamera.enabled) MapCamera.enabled = false;
-                if (Time.unscaledTime < m_NextMaps) return;
-                m_NextMaps = Time.unscaledTime + MapPeriod;
-                // the maps redrawn on their canvases below the house, as the screens are shaped
-                for (int i = 0; i < MapScreens.Length; i++)
+                if (m_MapDrawn < 0)
                 {
-                    bool on = i < n && t.PictureFrame(i, out _, out _, out _);
-                    ShowMap(i, on);
-                    if (!on || MapScreens[i] == null) continue;
-                    t.PictureFrame(i, out _, out var centre, out var size);
-                    // a console: each floor on its own spot (a picture each); a kiosk: as they lie on its one screen
-                    var at = Offstage + (t.OnKiosk ? new Vector3(centre.x, centre.y, 0f) : Vector3.right * (i * 2f));
-                    MapScreens[i].SetPositionAndRotation(at, Quaternion.identity);
-                    var shape = new Vector2(ScreenWidth, ScreenWidth * size.y / Mathf.Max(0.01f, size.x));
-                    if (MapScreens[i].sizeDelta != shape) MapScreens[i].sizeDelta = shape;
-                    MapScreens[i].localScale = Vector3.one * (size.x / ScreenWidth);
-                    Maps[i].WholeHouse = true;
-                    Maps[i].ViewFloor = t.MapFloors[i];
-                    Clip(i, true);
-                    Maps[i].Refresh(gm, me);
+                    if (Time.unscaledTime < m_NextMaps) return;
+                    m_NextMaps = Time.unscaledTime + MapPeriod;
+                    m_MapDrawn = 0;
+                    for (int past = n; past < MapScreens.Length; past++) ShowMap(past, false);
                 }
+                // the maps redrawn on their canvases below the house, as the screens are shaped: this frame's floor
+                int floor = m_MapDrawn++;
+                bool on = floor < n && t.PictureFrame(floor, out _, out _, out _);
+                if (floor < n)
+                    using (s_ShowMark.Auto()) ShowMap(floor, on);
+                if (on && MapScreens[floor] != null)
+                {
+                    t.PictureFrame(floor, out _, out var centre, out var size);
+                    // a console: each floor on its own spot (a picture each); a kiosk: as they lie on its one screen
+                    var at = Offstage + (t.OnKiosk ? new Vector3(centre.x, centre.y, 0f) : Vector3.right * (floor * 2f));
+                    MapScreens[floor].SetPositionAndRotation(at, Quaternion.identity);
+                    var shape = new Vector2(ScreenWidth, ScreenWidth * size.y / Mathf.Max(0.01f, size.x));
+                    if (MapScreens[floor].sizeDelta != shape) MapScreens[floor].sizeDelta = shape;
+                    MapScreens[floor].localScale = Vector3.one * (size.x / ScreenWidth);
+                    Maps[floor].WholeHouse = true;
+                    Maps[floor].ViewFloor = t.MapFloors[floor];
+                    using (s_ClipMark.Auto()) Clip(floor, true);
+                    Maps[floor].Refresh(gm, me);
+                }
+                if (m_MapDrawn < n) return;
+                m_MapDrawn = -1;
                 m_MapShots = t.OnKiosk ? 1 : n;
                 m_MapStep = 0;
             }
@@ -221,6 +256,7 @@ namespace Stealth.UI
                 // every frame (ClipperRegistry.Cull 0.74 ms, 2026-12-04 profile); switching the canvases off instead rebuilt
                 // every piece on the way back on (44 ms frames twice a second)
                 for (int i = 0; i < Maps.Length; i++) Clip(i, false);
+                m_Rehearsal = null;
                 return;
             }
             // this frame's picture: the camera square in front of its canvas (or of the kiosk's board), as wide as the screen
