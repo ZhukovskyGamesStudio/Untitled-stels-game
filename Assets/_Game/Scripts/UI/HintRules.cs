@@ -39,6 +39,7 @@ namespace Stealth.UI
         {
             into.Clear();
             if (c.MenuOpen) return into;
+            if (c.CranksRadio) into.Add(new Hint(K(GameAction.Jump), Loc.T("hint.crank_radio"))); // (wherever one talks from: down, in the car, at a terminal)
             if (c.Downed)
             {
                 if (c.Watching) into.Add(new Hint(Lmb, Rmb, Loc.T("hint.watch_next")));

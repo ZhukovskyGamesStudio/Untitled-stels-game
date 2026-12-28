@@ -26,6 +26,7 @@ namespace Stealth.Tests
         {
             [CampBuilding.Hr] = CampRoom.Outfitting, [CampBuilding.Storehouse] = CampRoom.Outfitting,
             [CampBuilding.Barracks] = CampRoom.Quarters, [CampBuilding.Reactor] = CampRoom.Generator,
+            [CampBuilding.Radio] = CampRoom.Outfitting,
         };
 
         static Vector2 G(Vector3 at) => new(at.x, at.z);
@@ -55,7 +56,7 @@ namespace Stealth.Tests
             }
         }
 
-        static readonly HashSet<CampPieceKind> Bays = new() { CampPieceKind.RigBare, CampPieceKind.RigBench, CampPieceKind.RigKeyboard, CampPieceKind.RigRadio, CampPieceKind.RigDock };
+        static readonly HashSet<CampPieceKind> Bays = new() { CampPieceKind.RigBare, CampPieceKind.RigBench, CampPieceKind.RigKeyboard, CampPieceKind.RigDock };
 
         static int Max(CampBuilding b) => MetaRules.MaxLevel(b);
 
@@ -173,19 +174,21 @@ namespace Stealth.Tests
         public void TheClassAndTheStartItemArePickedInOneRoomBesideTheAirlock()
         {
             var pickers = Plan.Buildings.Where(x => MetaRules.PickCount(x.building) > 0).ToList();
-            Assert.AreEqual(2, pickers.Count, "the crew rig and the dispenser");
+            Assert.AreEqual(3, pickers.Count, "the crew rig, the dispenser and the radio station");
             foreach (var (b, at, _) in pickers) Assert.AreEqual(CampRoom.Outfitting, CampPlan.RoomAt(G(at)), $"{b}: in the outfitting room");
             Assert.IsTrue(Neighbours(CampRoom.Outfitting, CampRoom.Airlock), "beside the airlock");
             for (int stage = 0; stage < CampPlan.Stages; stage++)
                 Assert.Greater(CampPlan.Passage(WallBetween(CampRoom.Outfitting, CampRoom.Airlock, stage).Value.Kind), 0f, $"stage {stage}: open onto it");
             var gate = Plan.Pieces.Single(x => x.Kind == CampPieceKind.BlastGate);
             Assert.AreEqual(CampRoom.Airlock, CampPlan.RoomAt(G(gate.At) - Vector2.right * 0.5f), "the gates out of the airlock");
-            // the two stations' parts never in each other, at any levels
-            for (int hr = 0; hr <= Max(CampBuilding.Hr); hr++)
-                for (int st = 0; st <= Max(CampBuilding.Storehouse); st++)
-                    foreach (var a in Station(CampBuilding.Hr, hr))
-                        foreach (var c in Station(CampBuilding.Storehouse, st))
-                            Assert.IsFalse(Overlap(a.ground, c.ground), $"rig {hr} {a.kind} in dispenser {st} {c.kind}");
+            // the stations' parts never in each other, at any levels
+            foreach (var (one, _, _) in pickers)
+                foreach (var (other, _, _) in pickers.Where(x => x.building > one))
+                    for (int i = 0; i <= Max(one); i++)
+                        for (int j = 0; j <= Max(other); j++)
+                            foreach (var a in Station(one, i))
+                                foreach (var c in Station(other, j))
+                                    Assert.IsFalse(Overlap(a.ground, c.ground), $"{one} {i} {a.kind} in {other} {j} {c.kind}");
         }
 
         [Test]
@@ -270,7 +273,7 @@ namespace Stealth.Tests
                 }
             Assert.IsTrue(CampPlan.StationParts(CampBuilding.Barracks, 3).Count(x => x.Kind == CampPieceKind.Bunk) > CampPlan.StationParts(CampBuilding.Barracks, 1).Count(x => x.Kind == CampPieceKind.Bunk), "more bunks");
             for (int level = 1; level <= Max(CampBuilding.Hr); level++)
-                Assert.AreEqual(Mathf.Min(level, 4), CampPlan.StationParts(CampBuilding.Hr, level).Count(x => x.Kind != CampPieceKind.RigSeat), $"a bay a class at level {level}");
+                Assert.AreEqual(level, CampPlan.StationParts(CampBuilding.Hr, level).Count(x => x.Kind != CampPieceKind.RigSeat), $"a bay a class at level {level}");
         }
 
         [Test]

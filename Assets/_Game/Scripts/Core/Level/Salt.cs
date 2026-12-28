@@ -84,9 +84,13 @@ namespace Stealth.Level
         public const int StaffBlows = 0xB10C;
         /// <summary>What a nurse does while she waits, and which blow she shows next (<see cref="Stealth.Enemies.NurseTakes"/>).</summary>
         public const int NurseTakes = 0x4E47;
+        /// <summary>When a listener changes between the floor, the walls and the ceiling (<see cref="Stealth.Enemies.BraceWay"/>).</summary>
+        public const int ListenerWay = 0x7217;
         /// <summary>Which containers of a house are broken or look-alikes (<see cref="ContainerLooks"/>).</summary>
         public const int ContainerLooks = 0xB20C;
         /// <summary>How what lay in a piece of furniture flies when it is knocked open (<see cref="Stealth.Player.HitRules.Throw"/>).</summary>
         public const int KnockedOut = 0x4B0C;
+        /// <summary>Which room of a house a player's echoing radio is heard from as well (<see cref="Stealth.Audio.RadioRules.EchoRoom"/>).</summary>
+        public const int RadioEcho = 0x4AD0;
     }
 }

@@ -111,11 +111,12 @@ namespace Stealth.Tests
         [Test]
         public void SecurityIsPlacedAndGrowsWithLevel()
         {
-            var easy = TestHouses.Get(7, 1);
-            var hard = TestHouses.Get(7, 4);
-            Assert.Greater(easy.RobotSpawns.Count, 0);
-            Assert.Greater(hard.RobotSpawns.Count, easy.RobotSpawns.Count);
-            Assert.GreaterOrEqual(hard.CameraSpots.Count, easy.CameraSpots.Count);
+            // (over many houses: one garage may always have fewer than one hospital)
+            var houses = TestHouses.Corpus(TestHouses.CorpusSize);
+            foreach (var l in houses) Assert.Greater(l.RobotSpawns.Count, 0, $"seed {l.Seed}");
+            double Mean(System.Func<LevelLayout, int> count, bool late) => houses.Where(l => late == l.LevelIndex >= 3).Average(l => (double)count(l));
+            Assert.Greater(Mean(l => l.RobotSpawns.Count, true), Mean(l => l.RobotSpawns.Count, false) * 1.2, "robots and devices");
+            Assert.Greater(Mean(l => l.CameraSpots.Count, true), Mean(l => l.CameraSpots.Count, false) * 1.2, "cameras");
         }
 
         [Test]

@@ -109,6 +109,8 @@ namespace Stealth.Enemies
         public float RoleRadius = 4f;
         [Tooltip("Seconds the role's or the attack's effect lasts (a cloud, a puddle, a stun).")]
         public float RoleDuration = 10f;
+        [Tooltip("The polluter: seconds it pours one puddle for (it rolls on meanwhile: the puddle is a trail).")]
+        public float PourTime = 4.5f;
         [Tooltip("Uses of the role, 0 = no limit: per house (the driller's breaches); a warden's locks per charge — set or hung, " +
                  "then it goes to a charging dock to recharge them (RechargeTime).")]
         public int RoleLimit;
@@ -195,7 +197,7 @@ namespace Stealth.Enemies
         [Tooltip("0: off. Above 0, the robot has no rounds — it stands where it is — and it moves and strikes only while it " +
                  "hears: for this many seconds after the last noise it heard. Silence: it freezes as it is. It answers no alarm and no radio.")]
         public float HeardOnly;
-        [Tooltip("How a robot that is a tripod walks (a prefab with a TripodRig).")]
+        [Tooltip("How a robot that is a tripod props itself along (a body with a TripodRig).")]
         public TripodSettings Tripod = new();
 
         [Header("Attention")]

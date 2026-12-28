@@ -71,20 +71,21 @@ the bunker's own lights — the stove, string lights, bulbs, the AI's amber glow
 
 ## 3. Buildings
 
-The progress is counted by **four all-time counters**, each growing its own building. The level is derived from the counter and the thresholds in
+The progress is counted by **five all-time counters**, each growing its own building. The level is derived from the counter and the thresholds in
 the config: the thresholds can be changed without migrating saves.
 
 | Building | Grows from | Thresholds (all time) | What it opens |
 | --- | --- | --- | --- |
-| **Tools** (`CampBuilding.Hr`, once the HR tent) | houses completed | 1 / 3 / 7 / 15 | a class per level: screwdriver → keyboard → radio → tablet (`ItemCatalog.ClassTools`) |
+| **Tools** (`CampBuilding.Hr`, once the HR tent) | houses completed | 1 / 3 / 7 | a class per level: screwdriver → keyboard → tablet (`ItemCatalog.ClassTools`) |
 | **Supplies** (was the food store) | items burned in the engine | 50 / 150 / 350 / 750 | starting items: level 1 — flashlight and medkit, then + coffee, + finder, + boots (`ItemCatalog.StartItems`) |
 | **Barracks** (living tents) | people rescued | 1 / 3 / 7 | special stalls in the sewer under the houses: draughtsman → collector → stub |
 | **Reactor** (the story one) | parts brought | 3 parts | not decided yet (game modes or something else cool), a stub at the start |
+| **Radio station** | big vaults opened (the house's main job, `MetaProgress.VaultOpened`) | 1 / 2 / 4 / 7 | a radio per level: jamming → dynamo → musical → echoing (`RadioKind`); the drifting one everybody has from the start |
 
 The store and HR grow in parallel: the team can lose on the third house and come back to two new buildings at once.
 
-**At a building** (by E): Tools — choose a class for yourself from the open ones, Supplies — choose a starting item. The choice is per
-player and is remembered for him (a repeat choice changes it, a click on the chosen one removes it); the items go into the backpack when the car
+**At a building** (by E): Tools — choose a class for yourself from the open ones, Supplies — choose a starting item, the radio station — choose a radio. The choice is per
+player and is remembered for him (a repeat choice changes it, a click on the chosen one removes it — but a radio is always carried: it is only changed for another); the items go into the backpack when the car
 leaves the camp, anew every run, so they cannot be stocked up in advance. The closed options are shown as question marks, and an unbuilt
 building's stand with a "?" does not open.
 
@@ -95,6 +96,21 @@ With the growth of the barracks a stall sometimes stands in the sewer under a ho
 - **Level 2 Collector** — trades one item for two random ones one colour lower: yellow → two purple, purple → two blue,
   blue → two green, green → two grey.
 - **Level 3** — a stub, we will think of it later.
+
+### Radio station: the radios
+
+Every player always carries a radio (it is no item: it cannot be lost, dropped or handed over), and **there is no perfect one: each has a fault**, the
+player picks which one to live with. The fault is in the speaker's radio: everyone hears it in their voice, near by too.
+
+| Radio | Fault |
+| --- | --- |
+| Drifting (`Drift`, open from the start) | the voice's speed and pitch wander slowly: now a dull bass, now helium |
+| Jamming (`Jam`) | some lines go out a few seconds late, some are said twice |
+| Dynamo (`Dynamo`) | no battery: Space has to be pressed all the time to talk (it does not jump then) |
+| Musical (`Music`) | everything said is tuned to a melody |
+| Echoing (`Echo`) | the voice is also heard from a second place, one room of the house: where the speaker is cannot be told |
+
+A radio carries any distance, quieter, duller and with more static the further. How it sounds and the numbers — [VoiceChat.md](VoiceChat.md), «Radios».
 
 ### Reactor: parts
 

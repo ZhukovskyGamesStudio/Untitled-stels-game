@@ -237,11 +237,11 @@ namespace Stealth.Tests
         public void AFlyingRobotIsAtTheDoorToo()
         {
             // drones hover over 2 m up: measured at the floor under them they are at the door like anyone
-            var drone = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Robots/RobotDrone.prefab").GetComponent<RobotController>();
+            using var made = new AssembledRobot(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Robots/RobotDrone.prefab"));
+            var drone = made.Go.GetComponent<RobotController>();
             Assert.Greater(drone.Traits.HoverHeight, 1.6f, "what made doors miss it");
-            var go = Object.Instantiate(drone.gameObject, new Vector3(5f, drone.Traits.HoverHeight, 5f), Quaternion.identity);
-            try { Assert.IsTrue(AutoDoor.Near(new Vector3(5.5f, 0f, 5f), go.GetComponent<RobotController>().Feet)); }
-            finally { Object.DestroyImmediate(go); }
+            made.Go.transform.position = new Vector3(5f, drone.Traits.HoverHeight, 5f);
+            Assert.IsTrue(AutoDoor.Near(new Vector3(5.5f, 0f, 5f), drone.Feet));
         }
     }
 }

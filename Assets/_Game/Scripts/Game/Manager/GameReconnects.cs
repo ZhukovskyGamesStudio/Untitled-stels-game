@@ -43,6 +43,8 @@ namespace Stealth.Game
             /// <summary>Hurt legs and lungs carry over a reconnect: leaving and joining again heals nothing.</summary>
             public Trauma Traumas { get; init; }
             public RunPhase Phase { get; init; }
+            /// <summary>The radio they carry: picked in the camp, it cannot be picked again in a house.</summary>
+            public Audio.RadioKind Radio { get; init; }
         }
 
         readonly Dictionary<string, Leaver> m_Leavers = new();
@@ -60,6 +62,7 @@ namespace Stealth.Game
                 House = ActiveLevel.Layout != null ? ActiveLevel.Layout.Seed : 0,
                 Phase = m_Game.Phase,
                 Traumas = player.Traumas,
+                Radio = player.LoadoutRadio,
             };
         }
 
@@ -70,6 +73,7 @@ namespace Stealth.Game
             m_Leavers.Remove(player.Identity);
             if (player.TryGetComponent<PlayerInventory>(out var inventory)) inventory.RestoreServer(left.Items);
             player.Vitals.HurtServer(left.Traumas);
+            player.LoadoutRadio = left.Radio;
             bool sameHouse = m_Game.Phase == RunPhase.Playing && left.Phase == RunPhase.Playing && ActiveLevel.Layout != null && ActiveLevel.Layout.Seed == left.House;
             if (sameHouse)
             {

@@ -12,18 +12,22 @@ namespace Stealth.Level
         [Tooltip("More guarded rooms per house.")]
         [SerializeField] internal float RoomsPerHouse = 0.5f;
         [SerializeField] internal int MaxRooms = 6;
-        [Tooltip("Chance of a laser across a guarded room's door (else a pressure plate just inside it).")]
+        [Tooltip("Chance of a laser across a guarded room's door of its own.")]
         [Range(0f, 1f)] [SerializeField] internal float LaserChance = 0.5f;
         [Tooltip("Chance of a camera watching the loot (else a motion sensor in a corner).")]
         [Range(0f, 1f)] [SerializeField] internal float CameraChance = 0.4f;
+        [Tooltip("Rooms a house whose floor is laid with sensors that go on and off by a beat: crossed over the furniture (LiveFloorPlan). None fits: none.")]
+        [SerializeField] internal int LiveFloors = 1;
+        [Tooltip("The farthest a player is asked to dash between two pieces of furniture while such a floor rests, metres (walked in the rest of SensorFloorConfig, with a second to look and climb).")]
+        [SerializeField] internal float LiveFloorDash = 5f;
     }
 
     /// <summary>
     /// Traps on the valuable rooms (pure, own stream; the new enemy mode — the guards sleep in their charging room, so
     /// what is worth stealing is guarded by devices instead): the rooms are ranked by what lies in them — the vault, the
     /// hostage's cage, the hidden room first, then by the loot's value bonus (<see cref="RoomRules"/>), depth and the
-    /// number of things to take — and the top ones get a ward: a laser across the way in or a pressure plate just inside
-    /// it, and a camera or a motion sensor watching the room.
+    /// number of things to take — and the top ones get a ward: a laser across the way in, and a camera or a motion sensor
+    /// watching the room. The best of them that can be crossed over its furniture gets a live floor instead of a watcher.
     /// </summary>
     public static class Wards
     {
@@ -67,8 +71,8 @@ namespace Stealth.Level
         public static int Count(WardSettings s, int house) => Mathf.Min(s.MaxRooms, s.Rooms + Mathf.FloorToInt(house * s.RoomsPerHouse));
 
         /// <summary>
-        /// Places the wards: lasers (taken out of <paramref name="doors"/>, indices in <see cref="LevelLayout.Doorways"/>, so no sliding door goes there), pressure plates
-        /// and motion sensors (<see cref="LevelLayout.RobotSpawns"/>), cameras (<see cref="LevelLayout.CameraSpots"/>).
+        /// Places the wards: lasers (taken out of <paramref name="doors"/>, indices in <see cref="LevelLayout.Doorways"/>, so no sliding door goes there), live floors
+        /// (<see cref="LevelLayout.LiveFloors"/>) and motion sensors (<see cref="LevelLayout.RobotSpawns"/>), cameras (<see cref="LevelLayout.CameraSpots"/>).
         /// Returns the guarded rooms.
         /// </summary>
         public static List<int> Place(LevelLayout l, List<int> doors, WardSettings s, int movingLasersFromHouse)
@@ -80,71 +84,62 @@ namespace Stealth.Level
             int want = Count(s, l.LevelIndex);
             foreach (var room in ranked)
             {
+                if (l.LiveFloors.Count >= s.LiveFloors) break;
+                if (Spared(l, room) || !LiveFloorPlan.Fits(l, room, s.LiveFloorDash)) continue;
+                var box = LiveFloorPlan.Box(l, room, s.LiveFloorDash).Value;
+                l.LiveFloors.Add(room.Id);
+                l.RobotSpawns.Add(new RobotSpawn { Kind = RobotKind.LiveFloor, Floor = room.Floor, Position = box.position, Rotation = box.rotation });
+            }
+            foreach (var room in ranked)
+            {
                 // a dead room is the renegades' (DangerZones.Untouched): no trap, device or camera of the house's, whatever lies there
                 if (DangerZones.Untouched(l.ZoneOf(room.Id))) continue;
-                bool must = room.Id == l.VaultRoom || Worth(l, room, -1) >= 800f || l.HoldsCage(room.Id);
-                if (guarded.Count >= want && !must) break;
-                if (!must && DangerZones.Rank(l.ZoneOf(room.Id)) == 0) continue; // the green rooms stay all but free of traps
-                // by the team's way in nothing hostile starts (the vault and the hostage are never there)
-                if (!must && room.Floor == 0 && Vector3.Distance(room.Center, l.HatchPosition) < NearHatch) continue;
+                bool live = l.LiveFloors.Contains(room.Id);
+                bool must = Must(l, room) || live;
+                if (guarded.Count >= want && !must) continue;
+                if (!must && Spared(l, room)) continue;
                 guarded.Add(room.Id);
-                bool any = false;
+                bool any = live;
                 float y = LevelLayout.FloorY(room.Floor);
-
-                // the way in: a laser across the doorway, or a plate just inside it
-                int doorIndex = doors.FindIndex(d => l.Doorways[d].RoomA == room.Id || l.Doorways[d].RoomB == room.Id);
-                bool vault = room.Id == l.VaultRoom; // its round door: no laser in it — the plate waits inside
-                if (doorIndex >= 0 && !vault && rng.NextDouble() < s.LaserChance)
-                {
-                    l.LaserSpots.Add(new LaserSpot { Doorway = doors[doorIndex], Kind = (LaserPattern)rng.Next(l.LevelIndex >= movingLasersFromHouse ? 3 : 2) });
-                    doors.RemoveAt(doorIndex);
-                    any = true;
-                }
-                else
-                {
-                    var entry = EntryOf(l, room);
-                    if (entry.HasValue)
-                    {
-                        var (at, inward) = entry.Value;
-                        // the vault's plate waits in its middle (where the treasure ring was), not a step past its round door
-                        var plate = vault ? room.Center : at + inward * 1.1f;
-                        plate.y = y;
-                        if (room.Floor != 0 || Vector3.Distance(plate, l.HatchPosition) > NearHatch) any = true;
-                        if (room.Floor != 0 || Vector3.Distance(plate, l.HatchPosition) > NearHatch) l.RobotSpawns.Add(new RobotSpawn { Kind = RobotKind.PressurePlate, Floor = room.Floor, Position = plate, Rotation = Quaternion.LookRotation(inward) });
-                    }
-                }
 
                 // a watcher over the loot: a camera high in a corner or a motion sensor in the middle of the ceiling
                 var (corner, look) = Corner(l, room, rng);
                 float fromHatch = room.Floor == 0 ? Vector3.Distance(corner, l.HatchPosition) : float.MaxValue;
                 bool near = fromHatch <= CameraNearHatch;
-                if (near) { } // the team's way in: no watcher there (the trap at the door does it)
+                if (near || live) { } // (the team's way in: no watcher there; a live floor is watch enough: over it one has to stand up and jump)
                 // (a camera may hang closer than a sensor; never from a corner in the next room — a room of two rectangles)
                 else if ((fromHatch <= NearHatch || rng.NextDouble() < s.CameraChance) && l.Plan.SpaceAt(room.Floor, new Vector2(corner.x, corner.z)) == room.Id) // (the corner's y is 0 on every floor)
+                {
                     l.CameraSpots.Add(new Pose(corner + Vector3.up * (y + LevelMetrics.WallHeight - 0.3f), Quaternion.LookRotation(look)));
+                    any = true;
+                }
                 else if (MotionSensorSpot.In(l, room) is Vector3 ceiling) // a motion sensor in the middle of the ceiling, clear of the lamps
+                {
                     l.RobotSpawns.Add(new RobotSpawn { Kind = RobotKind.MotionSensor, Floor = room.Floor, Position = ceiling, Rotation = Quaternion.identity });
-                any |= !near;
+                    any = true;
+                }
+
+                // the way in: a laser across the doorway (always, where nothing watches the room)
+                int doorIndex = doors.FindIndex(d => l.Doorways[d].RoomA == room.Id || l.Doorways[d].RoomB == room.Id);
+                if (doorIndex >= 0 && room.Id != l.VaultRoom && (rng.NextDouble() < s.LaserChance || !any)) // (the vault's round door: no laser in it)
+                {
+                    l.LaserSpots.Add(new LaserSpot { Doorway = doors[doorIndex], Kind = (LaserPattern)rng.Next(l.LevelIndex >= movingLasersFromHouse ? 3 : 2) });
+                    doors.RemoveAt(doorIndex);
+                    any = true;
+                }
                 if (!any) guarded.Remove(room.Id); // all of it would have stood by the hatch: not guarded after all
             }
             l.WardedRooms.AddRange(guarded);
             return guarded;
         }
 
-        /// <summary>The room's main way in (a door, an open passage or a breach) and the direction into the room.</summary>
-        static (Vector3 at, Vector3 inward)? EntryOf(LevelLayout l, PlanRoom room)
-        {
-            foreach (var d in l.Doorways)
-            {
-                if (d.Kind is not (EdgeType.Door or EdgeType.Open or EdgeType.Breach) || (d.RoomA != room.Id && d.RoomB != room.Id)) continue;
-                var across = d.Rotation * Vector3.forward;
-                across.y = 0f;
-                var to = room.Center - d.Position;
-                var inward = Vector3.Dot(to, across) >= 0f ? across.normalized : -across.normalized;
-                return (d.Position, inward);
-            }
-            return null;
-        }
+        /// <summary>A room guarded whatever the count and the zone: the vault, the hostage's, the hidden one.</summary>
+        static bool Must(LevelLayout l, PlanRoom room) => room.Id == l.VaultRoom || Worth(l, room, -1) >= 800f || l.HoldsCage(room.Id);
+
+        /// <summary>No trap here: a dead room (the renegades'), a green one, or one by the team's way in, where nothing hostile starts.</summary>
+        static bool Spared(LevelLayout l, PlanRoom room) =>
+            DangerZones.Untouched(l.ZoneOf(room.Id)) || DangerZones.Rank(l.ZoneOf(room.Id)) == 0 ||
+            (room.Floor == 0 && Vector3.Distance(room.Center, l.HatchPosition) < NearHatch);
 
         /// <summary>A corner of the room (0.45 m in from both walls, inside the room itself, flat) and the direction to its middle.</summary>
         static (Vector3 corner, Vector3 look) Corner(LevelLayout l, PlanRoom room, System.Random rng)

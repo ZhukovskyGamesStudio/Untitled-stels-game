@@ -79,7 +79,7 @@ namespace Stealth.EditorTools
             // (every item fits on the page: the rows get lower as the catalogue grows, the icon with them)
             const int itemColumns = 6;
             const float itemGap = 4f, itemsHeight = 450f;
-            int itemCount = Enumerable.Range(0, ItemCatalog.Shapes.Length).Count(i => !ItemCatalog.IsPiece(i));
+            int itemCount = Enumerable.Range(0, ItemCatalog.Shapes.Length).Count(i => CheatPanel.Shown(i, false));
             int itemRows = (itemCount + itemColumns - 1) / itemColumns;
             float cellHeight = Mathf.Floor(Mathf.Min(36f, (itemsHeight - itemGap * (itemRows - 1)) / itemRows));
             float iconSize = cellHeight - 6f;

@@ -232,14 +232,6 @@ namespace Stealth.Tests
             Assert.IsFalse(LureRelay.Calls(40f, 22f, 5f), "nobody to hear it");
         }
 
-        [Test]
-        public void APatchGrowsInAndShrinksAway()
-        {
-            Assert.AreEqual(0f, HazardView.Share(0f, 10f));
-            Assert.AreEqual(1f, HazardView.Share(5f, 5f));
-            Assert.Less(HazardView.Share(9.8f, 0.2f), 0.5f);
-        }
-
         /// <summary>
         /// A cloud's puffs take their light once each, at their middle (Stealth/Cloud): URP's lit particles asked every
         /// lamp's shadow at every pixel of every puff, and a cloud seen from inside cost 6 ms of a 1080p frame (scenario

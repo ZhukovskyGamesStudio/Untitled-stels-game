@@ -13,17 +13,19 @@ namespace Stealth.Game
         Barracks,
         /// <summary>The reactor (the story): grows from the parts handed to the courier.</summary>
         Reactor,
+        /// <summary>The radio station: grows from big vaults opened, opens the radios (<see cref="Stealth.Audio.RadioKind"/>).</summary>
+        Radio,
     }
 
     /// <summary>
-    /// The camp's progress over all runs: four counters, one per <see cref="CampBuilding"/>, and how far the board has already
+    /// The camp's progress over all runs: a counter for each building, one per <see cref="CampBuilding"/>, and how far the board has already
     /// shown each building as new. Owned by the host (saved by <see cref="MetaSave"/>), replicated to the others; the levels
     /// are never stored, <see cref="MetaRules"/> derives them from the counters and the thresholds of the config.
     /// </summary>
     public sealed class MetaProgress
     {
         /// <summary>How many buildings (and counters) the camp has.</summary>
-        public const int BuildingCount = 4;
+        public const int BuildingCount = 5;
 
         readonly int[] m_Counts = new int[BuildingCount];
         readonly int[] m_Seen = new int[BuildingCount];
@@ -48,6 +50,9 @@ namespace Stealth.Game
 
         /// <summary>The courier took a reactor part.</summary>
         public void PartDelivered() => Add(CampBuilding.Reactor, 1);
+
+        /// <summary>A house's big vault was opened.</summary>
+        public void VaultOpened() => Add(CampBuilding.Radio, 1);
 
         /// <summary>Adds to a counter (never below zero, never past int.MaxValue).</summary>
         public void Add(CampBuilding building, int count)

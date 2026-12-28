@@ -4,7 +4,7 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// One thing on a camp stand's sheet (prefab UI/HUD, built by the asset builder): a class or a start item — its picture
+    /// One thing on a camp stand's sheet (prefab UI/HUD, built by the asset builder): a class, a start item or a radio — its picture
     /// and name, ticked when it is this player's pick; a closed one shows only a question mark. The whole card is the button.
     /// </summary>
     public class CampPickCardView : MonoBehaviour

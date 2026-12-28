@@ -1,4 +1,5 @@
 using System;
+using Stealth.Audio;
 using Stealth.Items;
 using UnityEngine;
 
@@ -9,12 +10,15 @@ namespace Stealth.Game
     public class MetaSettings
     {
         [Header("Thresholds (all-time counters)")]
-        [Tooltip("Houses the team must get through (drive on to the next one), in total over all runs, for each level of the crew room's rig. Every level opens one more class, in the order of ItemCatalog.ClassTools (screwdriver, keyboard, radio, tablet).")]
-        [SerializeField] internal int[] HrSteps = { 1, 3, 7, 15 };
+        [Tooltip("Houses the team must get through (drive on to the next one), in total over all runs, for each level of the crew room's rig. Every level opens one more class, in the order of ItemCatalog.ClassTools (screwdriver, keyboard, tablet).")]
+        [SerializeField] internal int[] HrSteps = { 1, 3, 7 };
         [Tooltip("Items burned in the car's engine, in total over all runs, for each level of Supplies (the dispenser).")]
         [SerializeField] internal int[] StorehouseSteps = { 50, 150, 350, 750 };
         [Tooltip("People rescued (hostages freed), in total over all runs, for each level of the barracks. Every level opens one more kind of stall in the sewers (the draftsman, the collector, the third one).")]
         [SerializeField] internal int[] BarracksSteps = { 1, 3, 7 };
+
+        [Tooltip("Big vaults opened (a house's main job), in total over all runs, for each level of the radio station. Every level opens one more radio, in the order of RadioKind; the first radio needs no station.")]
+        [SerializeField] internal int[] RadioSteps = { 1, 2, 4, 7 };
 
         [Header("What the levels open")]
         [Tooltip("How many start items (ItemCatalog.StartItems, in their order: flashlight, medkit, coffee, finder, boots) each level of Supplies (the dispenser) opens, level 1 first.")]
@@ -83,6 +87,7 @@ namespace Stealth.Game
                 CampBuilding.Hr => s.HrSteps,
                 CampBuilding.Storehouse => s.StorehouseSteps,
                 CampBuilding.Barracks => s.BarracksSteps,
+                CampBuilding.Radio => s.RadioSteps,
                 _ => PartSteps(s),
             } ?? Array.Empty<int>();
         }
@@ -174,8 +179,8 @@ namespace Stealth.Game
         /// <summary>A pick from its nibble (15: <see cref="NoPick"/>).</summary>
         public static int UnpackPick(int nibble) => (nibble & 15) == 15 ? NoPick : nibble & 15;
 
-        /// <summary>The building where a player picks something (the crew room's rig: a class, Supplies (the dispenser): a start item), or false.</summary>
-        public static bool PicksAt(CampBuilding building) => building is CampBuilding.Hr or CampBuilding.Storehouse;
+        /// <summary>The building where a player picks something (the crew room's rig: a class, Supplies (the dispenser): a start item, the radio station: a radio), or false.</summary>
+        public static bool PicksAt(CampBuilding building) => building is CampBuilding.Hr or CampBuilding.Storehouse or CampBuilding.Radio;
 
         /// <summary>A building whose stand opens a sheet: those that pick, and the barracks (the stalls they have opened, to see).</summary>
         public static bool HasSheet(CampBuilding building) => PicksAt(building) || building == CampBuilding.Barracks;
@@ -183,21 +188,23 @@ namespace Stealth.Game
         /// <summary>How many kinds of stall the barracks can open (<see cref="SewerStall"/>).</summary>
         public const int StallKinds = 3;
 
-        /// <summary>How many things <paramref name="building"/> picks from, open or not (the classes, the start items; 0 elsewhere).</summary>
+        /// <summary>How many things <paramref name="building"/> picks from, open or not (the classes, the start items, the radios; 0 elsewhere).</summary>
         public static int PickCount(CampBuilding building) => building switch
         {
             CampBuilding.Hr => ItemCatalog.ClassTools.Length,
             CampBuilding.Storehouse => ItemCatalog.StartItems.Length,
+            CampBuilding.Radio => RadioRules.Count,
             _ => 0,
         };
 
         /// <summary>
-        /// May <paramref name="pick"/> be taken at <paramref name="building"/> now: <see cref="NoPick"/> (taking nothing) always,
-        /// else only what the building's level has opened.
+        /// May <paramref name="pick"/> be taken at <paramref name="building"/> now: <see cref="NoPick"/> (taking nothing) always —
+        /// but a radio, which everybody carries —, else only what the building's level has opened.
         /// </summary>
         public static bool PickOpen(CampBuilding building, int pick, MetaProgress progress, MetaSettings s = null)
         {
             if (!PicksAt(building)) return false;
+            if (building == CampBuilding.Radio) return pick >= 0 && pick < RadioRules.OpenAt(Level(CampBuilding.Radio, progress, s));
             if (pick == NoPick) return true;
             return building == CampBuilding.Hr ? ClassOpen(pick, progress, s) : StartItemOpen(pick, progress, s);
         }
@@ -299,7 +306,7 @@ namespace Stealth.Game
 
         /// <summary>
         /// The table keys of what <paramref name="building"/> has opened so far, in order: the crew room's rig's classes, the food
-        /// storehouse's start items, the barracks' stalls; none for the reactor (the board counts its parts).
+        /// storehouse's start items, the barracks' stalls, the radio station's radios (not the one everybody has); none for the reactor (the board counts its parts).
         /// </summary>
         public static System.Collections.Generic.List<string> OpenKeys(CampBuilding building, MetaProgress progress, MetaSettings s = null)
         {
@@ -314,6 +321,9 @@ namespace Stealth.Game
                     break;
                 case CampBuilding.Barracks:
                     for (int i = 0; i < Level(CampBuilding.Barracks, progress, s) && i <= (int)SewerStall.Third; i++) keys.Add(StallKey((SewerStall)i));
+                    break;
+                case CampBuilding.Radio:
+                    for (int i = 1; i < RadioRules.OpenAt(Level(CampBuilding.Radio, progress, s)); i++) keys.Add(RadioRules.NameKey((RadioKind)i));
                     break;
             }
             return keys;

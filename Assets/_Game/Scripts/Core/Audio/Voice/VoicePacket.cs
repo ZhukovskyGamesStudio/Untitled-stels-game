@@ -36,6 +36,13 @@ namespace Stealth.Audio
             return Header + payloadLength;
         }
 
+        /// <summary>Numbers a written frame anew: it goes out later, or once more, than it was made.</summary>
+        public static void Stamp(byte[] buffer, ushort sequence)
+        {
+            buffer[1] = (byte)sequence;
+            buffer[2] = (byte)(sequence >> 8);
+        }
+
         /// <summary>Reads a frame at <paramref name="offset"/>; false if it is not one of ours.</summary>
         public static bool Read(byte[] buffer, int offset, int length, out ushort sequence, out float levelDb,
             out int payloadOffset, out int payloadLength)
@@ -65,8 +72,8 @@ namespace Stealth.Audio
             return id;
         }
 
-        /// <summary>A relay's call: the relay's id, the frame count, then each frame (as it came) with its length in front.</summary>
-        public const int LureHeader = 10;
+        /// <summary>A relay's call: the relay's id, the frame count, the radio of whoever is imitated, then each frame (as it came) with its length in front.</summary>
+        public const int LureHeader = 11;
 
         /// <summary>Bytes of a relay's call carrying these frames (<see cref="WriteLure"/>).</summary>
         public static int LureSize(IReadOnlyList<ArraySegment<byte>> frames)
@@ -76,12 +83,13 @@ namespace Stealth.Audio
             return n;
         }
 
-        /// <summary>The server's message to every peer: play these recorded frames from relay <paramref name="relay"/>.</summary>
-        public static int WriteLure(byte[] buffer, ulong relay, IReadOnlyList<ArraySegment<byte>> frames)
+        /// <summary>The server's message to every peer: play these recorded frames from relay <paramref name="relay"/>, with the fault of the speaker's radio.</summary>
+        public static int WriteLure(byte[] buffer, ulong relay, RadioKind radio, IReadOnlyList<ArraySegment<byte>> frames)
         {
             for (int i = 0; i < 8; i++) buffer[i] = (byte)(relay >> (8 * i));
             buffer[8] = (byte)frames.Count;
             buffer[9] = (byte)(frames.Count >> 8);
+            buffer[10] = (byte)radio;
             int p = LureHeader;
             foreach (var f in frames)
             {
@@ -94,13 +102,15 @@ namespace Stealth.Audio
         }
 
         /// <summary>Reads a relay's call; the segments point into <paramref name="buffer"/>. False if it is broken.</summary>
-        public static bool ReadLure(byte[] buffer, int offset, int length, out ulong relay, List<ArraySegment<byte>> frames)
+        public static bool ReadLure(byte[] buffer, int offset, int length, out ulong relay, out RadioKind radio, List<ArraySegment<byte>> frames)
         {
             frames.Clear();
             relay = 0;
+            radio = default;
             if (length < LureHeader) return false;
             relay = ReadSpeaker(buffer, offset);
             int count = buffer[offset + 8] | buffer[offset + 9] << 8;
+            radio = RadioRules.Allowed(buffer[offset + 10], default, RadioRules.Count);
             int p = offset + LureHeader, end = offset + length;
             for (int i = 0; i < count; i++)
             {

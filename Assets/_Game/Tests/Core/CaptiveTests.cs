@@ -320,12 +320,12 @@ namespace Stealth.Tests
         public void APatchIsFeltInsideItOnItsFloorUntilItIsGone()
         {
             Hazards.Clear();
-            Hazards.Add(HazardKind.Goo, new Vector3(5f, 0f, 5f), 2f, 100.0);
-            Assert.IsTrue(Hazards.At(HazardKind.Goo, new Vector3(6f, 0.1f, 5f), 10.0));
+            Hazards.Add(HazardKind.Gas, new Vector3(5f, 0f, 5f), 2f, 100.0);
+            Assert.IsTrue(Hazards.At(HazardKind.Gas, new Vector3(6f, 0.1f, 5f), 10.0));
             Assert.IsFalse(Hazards.At(HazardKind.Smoke, new Vector3(6f, 0.1f, 5f), 10.0), "another kind");
-            Assert.IsFalse(Hazards.At(HazardKind.Goo, new Vector3(8f, 0f, 5f), 10.0), "outside it");
-            Assert.IsFalse(Hazards.At(HazardKind.Goo, new Vector3(6f, 4f, 5f), 10.0), "the floor above");
-            Assert.IsFalse(Hazards.At(HazardKind.Goo, new Vector3(6f, 0f, 5f), 100.0), "gone");
+            Assert.IsFalse(Hazards.At(HazardKind.Gas, new Vector3(8f, 0f, 5f), 10.0), "outside it");
+            Assert.IsFalse(Hazards.At(HazardKind.Gas, new Vector3(6f, 4f, 5f), 10.0), "the floor above");
+            Assert.IsFalse(Hazards.At(HazardKind.Gas, new Vector3(6f, 0f, 5f), 100.0), "gone");
             Hazards.Expire(100.0);
             Assert.AreEqual(0, Hazards.All.Count);
         }

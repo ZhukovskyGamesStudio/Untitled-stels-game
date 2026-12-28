@@ -181,7 +181,7 @@ namespace Stealth.Tests
                     var r = l.Plan.Rooms[id];
                     bool laser = l.LaserSpots.Any(s => l.Doorways[s.Doorway].RoomA == id || l.Doorways[s.Doorway].RoomB == id);
                     bool watched = laser || l.CameraSpots.Any(c => l.Plan.RoomAt(new Vector3(c.position.x, LevelLayout.FloorY(r.Floor) + 0.3f, c.position.z))?.Id == id)
-                        || l.RobotSpawns.Any(s => s.Kind is RobotKind.MotionSensor or RobotKind.PressurePlate
+                        || l.RobotSpawns.Any(s => s.Kind is RobotKind.MotionSensor or RobotKind.LiveFloor
                             && l.Plan.RoomAt(new Vector3(s.Position.x, LevelLayout.FloorY(r.Floor) + 0.3f, s.Position.z))?.Id == id);
                     Assert.IsTrue(watched, $"seed {l.Seed}: guarded room {r.Type} has no watcher");
                 }

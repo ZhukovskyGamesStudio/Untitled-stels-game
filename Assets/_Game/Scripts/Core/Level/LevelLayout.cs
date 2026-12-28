@@ -491,6 +491,8 @@ namespace Stealth.Level
         public readonly List<Vector3> PrisonSpots = new();
         /// <summary>Rooms guarded by traps (<see cref="Wards"/>), new enemy mode.</summary>
         public readonly List<int> WardedRooms = new();
+        /// <summary>Rooms whose floor is laid with sensors (<see cref="LiveFloorPlan"/>).</summary>
+        public readonly List<int> LiveFloors = new();
         /// <summary>The crawl ducts in each storey's ceiling void (index = the storey under it), <see cref="VentPlan"/>.</summary>
         public readonly List<VentNet> Vents = new();
         /// <summary>Where the pieces of the ways up to the grates stand: never turned into a terminal or anything else.</summary>

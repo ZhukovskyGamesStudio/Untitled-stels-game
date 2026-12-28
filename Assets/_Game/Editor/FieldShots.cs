@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using Stealth.Configs;
 using Stealth.Enemies;
+using Stealth.Level;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -201,20 +202,21 @@ namespace Stealth.EditorTools
             // the player's eyes, a few steps back down the corridor
             Vector3 eye = new(0.5f, 1.65f, -2.4f), ahead = new(0f, 1f, 2f);
 
-            // a doorway 1.8 m wide across the corridor for the laser gates
+            // a doorway 1.6 m clear across the corridor for the laser gates
             var before = Object.FindObjectsByType<BoxCollider>();
-            box(new Vector3(-2f, 0f, 1.4f), new Vector3(-0.9f, 2.75f, 1.6f));
-            box(new Vector3(0.9f, 0f, 1.4f), new Vector3(2f, 2.75f, 1.6f));
-            box(new Vector3(-0.9f, 2.1f, 1.4f), new Vector3(0.9f, 2.75f, 1.6f));
+            box(new Vector3(-2f, 0f, 1.35f), new Vector3(-0.8f, 2.75f, 1.65f));
+            box(new Vector3(0.8f, 0f, 1.35f), new Vector3(2f, 2.75f, 1.65f));
+            box(new Vector3(-0.8f, 2.3f, 1.35f), new Vector3(0.8f, 2.75f, 1.65f));
             var doorway = Object.FindObjectsByType<BoxCollider>().Except(before).Select(b => b.gameObject).ToArray();
             foreach (var pattern in new[] { Level.LaserPattern.Low, Level.LaserPattern.Blinking, Level.LaserPattern.Moving })
             {
                 var go = Place("Sensors/LaserGate", new Vector3(0f, 0f, 1.5f), 0f);
                 var gate = go.GetComponent<LaserGate>();
-                gate.Configure(pattern, 1.7f);
+                gate.Configure(pattern, 1.6f);
                 gate.Spawned(5, false);
                 Tick(gate, "Update");
                 shoot($"laser_{pattern.ToString().ToLowerInvariant()}", eye, new Vector3(0f, 1.1f, 1.5f), 55f);
+                if (pattern == Level.LaserPattern.Blinking) shoot("laser_near", new Vector3(0.15f, 1.55f, 0.75f), new Vector3(-0.75f, 1.35f, 1.5f), 50f);
                 Object.DestroyImmediate(go);
             }
             foreach (var g in doorway) Object.DestroyImmediate(g);
@@ -271,21 +273,27 @@ namespace Stealth.EditorTools
                 Drop(go);
             }
             {
-                var go = Place("Sensors/SensorPlate", new Vector3(0f, 0f, 0.6f), 0f);
-                var plate = go.GetComponent<Detector>();
-                plate.Spawned(null, 1, false);
-                shoot("plate_calm", eye, new Vector3(0f, 0.2f, 0.8f), 55f);
-                plate.SetMode(2);
-                shoot("plate_alarm", eye, new Vector3(0f, 0.2f, 0.8f), 55f);
+                var go = Place("Sensors/SensorFloor", new Vector3(-1.99f, LiveFloorPlan.BoxHeight, 0.6f), 90f);
+                var floor = go.GetComponent<LiveFloor>();
+                floor.Spawned(null, 1, false);
+                floor.Lay(null);
+                var beat = floor.Profile.Beat;
+                foreach (var (name, clock) in new[] { ("rest", beat.Off * 0.4f), ("warning", beat.Off - beat.Warning / 6f), ("on", beat.Off + beat.On * 0.4f) })
+                {
+                    floor.Show(clock);
+                    shoot($"floor_{name}", eye, new Vector3(-1f, 0.2f, 0.8f), 60f);
+                }
                 Drop(go);
             }
             {
-                var go = Place("Sensors/SecurityCamera", new Vector3(0f, 2.4f, -1f), 0f);
+                var go = Place("Sensors/SecurityCamera", new Vector3(0f, LevelMetrics.WallHeight - 0.3f, -1f), 0f);
                 var camera = go.GetComponent<SecurityCamera>();
                 camera.Pivot.localRotation = Quaternion.Euler(camera.Profile.Tilt, 0f, 0f);
                 camera.Spawned(null, 1, false);
                 Physics.SyncTransforms();
                 shoot("camera_calm", new Vector3(0.7f, 2.05f, -2.6f), new Vector3(-0.2f, 0.95f, 3f), 62f);
+                shoot("camera_near", new Vector3(0.75f, 1.9f, 0.05f), new Vector3(0f, 2.45f, -1f), 34f);
+                shoot("camera_behind", new Vector3(-0.8f, 2.0f, -2.1f), new Vector3(0f, 2.45f, -1f), 34f);
                 camera.SetMode(2);
                 shoot("camera_alarm", new Vector3(0.7f, 2.05f, -2.6f), new Vector3(-0.2f, 0.95f, 3f), 62f);
                 Drop(go);

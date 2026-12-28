@@ -45,16 +45,27 @@ Microphone (UnityEngine.Microphone, 10 ms blocks) → resampling to 48 kHz (Voic
   floors — the same `Perception.SoundTransmission` as for robots (volume and high-frequency cut); the speaker's room is its
   type (`VoiceSpace`: soft, normal, tile, hall, metal, tunnel) and size (area × height) → reverb time and levels;
   in the sewer and basement there is also a reflected echo; outdoors it is dry.
+- **Radios** (`RadioKind`, the rules in `Scripts/Core/Audio/Radio`): everybody talks over a radio with a fault, picked at the camp's radio station
+  ([Metaprogression.md](Metaprogression.md)); `PlayerController.LoadoutRadio`, replicated. What a listener hears is the louder of the voice in the air (walls,
+  distance, room) and the radio (`RadioRules.Receive`/`Mix`): from any distance, never quieter than `Quietest`, its band narrowing and its static
+  (`RadioStatic`, only while somebody speaks) growing with every metre; always 3D, from where the speaker is. Where each fault is made:
+  *drifting* and *musical* — at the listener, in `VoicePlayback`: the decoded voice goes through `VoiceShifter` (WSOLA: pitch and speed apart), by
+  `RadioRules.Drift` of the shared time, or by `PitchFinder` + `RadioTune` (whatever is spoken is put on the tune's next note);
+  *jamming* and *dynamo* — at the speaker, in `VoiceCapture.Send`, so that all hear the same: `RadioJam` holds and repeats whole lines (a line ends with a pause),
+  `RadioDynamo` drops the frames its charge does not carry; frames are numbered as they leave (`VoicePacket.Stamp`);
+  *echoing* — at the listener: `VoiceTwin` (a child of the player prefab with its own source and filters) plays the same samples from one room of the house
+  (`RadioRules.EchoRoom`, by the house seed). Each place a voice is heard from is a `VoiceOutlet`. Robots hear what is sent, at the moment it is sent, from the
+  speaker only: a held line makes its noise late, a dynamo not cranked makes none, the echo's second place and the listeners' radios make none.
 - **Robots** hear a voice as a footstep of the same loudness: a whisper is 2 m, speech is 8 m, a shout is 20 m (`VoiceSettings`), through walls by the
   usual hearing rules; they do not hear players who are down or invisible. The player sees their own voice on the noise icon in the HUD.
-  **Devices with a microphone** (`DeviceProfile.Hearing`: camera 0.8, turret 0.6, motion sensor 0.5; lidar, plate, vacuum,
+  **Devices with a microphone** (`DeviceProfile.Hearing`: camera 0.8, turret 0.6, motion sensor 0.5; lidar, live floor, vacuum,
   spider, laser — deaf) hear only voices (`NoiseSystem.OnVoice`, not footsteps): each heard noise frame adds
   suspicion `NoiseSuspicion` × loudness — a conversation near a camera raises the alarm.
 - **Player settings** (pause → Settings, second column, `VoicePrefs`): mode (by voice / by button `CapsLock` — action
   `PushToTalk`, rebindable / off), device, sensitivity with a live level indicator (green — you are heard),
   noise suppression, voice volume.
-- **Numbers** — `Data/Config/Audio` → `Voice` (`VoiceSettings`): bitrate, gate, AGC, buffer, distances, walls, reverb, noise for robots.
-- Tests — `VoiceTests` (packets, gate, AGC, buffer, ring, resampler, acoustics, Opus and RNNoise through the plugin).
+- **Numbers** — `Data/Config/Audio` → `Voice` (`VoiceSettings`): bitrate, gate, AGC, buffer, distances, walls, reverb, noise for robots; `Radio` (`RadioSettings`): range, static, each fault.
+- Tests — `VoiceTests` (packets, gate, AGC, buffer, ring, resampler, acoustics, Opus and RNNoise through the plugin), `RadioTests` (each fault, the reception).
 
 ## Roadmap
 
@@ -62,7 +73,7 @@ Microphone (UnityEngine.Microphone, 10 ms blocks) → resampling to 48 kHz (Voic
 2. **Check in the game with two players** (Steam and UDP): latency, intelligibility, volume behind walls, room reverb.
 3. **A "who is speaking" indicator** over an ally / in the HUD (`VoicePlayback.Level`, `VoiceHub.SilentFor`).
 4. **Echo cancellation** for players without headphones (WebRTC AEC3 in the same plugin) — for now headphones are assumed.
-5. **Walkie-talkie** (item): voice to the whole team through a "compressed" filter and clicks, as in Lethal Company; robots hear the radio too.
+5. **Done:** radios with faults (above).
 6. **Downed players** talk only with downed players (like the dead in Lethal Company) — to be decided by game design.
 7. **Steam Audio** for exact occlusion and reverb from geometry (instead of room types) — if our model is not enough.
 8. **Consider buying Dissonance** (~$100–110 + free NGO integration): if our own stack runs into echo cancellation,

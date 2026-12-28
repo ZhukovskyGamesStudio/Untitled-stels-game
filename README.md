@@ -48,7 +48,7 @@ the shirt's lanyard, the cable on the cargo trousers, the tape on the headphones
 | --- | --- |
 | WASD | walk (quick acceleration, sharp stop) |
 | Shift | run — loud (stamina is turned off: you can run as long as you like; it is switched on in `Data/Config/Player` → Stamina) |
-| Space | jump (over a pressure plate, a lidar beam, a moving laser near the floor) |
+| Space | jump (onto furniture, over a lidar beam, a moving laser near the floor) |
 | Ctrl (hold) / C (toggle) | crouch — quiet, lets you crawl into a vent and under a laser |
 | LMB on an item | hold and drag it into the backpack (the camera stays still while the button is held); a click puts it into the first free spot |
 | Tab (hold) | "hands": a cursor, drag items between the backpack, its quick slots and the hand, the body's head, belt and feet slots (the panel at the right), the floor and the stash at the hatch; R rotates, T mirrors |
@@ -164,30 +164,30 @@ and the moon; where the light does not reach, it is completely dark (there is no
 | Who | How it notices | How to get past | Floors |
 | --- | --- | --- | --- |
 | Guard | eyes; hears noises and comes to look (asleep on its dock it does not; with a flat battery it gives up soon) | outside the cone, behind furniture, crouching, darkness; quiet work; step aside from its staff or duck under the sweep | takes stairs |
-| Listener | microphone on a tripod: blind, stands still; it walks and strikes with the microphone only while it hears | freeze — in silence it neither moves nor strikes | tripod — its own floor |
-| Drone | camera from above, raises the alarm | cover overhead | flies everywhere |
-| Spider | eyes from the wall and the ceiling, leaps | do not stand under it, dodge | its own room |
+| Listener | a tape recorder on a tripod with a microphone on a boom: blind, stands still; only while it hears it moves — propped on its three kneed legs over the floor, the walls and the ceiling — and strikes with the microphone | freeze — in silence it neither moves nor strikes | tripod — its own floor |
+| Drone | camera from above, raises the alarm, throws a net | cover overhead, a step aside while the net flies | flies everywhere |
+| Spider (a sewing machine on needles) | blind: feels its web of string, rushes round the walls and leaps | do not touch the web; its needle stops drawn up — dodge | its own room |
 | Vacuum (ceiling) | laser fan from the ceiling to the floor | stay out from under the fan: go around while it faces away, or hack it | its own room |
 | Turret | eyes, aims with a laser and shoots | get out of its aim within a second | stands still |
-| Thumper | strikes the floor, a wave runs along the floor (a ring is visible, through walls) | freeze while the wave passes | tracks — its own floor |
+| Thumper | an armchair on felt hammers: smothers all sound round it and hears only what is inside | keep out of its hush, or be silent in it | eight legs |
 | Sweeper | lidar right at the floor (red line) — blind and deaf; leaves no puddles; never attacks — it raises the alarm | stand on a chair, a table, a table-tennis table; jump over the line | wheels — its own floor |
 | Sorter | sees only loot of its own colour | do not carry that colour | takes stairs |
 | Worker | a little truck with an arm: eyes (deaf) — does not fight, informs; carries loot in its bed | walk up and take it from the bed (E) — it notices the loss only at the stash and raises the alarm | wheels — its own floor |
-| Polluter | a broken floor scrubber: notices no one, leaves sticky puddles | go around the puddles | wheels — its own floor |
+| Polluter | a washing machine on wheels: notices no one, pours out sticky goo that spreads through doorways and down the stairs | go around the goo or wait until it dries | wheels — its own floor |
 | Lidar | a beam at floor level | jump over | stands still |
 | Motion sensor | any movement (the faster, the sooner it notices): four heads turn to it, then scan | freeze | on the ceiling, in the middle of a room |
-| Pressure plate | weight | jump over or hack (you cannot go around: it lies right in the doorway) | a steel plate in the doorway with a glowing frame |
+| Live floor | steps, over a whole guarded room (one a house) | it goes on for 4 s and off for 2.6 s: while it is red stand on the furniture, dash when it goes dark; or hack its box on the wall | a control box with a clock dial and a lamp; violet studs in the floor at rest |
 | Warden (green zone) | eyes — does not fight, informs after 3 s | never shuts a door: locks shut ones — hacked locks again, padlocks — three per charge, then recharges at a dock | wheels — its own floor |
-| Repairman (green) | eyes — does not fight, informs | puts the grilles of crawlspaces and vents back, climbs the wall to ceiling ones | legs — takes stairs |
+| Repairman (green) | a toolbox on legs with a lamp: eyes — does not fight, informs | puts the grilles of crawlspaces and vents back, climbs the wall to ceiling ones | legs — takes stairs |
 | Smoke machine (green) | nothing | every ~20 s puffs a cloud of smoke: you can see a couple of steps in it | wheels — its own floor |
-| Relay (yellow) | nothing: calls with a player's voice from the voice chat and a "help" ping, in the plate's room | do not believe the voice, hack it | stands still |
+| Relay (yellow) | nothing: calls with a player's voice from the voice chat and a "help" ping, in the live floor's room | do not believe the voice, hack it | stands still |
 | Nurse (yellow, renegade, hospital only) | eyes and ears; walks her own ward and raises no alarm; puts you to sleep with a syringe and drags you to a cot; if she sees a guard dragging a player, she knocks the guards out with her hammer and takes the player for herself | you wake up on your own, but with one after-effect: scrambled controls, a swimming room, teammates' voices backwards, haunted ears or wrong colours; a guard she hit is off for ~25 s | one wheel — its own floor |
 | Mimic (yellow, renegade) | sleeps as a "crate" until someone searches it | look closely at the crate: a seam and tucked-in legs | legs |
-| Salesman (yellow, renegade) | eyes; runs to a person and talks loudly | everyone who has ears comes to the noise | wheels — its own floor |
+| Salesman (yellow, renegade) | a soda water machine: eyes; runs to a person and talks loudly | everyone who has ears comes to the noise | wheels — its own floor |
 | Armed guard (red) | eyes, shoots from afar | get out of direct line of sight between shots | arrives on the house clock |
-| Driller (red) | eyes and ears; breaks doors and drills straight through walls to the target | do not hide behind a wall | tracks — its own floor |
-| Exterminator (red) | eyes; up close it releases a cloud of laughing gas | get out of the cloud | its own floor |
-| Banshee (red, renegade) | blind, goes toward sound; the screech stuns everyone nearby | crouch, silence | hovers, takes stairs |
+| Driller (red) | a meat grinder on tracks: eyes and ears; breaks doors and drills straight through walls to the target | do not hide behind a wall | tracks — its own floor |
+| Exterminator (red) | a gas stove in a gas mask: eyes; up close it releases a cloud of laughing gas | get out of the cloud | its own floor |
+| Banshee (red, renegade) | a bunch of street loudspeakers: blind, goes toward sound; its screech deafens everyone nearby | crouch, silence | hovers, takes stairs |
 | Maniac (red, renegade) | picks one player and sees only them; carries them to its lair | rescue them from the lair | takes stairs |
 | Camera, laser barriers | view / beams (low, blinking, moving) | timing, crouch, jump | — |
 

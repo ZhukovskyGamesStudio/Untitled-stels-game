@@ -52,7 +52,7 @@ namespace Stealth.Tests
             Assert.IsTrue(first.Contains(RobotKind.Guard) && first.Contains(RobotKind.Listener));
             Assert.Greater(deep.Count, first.Count);
             foreach (RobotKind k in System.Enum.GetValues(typeof(RobotKind)))
-                if (k != RobotKind.Camera) Assert.IsTrue(deep.Contains(k), $"{k} appears on deep levels");
+                if (k is not (RobotKind.Camera or RobotKind.LiveFloor)) Assert.IsTrue(deep.Contains(k), $"{k} appears on deep levels");
         }
 
         [Test]
@@ -142,15 +142,10 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void MotionSensorAndPressurePlateRules()
+        public void TheMotionSensorFeelsAWalkNotASneak()
         {
             Assert.IsTrue(MotionSensor.Triggers(3.6f, 2.2f), "walking");
             Assert.IsFalse(MotionSensor.Triggers(1.8f, 2.2f), "crouch-walking");
-            var plate = new Vector3(5, 0, 5);
-            Assert.IsTrue(PressurePlate.Steps(plate, 0.45f, new Vector3(5.3f, 0.02f, 4.8f)));
-            Assert.IsFalse(PressurePlate.Steps(plate, 0.45f, new Vector3(6f, 0.02f, 5f)), "beside the plate");
-            Assert.IsFalse(PressurePlate.Steps(plate, 0.45f, new Vector3(5f, 0.6f, 5f)), "jumping over");
-            Assert.IsFalse(PressurePlate.Steps(plate, 0.45f, new Vector3(5f, 3.5f, 5f)), "a floor above");
         }
 
         [Test]
@@ -473,12 +468,12 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void APressurePlateShowsThatItIsArmed()
+        public void ALiveFloorsBoxShowsThatItIsArmed()
         {
-            var plate = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Sensors/SensorPlate.prefab").GetComponent<PressurePlate>();
-            Assert.IsFalse(plate.GlowEyes, "it does not see");
-            Assert.That(plate.StateLine, Is.InRange(1f, 2f), "its line really glows: armed and dead must not look alike");
-            Assert.IsNotEmpty(plate.Status.Renderers, "nothing to show its state on");
+            var box = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Sensors/SensorFloor.prefab").GetComponent<LiveFloor>();
+            Assert.IsFalse(box.GlowEyes, "it does not see");
+            Assert.That(box.StateLine, Is.InRange(1f, 2f), "its line really glows: armed and dead must not look alike");
+            Assert.IsNotEmpty(box.Status.Renderers, "nothing to show its state on");
             foreach (var path in new[] { "Sensors/SensorLidar", "Robots/RobotVacuum", "Robots/RobotSpider" }) // the others with no eye and no ear
             {
                 var d = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/{path}.prefab").GetComponent<Detector>();

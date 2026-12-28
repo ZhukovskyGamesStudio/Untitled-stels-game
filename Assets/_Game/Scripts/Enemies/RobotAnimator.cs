@@ -158,6 +158,13 @@ namespace Stealth.Enemies
         ProceduralLegs m_WalkLegs;
         /// <summary>A body with a skeleton and takes (the guard, the nurse): it goes, stands and strikes by them, not by the motion made here.</summary>
         RobotTakes m_Takes;
+        /// <summary>A body on four wheels and springs (the worker).</summary>
+        TruckBody m_Truck;
+        /// <summary>A body on four propellers with a net under it (the drone).</summary>
+        DroneBody m_Drone;
+        WasherBody m_Washer;
+        /// <summary>Any other body in rigid pieces: its own rule moves its parts and leans it.</summary>
+        MachineBody m_Machine;
 
         /// <summary>How far the body goes with an attack's pose: degrees of lean, metres of lift and of push, share of swelling, metres of tremble.</summary>
         const float AttackLean = 14f, AttackLift = 0.1f, AttackPush = 0.12f, AttackSwell = 0.14f, AttackShake = 0.012f;
@@ -293,15 +300,27 @@ namespace Stealth.Enemies
                 m_Pat += dt / PatTime;
                 // down into the bed and up, twice
                 float down = Mathf.Abs(Mathf.Sin(Mathf.Clamp01(m_Pat) * Mathf.PI * 2f));
-                var hand = Vector3.Lerp(CargoMotion.Rest, CargoMotion.Over(CargoMotion.BedSpot) - Vector3.up * 0.08f, down);
+                var hand = Vector3.Lerp(CargoMotion.Rest, CargoMotion.Over(CargoMotion.BedSpot), down);
                 pose.Hand = CargoMotion.Reachable(hand);
                 pose.Elbow = CargoMotion.ElbowFor(pose.Hand);
                 if (m_Pat >= 1f) m_Pat = -1f;
+            }
+            else if (atRest && m_Truck != null && ArmHabits.At(Time.time + m_Seed, m_Seed, m_LastState is RobotState.Alerted or RobotState.Chase, out var habit))
+            {
+                atRest = false;
+                pose = habit;
             }
             if (m_Slump > 0f)
             {
                 // switched off: the arm sinks onto the bed
                 pose.Hand = CargoMotion.Reachable(Vector3.Lerp(pose.Hand, CargoMotion.Over(CargoMotion.BedSpot), m_Slump));
+                pose.Elbow = CargoMotion.ElbowFor(pose.Hand);
+            }
+            if (m_Truck != null && Model != null && pose.Bow > 0f)
+            {
+                // reaching out it bows on its springs, and the gripper still comes down where the thing lies
+                var there = Model.localPosition + Model.localRotation * pose.Hand - m_ModelBase;
+                pose.Hand = CargoMotion.Reachable(pose.Hand - (there - pose.Hand) * pose.Bow);
                 pose.Elbow = CargoMotion.ElbowFor(pose.Hand);
             }
             var cargo = m_Robot != null ? m_Robot.CargoSlot : null;
@@ -335,7 +354,7 @@ namespace Stealth.Enemies
         }
 
         /// <summary>A link's pivot at <paramref name="from"/>, its +Y towards <paramref name="to"/> (the arm works in its own plane: about X).</summary>
-        static void Place(Transform link, Vector3 from, Vector3 to)
+        internal static void Place(Transform link, Vector3 from, Vector3 to)
         {
             var d = to - from;
             link.localPosition = from;
@@ -377,6 +396,10 @@ namespace Stealth.Enemies
             m_WalkLegs = GetComponentInChildren<ProceduralLegs>(true);
             m_Takes = GetComponentInChildren<RobotTakes>(true);
             if (m_Takes != null) m_Takes.Setup(this, m_Detector, m_Seed);
+            m_Truck = GetComponentInChildren<TruckBody>(true);
+            m_Drone = GetComponentInChildren<DroneBody>(true);
+            m_Washer = GetComponentInChildren<WasherBody>(true);
+            m_Machine = GetComponentInChildren<MachineBody>(true);
             // a device with nothing of its own to move (a plate, a motion sensor): its frame would do nothing — the body's
             // motion, the capsule and passing through are a robot's only, an attack is shown only by a robot (RobotTelegraph)
             if (m_Robot == null && m_Rotors.Count == 0 && m_Wheels.Count == 0 && m_Drills.Count == 0 && m_Legs.Count == 0 && m_WalkLegs == null
@@ -435,6 +458,7 @@ namespace Stealth.Enemies
             float bore = RotorSpeed * 0.6f * drill * dt * power;
             if (bore != 0f) foreach (var bit in m_Drills) bit.Rotate(0f, 0f, bore, Space.Self);
             m_Climb = Mathf.MoveTowards(m_Climb, m_Robot != null && m_Robot.ClimbingShown && !hacked ? 1f : 0f, dt * 0.9f);
+            if (m_WalkLegs != null) (m_WalkLegs.Carrier, m_WalkLegs.Carried) = (Model, RoleRules.ClimbEase(m_Climb)); // (its feet go up with it)
             float swing = Mathf.Clamp01(m_Speed / 2f) * LegSwing;
             // (standing, the legs hang straight: put so once, not every frame)
             if (swing != 0f || !m_LegsStill)
@@ -459,8 +483,51 @@ namespace Stealth.Enemies
             }
             float t = Time.time + m_Seed;
             // an attack: the body swells with a breath in and trembles, whatever it moves by
-            Model.localScale = m_ModelScale * (1f + m_Attack.Swell * AttackSwell);
+            if (m_Machine == null) Model.localScale = m_ModelScale * (1f + m_Attack.Swell * AttackSwell); // (iron does not swell)
             var shake = m_Attack.Shake > 0f ? new Vector3(Mathf.Sin(t * 71f), 0f, Mathf.Sin(t * 53f + 1.3f)) * (AttackShake * m_Attack.Shake) : Vector3.zero;
+            if (m_Truck != null)
+            {
+                m_Truck.Ride(new TruckMotion
+                {
+                    Speed = local.z, TurnRate = m_TurnRate, Reach = m_Bow, Dip = m_Dip, Off = m_Slump, Stomp = m_Stomp, Start = m_Recoil, Loaded = m_Robot.Cargo >= 0,
+                }, dt, out var tilt, out var sunk);
+                Model.localRotation = m_ModelRest * tilt;
+                Model.localPosition = m_ModelBase + sunk;
+                return;
+            }
+            if (m_Washer != null)
+            {
+                m_Washer.Ride(new WasherMotion { Speed = local.z, TurnRate = m_TurnRate, Off = m_Slump, Stomp = m_Stomp }, m_Seed, dt, out var tilt, out var shaken);
+                Model.localRotation = m_ModelRest * tilt;
+                Model.localPosition = m_ModelBase + shaken;
+                return;
+            }
+            if (m_Machine != null)
+            {
+                m_Machine.Move(new MachineMotion
+                {
+                    Velocity = local, TurnRate = m_TurnRate, State = state, Off = m_Slump, Start = m_Recoil, Stomp = m_Stomp,
+                    Attack = m_AttackKind, Pose = m_Attack, Hover = m_Robot.Traits.HoverHeight, Climb = m_Climb, Seed = m_Seed,
+                }, dt, out var tilt, out var shift);
+                if (m_Climb <= 0f)                                        // (up a wall the climb below holds the model)
+                {
+                    Model.localRotation = m_ModelRest * tilt;
+                    Model.localPosition = m_ModelBase + shift;
+                    return;
+                }
+            }
+            if (m_Drone != null)
+            {
+                m_Drone.ShowNet(m_Robot.NetSpentShown);
+                m_Drone.Fly(new DroneMotion
+                {
+                    Velocity = local, TurnRate = m_TurnRate, Lean = m_Attack.Lean, Lift = m_Attack.Lift, Push = m_Attack.Push, Start = m_Recoil, Stomp = m_Stomp,
+                    Off = hacked, Alert = state is RobotState.Alerted or RobotState.Chase, Tip = Lean, RotorSpeed = RotorSpeed,
+                }, m_Robot.Traits.HoverHeight, m_Seed, dt, out var tilt, out var shift);
+                Model.localRotation = m_ModelRest * tilt;
+                Model.localPosition = m_ModelBase + shift;
+                return;
+            }
             if (Lean > 0f)
             {
                 // Flyers tilt towards the local velocity (forward speed pitches, sideways rolls) and wobble on the air.
@@ -530,7 +597,15 @@ namespace Stealth.Enemies
 
         void FitCapsule()
         {
-            if (m_Capsule == null || m_Robot == null || Mathf.Approximately(m_Slump, m_CapSlump)) return;
+            if (m_Capsule == null || m_Robot == null) return;
+            if (m_Drone != null || m_Machine != null)
+            {
+                // it goes down whole, as far as the body fell
+                float middle = (m_CapTop + m_CapBottom) * 0.5f - (m_Drone != null ? m_Drone.Fallen : m_Machine.Fallen);
+                if (m_Capsule.center.y != middle) m_Capsule.center = new Vector3(m_Capsule.center.x, middle, m_Capsule.center.z);
+                return;
+            }
+            if (Mathf.Approximately(m_Slump, m_CapSlump)) return;
             m_CapSlump = m_Slump;
             float top = m_CapTop - m_Slump * (Lean > 0f ? 0.6f : 0.08f);
             float bottom = Mathf.Lerp(m_CapBottom, 0f, m_Slump);

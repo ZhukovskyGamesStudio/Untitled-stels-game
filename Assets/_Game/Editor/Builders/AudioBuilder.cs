@@ -140,7 +140,7 @@ namespace Stealth.EditorTools
                 Bank.RobotWheels = Clip("Robots/robot_wheels");
                 EditorUtility.SetDirty(Bank);
             }
-            if (Bank.MotionBeep == null || Bank.NoticeCamera == null || Bank.SmotherStatic == null)
+            if (Bank.MotionBeep == null || Bank.NoticeCamera == null || Bank.SmotherStatic == null || Bank.FloorOn == null || Bank.SpiderCoil == null || Bank.SpiderLeap == null)
             {
                 FillNoticeClips(Bank);
                 EditorUtility.SetDirty(Bank);
@@ -220,7 +220,7 @@ namespace Stealth.EditorTools
 
         static bool RecordedClipsMissing(SoundBank b) =>
             new[] { b.StepConcrete, b.StepTile, b.StepWood, b.StepSoft, b.StepCarpet, b.StepMetal, b.StepWet, b.CrouchConcrete, b.CrouchTile, b.CrouchWood, b.CrouchSoft, b.CrouchCarpet, b.CrouchMetal, b.CrouchWet, b.GasCough, b.WorkHack, b.WorkPick, b.WorkScrew, b.WorkUnit, b.LadderFoot, b.LadderHand,
-                     b.MuleStep, b.MulePack, b.MuleDuct, b.MuleChatter, b.Cassettes, b.GuardSteps, b.HeavySteps, b.StompSteps, b.LightSteps, b.SpiderSteps,
+                     b.MuleStep, b.MulePack, b.MuleDuct, b.MuleChatter, b.Cassettes, b.GuardSteps, b.HeavySteps, b.StompSteps, b.LightSteps, b.SpiderSteps, b.SpiderStitch,
                      b.HauntChild, b.HauntGiggle, b.HauntLaugh, b.HauntWhisperRu, b.HauntWhisperEn }
                 .Any(a => a == null || a.Length == 0 || a.Any(c => c == null))
             || new[] { b.UnlockUnit, b.DoorHeavyOpen, b.DoorHeavyShut, b.DrawerOpen, b.DrawerClose, b.SteelDrawerOpen, b.SteelDrawerClose, b.CupboardOpen, b.CupboardClose,
@@ -261,6 +261,7 @@ namespace Stealth.EditorTools
             b.StompSteps = Takes("Robots/stomp_step", 4);
             b.LightSteps = Takes("Robots/light_step", 4);
             b.SpiderSteps = Takes("Robots/spider_step", 4);
+            b.SpiderStitch = Takes("Robots/spider_stitch", 3);
             b.MulePack = Takes("Mule/mule_pack", 3);
             b.MuleDuct = Takes("Mule/mule_duct", 3);
             b.MuleChatter = Takes("Mule/mule_chatter", 3);
@@ -340,10 +341,15 @@ namespace Stealth.EditorTools
             b.NoticeCamera = Clip("Robots/notice_camera");
             b.NoticeMotion = Clip("Robots/notice_motion");
             b.NoticeLidar = Clip("Robots/notice_lidar");
-            b.NoticePlate = Clip("Robots/notice_plate");
+            b.NoticeFloor = Clip("Robots/notice_floor");
+            b.FloorWarning = Clip("Robots/floor_warning");
+            b.FloorOn = Clip("Robots/floor_on");
+            b.FloorOff = Clip("Robots/floor_off");
             b.NoticeTurret = Clip("Robots/notice_turret");
             b.NoticeVacuum = Clip("Robots/notice_vacuum");
             b.NoticeSpider = Clip("Robots/notice_spider");
+            b.SpiderCoil = Clip("Robots/spider_coil");
+            b.SpiderLeap = Clip("Robots/spider_leap");
             b.NoticeRelay = Clip("Robots/notice_relay");
         }
 
@@ -413,6 +419,28 @@ namespace Stealth.EditorTools
         internal static VoicePlayback AddVoice(Transform parent)
         {
             var go = Child(parent, "Voice", new Vector3(0f, 1.5f, 0.12f));
+            var source = VoiceSource(go);
+            var voice = go.AddComponent<VoicePlayback>(); // before the filters: they process what it writes
+            voice.Source = source;
+            (voice.LowPass, voice.Echo, voice.Reverb) = VoiceFilters(go);
+            return voice;
+        }
+
+        /// <summary>The second place an echoing radio is heard from (off until its player carries one): a mouth of its own.</summary>
+        internal static VoiceTwin AddVoiceTwin(Transform parent)
+        {
+            var go = Child(parent, "VoiceTwin", new Vector3(0f, 1.5f, 0f));
+            var source = VoiceSource(go);
+            var twin = go.AddComponent<VoiceTwin>();
+            twin.Source = source;
+            (twin.LowPass, twin.Echo, twin.Reverb) = VoiceFilters(go);
+            go.SetActive(false);
+            return twin;
+        }
+
+        /// <summary>A 3D source of the flat clip a voice is multiplied into.</summary>
+        static AudioSource VoiceSource(GameObject go)
+        {
             var source = go.AddComponent<AudioSource>();
             source.clip = VoiceFlatClip();
             source.loop = true;
@@ -425,7 +453,12 @@ namespace Stealth.EditorTools
             source.SetCustomCurve(AudioSourceCurveType.CustomRolloff, AnimationCurve.Constant(0f, 1f, 1f));
             source.minDistance = 1f;
             source.maxDistance = 60f;
-            var voice = go.AddComponent<VoicePlayback>(); // before the filters: they process what it writes
+            return source;
+        }
+
+        /// <summary>What places the voice in the house: the walls' muffling, the room's echo and reverb.</summary>
+        static (AudioLowPassFilter, AudioEchoFilter, AudioReverbFilter) VoiceFilters(GameObject go)
+        {
             var low = go.AddComponent<AudioLowPassFilter>();
             low.cutoffFrequency = 22000f;
             low.lowpassResonanceQ = 1f;
@@ -434,11 +467,7 @@ namespace Stealth.EditorTools
             var reverb = go.AddComponent<AudioReverbFilter>();
             reverb.reverbPreset = AudioReverbPreset.Off;
             reverb.enabled = false;
-            voice.Source = source;
-            voice.LowPass = low;
-            voice.Echo = echo;
-            voice.Reverb = reverb;
-            return voice;
+            return (low, echo, reverb);
         }
 
         /// <summary>

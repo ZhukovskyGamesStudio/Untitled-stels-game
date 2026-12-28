@@ -74,7 +74,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// Where a robot of <paramref name="kind"/> is put in its pen (on the floor at height 0 unless it hangs) and which
-        /// way it faces: the middle, looking at the doorway; a motion sensor in the middle of the ceiling, a camera
+        /// way it faces: the middle, looking at the doorway; a motion sensor in the middle of the ceiling, a live floor's box on the back wall, a camera
         /// high on the back wall.
         /// </summary>
         public static Pose Spot(RobotKind kind, Rect pen)
@@ -84,8 +84,10 @@ namespace Stealth.Level
             {
                 case RobotKind.MotionSensor:
                     return new Pose(new Vector3(c.x, LevelMetrics.WallHeight, c.y), Quaternion.identity);
+                case RobotKind.LiveFloor:
+                    return new Pose(new Vector3(c.x, LiveFloorPlan.BoxHeight, pen.yMax - 0.1f), Quaternion.LookRotation(Vector3.back));
                 case RobotKind.Camera:
-                    return new Pose(new Vector3(c.x, LevelMetrics.WallHeight - 0.3f, pen.yMax - 0.1f), Quaternion.LookRotation(Vector3.back));
+                    return new Pose(new Vector3(c.x, LevelMetrics.WallHeight - 0.3f, pen.yMax - 0.45f), Quaternion.LookRotation(Vector3.back));
                 default:
                     return new Pose(new Vector3(c.x, 0f, c.y), Quaternion.LookRotation(Vector3.back));
             }

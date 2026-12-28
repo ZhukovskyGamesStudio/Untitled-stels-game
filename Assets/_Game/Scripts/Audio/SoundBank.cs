@@ -37,8 +37,13 @@ namespace Stealth.Audio
         [SerializeField] internal AudioClip MotionBeep;
         [Tooltip("A soft interference loop heard while a thumper smothers the player (AudioDirector.SmotherStatic).")]
         [SerializeField] internal AudioClip SmotherStatic;
-        [Tooltip("Each device's own sound as it starts to notice someone, made of what it is (generate_sounds.py notice_*): the camera's servo and lens, the motion sensor's hiss, the lidar's sweep, the plate's relay, the turret's cocking, the vacuum's fan, the spider's chitter, the relay's radio. The play of 2026-12-17: every device noticed with one robot blip.")]
-        [SerializeField] internal AudioClip NoticeCamera, NoticeMotion, NoticeLidar, NoticePlate, NoticeTurret, NoticeVacuum, NoticeSpider, NoticeRelay;
+        [Tooltip("Each device's own sound as it starts to notice someone, made of what it is (generate_sounds.py notice_*): the camera's servo and lens, the motion sensor's hiss, the lidar's sweep, the live floor's relay, the turret's cocking, the vacuum's fan, the spider's burst of stitches, the relay's radio. The play of 2026-12-17: every device noticed with one robot blip.")]
+        [SerializeField] internal AudioClip NoticeCamera, NoticeMotion, NoticeLidar, NoticeFloor, NoticeTurret, NoticeVacuum, NoticeSpider, NoticeRelay;
+        [Tooltip("The live floor's beat (LiveFloor): ticks before it comes on, a contactor and a hum as it does, the hum dying as it goes off.")]
+        [SerializeField] internal AudioClip FloorWarning, FloorOn, FloorOff;
+        [Tooltip("The spider's sewing machine (SpiderBody): one stitch of its needle (takes), the needle drawn up on its spring before a leap, its shears as it leaps.")]
+        [SerializeField] internal AudioClip[] SpiderStitch = new AudioClip[0];
+        [SerializeField] internal AudioClip SpiderCoil, SpiderLeap;
         [Tooltip("Older single steps of a paw and a spider's foot (no longer played: the walking robots step with the takes below).")]
         [SerializeField] internal AudioClip StepLight, SpiderStep;
         [Tooltip("The walking robots' steps by their size, weight and threat (AudioRules.StepOf, Tools/Audio/recorded.py *_step): four takes of each; the rest step with RobotStep.")]
@@ -184,7 +189,7 @@ namespace Stealth.Audio
             Stealth.Level.RobotKind.Camera => NoticeCamera,
             Stealth.Level.RobotKind.MotionSensor => NoticeMotion,
             Stealth.Level.RobotKind.Lidar => NoticeLidar,
-            Stealth.Level.RobotKind.PressurePlate => NoticePlate,
+            Stealth.Level.RobotKind.LiveFloor => NoticeFloor,
             Stealth.Level.RobotKind.Turret => NoticeTurret,
             Stealth.Level.RobotKind.Vacuum => NoticeVacuum,
             Stealth.Level.RobotKind.Spider => NoticeSpider,

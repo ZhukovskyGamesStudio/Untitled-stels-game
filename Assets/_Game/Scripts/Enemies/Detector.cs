@@ -32,7 +32,7 @@ namespace Stealth.Enemies
         public short Aim;
         /// <summary>The battery's charge left before it goes to its dock, 0..255 (<see cref="BatteryRules.Pack"/>); 255: full, or a kind that never charges.</summary>
         public byte Charge;
-        /// <summary>Kind-specific point of the world: a tripod's planted foot (<see cref="Detector.Anchor"/>); <see cref="Detector.NoAnchor"/> = none.</summary>
+        /// <summary>Kind-specific point of the world: how a tripod's body lies: x — to which side, y — its crown over the floor (<see cref="Detector.Anchor"/>); <see cref="Detector.NoAnchor"/> = none.</summary>
         public Vector3 Anchor;
 
         public static DetectorSnapshot Initial => new() { Focus = Detector.Nobody, Variant = -1, Target = Detector.Nobody, Cargo = -1, Aim = Detector.NotSteered, Charge = 255, Anchor = Detector.NoAnchor };
@@ -44,7 +44,7 @@ namespace Stealth.Enemies
 
     /// <summary>
     /// Base of everything that watches the players: mobile robots (<see cref="RobotController"/>) and devices
-    /// (<see cref="SecurityDevice"/>: camera, turret, spider, vacuum, lidar, PIR, pressure plate).
+    /// (<see cref="SecurityDevice"/>: camera, turret, spider, vacuum, lidar, PIR, live floor).
     ///
     /// Owns what they all share:
     ///  * identity (<see cref="Kind"/>) and the indicator point for the HUD;
@@ -385,11 +385,11 @@ namespace Stealth.Enemies
 
         /// <summary>No anchor (a kind without one, or not yet sent).</summary>
         public static readonly Vector3 NoAnchor = new(0f, -10000f, 0f);
-        /// <summary>A tripod's planted foot (every peer; see <see cref="HasAnchor"/>).</summary>
+        /// <summary>The kind's point: a tripod's side and height, what a sensor or a turret looks at (every peer; see <see cref="HasAnchor"/>).</summary>
         public Vector3 Anchor => m_State.Anchor;
         public bool HasAnchor => m_State.Anchor.y > -9000f;
 
-        /// <summary>Server: the kind's point (a tripod's planted foot).</summary>
+        /// <summary>Server: the kind's point.</summary>
         protected internal void SetAnchor(Vector3 anchor)
         {
             if (m_State.Anchor == anchor) return;

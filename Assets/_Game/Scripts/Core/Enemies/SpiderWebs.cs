@@ -142,6 +142,12 @@ namespace Stealth.Enemies
             return list;
         }
 
+        /// <summary>The web's models (Tools/Blender/spiders/web.py, Web0…): the first <see cref="Sheets"/> stand across a room, then one for a wall's face, one for under the ceiling.</summary>
+        public const int Sheets = 3, Variants = Sheets + 2;
+
+        /// <summary>Which of the web's models hangs there; <paramref name="roll"/>, 0 up to <see cref="Sheets"/>, picks among those that stand across.</summary>
+        public static int Variant(Place kind, int roll) => kind switch { Place.Wall => Sheets, Place.Ceiling => Sheets + 1, _ => roll };
+
         /// <summary>
         /// How the web's model (a unit square: up along its Y, along its Z) is put over a sheet: its corner at A, turned
         /// along A→B and leant (a ceiling sheet: laid level to the left of A→B, drooping), stretched to it.
@@ -155,6 +161,38 @@ namespace Stealth.Enemies
                 return (s.A, Quaternion.LookRotation(dir) * Quaternion.Euler(0f, 0f, 90f + s.Lean), new Vector3(1f, s.Width, length));
             float slant = Mathf.Cos(s.Lean * Mathf.Deg2Rad);
             return (s.A, Quaternion.LookRotation(dir) * Quaternion.Euler(0f, 0f, s.Lean), new Vector3(1f, s.Height / Mathf.Max(0.1f, slant), length));
+        }
+
+        /// <summary>A sheet as something to stand on: the spider's feet hold it like a wall, on either face (nothing else does).</summary>
+        public readonly struct Sheet
+        {
+            public Vector3 Origin { get; init; }
+            /// <summary>Its edges' directions (from A towards B, and up it) and out of one of its faces.</summary>
+            public Vector3 Along { get; init; }
+            public Vector3 Up { get; init; }
+            public Vector3 Normal { get; init; }
+            public float Length { get; init; }
+            public float Height { get; init; }
+            public Place Kind { get; init; }
+
+            /// <summary>Where a ray (<paramref name="dir"/> of length 1) meets it within <paramref name="reach"/>, and out of the face it met.</summary>
+            public bool Meets(Vector3 from, Vector3 dir, float reach, out float distance, out Vector3 normal)
+            {
+                float off = Vector3.Dot(from - Origin, Normal), closing = Vector3.Dot(dir, Normal);
+                normal = off >= 0f ? Normal : -Normal;
+                distance = Mathf.Abs(closing) > 1e-5f ? -off / closing : -1f;
+                if (distance < 0f || distance > reach) return false;
+                var at = from + dir * distance - Origin;
+                float along = Vector3.Dot(at, Along), up = Vector3.Dot(at, Up);
+                return along >= 0f && along <= Length && up >= 0f && up <= Height;
+            }
+        }
+
+        /// <summary>The sheet as it hangs (<see cref="Pose"/>).</summary>
+        public static Sheet Surface(in Strand s)
+        {
+            var (at, turn, size) = Pose(s);
+            return new Sheet { Origin = at, Along = turn * Vector3.forward, Up = turn * Vector3.up, Normal = turn * Vector3.right, Length = size.z, Height = size.y, Kind = s.Kind };
         }
 
         /// <summary>A body (feet at <paramref name="feet"/>, this tall and wide) touches the sheet (a leaning one where the body's middle meets it).</summary>

@@ -18,24 +18,6 @@ namespace Stealth.EditorTools
         internal static Material M(string name) =>
             Mats.TryGetValue(name, out var m) ? m : throw new KeyNotFoundException($"Material {name} is not registered in BuildMaterials");
 
-        /// <summary>The spider's web threads (Tools/Blender/web.py): grey dusty silk, a little see-through, lit like anything else.</summary>
-        internal static Material WebMaterial()
-        {
-            // the threads are geometry (Tools/Blender/web.py): grey silk, a touch see-through, no glow of its own (it was a bright
-            // blue neon; a dim glow is not allowed — LightLeakTests: lit, or really glowing), seen by the light of the room or a
-            // flashlight. (An alpha card of hair-thin threads read as a milky sheet: its mipmaps blend threads and air — the
-            // threads stay geometry, only blended a little.)
-            var mat = M("Web");
-            mat.SetTexture("_BaseMap", null);
-            mat.SetTexture("_EmissionMap", null);
-            mat.SetColor("_BaseColor", new Color(0.56f, 0.57f, 0.58f, 0.82f));
-            mat.SetColor("_EmissionColor", Color.black);
-            mat.DisableKeyword("_EMISSION");
-            mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
-            Translucent(mat);
-            return mat;
-        }
-
         internal static Material Mat(string category, string name, Color color, Color? emission = null, bool unlit = false, float smoothness = 0.25f)
         {
             var dir = $"{MaterialsDir}/{category}";
@@ -405,9 +387,6 @@ namespace Stealth.EditorTools
             Mat(props, "RobotShell", new Color(0.08f, 0.09f, 0.12f), smoothness: 0.85f);
             Mat(props, "RobotFlesh", new Color(0.42f, 0.2f, 0.3f), smoothness: 0.55f);
             Mat(props, "RobotGlow", new Color(0.3f, 1f, 0.6f), new Color(0.6f, 2.6f, 1.3f));
-            // the spider's web wires: grey, thin, a touch see-through (WebMaterial)
-            Mat(props, "Web", new Color(0.56f, 0.57f, 0.58f));
-            WebMaterial(); // (now: the styles' families copy it before the spider is built)
 
             // The robots and devices on Stealth/Surface with a surface each (a moulded service shell, powder-coated steel, a
             // robot vacuum's glossy lid): they were URP Lit flat colours, one even sheen end to end. Their own colour stays (it

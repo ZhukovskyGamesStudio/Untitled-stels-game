@@ -63,8 +63,6 @@ namespace Stealth.Items
         [Range(0f, 1f)] public float FinderLampShown = 0.015f;
         [Tooltip("Fuel finder: loot right behind the holder reads as this many times further than the same loot straight ahead (it points where you look).")]
         [SerializeField] internal float FinderBehind = 4f;
-        [Tooltip("Radio: a teammate speaking makes the radio in someone's hand sound — robots hear it within this radius, metres.")]
-        public float RadioNoise = 7f;
         [Tooltip("A fall from this high (and higher) slows a player down, metres (not with the boots).")]
         [SerializeField] internal float FallSlowFrom = 3f;
         [Tooltip("A fall from higher than this also hurts, metres (not with the boots).")]

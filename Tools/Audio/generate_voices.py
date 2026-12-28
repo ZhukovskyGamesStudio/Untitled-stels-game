@@ -1,13 +1,14 @@
 """
 Robot voice lines for USG (untitled stels game) (Windows only).
 
-    python Tools/Audio/generate_voices.py [Assets/_Game/Art/Audio] [--sensor | --alarm | --ai] [--piper-ru=<voice>] [--piper-en=<voice>] [--kokoro-en=<voice>]
+    python Tools/Audio/generate_voices.py [Assets/_Game/Art/Audio] [--sensor | --alarm | --ai | --chief=<key's start>] [--piper-ru=<voice>] [--piper-en=<voice>] [--kokoro-en=<voice>]
            [--chatterbox-ru=<reference.wav>] [--chatterbox-en=<reference.wav>] [--silero-ru=<ru_speaker>]
 
 Speaks each line with the Russian Windows text-to-speech voice (System.Speech, «Microsoft Irina Desktop»; any ru-RU voice
 works), then makes it sound like a security robot: lower and slower, ring modulation, a narrow radio band, a metallic comb,
 a little bit crushing and a radio chirp in front. Writes 16-bit mono WAV files into <out>/Robots/voice_<name>.wav. The hostage's lines go to <out>/Voices/hostage_*.wav,
-the camp chief's (every chief.* line of hud.csv, Russian and English) to <out>/Voices/chief_<line>_<ru|en>.wav, the ceiling
+the camp chief's (every chief.* line of hud.csv, Russian and English) to <out>/Voices/chief_<line>_<ru|en>.wav
+(--chief=chief.give.radio: only those whose key starts so), the ceiling
 motion sensor's (every voice.motion.* line of robots.csv) to <out>/Robots/sensor_motion_<line>_<ru|en>.wav (--sensor: only those),
 the alarm's announcements (ALARM_FLOORS) to <out>/Alarm/alarm_floor_<number|basement>_<ru|en>.wav (--alarm: only those; the game's
 English ones: `--alarm --kokoro-en=af_heart`),
@@ -481,11 +482,25 @@ def write(path, x, peak=0.9):
     print("wrote", path, f"{len(data) / SR:.2f}s")
 
 
+def write_chief_lines(out, tmp, prefix="chief."):
+    """The camp chief's lines whose key starts with prefix, in both languages."""
+    for key, ru, en in chief_lines():
+        if not key.startswith(prefix):
+            continue
+        for lang, text in (("ru", ru), ("en", en)):
+            wav = os.path.join(tmp, f"{key}.{lang}.wav")
+            x = trim(speak_onecore(text, "Pavel", wav) if lang == "ru" else speak(text, wav, "Zira"))
+            if lang == "en":
+                x = signal.resample(x, int(len(x) * 1.16))  # (a woman's voice played lower and slower: an older man)
+            name = "chief_" + key[len("chief."):].replace(".", "_") + "_" + lang
+            write(os.path.join(out, "Voices", name + ".wav"), np.concatenate([campfire(x), np.zeros(int(0.08 * SR))]), 0.85)
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     piper, kokoro, chatterbox, silero = {}, {}, {}, {}
     for a in sys.argv[1:]:
-        if not a.startswith("--") or a in ("--sensor", "--alarm", "--ai", "--make-heart-ref"):
+        if not a.startswith("--") or a.startswith("--chief=") or a in ("--sensor", "--alarm", "--ai", "--make-heart-ref"):
             continue
         engine, _, rest = a[2:].partition("-")
         key, _, voice = rest.partition("=")
@@ -508,6 +523,10 @@ def main():
         if "--alarm" in sys.argv:  # only the alarm's announcements
             write_alarm_lines(out, tmp, kokoro)
             return
+        chief = [a.split("=", 1)[1] for a in sys.argv if a.startswith("--chief=")]
+        if chief:  # only the chief's lines whose key starts so
+            write_chief_lines(out, tmp, chief[0])
+            return
         if "--ai" in sys.argv:  # only the AI's lines over the car's terminal
             write_ai_lines(out, tmp, piper)
             return
@@ -525,14 +544,7 @@ def main():
         for name, text in HOSTAGE.items():
             voice = roomify(trim(speak(text, os.path.join(tmp, name + ".wav"))))
             write(os.path.join(out, "Voices", name + ".wav"), np.concatenate([voice, np.zeros(int(0.08 * SR))]), 0.85)
-        for key, ru, en in chief_lines():
-            for lang, text in (("ru", ru), ("en", en)):
-                wav = os.path.join(tmp, f"{key}.{lang}.wav")
-                x = trim(speak_onecore(text, "Pavel", wav) if lang == "ru" else speak(text, wav, "Zira"))
-                if lang == "en":
-                    x = signal.resample(x, int(len(x) * 1.16))  # (a woman's voice played lower and slower: an older man)
-                name = "chief_" + key[len("chief."):].replace(".", "_") + "_" + lang
-                write(os.path.join(out, "Voices", name + ".wav"), np.concatenate([campfire(x), np.zeros(int(0.08 * SR))]), 0.85)
+        write_chief_lines(out, tmp)
         write_ai_lines(out, tmp, piper)
 
 

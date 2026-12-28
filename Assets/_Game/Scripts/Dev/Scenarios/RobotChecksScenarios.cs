@@ -38,7 +38,7 @@ namespace Stealth.Dev
             if (Arg("-hostile") == null) return;
             if (kind == RobotKind.Thumper) steps.Add(SneakCheck(kind, obj, crouch: true));
             if (kind == RobotKind.Vacuum || kind == RobotKind.Lidar) { steps.Add(CrossLineCheck(kind, obj)); return; }
-            if (kind == RobotKind.PressurePlate) { steps.Add(PlateCheck(obj)); return; }
+            if (kind == RobotKind.LiveFloor) { steps.Add(FloorCheck(obj)); return; }
             if (kind == RobotKind.MotionSensor) steps.Add(SneakCheck(kind, obj, crouch: true));
             steps.Add(DetectionCheck(kind, obj));
         }
@@ -135,31 +135,21 @@ namespace Stealth.Dev
             DevFlags.FreezeRobots = true;
         }
 
-        /// <summary>Jump over the plate (nothing happens), then walk over it (alarm).</summary>
-        IEnumerator PlateCheck(GameObject obj)
+        /// <summary>Stand on the live floor through its rest (nothing happens) and on until it comes on (alarm).</summary>
+        IEnumerator FloorCheck(GameObject obj)
         {
             var gm = GameManager.Instance;
+            var floor = obj.GetComponent<LiveFloor>();
             gm.Run.CalmDown();
-            var p = obj.transform.position;
+            while (floor.Phase != LiveFloorPhase.Off) yield return null;
             DevFlags.FreezeRobots = false;
-            LookAtFrom(new Pose(p + new Vector3(0, 0.05f, -1.6f), Quaternion.LookRotation(Vector3.forward)), p);
-            yield return new WaitForSeconds(0.4f);
-            yield return Shot("kind_PressurePlate_close");
-            // Run-up and jump over.
-            Drive(Vector2.up, sprint: true);
-            yield return new WaitForSeconds(0.08f);
-            DevFlags.Autopilot = new Player.PlayerInputState { Move = Vector2.up, Sprint = true, Jump = true };
-            yield return null;
-            Drive(Vector2.up, sprint: true);
-            yield return new WaitForSeconds(0.7f);
-            Release();
-            bool jumped = !gm.AlarmActive;
-            yield return new WaitForSeconds(0.3f);
-            Me.Placement.TeleportOwner(p + new Vector3(0, 0.05f, -1.6f), Quaternion.LookRotation(Vector3.forward));
-            Drive(Vector2.up);
-            yield return new WaitForSeconds(0.9f);
-            Release();
-            Log($"pressure plate: jumping over → no alarm={jumped}, walking over → alarm={gm.AlarmActive}");
+            var stand = floor.transform.position + floor.transform.forward * 1.5f + Vector3.down * (LiveFloorPlan.BoxHeight - 0.05f);
+            LookAtFrom(new Pose(stand, Quaternion.LookRotation(-floor.transform.forward)), floor.transform.position);
+            while (floor.Phase != LiveFloorPhase.On) yield return null;
+            bool rested = !gm.AlarmActive;
+            yield return new WaitForSeconds(1f);
+            yield return Shot("kind_LiveFloor_on");
+            Log($"live floor: at rest → no alarm={rested}, on → alarm={gm.AlarmActive}");
             DevFlags.FreezeRobots = true;
         }
 

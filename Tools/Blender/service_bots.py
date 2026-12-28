@@ -1,20 +1,16 @@
-"""The machines of the 2026-12 rework: the worker — a little truck with a manipulator arm; the listener — a studio
+"""The machines of the 2026-12 rework: the listener — a studio
 microphone on a tripod; the polluter — a floor washer gone wrong; the battery on the guard's back.
 
-Concepts: Logs/comfy/robots5/{truck,tripod,polluter,battery}_*.png (ComfyUI, 2026-12-01); the microphone is the user's
+Concepts: Logs/comfy/robots5/{tripod,polluter,battery}_*.png (ComfyUI, 2026-12-01); the microphone is the user's
 reference: a black condenser microphone in a spider shock mount on a pantograph boom, a round pop filter on a gooseneck.
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/service_bots.py -- <models_root> [--preview]
-Writes <models_root>/Robots/{worker_truck,worker_arm,listener_tripod,robot_polluter,guard_battery}.fbx
+Writes <models_root>/Robots/{listener_tripod,robot_polluter,guard_battery}.fbx
 (<models_root> = Assets/_Game/Art/Models for the game, a scratch folder while iterating). --preview also writes
-<models_root>/Preview/*.fbx: the same models as they stand in the game (the arm at rest and reaching, the tripod with
+<models_root>/Preview/*.fbx: the same models as they stand in the game (the tripod with
 its legs spread and folded, the battery on a stand-in back) — for review.py sheets only, never for the game.
 
 The game's contracts (keep the numbers equal to the C# they are named after; Unity (x, y, z) = Blender (x, z, -y)):
-  worker_truck  Body*, Accent*, AccentWheel0..3 (they roll: RobotAnimator); the bed's floor and the arm's post where
-                CargoMotion.BedSpot / Shoulder say; the cab's roof and nose at CargoMotion.CabTop / CabFront.
-  worker_arm    modelled straight up from CargoMotion.Shoulder: AccentArmUpper (UpperLength), BodyArmFore (ForeLength)
-                on top of it, AccentArmHand at the wrist with BodyArmFingerL/R hanging GripHeight below it.
   listener_tripod  legs straight down under the head (TripodGait.Crown, HingeRadius, LegLength): BodyLeg{n} + AccentFoot{n};
                 BodyCrown / AccentColumn (the head); AccentHolder (the swivel at TripodGait.BoomJoint); Body/Accent/Eye
                 Boom*, Mic*, Pop* (what swings on it).
@@ -31,15 +27,6 @@ import shapes as s  # noqa: E402
 
 R = math.radians
 
-# ---- CargoMotion (Unity) in Blender axes
-SHOULDER = (0.0, -0.02, 0.80)
-UPPER = FORE = 0.62
-BED_FLOOR = 0.36          # BedSpot.y - 2 cm
-BED_Y = 0.30              # -BedSpot.z
-GRIP = 0.14
-CAB_TOP, CAB_FRONT = 0.74, 0.55
-REST = (0.0, 0.30, 0.92)
-
 # ---- TripodGait
 LEG = 1.0
 HINGE_R = 0.05
@@ -53,108 +40,6 @@ def _part(name, items):
     for it in items if isinstance(items, (list, tuple)) else [items]:
         flat += it if isinstance(it, (list, tuple)) else [it]
     return s.part(name, flat)
-
-
-# =========================================================================== the worker: a little truck
-def truck():
-    """A knee-high flatbed truck: a boxy cab with a visor and a dark windscreen band, an open bed with low drop sides
-    behind it, the arm's post between them, chunky wheels under arched guards, a bumper bar."""
-    body, accent = [], []
-    # chassis rail under everything, and the floor pan
-    body.append(s.rbox((.50, 1.08, .10), (0, .03, .215), r=.02, seg=2))
-    # the cab: wider at the belt than at the roof, its face raked back
-    body.append(s.loft([(.25, .29, .27, 5.0, 0, -.275), (.50, .30, .275, 5.0, 0, -.275), (.62, .285, .255, 4.5, 0, -.26),
-                        (CAB_TOP, .25, .21, 4.0, 0, -.235)], seg=28, round_caps=.03))
-    # the roof's visor over the windscreen and the dark glass band round the front
-    accent.append(s.rbox((.50, .10, .03), (0, -.485, .705), r=.012, seg=2, rot=(R(-12), 0, 0)))
-    accent.append(s.rbox((.47, .03, .14), (0, -.531, .585), r=.012, seg=2, rot=(R(-9), 0, 0)))
-    for sx in (-1, 1):
-        accent.append(s.rbox((.03, .22, .12), (sx * .283, -.33, .59), r=.01, seg=2))          # side windows
-        accent.append(s.rcyl(.035, .03, (sx * .19, -.552, .40), axis="-Y", seg=16, r=.006))  # headlamps (dark: it only sees)
-    accent.append(s.rbox((.56, .06, .07), (0, -.565, .27), r=.02, seg=2))                      # bumper
-    accent += s.bolts([(-.2, -.598, .27), (.2, -.598, .27)], .014, .01)
-    body.append(s.grille((0, -.553, .34), .2, .07, n=3, bar=.008, proud=.008))
-    # the bed: a floor, two drop sides, a tailgate, a headboard against the cab; open on top
-    body.append(s.rbox((.55, .55, .04), (0, .31, BED_FLOOR - .02), r=.008, seg=1))
-    body.append(s.rbox((.40, .50, .10), (0, .31, .295), r=.01, seg=1))                          # the bed's sub-frame on the rail
-    for sx in (-1, 1):
-        body.append(s.rbox((.028, .53, .16), (sx * .268, .31, BED_FLOOR + .07), r=.008, seg=1))
-        accent.append(s.rbox((.012, .50, .03), (sx * .285, .31, BED_FLOOR + .075), r=.004, seg=1))   # the side's rib
-    body.append(s.rbox((.57, .028, .145), (0, .577, BED_FLOOR + .0625), r=.008, seg=1))
-    body.append(s.rbox((.57, .03, .22), (0, .045, BED_FLOOR + .10), r=.008, seg=1))
-    for sx in (-1, 1):
-        accent += s.bolts([(sx * .22, .593, BED_FLOOR + .10)], .016, .012, axis="Y")               # tailgate latches
-        accent.append(s.rbox((.05, .04, .05), (sx * .2, .575, .225), r=.008, seg=1))                  # tail lamps
-    # wheel guards: arches over each wheel
-    for sx in (-1, 1):
-        for y in (-.33, .38):
-            body.append(s.rbox((.10, .34, .05), (sx * .30, y, .285), r=.02, seg=2))
-    # the arm's post on the cab's back edge: a turret ring and a stub up to the shoulder
-    body.append(s.lathe([(.085, CAB_TOP - .05), (.085, CAB_TOP + .012), (.06, CAB_TOP + .03), (.05, SHOULDER[2] - .03)], seg=20,
-                        loc=(0, SHOULDER[1], 0)))
-    accent.append(s.rcyl(.092, .018, (0, SHOULDER[1], CAB_TOP + .002), seg=20, r=.004))
-    # a beacon stub on the cab roof's front corner (no glow: nothing here senses by it)
-    accent.append(s.lathe([(.03, CAB_TOP - .01), (.03, CAB_TOP + .03), (.022, CAB_TOP + .05), (0, CAB_TOP + .055)], seg=14,
-                          loc=(.15, -.33, 0)))
-    # what it sees with: a camera in the middle of its face, between the headlamps — a barrel with a lip, a lit lens
-    accent.append(s.lathe([(.062, 0), (.068, .008), (.068, .034), (.056, .046), (0, .046)], seg=20, axis="-Y", loc=(0, -.535, .45)))
-    eye = [s.lathe([(.048, 0), (.048, .004), (.04, .014), (.024, .021), (0, .024)], seg=20, axis="-Y", loc=(0, -.577, .45))]
-    objs = [_part("Body", body), _part("Accent", accent), _part("Eye", eye)]
-    k = 0
-    for y in (-.33, .38):
-        for sx in (-1, 1):
-            tyre = s.lathe([(.0, -.05), (.115, -.05), (.13, -.03), (.13, .03), (.115, .05), (.0, .05)], seg=20, axis="X",
-                           loc=(sx * .30, y, .13))
-            hub = s.rcyl(.06, .115, (sx * .30, y, .13), axis="X", seg=12, r=.008)
-            objs.append(_part(f"AccentWheel{k}", [tyre, hub]))
-            k += 1
-    return objs
-
-
-def _link(length, w0, w1, d0, d1, joint_r, joint_w):
-    """An arm's link built up +Z from its joint at the origin: a boxy beam tapering to its end, a joint drum across X."""
-    beam = s.loft([(0.0, w0, d0, 4.5), (length * .5, (w0 + w1) / 2, (d0 + d1) / 2, 4.5), (length, w1, d1, 4.5)], seg=16,
-                  round_caps=.012)
-    drum = s.rcyl(joint_r, joint_w, (0, 0, 0), axis="X", seg=18, r=.008)
-    return [beam, drum]
-
-
-def arm(shoulder=SHOULDER, elbow=None, wrist=None):
-    """The manipulator: two beams with drum joints and a gripper of two flat fingers under a wrist block. Bind pose
-    (elbow / wrist None): straight up from the shoulder, the gripper hanging at the wrist. Posed (preview): the links
-    from joint to joint, the gripper level under the wrist."""
-    elbow = elbow or (shoulder[0], shoulder[1], shoulder[2] + UPPER)
-    wrist = wrist or (elbow[0], elbow[1], elbow[2] + FORE)
-
-    def pitch(a, b):  # the rotation about X that takes +Z to the direction a -> b (both in the x = 0 plane)
-        return -math.atan2(b[1] - a[1], b[2] - a[2])
-
-    up = [s.place(b, shoulder, (pitch(shoulder, elbow), 0, 0)) for b in _link(UPPER, .042, .034, .036, .03, .058, .13)]
-    fore = [s.place(b, elbow, (pitch(elbow, wrist), 0, 0)) for b in _link(FORE, .034, .026, .03, .024, .048, .11)]
-    # a hydraulic ram along the upper link's back
-    ram = s.rcyl(.014, UPPER * .55, (0, .05, UPPER * .42), seg=10, r=.004)
-    up.append(s.place(ram, shoulder, (pitch(shoulder, elbow), 0, 0)))
-    hand = [s.rbox((.17, .075, .05), (wrist[0], wrist[1], wrist[2] - .02), r=.012, seg=2),
-            s.rcyl(.03, .09, wrist, axis="X", seg=14, r=.006)]
-    fingers = []
-    for sx, name in ((-1, "BodyArmFingerL"), (1, "BodyArmFingerR")):
-        plate = s.rbox((.02, .07, GRIP - .02), (wrist[0] + sx * .072, wrist[1], wrist[2] - .02 - (GRIP - .02) / 2), r=.006, seg=1)
-        pad = s.rbox((.016, .06, .03), (wrist[0] + sx * .062, wrist[1], wrist[2] - GRIP + .012), r=.005, seg=1)
-        fingers.append(_part(name, [plate, pad]))
-    return [_part("AccentArmUpper", up), _part("BodyArmFore", fore), _part("AccentArmHand", hand), *fingers]
-
-
-def _elbow(hand, shoulder=SHOULDER):
-    """CargoMotion.ElbowFor in Blender axes (the arm's plane is x = 0; up is +Z, front is -Y)."""
-    dy, dz = hand[1] - shoulder[1], hand[2] - shoulder[2]
-    m = max(math.hypot(dy, dz), 1e-4)
-    a = (UPPER * UPPER - FORE * FORE + m * m) / (2 * m)
-    h = math.sqrt(max(0.0, UPPER * UPPER - a * a))
-    ay, az = dy / m, dz / m
-    sy, sz = -az, ay          # a normal to the reach in the plane
-    if sz < 0:
-        sy, sz = -sy, -sz
-    return (0.0, shoulder[1] + ay * a + sy * h, shoulder[2] + az * a + sz * h)
 
 
 # =========================================================================== the listener: a microphone on a tripod
@@ -259,7 +144,7 @@ def tripod(spread=0.0, boom_pitch=0.0):
     return objs
 
 
-# =========================================================================== the polluter: a floor washer gone wrong
+# =========================================================================== the old polluter (not in the game: polluters/)
 def polluter():
     """A ride-behind floor scrubber left to rot: a boxy tank with a staved-in flank and its lid sprung open, a brush
     deck hanging askew under its nose, a squeegee bar dragging by one arm, a hose bent out of its clip and dripping,
@@ -346,10 +231,6 @@ def main():
     def want(name):
         return only is None or name in only
 
-    if want("worker_truck"):
-        s.clear_scene(); export(root, "Robots", "worker_truck", truck())
-    if want("worker_arm"):
-        s.clear_scene(); export(root, "Robots", "worker_arm", arm())
     if want("listener_tripod"):
         s.clear_scene(); export(root, "Robots", "listener_tripod", tripod())
     if want("robot_polluter"):
@@ -359,9 +240,6 @@ def main():
     if not preview:
         return
     # as they stand in the game (sheets only)
-    for name, hand in (("worker_rest", REST), ("worker_reach", (0.0, -0.90, 0.02 + GRIP))):
-        s.clear_scene()
-        export(root, "Preview", name, truck() + arm(SHOULDER, _elbow(hand), hand))
     s.clear_scene(); export(root, "Preview", "tripod_standing", tripod(spread=0.55))
     s.clear_scene(); export(root, "Preview", "tripod_folded", tripod(spread=0.10))
     s.clear_scene(); export(root, "Preview", "tripod_strike", tripod(spread=0.55, boom_pitch=R(55)))

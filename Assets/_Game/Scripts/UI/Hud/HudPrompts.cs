@@ -148,6 +148,7 @@ namespace Stealth.UI
                 Passenger = me.SeatIndex > 0,
                 GetsUp = me.UseActions.GetsUpHere,
                 HandUse = HandUse(me, inventory),
+                CranksRadio = Audio.VoiceCapture.CranksRadio,
                 HoverItem = hover != null,
                 BigMap = m_Hud.Maps.MapOpen(gm, me),
             };

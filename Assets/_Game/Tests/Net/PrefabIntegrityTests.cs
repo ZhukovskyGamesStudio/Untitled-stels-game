@@ -29,19 +29,19 @@ namespace Stealth.Tests
             "Car.Crates",                   // only the van has a stack of crates: the pickup's open at its workbench
             "SecurityCamera.Status.Light",  // the spot light shows the camera's status instead
             "SentryTurret.Status.Light", "MotionSensor.Status.Light", "LidarScanner.Status.Light", "CeilingVacuum.Status.Light",
-            "SpiderBot.Status.Light", "PressurePlate.Status.Light", "LureRelay.Status.Light", // a device shows itself by its lamps (FieldBeamTests)
+            "SpiderBot.Status.Light", "LiveFloor.Status.Light", "LureRelay.Status.Light", // a device shows itself by its lamps (FieldBeamTests)
             "RobotController.Status.Light", // a blind robot shines none (FieldBeamTests: every seeing one has its light)
+            "RobotBody.StatusLight",
+            "TripodRig.Robot",              // the listener's body on its own: RobotParts.Wire gives it its robot
             "SafeKey.Safe",                 // only a safe's keys: the conspiracy hatch's locks are not safes (SafeKey.Pad is set by its keypad)
             "GlowLamp.Picture",             // only a lamp with one shade has the eye's light in it
             "RoomLight.Halo",               // a ceiling grid's panel has no glow on the ceiling round it
             "RoomLight.ShadowAnchor",       // only the panel's is put away (the big lamp is always a light)
             "HumanRig.OwnSkin",             // only an older person (head and hands in one part): a newer one's head is a part of its own
-            "RobotController.PatchPrefab",  // only the robots that leave goo, smoke or gas
+            "RobotController.PatchPrefab",  // only the robots that leave smoke or gas
             "RobotController.Tracer",       // only the robot with a gun
             "RobotController.Muzzle",
             "RobotController.Gun",          // only the gunner's arm aims itself
-            "HazardView.Body",              // a puddle has a body, a cloud has particles
-            "HazardView.Cloud",
             "GameNetwork.SteamTransport",
             "CheatPanel.Items.Array.data[0]", "CheatPanel.Items.Array.data[1]", "CheatPanel.Items.Array.data[2]", "CheatPanel.Items.Array.data[3]",
             "CheatPanel.Items.Array.data[4]", "CheatPanel.Items.Array.data[5]", "CheatPanel.Items.Array.data[6]", "CheatPanel.Items.Array.data[7]", // (no buttons for the old tetris pieces)
@@ -54,6 +54,7 @@ namespace Stealth.Tests
             "RobotAnimator.DragFore",
             "RobotAnimator.ArmFore",
             "RobotAnimator.ArmHand",
+            "RobotBody.ArmUpper", "RobotBody.ArmFore", "RobotBody.ArmHand",
             "RobotController.Tripod",        // only the listener is a tripod
             "Resident.Pack",                 // only the camp's people carry a rucksack (not the courier)
             "Car.Grinder2",                  // the pickup's shredder has one drum, the minibus's two
@@ -76,6 +77,7 @@ namespace Stealth.Tests
             "AutoDoor.Number",               // only a flat's entry door carries its number
             "PropVariants.Frame",            // only shelves swap their books for a style's own model
             "SecurityTerminal.Pictures",     // the kiosk's screen (set when it stands as one): the console's monitors have their own
+            "VoicePlayback.Twin",            // nor from a second place
             "VoicePlayback.Owner",           // the relay's loudspeaker plays a voice that is nobody's own
             "RobotBody.DragUpper",           // a body: only the robots that drag bodies away have that arm
             "RobotBody.DragFore",
@@ -91,6 +93,7 @@ namespace Stealth.Tests
             "RobotTakes.StaffForearm",
             "RobotTakes.StaffHand",
             "RobotTakes.Wheel",
+            "RobotBody.Muzzle",              // a body: only the robots that throw or shoot something
             "RobotBody.CargoSlot",           // a body: only the robots that carry something show it
             "BatteryGauge.Robot",            // on a body, given its robot as the robot is put together (RobotParts; checked assembled)
         };
@@ -107,6 +110,8 @@ namespace Stealth.Tests
             var sewer = Load("Assets/_Game/Prefabs/Level/Sewer.prefab").GetComponent<SewerLocation>();
             Assert.AreEqual((int)CampPieceKind.RigBare, sewer.Camp.Pieces.Length, "a prefab per room piece kind: rebuild with REBUILD=Sewer");
             for (int k = 0; k < sewer.Camp.Pieces.Length; k++) Assert.IsNotNull(sewer.Camp.Pieces[k], ((CampPieceKind)k).ToString());
+            Assert.AreEqual(Stealth.Game.MetaProgress.BuildingCount, sewer.Camp.Buildings.Length, "a station per camp building: rebuild with REBUILD=Sewer");
+            for (int b = 0; b < sewer.Camp.Buildings.Length; b++) Assert.AreEqual((Stealth.Game.CampBuilding)b, sewer.Camp.Buildings[b]?.Building, "each in its place");
             Assert.IsNotNull(sewer.CampStandPrefab, "the stand");
             Assert.IsNotNull(sewer.CampStandPrefab.Notice, "the stand's notice: rebuild with REBUILD=CampStand");
             Assert.IsEmpty(sewer.CampStandPrefab.GetComponentsInChildren<Collider>(true).Where(c => !c.isTrigger), "the stand blocks nothing");
@@ -248,8 +253,8 @@ namespace Stealth.Tests
                 foreach (var t in Load(path).GetComponentsInChildren<Transform>(true))
                 {
                     bool moving = t.name.StartsWith("AccentLeg") || t.name.StartsWith("AccentWheel") || t.name.StartsWith("AccentRotor");
-                    if (!moving || t.name.EndsWith(RobotAnimator.PivotSuffix)) continue;
-                    Assert.IsTrue(t.parent.name.EndsWith(RobotAnimator.PivotSuffix), $"{path}: {t.name} hangs on a pivot");
+                    if (!moving || t.name.EndsWith("Pivot")) continue; // (…_Pivot: turned by RobotAnimator; …Pivot: by the body's own component, RigidRobot)
+                    Assert.IsTrue(t.parent.name.EndsWith("Pivot"), $"{path}: {t.name} hangs on a pivot");
                 }
         }
 
@@ -355,6 +360,7 @@ namespace Stealth.Tests
                 var owned = new HashSet<AudioSource>(loops.Select(l => l.Source));
                 foreach (var g in prefab.GetComponentsInChildren<Stealth.Audio.GuardSounds>(true)) owned.Add(g.Source);
                 foreach (var v in prefab.GetComponentsInChildren<Stealth.Audio.VoicePlayback>(true)) owned.Add(v.Source);
+                foreach (var v in prefab.GetComponentsInChildren<Stealth.Audio.VoiceTwin>(true)) owned.Add(v.Source);
                 foreach (var m in prefab.GetComponentsInChildren<Stealth.Audio.RobotMouth>(true)) owned.Add(m.Source); // (silent hacked: RobotMouth.Update)
                 foreach (var source in prefab.GetComponentsInChildren<AudioSource>(true))
                     Assert.IsTrue(owned.Contains(source), $"{path}: {source.name}'s sound is nobody's — it would play on after a hack");

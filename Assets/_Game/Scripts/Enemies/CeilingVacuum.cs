@@ -37,6 +37,7 @@ namespace Stealth.Enemies
 
         Vector3 m_Min, m_Max, m_Dir;
         float m_FloorY;
+        internal float FloorY => m_FloorY;
         // the body's own spin: Euler(180, y, 0) reads back as (0, y + 180, 180), so eulerAngles.y cannot carry it
         float m_Yaw;
 
@@ -44,15 +45,28 @@ namespace Stealth.Enemies
 
         protected override void OnDeviceSpawned()
         {
+            var c = TakeRoom();
+            if (!IsServer) return;
+            m_Dir = Quaternion.Euler(0, LevelRandom.Next(RandomChannel.Devices).Range(0f, 360f), 0) * Vector3.forward;
+            transform.SetPositionAndRotation(new Vector3(c.x, CeilingY, c.z), Quaternion.Euler(180f, 0f, 0f));
+        }
+
+        /// <summary>A client's house stands only now: the floor its light falls on is known.</summary>
+        protected override void OnHouseStands()
+        {
+            if (!IsServer) TakeRoom();
+        }
+
+        /// <summary>The room it sweeps, from the house; the middle of its floor.</summary>
+        Vector3 TakeRoom()
+        {
             var layout = ActiveLevel.Layout;
             var rect = layout != null ? layout.RoomRectAt(transform.position) : new Rect(transform.position.x - 5f, transform.position.z - 5f, 10f, 10f);
             var c = new Vector3(rect.center.x, layout != null ? LevelLayout.FloorY(LevelLayout.FloorOf(transform.position.y)) : transform.position.y, rect.center.y);
             m_FloorY = c.y;
             m_Min = new Vector3(rect.xMin + 0.8f, 0, rect.yMin + 0.8f);
             m_Max = new Vector3(Mathf.Max(rect.xMin + 0.8f, rect.xMax - 0.8f), 0, Mathf.Max(rect.yMin + 0.8f, rect.yMax - 0.8f));
-            if (!IsServer) return;
-            m_Dir = Quaternion.Euler(0, LevelRandom.Next(RandomChannel.Devices).Range(0f, 360f), 0) * Vector3.forward;
-            transform.SetPositionAndRotation(new Vector3(c.x, CeilingY, c.z), Quaternion.Euler(180f, 0f, 0f));
+            return c;
         }
 
         float CeilingY => m_FloorY + LevelMetrics.WallHeight - 0.05f;

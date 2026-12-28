@@ -29,6 +29,8 @@ Session (facade)                       ⇐  NgoSessionBackend, GameNetwork (ISes
   things — `DetectorNet`, `WorldItemNet` — have no such frame: the component says when its state changed, `Detector.Changed`, `WorldItem.PlayingChanged`),
   on the others it applies them (`ApplyReplicated`/`ApplyServerState`/`ApplyOwnerState`). The first values go out in the spawn: the server's
   `OnNetworkSpawn` pushes them (NGO runs it before it sends the spawn); nothing is written before `Spawn` — that logs a warning per object.
+- **On a client the robots come before the house**: the server sends them at once, the client builds its house over many frames, so in `OnSpawned` there is no `ActiveLevel.Layout` (or the last house's). A device that shows something taken from
+  the layout takes it in `SecurityDevice.OnHouseStands` (called once a house, when it stands dressed and merged); before it the spider's web was seen by the host alone (2026-12-27). `DeviceHouseTests`.
 - Every `NetworkTransform` sends **unreliable deltas** (`UseUnreliableDeltas`, set by the builders; `PrefabIntegrityTests.EveryNetworkTransformSendsUnreliableDeltas`):
   a lost delta is outdated by the next, while reliable ones queued up behind a lossy client's link until his house was tens of seconds behind (2026-12-18).
 - **The car is placed at the start of its own frame**: `CarTransform` (a `NetworkTransform` whose `OnUpdate` is empty) moves it only when `Car.Update` asks (`ICarLink.PlaceCar`). Netcode's own moment is between Update and LateUpdate, when its riders already sit on their places — the cab shook about them. `CarTransformTests`.

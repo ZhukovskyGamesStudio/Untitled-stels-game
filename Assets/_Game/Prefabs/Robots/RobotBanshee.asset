@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5ec3dd943a189e46a34a294a8b275b7, type: 3}
+  m_Name: RobotBanshee
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Enemies.RobotDefinition
+  Body: {fileID: 4895155814393249289, guid: 6199c560936671742a10603ceaebdb77, type: 3}
+  Animation: {fileID: 11400000, guid: 57aa95438c2249e459dc3d59cf2eab34, type: 2}
+  Behaviour: {fileID: 11400000, guid: 4e547bcd167f57d468ff2ced3bd747a3, type: 2}
+  Faction: 1
+  Sounds: {fileID: 11400000, guid: ede333bb6d5983e478cacc879094e8d6, type: 2}

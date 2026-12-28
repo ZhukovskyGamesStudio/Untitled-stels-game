@@ -59,7 +59,7 @@ Robot<Kind>.prefab  (shell: network object, agent, capsule, RobotController, Rob
 ## Phases
 
 1. **Guard pilot** (this change): the parts above, the guard on them, every test green; the other robots untouched.
-2. **The other mobile robots**: listener (tripod rig), drone, thumper, worker (arm, cargo), sweeper (lidar),
+2. **The other mobile robots**: listener (tripod rig), thumper, sweeper (lidar) — the worker and the drone are done —
    the danger robots. Extras that are code (`MimicBait`, `TripodRig`, `RobotLidar`, tracer) become body parts or
    add-on prefabs listed in the definition. Then the old fields on `RobotController`/`RobotAnimator` and the code-table
    fallbacks in `AudioRules`/`RobotTelegraph` go.
@@ -67,7 +67,7 @@ Robot<Kind>.prefab  (shell: network object, agent, capsule, RobotController, Rob
    already gets (`RosterSettings`), so Core reads data, not switches; `RobotRoster.FactionOf/ZoneOf` go.
 4. **One shared shell** (optional): the kind sent with the spawn (`DetectorNet`), every peer assembling the parts —
    one network prefab for all mobile robots. Worth it only if per-kind shells get in the way.
-5. **Devices** (camera, turret, spider, vacuum, lidar, plate): their behaviour is their class, so for them only
+5. **Devices** (camera, turret, spider, vacuum, lidar, live floor): their behaviour is their class, so for them only
    the model, the config and the sounds split off. **Started with the ceiling motion sensor (2026-12-14)**, see below.
 
 ## Devices made of parts (the motion sensor first)
@@ -121,3 +121,10 @@ value sent with the spawn — the parts are put together in `Awake`, before any 
 New on `RobotBody` for her: a weapon shown in one of two places (`WeaponStowed`, `WeaponDrawn`). Like the guard she is a skinned model
 with takes (`NurseBuilder`, `RobotTakes`).
 Her behaviour — `stealth-robots`, "The nurse".
+
+## The worker: a robot on parts without a skeleton (2026-12-27)
+
+`RobotWorker.prefab` is a shell, `RobotWorker.asset` names its body `RobotWorkerBody`, its own animation and sound sets and
+its behaviour, the same `RobotWorkerConfig.asset` as before. The body is rigid pieces (`WorkerBuilder`): the model on its springs with the arm's pivots
+and the cargo slot (`RobotBody.ArmUpper`, `ArmFore`, `ArmHand`, `ArmFingers`, `CargoSlot`: `RobotParts` hands them to
+`RobotAnimator`), the wheels beside it (`TruckBody`, `TruckRide`). Details — `stealth-robots`, "The worker".

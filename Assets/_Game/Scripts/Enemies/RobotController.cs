@@ -98,14 +98,20 @@ namespace Stealth.Enemies
         [SerializeField] internal ItemVisuals CargoVisuals;
 
         /// <summary>What it is doing (the replicated mode's low bits; the top bit: resting on its dock).</summary>
-        public RobotState State => (RobotState)(Mode & 0x1F);
+        public RobotState State => (RobotState)(Mode & 0x0F);
         /// <summary>After another robot (every peer: a bit of the replicated mode): it draws its weapon, the nurse her hammer.</summary>
         public bool ArmedShown => (Mode & 0x20) != 0;
         /// <summary>Resting on its charging dock (every peer: the top bit of the replicated mode).</summary>
         public bool RestingShown => (Mode & 0x80) != 0;
         /// <summary>Up a wall at its work (the repairman at a high grille; every peer: a bit of the replicated mode).</summary>
         public bool ClimbingShown => (Mode & 0x40) != 0;
-        byte ModeOf(RobotState s) => (byte)((byte)s | (m_Brain != null && m_Brain.Resting ? 0x80 : 0) | (Roles.Climbing ? 0x40 : 0) | (Feud.Armed ? 0x20 : 0));
+        /// <summary>Its net is thrown and there is no new one yet (the drone; every peer: a bit of the replicated mode).</summary>
+        public bool NetSpentShown => (Mode & 0x10) != 0;
+        /// <summary>The drone's body (null on any other robot).</summary>
+        internal DroneBody Drone { get; set; }
+        /// <summary>The polluter's body (null on any other robot).</summary>
+        internal WasherBody Washer { get; set; }
+        byte ModeOf(RobotState s) => (byte)((byte)s | (Roles.NetSpent ? 0x10 : 0) | (m_Brain != null && m_Brain.Resting ? 0x80 : 0) | (Roles.Climbing ? 0x40 : 0) | (Feud.Armed ? 0x20 : 0));
 
         internal NavMeshAgent Agent;
         internal RobotBrain m_Brain;
@@ -423,6 +429,7 @@ namespace Stealth.Enemies
             if (!IsServer || m_Brain == null || !Agent.isOnNavMesh) return;
             UpdateChargeRateServer(Time.time); // (even hacked or frozen: its battery follows the dial all along)
             FollowAwarenessServer(Time.time);
+            Roles.UpdateNetServer(Time.time); // (a net in the air comes down whatever became of who threw it)
             if (DevFlags.FreezeRobots || UpdateHackServer() || !GameManager.IsPlaying)
             {
                 Agent.isStopped = true;
@@ -445,8 +452,8 @@ namespace Stealth.Enemies
             if (m_Brain.ReserveSpent) Telegraph.CancelAttackServer();
             Doorways.UpdateDoorways(now, dt);
             Telegraph.UpdateAttackServer(now, dt);
-            if (Gait.Walk != null) Gait.UpdateTripodServer(dt);
-            else HoldOnDock(dt);
+            HoldOnDock(dt);
+            if (Tripod != null) Gait.UpdateTripodServer(now);
             SetMode(ModeOf(m_Brain.State)); // (resting comes and goes without a change of state)
             SetCharge(m_Brain.Charge(now));
             if (DevFlags.HoldRobots) Agent.isStopped = true;
@@ -622,7 +629,7 @@ namespace Stealth.Enemies
         public void MoveTo(Vector3 destination, float speed)
         {
             Agent.isStopped = false;
-            Agent.speed = speed;
+            Agent.speed = (AskedSpeed = speed) * Gait.Pace;
             // (a chase or a carrier asks every frame: the same spot again is no new path — planning it anew each frame was
             // a path search per robot per frame, and the corners the doorways read went stale with it)
             // (compared with what was asked, not Agent.destination: that is the spot put onto the navmesh, a player's position is above it)
@@ -632,6 +639,8 @@ namespace Stealth.Enemies
         }
 
         Vector3 m_Asked;
+        /// <summary>The speed its brain asked for last, m/s (a tripod goes slower while it waits for its legs).</summary>
+        internal float AskedSpeed { get; private set; }
 
         /// <summary>How close (squared metres) a destination asked again may be to the one the agent goes to and still be the same.</summary>
         const float SameDestination = 0.01f;
@@ -639,7 +648,7 @@ namespace Stealth.Enemies
         public void Move(float speed)
         {
             Agent.isStopped = false;
-            Agent.speed = speed;
+            Agent.speed = (AskedSpeed = speed) * Gait.Pace;
         }
 
         public void Stop() => Agent.isStopped = true;
@@ -971,7 +980,7 @@ namespace Stealth.Enemies
         /// <summary>Server: it thinks it is loaded though its bed is empty (a test's and the HUD's question).</summary>
         public bool Robbed => Errands.WasRobbed;
 
-        [Tooltip("The patch this robot leaves (goo, smoke or gas): shown on every peer where it is announced.")]
+        [Tooltip("The cloud this robot leaves (smoke or gas; the polluter's goo comes out of its body): shown on every peer where it is announced.")]
         [SerializeField] internal HazardView PatchPrefab;
 
         [Tooltip("The line of a shot (a robot with a gun): flashes from the muzzle to where it hit.")]
@@ -1015,7 +1024,7 @@ namespace Stealth.Enemies
         /// <summary>Server: in the middle of an attack (or just after it): it stands and does not turn after its target.</summary>
         public bool Attacking => Telegraph.AttackTarget != null || Time.time < Telegraph.AttackStandUntil;
 
-        [Tooltip("A tripod's body (the listener): the robot walks by planting a foot and folding onto it (TripodWalk).")]
+        [Tooltip("A tripod's body (the listener): the robot props itself along between the floor, the walls and the ceiling (BraceLegs).")]
         [SerializeField] internal TripodRig Tripod;
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

@@ -127,7 +127,7 @@ namespace Stealth.Tests
                 if (name.Success && declares.IsMatch(text)) foggy.Add(name.Groups[1].Value);
             }
             // (found by the text of the .shader file: a fog include moved into a shared .hlsl would take its shader out of the check)
-            CollectionAssert.AreEquivalent(new[] { "Stealth/Cloud", "Stealth/Glass", "Stealth/Hair", "Stealth/Lit", "Stealth/Shade", "Stealth/Skin", Own }, foggy, "the game's shaders that declare fog");
+            CollectionAssert.AreEquivalent(new[] { "Stealth/Cloud", "Stealth/Glass", "Stealth/Goo", "Stealth/Hair", "Stealth/Lit", "Stealth/Shade", "Stealth/Skin", Own }, foggy, "the game's shaders that declare fog");
             var dropped = new List<string>();
             int count = 0;
             foreach (var line in File.ReadAllLines("Assets/_Game/Data/WarmShaders.txt"))

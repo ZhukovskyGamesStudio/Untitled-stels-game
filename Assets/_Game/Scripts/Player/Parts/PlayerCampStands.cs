@@ -12,7 +12,7 @@ namespace Stealth.Player
 {
     /// <summary>
     /// The camp's stands, the owner's side (Docs/Metaprogression.md, M4): E at a built crew room's rig or Supplies (the dispenser) opens its
-    /// sheet here (UI.CampPickScreen) — the classes or the start items, the closed ones as question marks; a pick goes to
+    /// sheet here (UI.CampPickScreen) — the classes, the start items or the radios, the closed ones as question marks; a pick goes to
     /// the server (<see cref="IPlayerLink.SendLoadout"/>), which checks it (<see cref="GameManager.CampPickAllowed"/>). The
     /// picks stay with the player; the server puts them into the backpack when the car leaves the camp.
     /// </summary>
@@ -56,16 +56,28 @@ namespace Stealth.Player
             m_CampOpenedNow = false;
         }
 
-        /// <summary>The pick of <paramref name="building"/>'s kind this player has (a class at the crew room's rig, a start item at the storehouse).</summary>
-        public int PickOf(CampBuilding building) => building == CampBuilding.Hr ? m_Player.LoadoutClass : building == CampBuilding.Storehouse ? m_Player.LoadoutItem : MetaRules.NoPick;
+        /// <summary>The pick of <paramref name="building"/>'s kind this player has (a class at the crew room's rig, a start item at the storehouse, a radio at the radio station).</summary>
+        public int PickOf(CampBuilding building) => building switch
+        {
+            CampBuilding.Hr => m_Player.LoadoutClass,
+            CampBuilding.Storehouse => m_Player.LoadoutItem,
+            CampBuilding.Radio => (int)m_Player.LoadoutRadio,
+            _ => MetaRules.NoPick,
+        };
 
-        /// <summary>Owner: pick <paramref name="pick"/> at the open stand (<see cref="MetaRules.NoPick"/>, or the one picked again: take nothing).</summary>
+        /// <summary>Owner: pick <paramref name="pick"/> at the open stand (<see cref="MetaRules.NoPick"/>, or the one picked again: take nothing;
+        /// a radio is always carried: the one picked again stays).</summary>
         public void RequestCampPick(CampBuilding building, int pick)
         {
-            if (pick == PickOf(building)) pick = MetaRules.NoPick;
+            if (pick == PickOf(building))
+            {
+                if (building == CampBuilding.Radio) return;
+                pick = MetaRules.NoPick;
+            }
             int cls = building == CampBuilding.Hr ? pick : m_Player.LoadoutClass;
             int item = building == CampBuilding.Storehouse ? pick : m_Player.LoadoutItem;
-            m_Player.Link.SendLoadout((byte)MetaRules.PackPick(cls), (byte)MetaRules.PackPick(item), false);
+            int radio = building == CampBuilding.Radio ? pick : (int)m_Player.LoadoutRadio;
+            m_Player.Link.SendLoadout((byte)MetaRules.PackPick(cls), (byte)MetaRules.PackPick(item), (byte)radio, false);
         }
     }
 }

@@ -515,7 +515,7 @@ def net():
     return [s.part("Body", cords), s.part("Accent", weights)]
 
 
-# --------------------------------------------------------------------------- goo puddle
+# --------------------------------------------------------------------------- goo puddle (not in the game: the goo is a liquid, GooFlow)
 
 def goo_puddle():
     """The cleaner robot's sticky puddle: a flat lobed blob reaching 1.0 m at its widest (scaled in game), 2 cm deep

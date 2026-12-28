@@ -55,7 +55,7 @@ namespace Stealth.Player
         public float NetHoldTime = 3f;
         [Tooltip("The net falls off by itself after this long, seconds.")]
         public float NetTimeout = 25f;
-        [Tooltip("Share of the walking speed left in the cleaner's sticky goo.")]
+        [Tooltip("Share of the walking speed left in the polluter's sticky goo.")]
         [Range(0.1f, 1f)] [SerializeField] internal float GooSpeed = 0.45f;
         [Tooltip("How thick the smoke of a smoke machine is to the eye (fog density inside the cloud).")]
         public float SmokeDensity = 0.55f;
@@ -178,11 +178,11 @@ namespace Stealth.Player
             Mathf.Exp(Mathf.Lerp(Mathf.Log(Mathf.Clamp(s.DeafMuffle, 20f, Stealth.Audio.HauntRules.Clear)), Mathf.Log(Stealth.Audio.HauntRules.Clear), Mathf.Clamp01(hearing)));
     }
 
-    /// <summary>What lies or hangs in the air where robots left it (replicated as pulses: append only).</summary>
-    public enum HazardKind : byte { Goo, Smoke, Gas }
+    /// <summary>What hangs in the air where robots left it (saved in prefabs: numbers stay).</summary>
+    public enum HazardKind : byte { Smoke = 1, Gas = 2 }
 
     /// <summary>
-    /// The puddles and clouds robots leave (pure): the cleaner's sticky goo, the smoke machine's smoke, the exterminator's
+    /// The clouds robots leave (pure; the goo is a liquid of its own, <see cref="Stealth.Enemies.GooFlow"/>): the smoke machine's smoke, the exterminator's
     /// laughing gas. Every peer keeps the same list (the server announces each one with its end on the shared clock);
     /// a player asks it what they stand in.
     /// </summary>

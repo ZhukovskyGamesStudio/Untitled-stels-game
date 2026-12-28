@@ -1196,8 +1196,45 @@ def notice_lidar():
     return fade(mix(at(chirp(0.16, 500, 2400) * 0.45, 0, d), at(chirp(0.12, 900, 3200) * 0.35, 0.19, d), at(shimmer, 0.05, d)))
 
 
-def notice_plate():
-    """A pressure plate's relay pulling in under a foot: a clack, a smaller one, a little ring of its steel."""
+def floor_warning():
+    """The live floor about to come on (0.8 s): a stepping relay's ticks, closer and closer, over a rising hum."""
+    r = np.random.default_rng(0xF101)
+    d = 0.8
+    t = t_axis(d)
+    parts = []
+    for k, when in enumerate((0.0, 0.22, 0.40, 0.54, 0.65, 0.73)):
+        tick = bandpass(_n(r, 0.012), 1800, 6500) * env(int(0.012 * SR), 0.0004, 0.008, curve=5) * (0.5 + 0.1 * k)
+        parts.append(at(tick, when, d))
+    hum = (sine(100, d) + 0.4 * sine(200, d) + 0.2 * sine(300, d)) * (t / d) ** 2 * 0.28
+    return fade(mix(hum, *parts))
+
+
+def floor_on():
+    """The live floor coming on: a big contactor slams shut, its mains hum swells and settles low."""
+    r = np.random.default_rng(0xF102)
+    d = 1.6
+    t = t_axis(d)
+    slam = lowpass(_n(r, 0.12), 1400) * env(int(0.12 * SR), 0.0008, 0.08, curve=4)
+    clack = bandpass(_n(r, 0.02), 1200, 6000) * env(int(0.02 * SR), 0.0005, 0.012, curve=5) * 0.7
+    thump = sine(58, 0.3) * env(int(0.3 * SR), 0.002, 0.22, curve=3) * 0.9
+    hum = sine(100, d) + 0.55 * sine(200, d) + 0.35 * sine(300, d) + 0.18 * sine(500, d)
+    hum *= (0.85 + 0.15 * np.sin(2 * np.pi * 6.3 * t)) * np.exp(-t * 2.0) * 0.42 * np.minimum(t / 0.03, 1)
+    return fade(mix(at(slam, 0, d), at(clack, 0.004, d), at(thump, 0, d), hum))
+
+
+def floor_off():
+    """The live floor going off: the contactor lets go, the hum runs down."""
+    r = np.random.default_rng(0xF103)
+    d = 0.6
+    t = t_axis(d)
+    clack = bandpass(_n(r, 0.02), 900, 4500) * env(int(0.02 * SR), 0.0005, 0.012, curve=5) * 0.7
+    phase = 2 * np.pi * np.cumsum(100 * np.exp(-t * 1.6)) / SR
+    hum = (np.sin(phase) + 0.5 * np.sin(2 * phase)) * np.exp(-t * 6) * 0.4
+    return fade(mix(at(clack, 0, d), hum))
+
+
+def notice_floor():
+    """A live floor's relay pulling in under a foot: a clack, a smaller one, a little ring of its steel."""
     r = np.random.default_rng(0x91A7)
     d = 0.35
     def clack(lo, hi, g):
@@ -1231,16 +1268,60 @@ def notice_vacuum():
     return fade(at(mix(lo, hi) * blades * env(len(t), 0.12, 0.62, sustain=0.9, release=0.15, curve=1.5), 0, d))
 
 
-def notice_spider():
-    """The spider stirring on its wall: a fast chitter of its mouthparts."""
-    r = np.random.default_rng(0x5B1D)
+def _ring(r, d, freqs, decay):
+    """A small steel part struck: a few of its tones, each dying in its own time."""
+    out = silence(d)
+    for f in freqs:
+        out = out + sine(f * r.uniform(0.985, 1.015), d) * env(int(d * SR), 0.0002, decay * r.uniform(0.7, 1.2), curve=6) * r.uniform(0.5, 1.0)
+    return out / len(freqs)
+
+
+def spider_stitch(i):
+    """The spider's sewing machine, one stitch: the needle bar comes down (a dull knock in the cast iron), the shuttle
+    clicks under the plate, the thread's lever snaps back."""
+    r = np.random.default_rng(0x57C0 + i)
+    d = 0.11
+    knock = (sine(lambda t: 210 * np.exp(-t * 26) + 120, d) * env(int(d * SR), 0.0006, 0.028, curve=5)
+             + lowpass(_n(r, d), 900) * env(int(d * SR), 0.0004, 0.012, curve=5) * 0.9)
+    tick = highpass(_n(r, 0.03), 2600) * env(int(0.03 * SR), 0.0002, 0.005, curve=5) * 0.5 + _ring(r, 0.03, (3150, 4480, 6200), 0.012) * 0.8
+    back = highpass(_n(r, 0.03), 3600) * env(int(0.03 * SR), 0.0002, 0.004, curve=5) * 0.28 + _ring(r, 0.03, (2300, 5300), 0.010) * 0.4
+    return fade(mix(knock * 0.8, at(tick, 0.004 + 0.002 * i, d), at(back, 0.036 + 0.004 * i, d)), 0.0002, 0.02)
+
+
+def spider_coil():
+    """Gathered for its leap: the needle is drawn up against its spring, tooth by tooth and higher each, and holds, the thread taut."""
+    r = np.random.default_rng(0x57C8)
     d = 0.42
     out = silence(d)
+    for k in range(6):
+        c = highpass(_n(r, 0.02), 1800 + 300 * k) * env(int(0.02 * SR), 0.0002, 0.004, curve=5) * 0.7 + _ring(r, 0.02, (1500 + 260 * k, 3300 + 420 * k), 0.009)
+        out = mix(out, at(c * (0.6 + 0.08 * k), 0.026 * k + 0.002 * k * (5 - k) / 5, d))
+    taut = (sine(1180, 0.26) + 0.5 * sine(2372, 0.26) + 0.25 * sine(3580, 0.26)) * env(int(0.26 * SR), 0.001, 0.12, curve=4) * 0.35
+    return fade(mix(out, at(taut, 0.15, d)), 0.0003, 0.03)
+
+
+def spider_leap():
+    """It leaps: its shears open and snap shut — blade scraping along blade, higher and higher, then the bite."""
+    r = np.random.default_rng(0x57C9)
+    d = 0.34
+    n = int(0.15 * SR)
+    grit = r.uniform(-1, 1, n) * (0.55 + 0.45 * np.sign(np.sin(2 * np.pi * np.cumsum(np.linspace(180, 420, n)) / SR)))
+    low, high = bandpass(grit, 2200, 4200), bandpass(grit, 4800, 9500)
+    k = np.linspace(0, 1, n)
+    scrape = (low * (1 - k) + high * k) * (0.25 + 0.75 * k) * fade(np.ones(n), 0.01, 0.004)
+    bite = highpass(_n(r, 0.05), 1500) * env(int(0.05 * SR), 0.0002, 0.007, curve=5) + _ring(r, 0.05, (2650, 4100, 5900, 7600), 0.03) * 1.5
+    ring = _ring(r, 0.17, (2650, 4100, 5900), 0.10) * 0.45
+    return fade(mix(at(scrape, 0, d), at(bite, 0.15, d), at(ring, 0.152, d)), 0.002, 0.03)
+
+
+def notice_spider():
+    """The spider stirring on its wall, its thread touched: a burst of stitches, quicker and quicker, and a stop."""
+    d = 0.46
+    out = silence(d)
     t0 = 0.0
-    while t0 < 0.34:
-        c = bandpass(_n(r, 0.006), 2500 + r.uniform(0, 2500), 9000) * env(int(0.006 * SR), 0.0003, 0.004, curve=5)
-        out = mix(out, at(c * r.uniform(0.5, 1.0), t0, d))
-        t0 += r.uniform(0.014, 0.03)
+    for k in range(7):
+        out = mix(out, at(spider_stitch(k % 3) * (0.55 + 0.07 * k), t0, d))
+        t0 += 0.085 - 0.009 * k
     return fade(out)
 
 
@@ -1587,11 +1668,17 @@ def main():
     write(P("Music", "music_menu"), music_menu_long(), 0.8)
     write(P("Music", "music_explore"), music_explore_long(), 0.5)
     write(P("Music", "music_chase"), music_chase_long(), 0.8)
-    for name, fn in (("camera", notice_camera), ("motion", notice_motion), ("lidar", notice_lidar), ("plate", notice_plate),
+    for name, fn in (("camera", notice_camera), ("motion", notice_motion), ("lidar", notice_lidar), ("floor", notice_floor),
                      ("turret", notice_turret), ("vacuum", notice_vacuum), ("spider", notice_spider), ("relay", notice_relay)):
         write(P("Robots", f"notice_{name}"), to_level(fn()), None)
     write(P("Robots", "motion_beep"), to_level(motion_beep(), -12.0), None)
+    for i in range(3):
+        write(P("Robots", f"spider_stitch_{i}"), spider_stitch(i), 0.8)
+    write(P("Robots", "spider_coil"), spider_coil(), 0.7)
+    write(P("Robots", "spider_leap"), spider_leap(), 0.85)
     write(P("Robots", "smother_static"), smother_static(), 0.7)
+    for name, fn in (("floor_warning", floor_warning), ("floor_on", floor_on), ("floor_off", floor_off)):
+        write(P("Robots", name), fn(), 0.7)
 
 
 if __name__ == "__main__":

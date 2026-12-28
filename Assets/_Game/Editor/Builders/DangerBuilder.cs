@@ -14,7 +14,7 @@ namespace Stealth.EditorTools
 {
     /// <summary>
     /// The robots of the danger zones (warden, repairman, smoke machine, relay, nurse, mimic, salesman, armed guard,
-    /// driller, exterminator, banshee, maniac), the patches they leave (goo, smoke, gas) and what a held player wears
+    /// driller, exterminator, banshee, maniac), the clouds they leave (smoke, gas) and what a held player wears
     /// (a cocoon, a net). Models: Tools/Blender/danger_bots_*.py; until a model is exported its stand-in is used.
     /// </summary>
     public static class DangerBuilder
@@ -144,7 +144,7 @@ namespace Stealth.EditorTools
             ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.Center,
         };
 
-        /// <summary>A patch a robot leaves: a puddle (the model scaled to its radius) or a cloud (particles).</summary>
+        /// <summary>A cloud a robot leaves (particles).</summary>
         internal static HazardView BuildPatch(string name, HazardKind kind)
         {
             return Prefab($"{PrefabsDir}/FX/{name}.prefab", () =>
@@ -152,30 +152,6 @@ namespace Stealth.EditorTools
                 var go = new GameObject(name);
                 var view = go.AddComponent<HazardView>();
                 view.Kind = kind;
-                if (kind == HazardKind.Goo)
-                {
-                    GameObject body;
-                    if (ModelOr("goo_puddle", "") == "goo_puddle") body = Model("goo_puddle");
-                    else
-                    {
-                        body = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                        body.transform.localScale = new Vector3(2f, 0.01f, 2f);
-                        var holder = new GameObject("Model");
-                        body.transform.SetParent(holder.transform, false);
-                        body = holder;
-                    }
-                    body.name = "Body";
-                    body.transform.SetParent(go.transform, false);
-                    body.transform.localPosition = new Vector3(0f, 0.01f, 0f);
-                    foreach (var c in body.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
-                    foreach (var r in body.GetComponentsInChildren<MeshRenderer>(true))
-                    {
-                        r.sharedMaterial = M("Goo");
-                        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    }
-                    view.Body = body.transform;
-                    return go;
-                }
                 // a cloud of billowing puffs (Tools/Art/generate_smoke.py: four shapes on a sheet), lit by the room's lamps:
                 // born small and thin, each swells, turns slowly, drifts on a gentle turbulence and thins out; the smoke
                 // rises a little and rolls along the ceiling, the gas hugs the floor
@@ -246,34 +222,15 @@ namespace Stealth.EditorTools
             }).GetComponent<HazardView>();
         }
 
-        /// <summary>What a held player wears (a cocoon, a net): a model under the player's root, hidden until needed.</summary>
-        static GameObject HeldView(GameObject player, string name, string model, string standIn, Vector3 at, Vector3 scale, Material material)
-        {
-            var view = Model(ModelOr(model, standIn));
-            view.name = name;
-            view.transform.SetParent(player.transform, false);
-            view.transform.localPosition = at;
-            view.transform.localScale = scale;
-            foreach (var c in view.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
-            foreach (var r in view.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                if (!r.gameObject.name.StartsWith("Accent")) r.sharedMaterial = material;
-                else r.sharedMaterial = M("RobotAccent");
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
-            view.SetActive(false);
-            return view;
-        }
-
-        /// <summary>The cocoon and the net on the player prefab (PlayerController.CocoonView / NetView).</summary>
+        /// <summary>The cocoon and the net on the player prefab (PlayerController.CocoonView / NetPrefab).</summary>
         internal static void AddHeldViews(GameObject player)
         {
             var pc = player.GetComponent<PlayerController>();
-            pc.CocoonView = HeldView(player, "Cocoon", "cocoon", "web_sheet", Vector3.zero, Vector3.one, WebMaterial());
-            pc.NetView = HeldView(player, "Net", "net", "web_sheet", Vector3.zero, Vector3.one, WebMaterial());
+            pc.CocoonView = SpiderBuilder.Cocoon(player);
+            pc.NetPrefab = DroneBuilder.Net();
         }
 
-        /// <summary>The sweeper leaves goo (its patch prefab); called for its prefab.</summary>
+        /// <summary>The cloud a robot leaves (its patch prefab); called for its prefab.</summary>
         static void GivePatch(GameObject robot, HazardView patch) => robot.GetComponent<RobotController>().PatchPrefab = patch;
 
         /// <summary>
@@ -347,7 +304,7 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>The new kinds' prefabs. <paramref name="robot"/>: registers a prefab for a kind (BuildActors' Robot).</summary>
-        internal static void BuildDangerRobots(Action<RobotKind, string, Func<GameObject>> robot, Action<RobotKind, string, Func<GameObject>> look, RadioRipple ripple, Stealth.Items.ItemVisuals visuals, HazardView goo, HazardView smoke, HazardView gas)
+        internal static void BuildDangerRobots(Action<RobotKind, string, Func<GameObject>> robot, Action<RobotKind, string, Func<GameObject>> look, RadioRipple ripple, Stealth.Items.ItemVisuals visuals, HazardView smoke, HazardView gas)
         {
             robot(RobotKind.Warden, ActorsBuilder.RobotPrefabs + "/RobotWarden.prefab", () => ActorsBuilder.MobileRobot("RobotWarden", ModelOr("robot_warden", "robot_worker"), "WorkerBody", 0.4f, new Vector3(0, 1.2f, 0.27f), ripple, (s, t, anim) =>
             {
@@ -357,13 +314,15 @@ namespace Stealth.EditorTools
                 t.PatrolSpeed = 1.5f; t.InvestigateSpeed = 1.8f; t.ChaseSpeed = 1.8f;
                 t.Role = RobotRole.Warden; t.RolePeriod = 12f; t.RoleRadius = 14f; t.RoleLimit = 3; // three locks (set again or hung) per charge, then off to a charging dock
             }));
-            robot(RobotKind.Repairman, ActorsBuilder.RobotPrefabs + "/RobotRepairman.prefab", () => ActorsBuilder.MobileRobot("RobotRepairman", ModelOr("robot_repairman", "robot_thumper"), "WorkerBody", 0.4f, new Vector3(0.15f, 0.58f, 0.22f), ripple, (s, t, anim) =>
+            // a toolbox on four legs with a draughtsman's lamp for an eye (RepairmanBuilder)
+            var repairman = ActorsBuilder.RobotDefinitionAsset("RobotRepairman", RepairmanBuilder.Body(), RobotKind.Repairman, (s, t, anim) =>
             {
                 s.ViewDistance = 8f; s.ViewAngle = 90f; s.DetectionSpeed = 0.45f; s.HearingMultiplier = 0f; // only eyes: deaf to the players
                 t.CanAttack = false; t.WarningTime = 3f;
                 t.PatrolSpeed = 1.6f; t.InvestigateSpeed = 2f; t.ChaseSpeed = 2f;
                 t.Role = RobotRole.Repairman; t.RolePeriod = 10f; t.RoleRadius = 18f;
-            }));
+            }, sounds => ActorsBuilder.MachineSounds(sounds, RobotKind.Repairman));
+            robot(RobotKind.Repairman, ActorsBuilder.RobotPrefabs + "/RobotRepairman.prefab", () => ActorsBuilder.RobotShell("RobotRepairman", repairman, ripple, visuals));
             robot(RobotKind.Smoker, ActorsBuilder.RobotPrefabs + "/RobotSmoker.prefab", () =>
             {
                 var go = ActorsBuilder.MobileRobot("RobotSmoker", ModelOr("robot_smoker", "robot_sweeper"), "SweeperBody", 0.45f, new Vector3(0, 0.8f, 0.3f), ripple, (s, t, anim) =>
@@ -377,24 +336,26 @@ namespace Stealth.EditorTools
                 GivePatch(go, smoke);
                 return go;
             });
-            // a floor washer gone wrong: it notices nobody, rolls about the house and now and then leaves a puddle of the
-            // sticky goo it should have mopped up
-            robot(RobotKind.Polluter, ActorsBuilder.RobotPrefabs + "/RobotPolluter.prefab", () =>
+            // a washing machine gone wrong (PolluterBuilder): it notices nobody, rolls about the house and now and then pours
+            // out the sticky goo it washes with
+            var polluter = ActorsBuilder.RobotDefinitionAsset("RobotPolluter", PolluterBuilder.Body(), RobotKind.Polluter, (s, t, anim) =>
             {
-                var go = ActorsBuilder.MobileRobot("RobotPolluter", ModelOr("robot_polluter", "robot_sweeper"), "SweeperBody", 0.42f, new Vector3(0, 0.6f, 0.3f), ripple, (s, t, anim) =>
-                {
-                    s.HasEyes = false; s.HearingMultiplier = 0f; // it senses nothing
-                    t.CanAttack = false; t.CanUseStairs = false;
-                    t.PatrolSpeed = 1.3f; t.InvestigateSpeed = 1.3f; t.ChaseSpeed = 1.3f;
-                    t.PatrolWaitMin = 1f; t.PatrolWaitMax = 3f;
-                    t.Role = RobotRole.Mopper; t.RolePeriod = 9f; t.RoleRadius = 1.4f; t.RoleDuration = 35f;
-                });
-                GivePatch(go, goo);
-                // what leaks out of it is the puddles' own goo
-                foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
-                    if (r.gameObject.name.StartsWith("Goo")) r.sharedMaterial = M("Goo");
-                return go;
+                s.HasEyes = false; s.HearingMultiplier = 0f; // it senses nothing
+                t.CanAttack = false; t.CanUseStairs = false;
+                t.PatrolSpeed = 1.3f; t.InvestigateSpeed = 1.3f; t.ChaseSpeed = 1.3f;
+                t.PatrolWaitMin = 1f; t.PatrolWaitMax = 3f;
+                t.Role = RobotRole.Mopper; t.RolePeriod = 9f; t.RoleRadius = 1.4f; t.RoleDuration = 35f; t.PourTime = 4.5f;
+            }, sounds =>
+            {
+                var motor = ActorsBuilder.MotorFor("RobotPolluter", false);
+                sounds.Motor = motor.Clip;
+                sounds.MotorPitch = motor.Pitch;
+                sounds.MotorFullSpeed = motor.FullSpeed;
+                sounds.Charging = sounds.Patrolling = sounds.Chasing = null;
+                sounds.Steps = Stealth.Audio.AudioRules.StepOf(RobotKind.Polluter);
+                sounds.VoicePitch = Stealth.Audio.AudioRules.VoicePitch(RobotKind.Polluter);
             });
+            robot(RobotKind.Polluter, ActorsBuilder.RobotPrefabs + "/RobotPolluter.prefab", () => ActorsBuilder.RobotShell("RobotPolluter", polluter, ripple, visuals));
             // The nurse is made of parts (Docs/RobotComposition.md) and has three looks, one machine in three dresses (NurseBuilder,
             // Tools/Blender/nurses): the uniform, the corset and the short dress. Each look is a shell with its own body; the
             // behaviour, the animation and the sounds are the same assets. Which one a nurse is — GameManager.RobotLooks.
@@ -453,13 +414,15 @@ namespace Stealth.EditorTools
                 }
                 return go;
             });
-            robot(RobotKind.Salesman, ActorsBuilder.RobotPrefabs + "/RobotSalesman.prefab", () => ActorsBuilder.MobileRobot("RobotSalesman", ModelOr("robot_salesman", "robot_listener"), "ListenerBody", 0.4f, new Vector3(0, 1.52f, 0.18f), ripple, (s, t, anim) =>
+            // a soda water machine with a street loudspeaker (SalesmanBuilder)
+            var salesman = ActorsBuilder.RobotDefinitionAsset("RobotSalesman", SalesmanBuilder.Body(), RobotKind.Salesman, (s, t, anim) =>
             {
                 s.ViewDistance = 12f; s.ViewAngle = 120f; s.DetectionSpeed = 0.9f; s.HearingMultiplier = 0.5f;
                 t.CanUseStairs = false;
                 t.PatrolSpeed = 1.6f; t.InvestigateSpeed = 3f; t.ChaseSpeed = 4.2f; t.LoseTargetAfter = 6f; t.WarningTime = 0.8f;
                 t.Attack = AttackKind.Pester; t.AttackRange = 2.5f; t.AttackCooldown = 2.2f; t.RoleRadius = 14f; // how far its talk carries
-            }));
+            }, sounds => ActorsBuilder.MachineSounds(sounds, RobotKind.Salesman));
+            robot(RobotKind.Salesman, ActorsBuilder.RobotPrefabs + "/RobotSalesman.prefab", () => ActorsBuilder.RobotShell("RobotSalesman", salesman, ripple, visuals));
             robot(RobotKind.Gunner, ActorsBuilder.RobotPrefabs + "/RobotGunner.prefab", () =>
             {
                 var go = ActorsBuilder.MobileRobot("RobotGunner", ModelOr("robot_gunner", "robot_guard"), "RobotBody", 0.45f, new Vector3(0, 1.84f, 0.29f), ripple, (s, t, anim) =>
@@ -494,32 +457,38 @@ namespace Stealth.EditorTools
                 rc.Tracer = tracer;
                 return go;
             });
-            robot(RobotKind.Driller, ActorsBuilder.RobotPrefabs + "/RobotDriller.prefab", () => ActorsBuilder.MobileRobot("RobotDriller", ModelOr("robot_driller", "robot_thumper"), "ThumperBody", 0.6f, new Vector3(0, 1.15f, 0.23f), ripple, (s, t, anim) =>
+            // a meat grinder on tracks (DrillerBuilder)
+            var driller = ActorsBuilder.RobotDefinitionAsset("RobotDriller", DrillerBuilder.Body(), RobotKind.Driller, (s, t, anim) =>
             {
                 s.ViewDistance = 10f; s.ViewAngle = 90f; s.DetectionSpeed = 0.6f; s.HearingMultiplier = 0.6f;
                 t.CanUseStairs = false;
                 t.PatrolSpeed = 1.2f; t.InvestigateSpeed = 2.4f; t.ChaseSpeed = 3.4f; t.AttackRange = 1.9f;
                 t.Role = RobotRole.Driller; t.RoleRadius = 2.2f; t.RoleLimit = 4; // how far ahead a door or a wall is broken; walls per house
-            }));
+            }, sounds => ActorsBuilder.MachineSounds(sounds, RobotKind.Driller));
+            robot(RobotKind.Driller, ActorsBuilder.RobotPrefabs + "/RobotDriller.prefab", () => ActorsBuilder.RobotShell("RobotDriller", driller, ripple, visuals));
+            // a gas stove with a cylinder and a gas mask (ExterminatorBuilder)
+            var exterminator = ActorsBuilder.RobotDefinitionAsset("RobotExterminator", ExterminatorBuilder.Body(), RobotKind.Exterminator, (s, t, anim) =>
+            {
+                s.ViewDistance = 9f; s.ViewAngle = 110f; s.DetectionSpeed = 0.6f; s.HearingMultiplier = 0.4f;
+                t.CanUseStairs = false;
+                t.PatrolSpeed = 1.1f; t.InvestigateSpeed = 1.8f; t.ChaseSpeed = 2.4f;
+                t.Attack = AttackKind.Gas; t.AttackRange = 5f; t.AttackCooldown = 9f; t.RoleRadius = 5.5f; t.RoleDuration = 12f;
+            }, sounds => ActorsBuilder.MachineSounds(sounds, RobotKind.Exterminator));
             robot(RobotKind.Exterminator, ActorsBuilder.RobotPrefabs + "/RobotExterminator.prefab", () =>
             {
-                var go = ActorsBuilder.MobileRobot("RobotExterminator", ModelOr("robot_exterminator", "robot_thumper"), "SweeperBody", 0.5f, new Vector3(0, 1.04f, 0.27f), ripple, (s, t, anim) =>
-                {
-                    s.ViewDistance = 9f; s.ViewAngle = 110f; s.DetectionSpeed = 0.6f; s.HearingMultiplier = 0.4f;
-                    t.CanUseStairs = false;
-                    t.PatrolSpeed = 1.1f; t.InvestigateSpeed = 1.8f; t.ChaseSpeed = 2.4f;
-                    t.Attack = AttackKind.Gas; t.AttackRange = 5f; t.AttackCooldown = 9f; t.RoleRadius = 5.5f; t.RoleDuration = 12f;
-                });
+                var go = ActorsBuilder.RobotShell("RobotExterminator", exterminator, ripple, visuals);
                 GivePatch(go, gas);
                 return go;
             });
-            robot(RobotKind.Banshee, ActorsBuilder.RobotPrefabs + "/RobotBanshee.prefab", () => ActorsBuilder.MobileRobot("RobotBanshee", ModelOr("robot_banshee", "robot_listener"), "ListenerBody", 0.33f, new Vector3(0, 1.8f, 0.22f), ripple, (s, t, anim) =>
+            // a cluster of street loudspeakers over an oilcloth skirt (BansheeBuilder)
+            var banshee = ActorsBuilder.RobotDefinitionAsset("RobotBanshee", BansheeBuilder.Body(), RobotKind.Banshee, (s, t, anim) =>
             {
                 s.HasEyes = false; s.HearingMultiplier = 1.4f; // blind: it comes to what it hears
                 t.HoverHeight = 0.3f;
                 t.PatrolSpeed = 1.4f; t.InvestigateSpeed = 3f; t.ChaseSpeed = 3.8f;
                 t.Attack = AttackKind.Shriek; t.AttackRange = 6f; t.AttackCooldown = 7f; t.RoleRadius = 8f; t.RoleDuration = 3.5f;
-            }));
+            }, sounds => ActorsBuilder.MachineSounds(sounds, RobotKind.Banshee));
+            robot(RobotKind.Banshee, ActorsBuilder.RobotPrefabs + "/RobotBanshee.prefab", () => ActorsBuilder.RobotShell("RobotBanshee", banshee, ripple, visuals));
             // (it drags with the right arm, the three-claw clamp: S16_Derelict.maniac — sh, el, the claws' middle at Blender -x)
             robot(RobotKind.Maniac, ActorsBuilder.RobotPrefabs + "/RobotManiac.prefab", () => ActorsBuilder.DragArm(ActorsBuilder.MobileRobot("RobotManiac", ModelOr("robot_maniac", "robot_guard"), "ThumperBody", 0.4f, new Vector3(0, 1.735f, 0.37f), ripple, (s, t, anim) =>
             {

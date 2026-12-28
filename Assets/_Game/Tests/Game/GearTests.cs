@@ -48,7 +48,7 @@ namespace Stealth.Tests
         [Test]
         public void ClassToolsAndStartingItemsAreToolsInReach()
         {
-            Assert.AreEqual(4, ItemCatalog.ClassTools.Length);
+            Assert.AreEqual(3, ItemCatalog.ClassTools.Length);
             Assert.AreEqual(5, ItemCatalog.StartItems.Length);
             foreach (var t in ItemCatalog.ClassTools) Assert.IsTrue(ItemCatalog.Holdable(t) && ItemCatalog.IsTool(t), ItemCatalog.Shapes[t].Id);
             foreach (var t in ItemCatalog.StartItems) Assert.IsTrue(ItemCatalog.IsTool(t) || t == ItemCatalog.Flashlight, ItemCatalog.Shapes[t].Id);
@@ -64,6 +64,8 @@ namespace Stealth.Tests
                 Assert.Contains(ItemCatalog.Shapes[t].Id, table, "not found in houses");
             for (int shape = ItemCatalog.FirstJunk; shape <= ItemCatalog.LastJunk; shape++)
                 Assert.Contains(ItemCatalog.Shapes[shape].Id, table);
+            for (int shape = 0; shape < ItemCatalog.Shapes.Length; shape++)
+                if (ItemCatalog.Retired(shape)) Assert.IsFalse(table.Contains(ItemCatalog.Shapes[shape].Id), "a retired thing is never found");
         }
 
         [Test]

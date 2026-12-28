@@ -95,6 +95,7 @@ namespace Stealth.Level
         RigBench,
         RigKeyboard,
         RigSeat,
+        /// <summary>The radio station's desk: the valve receiver, the decoder, the mast behind it.</summary>
         RigRadio,
         RigDock,
         // … and its dispenser …
@@ -377,6 +378,7 @@ namespace Stealth.Level
         /// The parts of <paramref name="b"/>'s station at <paramref name="level"/> (all of them, not what the level adds), in
         /// its plot's frame: the crew room's rig of tool bays (a bare frame, then a bay per class), the dispenser (fallen,
         /// then upright with an add-on per level), the quarters' beds (a cot, then bunks, lockers, a heater, a TV), the
+        /// radio station (its parts in crates, then a desk with the valve set, more receivers, a tape cabinet, loudspeakers), the
         /// reactor (a diesel beside the frame, a part in a cradle per part handed in, the cooling at two, the hood and the
         /// diesel covered at three).
         /// </summary>
@@ -389,11 +391,11 @@ namespace Stealth.Level
             {
                 case CampBuilding.Hr:
                 {
-                    // the rig against the room's back wall (the radio's back 0.4 m behind its origin), a bay per class from the left
+                    // the rig against the room's back wall, a bay per class from the left
                     const float rigZ = -2.3f;
                     float Bay(int n) => -(n - 1.5f) * 0.9f; // (the model's X is mirrored on import)
                     if (level == 0) { Put(CampPieceKind.RigBare, Bay(1), rigZ); break; }
-                    var bays = new[] { CampPieceKind.RigBench, CampPieceKind.RigKeyboard, CampPieceKind.RigRadio, CampPieceKind.RigDock };
+                    var bays = new[] { CampPieceKind.RigBench, CampPieceKind.RigKeyboard, CampPieceKind.RigDock };
                     for (int n = 0; n < Mathf.Min(level, bays.Length); n++) Put(bays[n], Bay(n), rigZ);
                     if (level >= 2) Put(CampPieceKind.RigSeat, Bay(1), rigZ + 1.5f, 180f); // facing the keyboard, 0.75 m of floor between
                     break;
@@ -426,6 +428,22 @@ namespace Stealth.Level
                         Put(CampPieceKind.Locker, lockerX, 2.95f, 90f);
                         Put(CampPieceKind.Locker, lockerX, 3.6f, 90f);
                         Put(CampPieceKind.TvCrate, 3.686f, 3.7f, -90f);
+                    }
+                    break;
+                }
+                case CampBuilding.Radio:
+                {
+                    // along the room's outer wall: the parts in their crates, then the desk with the valve set and its mast, a stand
+                    // of receivers beside it, a tape cabinet, the loudspeakers over them
+                    const float backZ = -2.3f;
+                    if (level == 0) { Put(CampPieceKind.Crates, 1.1f, backZ + 0.1f); break; }
+                    Put(CampPieceKind.RigRadio, 1.4f, backZ);
+                    if (level >= 2) Put(CampPieceKind.OpsMonitorRack, -0.45f, backZ - 0.05f);
+                    if (level >= 3) Put(CampPieceKind.AiTape, -1.35f, backZ);
+                    if (level >= 4)
+                    {
+                        Put(CampPieceKind.Speaker, 0.35f, -2.51f);
+                        Put(CampPieceKind.Speaker, -0.95f, -2.51f);
                     }
                     break;
                 }
@@ -466,11 +484,13 @@ namespace Stealth.Level
                 });
             }
             // the outfitting room by the airlock: the crew rig against its outer wall, used at its first bays, and the
-            // dispenser against the front wall, used at its hatch — the classes and the start items picked side by side
-            Plot(CampBuilding.Hr, 19.6f, 9.29f, 180f, new Vector2(19.15f, 11.0f), new Vector3(22.7f, 1.55f, 11.985f), 180f);
+            // dispenser against the front wall, used at its hatch — the classes and the start items picked side by side (and the radios
+            // at the station between them)
+            Plot(CampBuilding.Hr, 19.6f, 9.29f, 180f, new Vector2(19.15f, 11.0f), new Vector3(16.745f, 1.55f, 10.75f), 90f);
             Plot(CampBuilding.Storehouse, 21.89f, 7.0f, -90f, new Vector2(23.5f, 7.0f), new Vector3(24.585f, 1.55f, 9.9f), -90f);
             Plot(CampBuilding.Barracks, 20.6f, -9.29f, 0f, new Vector2(24.0f, -6.1f), new Vector3(24.585f, 1.6f, -6.6f), -90f); // the quarters, by the bay on the right
             Plot(CampBuilding.Reactor, 11.2f, 0f, 90f, new Vector2(9.4f, -2.9f), new Vector3(8.745f, 1.6f, -2.9f), 90f);      // the generator room in the middle
+            Plot(CampBuilding.Radio, 22.6f, 9.29f, 180f, new Vector2(21.4f, 11.0f), new Vector3(24.585f, 1.55f, 11.15f), -90f);      // the radio station: beside the crew rig, along the same wall
             p.Board = new Pose(hub + new Vector3(0.647f, 0f, 8.0f), Quaternion.Euler(0f, 90f, 0f));
             p.Chief = new Pose(hub + new Vector3(3.0f, 0f, 11.576f), Quaternion.Euler(0f, 180f, 0f));
             // the bunkroom: three beds along each side wall, two along the back between them, each its side to the room

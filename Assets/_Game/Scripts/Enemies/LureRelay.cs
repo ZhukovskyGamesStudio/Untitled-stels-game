@@ -83,14 +83,15 @@ namespace Stealth.Enemies
             if (effect == PulseLure) Audio.Sfx.At(Audio.Sfx.Bank?.LureCall, Position, 1f, Audio.Sfx.Group.Robots, 0.9f + (NetId % 4) * 0.07f);
         }
 
-        /// <summary>Every peer: the server sent a teammate's recorded words (voice frames as they came) to play from here.</summary>
-        public void PlayVoice(IReadOnlyList<ArraySegment<byte>> frames)
+        /// <summary>Every peer: the server sent a teammate's recorded words (voice frames as they came) to play from here, with the fault of their radio.</summary>
+        public void PlayVoice(IReadOnlyList<ArraySegment<byte>> frames, RadioKind radio)
         {
             if (Voice == null || !Voice.isActiveAndEnabled)
             {
                 OnPulse(PulseLure); // no voice chat on this peer: the synthetic call
                 return;
             }
+            Voice.FakedRadio = radio;
             m_Words.Clear();
             m_WordsClock = 0f;
             m_WordsPushed = 0;

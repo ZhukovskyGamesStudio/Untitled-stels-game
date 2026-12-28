@@ -45,8 +45,8 @@ namespace Stealth.EditorTools
             imp.SaveAndReimport();
         }
 
-        /// <summary>The baked maps in <paramref name="folder"/> whose names begin with <paramref name="prefix"/>.</summary>
-        internal static void ConfigureMaps(string folder, string prefix)
+        /// <summary>The baked maps in <paramref name="folder"/> whose names begin with <paramref name="prefix"/> (<paramref name="wrap"/>: Repeat for a thread's, which runs along it over and over).</summary>
+        internal static void ConfigureMaps(string folder, string prefix, TextureWrapMode wrap = TextureWrapMode.Clamp)
         {
             foreach (var guid in AssetDatabase.FindAssets($"t:Texture2D {prefix}", new[] { folder }))
             {
@@ -54,10 +54,10 @@ namespace Stealth.EditorTools
                 var t = (TextureImporter)AssetImporter.GetAtPath(path);
                 var type = path.EndsWith("_normal.png") ? TextureImporterType.NormalMap : TextureImporterType.Default;
                 bool srgb = path.EndsWith("_base.png");
-                if (t.textureType == type && t.sRGBTexture == srgb && t.wrapMode == TextureWrapMode.Clamp && t.filterMode == FilterMode.Trilinear) continue;
+                if (t.textureType == type && t.sRGBTexture == srgb && t.wrapMode == wrap && t.filterMode == FilterMode.Trilinear) continue;
                 t.textureType = type;
                 t.sRGBTexture = srgb;
-                t.wrapMode = TextureWrapMode.Clamp;
+                t.wrapMode = wrap;
                 t.mipmapEnabled = true;
                 t.filterMode = FilterMode.Trilinear;
                 t.anisoLevel = 4;

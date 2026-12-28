@@ -73,7 +73,11 @@ namespace Stealth.Enemies
             switch (kind)
             {
                 case AttackKind.Net:
-                    if (lands && player != null && !player.Netted) player.Ailments.NetServer();
+                    // it flies there: who it catches is seen when it comes down (UpdateNetServer)
+                    m_NetAim = aim;
+                    m_NetLands = Perception.WallBetween(from, aim) ? -1f : Time.time + NetThrow.Flight(from, aim);
+                    NetSpent = true;
+                    m_Robot.SetAnchor(aim);
                     m_Robot.Pulse(RobotController.PulseNet);
                     m_Robot.Brain.Spend(ChargeSpotServer(), Time.time); // (a drone's one net: off to recharge)
                     return;
@@ -105,6 +109,33 @@ namespace Stealth.Enemies
             m_Robot.Brain.Spend(ChargeSpotServer(), Time.time);
             // down at once: it takes the body away itself (one on the last of its battery leaves it to another)
             if (lands && !m_Robot.Brain.OnReserve && m_Robot.Traits.CarriesPlayers && player != null && player.CanBeCarried) m_Robot.FetchServer(player);
+        }
+
+        Vector3 m_NetAim;
+
+        float m_NetLands = -1f;
+
+        /// <summary>Server: its net is thrown and it has not charged since (<see cref="RobotController.NetSpentShown"/>).</summary>
+        internal bool NetSpent { get; private set; }
+
+        /// <summary>Server, every frame: the net in the air comes down — on the player nearest to where it was thrown, if one is still there.</summary>
+        internal void UpdateNetServer(float now)
+        {
+            if (NetSpent && m_NetLands < 0f && !m_Robot.Brain.Recharging) NetSpent = false; // (a new one from the dock)
+            if (m_NetLands < 0f || now < m_NetLands) return;
+            m_NetLands = -1f;
+            PlayerController caught = null;
+            float nearest = float.MaxValue;
+            foreach (var p in PlayerController.All)
+            {
+                if (p == null || p.IsDown || p.Netted) continue;
+                var at = Perception.AimPoint(p, 0.6f);
+                float d = (at - m_NetAim).sqrMagnitude;
+                if (d >= nearest || !TelegraphRules.Lands(AttackKind.Net, m_Robot.transform.position, at, m_NetAim, m_Robot.Traits.AttackRange) || Perception.WallBetween(m_NetAim, at)) continue;
+                nearest = d;
+                caught = p;
+            }
+            if (caught != null) caught.Ailments.NetServer();
         }
 
         /// <summary>The attack reaches where the target is now: a blow of a staff by its own reach and way out, any other by its kind.</summary>
@@ -432,12 +463,18 @@ namespace Stealth.Enemies
             {
                 case RobotController.PulsePatch:
                 {
+                    if (m_Robot.Washer != null)
+                    {
+                        m_Robot.Washer.Pour(m_Robot.Traits.PourTime, m_Robot.Traits.RoleRadius, m_Robot.Traits.RoleDuration);
+                        Audio.Sfx.At(bank?.GooSplat, m_Robot.Position, 0.8f);
+                        return true;
+                    }
                     if (m_Robot.PatchPrefab == null) return true;
                     double until = Session.ServerTime + m_Robot.Traits.RoleDuration;
                     var at = m_Robot.Feet;
                     Hazards.Add(m_Robot.PatchPrefab.Kind, at, m_Robot.Traits.RoleRadius, until);
                     Object.Instantiate(m_Robot.PatchPrefab, at, Quaternion.Euler(0f, m_Robot.NetId % 360, 0f)).Show(m_Robot.Traits.RoleRadius, until);
-                    Audio.Sfx.At(m_Robot.PatchPrefab.Kind == HazardKind.Goo ? bank?.GooSplat : bank?.GasHiss, m_Robot.Position, 0.8f);
+                    Audio.Sfx.At(bank?.GasHiss, m_Robot.Position, 0.8f);
                     return true;
                 }
                 case RobotController.PulseShriek:
@@ -450,6 +487,7 @@ namespace Stealth.Enemies
                     return true;
                 case RobotController.PulseNet:
                     Audio.Sfx.At(bank?.NetThrow, m_Robot.Position);
+                    if (m_Robot.Drone != null && m_Robot.HasAnchor) m_Robot.Drone.Throw(m_Robot.Muzzle.position, m_Robot.Anchor);
                     return true;
                 case RobotController.PulseGun:
                     Audio.Sfx.At(bank?.GunShot, m_Robot.Position);

@@ -21,7 +21,7 @@ using static Stealth.EditorTools.MaterialsBuilder;
 namespace Stealth.EditorTools
 {
     /// <summary>
-    /// The asset builder's actors (see <see cref="AssetBuilder"/>): BuildActors, BuildWorldItem, BuildPlayer, BuildSecurityCamera, BuildLaser, BuildStompRipple.
+    /// The asset builder's actors (see <see cref="AssetBuilder"/>): BuildActors, BuildWorldItem, BuildPlayer, BuildStompRipple.
     /// </summary>
     public static class ActorsBuilder
     {
@@ -91,7 +91,7 @@ namespace Stealth.EditorTools
             {
                 Item = Prefab(PrefabsDir + "/Items/WorldItem.prefab", () => BuildWorldItem(visuals)),
                 Player = Prefab(PrefabsDir + "/Player/Player.prefab", BuildPlayer),
-                Laser = Prefab(SensorPrefabs + "/LaserGate.prefab", BuildLaser),
+                Laser = Prefab(SensorPrefabs + "/LaserGate.prefab", SensorsBuilder.Laser),
                 Robots = new GameObject[RobotRoster.KindCount],
                 Looks = new List<GameObject>(),
             };
@@ -151,137 +151,64 @@ namespace Stealth.EditorTools
                 var definition = RobotLookAsset(look, guard, body);
                 Look(RobotKind.Guard, $"{RobotPrefabs}/{look}.prefab", () => RobotShell(look, definition, ripple, visuals));
             }
-            Robot(RobotKind.Listener, RobotPrefabs + "/RobotListener.prefab", () =>
+            // a tape recorder on a surveyor's tripod with a microphone on a boom (ListenerBuilder): it stands and listens
+            var listener = RobotDefinitionAsset("RobotListener", ListenerBuilder.Body(), RobotKind.Listener, (s, t, anim) =>
             {
-                // a studio microphone on a tripod (Tools/Blender/listener_tripod.py); until its model is exported the old
-                // listener stands in (it rolls, and has no boom to strike with)
-                bool tripod = RoomsBuilder.HasModel("listener_tripod");
-                var go = MobileRobot("RobotListener", tripod ? "listener_tripod" : "robot_listener", "ListenerBody", 0.55f,
-                    tripod ? new Vector3(0, 1.45f, 0.1f) : new Vector3(0, 1.2f, 0f), ripple, (s, t, anim) =>
-                {
-                    s.HasEyes = false; s.HearingMultiplier = 1.6f; s.HearingSpeed = 0.25f; // hears far, makes sure slowly
-                    t.CanUseStairs = false; // a tripod
-                    t.PatrolSpeed = 1.5f; t.InvestigateSpeed = 1.4f; t.ChaseSpeed = 2.2f; t.LoseTargetAfter = 3f;
-                    t.HeardOnly = 1.2f;  // it stands still; it moves and strikes only while it hears someone
-                });
-                if (!tripod) return go;
-                var rc = go.GetComponent<RobotController>();
-                var anim = go.GetComponent<RobotAnimator>();
-                var model = anim.Model.gameObject;
-                // The model stands with its legs straight down under the head. Its parts by their names (after
-                // Body / Accent / Eye): Leg{n}, Foot{n} — a leg on a pivot at its hinge; Crown, Column — the head;
-                // Holder — the microphone's swivel; Boom, Mic, Pop — what swings on it. TripodRig poses the pivots.
-                var rig = go.AddComponent<TripodRig>();
-                rig.Robot = rc;
-                rc.Tripod = rig;
-                var root = Child(model.transform, "Rig");
-                var head = Child(root.transform, "Head", TripodGait.Crown);
-                var holder = Child(head.transform, "Holder", TripodGait.BoomJoint - TripodGait.Crown);
-                var boom = Child(holder.transform, "Boom");
-                rig.Head = head.transform;
-                rig.Holder = holder.transform;
-                rig.Boom = boom.transform;
-                rig.Legs = Enumerable.Range(0, 3).Select(i =>
-                {
-                    var outward = TripodGait.Dir(i * 120f);
-                    var leg = Child(root.transform, "Leg" + i, TripodGait.Crown + outward * TripodGait.HingeRadius);
-                    leg.transform.localRotation = Quaternion.LookRotation(outward, Vector3.up);
-                    return leg.transform;
-                }).ToArray();
-                foreach (var part in model.GetComponentsInChildren<MeshRenderer>(true).Select(r => r.transform).ToArray())
-                {
-                    string n = part.name;
-                    foreach (var prefix in new[] { "Body", "Accent", "Eye" })
-                        if (n.StartsWith(prefix)) { n = n.Substring(prefix.Length); break; }
-                    Transform to = null;
-                    if (n.StartsWith("Leg") || n.StartsWith("Foot"))
-                    {
-                        // the leg under the nearest hinge (the import mirrors the model's X: not by its number)
-                        var c = part.GetComponent<Renderer>().bounds.center;
-                        to = rig.Legs.OrderBy(l => new Vector2(l.position.x - c.x, l.position.z - c.z).sqrMagnitude).First();
-                    }
-                    if (n.StartsWith("Crown") || n.StartsWith("Column")) to = head.transform;
-                    else if (n.StartsWith("Holder")) to = holder.transform;
-                    else if (n.StartsWith("Boom") || n.StartsWith("Mic") || n.StartsWith("Pop")) to = boom.transform;
-                    if (to != null) part.SetParent(to, true);
-                }
-                return go;
-            });
-            Robot(RobotKind.Drone, RobotPrefabs + "/RobotDrone.prefab", () => MobileRobot("RobotDrone", "robot_drone", "DroneBody", 0.45f, new Vector3(0, -0.1f, 0.25f), ripple, (s, t, anim) =>
+                s.HasEyes = false; s.HearingMultiplier = 1.6f; s.HearingSpeed = 0.25f; // hears far, makes sure slowly
+                t.CanUseStairs = false; // a tripod
+                t.PatrolSpeed = 1f; t.InvestigateSpeed = 1f; t.ChaseSpeed = 1.6f; t.LoseTargetAfter = 3f; // (what its legs can do)
+                t.HeardOnly = 1.2f;  // it stands still; it moves and strikes only while it hears someone
+            }, sounds => MachineSounds(sounds, RobotKind.Listener));
+            Robot(RobotKind.Listener, RobotPrefabs + "/RobotListener.prefab", () => RobotShell("RobotListener", listener, ripple, visuals));
+            // The drone, a flying vacuum cleaner with a net, is made of parts too (DroneBuilder).
+            var drone = RobotDefinitionAsset("RobotDrone", DroneBuilder.Body(), RobotKind.Drone, (s, t, anim) =>
             {
                 anim.Lean = 14f;
                 s.ViewDistance = 11f; s.ViewAngle = 120f; s.EyePitch = 35f; s.HearingMultiplier = 0.5f; // looks down-forward
                 t.HoverHeight = 2.1f; t.AlarmOnDetect = true;
                 t.AttacksPerCharge = 1; t.RechargeTime = 10f; // one net: thrown, the alarm, off to a charging dock for a new one
                 t.PatrolSpeed = 2.6f; t.InvestigateSpeed = 3.6f; t.ChaseSpeed = 4.7f; t.AttackRange = 1.4f;
-            }));
-            Robot(RobotKind.Thumper, RobotPrefabs + "/RobotThumper.prefab", () => MobileRobot("RobotThumper", "robot_thumper", "ThumperBody", 0.7f, new Vector3(0, 0.3f, 0.8f), ripple, (s, t, anim) =>
+            }, sounds =>
+            {
+                var motor = MotorFor("RobotDrone", true);
+                sounds.Motor = motor.Clip;
+                sounds.MotorPitch = motor.Pitch;
+                sounds.MotorFullSpeed = motor.FullSpeed;
+                sounds.Charging = sounds.Patrolling = sounds.Chasing = null;
+                sounds.Steps = Stealth.Audio.AudioRules.StepOf(RobotKind.Drone);
+                sounds.VoicePitch = Stealth.Audio.AudioRules.VoicePitch(RobotKind.Drone);
+            });
+            Robot(RobotKind.Drone, RobotPrefabs + "/RobotDrone.prefab", () => RobotShell("RobotDrone", drone, ripple, visuals));
+            // an armchair on eight legs with felt hammers for feet (ThumperBuilder)
+            var thumper = RobotDefinitionAsset("RobotThumper", ThumperBuilder.Body(), RobotKind.Thumper, (s, t, anim) =>
             {
                 s.HasEyes = false; s.HearingMultiplier = 0f; // deaf; it listens with its feet
                 s.SeismicRange = 10f; s.SeismicSpeed = 0.8f;
-                t.CanUseStairs = false; // tracks
+                t.CanUseStairs = false; // eight short legs under a heavy chair
                 t.PatrolSpeed = 1.2f; t.InvestigateSpeed = 2.2f; t.ChaseSpeed = 3f; t.AttackRange = 1.9f;
                 t.SuspicionDecay = 0.12f; // waves come seconds apart: it keeps what it felt between them
-            }));
-            Robot(RobotKind.Worker, RobotPrefabs + "/RobotWorker.prefab", () =>
+            }, sounds => MachineSounds(sounds, RobotKind.Thumper));
+            Robot(RobotKind.Thumper, RobotPrefabs + "/RobotThumper.prefab", () => RobotShell("RobotThumper", thumper, ripple, visuals));
+            // The worker, a little truck with an arm, is made of parts too (WorkerBuilder).
+            var worker = RobotDefinitionAsset("RobotWorker", WorkerBuilder.Body(), RobotKind.Worker, (s, t, anim) =>
             {
-                // a little truck (Tools/Blender/worker_truck.py): a cab in front, an open bed behind, an arm on a post between
-                // them; until the truck's model is exported the old worker stands in (and has no arm)
-                bool truck = RoomsBuilder.HasModel("worker_truck") && RoomsBuilder.HasModel("worker_arm");
-                var go = MobileRobot("RobotWorker", truck ? "worker_truck" : "robot_worker", "WorkerBody", 0.45f,
-                    truck ? new Vector3(0, 0.56f, CargoMotion.CabFront - 0.07f) : new Vector3(0, 0.5f, 0.4f), ripple, (s, t, anim) =>
-                {
-                    s.ViewDistance = 10f; s.ViewAngle = 90f; s.DetectionSpeed = 0.5f; s.HearingMultiplier = 0f; // eyes only: no sound sensors
-                    t.CanAttack = false;    // harmless, but a snitch
-                   
-                    t.CanUseStairs = false; // wheels
-                    t.PatrolSpeed = 1.6f; t.InvestigateSpeed = 1.8f; t.ChaseSpeed = 1.8f;
-                    t.CargoChance = 0.6f;   // carries loot in its bed: walk up and take it — it finds out at the storage
-                    t.MovesLoot = true;     // its arm puts loot lying about into its bed and leaves it elsewhere
-                });
-                var rc = go.GetComponent<RobotController>();
-                var anim = go.GetComponent<RobotAnimator>();
-                // under the animated body: it leans and sags with it (the poses are the robot's own: the body sits at its origin)
-                var arm = new GameObject("Arm");
-                arm.transform.SetParent(anim.Model != null ? anim.Model : go.transform, false);
-                if (truck)
-                {
-                    // The arm (Tools/Blender/worker_truck.py arm): modelled straight up from the shoulder — the upper link,
-                    // the fore link on top of it, the gripper at the wrist with its fingers down. Each on a pivot at its
-                    // joint; RobotAnimator poses them (CargoMotion).
-                    var model = Model("worker_arm");
-                    model.name = "ArmModel";
-                    model.transform.SetParent(arm.transform, false);
-                    Paint(model, "WorkerBody", "RobotAccent", "SensorGlow");
-                    foreach (var c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
-                    var elbow = CargoMotion.Shoulder + Vector3.up * CargoMotion.UpperLength;
-                    var wrist = elbow + Vector3.up * CargoMotion.ForeLength;
-                    var upper = Child(arm.transform, "ArmUpperPivot", CargoMotion.Shoulder);
-                    var fore = Child(arm.transform, "ArmForePivot", elbow);
-                    var hand = Child(arm.transform, "ArmHandPivot", wrist);
-                    Find(model, "AccentArmUpper").SetParent(upper.transform, true);
-                    Find(model, "BodyArmFore").SetParent(fore.transform, true);
-                    Find(model, "AccentArmHand").SetParent(hand.transform, true);
-                    var fingers = new[] { Find(model, "BodyArmFingerL"), Find(model, "BodyArmFingerR") };
-                    // (each finger on its own pivot at its place by the wrist: it slides to the middle to close)
-                    anim.ArmFingers = fingers.Select((f, i) =>
-                    {
-                        var b = f.GetComponent<Renderer>().bounds;
-                        var p = Child(hand.transform, "ArmFinger" + i, new Vector3(b.center.x, 0f, b.center.z - wrist.z));
-                        f.SetParent(p.transform, true);
-                        return p.transform;
-                    }).ToArray();
-                    anim.ArmUpper = upper.transform;
-                    anim.ArmFore = fore.transform;
-                    anim.ArmHand = hand.transform;
-                    rc.Status.Dark = rc.Status.Dark.Concat(Parts(model, "Eye")).ToArray(); // the arm's lamps: no sense of its own
-                }
-                // what it carries: in the bed, in the gripper on the way there and back (RobotAnimator)
-                var cargo = Child(arm.transform, "Cargo", truck ? CargoMotion.BedSpot : new Vector3(0f, 1.4f, 0.15f));
-                rc.CargoSlot = cargo.transform;
-                rc.CargoVisuals = visuals;
-                return go;
+                s.ViewDistance = 10f; s.ViewAngle = 90f; s.DetectionSpeed = 0.5f; s.HearingMultiplier = 0f; // eyes only: no sound sensors
+                t.CanAttack = false;    // harmless, but a snitch
+                t.CanUseStairs = false; // wheels
+                t.PatrolSpeed = 1.6f; t.InvestigateSpeed = 1.8f; t.ChaseSpeed = 1.8f;
+                t.CargoChance = 0.6f;   // carries loot in its bed: walk up and take it — it finds out at the storage
+                t.MovesLoot = true;     // its arm puts loot lying about into its bed and leaves it elsewhere
+            }, sounds =>
+            {
+                var motor = MotorFor("RobotWorker", false);
+                sounds.Motor = motor.Clip;
+                sounds.MotorPitch = motor.Pitch;
+                sounds.MotorFullSpeed = motor.FullSpeed;
+                sounds.Charging = sounds.Patrolling = sounds.Chasing = null;
+                sounds.Steps = Stealth.Audio.AudioRules.StepOf(RobotKind.Worker);
+                sounds.VoicePitch = Stealth.Audio.AudioRules.VoicePitch(RobotKind.Worker);
             });
+            Robot(RobotKind.Worker, RobotPrefabs + "/RobotWorker.prefab", () => RobotShell("RobotWorker", worker, ripple, visuals));
             Robot(RobotKind.Sweeper, RobotPrefabs + "/RobotSweeper.prefab", () =>
             {
                 var go = MobileRobot("RobotSweeper", "robot_sweeper", "SweeperBody", 0.4f, new Vector3(0, 0.5f, 0.35f), ripple, (s, t, anim) =>
@@ -301,8 +228,7 @@ namespace Stealth.EditorTools
                 rc.Lidar = lidar;
                 return go;
             });
-            var gooPatch = DangerBuilder.BuildPatch("GooPuddle", Stealth.Player.HazardKind.Goo);
-            DangerBuilder.BuildDangerRobots(Robot, Look, ripple, visuals, gooPatch, DangerBuilder.BuildPatch("SmokeCloud", Stealth.Player.HazardKind.Smoke), DangerBuilder.BuildPatch("GasCloud", Stealth.Player.HazardKind.Gas));
+            DangerBuilder.BuildDangerRobots(Robot, Look, ripple, visuals, DangerBuilder.BuildPatch("SmokeCloud", Stealth.Player.HazardKind.Smoke), DangerBuilder.BuildPatch("GasCloud", Stealth.Player.HazardKind.Gas));
             Robot(RobotKind.Turret, RobotPrefabs + "/RobotTurret.prefab", () => Device<SentryTurret>("RobotTurret", "robot_turret", "TurretBody", false, false, (root, t) =>
             {
                 t.Profile = ConfigBuilder.Profile<TurretProfile>("RobotTurret", p => p.ForgetRate = 0.6f);
@@ -310,27 +236,8 @@ namespace Stealth.EditorTools
                 t.Head = Find(root, "AccentHead" + RobotAnimator.PivotSuffix);
                 t.Point.localPosition = new Vector3(0, 1.35f, 0);
             }));
-            // a sheet of the spider's web, the unit square along +Z and up +Y (stretched to each sheet), threads as geometry in
-            // three variants (Web0..2, Tools/Blender/web.py sheet); SpiderBot shows one variant a sheet; no collider, no shadow
-            var strand = Prefab(RobotPrefabs + "/SpiderStrand.prefab", () =>
-            {
-                var go = new GameObject("SpiderStrand");
-                var model = Model("web_sheet");
-                model.transform.SetParent(go.transform, false);
-                var mat = WebMaterial();
-                foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
-                {
-                    r.sharedMaterial = mat;
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                }
-                foreach (var c in model.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
-                return go;
-            });
-            Robot(RobotKind.Spider, RobotPrefabs + "/RobotSpider.prefab", () => Device<SpiderBot>("RobotSpider", "robot_spider", "SpiderBody", true, true, (root, s) =>
-            {
-                s.Profile = ConfigBuilder.Profile<SpiderProfile>("RobotSpider");
-                s.Strand = strand;
-            }));
+            var strand = Prefab(RobotPrefabs + "/SpiderStrand.prefab", SpiderBuilder.Strand);
+            Robot(RobotKind.Spider, RobotPrefabs + "/RobotSpider.prefab", () => SpiderBuilder.Spider(strand));
             Robot(RobotKind.Vacuum, RobotPrefabs + "/RobotVacuum.prefab", () => Device<CeilingVacuum>("RobotVacuum", "robot_vacuum", "VacuumBody", true, true, (root, v) =>
             {
                 v.Profile = ConfigBuilder.Profile<VacuumProfile>("RobotVacuum", p => p.ForgetRate = 0.6f);
@@ -372,15 +279,8 @@ namespace Stealth.EditorTools
                 sensor.Mouth = AudioBuilder.AddRobotMouth(go.transform, sensor);
                 return go;
             });
-            Robot(RobotKind.PressurePlate, SensorPrefabs + "/SensorPlate.prefab", () => Device<PressurePlate>("SensorPlate", "sensor_plate", "LaserPost", false, false, (root, p) =>
-            {
-                p.Profile = ConfigBuilder.Profile<PressurePlateProfile>("SensorPlate", c => { c.ForgetRate = 0.4f; c.HalfSize = 0.55f; });
-                Object.DestroyImmediate(root.GetComponent<BoxCollider>()); // flush with the floor
-                // A steel slab with a glowing border in the status colour: seen by anyone who
-                // watches where they walk (it lies in a doorway — jump over it or hack it).
-                foreach (var r in root.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }));
-            Robot(RobotKind.Camera, SensorPrefabs + "/SecurityCamera.prefab", BuildSecurityCamera);
+            Robot(RobotKind.LiveFloor, SensorPrefabs + "/SensorFloor.prefab", LiveFloorBuilder.Build);
+            Robot(RobotKind.Camera, SensorPrefabs + "/SecurityCamera.prefab", SensorsBuilder.Camera);
             return a;
         }
 
@@ -513,11 +413,12 @@ namespace Stealth.EditorTools
             pc.Grips = AssetDatabase.LoadAssetAtPath<HeldGrips>(HeldGripBaker.Path);     // (baked apart: Stealth → Bake Held Grips)
             pc.Voice = AudioBuilder.AddVoice(root.transform);
             pc.Voice.Owner = pc;
+            pc.Voice.Twin = AudioBuilder.AddVoiceTwin(root.transform);
             DangerBuilder.AddHeldViews(root);
             return root;
         }
 
-        static GameObject NetworkedRoot(string name, bool moves, bool fullRotation)
+        internal static GameObject NetworkedRoot(string name, bool moves, bool fullRotation)
         {
             var root = new GameObject(name) { layer = LevelMetrics.RobotLayer };
             root.AddComponent<NetworkObject>();
@@ -791,6 +692,18 @@ namespace Stealth.EditorTools
             return root;
         }
 
+        /// <summary>The sound set of a robot in rigid pieces, as it is first made: its motor while it moves, its steps, its voice's pitch.</summary>
+        internal static void MachineSounds(RobotSoundSet sounds, RobotKind kind)
+        {
+            var motor = MotorFor("Robot" + kind, kind == RobotKind.Banshee);
+            sounds.Motor = motor.Clip;
+            sounds.MotorPitch = motor.Pitch;
+            sounds.MotorFullSpeed = motor.FullSpeed;
+            sounds.Charging = sounds.Patrolling = sounds.Chasing = null;
+            sounds.Steps = Stealth.Audio.AudioRules.StepOf(kind);
+            sounds.VoicePitch = Stealth.Audio.AudioRules.VoicePitch(kind);
+        }
+
         /// <summary>
         /// What a robot's body sounds like as it goes — never a hum standing still (the play of 2026-12-17: a dozen idle
         /// motors overlapped into one noise): the wheeled and tracked ones a quiet roll of their wheels, a flyer its rotor,
@@ -1034,71 +947,6 @@ namespace Stealth.EditorTools
             lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             lr.enabled = false;
             return lr;
-        }
-
-        static GameObject BuildSecurityCamera()
-        {
-            var root = NetworkedRoot("SecurityCamera", false, false);
-            var model = Model("security_camera");
-            model.transform.SetParent(root.transform, false);
-            Paint(model, "RobotAccent", "RobotBody", "SensorGlow");
-            // Only the head turns: the wall plate stays, the arm and housing swivel at the bracket.
-            var pivot = Child(root.transform, "Pivot", new Vector3(0f, 0f, -0.24f));
-            foreach (var part in model.GetComponentsInChildren<MeshRenderer>(true).Select(r => r.transform).ToArray())
-                if (part.name.StartsWith("Accent") || part.name.StartsWith("Eye")) part.SetParent(pivot.transform, true);
-
-            var spotGo = Child(pivot.transform, "Spot", new Vector3(0, -0.02f, 0.49f));
-            var spot = spotGo.AddComponent<Light>();
-            spot.type = LightType.Spot;
-            LevelLightBuilder.ShadowedLight(spot, UnityEngine.Rendering.Universal.UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium);
-
-            var sc = root.AddComponent<SecurityCamera>();
-            root.AddComponent<DetectorNet>();
-            sc.Point = spotGo.transform;
-            sc.Pivot = pivot.transform;
-            sc.Spot = spot;
-            sc.Profile = ConfigBuilder.Profile<CameraProfile>("SecurityCamera");
-            sc.Status.Renderers = Parts(root, "Eye"); // (the lens has moved from the model to the pivot by now)
-            return root;
-        }
-
-        static GameObject BuildLaser()
-        {
-            var root = NetworkedRoot("LaserGate", false, false);
-            Transform Emitter(string n, float yaw)
-            {
-                var holder = Child(root.transform, n);
-                var model = Model("laser_emitter");
-                model.transform.SetParent(holder.transform, false);
-                model.transform.localRotation = Quaternion.Euler(0, yaw, 0);
-                Paint(model, "LaserPost", "LaserPost", "Laser");
-                return holder.transform;
-            }
-            var gate = root.AddComponent<LaserGate>();
-            gate.Profile = ConfigBuilder.Profile<LaserGateProfile>("LaserGate");
-            root.AddComponent<LaserGateNet>();
-            gate.EmitterA = Emitter("EmitterA", 90f);
-            gate.EmitterB = Emitter("EmitterB", -90f);
-            gate.Beams = Enumerable.Range(0, 3)
-                .Select(i => Cube(root.transform, $"Beam{i}", new Vector3(0, 1f, 0), new Vector3(1.8f, LaserGate.BeamThickness, LaserGate.BeamThickness), M("LaserCore"), false).transform)
-                .ToArray();
-            // a beam of light, not a painted rod: two crossed sheets of soft glow along each core (children of the beam:
-            // they stretch with it — the gate scales its length — and hide with it), 13 cm across
-            foreach (var beam in gate.Beams)
-                for (int k = 0; k < 2; k++)
-                {
-                    var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                    Object.DestroyImmediate(q.GetComponent<Collider>());
-                    q.name = k == 0 ? "GlowUp" : "GlowFlat";
-                    q.transform.SetParent(beam, false);
-                    q.transform.localRotation = Quaternion.Euler(k * 90f, 0f, 0f);
-                    q.transform.localScale = new Vector3(1f, 0.13f / LaserGate.BeamThickness, 1f);
-                    var r = q.GetComponent<MeshRenderer>();
-                    r.sharedMaterial = M("LaserGlow");
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    r.receiveShadows = false;
-                }
-            return root;
         }
 
         static RadioRipple s_StompRipple;

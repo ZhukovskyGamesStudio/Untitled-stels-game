@@ -242,7 +242,7 @@ namespace Stealth.Tests
         {
             // the play of 2026-12-17: every device noticed with the same robot blip, louder than it needed to be
             var bank = AssetDatabase.LoadAssetAtPath<SoundBank>("Assets/_Game/Data/SoundBank.asset");
-            var devices = new[] { RobotKind.Camera, RobotKind.MotionSensor, RobotKind.Lidar, RobotKind.PressurePlate,
+            var devices = new[] { RobotKind.Camera, RobotKind.MotionSensor, RobotKind.Lidar, RobotKind.LiveFloor,
                                   RobotKind.Turret, RobotKind.Vacuum, RobotKind.Spider, RobotKind.Relay };
             var cues = devices.Select(bank.Notice).ToArray();
             for (int i = 0; i < devices.Length; i++) Assert.IsNotNull(cues[i], devices[i].ToString());

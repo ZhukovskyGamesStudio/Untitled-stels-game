@@ -13,6 +13,8 @@ namespace Stealth.Audio
     /// noise (RNNoise, which also says whether a frame is voice), opens the gate by voice or by the push-to-talk key
     /// (<see cref="VoiceGate"/>), evens out the level (<see cref="VoiceGain"/>), encodes 20 ms Opus frames and hands them
     /// to <see cref="VoiceHub"/>. Runs while there is a local player, or while the settings page tests the microphone.
+    /// Two of the radios spoil the voice on its way out (<see cref="Send"/>): the dynamo one drops the frames its charge does not carry
+    /// (<see cref="RadioDynamo"/>), the jamming one holds some lines and repeats some (<see cref="RadioJam"/>).
     /// The main thread only reads the microphone and sends what came out: the rest runs on a worker thread of its own
     /// (2026-12-03: RNNoise listening to a quiet room was ~0.3–0.4 ms of every frame on the main thread).
     /// </summary>
@@ -31,6 +33,18 @@ namespace Stealth.Audio
         /// <summary>The gate is open: this player is being heard.</summary>
         public bool Transmitting { get; private set; }
         public bool Running => m_Clip != null;
+
+        /// <summary>Seconds after the last word that Space still turns the dynamo: a breath between words must not make its next press a jump.</summary>
+        const float CrankLinger = 0.8f;
+        float m_TalkedAt = float.NegativeInfinity;
+
+        /// <summary>This player talks over the dynamo radio now: Space turns the dynamo (and does not jump).</summary>
+        public static bool CranksRadio => Instance != null && Time.unscaledTime - Instance.m_TalkedAt < CrankLinger && LocalPlayer is { } me && me.LoadoutRadio == RadioKind.Dynamo;
+
+        // the radio's faults that happen before the voice is sent
+        readonly RadioDynamo m_Dynamo = new();
+        readonly RadioJam m_Jam = new();
+        readonly System.Random m_Rng = new();
 
         string m_Device;
         int m_Version = -1;
@@ -69,6 +83,7 @@ namespace Stealth.Audio
         volatile bool m_Failed;
         volatile float m_LevelDb = VoiceLevel.Silence;
         VoiceSettings m_Settings;
+        ushort m_Seq; // the main thread's: the frames that left
 
         // ---- the worker's own (touched by the main thread only while no worker runs)
         float[] m_Resampled;
@@ -81,7 +96,6 @@ namespace Stealth.Audio
         int m_FrameFill;
         float m_FrameProb;
         readonly byte[] m_Opus = new byte[VoicePacket.MaxPayload];
-        ushort m_Seq;
         readonly VoiceGate m_Gate = new();
         readonly VoiceGain m_Gain = new();
 
@@ -110,6 +124,11 @@ namespace Stealth.Audio
             m_Version = VoicePrefs.Version;
             if (m_Clip == null) return;
             Pump();
+            if (CranksRadio && Controls.Pressed(GameAction.Jump))
+            {
+                m_Dynamo.Crank(Tuning.Audio.Radio);
+                Sfx.Ui(SoundBank.Any(Sfx.Bank?.WorkScrew), 0.7f, Sfx.Group.Items);
+            }
             Send();
         }
 
@@ -176,9 +195,11 @@ namespace Stealth.Audio
             }
             while (m_Blocks.TryDequeue(out var b)) m_FreeBlocks.Add(b.Data);
             while (m_Packets.TryDequeue(out var p)) m_FreePackets.Add(p.Data);
+            m_Jam.Clear();
             if (m_Clip != null) Microphone.End(m_Device);
             m_Clip = null;
             Transmitting = m_Open = false;
+            m_TalkedAt = float.NegativeInfinity;
             m_LevelDb = VoiceLevel.Silence;
         }
 
@@ -211,20 +232,46 @@ namespace Stealth.Audio
             m_Wake.Set();
         }
 
-        /// <summary>Main thread: what the worker has encoded goes out, and the robots hear this player talk.</summary>
+        /// <summary>Main thread: what the worker has encoded goes out — as this player's radio lets it.</summary>
         void Send()
         {
             var me = LocalPlayer;
             Transmitting = m_Open && me != null;
+            if (Transmitting) m_TalkedAt = Time.unscaledTime;
             while (m_Packets.TryDequeue(out var p))
             {
                 if (me != null)
-                {
-                    VoiceHub.SendLocal(p.Data, p.Length);
-                    me.Noise.ShowNoise(VoiceNoise.Radius(p.Raw, m_Settings));
-                }
+                    switch (me.LoadoutRadio)
+                    {
+                        case RadioKind.Dynamo:
+                            if (m_Dynamo.Spend(VoiceMemory.FrameSeconds)) SendOut(me, p.Data, p.Length, p.Raw);
+                            break;
+                        case RadioKind.Jam:
+                            m_Jam.Say(p.Data, p.Length, p.Raw, Time.unscaledTimeAsDouble, m_Rng, Tuning.Audio.Radio);
+                            break;
+                        default:
+                            SendOut(me, p.Data, p.Length, p.Raw);
+                            break;
+                    }
                 m_FreePackets.Add(p.Data);
             }
+            if (me == null) { m_Jam.Clear(); return; }
+            while (m_Jam.Next(Time.unscaledTimeAsDouble, Tuning.Audio.Radio, out var held))
+            {
+                SendOut(me, held.Data, held.Length, held.Raw);
+                m_Jam.Done(held);
+            }
+        }
+
+        /// <summary>
+        /// A frame really leaves: it is numbered now (what the radio held back or dropped leaves no holes for the listeners to
+        /// wait for), and the robots hear this player at this moment.
+        /// </summary>
+        void SendOut(PlayerController me, byte[] data, int length, float raw)
+        {
+            VoicePacket.Stamp(data, m_Seq++);
+            VoiceHub.SendLocal(data, length);
+            me.Noise.ShowNoise(VoiceNoise.Radius(raw, m_Settings));
         }
 
         /// <summary>The worker thread: blocks in, packets out, until told to stop.</summary>
@@ -296,7 +343,7 @@ namespace Stealth.Audio
             int n = m_Encoder.Encode(m_Frame, m_Opus);
             if (n <= 0 || n > VoicePacket.MaxPayload) return;
             if (!m_FreePackets.TryTake(out var packet)) packet = new byte[VoicePacket.MaxSize];
-            int length = VoicePacket.Write(packet, m_Seq++, raw, m_Opus, n);
+            int length = VoicePacket.Write(packet, 0, raw, m_Opus, n); // (numbered when it is sent)
             m_Packets.Enqueue(new Packet { Data = packet, Length = length, Raw = raw });
         }
 

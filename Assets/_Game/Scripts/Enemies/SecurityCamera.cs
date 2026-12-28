@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Stealth.Enemies
 {
     /// <summary>
-    /// Wall camera sweeping left-right. Rotation is derived from the shared server time, so it is identical
+    /// A works' television camera under the ceiling, sweeping left-right. Rotation is derived from the shared server time, so it is identical
     /// on every peer without syncing transforms. Spotting a player raises an alarm: nearby robots come running.
     /// A player at a camera terminal can take it over and turn it by hand (<see cref="SteerServer"/>, the yaw is
     /// replicated as <see cref="Detector.AimDegrees"/>): while steered it raises nothing, and no camera notices whoever
@@ -22,11 +22,14 @@ namespace Stealth.Enemies
         [SerializeField] internal CameraProfile Profile;
         protected override DeviceProfile Device => Profile;
         [Header("Camera")]
+        [Tooltip("Turns about the upright: the fork, and the head in it.")]
+        [SerializeField] internal Transform Fork;
+        [Tooltip("The head: nods in the fork; it looks where this one looks.")]
         [SerializeField] internal Transform Pivot;
         [SerializeField] internal Light Spot;
         internal override Light Beam => Spot;
 
-        static readonly Color s_Idle = new(0.75f, 0.9f, 1f);
+        static readonly Color s_Idle = new(0.35f, 0.82f, 1f); // (a tube's blue: its glass is large, a paler one was a white square)
 
         float m_Phase;
 
@@ -47,8 +50,8 @@ namespace Stealth.Enemies
 
         /// <summary>Degrees a second the head may turn to catch up with the sweep (faster than the sweep itself).</summary>
         const float CatchUpSpeed = 90f;
-        /// <summary>A hacked camera hangs its head by this much, degrees.</summary>
-        const float HackedDroop = 28f;
+        /// <summary>A hacked camera hangs its head by this much, degrees (before raising it: Tools/Blender/sensors/build.py check).</summary>
+        const float HackedDroop = 21f;
 
         /// <summary>How far a player may turn a camera from its middle, degrees.</summary>
         public const float SteerLimit = 80f;
@@ -119,7 +122,8 @@ namespace Stealth.Enemies
             else if (preview) m_Yaw = goal;
             else if (!IsHacked) m_Yaw = Mathf.MoveTowards(m_Yaw, goal, (IsSteered ? 4f : 1f) * CatchUpSpeed * Time.deltaTime);
             m_Droop = Mathf.MoveTowards(m_Droop, IsHacked ? HackedDroop : 0f, 60f * Time.deltaTime);
-            Pivot.localRotation = Quaternion.Euler(Profile.Tilt + m_Droop, m_Yaw, 0f);
+            Fork.localRotation = Quaternion.Euler(0f, m_Yaw, 0f);
+            Pivot.localRotation = Quaternion.Euler(Profile.Tilt + m_Droop, 0f, 0f);
         }
 
         protected override void OnStatusChanged()

@@ -7,7 +7,7 @@ namespace Stealth.Level
 {
     /// <summary>
     /// One house's security (<see cref="SecurityPlanner.Place"/>), in the order the rolls are drawn: the robots by the roster
-    /// and the danger zones, the doorways that can take a plate or a laser, the fixed devices, the cameras, the lasers, the
+    /// and the danger zones, the doorways that can take a laser, the fixed devices, the cameras, the lasers, the
     /// sliding doors and which of them are locked.
     /// </summary>
     internal sealed class SecurityPlacement
@@ -23,12 +23,10 @@ namespace Stealth.Level
         readonly List<PlanRoom> m_Open;
         /// <summary>The dead rooms: the renegades' lairs.</summary>
         readonly List<PlanRoom> m_Dead;
-        /// <summary>Interior doorways (indices in <see cref="LevelLayout.Doorways"/>): a plate, a laser or a door may go there.</summary>
+        /// <summary>Interior doorways (indices in <see cref="LevelLayout.Doorways"/>): a laser or a door may go there.</summary>
         readonly List<int> m_Doors = new();
-        /// <summary>Doorways between calm rooms: no laser, no plate.</summary>
+        /// <summary>Doorways between calm rooms: no laser.</summary>
         readonly HashSet<int> m_CalmDoors = new();
-        /// <summary>Doorways into a dead room (indices in <see cref="LevelLayout.Doorways"/>): no plate (lying in the doorway it is half in that room).</summary>
-        readonly HashSet<int> m_DeadDoors = new();
         /// <summary>Whether a green doorway or room gets a trap after all (own stream).</summary>
         readonly System.Random m_GreenTraps;
 
@@ -167,7 +165,7 @@ namespace Stealth.Level
             Prison.Plan(l); // where the guards take whoever they knock out
         }
 
-        /// <summary>Doorways between rooms: pressure plates lie in some of them, lasers guard others.</summary>
+        /// <summary>Doorways between rooms: lasers guard some of them.</summary>
         void Doorways()
         {
             var l = m_L;
@@ -180,21 +178,17 @@ namespace Stealth.Level
                     m_Doors.Add(i);
                     var side = DangerZones.Of(l, d);
                     if (DangerZones.Untouched(side) || (side == DangerZone.Green && m_GreenTraps.NextDouble() >= m_S.Danger.GreenTraps)) m_CalmDoors.Add(i);
-                    if (DangerZones.Untouched(l.ZoneOf(d.RoomA)) || d.RoomB >= 0 && DangerZones.Untouched(l.ZoneOf(d.RoomB))) m_DeadDoors.Add(i);
                 }
             }
         }
 
-        /// <summary>A doorway between green rooms: no laser, no plate (a door it may still have).</summary>
+        /// <summary>A doorway between green rooms: no laser (a door it may still have).</summary>
         bool Calm(int doorway) => m_CalmDoors.Contains(doorway);
-
-        /// <summary>No plate here: a calm doorway, or one into a dead room.</summary>
-        bool NoPlate(int doorway) => m_DeadDoors.Contains(doorway) || Calm(doorway);
 
         /// <summary>A room for a device or a camera: a green one only now and then.</summary>
         bool CalmRoom(PlanRoom r) => DangerZones.Untouched(m_L.ZoneOf(r.Id)) || (m_L.ZoneOf(r.Id) == DangerZone.Green && m_GreenTraps.NextDouble() >= m_S.Danger.GreenTraps);
 
-        /// <summary>Fixed security devices: pressure plates in doorways, motion sensors on walls, lidar poles.</summary>
+        /// <summary>Fixed security devices: motion sensors on ceilings, lidar poles, relays.</summary>
         void Devices(List<RobotKind> freshDevices)
         {
             var l = m_L;
@@ -205,13 +199,6 @@ namespace Stealth.Level
             {
                 var kind = RobotRoster.PickDevice(m_Level, rng, m_S.Roster);
                 if (i < freshDevices.Count) kind = freshDevices[i];
-                // A pressure plate lies across a doorway: whoever goes through jumps over it, hacks it, or trips it.
-                if (kind == RobotKind.PressurePlate && TakeDoorway(l, m_Doors, rng, out int taken, NoPlate))
-                {
-                    var doorway = l.Doorways[taken];
-                    l.RobotSpawns.Add(new RobotSpawn { Kind = kind, Floor = LevelLayout.FloorOf(doorway.Position.y), Position = doorway.Position, Rotation = doorway.Rotation });
-                    continue;
-                }
                 PlanRoom room = null;
                 Vector3 pos = default;
                 Quaternion rot = Quaternion.identity;
@@ -219,6 +206,9 @@ namespace Stealth.Level
                 for (int tries = 0; tries < 20; tries++)
                 {
                     room = Weighted(m_Candidates, rng);
+                    // a relay lures into the room with the live floor; nothing else is put there
+                    if (kind == RobotKind.Relay && tries == 0 && l.LiveFloors.Count > 0 && !HasRelay(l.LiveFloors[0])) room = l.Plan.Rooms[l.LiveFloors[0]];
+                    else if (l.LiveFloors.Contains(room.Id) && tries < 19) continue;
                     switch (kind)
                     {
                         case RobotKind.MotionSensor:
@@ -227,10 +217,6 @@ namespace Stealth.Level
                             pos = ceiling;
                             rot = Quaternion.identity;
                             placed = true;
-                            break;
-                        case RobotKind.PressurePlate:
-                            pos = PatrolPlan.SpotIn(l, room, rng, 3f);
-                            rot = Quaternion.identity;
                             break;
                         default:
                             pos = PatrolPlan.SpotIn(l, room, rng, 0.5f);
@@ -241,11 +227,14 @@ namespace Stealth.Level
                 }
                 if (!placed) continue; // a motion sensor found no room to hang in: none
                 l.RobotSpawns.Add(new RobotSpawn { Kind = kind, Floor = room.Floor, Position = pos, Rotation = rot });
-                // a relay lures into a room with traps: two plates on its floor, between the ways in and the relay
-                if (kind == RobotKind.Relay)
-                    for (int k = 0; k < 2; k++)
-                        l.RobotSpawns.Add(new RobotSpawn { Kind = RobotKind.PressurePlate, Floor = room.Floor, Position = PatrolPlan.SpotIn(l, room, rng, 2f), Rotation = Quaternion.identity });
             }
+        }
+
+        bool HasRelay(int room)
+        {
+            foreach (var r in m_L.RobotSpawns)
+                if (r.Kind == RobotKind.Relay && m_L.Plan.RoomAt(r.Position + Vector3.up * 0.3f)?.Id == room) return true;
+            return false;
         }
 
         /// <summary>Cameras high in a corner of the guarded rooms, not over the team's heads at the hatch.</summary>

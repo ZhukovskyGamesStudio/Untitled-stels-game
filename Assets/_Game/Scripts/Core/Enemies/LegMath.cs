@@ -27,6 +27,13 @@ namespace Stealth.Enemies
         }
 
         /// <summary>
+        /// A foot nearer its hip than this folds the leg so far that the knee goes the other way, behind the hip (at more than
+        /// 120° from the foot), wherever it is hinted to bend.
+        /// </summary>
+        public static float LeastReach(float upper, float lower) =>
+            Mathf.Max(Mathf.Sqrt(Mathf.Max(0f, lower * lower - 0.75f * upper * upper)) - 0.5f * upper, Mathf.Abs(upper - lower) + 0.01f);
+
+        /// <summary>
         /// How long one step takes at this speed: the set <paramref name="stepTime"/>, shorter when the body runs faster than
         /// its legs could follow — two groups take turns, so a cycle is two steps, and in it the body may travel no more
         /// than <see cref="CycleReach"/> of a leg's length (the play of 2026-12-18: the thumper's short legs lagged behind

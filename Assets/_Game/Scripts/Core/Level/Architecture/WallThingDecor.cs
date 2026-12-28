@@ -6,7 +6,7 @@ using static Stealth.Level.DecorGeometry;
 namespace Stealth.Level
 {
     /// <summary>
-    /// Things hung on the walls for the look of it (clocks, boards, extinguishers…), off the plates, the switches and what is already mounted.
+    /// Things hung on the walls for the look of it (clocks, boards, extinguishers…), off the switches and what is already mounted.
     /// </summary>
     public static class WallThingDecor
     {
@@ -67,15 +67,6 @@ namespace Stealth.Level
             }
         }
 
-        /// <summary>A floor decal of this half size here would lie over a pressure plate.</summary>
-        internal static bool OverPlate(LevelLayout layout, Vector3 at, float half)
-        {
-            foreach (var spawn in layout.RobotSpawns)
-                if (spawn.Kind == RobotKind.PressurePlate && Mathf.Abs(spawn.Position.y - at.y) < 1f &&
-                    Mathf.Abs(spawn.Position.x - at.x) < half + 0.7f && Mathf.Abs(spawn.Position.z - at.z) < half + 0.7f) return true;
-            return false;
-        }
-
         /// <summary>What hangs on the walls or stands tall against them, as floor plan rectangles: no poster under or behind it.</summary>
         internal static List<(int floor, Rect area)> Mounted(LevelShell shell, LevelLayout layout)
         {
@@ -85,6 +76,7 @@ namespace Stealth.Level
             void Spot(Vector3 at, float half) => list.Add((LevelLayout.FloorOf(at.y), new Rect(at.x - half, at.z - half, 2f * half, 2f * half)));
             foreach (var s in UtilityPlan.SwitchSpots(layout, shell)) Spot(s.Position, 0.08f);
             foreach (var (at, _) in UtilityPlan.PanelSpots(layout, shell)) Spot(at, 0.36f);
+            foreach (var spawn in layout.RobotSpawns) if (spawn.Kind == RobotKind.LiveFloor) Spot(spawn.Position, LiveFloorPlan.BoxHalf + 0.06f);
             // what the house puts on its walls besides (the vault's consoles with their levers and lock display), and the
             // flights of stairs that run along a wall (a poster there was half behind the steps)
             foreach (var c in layout.VaultConsoles) Spot(c.position, 0.6f);

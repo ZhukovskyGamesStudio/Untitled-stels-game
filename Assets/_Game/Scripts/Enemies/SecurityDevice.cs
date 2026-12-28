@@ -7,7 +7,7 @@ namespace Stealth.Enemies
 {
     /// <summary>
     /// Base for robots / devices with their own movement and a suspicion meter instead of a navmesh brain
-    /// (camera, turret, spider, vacuum, lidar, PIR, pressure plate).
+    /// (camera, turret, spider, vacuum, lidar, PIR, live floor).
     /// Subclasses sense in <see cref="TickServer"/> through <see cref="Notice"/> / <see cref="Decay"/> / <see cref="Trip"/>
     /// and react in <see cref="OnDetected"/> (default: building-wide alarm).
     /// </summary>
@@ -60,12 +60,34 @@ namespace Stealth.Enemies
         {
             Meter.AlarmCooldown = Device.AlarmCooldown;
             if (IsServer && Device.Hearing > 0f) NoiseSystem.OnVoice.Listen(OnVoice);
+            m_Fitted.Value = HouseStands;
             OnDeviceSpawned();
         }
 
         protected override void OnDespawned() => NoiseSystem.OnVoice.Unlisten(OnVoice);
 
         protected virtual void OnDeviceSpawned() { }
+
+        /// <summary>It took its room from the house that stands here now.</summary>
+        readonly Scoped<bool> m_Fitted = new(Scope.House);
+
+        /// <summary>The house stands whole on this peer, dressed and merged.</summary>
+        static bool HouseStands => Stealth.Level.ActiveLevel.Ready && Stealth.Level.PropBatches.Complete;
+
+        /// <summary>
+        /// The house came to stand after the device did: the server sends its robots at once, a client builds its house over many
+        /// frames, so there <see cref="OnDeviceSpawned"/> finds no layout (or the last house's). What a device takes
+        /// from the layout for every peer to see it takes (again) here.
+        /// </summary>
+        protected virtual void OnHouseStands() { }
+
+        /// <summary>Every peer, each frame: once a house, as soon as it stands (<see cref="OnHouseStands"/>).</summary>
+        internal void MeetHouse(bool stands)
+        {
+            if (!stands || m_Fitted.Value) return;
+            m_Fitted.Value = true;
+            OnHouseStands();
+        }
 
         /// <summary>Runs on every peer (visuals, deterministic motion from the shared clock).</summary>
         protected virtual void TickLocal() { }
@@ -89,6 +111,7 @@ namespace Stealth.Enemies
         {
             using var frameMark = s_UpdateMark.Auto();
             if (!IsSpawned) return;
+            MeetHouse(HouseStands);
             using var kindMark = TickMark.Auto(); // (the live log's line per kind of device: which of them costs)
             FollowTheEye();
             TickLocal();
@@ -143,7 +166,7 @@ namespace Stealth.Enemies
         /// <summary>Nobody in sight: forget at the configured rate.</summary>
         protected void Forget() => Decay(Device.ForgetRate);
 
-        /// <summary>Instant detection (pressure plates, beams).</summary>
+        /// <summary>Instant detection (a live floor, beams).</summary>
         protected void Trip(IIntruder p)
         {
             Suspect = p;

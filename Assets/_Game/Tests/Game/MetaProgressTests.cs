@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.IO;
 using NUnit.Framework;
+using Stealth.Audio;
 using Stealth.Game;
 using Stealth.Items;
 using Stealth.Level;
@@ -19,12 +20,12 @@ namespace Stealth.Tests
         public void LevelsFollowTheThresholds()
         {
             var s = new MetaSettings();
-            CollectionAssert.AreEqual(new[] { 1, 3, 7, 15 }, s.HrSteps);
+            CollectionAssert.AreEqual(new[] { 1, 3, 7 }, s.HrSteps);
             Assert.AreEqual(0, MetaRules.Level(CampBuilding.Hr, 0, s));
             Assert.AreEqual(1, MetaRules.Level(CampBuilding.Hr, 1, s));
             Assert.AreEqual(1, MetaRules.Level(CampBuilding.Hr, 2, s));
             Assert.AreEqual(2, MetaRules.Level(CampBuilding.Hr, 3, s));
-            Assert.AreEqual(4, MetaRules.Level(CampBuilding.Hr, 999, s), "the top is the top");
+            Assert.AreEqual(3, MetaRules.Level(CampBuilding.Hr, 999, s), "the top is the top");
             Assert.AreEqual(0, MetaRules.Level(CampBuilding.Storehouse, 49, s));
             Assert.AreEqual(1, MetaRules.Level(CampBuilding.Storehouse, 50, s));
             Assert.AreEqual(3, MetaRules.Level(CampBuilding.Barracks, 7, s));
@@ -33,7 +34,7 @@ namespace Stealth.Tests
 
             Assert.AreEqual(1, MetaRules.NextTarget(CampBuilding.Hr, 0, s), "nothing built: clear one house");
             Assert.AreEqual(3, MetaRules.NextTarget(CampBuilding.Hr, 1, s));
-            Assert.AreEqual(0, MetaRules.NextTarget(CampBuilding.Hr, 15, s), "the top: no next step");
+            Assert.AreEqual(0, MetaRules.NextTarget(CampBuilding.Hr, 7, s), "the top: no next step");
 
             var custom = new MetaSettings { HrSteps = new[] { 2 } };
             Assert.AreEqual(0, MetaRules.Level(CampBuilding.Hr, 1, custom), "the config's thresholds, not the code's");
@@ -124,7 +125,7 @@ namespace Stealth.Tests
             p.Add(CampBuilding.Hr, 14);
             hr = MetaRules.Board(p)[(int)CampBuilding.Hr];
             Assert.IsTrue(hr.New && hr.Done && hr.Target == 0, "the top level: new, done, no next step");
-            Assert.AreEqual(4, MetaRules.TotalLevel(p));
+            Assert.AreEqual(3, MetaRules.TotalLevel(p));
         }
 
         [Test]
@@ -212,6 +213,7 @@ namespace Stealth.Tests
             Assert.AreEqual(ItemCatalog.ClassTools.Length, MetaRules.PickCount(CampBuilding.Hr));
             Assert.AreEqual(ItemCatalog.StartItems.Length, MetaRules.PickCount(CampBuilding.Storehouse));
             Assert.AreEqual(0, MetaRules.PickCount(CampBuilding.Reactor));
+            Assert.AreEqual(RadioRules.Count, MetaRules.PickCount(CampBuilding.Radio));
 
             Assert.IsFalse(MetaRules.PickOpen(CampBuilding.Hr, 0, p), "not built: no class");
             Assert.IsTrue(MetaRules.PickOpen(CampBuilding.Hr, MetaRules.NoPick, p), "taking nothing is always allowed");
@@ -223,6 +225,25 @@ namespace Stealth.Tests
             p.ItemsBurned(50);
             Assert.IsTrue(MetaRules.PickOpen(CampBuilding.Storehouse, 1, p));
             Assert.IsFalse(MetaRules.PickOpen(CampBuilding.Storehouse, 2, p));
+        }
+
+        [Test]
+        public void EveryBigVaultOpenedBringsTheNextRadioNearerAndOneIsAlwaysCarried()
+        {
+            var p = new MetaProgress();
+            Assert.IsTrue(MetaRules.PickOpen(CampBuilding.Radio, (int)RadioKind.Drift, p), "the first radio needs no station");
+            Assert.IsFalse(MetaRules.PickOpen(CampBuilding.Radio, 1, p));
+            Assert.IsFalse(MetaRules.PickOpen(CampBuilding.Radio, MetaRules.NoPick, p), "nobody goes without a radio");
+            int open = 1;
+            for (int vaults = 1; vaults <= 7; vaults++)
+            {
+                p.VaultOpened();
+                int now = Enumerable.Range(0, RadioRules.Count).Count(k => MetaRules.PickOpen(CampBuilding.Radio, k, p));
+                Assert.That(now - open, Is.InRange(0, 1), $"{vaults} vaults: one at a time");
+                open = now;
+            }
+            Assert.AreEqual(RadioRules.Count, open, "seven vaults: every radio");
+            Assert.IsFalse(MetaRules.PickOpen(CampBuilding.Radio, RadioRules.Count, p));
         }
 
         [Test]
@@ -260,7 +281,10 @@ namespace Stealth.Tests
             }
             p.Set(CampBuilding.Hr, 100);
             p.Set(CampBuilding.Storehouse, 100000);
-            for (int i = 0; i < 3; i++) keys.AddRange(MetaRules.OpenKeys((CampBuilding)i, p, s));
+            p.Set(CampBuilding.Radio, 100);
+            Assert.AreEqual(RadioRules.Count - 1, MetaRules.OpenKeys(CampBuilding.Radio, p, s).Count, "every radio but the one everybody has");
+            for (int i = 0; i < MetaProgress.BuildingCount; i++) keys.AddRange(MetaRules.OpenKeys((CampBuilding)i, p, s));
+            for (int i = 0; i < RadioRules.Count; i++) { keys.Add(RadioRules.NameKey((RadioKind)i)); keys.Add(RadioRules.EffectKey((RadioKind)i)); }
             foreach (var key in keys) Assert.IsTrue(Loc.Has(key), $"{key} is in the tables");
             foreach (var key in keys.Where(k => k.StartsWith("camp.goal")))
                 StringAssert.Contains("{0}", Loc.T(key), $"{key} shows the target");

@@ -60,6 +60,74 @@ namespace Stealth.Tests
             Assert.IsTrue(m_VaultShut, "shut: no way in");
         }
 
+        /// <summary>
+        /// The listener's props in a furnished house (the user 2026-12-28): along real paths, under real ceilings and lintels, a leg
+        /// always holds, it does hang under the ceiling a good part of its way, and its body goes through nothing there.
+        /// </summary>
+        [Test]
+        public void TheListenerPropsItselfThroughTheHouseByItsCeilingsToo()
+        {
+            const float dt = 1f / 60f;
+            var s = new Enemies.TripodSettings();
+            var way = new Enemies.BraceWay(new System.Random(3));
+            var legs = new Enemies.BraceLegs(new[] { 0f, 120f, 240f });
+            bool Probe(Vector3 from, Vector3 dir, float reach, out Vector3 point, out Vector3 normal)
+            {
+                bool met = Physics.Raycast(from, dir, out var hit, reach, Enemies.RobotTripodGait.HoldMask, QueryTriggerInteraction.Ignore);
+                (point, normal) = (hit.point, hit.normal);
+                return met;
+            }
+            // (every door stands open, as it does for a robot that has come up to it)
+            var leaves = Object.FindObjectsByType<AutoDoor>().SelectMany(d => new[] { d.Leaf, d.LeafB }).Where(c => c != null && c.enabled).ToArray();
+            foreach (var leaf in leaves) leaf.enabled = false;
+            Physics.SyncTransforms();
+            var time = new float[3];
+            float now = 0f, look = 0f, none = 0f, inside = 0f, lag = 0f, late = 0f;
+            foreach (var room in m_Layout.Plan.Rooms.Where((_, i) => i % 5 == 0).Take(14))
+            {
+                if (!NavMesh.SamplePosition(room.Center, out var a, 2f, NavMesh.AllAreas)) continue;
+                var next = m_Layout.Plan.Rooms.Where(r => Mathf.Abs(r.Center.y - room.Center.y) < 0.5f).OrderByDescending(r => (r.Center - room.Center).sqrMagnitude).First();
+                var path = new NavMeshPath();
+                if (!NavMesh.SamplePosition(next.Center, out var b, 2f, NavMesh.AllAreas) || !NavMesh.CalculatePath(a.position, b.position, NavMesh.AllAreas, path) || path.corners.Length < 2) continue;
+                var at = path.corners[0];
+                var ahead = Vector3.forward;
+                float height = Enemies.BraceWay.Height(way.Lane);
+                legs.Place(at + Vector3.up * height, Enemies.BraceWay.Up(height, Vector3.right), ahead, Probe, s);
+                float gone = 0f;
+                for (int corner = 1; corner < path.corners.Length && gone < 12f;)
+                {
+                    var to = path.corners[corner] - at;
+                    float speed = 1.2f * Enemies.BraceLegs.Pace(legs.Lag); // (it waits for its legs)
+                    if (to.magnitude < speed * dt) { corner++; continue; }
+                    ahead = Vector3.RotateTowards(ahead, new Vector3(to.x, 0f, to.z).normalized, 6f * dt, 0f);
+                    at += to.normalized * (speed * dt);
+                    now += dt;
+                    gone += dt;
+                    var right = Vector3.Cross(Vector3.up, ahead);
+                    if (now >= look)
+                    {
+                        look = now + 0.15f;
+                        var (from, corner0, along) = (at, path.corners[corner], ahead);
+                        way.Look(now, true, false, Enemies.RobotTripodGait.CeilingOver(at), Enemies.RobotTripodGait.WallBeside(at, right), (l, side) => Enemies.RobotTripodGait.Free(from, corner0, along, l, side), s);
+                    }
+                    height = Mathf.MoveTowards(height, Enemies.BraceWay.Height(way.Lane), s.ClimbSpeed * Enemies.BraceLegs.Pace(legs.Lag) * dt);
+                    legs.Step(at + Vector3.up * height, Enemies.BraceWay.Up(height, right * way.Aside), ahead, to.normalized * speed, dt, Probe, s);
+                    time[(int)way.Lane] += dt;
+                    if (legs.Holding == 0 && gone > 0.3f) none += dt; // (just put into the next room, it feels for its first holds)
+                    if (gone > 1f && legs.Lag > 1.6f) late += dt;
+                    lag = Mathf.Max(lag, gone > 1f ? legs.Lag : 0f);
+                    if (height > 1.2f && Physics.CheckCapsule(legs.Crown + legs.Up * 0.05f, legs.Crown + legs.Up * 0.45f, 0.12f, Enemies.RobotTripodGait.HoldMask, QueryTriggerInteraction.Ignore)) inside += dt;
+                }
+            }
+            foreach (var leaf in leaves) leaf.enabled = true;
+            Debug.Log($"[listener] house {Seed}/{Level}: {now:0} s, floor {time[0] / now:0.00}, wall {time[1] / now:0.00}, ceiling {time[2] / now:0.00}, no hold {none:0.00} s, inside things {inside:0.00} s, lag to {lag:0.00}, over 1.6 for {late:0.00} s");
+            Assert.Greater(now, 20f);
+            Assert.Greater((time[1] + time[2]) / now, 0.15f, "it does leave the floor");
+            Assert.AreEqual(0f, none, "a leg always holds");
+            Assert.Less(inside / now, 0.05f, "its body is free");
+            Assert.Less(late / now, 0.02f, "and is not left behind where a ceiling ends");
+        }
+
         [OneTimeTearDown]
         public void Cleanup()
         {

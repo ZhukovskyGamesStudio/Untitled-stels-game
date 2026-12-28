@@ -111,15 +111,16 @@ namespace Stealth.Tests
             Speak(m, 1, 0, 60, 0f);
             Assert.IsTrue(Pick(m, new ulong[] { 1 }, 2f, out _));
             var message = new byte[VoicePacket.LureSize(m_Out)];
-            int n = VoicePacket.WriteLure(message, 0x1234_5678_9ABCul, m_Out);
+            int n = VoicePacket.WriteLure(message, 0x1234_5678_9ABCul, RadioKind.Music, m_Out);
             Assert.AreEqual(message.Length, n);
             var back = new List<ArraySegment<byte>>();
-            Assert.IsTrue(VoicePacket.ReadLure(message, 0, n, out ulong relay, back));
+            Assert.IsTrue(VoicePacket.ReadLure(message, 0, n, out ulong relay, out var radio, back));
+            Assert.AreEqual(RadioKind.Music, radio, "with the fault of the speaker's radio");
             Assert.AreEqual(0x1234_5678_9ABCul, relay);
             Assert.AreEqual(m_Out.Count, back.Count);
             for (int i = 0; i < back.Count; i++)
                 CollectionAssert.AreEqual(m_Out[i], back[i]);
-            Assert.IsFalse(VoicePacket.ReadLure(message, 0, n - 1, out _, back), "a cut message is refused");
+            Assert.IsFalse(VoicePacket.ReadLure(message, 0, n - 1, out _, out _, back), "a cut message is refused");
         }
     }
 }

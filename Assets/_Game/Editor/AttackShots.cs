@@ -20,7 +20,7 @@ namespace Stealth.EditorTools
         static readonly string[] Robots =
         {
             "Guard", "Gunner", "Maniac", "Nurse", "NurseCorset", "NurseMicro", "Thumper", "Sweeper", "Driller", "Mimic", "Drone", "Banshee",
-            "Exterminator", "Salesman", "Spider",
+            "Exterminator", "Salesman", "Spider", "Worker", "Listener",
         };
         static readonly StaffBlow[] Staff = { StaffBlow.Thrust, StaffBlow.Chop, StaffBlow.Sweep, StaffBlow.Rise };
         /// <summary>The nurse's: with the needle at a player, with the mallet at another robot.</summary>
@@ -86,28 +86,31 @@ namespace Stealth.EditorTools
                 var anim = go.GetComponent<RobotAnimator>();
                 var legs = go.GetComponentInChildren<ProceduralLegs>(true);
                 var takes = go.GetComponentInChildren<RobotTakes>(true);
+                var tripod = robot != null ? robot.Tripod : null;
                 var model = anim != null && anim.Model != null ? anim.Model : go.transform.Find("Model");
                 float hover = robot != null ? robot.Traits.HoverHeight : 0f;
                 go.transform.SetPositionAndRotation(Vector3.up * hover, Quaternion.identity);
-                bool atRobot = Mallet.Contains(blow), draws = blow == StaffBlow.None && name.StartsWith("Nurse");
+                bool atRobot = Mallet.Contains(blow), draws = blow == StaffBlow.None && name.StartsWith("Nurse"), loads = name == "Worker";
                 var kind = robot == null || atRobot ? AttackKind.Hit : robot.Traits.Attack;
                 float windup = robot != null ? BlowRules.Of(robot.Traits.Blows, blow)?.Windup ?? (atRobot ? robot.Traits.FoeWindup : robot.Traits.Windup) : spider.Profile.CoilTime;
                 float reach = robot != null ? Mathf.Min(robot.Traits.AttackRange * 0.85f, 3.2f) : 2.4f;
                 post.transform.position = new Vector3(0f, 0.88f, reach);
+                post.SetActive(!loads); // (it strikes no one: its arm takes a thing off the floor into its bed)
                 Physics.SyncTransforms();
                 if (anim != null) anim.Setup();
                 if (legs != null) legs.Setup();
-                var modelRest = model != null ? model.localPosition : Vector3.zero;
                 // settle on its legs before anything starts
                 for (int i = 0; i < 30; i++)
                 {
                     if (anim != null) anim.Tick(Step);
                     if (takes != null) takes.Step(Step);
+                    if (spider != null) spider.Body.Step(-1f, windup, spider.Profile.LeapTime, false, Step);
                     if (legs != null) legs.Step(Step);
+                    if (tripod != null) tripod.Step(Step);
                 }
 
                 float act = TelegraphRules.ActTime;
-                float[] moments = draws ? MalletMoments : new[] { -1f, windup * 0.5f, windup - 0.01f, windup + act, windup + act + TelegraphRules.RecoverTime * 0.45f };
+                float[] moments = draws ? MalletMoments : loads ? new[] { -1f, 0.16f, CargoMotion.TouchAt, 0.74f, CargoMotion.StowAt }.Select(m => m * robot.Traits.LootHandleTime).ToArray() : new[] { -1f, windup * 0.5f, windup - 0.01f, windup + act, windup + act + TelegraphRules.RecoverTime * 0.45f };
                 var strip = new Texture2D(tile * moments.Length, tile * 2, TextureFormat.RGB24, false);
                 float clock = 0f;
                 bool started = false;
@@ -119,19 +122,20 @@ namespace Stealth.EditorTools
                         else if (!started)
                         {
                             started = true;
-                            if (anim != null && robot != null) anim.Telegraph(kind, windup, atRobot, blow);
+                            if (loads) anim.HandleCargo(SwingKind.Pickup, robot.Traits.LootHandleTime);
+                            else if (anim != null && robot != null) anim.Telegraph(kind, windup, atRobot, blow);
+                            if (tripod != null) tripod.Strike(windup / TripodGait.StrikeHit); // (as RobotTelegraph does)
                         }
                         clock += Step;
                         if (anim != null) anim.Tick(Step);
                         if (takes != null) takes.Step(Step);
                         if (spider != null)
                         {
-                            // (SpiderBot.TickLocal: drawn in through the windup, flung out with the leap)
-                            float coil = Mathf.Max(-TelegraphRules.Swing(clock, windup), 0f);
-                            if (legs != null) legs.Tuck = coil;
-                            if (model != null) model.localPosition = modelRest + Vector3.down * (0.07f * coil);
+                            // (SpiderBot.TickLocal: its needle drawn up and its legs in through the windup, flung out with the leap)
+                            spider.Body.Step(clock, windup, spider.Profile.LeapTime, false, Step);
                         }
                         if (legs != null) legs.Step(Step);
+                        if (tripod != null) tripod.Step(Step);
                     }
                     // a gun's sight line while it aims, the tracer with the shot (RobotController.ShowAttack)
                     if (robot != null && robot.Tracer != null)
@@ -249,7 +253,7 @@ namespace Stealth.EditorTools
             }
         }
 
-        /// <summary>The robot hacked as every peer shows it, its body given two seconds to settle into its switched-off pose.</summary>
+        /// <summary>The robot hacked as every peer shows it, its body given three seconds to settle into its switched-off pose.</summary>
         static void SwitchOff(GameObject go)
         {
             var detector = go.GetComponent<Detector>();
@@ -260,10 +264,15 @@ namespace Stealth.EditorTools
             state.Hacked = true;
             detector.ApplyReplicated(state);
             var takes = go.GetComponentInChildren<RobotTakes>(true);
-            for (int i = 0; i < 120; i++)
+            var legs = go.GetComponentInChildren<ProceduralLegs>(true);
+            if (legs != null) legs.Setup();
+            var tripod = go.TryGetComponent<RobotController>(out var robot) ? robot.Tripod : null;
+            for (int i = 0; i < 180; i++)
             {
                 anim.Tick(Step);
                 if (takes != null) takes.Step(Step);
+                if (legs != null) legs.Step(Step);
+                if (tripod != null) tripod.Step(Step);
             }
         }
 

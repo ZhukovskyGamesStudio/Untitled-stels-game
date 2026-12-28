@@ -67,6 +67,8 @@ namespace Stealth.UI
         public bool GetsUp;
         /// <summary>What the hand key does now (the item in the hand slot), null if nothing.</summary>
         public string HandUse;
+        /// <summary>Talking over the dynamo radio: Space turns its dynamo.</summary>
+        public bool CranksRadio;
         /// <summary>A world item under the crosshair (it can be taken).</summary>
         public bool HoverItem;
         public bool BigMap { get; init; }

@@ -215,7 +215,7 @@ namespace Stealth.Items
         public static byte ChessPiece(int kind, bool black) => (byte)(FirstChess + kind * 2 + (black ? 1 : 0));
 
         /// <summary>The classes a player picks at the start of a run: the tool each starts with (screwdriver, keyboard, radio, tablet).</summary>
-        public static readonly byte[] ClassTools = { Screwdriver, Keyboard, Radio, Tablet };
+        public static readonly byte[] ClassTools = { Screwdriver, Keyboard, Tablet };
         /// <summary>The extra item a player picks at the start of a run (flashlight, medkit, coffee, fuel finder, boots).</summary>
         public static readonly byte[] StartItems = { Flashlight, Medkit, Coffee, Finder, Boots };
 
@@ -380,7 +380,7 @@ namespace Stealth.Items
 
         /// <summary>What can go into the hand slot (and be used with the hand key).</summary>
         public static bool Holdable(int shape) => shape == Flashlight || shape == Battery || shape == Key || shape == CageKey || shape == Stun || shape == Screwdriver || shape == ShelterMap
-            || shape is Radio or Keyboard or Tablet or Medkit or Coffee or Finder or Bandage
+            || shape is Keyboard or Tablet or Medkit or Coffee or Finder or Bandage
             || shape is ProScrewdriver or ProKeyboard or ProTablet or Espresso or Hammer or RoboSensor or ProFinder;
 
         /// <summary>The body's slot a thing is worn in (an upgraded one in its base's), <see cref="WearSlot.None"/> for the rest.</summary>
@@ -543,10 +543,16 @@ namespace Stealth.Items
         public static bool IsJunk(int shape) => shape >= FirstJunk && shape <= LastJunk;
         /// <summary>A tool: the key block, the stun cube, the lure speaker, the screwdriver, the belt bag, the shelter map, the classes' tools and the starting items (worth nothing, used instead).</summary>
         public static bool IsTool(int shape) => shape == Key || shape == Stun || shape == Speaker || shape == CageKey || shape == Screwdriver || shape == BeltBag || shape == ShelterMap
-            || shape is >= Radio and <= Boots || IsCrafted(shape);
+            || shape is >= Keyboard and <= Boots || IsCrafted(shape);
 
         /// <summary>Does something besides burning: a tool, the flashlight and its battery, bandages, a blueprint (its recipe) — the rest is only fuel.</summary>
         public static bool Interactive(int shape) => IsTool(shape) || shape is Flashlight or Battery or Bandage or Blueprint or Cassette;
+
+        /// <summary>
+        /// No longer a thing one can have: every player always carries a radio of their own (<see cref="Stealth.Audio.RadioKind"/>). Its shape
+        /// keeps its number — the others' would shift, and with them everything baked by number.
+        /// </summary>
+        public static bool Retired(int shape) => shape == Radio;
 
         /// <summary>One of the old tetris-shaped pieces of loot (no longer handed out: the game has real things now).</summary>
         public static bool IsPiece(int shape) => shape >= 0 && shape < LootShapes;

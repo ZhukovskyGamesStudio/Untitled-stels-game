@@ -38,9 +38,9 @@ MonoBehaviour:
   Traits:
     CanUseStairs: 0
     HoverHeight: 0
-    PatrolSpeed: 1.5
-    InvestigateSpeed: 1.4
-    ChaseSpeed: 2.2
+    PatrolSpeed: 1
+    InvestigateSpeed: 1
+    ChaseSpeed: 1.6
     LoseTargetAfter: 3
     WarningTime: 1.5
     CanAttack: 1
