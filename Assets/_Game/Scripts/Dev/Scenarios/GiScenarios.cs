@@ -124,7 +124,7 @@ namespace Stealth.Dev
             return () => Shader.SetGlobalFloat(name, was);
         }
 
-        /// <summary>The rooms' reflection probes at this strength (the style's StyleGrade.Probes is 0.6).</summary>
+        /// <summary>The rooms' reflection probes at this strength (the style's StyleGrade.Probes is 1).</summary>
         internal static Action ProbesAt(float strength)
         {
             float was = RoomProbeField.Strength;

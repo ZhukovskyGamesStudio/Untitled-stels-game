@@ -86,7 +86,7 @@ float3 GlassLamps(float3 seen, float3 P, float3 N, float3 R, float met, float ro
             float2 on = GlassCover(P.xz + R.xz * t - face.xz, size.xy, width);
             // (GlassMarch.Radiance; gone by the edge of its reach, where the cells' lists leave it out)
             float near = saturate(4.0 - 4.0 * dot(P - face.xyz, P - face.xyz) * face.w);
-            // (a tall room's lamp shines in a cone: seen from outside it, its face stays as the picture has it)
+            // (a tall room's lamp shines in a cone: seen from outside it, it is not seen: the picture has no lamps' faces, LightBudget.HideLampFaces)
             float2 cone = _LampFixtures[fixture * 4 + 3].xy;
             float spot = saturate(R.y * cone.x + cone.y);
             seen = lerp(seen, light * (PI / max(4.0 * size.x * size.y, 1e-3)), on.x * on.y * near * spot * spot);

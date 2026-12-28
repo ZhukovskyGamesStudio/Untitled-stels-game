@@ -43,7 +43,7 @@ namespace Stealth.Tests
         /// <summary>The lights robots never count (no LightSource on them): the only ones whose Light is written directly.</summary>
         static readonly string[] UncountedLights =
         {
-            "Dev/Scenarios/CeilingScenarios.cs", "Dev/Scenarios/LookShotsScenarios.cs", "Enemies/FieldBeam.cs", "Enemies/SecurityCamera.cs", "Level/ElectricFire.cs", "Level/RoomLight.cs", "Level/RoomProbeField.cs", "Player/Parts/PlayerHand.cs",
+            "Dev/Scenarios/CeilingScenarios.cs", "Dev/Scenarios/LookShotsScenarios.cs", "Enemies/FieldBeam.cs", "Enemies/SecurityCamera.cs", "Level/ElectricFire.cs", "Level/RoomLight.cs", "Level/RoomProbe.cs", "Player/Parts/PlayerHand.cs",
         };
 
         [Test]

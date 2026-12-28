@@ -118,8 +118,8 @@ namespace Stealth.Level
                 m_Taking = null;
             }
             if (m_Taking != null && m_Taking.Busy) return true;
-            // (a finished picture far from the camera: its probe off again, as Tick keeps them — the atlas)
-            if (m_Taking != null && !RoomProbes.Shown(RoomProbes.Away(m_Taking.Box, camera))) m_Taking.Probe.enabled = false;
+            // (a finished picture is shown near the camera only, as Tick keeps them — the atlas)
+            if (m_Taking != null) m_Taking.Show(RoomProbes.Shown(RoomProbes.Away(m_Taking.Box, camera)));
             m_Taking = null;
             SumLamps();
             while (m_Primed < m_Queue.Count)
@@ -130,7 +130,7 @@ namespace Stealth.Level
                 if (lamps <= 0.001f) m_Dark++;
                 m_Taking = p; // (before it is taken: whose lamps light it, LightBudget.BeforeCamera)
                 p.Take(lamps, now, atOnce: true);
-                p.Probe.intensity = Strength;
+                p.Strengthen(Strength);
                 m_Taken++;
                 return true;
             }
@@ -140,29 +140,37 @@ namespace Stealth.Level
             return false;
         }
 
+        /// <summary>
+        /// The pictures shown: the near rooms' that are drawn. Every probe the camera's frustum touches takes room in the
+        /// pipeline's atlas, which grows — one long frame each time — and holds 64. At every tick, and in the frame a room
+        /// comes into view (its steel would be black until the next tick).
+        /// </summary>
+        public void ShowNear(Vector3 camera)
+        {
+            bool any = Strength > 0f && !Stealth.Game.DevFlags.NoRoomProbes;
+            foreach (var p in RoomProbe.All)
+                p.Show(any && p.Taken && RoomCulling.Shows(p.Room) && RoomProbes.Shown(RoomProbes.Away(p.Box, camera), p.Shown));
+        }
+
         public void Tick(float now, Vector3 camera)
         {
             var all = RoomProbe.All;
             if (Strength <= 0f || Stealth.Game.DevFlags.NoRoomProbes)
             {
-                foreach (var p in all) if (p.Probe.enabled) p.Probe.enabled = false;
+                foreach (var p in all) p.Show(false);
                 return;
             }
+            ShowNear(camera);
             SumLamps();
             m_States.Clear();
             foreach (var p in all)
             {
                 m_Lamps.TryGetValue(p.Room, out float lamps);
-                bool taken = p.LampsThen >= 0f;
+                bool taken = p.Taken;
                 float distance = Mathf.Sqrt(p.Box.SqrDistance(camera));
                 if (taken)
                 {
-                    float intensity = Strength * RoomProbes.Share(lamps, p.LampsThen);
-                    if (Mathf.Abs(p.Probe.intensity - intensity) > 0.01f) p.Probe.intensity = intensity;
-                    // (only the near ones on: every probe the camera's frustum touches takes room in the pipeline's atlas,
-                    // which grows — one long frame each time — and holds 64)
-                    bool on = RoomProbes.Shown(RoomProbes.Away(p.Box, camera), p.Probe.enabled) || p == m_Taking;
-                    if (p.Probe.enabled != on) p.Probe.enabled = on;
+                    p.Strengthen(Strength * RoomProbes.Share(lamps, p.LampsThen));
                 }
                 m_States.Add(new RoomProbes.State
                 {

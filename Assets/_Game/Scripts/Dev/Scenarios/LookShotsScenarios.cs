@@ -376,7 +376,7 @@ namespace Stealth.Dev
                 {
                     if (p == null || p.Box.SqrDistance(eye) > 15f * 15f) continue;
                     var tex = p.Probe.realtimeTexture != null ? (Texture)p.Probe.realtimeTexture : p.Probe.texture;
-                    Debug.Log($"[AUTOTEST look] probe room {p.Room} enabled {p.Probe.enabled} intensity {p.Probe.intensity:0.00} taken {(p.LampsThen >= 0f)} lamps {p.LampsThen:0.00} age {Time.time - p.TakenAt:0.0} s box {p.Box.size} contains eye {p.Box.Contains(eye)} tex {(tex != null ? tex.name + " " + tex.width : "none")} mode {p.Probe.mode} hdr {p.Probe.hdr}");
+                    Debug.Log($"[AUTOTEST look] probe room {p.Room} enabled {p.Shown} intensity {p.Probe.intensity:0.00} taken {(p.LampsThen >= 0f)} lamps {p.LampsThen:0.00} age {Time.time - p.TakenAt:0.0} s box {p.Box.size} contains eye {p.Box.Contains(eye)} tex {(tex != null ? tex.name + " " + tex.width : "none")} mode {p.Probe.mode} hdr {p.Probe.hdr}");
                 }
                 return null;
             }

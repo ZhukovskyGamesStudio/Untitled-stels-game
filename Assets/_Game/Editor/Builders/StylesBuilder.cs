@@ -633,7 +633,7 @@ namespace Stealth.EditorTools
                     g.Vignette = 0.2f; g.VignetteColor = C(0f, 0f, 0f);
                     g.ChromaticAberration = 0f; g.FilmGrain = 0.2f; g.Reflections = 1f; g.LensDistortion = 0f; // (no lens defects: they read as a filter over the picture; the grain stays — it dithers the dark gradients)
                     g.Contact = 0.8f; // small things are grounded where they touch (ContactShadows)
-                    g.Probes = 0.6f; // gloss and metal mirror their room (RoomProbes); matt things do not (RoomProbes.Mirrors)
+                    g.Probes = 1f; // gloss and metal mirror their room (RoomProbes) as bright as it is; matt things do not (RoomProbes.Mirrors)
                     // the room's own lamps fill its shadows with their solved bounce (RoomGI: the finishes' colours, furniture in the
                     // way, open doorways), not an even fill (the same grey on every surface of the room)
                     g.HouseExposure = -0.25f; g.RoomGI = 1f; // (as the light really bounces: at 1.8 with the exposure lowered, lit rooms came out flat - play of 2026-12-10)

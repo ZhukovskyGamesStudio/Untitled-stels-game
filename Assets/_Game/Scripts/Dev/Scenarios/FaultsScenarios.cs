@@ -378,7 +378,7 @@ namespace Stealth.Dev
                     yield return new WaitForSeconds(shown == 0 && state == "on" ? 6f : 3f); // (the eye adapts, the room's picture is taken again)
                     int near = RoomLight.All.Count(x => x != null && x.Room != room.Id && Luma(x.Output) > 0.001f && (x.transform.position - face.Centre).sqrMagnitude < 8f * 8f);
                     Log($"faults mirrors: m{i} room {room.Id} {room.Type} light {state}: its lamps {Lamps(room.Id):0.000}, other rooms' burning lamps within 8 m {near}, " +
-                        $"its picture {(probe == null ? "none" : $"taken at {probe.LampsThen:0.000}, strength {probe.Probe.intensity:0.00}, {(probe.Probe.enabled ? "on" : "off")}")}");
+                        $"its picture {(probe == null ? "none" : $"taken at {probe.LampsThen:0.000}, strength {probe.Probe.intensity:0.00}, {(probe.Shown ? "on" : "off")}")}");
                     yield return Shot($"m{i}_{state}_live");
                     if (state == "off")
                     {

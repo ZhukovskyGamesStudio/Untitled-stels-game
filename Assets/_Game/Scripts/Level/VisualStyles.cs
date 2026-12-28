@@ -981,6 +981,39 @@ namespace Stealth.Level
             return w.LightScale * Mathf.Lerp(1f, Mathf.Max(0.01f, w.UndergroundLights), s_Underground);
         }
 
+        static (float lamps, Color ambient, Color fog, float density)? s_EyesAir;
+
+        /// <summary>
+        /// For one camera's picture: the lamps and the air as they are for somebody standing in the house, wherever the
+        /// player is — a room's reflection picture is kept, and at load every one is taken while the team sits in the
+        /// basement, where lamps are drawn <see cref="StyleWorld.UndergroundLights"/> times brighter in a black haze
+        /// (2026-12-28: the rooms' floors came out three times too bright in them). False: the player's own again.
+        /// </summary>
+        internal static void DrawFromInside(bool on)
+        {
+            if (on)
+            {
+                if (s_Current == null || s_EyesAir != null) return;
+                s_EyesAir = (LightSource.VisualScale, RenderSettings.ambientLight, RenderSettings.fogColor, RenderSettings.fogDensity);
+                var w = World;
+                Draw((w.LightScale <= 0f ? 1f : w.LightScale, StyleAmbient, w.IndoorFog, w.IndoorFogDensity));
+            }
+            else if (s_EyesAir is { } own)
+            {
+                s_EyesAir = null;
+                Draw(own);
+            }
+
+            static void Draw((float lamps, Color ambient, Color fog, float density) air)
+            {
+                LightSource.VisualScale = air.lamps;
+                LampFixtures.Tick(); // (the fixtures' list holds their light as it is drawn)
+                if (!RenderSettings.ambientLight.Equals(air.ambient)) RenderSettings.ambientLight = air.ambient;
+                if (!RenderSettings.fogColor.Equals(air.fog)) RenderSettings.fogColor = air.fog;
+                if (RenderSettings.fogDensity != air.density) RenderSettings.fogDensity = air.density;
+            }
+        }
+
         static void ApplyWorld(StyleWorld w)
         {
             RenderSettings.ambientMode = AmbientMode.Flat;
@@ -1122,6 +1155,7 @@ namespace Stealth.Level
             s_TimeOf = default;
             s_Time = default;
             ReflectionsShown = default;
+            s_EyesAir = null;
         }
     }
 }

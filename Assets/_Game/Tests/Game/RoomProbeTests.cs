@@ -104,6 +104,31 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ARoomOutOfSightKeepsItsPicture()
+        {
+            var go = Object.Instantiate(TestAssets.LevelArt.RoomProbe);
+            try
+            {
+                var probe = go.GetComponent<RoomProbe>();
+                Vector3 eye = new(1f, 1.5f, 2f), centre = new(2f, 1.4f, 2f), size = new(6f, 2.8f, 4f);
+                probe.Setup(0, eye, centre, size);
+                Assert.IsFalse(probe.Shown, "nothing taken yet");
+                probe.Probe.enabled = true; // (as its first picture leaves it)
+                probe.Show(true);
+                Assert.AreEqual(0f, (eye + probe.Probe.center - centre).magnitude, 1e-4f, "on its room");
+                probe.Show(false);
+                Assert.IsTrue(probe.Probe.enabled, "switched off, the engine drops its picture: the room's steel is black till the next one");
+                Assert.Greater(probe.Probe.center.y, 1000f, "out of every camera's sight");
+                Assert.AreEqual(centre, probe.Box.center, "its room's box stays: what is near is told by it");
+                probe.Show(true);
+                Assert.AreEqual(0f, (eye + probe.Probe.center - centre).magnitude, 1e-4f);
+                probe.Strengthen(0.5f);
+                Assert.AreEqual(0.5f, Mathf.GammaToLinearSpace(probe.Probe.intensity), 1e-3f, "half of the light is half in the shaders");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void OnlyGlossAndMetalMirrorTheirRoom()
         {
             Assert.IsFalse(RoomProbes.Mirrors(0.3f, 0f), "matt paint, cloth, carpet: a veil of light and grain, no reflection");

@@ -44,7 +44,7 @@ MonoBehaviour:
     HouseExposure: -0.25
     EyeAdapt: 1.8
     PanelLamps: 1
-    Probes: 0.6
+    Probes: 1
     Contact: 0.8
     LensDistortion: 0
   World:

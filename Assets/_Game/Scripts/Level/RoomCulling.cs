@@ -189,6 +189,8 @@ namespace Stealth.Level
         /// what is not drawn casts no shadow, and they would shine through the shaft's walls and its shut lid.
         /// </summary>
         public static bool BelowDark => s_Rooms != null && !BelowShown;
+        /// <summary>Goes up when a room starts or stops being drawn (<see cref="Shows"/>).</summary>
+        public static int ShownVersion { get; private set; } // survives Play: only ever compared with its last value
 
         /// <summary>The shafts whose lids are not shut now, a bit each (as in the layout's shaft holes: the entry, the exit).</summary>
         static int OpenShafts()
@@ -362,6 +364,7 @@ namespace Stealth.Level
                 if (show != room.Shown)
                 {
                     room.Shown = show;
+                    ShownVersion++;
                     foreach (var b in room.Batches)
                         if (b != null) b.forceRenderingOff = !show;
                 }

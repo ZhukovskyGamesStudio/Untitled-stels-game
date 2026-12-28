@@ -117,6 +117,7 @@ Which scenario to watch:
 | sound | `ui` (log `audio: music …, one-shots …`); by ear — only by hand in the build |
 | building, stairs, crawl spaces, doors | `floors`, `rooms`, `vent`, `perf` |
 | frame cost on the card, what an alarm costs | `geometry` (each kind of thing in sight switched off in turn), `passes` (each full-screen pass and part of the surface shader), `seen` (what ends with no pixel on screen, what has tiny triangles, the surfaces' shader: the most a cut there could save), `steps` (each step of the reflections, the moon's shadows of still things), `trials` (changes that show: timed and shot beside the picture as it is), `alarm`; trust the on/off pairs, not whole-frame totals between two runs |
+| what steel and gloss mirror | `steel` (log: which rooms hold a reflection picture, its light level by level beside the camera's own six views; shots with the screen's reflections, the pictures, neither) |
 | robots and sensors | `gallery` (+`HOSTILE=1`), `hack`, `radio`, `lasers` |
 | hit and fall, the sweeper, the seismic, the workers' load | `newbots` |
 | look and materials | `look` (comparison of variants; `RESW=1600 RESH=900` for large frames) |

@@ -51,6 +51,7 @@ namespace Stealth.Tests
             ["Level/MoverShadows.cs"] = (1, "the robots near the eye cast in the fixtures' own maps, every frame: they move"),
             ["Level/HauntedSight.cs"] = (1, "a hallucination shows every robot as a person"),
             ["Level/ContactShadows.cs"] = (1, "the lamps nearest the eye"),
+            ["Level/LightBudget.cs"] = (1, "a room's reflection picture is taken: the faces of the ceiling lamps in its sight are left out of it"),
             ["Level/RoomProbeField.cs"] = (1, "each room's light, a sum over its lamps"),
             ["Level/RoomGIField.cs"] = (4, "the house's light is solved: every lamp (one of the four is the development read-out of a room's lamps, BalanceOf)"),
             ["Level/SecurityTerminal.cs"] = (1, "the list a terminal shows: all of them"),

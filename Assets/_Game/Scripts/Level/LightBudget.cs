@@ -102,6 +102,7 @@ namespace Stealth.Level
         bool m_Gone;                             // a light of the list is no more
         float m_NextSort;
         bool m_BelowDark;
+        int m_ShownVersion;
         bool m_OnePath;
 
         /// <summary>
@@ -301,6 +302,8 @@ namespace Stealth.Level
             if (ssao != null && ssao.isActive) { ssao.SetActive(false); m_SsaoMuted = true; }
             MuteEyeGlow();
             MuteSky();
+            HideLampFaces(camera);
+            VisualStyles.DrawFromInside(true);
             VisualStyles.HoldForEye(false); // (a room's picture is light, not what the eye is used to: it is shown later, from anywhere)
             // Nor what somebody carries — the player's own flashlight, a friend's, a robot's beam: the picture stays when they are gone.
             // And no lamp of another room that would light this one through the wall, its shadows off (as in a mirror's
@@ -346,6 +349,33 @@ namespace Stealth.Level
             if (glow == null || !glow.enabled || glow.cullingMask == 0) return;
             m_Muted.Add((glow, glow.shadows, glow.cullingMask));
             glow.cullingMask = 0;
+        }
+
+        readonly List<Renderer> m_FacesHidden = new();
+
+        /// <summary>
+        /// The ceiling lamps' glowing faces out of a probe's picture: every surface works out what it mirrors of them by
+        /// itself (their highlight; glass — GlassLamps), and the picture held them a second time — half of a morgue's
+        /// mirrored light came from its lamps' faces, 0.3 % of the view (2026-12-28).
+        /// </summary>
+        void HideLampFaces(Camera camera)
+        {
+            if (!LampBake.Unhidden) return; // (without the fixtures' list a lamp the budget put out has its face alone)
+            var eye = camera.transform.position;
+            foreach (var lamp in RoomLight.All)
+            {
+                if (lamp == null || !RoomProbes.Reaches(lamp.transform.position, 0f, eye, camera.farClipPlane)) continue;
+                Hide(lamp.Panels);
+                Hide(lamp.Cores);
+                Hide(lamp.Louvres);
+            }
+
+            void Hide(Renderer[] faces)
+            {
+                if (faces == null) return;
+                foreach (var face in faces)
+                    if (face != null && !face.forceRenderingOff) { face.forceRenderingOff = true; m_FacesHidden.Add(face); }
+            }
         }
 
         /// <summary>The room of a lamp, looked up when no sort has asked yet (the house's first pictures).</summary>
@@ -415,11 +445,14 @@ namespace Stealth.Level
         {
             m_AnyMuted = false;
             VisualStyles.HoldForEye(true);
+            VisualStyles.DrawFromInside(false);
             if (m_SkyMuted && m_Sky != null) m_Sky.enabled = true;
             m_SkyMuted = false;
             if (m_SsaoMuted) { m_SsaoMuted = false; Ssao()?.SetActive(true); }
             foreach (var f in m_MirrorMuted) if (f != null) f.SetActive(true);
             m_MirrorMuted.Clear();
+            foreach (var face in m_FacesHidden) if (face != null) face.forceRenderingOff = false;
+            m_FacesHidden.Clear();
             foreach (var (light, shadows, mask) in m_Muted)
                 if (light != null)
                 {
@@ -659,6 +692,8 @@ namespace Stealth.Level
             bool onePath = LampBake.OnePathNow;
             if (onePath != m_OnePath) m_NextSort = 0f;
             m_OnePath = onePath;
+            if (RoomCulling.ShownVersion != m_ShownVersion && !priming) m_Probes.ShowNear(eye);
+            m_ShownVersion = RoomCulling.ShownVersion;
             if (Time.time < m_NextSort) return;
             m_NextSort = Time.time + 0.2f;
             var lbContactEquipmentMark = s_LbContactEquipment.Auto();
