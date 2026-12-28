@@ -116,6 +116,18 @@ namespace Stealth.Level
             return off.x * hinge.x < 0f && off.z * side > 0f && FlatMath.Length(off) < leaf + Body;
         }
 
+        /// <summary>
+        /// The place nearest to <paramref name="at"/> where a leaf pulled open passes before a person: straight away from its
+        /// <paramref name="hinge"/>, <paramref name="most"/> metres at most (a car's door: whoever pulls it steps back with it).
+        /// </summary>
+        public static Vector3 OutOfArc(Vector3 at, Vector3 hinge, float leaf, float most)
+        {
+            var off = at - hinge;
+            off.y = 0f;
+            float near = off.magnitude, clear = leaf + Body + 0.01f;
+            return near >= clear || near < 1e-3f ? at : at + off * (Mathf.Min(clear - near, most) / near);
+        }
+
         /// <summary>That place, moved straight away from the hinge until the leaf passes before it.</summary>
         static Vector3 Past(Vector3 at, Vector3 hinge, float leaf, float side)
         {

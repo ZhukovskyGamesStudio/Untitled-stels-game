@@ -130,6 +130,8 @@ namespace Stealth.UI
                         ? me.StorageTarget.IsOpen(me.StoragePart) ? "hint.drawer.close" : "hint.drawer.open"
                         : me.StorageTarget.IsOpen(me.StoragePart) ? "hint.locker.close" : "hint.locker.open")
                     : null,
+                Knockable = me.FurnitureHit.Target != null,
+                HitProgress = me.FurnitureHit.Progress,
                 Cracking = me.Cracking != null || me.AtConsole != null,
                 NearTerminal = me.TerminalTarget != null && terminal == null,
                 TerminalUsable = me.TerminalTarget != null && !me.TerminalTarget.Spent,

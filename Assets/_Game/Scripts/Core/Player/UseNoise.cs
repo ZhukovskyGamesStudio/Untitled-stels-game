@@ -17,6 +17,7 @@ namespace Stealth.Player
             UseKind.Crate => s.RummageRadius,
             UseKind.VaultDoor or UseKind.Cage or UseKind.ShaftHatch or UseKind.VentGrille or UseKind.VentGrate or UseKind.GateLever or UseKind.CarHopper => s.HeavyRadius,
             UseKind.CarCargo => s.ItemRadius,
+            UseKind.FurnitureHit => s.FurnitureHitRadius,
             // the med table and the panic button are heard by their GameSound, a keypad by its keys, a dryer by its own roar;
             // the car's terminal speaks to whoever asks it, the robots do not come for it (it tells the team what to do next: asking
             // must cost nothing); the rest is a menu, a camp's or no sound at all

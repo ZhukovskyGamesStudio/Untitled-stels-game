@@ -100,6 +100,7 @@ namespace Stealth.UI
                 into.Add(new Hint(K(GameAction.StashAll), Loc.T("hint.stash_all")));
             }
             else if (c.AtCar && c.CarriedItems > 0) into.Add(new Hint(K(GameAction.StashAll), Loc.T("hint.stash_all"))); // onto the bed
+            if (c.Knockable && !c.CursorMode) into.Add(new Hint(K(GameAction.HitOpen), Loc.T("hint.hit_open")));
             var target = Target(c);
             if (target.Text != null) into.Add(target);
             return into;

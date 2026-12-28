@@ -33,6 +33,25 @@ namespace Stealth.Level
             }
         }
 
+        /// <summary>A finger on the switch on its stem, right under the shade, from the side the person stands on.</summary>
+        public override HandJob HandFor(Vector3 from, bool hurry, out int side)
+        {
+            var to = from - ShadeBox.center;
+            side = Mathf.RoundToInt(Mathf.Repeat(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, 360f) / Sector) % Sectors;
+            return HandJob.Press;
+        }
+
+        public override HandPlace HandOn(HandJob job, int side)
+        {
+            var b = ShadeBox;
+            var to = Quaternion.Euler(0f, side * Sector, 0f) * Vector3.forward;
+            return new HandPlace { Job = job, Point = new Vector3(b.center.x, b.min.y - UnderShade, b.center.z) + to * StemHalf, Normal = to };
+        }
+
+        // the ways round the lamp a hand comes from, so many, degrees apart; the switch under the shade's rim and off the stem's middle, metres
+        const int Sectors = 16;
+        const float Sector = 360f / Sectors, UnderShade = 0.025f, StemHalf = 0.012f;
+
         Bounds ShadeBox => Glow != null && Glow.Bulbs.Length > 0 && Glow.Bulbs[0] != null ? Glow.Bulbs[0].bounds : new Bounds(transform.position + Vector3.up * 0.87f, Vector3.zero);
 
         /// <summary>Whether it burns now (a house starts with it lit).</summary>

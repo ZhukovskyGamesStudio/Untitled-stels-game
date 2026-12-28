@@ -164,7 +164,7 @@ namespace Stealth.Player
         internal void UpdateUse(bool holdE)
         {
             bool busy = m_Player.ReviveTarget != null || m_Player.HackTarget != null || m_Player.DoorTarget != null || m_Player.SafeTarget != null || m_Player.TerminalTarget != null || m_Player.StorageTarget != null
-                        || m_Player.Cracking != null || m_Player.AtConsole != null || m_Player.CursorMode || m_Player.AtUpgrades || m_Player.AtCamp != null;
+                        || m_Player.FurnitureHit.Strikes || m_Player.Cracking != null || m_Player.AtConsole != null || m_Player.CursorMode || m_Player.AtUpgrades || m_Player.AtCamp != null;
             m_Player.UseTarget = busy ? null : ReachSearch.Nearest(m_Player.transform.position, m_Player.Hands, float.PositiveInfinity, m_Player.View,
                 m_Takes ??= i => i.WorksFrom(m_Player.SeatIndex >= 0) && i.Usable(m_Player));
             // (among the things lying in the car — the one looked at, not the nearest: on the van's shelves they lie one over the other)
@@ -227,6 +227,7 @@ namespace Stealth.Player
         {
             m_Player.StorageTarget = null;
             m_Player.StoragePart = -1;
+            if (m_Player.FurnitureHit.Strikes) return;
             if (m_Player.ReviveTarget != null || m_Player.HackTarget != null || m_Player.DoorTarget != null || m_Player.SafeTarget != null || m_Player.Cracking != null || m_Player.Camera == null) return;
             var storage = LookTarget.At<Items.Storage>(m_Player.Camera.transform, m_Player.transform, m_Player.Interaction.LookReach, m_Player.Interaction.LookRadius, out var hit);
             if (storage == null || storage.Index < 0 || storage.Locked) return; // (a safe's door: its dial first)
@@ -237,7 +238,7 @@ namespace Stealth.Player
             m_Player.StorageTarget = storage;
             m_Player.StoragePart = part;
             if (m_Player.CursorMode || !Controls.Pressed(GameAction.Interact)) return;
-            Use(UseKind.StoragePart, OpenKeys.StoragePart(storage.Index, m_Player.StoragePart));
+            m_Player.HandWork.Use(storage.PartAt(part));
         }
 
         /// <summary>At the door terminal, looking at it: the storage room's door, while it is locked (hold E opens it from here).</summary>

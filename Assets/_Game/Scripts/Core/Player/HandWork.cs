@@ -54,11 +54,13 @@ namespace Stealth.Player
         /// <summary>
         /// How long after E the use goes off, seconds, for a hand that takes <paramref name="reach"/> to the thing: a key at
         /// the bottom of its press, a door as the lever goes down — never later than <see cref="HandWorkSettings.Wait"/>; at
-        /// once when <paramref name="hurry"/> (a run: the way is not held up by a hand).
+        /// once when <paramref name="hurry"/> (a run: the way is not held up by a hand). What one walks up to first
+        /// (<paramref name="walk"/> metres: the vault's wheel) waits for that.
         /// </summary>
-        public static float SendAfter(HandJob job, float reach, bool hurry, HandWorkSettings s)
+        public static float SendAfter(HandJob job, float reach, bool hurry, HandWorkSettings s, float walk = 0f)
         {
             if (hurry) return 0f;
+            if (job == HandJob.Turn) return KeyGoesIn + KeyTurns; // (seen whole: once a house, and the key is gone with it)
             float touch = job switch
             {
                 HandJob.Press => reach + HandContact.TapIn,
@@ -66,8 +68,21 @@ namespace Stealth.Player
                 HandJob.Shove => reach,
                 _ => 0f,
             };
-            return Mathf.Min(touch, s.Wait);
+            float walks = walk <= 0f ? 0f : Mathf.Min(walk / Mathf.Max(0.1f, s.QuickStepSpeed) + WalkSlows, WalkMost);
+            return Mathf.Max(Mathf.Min(touch, s.Wait), walks);
         }
+
+        /// <summary>A walk up to a thing ends slower than it goes: so much longer, seconds; and nothing waits for one longer than this.</summary>
+        const float WalkSlows = 0.12f, WalkMost = 1f;
+
+        /// <summary>
+        /// Somebody on their own way is leaving a thing they have just used: <paramref name="now"/> metres off it, farther than
+        /// they were at the press (<paramref name="from"/>) — who walks up to it is not.
+        /// </summary>
+        public static bool LeftBehind(float now, float from) => now > AtHand && now > from + Leaves;
+
+        /// <summary>One who walks is still at a thing this near, metres (every thing is used from farther); so much farther than at the press they leave it.</summary>
+        const float AtHand = 1.2f, Leaves = 0.1f;
 
         /// <summary>
         /// Which hand: the left one when the right holds a thing, or for a thing out to the left of a free-handed person
@@ -96,24 +111,46 @@ namespace Stealth.Player
         /// </summary>
         public static float Lever(float time, HandWorkSettings s) => HandMotion.MinJerk(time / Mathf.Max(0.02f, s.LeverTime));
 
+        /// <summary>
+        /// How far a key has turned in its lock (0…1) <paramref name="time"/> seconds after its way there began: it goes in first,
+        /// then turns, and stays a moment (<see cref="KeyDone"/>).
+        /// </summary>
+        public static float Key(float time) => HandMotion.MinJerk((time - KeyGoesIn) / KeyTurns);
+
+        /// <summary>A key turned is let go of from here on.</summary>
+        public static bool KeyDone(float time) => time >= KeyGoesIn + KeyTurns + KeyStays;
+
+        // a key is in its lock after this long, turns this long and is held turned this long, seconds
+        const float KeyGoesIn = 0.36f, KeyTurns = 0.24f, KeyStays = 0.14f;
+
+        /// <summary>...as far as this, degrees; and it goes this deep into its lock, metres.</summary>
+        public const float KeyTurn = 90f, KeyDeep = 0.018f;
+
         /// <summary>A lever or a key let go is back in this long, seconds.</summary>
         public const float SpringTime = 0.16f;
 
         /// <summary>
         /// The hand lets go of a door: it has swung far enough (<paramref name="moved"/>: the share of its swing since the
         /// use), or the leaf has gone out of the arm's reach (<paramref name="stretch"/>: how far the place is from the
-        /// shoulder, in arm's lengths) — but not before the hand was seen on it (<paramref name="touched"/> seconds there;
+        /// shoulder, in arm's lengths; not while it still comes nearer, <paramref name="nears"/>: the body is on its way down to a
+        /// hatch, or up to a van) — but not before the hand was seen on it (<paramref name="touched"/> seconds there;
         /// at a run the door is told at once and the hand comes after) — or it took long enough (<paramref name="since"/>
         /// seconds since the use went off).
         /// </summary>
-        public static bool LetsGo(float moved, float since, float touched, float stretch, HandWorkSettings s) =>
-            since >= 0f && (since >= s.LeadTime || (touched >= TouchTime && moved >= s.LeadShare) || (touched >= FarTime && stretch > DoorReach));
+        public static bool LetsGo(float moved, float since, float touched, float stretch, bool nears, HandWorkSettings s) =>
+            since >= 0f && (since >= s.LeadTime || (touched >= TouchTime && moved >= s.LeadShare) || (touched >= FarTime && stretch > DoorReach && !nears));
 
         /// <summary>
         /// The same for a door pulled shut: its leaf is far out as a rule and comes to the hand held out for it, which leads it
         /// home — until it is shut, or it took too long (somebody stands in the doorway and it does not shut).
         /// </summary>
         public static bool LetsGoShut(float moved, float since, HandWorkSettings s) => since >= 0f && (since >= s.ShutTime || moved >= Home);
+
+        /// <summary>A thing <paramref name="stretch"/> arm's lengths off, and <paramref name="was"/> <paramref name="dt"/> seconds ago, comes nearer: the hand held out will have it.</summary>
+        public static bool Nears(float was, float stretch, float dt) => was - stretch > NearsBy * dt;
+
+        /// <summary>...by this many arm's lengths a second at least (a body at rest sways).</summary>
+        const float NearsBy = 0.3f;
 
         /// <summary>A door is home from this share of its swing on.</summary>
         const float Home = 0.97f;
@@ -136,6 +173,43 @@ namespace Stealth.Player
 
         /// <summary>A hand bent this far on its forearm lets go of a door's lever, degrees: a leaf pulled open turns the lever round in the fist.</summary>
         public const float WristMost = 80f;
+
+        /// <summary>...and one with its palm on the leaf: flat on what it pushes it is bent back nearly square as it is.</summary>
+        public const float PalmMost = 105f;
+
+        /// <summary>
+        /// A hand is folded over by the leaf it is on: the grip bends it <paramref name="bend"/> degrees, past <paramref name="most"/>,
+        /// or will in the next frame (<paramref name="was"/>: a frame ago) — <paramref name="touched"/> seconds after its way there
+        /// was over. One still held out to it has only <paramref name="taken"/> of the grip's turn (0…1; <paramref name="wasTaken"/>
+        /// a frame ago), yet what counts is how the whole of it bends the wrist (<c>HumanRigReach.GripBend</c>): one that just did
+        /// not reach a van's door was folded right over. The next frame counts only for one that had hold of it a frame ago: a
+        /// hand that has just closed on a hatch's bar is bent by its own arm coming straight, and let go of the bar at once.
+        /// </summary>
+        public static bool FoldsOver(float touched, float bend, float was, float taken, float wasTaken, float most) =>
+            touched > TouchTime && taken > TakenLeast && bend + (wasTaken > TakenWhole ? Mathf.Max(0f, bend - was) : 0f) > most;
+
+        /// <summary>A hand with less of its grip than this is nearly straight, however the whole of it would be.</summary>
+        const float TakenLeast = 0.25f;
+
+        /// <summary>...and one with this much has hold of the thing.</summary>
+        const float TakenWhole = 0.95f;
+
+        /// <summary>
+        /// A leaf coming at the person's own face (a grate's lid let down overhead) is let go of: the hand's place on it is
+        /// <paramref name="now"/> metres from the eyes, and <paramref name="taken"/> from them is where it was as the hand got to it.
+        /// Led on, the hand came down over the eyes with it.
+        /// </summary>
+        public static bool AtTheFace(float now, float taken, float size) => now < HandMotion.EyesClear * size && now < taken - Comes;
+
+        /// <summary>So much nearer than it was taken is coming, metres (the body sways).</summary>
+        const float Comes = 0.02f;
+
+        /// <summary>
+        /// The most a person bows and goes down on the knees for what is low and opened by one pull (a bottom drawer, a hatch), as they
+        /// see it themselves, degrees and metres: a little less than the others see it — as deep as a crouch, the hand so near that it looks to be on it. All the way,
+        /// the view dived to the floor and back for every drawer; less, the hand hung in the air before it.
+        /// </summary>
+        public const float StoopLean = 38f, StoopDrop = 0.34f;
 
         /// <summary>
         /// A use that waited for the hand still goes off: the thing stands as it did when E was pressed
@@ -163,8 +237,8 @@ namespace Stealth.Player
         /// <summary>...a door's lever is within reach from a little farther: the trunk leans for it (<see cref="DoorLean"/> degrees at most) and the shoulder goes after the hand.</summary>
         public const float DoorReach = 1.26f, DoorLean = 18f;
 
-        /// <summary>From how far a hand is on its thing with the elbow a little bent, metres over the floor from its shoulder: a fist on a door, a fingertip on a key, the fingers round a dial.</summary>
-        static float Before(HandJob job) => job is HandJob.Lever or HandJob.Shove ? 0.42f : 0.5f;
+        /// <summary>From how far a hand is on its thing with the elbow a little bent, metres over the floor from its shoulder: a fist on a door, a palm on it (nearer: the elbow down, the wrist not bent back too far), a fingertip on a key, the fingers round a dial.</summary>
+        static float Before(HandJob job) => job switch { HandJob.Lever => 0.42f, HandJob.Shove => 0.36f, _ => 0.5f };
 
         /// <summary>A body's middle comes no nearer to the thing than this, metres over the floor (its own width, and room for the hand).</summary>
         const float Nearest = 0.33f;
@@ -172,13 +246,14 @@ namespace Stealth.Player
         /// <summary>
         /// The step (over the floor) a person at <paramref name="body"/> takes up to what they use, as the hand of the
         /// shoulder at <paramref name="shoulder"/> goes to <paramref name="place"/> on it: straight at it, as far as the hand
-        /// needs, no farther than <see cref="HandWorkSettings.QuickStep"/> nor onto the thing.
+        /// needs, no farther than <see cref="HandWorkSettings.QuickStep"/> (or <paramref name="walks"/> metres, if that is more: a
+        /// thing worth walking up to) nor onto the thing.
         /// </summary>
-        public static Vector3 StepUpTo(HandJob job, Vector3 body, Vector3 shoulder, Vector3 place, HandWorkSettings s)
+        public static Vector3 StepUpTo(HandJob job, Vector3 body, Vector3 shoulder, Vector3 place, HandWorkSettings s, float walks = 0f)
         {
             Vector3 way = place - shoulder, near = place - body;
             way.y = near.y = 0f;
-            float most = Mathf.Min(s.QuickStep, Mathf.Max(0f, near.magnitude - Nearest));
+            float most = Mathf.Min(s.QuickStep > 0f ? Mathf.Max(s.QuickStep, walks) : 0f, Mathf.Max(0f, near.magnitude - Nearest));
             return Vector3.ClampMagnitude(way, Mathf.Clamp(way.magnitude - Before(job), 0f, most));
         }
 
@@ -212,10 +287,11 @@ namespace Stealth.Player
         public const float BeforeKnob = 0.45f;
 
         /// <summary>
-        /// The hand goes to a power dial from this near on, arm's lengths from the shoulder to its knob: as the body goes down before it;
+        /// The hand goes to a power dial from this near on, arm's lengths from the shoulder to its knob: as the body goes down before it,
+        /// and from beside the stand when something is left on its place (the trunk leans the rest of the way);
         /// once <paramref name="there"/> it stays a little farther off, as on a keyboard (<see cref="KeysReach"/>).
         /// </summary>
-        public static float KnobReach(bool there) => 1.5f + (there ? 0.13f : 0f);
+        public static float KnobReach(bool there) => 1.6f + (there ? 0.13f : 0f);
 
         /// <summary>
         /// The hand stays on a power dial this long after a turn, for the next one, seconds; then it waits open beside it: on the

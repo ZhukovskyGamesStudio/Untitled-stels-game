@@ -138,7 +138,34 @@ namespace Stealth.Player
         const float DialReach = 0.45f;
         // the fingers close over the last so many metres to a knob, and open over the first so many off it, a little open as they start (a frame late, they were still in its edge)
         const float DialCloses = 0.03f, DialLetsGo = 0.006f, DialEases = 0.003f;
-        const int DialMark = -77, BesideMark = -78; // (an act's are counted up from 1)
+        const int DialMark = -77, BesideMark = -78, FingerMark = -79; // (an act's are counted up from 1)
+
+        Vector3 m_FingerAt;     // where the fingertip is on its way from key to key of a panel, eased
+        bool m_FingerIn;        // a press it has not shown yet
+
+        /// <summary>
+        /// A fingertip before a key or a toggle of a panel this frame (world), gliding from one to the next as the pointer does;
+        /// <paramref name="press"/>: it goes in now, as soon as it is there.
+        /// </summary>
+        internal void FingerAt(Vector3 at, Vector3 outward, bool left, bool press)
+        {
+            AtDial = true;
+            var before = at + outward * HandWorkRules.ReadyOff;
+            if (!m_Rig.Reach.Reaching(left)) (m_FingerAt, m_FingerIn) = (before, false);
+            m_FingerIn |= press;
+            bool taps = m_FingerIn || m_Rig.Reach.Tapping(left);
+            m_FingerAt = Vector3.Lerp(m_FingerAt, taps ? at : before, 1f - Mathf.Exp(-FingerFollow * m_Rig.m_Dt));
+            m_Rig.Reach.Touch(left, m_FingerAt, outward, HandShape.Point, pace: new ReachPace { Time = DialReach, Mark = FingerMark, Steady = true, Lean = HandWorkRules.DoorLean });
+            if (!m_FingerIn || m_Rig.Reach.Tapping(left) || !m_Rig.Reach.There(left) || (m_FingerAt - at).sqrMagnitude > OnKey * OnKey) return;
+            m_FingerIn = false;
+            m_Rig.Reach.Tap(left);
+        }
+
+        /// <summary>The finger is on its way into a key, or in it.</summary>
+        internal bool FingerGoesIn(bool left) => m_FingerIn || m_Rig.Reach.Tapping(left);
+
+        /// <summary>How fast a finger goes after the pointer, 1/s (quicker than after the eyes: a press waits for it); so near to a key's face it is on it, metres.</summary>
+        const float FingerFollow = 26f, OnKey = 0.008f;
 
         // a hand waiting beside a dial: how far to its own side of the knob's middle the index fingertip is and off its face, metres — clear of the scale round it
         const float BesideAcross = 0.15f, BesideOff = 0.068f;

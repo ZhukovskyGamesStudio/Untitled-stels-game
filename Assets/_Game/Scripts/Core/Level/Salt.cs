@@ -82,5 +82,7 @@ namespace Stealth.Level
         public const int NurseTakes = 0x4E47;
         /// <summary>Which containers of a house are broken or look-alikes (<see cref="ContainerLooks"/>).</summary>
         public const int ContainerLooks = 0xB20C;
+        /// <summary>How what lay in a piece of furniture flies when it is knocked open (<see cref="Stealth.Player.HitRules.Throw"/>).</summary>
+        public const int KnockedOut = 0x4B0C;
     }
 }

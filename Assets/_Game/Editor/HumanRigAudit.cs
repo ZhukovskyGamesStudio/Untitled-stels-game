@@ -40,7 +40,7 @@ namespace Stealth.EditorTools
             imp.clipAnimations = imp.defaultClipAnimations.Select(c =>
             {
                 c.name = c.takeName.Contains('|') ? c.takeName.Substring(c.takeName.LastIndexOf('|') + 1) : c.takeName;
-                c.loopTime = true;
+                c.loopTime = AssetBuilder.TakeLoops(c.name);
                 return c;
             }).ToArray();
             imp.SaveAndReimport();

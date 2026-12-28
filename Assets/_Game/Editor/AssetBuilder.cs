@@ -473,6 +473,8 @@ namespace Stealth.EditorTools
             BatchExit.Quit(code);
         }
 
+        internal static bool TakeLoops(string take) => !take.StartsWith("Hit");
+
         internal static void ConfigureHumanImport(ModelImporter imp, bool force = false)
         {
             string stamp = HumansBuilder.HumanStamp(imp.assetPath);
@@ -480,7 +482,7 @@ namespace Stealth.EditorTools
                          || imp.humanDescription.human == null || imp.humanDescription.human.Length != HumanSkeleton.Map.Length
                          || imp.userData != stamp
                          || imp.materialImportMode != ModelImporterMaterialImportMode.None ||
-                         !imp.bakeAxisConversion || !imp.importAnimation || imp.clipAnimations.Length == 0 || imp.clipAnimations.Any(c => !c.loopTime || !c.lockRootRotation)
+                         !imp.bakeAxisConversion || !imp.importAnimation || imp.clipAnimations.Length == 0 || imp.clipAnimations.Any(c => c.loopTime != TakeLoops(c.name) || !c.lockRootRotation)
                          || imp.clipAnimations.Length != imp.defaultClipAnimations.Length // a take was added in Blender (Sit, Climb…)
                          || imp.importNormals != ModelImporterNormals.Import || imp.importTangents != ModelImporterTangents.CalculateMikk
                          || imp.maxBonesPerVertex != 4 || !imp.isReadable || !imp.importBlendShapes
@@ -509,12 +511,12 @@ namespace Stealth.EditorTools
             imp.skinWeights = ModelImporterSkinWeights.Standard;
             imp.userData = stamp;
             imp.SaveAndReimport();
-            // every take loops, is called by its action name (the exporter writes "Rig|Walk") and stays in place: the player
+            // every take loops but a blow's (its phase stands at its end), is called by its action name (the exporter writes "Rig|Walk") and stays in place: the player
             // controller moves the body, the takes keep the root where it was (height and turn included: lying, sitting)
             imp.clipAnimations = imp.defaultClipAnimations.Select(c =>
             {
                 c.name = c.takeName.Contains('|') ? c.takeName.Substring(c.takeName.LastIndexOf('|') + 1) : c.takeName;
-                c.loopTime = true;
+                c.loopTime = TakeLoops(c.name);
                 c.lockRootRotation = c.lockRootHeightY = c.lockRootPositionXZ = true;
                 c.keepOriginalOrientation = c.keepOriginalPositionY = c.keepOriginalPositionXZ = true;
                 c.heightFromFeet = false;

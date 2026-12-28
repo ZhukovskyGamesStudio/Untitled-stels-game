@@ -122,9 +122,36 @@ namespace Stealth.EditorTools
                 root.transform.TransformPoint(new Vector3(-0.17f, KeyLockY, -0.035f)));
             if (sign) { door.LockUnits = new GameObject[0]; door.UnitLamps = new Renderer[0]; }
             else LockUnits(door, door.PanelA, root.transform.TransformPoint(new Vector3(-0.165f, KeyLockY, 0.03f)), root.transform.TransformPoint(new Vector3(-0.165f, KeyLockY, -0.03f)));
-            root.AddComponent<DoorHandle>().Door = door;
+            var handle = root.AddComponent<DoorHandle>();
+            handle.Door = door;
+            handle.Bars = SlidingPalms(door, leafModel == "storage_leaf" ? 0.035f : 0.03f);
             Muffles(root, SoundMaterial.Door); // (only while shut: an open leaf is not in LevelMetrics.SolidMask)
             return root;
+        }
+
+        /// <summary>
+        /// Where a palm leads a sliding door's panels aside: on the rail across each at hand height, towards the meeting edge,
+        /// on both faces, <paramref name="face"/> metres off the panel's middle. (The second panel is the first turned round: its
+        /// own back is the door's front.)
+        /// </summary>
+        static DoorBar[] SlidingPalms(AutoDoor door, float face)
+        {
+            var bars = new List<DoorBar>();
+            foreach (var panel in new[] { door.PanelA, door.PanelB })
+                foreach (float side in new[] { 1f, -1f })
+                {
+                    float way = panel == door.PanelB ? -side : side;
+                    bars.Add(new DoorBar { On = PalmSpot(panel, side > 0f ? "PushA" : "PushB", new Vector3(0.12f, 0.99f, way * face), way) });
+                }
+            return bars.ToArray();
+        }
+
+        /// <summary>An empty spot on a leaf for a palm at <paramref name="palm"/> of it, on its face towards <paramref name="way"/>·Z (<see cref="DoorHandle.PalmOff"/>).</summary>
+        internal static Transform PalmSpot(Transform leaf, string name, Vector3 palm, float way)
+        {
+            var at = Child(leaf, name, palm - DoorHandle.PalmOff(palm)).transform;
+            at.localScale = new Vector3(1f, 1f, way);
+            return at;
         }
 
         /// <summary>
@@ -357,13 +384,8 @@ namespace Stealth.EditorTools
                     BlocksLight(leafGo);
                     if (hardware)
                         // (where the levers are: DoorRulesTests finds the handle by them)
-                        // (one mesh with the leaf: they do not turn under a hand)
-                        foreach (var (lever, back) in new[] { ("LeverA", false), ("LeverB", true) })
-                        {
-                            var at = Child(hinge, lever, new Vector3(w - 0.075f, 1.0f, leafZ + (back ? -t / 2f : t / 2f)));
-                            at.transform.localScale = new Vector3(1f, 1f, back ? -1f : 1f);
-                            bars.Add(new DoorBar { On = at.transform, Middle = new Vector3(-0.075f, -0.0025f, 0.0953f - t / 2f), Along = Vector3.left, Radius = LeverRadius });
-                        }
+                        OwnLevers(leafGo.transform.Find("BodyDoor" + n).GetComponent<MeshRenderer>(), new Vector3(w - 0.075f, 1.0f, leafZ), t / 2f,
+                            new Vector3(-0.075f, -0.0025f, 0.0953f - t / 2f));
                     return hinge;
                 }
                 var body = Model(model);
@@ -397,6 +419,22 @@ namespace Stealth.EditorTools
                     }
                     return go.transform;
                 }
+                // the levers modelled in one mesh with their leaf (their spindle at `spindle` of the hinge, the leaf's faces `half` off
+                // it) become parts of their own: they turn under a hand
+                void OwnLevers(MeshRenderer of, Vector3 spindle, float half, Vector3 middle)
+                {
+                    var on = new[] { ("LeverA", 1f), ("LeverB", -1f) }.Select(l =>
+                    {
+                        var at = Child(hinge, l.Item1, spindle + Vector3.forward * (l.Item2 * half)).transform;
+                        at.localScale = new Vector3(1f, 1f, l.Item2);
+                        bars.Add(new DoorBar { On = at, Middle = middle, Along = Vector3.left, Radius = LeverRadius, Turns = true });
+                        return at;
+                    }).ToArray();
+                    // (off its rose: from a hair over the leaf's face, a lever's length towards the hinges)
+                    var room = new Bounds();
+                    room.SetMinMax(new Vector3(-0.2f, -0.03f, 0.0015f), new Vector3(0.04f, 0.03f, 0.12f));
+                    MergeBuilder.TakeOut(of, $"{name}_{hingeName}_Rest", room, (on[0], $"{name}_{on[0].name}"), (on[1], $"{name}_{on[1].name}"));
+                }
                 void Levers(Material mat)
                 {
                     foreach (bool back in new[] { false, true })
@@ -413,6 +451,13 @@ namespace Stealth.EditorTools
                         case DoorKind.Wood: case DoorKind.WoodDouble: case DoorKind.Clinic:
                             Levers(mHw);
                             break;
+                        case DoorKind.Entry:
+                        {
+                            // (apartments.py model_flat_leaf: the lever's spindle at 0.35, 1.08 of the leaf, out of its padding)
+                            var spindle = hinge.InverseTransformPoint(body.transform.TransformPoint(new Vector3(-0.35f, 1.08f, 0f)));
+                            OwnLevers(body.GetComponentsInChildren<MeshRenderer>(true).First(r => r.name.StartsWith("Accent")), spindle, 0.03f, new Vector3(-0.075f, -0.0025f, 0.054f));
+                            break;
+                        }
                         case DoorKind.Steel:
                             Levers(M("Metal"));
                             Piece("door_closer", "Closer", new Vector3(0.22f, leafH - 0.06f, faceF), false, M("Metal"));
@@ -432,10 +477,8 @@ namespace Stealth.EditorTools
                                 ChamferBox(hinge, "PushPlate", new Vector3(w - 0.12f, 1.25f, f), new Vector3(0.1f, 0.3f, 0.006f), M("Metal"), 0.002f);
                             foreach (bool back in new[] { false, true })
                             {
-                                // (nothing to take: the palm on the plate, DoorHandle.PalmOff from here)
-                                var at = Child(hinge, back ? "PushB" : "PushA", new Vector3(w - 0.12f, 1.25f, back ? faceB - 0.006f : faceF + 0.006f) - DoorHandle.PalmOff).transform;
-                                at.localScale = new Vector3(1f, 1f, back ? -1f : 1f);
-                                bars.Add(new DoorBar { On = at });
+                                // (nothing to take: the palm on the plate)
+                                bars.Add(new DoorBar { On = PalmSpot(hinge, back ? "PushB" : "PushA", new Vector3(w - 0.12f, 1.25f, back ? faceB - 0.006f : faceF + 0.006f), back ? -1f : 1f) });
                             }
                             break;
                     }

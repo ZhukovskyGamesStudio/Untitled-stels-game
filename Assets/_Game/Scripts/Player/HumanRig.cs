@@ -28,6 +28,9 @@ namespace Stealth.Player
         public HumanRigReach Reach => m_ReachPart ??= new HumanRigReach(this);
         /// <summary>A hand's shape on its bones (<see cref="HumanRigFingers"/>).</summary>
         public HumanRigFingers Fingers => m_FingersPart ??= new HumanRigFingers(this);
+        HumanRigStrike m_StrikePart;
+        /// <summary>A blow that knocks furniture open.</summary>
+        public HumanRigStrike Strike => m_StrikePart ??= new HumanRigStrike(this);
         HumanRigWork m_WorkPart;
         public HumanRigWork Work => m_WorkPart ??= new HumanRigWork(this);
 
@@ -328,6 +331,9 @@ namespace Stealth.Player
         static readonly int DownId = Animator.StringToHash("Down");
         static readonly int SitId = Animator.StringToHash("Sit");
         static readonly int PoseId = Animator.StringToHash("Pose");
+        static readonly int HitMoveId = Animator.StringToHash("HitMove");
+        static readonly int HitPhaseId = Animator.StringToHash("HitPhase");
+        static readonly int HitLeftId = Animator.StringToHash("HitLeft");
         static readonly int ClimbId = Animator.StringToHash("ClimbPhase");
         static readonly int CupId = Animator.StringToHash("Cup");
         static readonly int StrideId = Animator.StringToHash("Stride");
@@ -400,6 +406,10 @@ namespace Stealth.Player
             Animator.SetInteger(PoseId, pose == BodyPose.Struggle ? (int)BodyPose.None : (int)pose); // (it stands: the rig moves the arms)
             // the Climb take by the body's height on the ladder: a step of each limb is two rungs (it is posed on them)
             Animator.SetFloat(ClimbId, HumanMath.ClimbShare(ClimbFeet, transform.lossyScale.y));
+            // a blow's take by its phase, by the hand or the leg it is struck with (none told yet: no take of one)
+            Animator.SetInteger(HitMoveId, Strike.On ? (int)Strike.Move : -1);
+            Animator.SetFloat(HitPhaseId, Strike.Phase);
+            Animator.SetBool(HitLeftId, Strike.Mirrored);
             // the cocoon freezes the body as it stands once the standing take is reached (not halfway up from lying)
             bool frozen = Wrapped && !Animator.IsInTransition(HumanLayers.Legs) && Animator.GetCurrentAnimatorStateInfo(HumanLayers.Legs).normalizedTime > 0.2f;
             if (frozen != m_Frozen) Animator.speed = frozen ? 0f : 1f;
@@ -499,6 +509,7 @@ namespace Stealth.Player
             FirstPerson();
             if (AtTool) Reach.Help(false, ToolWrist(), Tool.Weight, Tool.Lean);
             Reach.Body();
+            Strike.Body();
             ViewAtTheEyes();
             Captive.WrapLimbs();
             Captive.StruggleLimbs();
@@ -508,6 +519,8 @@ namespace Stealth.Player
             PlaceTool();
             HoldInView();
             Reach.Arms();
+            Strike.Limb();
+            Strike.OffTheEyes();
             UntwistForearms();
             HalveArmRoots();
         }
@@ -834,7 +847,8 @@ namespace Stealth.Player
             m_SeatEyeSet = false;
             // (kept: the wheel's IK targets allow for last frame's shift)
             // (the body upright under the view: a bow to reach something carried the view with the head last frame, m_Bowed)
-            m_EyeShift = HumanMath.OwnShift(Eyes.position - m_Bowed, EyesNow(), transform.forward, m_Size, m_Planted, m_OnLadder > 0f, -Eyes.forward.y);
+            // (a blow is struck where its take has the body: the view goes along with the eyes, m_Lunged)
+            m_EyeShift = HumanMath.OwnShift(Eyes.position - m_Bowed - m_Lunged, EyesNow(), transform.forward, m_Size, m_Planted, m_OnLadder > 0f, -Eyes.forward.y) * (1f - Strike.Frees);
             Hips.position += m_EyeShift;
             m_Standing = m_Planted;
         }
@@ -865,6 +879,8 @@ namespace Stealth.Player
         bool m_Standing, m_SitsUp;
         /// <summary>How far the bow to reach something has carried the view (world); how far before the body's middle a sitting head has it (the body's frame).</summary>
         Vector3 m_Bowed, m_Ahead;
+        /// <summary>How far a blow at furniture has the eyes off the body's middle, and the view with them (world, level).</summary>
+        Vector3 m_Lunged;
         /// <summary>A body that sits down is let go of from under the view this fast, metres a second.</summary>
         const float SettleSpeed = 0.4f;
 
@@ -876,12 +892,13 @@ namespace Stealth.Player
         /// </summary>
         void ViewAtTheEyes()
         {
-            if (!m_Standing && !m_SitsUp) { EyeHeight = 0f; ViewLean = m_Bowed = m_Ahead = Vector3.zero; return; }
-            float ease = 1f - Mathf.Exp(-EyeHeightEase * m_Dt);
+            if (!m_Standing && !m_SitsUp) { EyeHeight = 0f; ViewLean = m_Bowed = m_Ahead = m_Lunged = Vector3.zero; return; }
+            float ease = 1f - Mathf.Exp(-(Strike.Frees > 0f ? StrikeEase : EyeHeightEase) * m_Dt);
             var eyes = EyesNow() - transform.position;
             m_Bowed = m_SitsUp ? Vector3.zero : Reach.m_EyesMoved;
             m_Ahead = Vector3.Lerp(m_Ahead, m_SitsUp ? Quaternion.Inverse(transform.rotation) * Vector3.ProjectOnPlane(eyes, transform.up) : Vector3.zero, ease);
-            ViewLean = m_Bowed + transform.rotation * m_Ahead;
+            m_Lunged = m_SitsUp ? Vector3.zero : Strike.ViewGoes(eyes, m_Bowed);
+            ViewLean = m_Bowed + m_Lunged + transform.rotation * m_Ahead;
             float over = eyes.y - m_Bowed.y;
             // (typing on one's feet: once it is there — got up from a crouch to it, it hung under the eyes for a second)
             float gap = Mathf.Abs(over - EyeHeight);
@@ -914,6 +931,8 @@ namespace Stealth.Player
         public Vector3 ViewLean { get; private set; }
         /// <summary>How fast <see cref="EyeHeight"/> follows the head, 1/s: the crouch's sinking, not a step's bob.</summary>
         const float EyeHeightEase = 6f;
+        /// <summary>...and with a blow at furniture: the view goes with the body's weight behind it.</summary>
+        const float StrikeEase = 20f;
         /// <summary>...and typing on one's feet: the take nods from the keys to the screens and back, the view on the screens does not rock with it.</summary>
         const float TypingEase = 1f;
         /// <summary>A nod is no more than this, metres: farther off its eyes the body is getting up from a crouch, the view with it — until it is this near them.</summary>

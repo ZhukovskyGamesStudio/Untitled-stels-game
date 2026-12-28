@@ -23,5 +23,7 @@ namespace Stealth.Player
         Ghost,
         // the quick slots above the backpack: put that slot's thing in the hand (again: back into the slot)
         Quick1, Quick2, Quick3,
+        // held at a piece of furniture: one blow and all of it flies open (E opens it drawer by drawer, quietly)
+        HitOpen,
     }
 }

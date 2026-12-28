@@ -25,6 +25,44 @@ namespace Stealth.Level
         public override Vector3 Point => transform.position + transform.forward * 0.02f;
         public override float AimRadius => 0.3f;
 
+        /// <summary>A finger on the half of the rocker that stands out: the lower one while the lights are on (kept while it is pressed: it goes in under the finger).</summary>
+        public override HandJob HandFor(Vector3 from, bool hurry, out int side)
+        {
+            side = LightsOn ? 1 : 0;
+            return HandJob.Press;
+        }
+
+        public override HandPlace HandOn(HandJob job, int side)
+        {
+            var key = Rocker != null ? Rocker : transform;
+            return new HandPlace { Job = job, Point = key.TransformPoint(new Vector3(0f, side == 1 ? -HalfAt : HalfAt, KeyFace)), Normal = key.forward };
+        }
+
+        /// <summary>Where a finger presses the rocker, off its middle, and its face over its pivot, metres; how far it tilts either way, degrees.</summary>
+        const float HalfAt = 0.02f, KeyFace = 0.01f, Tilted = 9f;
+
+        SpringPart m_Pressed;
+        int m_Half;
+
+        public override void HandWorks(int side, float amount)
+        {
+            m_Half = side;
+            (m_Pressed ??= new SpringPart(this, Tilt)).Hold(amount);
+        }
+
+        /// <summary>The rocker as the state has it, or half way over under a finger (over it snaps with the state).</summary>
+        void Tilt(float pressed)
+        {
+            float rest = m_Shown == 1 ? -Tilted : Tilted, under = m_Half == 1 ? Tilted : -Tilted;
+            if (Rocker != null) Rocker.localRotation = Quaternion.Euler(Mathf.Lerp(rest, under, pressed * 0.5f), 0f, 0f);
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            m_Pressed?.Stop();
+        }
+
         bool m_Dark;
         int m_Shown = -1;
 
@@ -53,7 +91,7 @@ namespace Stealth.Level
             if (on == m_Shown) return;
             if (m_Shown >= 0) Audio.Sfx.At(Audio.Sfx.Bank == null ? null : on == 1 ? Audio.Sfx.Bank.SwitchOn : Audio.Sfx.Bank.SwitchOff, Point, 0.8f, Audio.Sfx.Group.Items);
             m_Shown = on;
-            if (Rocker != null) Rocker.localRotation = Quaternion.Euler(on == 1 ? -9f : 9f, 0f, 0f);
+            Tilt(0f);
             if (Led != null) Led.enabled = on == 0;
         }
     }

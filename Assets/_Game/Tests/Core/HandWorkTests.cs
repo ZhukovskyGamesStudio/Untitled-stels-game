@@ -63,6 +63,30 @@ namespace Stealth.Tests
             Assert.Less(HandWorkRules.SendAfter(HandJob.Press, HandWorkRules.Reach(0.06f, s_Set), false, s_Set), s_Set.Wait - 0.03f, "the next key is quicker than the first");
         }
 
+        /// <summary>The vault's wheel waits until one has walked up to it — but not for ever, and not for one who runs at it.</summary>
+        [Test]
+        public void WhatOneWalksUpToWaitsForTheWalk()
+        {
+            float near = HandWorkRules.SendAfter(HandJob.Lever, 0.25f, false, s_Set), far = HandWorkRules.SendAfter(HandJob.Lever, 0.25f, false, s_Set, 1.4f);
+            Assert.Greater(far, 1.4f / s_Set.QuickStepSpeed, "there first");
+            Assert.LessOrEqual(HandWorkRules.SendAfter(HandJob.Lever, 0.25f, false, s_Set, 9f), 1f);
+            Assert.GreaterOrEqual(HandWorkRules.SendAfter(HandJob.Lever, 0.25f, false, s_Set, 0.01f), near, "standing before it: as any other");
+            Assert.AreEqual(0f, HandWorkRules.SendAfter(HandJob.Lever, 0.25f, true, s_Set, 1.4f));
+            var place = new Vector3(0f, 1.2f, 2f);
+            Assert.AreEqual(s_Set.QuickStep, HandWorkRules.StepUpTo(HandJob.Lever, Vector3.zero, Vector3.zero, place, s_Set).magnitude, 1e-4f, "a door: one step");
+            Assert.AreEqual(1.58f, HandWorkRules.StepUpTo(HandJob.Lever, Vector3.zero, Vector3.zero, place, s_Set, 2.4f).magnitude, 1e-3f, "the wheel: up to it");
+            Assert.AreEqual(0f, HandWorkRules.StepUpTo(HandJob.Lever, Vector3.zero, Vector3.zero, place, new HandWorkSettings { QuickStep = 0f }, 2.4f).magnitude, "no steps: none for it either");
+        }
+
+        [Test]
+        public void ALeafThatComesAtTheFaceIsLetGoOf()
+        {
+            Assert.IsTrue(HandWorkRules.AtTheFace(0.2f, 0.4f, 1f), "down over the eyes");
+            Assert.IsTrue(HandWorkRules.AtTheFace(0.15f, 0.21f, 1f), "taken near them, and nearer now");
+            Assert.IsFalse(HandWorkRules.AtTheFace(0.21f, 0.21f, 1f), "taken near them: held");
+            Assert.IsFalse(HandWorkRules.AtTheFace(0.5f, 0.7f, 1f), "a door's leaf, an arm off");
+        }
+
         [Test]
         public void TheFreeHandTakesIt()
         {
@@ -114,6 +138,24 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void AKeyGoesInTurnsAndStaysTurnedAMoment()
+        {
+            var s = new HandWorkSettings();
+            float used = HandWorkRules.SendAfter(HandJob.Turn, 0.5f, false, s);
+            Assert.AreEqual(0f, HandWorkRules.Key(0.3f), "it is still going in");
+            Assert.AreEqual(1f, HandWorkRules.Key(used), 1e-3f, "the lock opens as it has turned");
+            float before = 0f;
+            for (float t = 0f; t < 1f; t += 0.02f)
+            {
+                Assert.GreaterOrEqual(HandWorkRules.Key(t), before - 1e-5f);
+                before = HandWorkRules.Key(t);
+            }
+            Assert.IsFalse(HandWorkRules.KeyDone(used));
+            Assert.IsTrue(HandWorkRules.KeyDone(used + 0.2f));
+            Assert.AreEqual(0f, HandWorkRules.SendAfter(HandJob.Turn, 0.5f, true, s), "at a run nobody waits for it");
+        }
+
+        [Test]
         public void ALeverGoesDownAndStaysThere()
         {
             Assert.AreEqual(0f, HandWorkRules.Lever(0f, s_Set), 1e-4f);
@@ -126,14 +168,18 @@ namespace Stealth.Tests
         public void TheHandLetsGoOfADoor()
         {
             const float there = HandWorkRules.TouchTime;
-            Assert.IsFalse(HandWorkRules.LetsGo(1f, -0.1f, there, 2f, s_Set), "not before the use went off");
-            Assert.IsFalse(HandWorkRules.LetsGo(0.1f, 0.1f, there, 0.9f, s_Set));
-            Assert.IsTrue(HandWorkRules.LetsGo(s_Set.LeadShare, 0.1f, there, 0.9f, s_Set));
-            Assert.IsFalse(HandWorkRules.LetsGo(s_Set.LeadShare, 0.1f, -0.1f, 0.9f, s_Set), "at a run the door is on its way before the palm is on it");
-            Assert.IsFalse(HandWorkRules.LetsGo(0.1f, 0.1f, 0f, HandWorkRules.DoorReach + 0.1f, s_Set));
-            Assert.IsTrue(HandWorkRules.LetsGo(0f, s_Set.LeadTime, there, 0.9f, s_Set), "a door that never moved (locked meanwhile)");
-            Assert.IsFalse(HandWorkRules.LetsGo(0.1f, 0.1f, there, HandWorkRules.DoorReach + 0.1f, s_Set), "the body may still be stepping up to it");
-            Assert.IsTrue(HandWorkRules.LetsGo(0.1f, 0.1f, HandWorkRules.FarTime, HandWorkRules.DoorReach + 0.1f, s_Set));
+            Assert.IsFalse(HandWorkRules.LetsGo(1f, -0.1f, there, 2f, false, s_Set), "not before the use went off");
+            Assert.IsFalse(HandWorkRules.LetsGo(0.1f, 0.1f, there, 0.9f, false, s_Set));
+            Assert.IsTrue(HandWorkRules.LetsGo(s_Set.LeadShare, 0.1f, there, 0.9f, false, s_Set));
+            Assert.IsFalse(HandWorkRules.LetsGo(s_Set.LeadShare, 0.1f, -0.1f, 0.9f, false, s_Set), "at a run the door is on its way before the palm is on it");
+            Assert.IsFalse(HandWorkRules.LetsGo(0.1f, 0.1f, 0f, HandWorkRules.DoorReach + 0.1f, false, s_Set));
+            Assert.IsTrue(HandWorkRules.LetsGo(0f, s_Set.LeadTime, there, 0.9f, false, s_Set), "a door that never moved (locked meanwhile)");
+            Assert.IsFalse(HandWorkRules.LetsGo(0.1f, 0.1f, there, HandWorkRules.DoorReach + 0.1f, false, s_Set), "the body may still be stepping up to it");
+            Assert.IsTrue(HandWorkRules.LetsGo(0.1f, 0.1f, HandWorkRules.FarTime, HandWorkRules.DoorReach + 0.1f, false, s_Set));
+            Assert.IsFalse(HandWorkRules.LetsGo(0.1f, 0.2f, 0.2f, HandWorkRules.DoorReach + 0.1f, true, s_Set), "the body is on its way down to it: the hand will have it");
+            Assert.IsTrue(HandWorkRules.LetsGo(s_Set.LeadShare, 0.2f, 0.2f, HandWorkRules.DoorReach + 0.1f, true, s_Set), "it has gone off without it");
+            Assert.IsTrue(HandWorkRules.Nears(1.6f, 1.55f, 1f / 30f) && HandWorkRules.Nears(1.6f, 1.575f, 1f / 60f));
+            Assert.IsFalse(HandWorkRules.Nears(1.5f, 1.499f, 1f / 60f) || HandWorkRules.Nears(1.5f, 1.55f, 1f / 60f), "a body that sways, a leaf that goes");
             Assert.Greater(s_Set.LeadTime, there + s_Set.Wait, "even the longest reach is on it before it is over");
         }
 
@@ -148,6 +194,20 @@ namespace Stealth.Tests
         }
 
         /// <summary>What is out of reach is not taken hold of in the air.</summary>
+        [Test]
+        public void AHandLetsGoOfALeafThatFoldsItOverNotOfItsOwnGrip()
+        {
+            const float most = HandWorkRules.WristMost, long_ = HandWorkRules.TouchTime + 0.05f;
+            Assert.IsFalse(HandWorkRules.FoldsOver(long_, 90f, 85f, 0.2f, 0.1f, most), "held out, nearly straight yet");
+            Assert.IsFalse(HandWorkRules.FoldsOver(long_, 60f, 58f, 1f, 1f, most), "at ease on it");
+            Assert.IsTrue(HandWorkRules.FoldsOver(long_, 70f, 55f, 1f, 1f, most), "past it in the next frame");
+            Assert.IsTrue(HandWorkRules.FoldsOver(long_, 85f, 90f, 1f, 1f, most), "past it already");
+            Assert.IsFalse(HandWorkRules.FoldsOver(long_, 69f, 45f, 1f, 0.4f, most), "just closed on a hatch's bar, the arm straight now");
+            Assert.IsTrue(HandWorkRules.FoldsOver(long_, 84f, 60f, 0.75f, 0.55f, most), "a van's door that swings off as the hand nearly has it");
+            Assert.IsFalse(HandWorkRules.FoldsOver(long_, 94f, 97f, 0.8f, 0.6f, HandWorkRules.PalmMost), "a palm flat on what it pushes is bent back as it is");
+            Assert.IsFalse(HandWorkRules.FoldsOver(0.05f, 85f, 60f, 1f, 1f, most), "it is seen on it first");
+        }
+
         [Test]
         public void TheHandIsHeldOutOpenToWhatIsOutOfReach()
         {
@@ -210,6 +270,28 @@ namespace Stealth.Tests
             Assert.IsTrue(DoorRoom.HasPerson(new Vector3(0f, 0f, 0.45f), width, 1f), "where the leaf comes it does not shut on anyone");
             Assert.IsFalse(DoorRoom.HasPerson(new Vector3(0f, 0f, -0.45f), width, 1f), "behind it one stands clear");
             Assert.IsTrue(DoorRoom.Has(new Vector3(0f, 0f, -0.45f), width), "(a robot is wider)");
+        }
+
+        [Test]
+        public void AUseWaitsForTheHandOfWhoWalksUpNotOfWhoWalksOff()
+        {
+            Assert.IsFalse(HandWorkRules.LeftBehind(1.4f, 1.5f), "on the way to it: the hand gets there first");
+            Assert.IsFalse(HandWorkRules.LeftBehind(1.55f, 1.5f), "a sway is no leaving");
+            Assert.IsFalse(HandWorkRules.LeftBehind(1f, 0.6f), "a step back, the hand still reaches");
+            Assert.IsTrue(HandWorkRules.LeftBehind(1.3f, 0.7f), "off past it: used now, in reach");
+            Assert.IsTrue(HandWorkRules.LeftBehind(1.7f, 1.5f));
+        }
+
+        [Test]
+        public void WhoPullsACarsDoorStepsBackWithIt()
+        {
+            Vector3 hinge = new(1f, 0f, 2f), at = hinge + new Vector3(0.9f, 0f, 0.6f);
+            const float leaf = 1.1f;
+            var clear = DoorRoom.OutOfArc(at, hinge, leaf, 0.5f);
+            Assert.Greater((clear - hinge).magnitude, leaf + 0.25f, "the leaf passes before them");
+            Assert.AreEqual(0f, Vector3.Cross(clear - hinge, at - hinge).magnitude, 1e-4f, "by the shortest way");
+            Assert.Less((DoorRoom.OutOfArc(clear, hinge, leaf, 0.5f) - clear).magnitude, 1e-4f, "there they stay");
+            Assert.AreEqual(0.2f, (DoorRoom.OutOfArc(hinge + Vector3.right * 0.5f, hinge, leaf, 0.2f) - hinge).magnitude - 0.5f, 1e-4f, "no farther than a step");
         }
 
         /// <summary>

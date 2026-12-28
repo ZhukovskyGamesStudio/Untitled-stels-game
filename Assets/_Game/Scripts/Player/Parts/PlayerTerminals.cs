@@ -106,7 +106,7 @@ namespace Stealth.Player
                     ? SecurityTerminal.Near(m_Player.transform.position, m_Player.Hands, SecurityTerminal.Reach, m_Player.View) : null;
                 if (m_Player.TerminalTarget != null && m_Player.TerminalTarget.Kind == TerminalKind.Doors) m_Player.TerminalTarget = null; // nothing to sit at: hold E to open the door
                 if (m_Player.TerminalTarget != null && m_Player.TerminalTarget.Off) m_Player.TerminalTarget = null; // (an overload terminal burnt out: dead)
-                if (m_Player.TerminalTarget == null || m_Player.CursorMode || !Controls.Pressed(GameAction.Interact)) return;
+                if (m_Player.TerminalTarget == null || m_Player.CursorMode || m_Player.FurnitureHit.Strikes || !Controls.Pressed(GameAction.Interact)) return;
                 StartTerminal(m_Player.TerminalTarget);
                 TerminalKeySound();
                 return;

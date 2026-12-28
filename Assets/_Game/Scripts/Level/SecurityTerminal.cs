@@ -542,30 +542,35 @@ namespace Stealth.Level
         internal bool KnobTurns => !float.IsNaN(m_DialShown) && m_DialShown != ShownLevel;
 
         bool m_HandComes, m_HandOn;  // since the dial was last posed: somebody who works it has no hand on it yet; somebody's hand is on it
-        float m_HandWaited;          // the knob has waited for the hand so long, seconds
+        bool m_HandWalks;            // …and they are not within their arm's reach of it yet
+        float m_HandWaited, m_WalkWaited; // the knob has waited for the hand so long, and for the one it belongs to to walk up, seconds
 
         /// <summary>
-        /// Told every frame by a body that works the dial, whether its hand is <paramref name="on"/> the knob: the knob does not turn by itself under a hand on its
-        /// way — but it waits <see cref="HandWait"/> at most, and for nobody else once a hand is on it.
+        /// Told every frame by a body that works the dial, whether its hand is <paramref name="on"/> the knob, or it still <paramref name="walks"/> up to it: the
+        /// knob does not turn by itself under a hand on its way — but it waits <see cref="HandWait"/> at most, the walk up aside (<see cref="WalkWait"/>), and for
+        /// nobody else once a hand is on it.
         /// </summary>
-        internal void HandAtKnob(bool on)
+        internal void HandAtKnob(bool on, bool walks = false)
         {
             m_HandOn |= on;
             m_HandComes |= !on;
+            m_HandWalks |= walks;
         }
 
-        const float HandWait = 0.8f;
+        const float HandWait = 0.8f, WalkWait = 2.5f;
 
         /// <summary>The dial turns to the setting it shows, as a hand turns it (<see cref="ChargePower.Turned"/>; a remote player's turns come a step at a time).</summary>
         internal void PoseDial(float dt)
         {
             bool waits = m_HandComes && !m_HandOn;
-            m_HandComes = m_HandOn = false;
+            bool walks = m_HandWalks;
+            m_HandComes = m_HandOn = m_HandWalks = false;
             if (m_Dial.Count == 0) return;
             int target = ShownLevel;
             float was = m_DialShown;
+            if (!walks) m_WalkWaited = 0f; // (once for a walk up: whoever cannot get to it turns it all the same)
             if (was == target) m_HandWaited = 0f;
-            else if (waits && (m_HandWaited += dt) < HandWait) return;
+            else if (waits && (walks ? (m_WalkWaited += dt) < WalkWait : (m_HandWaited += dt) < HandWait)) return;
             m_DialShown = float.IsNaN(was) ? target : ChargePower.Turned(was, target, dt);
             if (was == m_DialShown) return;
             // clockwise seen from the front: a positive turn about the axis out of the panel (toward the one looking: left-handed)

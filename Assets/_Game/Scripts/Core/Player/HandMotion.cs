@@ -130,17 +130,21 @@ namespace Stealth.Player
         /// <summary>A hand on its way goes round its owner's eyes no nearer than this, metres, turning off its way over the last <see cref="EyesEase"/> before it.</summary>
         public const float EyesClear = 0.32f;
         const float EyesEase = 0.06f;
+        /// <summary>A hand let go right before the eyes is out there after this share of its way back.</summary>
+        const float EyesOut = 0.4f;
 
         /// <summary>
         /// Where a hand on its way at <paramref name="at"/> to <paramref name="to"/> is drawn, its owner looking from
         /// <paramref name="eyes"/>: as far from them as a hand passes (straight through the view, it was cut open by it, a glove
-        /// seen from the inside) — or as the place itself, if that is nearer.
+        /// seen from the inside) — or as the place itself, if that is nearer; let go of such a place (<paramref name="back"/>: the
+        /// share of the way back gone) it goes out to there first.
         /// </summary>
-        public static Vector3 RoundEyes(Vector3 at, Vector3 to, Vector3 eyes, float size)
+        public static Vector3 RoundEyes(Vector3 at, Vector3 to, Vector3 eyes, float size, float back = 0f)
         {
             var off = at - eyes;
             float far = off.magnitude, ease = EyesEase * size, clear = Mathf.Min(EyesClear * size, (to - eyes).magnitude - ease);
-            if (far >= clear + ease || far < 1e-4f || clear < ease) return at;
+            clear = Mathf.Lerp(clear, EyesClear * size, MinJerk(back / EyesOut));
+            if (far >= clear + ease || far < 1e-4f) return at;
             float over = Mathf.Max(0f, far - (clear - ease));
             return eyes + off * ((clear + over * over / (4f * ease)) / far);
         }

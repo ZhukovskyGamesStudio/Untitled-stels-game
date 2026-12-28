@@ -11,6 +11,9 @@ import os
 
 import numpy as np
 from scipy import signal
+from scipy.io import wavfile
+
+import cc0_sources
 
 SR = 44100
 PCM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cache", "_pcm")
@@ -26,6 +29,28 @@ def src(name, a=0.0, b=None):
     USED.setdefault(_now[0], set()).add(name.split("/")[0])
     x = x[int(a * SR):int(b * SR) if b else None]
     return edges(hp(x, 35), 0.003, 0.003)
+
+
+AUDIO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "_Game", "Art", "Audio")
+
+
+def made(name):
+    """A clip already cut, as it lies in the game — for one mixed of others: it needs no recording downloaded, and is
+    credited to the sets those came from."""
+    _, x = wavfile.read(os.path.join(AUDIO, name + ".wav"))
+    USED.setdefault(_now[0], set()).update(USED.get(name) or _credited(name))
+    return edges(x.astype(np.float64) / 32768, 0.002, 0.003)
+
+
+def _credited(clip):
+    """The sets CREDITS.md names for a clip."""
+    sets = set()
+    with open(os.path.join(AUDIO, "CREDITS.md"), encoding="utf-8") as f:
+        for line in f:
+            cells = [c.strip() for c in line.strip().strip("|").split(" | ")]
+            if len(cells) > 3 and clip in cells[0].split(", "):
+                sets |= {s[0] for s in cc0_sources.SETS if cells[-1].endswith("/content/" + s[1])}
+    return sets
 
 
 def hp(x, f, order=2):
@@ -273,6 +298,27 @@ def steel_cupboard_open():
 
 def steel_cupboard_close():
     return edges(mix((norm(lp(src("metalwood/metal_slam_01"), 4000)), 0, 0.9), (norm(src("rpg50/metalLatch")), 0.06, 0.3)), 0.002, 0.12)
+
+
+def _thump(f, dur=0.22):
+    """The weight of a body behind a blow: a low knock, falling a little."""
+    t = np.arange(int(dur * SR)) / SR
+    return np.sin(2 * np.pi * (f * t + f * 0.35 * 0.03 * (1 - np.exp(-t / 0.03)))) * np.exp(-t / 0.055) * np.minimum(1, t / 0.0015)
+
+
+def furniture_hit_wood():
+    """A fist, a boot or a forehead on a wooden piece: the box booms, everything in it jumps and rattles."""
+    shut = made("Environment/cupboard_close")
+    return edges(room(mix((_thump(82), 0, 0.9), (norm(lp(pitch(made("Environment/door_shut"), 0.8), 1500)), 0, 0.5), (norm(pitch(shut, 0.72)), 0.002, 0.9),
+                          (norm(hp(shut, 500)), 0.055, 0.30), (norm(hp(pitch(made("Environment/drawer_close"), 1.35), 300)), 0.09, 0.28),
+                          (norm(hp(pitch(shut, 1.3), 700)), 0.16, 0.14)), 0.3, 0.10), 0.001, 0.15)
+
+
+def furniture_hit_steel():
+    """The same on sheet steel: it booms like a drum, the sheet shivers after it."""
+    shut, knock = made("Environment/steel_cupboard_close"), made("Items/clank")
+    return edges(room(mix((_thump(96), 0, 0.8), (norm(pitch(shut, 0.66)), 0, 1.0), (norm(lp(pitch(knock, 0.6), 2200)), 0.001, 0.55),
+                          (norm(hp(made("Environment/steel_cupboard_open"), 700)), 0.07, 0.26), (norm(hp(pitch(shut, 1.25), 900)), 0.15, 0.13)), 0.45, 0.14, bright=5000), 0.001, 0.2)
 
 
 def crate_search():
@@ -753,6 +799,7 @@ CLIPS += [
     ("Environment/steel_drawer_open", steel_drawer_open, 0.6), ("Environment/steel_drawer_close", steel_drawer_close, 0.7),
     ("Environment/cupboard_open", cupboard_open, 0.55), ("Environment/cupboard_close", cupboard_close, 0.65),
     ("Environment/steel_cupboard_open", steel_cupboard_open, 0.55), ("Environment/steel_cupboard_close", steel_cupboard_close, 0.7),
+    ("Environment/furniture_hit_wood", furniture_hit_wood, 0.9), ("Environment/furniture_hit_steel", furniture_hit_steel, 0.9),
     ("Environment/switch_on", switch_on, 0.5), ("Environment/switch_off", switch_off, 0.5),
     ("Environment/hatch_open", hatch_open, 0.6), ("Environment/gate_open", gate_open, 0.8), ("Environment/grille_off", grille_off, 0.7),
     ("Environment/alarm", alarm, 0.6),

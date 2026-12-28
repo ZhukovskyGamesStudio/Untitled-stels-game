@@ -11,7 +11,7 @@ namespace Stealth.Level
     /// one under the crosshair (<see cref="ReachSearch"/>), the HUD shows <see cref="Prompt"/>, the request goes through
     /// <see cref="IPlayerLink.SendUse"/> and the server checks it again.
     /// </summary>
-    public abstract class Interactable : MonoBehaviour, IReachTarget
+    public abstract class Interactable : MonoBehaviour, IReachTarget, IHandThing
     {
         static readonly List<Interactable> s_All = new();
         public static readonly Registry<Interactable> All = new(s_All);
@@ -74,11 +74,23 @@ namespace Stealth.Level
         public virtual HandJob HandFor(Vector3 from, bool hurry, out int side)
         {
             side = 0;
-            return HandJob.None;
+            return PressedBy;
         }
 
         /// <summary>Where the hand goes on it now (it may move under the hand: a door's leaf).</summary>
-        public virtual HandPlace HandOn(HandJob job, int side) => default;
+        public virtual HandPlace HandOn(HandJob job, int side) => new() { Job = job, Point = Face.at, Normal = Face.outward };
+
+        /// <summary>
+        /// Pressed at its <see cref="Face"/>: a button, a switch by a fingertip (<see cref="HandJob.Press"/>), a big one by the
+        /// palm (<see cref="HandJob.Shove"/>). None: it says itself how a hand takes it, or is used without one.
+        /// </summary>
+        protected virtual HandJob PressedBy => HandJob.None;
+
+        /// <summary>Where it is pressed, and the way out of it, to the person.</summary>
+        protected virtual (Vector3 at, Vector3 outward) Face => (Point, transform.forward);
+
+        /// <summary>Where the other hand helps, if it is free (a big wheel); its job None: nowhere.</summary>
+        internal virtual HandPlace Beside => default;
 
         /// <summary>A hand works it this frame, <paramref name="amount"/> 0…1 of the way: a lever goes down, a key's cap in. Let go, it comes back by itself.</summary>
         public virtual void HandWorks(int side, float amount) { }
@@ -86,11 +98,28 @@ namespace Stealth.Level
         /// <summary>The step up to it (<paramref name="step"/> from <paramref name="from"/>, over the floor) as far as one may stand there: not in a door's way — out of it, if one stands in it and shuts the door.</summary>
         internal virtual Vector3 StepClear(Vector3 from, Vector3 step) => step;
 
+        /// <summary>One walks up to it this far, metres, and it waits for the hands; 0: one quick step, as to a door.</summary>
+        internal virtual float WalksUp => 0f;
+
         /// <summary>How far open it stands, 0…1 (a door): the hand leads it that far.</summary>
         public virtual float OpenShare => 0f;
 
         /// <summary>How it stands by the house's word, as a number (a door: shut, or swung to either side): a use that waited for the hand is dropped if somebody else has changed it meanwhile.</summary>
         internal virtual int StandsAs => 0;
+
+        /// <summary>It may be low (a hatch in the floor): the body goes down to it, not only leans.</summary>
+        internal virtual bool Stoops => false;
+
+        /// <summary>One of many beside each other (a keypad's keys): a hand is held ready before the one looked at.</summary>
+        internal virtual bool AmongKeys => false;
+
+        bool IHandThing.Stands => this != null;
+        Vector3 IHandThing.StepClear(Vector3 from, Vector3 step) => StepClear(from, step);
+        int IHandThing.StandsAs => StandsAs;
+        HandPlace IHandThing.Beside => Beside;
+        float IHandThing.WalksUp => WalksUp;
+        bool IHandThing.Stoops => Stoops;
+        bool IHandThing.AmongKeys => AmongKeys;
 
         /// <summary>Taken by E at all just now (an open vent grate is climbed through, not used).</summary>
         public virtual bool Usable(PlayerController player) => true;

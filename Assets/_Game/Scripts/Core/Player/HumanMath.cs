@@ -95,8 +95,8 @@ namespace Stealth.Player
         public static float WalkSpeed(float speed, bool seated) => seated ? 0f : speed;
 
         /// <summary>What the body is busy with: a ladder first, then a terminal (in its chair or before it), then the hands at work (on its knees, if the work is low).</summary>
-        public static BodyPose PoseOf(bool climbing, bool atTerminal, bool working, bool struggling = false, bool kneeling = false, bool sitting = false) =>
-            climbing ? BodyPose.Ladder : struggling ? BodyPose.Struggle : sitting ? BodyPose.Sit : atTerminal ? BodyPose.Terminal
+        public static BodyPose PoseOf(bool climbing, bool atTerminal, bool working, bool struggling = false, bool kneeling = false, bool sitting = false, bool hitting = false) =>
+            climbing ? BodyPose.Ladder : struggling ? BodyPose.Struggle : hitting ? BodyPose.Hit : sitting ? BodyPose.Sit : atTerminal ? BodyPose.Terminal
             : kneeling ? BodyPose.Kneel : working ? BodyPose.Work : BodyPose.None;
 
         /// <summary>The pose the rig shows: lying or seated, the body is busy with nothing else.</summary>
@@ -126,7 +126,7 @@ namespace Stealth.Player
         /// works, the right keeps its tool). Seated a passenger's (a newcomer's seat's, a bench's) hand still holds it.
         /// </summary>
         public static bool Carries(bool holding, bool downed, bool driving, BodyPose pose) =>
-            holding && !downed && !driving && pose is BodyPose.None or BodyPose.Work or BodyPose.Kneel;
+            holding && !downed && !driving && pose is BodyPose.None or BodyPose.Work or BodyPose.Kneel or BodyPose.Hit;
 
         /// <summary>
         /// Where a held thing's grip is in the carrying hand (palm up, the fingers folded over it): by the knuckles, a

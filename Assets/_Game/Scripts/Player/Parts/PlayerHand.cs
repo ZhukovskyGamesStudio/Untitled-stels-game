@@ -249,7 +249,9 @@ namespace Stealth.Player
             // Out of the pocket and back: the hand goes down with what it holds, the thing changes there, and it comes up
             // with the new one (or empty). A hand that is taken off at once — its owner falls, takes a ladder, a seat, a
             // terminal — just lets go.
-            bool up = shape >= 0 && shape == HeldShape;
+            // (a key its lock has taken stays in the fingers until they have turned it; one put away by its owner goes, and the door stays locked)
+            bool taken = HeldShape == Items.ItemCatalog.Key && m_Player.HandWork.AtLock && inv != null && !inv.Backpack.Has(Items.ItemCatalog.Key);
+            bool up = (shape >= 0 && shape == HeldShape) || (HandsHold && taken);
             if (shape < 0 && hand >= 0) m_Lowered = 1f;
             m_Lowered = Mathf.MoveTowards(m_Lowered, up ? 0f : 1f, Time.deltaTime / (up ? HeldGripRules.DrawTime : HeldGripRules.StowTime));
             if (!up && m_Lowered >= 1f)

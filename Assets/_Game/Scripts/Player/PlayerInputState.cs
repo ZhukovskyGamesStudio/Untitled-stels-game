@@ -12,6 +12,7 @@ namespace Stealth.Player
         internal bool CrouchHeld;
         public bool Jump; // pressed this frame
         public bool CrouchToggle; // pressed this frame
+        internal bool Upright; // on its feet this frame, crouching or not (a blow at a piece of furniture)
 
         public static PlayerInputState FromDevices(bool allowLook)
         {

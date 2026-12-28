@@ -23,6 +23,8 @@ namespace Stealth.Configs
         [SerializeField] internal InteractionSettings Interaction = new();
         [Tooltip("The hands on the things used: how fast they go to a door or a key, how long a use waits for them.")]
         [SerializeField] internal HandWorkSettings HandWork = new();
+        [Tooltip("Knocking a piece of furniture open with one blow (its own key): how long it takes, how far what lay inside flies.")]
+        [SerializeField] internal FurnitureHitSettings FurnitureHit = new();
         [Tooltip("Pings, marking robots, how far the map reveals.")]
         [SerializeField] internal TeamSettings Team = new();
         [Tooltip("Smoothing of edges over time (temporal anti-aliasing).")]

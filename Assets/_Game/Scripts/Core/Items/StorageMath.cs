@@ -77,6 +77,35 @@ namespace Stealth.Items
         public const float AjarGap = 0.07f;
 
         /// <summary>
+        /// How much of its travel a drawer comes out (0…1) when <paramref name="open"/> drawers of its column are out at once —
+        /// knocked open with one blow; by hand one is out at a time —, <paramref name="under"/> of them under it: the lowest all
+        /// the way, each over it a step less, so one looks down into every one of them.
+        /// </summary>
+        public static float Stair(int under, int open) => open < 2 ? 1f : 1f - StairMost * under / (open - 1);
+
+        /// <summary>The top drawer of such a stair stays in by this share of its travel.</summary>
+        const float StairMost = 0.6f;
+
+        /// <summary>
+        /// How far open a part knocked open is (0 shut … 1), <paramref name="t"/> (0…1) of its time gone: flung open, it is out
+        /// by <see cref="FlungBy"/>, springs back off its stop a little and comes to rest.
+        /// </summary>
+        public static float Flung(float t)
+        {
+            t = Mathf.Clamp01(t);
+            if (t < FlungBy)
+            {
+                float left = 1f - t / FlungBy;
+                return 1f - left * left;
+            }
+            return 1f - SpringsBack * Mathf.Sin(Mathf.PI * (t - FlungBy) / (1f - FlungBy));
+        }
+
+        /// <summary>A part knocked open is out by this share of its time; it springs back by this share of its way.</summary>
+        public const float FlungBy = 0.6f;
+        const float SpringsBack = 0.09f;
+
+        /// <summary>
         /// How far out a drawer is (pure): <paramref name="open"/> of its travel (0 shut … 1 open), but no further in than
         /// <paramref name="ajar"/> of <see cref="AjarGap"/> (0 … 1: left ajar) — pushed back, it slides in and stops there.
         /// </summary>
@@ -173,10 +202,6 @@ namespace Stealth.Items
             return result;
         }
 
-        /// <summary>
-        /// Where loot hidden behind a part appears: in a drawer — on its bottom where it is pulled out to; in a locker — on
-        /// the floor of the compartment behind the door.
-        /// </summary>
         /// <summary>Size of one cell of a loot item, metres.</summary>
         public const float ItemCell = 0.22f;
 
@@ -226,6 +251,29 @@ namespace Stealth.Items
             return (pos, stand);
         }
 
+        /// <summary>
+        /// Where a thing hidden behind a part begins to fly when the part is knocked open (pure): turned and as high as it lies
+        /// behind it (<see cref="LootPose"/>), but just before the part's front — from farther in it would hit the drawer's
+        /// own front, or the compartment's sides.
+        /// </summary>
+        public static (Vector3 pos, Quaternion rot) ThrownFrom(Vector3 size, Bounds part, Vector3 forward, float depth, bool drawer, float floorY = 0f)
+        {
+            var (pos, rot) = LootPose(size, part, forward, depth, drawer, floorY);
+            forward.y = 0;
+            forward.Normalize();
+            var middle = pos + rot * Vector3.up * (size.y / 2f);
+            float half = (drawer ? Mathf.Min(size.x, size.z) : size.y) / 2f;
+            float front = Vector3.Dot(part.center, forward) + Vector3.Dot(part.extents, Abs(forward));
+            return (pos + forward * (front + ThrownGap + half - Vector3.Dot(middle, forward)), rot);
+        }
+
+        /// <summary>Room between a front and what begins to fly before it, metres.</summary>
+        const float ThrownGap = 0.03f;
+
+        /// <summary>
+        /// Where loot hidden behind a part appears: in a drawer — on its bottom where it is pulled out to; in a locker — on
+        /// the floor of the compartment behind the door.
+        /// </summary>
         public static Vector3 LootSpot(Bounds part, Vector3 forward, float floorY, bool drawer, float travel = DrawerTravel)
         {
             forward.y = 0;
@@ -274,7 +322,7 @@ namespace Stealth.Items
         /// </summary>
         public static float HideChance(int want, int hidden, int left) => left <= 0 ? 0f : Mathf.Clamp01((want - hidden) / (float)left);
 
-        static Vector3 Abs(Vector3 v) => new(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
+        public static Vector3 Abs(Vector3 v) => new(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
 
         /// <summary>A part named <c>&lt;Role&gt;Door{k}</c> (not the door itself, <c>BodyDoor{k}</c>) belongs to door k.</summary>
         public static bool Follows(string name, string what, out int k)

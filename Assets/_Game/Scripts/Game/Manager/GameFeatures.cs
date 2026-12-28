@@ -81,6 +81,7 @@ namespace Stealth.Game
                     var (prop, part) = OpenKeys.StoragePartOf(index);
                     m_Game.Locks.ToggleStorageServer(player, prop, part);
                     return;
+                case UseKind.FurnitureHit: m_Game.Locks.HitOpenServer(player, index); return;
             }
             var thing = Interactable.Find(kind, index);
             if (thing == null) return;

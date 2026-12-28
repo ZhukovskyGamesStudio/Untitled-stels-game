@@ -5,6 +5,7 @@ using Stealth.Configs;
 using Stealth.Items;
 using Stealth.Level;
 using Stealth.Player;
+using Stealth.Vehicles;
 using UnityEditor;
 using UnityEditor.Media;
 using UnityEditor.SceneManagement;
@@ -16,7 +17,7 @@ namespace Stealth.EditorTools
     /// Films of the hands at work on the game's own things (<see cref="HumanRigWork"/>, <see cref="HandWorkRules"/>), without
     /// the game: a door pushed and one pulled open by the lever, one shut from its own doorway, a crawl way's grille unscrewed
     /// from the room and from inside the wall's other side, a console with three and with six monitors typed at, a map read at one and at a kiosk, a safe's code
-    /// pressed, its dial turned — out of the person's own eyes (above), as a teammate sees it and close up (below: the body as the others have it, which bends more), 30 frames
+    /// pressed, its dial turned, furniture knocked open with every kind of blow, the things used with one press (drawers, cupboards, other doors, the van's, the hatch, the vault's wheel, a lever, a switch, a ceiling grate) — out of the person's own eyes (above), as a teammate sees it and close up (below: the body as the others have it, which bends more), 30 frames
     /// a second → Logs/poses/_work/&lt;who&gt;_&lt;scene&gt;.mp4 (and its frames in the folder of that name), and in the log how far the hand is off its place. The timing is the
     /// game's: the same rules say when the use goes off and when the hand lets go; only who walks and looks where is acted.
     /// <c>ONLY=door,grille</c>, <c>WHO=backend</c>, <c>WEAR=parka,cargo</c> (over their own clothes). In batch with graphics: <c>Tools/human_work.sh</c>.
@@ -24,7 +25,8 @@ namespace Stealth.EditorTools
     public static class HumanWorkSheet
     {
         const int W = 1280, H = 720;
-        const float Dt = 1f / 30f;
+        /// <summary>A frame's time: 30 a second; FPS=60 — as a game draws them (a rule that looks a frame ahead sees more of a quick move).</summary>
+        static readonly float Dt = 1f / (int.TryParse(System.Environment.GetEnvironmentVariable("FPS"), out int fps) ? fps : 30);
 
         /// <summary>The person filmed: what the game's player keeps for its rig, frame by frame.</summary>
         sealed class Actor
@@ -97,6 +99,8 @@ namespace Stealth.EditorTools
                     if (!Others) Anchor.SetLocalPositionAndRotation(HeldGripRules.AnchorFromEyes, HeldGripRules.AnchorTurn);
                     PlayerHand.WorkingEnd(Rig.Hold, Shape, Anchor.GetChild(0).localScale.x, out end, out tip);
                 }
+                Rig.Strike.Play(Act, Thing);
+                Rig.Strike.Step(Dt);
                 Rig.Work.Play(Act, Thing);
                 Rig.Work.Step(Dt, Others ? float.NaN : Share, Tuning.Player.Interaction.VentGrilleTime, holds, end, tip);
                 bool desk = Pose == BodyPose.Sit;
@@ -104,7 +108,7 @@ namespace Stealth.EditorTools
                 Rig.SeatFloor = Sink;
                 Rig.Pose(Speed, Crouch, false, desk ? DeskSeatRules.LooksDown : Pitch, desk, Pose, 0f, holds);
                 Rig.Settle();
-                Rig.Animator.SetFloat("Speed", Mathf.Lerp(Rig.Animator.GetFloat("Speed"), HumanMath.WalkSpeed(Speed, Pose != BodyPose.None), 0.3f)); // (the rig eases it by the game's clock, which stands still here)
+                Rig.Animator.SetFloat("Speed", Mathf.Lerp(Rig.Animator.GetFloat("Speed"), HumanMath.WalkSpeed(Speed, Pose != BodyPose.None), 1f - Mathf.Exp(-10.7f * Dt))); // (the rig eases it by the game's clock, which stands still here)
                 Rig.Animator.Update(Dt);
                 Rig.AfterAnimation(Dt);
                 // (the thing stays in the hand that was just drawn: in the game the view has moved before the hand goes to it)
@@ -145,9 +149,9 @@ namespace Stealth.EditorTools
             if (bottom > 0f) Box(set, paint, new Vector3(-width / 2f, 0f, -t), new Vector3(width / 2f, bottom, t));
         }
 
-        static System.Action<float> Door(Actor a, List<GameObject> set, Material wall, bool pull)
+        static System.Action<float> Door(Actor a, List<GameObject> set, Material wall, bool pull, string prefab = "WoodDoor")
         {
-            var go = Load("Level/WoodDoor");
+            var go = Load("Level/" + prefab);
             set.Add(go);
             var door = go.GetComponent<AutoDoor>();
             var handle = go.GetComponent<DoorHandle>();
@@ -175,9 +179,10 @@ namespace Stealth.EditorTools
                     Debug.Log($"[Work] door: a step of {(spot - a.At).magnitude:0.00} m, {job}, side {side}, the hand there in {a.Rig.Work.ReachTime:0.00} s, the door told in {wait:0.00} s, {a.Rig.Work.Stretch:0.00} arms away");
                 }
                 if (used < 0f && t >= begun + wait && t >= begun) used = t;
-                if (used >= 0f) open = Mathf.MoveTowards(open, 1f, Dt / door.SwingTime);
-                door.ShowSwing(open, 0f);
-                if (!over && used >= 0f && HandWorkRules.LetsGo(open, t - used, t - begun - a.Rig.Work.ReachTime, a.Rig.Work.Stretch, Tuning.Player.HandWork))
+                if (used >= 0f) open = Mathf.MoveTowards(open, 1f, Dt / (door.Swing != null ? door.SwingTime : AutoDoor.SlideTime));
+                if (door.Swing != null) door.ShowSwing(open, 0f);
+                else door.ShowSlide(open);
+                if (!over && used >= 0f && HandWorkRules.LetsGo(open, t - used, t - begun - a.Rig.Work.ReachTime, a.Rig.Work.Stretch, a.Rig.Work.Nears, Tuning.Player.HandWork))
                 {
                     over = true;
                     a.Act = default;
@@ -479,6 +484,178 @@ namespace Stealth.EditorTools
             };
         }
 
+        /// <summary>
+        /// A piece of furniture knocked open (<see cref="HitRules"/>): walked up to from a step away and a little aside, struck,
+        /// its doors and drawers flying open as the blow lands, and the body getting over it.
+        /// </summary>
+        static System.Action<float> Hit(Actor a, List<GameObject> set, Material wall, string prop, HitMove move, bool left = false, float hung = 0f)
+        {
+            var go = Load("Props/" + prop);
+            set.Add(go);
+            go.transform.position = Vector3.up * hung;
+            Box(set, wall, new Vector3(-2.5f, 0f, -0.8f), new Vector3(2.5f, 2.8f, -0.45f));
+            var storage = go.GetComponent<Storage>();
+            storage.Configure(0);
+            a.At = new Vector3(0.12f, 0f, 1.15f);
+            a.Yaw = 180f;
+            a.Thing = storage;
+            Physics.SyncTransforms(); // (its top is felt for)
+            var piece = storage.PieceFor(a.At, out var on);
+            Debug.Log($"[Work] hit {prop}: fronts from {piece.Low:0.00} to {piece.High:0.00} m, its top {piece.Top:0.00}, {move} {(HitRules.Fits(move, piece) ? "fits" : "does not fit")}, lands at {HitRules.Height(move, piece):0.00}");
+            var spot = on.Point + on.Normal * HitRules.Before(move);
+            spot.y = 0f;
+            var s = Tuning.Player.FurnitureHit;
+            const float begun = 0.5f;
+            return t =>
+            {
+                a.LookAt = on.Point + Vector3.up * Mathf.Lerp(HitRules.Height(move, piece), 1.3f, 0.35f);
+                storage.StandFlung(t - begun - s.HoldTime);
+                if (t < begun || t > begun + s.HoldTime + s.RecoverTime) { (a.Act, a.Pose, a.Speed) = (default, BodyPose.None, 0f); return; }
+                a.Act = new HandAct(HandJob.Hit, left, UseKind.FurnitureHit, 0, HitRules.Count(move, 0));
+                if (t < begun + s.HoldTime) a.Walk(spot, 1.8f, 9f);
+                else a.Speed = 0f;
+                if ((spot - a.At).magnitude < 0.15f) a.Pose = BodyPose.Hit;
+            };
+        }
+
+        /// <summary>
+        /// A thing used with one press, as the game's player has it: a step up to it (or out of its way), the hand there, the
+        /// thing moving under it — <paramref name="pose"/>, 0…1 of its way in <paramref name="seconds"/> — and let go;
+        /// <paramref name="shut"/>: it stands open and is shut.
+        /// </summary>
+        static System.Action<float> Used(Actor a, Component on, IHandThing thing, Vector3 from, float seconds, System.Action<float> pose, bool shut = false, bool rightHolds = false)
+        {
+            const float begun = 0.5f;
+            float start = shut ? 1f : 0f, open = start, wait = 0f, used = -1f, usedOpen = 0f;
+            pose(start);
+            a.Thing = on;
+            a.At = from;
+            var job = thing.HandFor(from, false, out int side);
+            var spot = from;
+            bool over = false;
+            return t =>
+            {
+                var place = thing.HandOn(job, side).Point;
+                a.LookAt = Vector3.Lerp(place, new Vector3(place.x, from.y + 1.35f, place.z), over ? 0.7f : 0.15f);
+                if (t >= begun && a.Act.Job == HandJob.None && !over)
+                {
+                    usedOpen = thing.OpenShare;
+                    a.Act = new HandAct(job, HandWorkRules.Left(rightHolds, a.Go.transform.InverseTransformPoint(place).x, null), thing.Kind, thing.Index, 1);
+                    a.Rig.Work.Play(a.Act, on);
+                    var step = a.Rig.Reach.ArmNow(a.Act.Left, out var shoulder, out _) ? HandThings.StepUp(thing, job, side, a.Act.Left, a.At, shoulder, Tuning.Player.HandWork) : Vector3.zero;
+                    wait = HandWorkRules.SendAfter(job, a.Rig.Work.ReachTime, false, Tuning.Player.HandWork, thing.WalksUp > 0f ? step.magnitude : 0f);
+                    spot = a.At + step;
+                    Debug.Log($"[Work] {on.name}: {job}, side {side}, at {place.y:0.00} m, a step of {(spot - a.At).magnitude:0.00} m, the hand there in {a.Rig.Work.ReachTime:0.00} s, used in {wait:0.00} s, {a.Rig.Work.Stretch:0.00} arms away");
+                }
+                if (used < 0f && t >= begun + wait) used = t;
+                if (used >= 0f) pose(open = Mathf.MoveTowards(open, 1f - start, Dt / seconds));
+                float touched = t - begun - a.Rig.Work.ReachTime, moved = Mathf.Max(Mathf.Abs(thing.OpenShare - usedOpen), Mathf.SmoothStep(0f, 1f, Mathf.Abs(open - start)));
+                if (!over && used >= 0f && (job == HandJob.Press ? touched >= HandContact.TapTime
+                    : shut && job == HandJob.Lever ? HandWorkRules.LetsGoShut(moved, t - used, Tuning.Player.HandWork)
+                    : HandWorkRules.LetsGo(moved, t - used, touched, a.Rig.Work.Stretch, a.Rig.Work.Nears, Tuning.Player.HandWork)))
+                {
+                    over = true;
+                    a.Act = default;
+                    Debug.Log($"[Work] {on.name}: let go {t - used:0.00} s after it, {open:0.00} of its way, {a.Rig.Work.Stretch:0.00} arms away");
+                }
+                a.Walk(spot, a.StepPace, 10f);
+            };
+        }
+
+        /// <summary>A drawer or a door of a piece of furniture: the highest of its kind, or the lowest (<paramref name="low"/>).</summary>
+        static System.Action<float> Part(Actor a, List<GameObject> set, Material wall, string prop, bool drawer, bool low = false, bool shut = false)
+        {
+            var go = Load("Props/" + prop);
+            set.Add(go);
+            Box(set, wall, new Vector3(-2.5f, 0f, -0.8f), new Vector3(2.5f, 2.8f, -0.45f));
+            var storage = go.GetComponent<Storage>();
+            storage.Configure(0);
+            var parts = Enumerable.Range(0, storage.PartCount).Where(p => storage.IsDrawer(p) == drawer).OrderBy(p => storage.ClosedMiddle(p).y).ToArray();
+            int part = low ? parts[0] : parts[^1];
+            var thing = storage.PartAt(part);
+            var from = storage.ClosedMiddle(part) + storage.Front * (shut ? 1.05f : 0.85f);
+            return Used(a, storage, thing, new Vector3(from.x + 0.1f, 0f, from.z), StorageMath.OpenSeconds, t => storage.StandPart(part, t), shut);
+        }
+
+        /// <summary>A thing's set turned about so that its place for the hand is over the middle of the stage, facing +Z.</summary>
+        static void Centre(GameObject go, IHandThing thing, HandJob job, int side)
+        {
+            var way = Vector3.ProjectOnPlane(thing.HandOn(job, side).Normal, Vector3.up);
+            if (way.sqrMagnitude > 0.01f) go.transform.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(way, Vector3.forward, Vector3.up), Vector3.up) * go.transform.rotation;
+            var at = thing.HandOn(job, side).Point;
+            go.transform.position -= new Vector3(at.x, 0f, at.z);
+        }
+
+        /// <summary>A door of the van by its outside handle.</summary>
+        static System.Action<float> VanDoor(Actor a, List<GameObject> set, int which, bool shut = false)
+        {
+            var go = Load("Vehicles/Van");
+            set.Add(go);
+            var leaves = go.GetComponent<Car>().Doors.Where(d => d != null && d.Door == which).ToArray();
+            var door = leaves[0];
+            var face = door.Bars[0]; // (its face outside; the handle may be on the leaf beside it)
+            door.HandFor(face.On.position + face.Face * 0.8f, false, out int side);
+            Centre(go, door, HandJob.Lever, side);
+            return Used(a, door, door, new Vector3(0.15f, 0f, shut ? 1.3f : 0.8f), door.Swing, t => { foreach (var d in leaves) d.Pose(t); }, shut);
+        }
+
+        /// <summary>The floor hatch's lid lifted by its bar.</summary>
+        static System.Action<float> HatchLid(Actor a, List<GameObject> set)
+        {
+            var go = Load("Level/ShaftHatch");
+            set.Add(go);
+            var hatch = go.GetComponent<ShaftHatch>();
+            Centre(go, hatch, HandJob.Lever, 0);
+            var rest = hatch.Lid.localRotation;
+            return Used(a, hatch, hatch, new Vector3(0.1f, 0f, 0.7f), ShaftHatch.SwingTime, t => hatch.Lid.localRotation = rest * Quaternion.Euler(ShaftHatch.OpenAngle * Mathf.SmoothStep(0f, 1f, t), 0f, 0f));
+        }
+
+        /// <summary>The vault's wheel hauled round with both hands.</summary>
+        static System.Action<float> VaultWheel(Actor a, List<GameObject> set)
+        {
+            var go = Load("Level/VaultDoor");
+            set.Add(go);
+            var handle = go.GetComponentInChildren<VaultHandle>();
+            go.transform.rotation = Quaternion.Euler(0f, 180f, 0f); // (its corridor's side to +Z)
+            return Used(a, handle, handle, new Vector3(0f, 0f, 1.1f), AutoDoor.VaultSpinTime, handle.Door.StandWheel);
+        }
+
+        /// <summary>The sewer gate's lever pulled down.</summary>
+        static System.Action<float> SewerLever(Actor a, List<GameObject> set)
+        {
+            var go = Load("Level/Sewer/Gate");
+            set.Add(go);
+            var lever = go.GetComponentInChildren<GateLever>();
+            Centre(go, lever, lever.HandFor(lever.Point + lever.transform.forward, false, out int side), side);
+            var handle = lever.Gate.Handle;
+            var rest = handle.localRotation;
+            return Used(a, lever, lever, new Vector3(0.1f, 0f, 0.8f), 0.4f, t => handle.localRotation = rest * Quaternion.Euler(70f * Mathf.SmoothStep(0f, 1f, t), 0f, 0f));
+        }
+
+        /// <summary>A light switch by the door pressed.</summary>
+        static System.Action<float> Switch(Actor a, List<GameObject> set, Material wall)
+        {
+            var go = Load("Level/LightSwitch");
+            set.Add(go);
+            var lights = go.GetComponent<LightSwitch>();
+            Centre(go, lights, HandJob.Press, 0);
+            go.transform.position = new Vector3(go.transform.position.x, go.transform.position.y + 1.1f - lights.HandOn(HandJob.Press, 0).Point.y, go.transform.position.z);
+            Box(set, wall, new Vector3(-2.5f, 0f, -0.3f), new Vector3(2.5f, 2.8f, -0.02f));
+            return Used(a, lights, lights, new Vector3(0.25f, 0f, 0.95f), 0.1f, _ => { });
+        }
+
+        /// <summary>A ceiling grate's lid let down by the palm, off a chest-high piece under it, the right hand busy with its screwdriver.</summary>
+        static System.Action<float> CeilingGrate(Actor a, List<GameObject> set, Material wall)
+        {
+            const float ceiling = 2.8f, stand = 0.9f;
+            var go = Load("Level/VentGrate");
+            set.Add(go);
+            go.transform.position = Vector3.up * ceiling;
+            var grate = go.GetComponent<VentGrate>();
+            Box(set, wall, new Vector3(-0.45f, 0f, -0.45f), new Vector3(0.45f, stand, 0.45f));
+            return Used(a, grate, grate, new Vector3(0f, stand, 0.1f), 1f / 3f, t => grate.Lid.localRotation = Quaternion.Euler(t * 85f, 0f, 0f), rightHolds: true);
+        }
+
         [MenuItem("Stealth/Human Work Films")]
         public static void Render()
         {
@@ -532,6 +709,42 @@ namespace Stealth.EditorTools
                 new Scene { Name = "dial", Seconds = 4.8f, Make = (a, s) => Dial(a, s, plaster), Mate = (new Vector3(-1.5f, 1.3f, 1.5f), new Vector3(0f, 0.65f, 0.45f)), Close = (new Vector3(0.5f, 0.9f, 0.72f), new Vector3(-0.04f, 0.6f, 0.36f)) },
                 new Scene { Name = "power", Seconds = 9f, Make = (a, s) => Power(a, s, plaster), Mate = (new Vector3(-1.6f, 1.45f, 1.7f), new Vector3(0f, 0.8f, 0.4f)), Close = (new Vector3(0.62f, 1.1f, 0.85f), new Vector3(-0.02f, 0.72f, 0.3f)) },
             };
+            (Vector3, Vector3) hitMate = (new Vector3(-2.1f, 1.6f, 1.9f), new Vector3(0f, 0.95f, 0.45f)), hitClose = (new Vector3(2.2f, 1.35f, 0.7f), new Vector3(0f, 0.95f, 0.5f));
+            scenes = scenes.Concat(new[]
+            {
+                new Scene { Name = "hit_fist", Seconds = 3f, Make = (a, s) => Hit(a, s, plaster, "FilePedestal", HitMove.Fist), Mate = hitMate, Close = hitClose },
+                new Scene { Name = "hit_fist_high", Seconds = 3f, Make = (a, s) => Hit(a, s, plaster, "FilingCabinet", HitMove.Fist), Mate = hitMate, Close = hitClose },
+                new Scene { Name = "hit_kick", Seconds = 3f, Make = (a, s) => Hit(a, s, plaster, "Cabinet", HitMove.Kick), Mate = hitMate, Close = hitClose },
+                new Scene { Name = "hit_kick_left", Seconds = 3f, Make = (a, s) => Hit(a, s, plaster, "Dresser", HitMove.Kick, left: true), Mate = hitMate, Close = hitClose },
+                new Scene { Name = "hit_hip", Seconds = 3f, Make = (a, s) => Hit(a, s, plaster, "KitchenCounter", HitMove.Hip), Mate = hitMate, Close = hitClose },
+                new Scene { Name = "hit_head", Seconds = 3f, Make = (a, s) => Hit(a, s, plaster, "Lockers", HitMove.Head), Mate = hitMate, Close = hitClose },
+                new Scene { Name = "hit_slap", Seconds = 3f, Make = (a, s) => Hit(a, s, plaster, "WallCabinet", HitMove.Slap), Mate = hitMate, Close = hitClose },
+            }).ToArray();
+            // (things used with one press: the hand's place is over the middle of the stage, the person before it at +Z)
+            (Vector3, Vector3) useMate = (new Vector3(-2f, 1.6f, 1.9f), new Vector3(0f, 0.95f, 0.35f));
+            (Vector3, Vector3) At(float high) => (new Vector3(0.95f, high + 0.35f, 0.75f), new Vector3(0f, high, 0.12f));
+            scenes = scenes.Concat(new[]
+            {
+                new Scene { Name = "drawer", Seconds = 2.6f, Make = (a, s) => Part(a, s, plaster, "FilingCabinet", true), Mate = hitMate, Close = (new Vector3(1.05f, 1.5f, 0.85f), new Vector3(0f, 1.1f, 0.4f)) },
+                new Scene { Name = "drawer_low", Seconds = 3f, Make = (a, s) => Part(a, s, plaster, "FilingCabinet", true, low: true), Mate = hitMate, Close = (new Vector3(1.15f, 0.8f, 0.9f), new Vector3(0f, 0.35f, 0.4f)) },
+                new Scene { Name = "drawer_shut", Seconds = 2.6f, Make = (a, s) => Part(a, s, plaster, "FilingCabinet", true, shut: true), Mate = hitMate, Close = (new Vector3(1.05f, 1.5f, 0.85f), new Vector3(0f, 1.1f, 0.4f)) },
+                new Scene { Name = "cupboard", Seconds = 2.6f, Make = (a, s) => Part(a, s, plaster, "Lockers", false), Mate = hitMate, Close = (new Vector3(1.05f, 1.6f, 0.9f), new Vector3(0f, 1.15f, 0.35f)) },
+                new Scene { Name = "cupboard_shut", Seconds = 2.6f, Make = (a, s) => Part(a, s, plaster, "Lockers", false, shut: true), Mate = hitMate, Close = (new Vector3(1.05f, 1.6f, 0.9f), new Vector3(0f, 1.15f, 0.35f)) },
+                new Scene { Name = "sink", Seconds = 2.6f, Make = (a, s) => Part(a, s, plaster, "KitchenSink", false), Mate = hitMate, Close = (new Vector3(1.05f, 1.1f, 0.9f), new Vector3(0f, 0.6f, 0.35f)) },
+                new Scene { Name = "washer", Seconds = 2.6f, Make = (a, s) => Part(a, s, plaster, "WashingMachine", false), Mate = hitMate, Close = (new Vector3(1.05f, 1.1f, 0.9f), new Vector3(0f, 0.55f, 0.35f)) },
+                new Scene { Name = "wall_open", Seconds = 2.6f, Make = (a, s) => Part(a, s, plaster, "WallCabinet", false), Mate = hitMate, Close = (new Vector3(1.05f, 1.9f, 0.9f), new Vector3(0f, 1.55f, 0.2f)) },
+                new Scene { Name = "wall_shut", Seconds = 2.6f, Make = (a, s) => Part(a, s, plaster, "WallCabinet", false, shut: true), Mate = hitMate, Close = (new Vector3(1.05f, 1.9f, 0.9f), new Vector3(0f, 1.55f, 0.2f)) },
+                new Scene { Name = "door_slide", Seconds = 2.8f, Make = (a, s) => Door(a, s, plaster, false, "AutoDoor"), Mate = (new Vector3(2.1f, 1.65f, -2.1f), new Vector3(0f, 1.05f, -0.2f)), Close = (new Vector3(0.75f, 1.35f, -0.75f), new Vector3(0f, 1f, -0.05f)) },
+                new Scene { Name = "door_street", Seconds = 2.8f, Make = (a, s) => Door(a, s, plaster, false, "ExteriorDoor"), Mate = (new Vector3(2.1f, 1.65f, -2.1f), new Vector3(0f, 1.05f, -0.2f)), Close = (new Vector3(0.75f, 1.35f, -0.75f), new Vector3(0.2f, 1f, -0.05f)) },
+                new Scene { Name = "van_cab", Seconds = 3f, Make = (a, s) => VanDoor(a, s, CarDoors.Driver), Mate = (new Vector3(-2.4f, 1.7f, 2.4f), new Vector3(0f, 1f, 0.4f)), Close = At(1.05f) },
+                new Scene { Name = "van_slide", Seconds = 3f, Make = (a, s) => VanDoor(a, s, CarDoors.Slide), Mate = (new Vector3(-2.4f, 1.7f, 2.4f), new Vector3(0f, 1f, 0.4f)), Close = At(1.05f) },
+                new Scene { Name = "van_rear", Seconds = 3f, Make = (a, s) => VanDoor(a, s, CarDoors.Rear), Mate = (new Vector3(-2.4f, 1.7f, 2.4f), new Vector3(0f, 1f, 0.4f)), Close = At(1.05f) },
+                new Scene { Name = "hatch", Seconds = 3f, Make = (a, s) => HatchLid(a, s), Mate = (new Vector3(-2f, 1.4f, 1.8f), new Vector3(0f, 0.6f, 0.2f)), Close = (new Vector3(1.1f, 0.8f, 0.7f), new Vector3(0f, 0.15f, 0f)) },
+                new Scene { Name = "vault", Seconds = 3.4f, Make = (a, s) => VaultWheel(a, s), Mate = useMate, Close = At(1.15f) },
+                new Scene { Name = "gate_lever", Seconds = 2.6f, Make = (a, s) => SewerLever(a, s), Mate = useMate, Close = At(1.2f) },
+                new Scene { Name = "switch", Seconds = 2.4f, Make = (a, s) => Switch(a, s, plaster), Mate = useMate, Close = At(1.1f) },
+                new Scene { Name = "grate", Seconds = 2.8f, Make = (a, s) => CeilingGrate(a, s, plaster), Mate = (new Vector3(-2.2f, 2.1f, 2f), new Vector3(0f, 2f, 0.1f)), Close = (new Vector3(1f, 2.3f, 0.9f), new Vector3(0f, 2.6f, 0.1f)) },
+            }).ToArray();
             cam.targetTexture = big;
             cam.Render();
             cam.Render(); // (the first renders light the floor wrong)
@@ -574,7 +787,7 @@ namespace Stealth.EditorTools
                     {
                         direct(0f);
                         a.Yaw = Mathf.Atan2(a.LookAt.x - a.At.x, a.LookAt.z - a.At.z) * Mathf.Rad2Deg;
-                        for (int n = 0; n < 30; n++) a.Frame(); // (standing before it, the take settled)
+                        for (float t = 0f; t < 1f; t += Dt) a.Frame(); // (standing before it, the take settled)
                     }
                     var (own, others) = (cast[0].a, cast[1].a);
                     for (int n = 0; n < Mathf.RoundToInt(scene.Seconds / Dt); n++)
@@ -618,7 +831,7 @@ namespace Stealth.EditorTools
             Debug.Log($"[Work] films in {dir}");
         }
 
-        /// <summary>The frame's numbers: the act, how far each hand is off where it is wanted, the tool's end off its screw, the elbows' and the wrists' bends.</summary>
+        /// <summary>The frame's numbers: the act, how far each hand is off where it is wanted, the tool's end off its screw, the elbows' and the wrists' bends (g: by the whole of the grip, held out to it or not).</summary>
         static void Say(string who, string scene, int n, Actor a)
         {
             var rig = a.Rig;
@@ -636,11 +849,11 @@ namespace Stealth.EditorTools
                 float off = rig.Reach.Reaching(left) ? (hand.position - goal).magnitude : 0f;
                 string at = rig.Reach.Reaching(left) ? $"{off * 1000f:0} mm" : "free";
                 if (a.Screens != null) at += $" {rig.Work.StretchTo(left, a.Screens.Keyboard.position):0.00} arms";
-                return $"{at} e{elbow:0} w{wrist:0}";
+                return $"{at} e{elbow:0} w{wrist:0} g{rig.Reach.GripBend(left):0}";
             }
             string tool = "";
             if (a.Anchor != null && rig.Tool.Weight > 0.99f) tool = $" tool {(a.Anchor.TransformPoint(rig.Tool.End) - rig.Tool.Point).magnitude * 1000f:0} mm {rig.Work.StretchTo(false, rig.Tool.Point):0.00} arms, held {(rig.HandR.position - a.Anchor.TransformPoint(rig.Hold.Wrist)).magnitude * 1000f:0} mm off";
-            Debug.Log($"[WorkFrame] {who} {scene} {n * Dt:0.00} {a.Act.Job} L {Off(true)} | R {Off(false)}{tool} | eyes {a.Head.position.y:0.00} hips {rig.Hips.position.y:0.00} lean {rig.Reach.m_Leant:0} | view {Mathf.Abs(a.Head.position.z):0.00} m off the wall, {(a.Head.position - rig.EyesNow()).magnitude * 1000f:0} mm off the eyes, {a.Fov:0} wide, at {a.At.x:0.00} {a.At.z:0.00}");
+            Debug.Log($"[WorkFrame] {who} {scene} {n * Dt:0.000} {a.Act.Job} L {Off(true)} | R {Off(false)}{tool} | eyes {a.Head.position.y:0.00} hips {rig.Hips.position.y:0.00} lean {rig.Reach.m_Leant:0} | view {Mathf.Abs(a.Head.position.z):0.00} m off the wall, {(a.Head.position - rig.EyesNow()).magnitude * 1000f:0} mm off the eyes, {a.Fov:0} wide, at {a.At.x:0.00} {a.At.z:0.00}");
         }
 
         /// <summary>The body as the others see it, or as its owner does (no head, the own skin).</summary>

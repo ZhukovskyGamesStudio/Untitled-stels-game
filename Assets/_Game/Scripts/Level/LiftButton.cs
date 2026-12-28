@@ -23,6 +23,9 @@ namespace Stealth.Level
         public override float Reach => 1.5f;
         public override Transform ReachRoot => Cab != null ? Cab : transform;
 
+        protected override HandJob PressedBy => HandJob.Press;
+        internal override bool AmongKeys => InCab;
+
         static float FloorTime => Configs.Tuning.Level.Building.LiftFloorTime;
         static float DoorTime => Configs.Tuning.Level.Building.LiftDoorTime;
 

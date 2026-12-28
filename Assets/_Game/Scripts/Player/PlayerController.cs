@@ -76,6 +76,8 @@ namespace Stealth.Player
         public PlayerHand Hand => m_HandPart ??= new PlayerHand(this);
         PlayerHandWork m_HandWorkPart;
         public PlayerHandWork HandWork => m_HandWorkPart ??= new PlayerHandWork(this);
+        PlayerFurnitureHit m_FurnitureHitPart;
+        public PlayerFurnitureHit FurnitureHit => m_FurnitureHitPart ??= new PlayerFurnitureHit(this);
         PlayerDeskSeat m_DeskSeatPart;
         public PlayerDeskSeat DeskSeat => m_DeskSeatPart ??= new PlayerDeskSeat(this);
         public PlayerPlacement Placement => m_PlacementPart ??= new PlayerPlacement(this);
@@ -445,6 +447,8 @@ namespace Stealth.Player
             if (Captivity.HoldCaptive()) input = new PlayerInputState { Look = input.Look };
             else if (CrackingSafe != null && !menu && !Downed) // at a safe's dial: crouched before it, still (the mouse turns the dial) but for the step up to it
                 Motor.Tick(new PlayerInputState { CrouchHeld = true, Move = HandWork.Walks ? input.Move : Vector2.zero }, true, false, Head, Camera, Time.deltaTime);
+            else if ((CrackingConsole != null || AtConsole != null) && HandWork.Walks && !menu && !Downed) // the step up to a vault's panel
+                Motor.Tick(new PlayerInputState { Move = input.Move }, true, false, Head, Camera, Time.deltaTime);
             else if (UsingTerminal != null && (HandWork.Walks || UsingTerminal.HasDial) && !menu && !Downed) // the last steps up to a terminal; before a power dial crouched, once they are there (and not up again for a last step)
                 Motor.Tick(new PlayerInputState { Move = HandWork.Walks ? input.Move : Vector2.zero, CrouchHeld = input.CrouchHeld || (UsingTerminal.HasDial && (Motor.IsCrouching || !HandWork.SteppingUp)) }, true, false, Head, Camera, Time.deltaTime);
             else
@@ -523,11 +527,12 @@ namespace Stealth.Player
 
         void UpdateInteractions()
         {
-            if (UiFocus.PauseMenu) { ReviveProgress = 0; ReviveTarget = null; return; }
+            if (UiFocus.PauseMenu) { ReviveProgress = 0; ReviveTarget = null; FurnitureHit.Stop(); return; }
             if (Controls.Pressed(GameAction.Unstuck) && !CursorMode) Placement.RequestUnstuck();
             if (Downed) { ReviveProgress = 0; ReviveTarget = null; SafeCracking.LeaveAllModes(); return; }
-            bool holdE = Controls.Held(GameAction.Interact) || DevFlags.AutoInteract;
-            if (UsingTerminal != null) { Terminals.UpdateTerminal(holdE); return; }
+            FurnitureHit.GiveWay();
+            bool holdE = (Controls.Held(GameAction.Interact) || DevFlags.AutoInteract) && !FurnitureHit.Strikes; // (a blow takes the whole body)
+            if (UsingTerminal != null) { FurnitureHit.Stop(); Terminals.UpdateTerminal(holdE); return; }
 
             Holds.UpdateRevive(holdE);
             Holds.UpdateHack(holdE);
@@ -535,7 +540,7 @@ namespace Stealth.Player
 
             var pcISafeMark = s_PcISafe.Auto(); SafeCracking.UpdateSafe(); pcISafeMark.Dispose();
             var pcIConsoleMark = s_PcIConsole.Auto(); VaultPanels.UpdateConsole(); pcIConsoleMark.Dispose();
-            var pcIStorageMark = s_PcIStorage.Auto(); UseActions.UpdateStorage(); pcIStorageMark.Dispose();
+            var pcIStorageMark = s_PcIStorage.Auto(); UseActions.UpdateStorage(); FurnitureHit.UpdateHit(Time.deltaTime); pcIStorageMark.Dispose();
             var pcITerminalMark = s_PcITerminal.Auto(); Terminals.UpdateTerminal(holdE); pcITerminalMark.Dispose();
             var pcIUseMark = s_PcIUse.Auto(); UseActions.UpdateUse(holdE); pcIUseMark.Dispose();
             // the quick slots: 1–3 put their thing in the hand (not at a lock panel: its number keys are its own)

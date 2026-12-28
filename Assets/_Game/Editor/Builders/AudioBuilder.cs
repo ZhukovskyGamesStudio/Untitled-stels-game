@@ -224,7 +224,7 @@ namespace Stealth.EditorTools
                      b.HauntChild, b.HauntGiggle, b.HauntLaugh, b.HauntWhisperRu, b.HauntWhisperEn }
                 .Any(a => a == null || a.Length == 0 || a.Any(c => c == null))
             || new[] { b.UnlockUnit, b.DoorHeavyOpen, b.DoorHeavyShut, b.DrawerOpen, b.DrawerClose, b.SteelDrawerOpen, b.SteelDrawerClose, b.CupboardOpen, b.CupboardClose,
-                b.SteelCupboardOpen, b.SteelCupboardClose, b.SwitchOn, b.SwitchOff, b.HatchOpen, b.GrilleOff, b.SafeTick, b.Clank, b.Latch, b.TerminalKey, b.Bandage, b.Drink,
+                b.SteelCupboardOpen, b.SteelCupboardClose, b.FurnitureHitWood, b.FurnitureHitSteel, b.SwitchOn, b.SwitchOff, b.HatchOpen, b.GrilleOff, b.SafeTick, b.Clank, b.Latch, b.TerminalKey, b.Bandage, b.Drink,
                 b.TerminalGranted, b.TerminalHackDone, b.ConsoleSolved, b.VaultUnlocked,
                 b.MuleHappy, b.MuleSnore, b.MuleSniff, b.MuleSqueak, b.MuleLeap, b.MuleDrop, b.MuleHop, b.HauntBreath, b.HauntRing, b.HauntCrowd }
                 .Any(c => c == null);
@@ -293,6 +293,8 @@ namespace Stealth.EditorTools
             b.CupboardClose = Clip("Environment/cupboard_close");
             b.SteelCupboardOpen = Clip("Environment/steel_cupboard_open");
             b.SteelCupboardClose = Clip("Environment/steel_cupboard_close");
+            b.FurnitureHitWood = Clip("Environment/furniture_hit_wood");
+            b.FurnitureHitSteel = Clip("Environment/furniture_hit_steel");
             b.SwitchOn = Clip("Environment/switch_on");
             b.SwitchOff = Clip("Environment/switch_off");
             b.HatchOpen = Clip("Environment/hatch_open");

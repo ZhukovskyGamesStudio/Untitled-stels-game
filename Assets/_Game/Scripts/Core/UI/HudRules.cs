@@ -44,6 +44,9 @@ namespace Stealth.UI
         public bool SafeNear;
         /// <summary>A drawer / locker door looked at: what pressing E does with it (null if none).</summary>
         public string Storage { get; init; }
+        /// <summary>Furniture looked at that one blow knocks open, and how far the blow is (0..1; 0: not struck).</summary>
+        public bool Knockable { get; init; }
+        public float HitProgress { get; init; }
         /// <summary>A terminal in reach (and whether it can do anything).</summary>
         public bool NearTerminal { get; init; }
         public bool TerminalUsable { get; init; }
@@ -282,6 +285,7 @@ namespace Stealth.UI
                 return c.HasUse ? new Reticle(IconOf(c.UseKind), c.UseAvailable, c.UseAvailable && c.UseProgress > 0f ? c.UseProgress : -1f) : new Reticle(ReticleIcon.Dot);
             // in a net: E tears out of it whatever is under the crosshair - the ring fills while it is held
             if (c.Netted) return new Reticle(ReticleIcon.Hand, true, c.StruggleProgress);
+            if (c.HitProgress > 0f) return new Reticle(ReticleIcon.Hand, true, c.HitProgress);
             if (c.CanRevive) return new Reticle(ReticleIcon.Revive, true, c.ReviveProgress);
             if (c.CanHack && c.NeedsKeyboard && !c.Unscrew) return new Reticle(ReticleIcon.Hack, false); // dim: not with these hands
             if (c.CanHack && c.TakeCargo) return new Reticle(ReticleIcon.Hand, true, c.HackProgress);
@@ -332,6 +336,7 @@ namespace Stealth.UI
             Level.UseKind.Door => ReticleIcon.Door,
             Level.UseKind.Safe => ReticleIcon.Safe,
             Level.UseKind.StoragePart => ReticleIcon.Search,
+            Level.UseKind.FurnitureHit => ReticleIcon.Hand,
             _ => ReticleIcon.Dot,
         };
     }

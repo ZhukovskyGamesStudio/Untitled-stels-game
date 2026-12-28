@@ -306,9 +306,7 @@ class Poser:
         heel's end), the knee ahead. The thigh and the shin are bent by the two-bone rule in the plane the pelvis
         faces; the thigh is swung `spread` degrees out. Call it after the pelvis is posed."""
         foot, toe = self.rig.data.bones[f"foot.{sd}"], self.rig.data.bones[f"toe.{sd}"]
-        thigh, shin = self.rig.data.bones[f"thigh.{sd}"], self.rig.data.bones[f"shin.{sd}"]
-        pelvis = self.world("hips")[0]
-        left = pelvis @ Vector((1, 0, 0))
+        left = self.world("hips")[0] @ Vector((1, 0, 0))
         facing = Quaternion(Vector((0, 0, 1)), math.atan2(left.y, left.x))
         turn = Quaternion(Vector((1, 0, 0)), math.radians(heel))
         ankle, sole_ball = foot.head_local, Vector((toe.head_local.x, toe.head_local.y, 0.0))
@@ -317,6 +315,20 @@ class Poser:
         else:                                               # about the heel's end, the ball lifted
             end = Vector((ankle.x, ankle.y + HEEL_BACK, 0.0))
             to = Vector(ball) + facing @ ((end - sole_ball) + turn @ (ankle - end))
+        self._leg_to(sd, to, spread)
+        self.sole(sd, heel=heel, out=out)
+
+    def leg_to(self, sd, ankle, toes=0.0, out=0.0, spread=0.0):
+        """The leg of a side by where its ankle goes (the figure's axes), off the floor: a kick. The toes lifted `toes`
+        degrees over level (90: the sole looks ahead). Call it after the pelvis is posed."""
+        self._leg_to(sd, Vector(ankle), spread)
+        self.sole(sd, heel=-toes, out=out)
+
+    def _leg_to(self, sd, to, spread):
+        """The thigh and the shin by the two-bone rule, the ankle to `to`."""
+        foot = self.rig.data.bones[f"foot.{sd}"]
+        thigh, shin = self.rig.data.bones[f"thigh.{sd}"], self.rig.data.bones[f"shin.{sd}"]
+        pelvis = self.world("hips")[0]
         _, hip = self.world(f"thigh.{sd}")
         d = pelvis.inverted() @ (to - hip)                  # in the pelvis's own frame: -y its front, z up
         a, b = (thigh.tail_local - thigh.head_local).length, (foot.head_local - shin.head_local).length
@@ -329,7 +341,6 @@ class Poser:
         self.q[f"thigh.{sd}"] = Quaternion()
         self.bend(f"thigh.{sd}", fwd=math.degrees(ahead - rest_ahead), out=spread)
         self.rebend(f"shin.{sd}", fwd=-math.degrees(fold - (rest_ahead - rest_shin)))
-        self.sole(sd, heel=heel, out=out)
 
     def plant(self, sd, ball, heel=0.0, out=0.0):
         """`step`, with the thigh swung out (or in) as far as puts the ball of the foot at `ball` sideways too: `step`
@@ -519,6 +530,37 @@ def climb_limb(feet, over, parity):
         t = (f - start) / CLIMB_TRAVEL
         at, lift = _ease(t), math.sin(t * math.pi)
     return (2 * (whole + at) + parity) * RUNG_SPACING, lift
+
+
+def track(t, *keys):
+    """A value over a take: `keys` are (when, what[, how]) in order, `what` a number or a tuple of them (then a Vector).
+    `how` it comes to that key: "s" slow at both ends (the default), "hit" faster and faster — a blow lands at full
+    speed —, "out" fast at once and slowing down — what springs back from one."""
+    vec = isinstance(keys[0][1], (tuple, Vector))
+    val = (lambda v: Vector(v)) if vec else float
+    if t <= keys[0][0]:
+        return val(keys[0][1])
+    for (t0, a, *_), (t1, b, *how) in zip(keys, keys[1:]):
+        if t < t1:
+            u = (t - t0) / (t1 - t0)
+            u = {"s": _ease(u), "hit": u ** 2.6, "out": 1 - (1 - u) ** 2.6}[how[0] if how else "s"]
+            return val(a) * (1 - u) + val(b) * u
+    return val(keys[-1][1])
+
+
+def shake(t, a, b, times, amount=1.0):
+    """A shaking from `a` to `b` of the take, dying away: `times` there and back."""
+    if not a < t < b:
+        return 0.0
+    u = (t - a) / (b - a)
+    return amount * math.sin(u * times * 2 * math.pi) * (1 - u) ** 0.8 * min(1.0, u * 8)
+
+
+# The blows that knock furniture open (the game's HitRules: keep them the same): the blow lands at HIT of its take, the
+# body's middle this far before the piece's front (HitRules.Before); the take is for a piece of a middling height, the game
+# puts the fist, the sole or the palm on the very spot (HumanRigStrike).
+HIT = 0.5
+HIT_BEFORE = {"Fist": 0.50, "Kick": 0.78, "Hip": 0.36, "Head": 0.46, "Slap": 0.50}
 
 
 # A step's phase: the leg is furthest ahead at 90° and furthest behind at 270° — planted on the way back, in the air on
@@ -917,10 +959,211 @@ def animate(rig):
         P.bend("fingers.R", fwd=58)
         P.bend("thumb.R", fwd=22)
 
+    # ---- knocking furniture open (right-handed: the game mirrors them); played by phase: up to HIT the key is held, after
+    # it the body gets over the blow. Drawn larger than life: a long wind-up, a blow at full speed, and then it hurts.
+
+    def stance(dx=0.0, dy=0.0, dz=0.0, left=(0, 0, 0), right=(0, 0, 0), heel=(0.0, 0.0), out=9):
+        """The pelvis moved and the feet where they stand (IDLE_STANCE), each moved by its own (x out, y, z up). After the
+        hips are leaned: planted before it, the feet swing with the pelvis."""
+        P.move(dx=dx, dy=dy, dz=-IDLE_SOFT + dz)
+        ball = rig.data.bones["toe.L"].head_local.y
+        for s, sg, off, lift in (("L", 1.0, left, heel[0]), ("R", -1.0, right, heel[1])):
+            P.plant(s, ((IDLE_STANCE + off[0]) * sg, ball - IDLE_AHEAD * sg + off[1], off[2]), heel=lift, out=out)
+
+    def spine(fwd=0.0, side_=0.0, turn=0.0, neck=0.0, head=0.0, look=0.0, tilt=0.0):
+        """The trunk bowed, tipped and turned as a whole (the loins and the chest their shares), the neck and the head on it."""
+        P.lean("spine", fwd=2.2 + 0.5 * fwd, side_=0.5 * side_, turn=0.4 * turn)
+        P.lean("chest", fwd=2.2 + 0.5 * fwd, side_=0.5 * side_, turn=0.6 * turn)
+        P.lean("neck", fwd=-4.0 + neck, turn=0.4 * look)
+        P.lean("head", fwd=-2.5 + head, turn=0.6 * look, side_=tilt)
+
+    def hanging(s):
+        """Where a loose arm's wrist hangs (Idle's), for a take to start from and end at."""
+        q = {n: P.q[f"{n}.{s}"].copy() for n in ("shoulder", "upper_arm", "forearm")}
+        P.reach(s, fwd=-5, spread=0, twist=-8, out=13)
+        P.bend(f"forearm.{s}", fwd=22)
+        at = P.world(f"hand.{s}")[1]
+        for n, v in q.items():
+            P.q[f"{n}.{s}"] = v
+        return Vector((abs(at.x), at.y, at.z))
+
+    def hand(s, t, at, elbow, fingers, palm, fist, thumb=0.4):
+        """An arm by its wrist's way (`at`: keys of `track`, x out to its own side; None: where a loose arm hangs), the
+        elbow's lean, the hand's turn and how far it is closed (degrees), each over the take."""
+        hang = hanging(s)
+        keys = [(k[0], hang if k[1] is None else k[1], *k[2:]) for k in at]
+        w = track(t, *keys)
+        sg = 1.0 if s == "L" else -1.0
+        P.arm_to(s, (w.x * sg, w.y, w.z), elbow=tuple(track(t, *elbow)))
+        P.hand_face(s, tuple(track(t, *fingers)), tuple(track(t, *palm)))
+        c = track(t, *fist)
+        if c > 12:
+            P.bend(f"fingers.{s}", fwd=c)
+            P.bend(f"thumb.{s}", fwd=c * thumb)
+        else:
+            P.relax(s, fwd=max(4.0, c))
+
+    LOOSE, IN = (0.0, -0.12, -1.0), (-1.0, -0.15, 0.0)      # a hanging hand: its fingers down, its palm to the thigh
+    BACK = (0.35, 0.8, -0.6)                                # an elbow behind the body
+
+    def hit_fist(t):
+        """The fist comes down on the top: up on the toes with the fist high over the head, the other arm out for
+        balance, then all the weight behind it — and the hand hurts: it is shaken, held in the other one, blown on."""
+        y = -(HIT_BEFORE["Fist"] + 0.10) + 0.07             # (the wrist: the fist's middle is 7 cm before it)
+        rise = track(t, (0.10, 0), (0.36, 1), (0.42, 1), (HIT, 0, "hit"))
+        drop = track(t, (0.42, 0), (HIT, 1, "hit"), (0.58, 0.8), (0.72, 0))
+        ouch = track(t, (0.56, 0), (0.66, 1), (0.90, 1), (1, 0))
+        P.lean("hips", fwd=-4 * rise + 12 * drop + 5 * ouch, turn=-10 * rise + 8 * drop)
+        stance(dy=0.03 * rise - 0.05 * drop, dz=0.045 * rise - 0.07 * drop, heel=(26 * rise, 26 * rise), left=(0.02 * drop, 0, 0), right=(0.02 * drop, 0.03, 0))
+        spine(fwd=-12 * rise + 26 * drop + 14 * ouch, side_=6 * rise, turn=-16 * rise + 16 * drop, neck=8 * rise + 2 * drop + 10 * ouch,
+              head=6 * rise + 4 * drop + 8 * ouch + shake(t, 0.52, 0.62, 2, 5), look=10 * rise, tilt=8 * ouch * math.sin(t * 40) * 0.5)
+        jit = shake(t, 0.60, 0.86, 7)
+        hand("R", t, [(0.06, None), (0.24, (0.24, -0.12, 1.42)), (0.36, (0.20, -0.02, 1.94)), (0.42, (0.20, 0.0, 1.96)), (HIT, (0.10, y, 0.95), "hit"),
+                      (0.53, (0.10, y, 0.95)), (0.60, (0.10, -0.38, 1.20), "out"), (0.66, (0.02 + 0.03 * jit, -0.32, 1.24)), (0.90, (0.02, -0.30, 1.26)), (1, None)],
+             [(0.1, BACK), (0.36, (0.9, 0.1, 0.1)), (0.42, (0.9, 0.1, 0.1)), (HIT, (0.7, 0.4, -0.3)), (0.66, (0.6, 0.2, -1.0)), (1, BACK)],
+             [(0.08, LOOSE), (0.24, (-0.2, -0.3, 1.0)), (0.42, (-0.15, 0.25, 1.0)), (HIT, (-0.1, -1.0, -0.12), "hit"), (0.55, (-0.1, -1.0, -0.12)),
+              (0.64, (-0.3 + 0.5 * jit, -0.5, 0.8)), (0.90, (-0.35, -0.45, 0.85)), (1, LOOSE)],
+             [(0.08, IN), (0.24, (-0.5, -1.0, 0.0)), (0.42, (-0.8, -0.8, 0.1)), (HIT, (-1.0, 0.1, 0.0)), (0.64, (-0.5, 0.8, 0.1)), (0.90, (-0.5, 0.8, 0.1)), (1, IN)],
+             [(0.08, 7), (0.22, 84), (0.55, 84), (0.64, 20), (0.90, 26), (1, 7)])
+        hand("L", t, [(0.08, None), (0.36, (0.52, -0.22, 1.18)), (0.42, (0.54, -0.20, 1.20)), (HIT, (0.40, 0.12, 0.98), "hit"), (0.60, (0.30, -0.18, 1.05)),
+                      (0.70, (-0.02, -0.31, 1.16)), (0.90, (-0.02, -0.29, 1.18)), (1, None)],
+             [(0.1, BACK), (0.42, (0.5, 0.6, -0.8)), (0.7, (0.7, 0.2, -1.0)), (1, BACK)],
+             [(0.08, LOOSE), (0.36, (0.5, -0.9, 0.2)), (HIT, (0.4, 0.2, -0.9)), (0.70, (-0.7, -0.5, 0.55)), (0.90, (-0.7, -0.5, 0.55)), (1, LOOSE)],
+             [(0.08, IN), (0.36, (0.0, 0.0, -1.0)), (HIT, (-0.9, 0.2, 0.0)), (0.70, (-0.2, 0.9, 0.5)), (0.90, (-0.2, 0.9, 0.5)), (1, IN)],
+             [(0.08, 7), (0.36, 10), (0.62, 14), (0.70, 52), (0.90, 52), (1, 7)])
+
+    def hit_kick(t):
+        """The sole of a boot into the front: a knee drawn up to the chest, fists up, a yell's worth of leaning back —
+        the kick, and a hop back on one leg, the arms rowing for balance, the foot shaken before it is put down."""
+        y = -HIT_BEFORE["Kick"]
+        up = track(t, (0.10, 0), (0.34, 1), (0.42, 1), (HIT, 0.75, "hit"), (0.62, 0.8), (0.90, 0))
+        out_ = track(t, (0.42, 0), (HIT, 1, "hit"), (0.54, 1), (0.64, 0.25, "out"), (0.8, 0))
+        hop = abs(math.sin(max(0.0, min(1.0, (t - 0.58) / 0.30)) * 2 * math.pi)) * 0.05 * (1 if t < 0.88 else 0)
+        off = track(t, (HIT + 0.03, 0), (0.88, 0.07), (1, 0))           # (hopped back)
+        P.move(dx=0.075 * up, dy=0.02 * up - 0.10 * out_ + off, dz=-IDLE_SOFT - 0.03 * up + hop)
+        P.lean("hips", fwd=-10 * up - 10 * out_, side_=4 * up, turn=6 * up)
+        row = shake(t, 0.56, 0.92, 2.5)
+        spine(fwd=2 * up - 14 * out_ + 12 * row, side_=5 * up - 8 * row, turn=-8 * up + 14 * out_, neck=8 * up + 10 * out_, head=4 * up + 6 * out_, look=-4 * row)
+        ball = rig.data.bones["toe.L"].head_local.y
+        P.plant("L", (IDLE_STANCE - 0.05 * up, ball - IDLE_AHEAD + off, hop), heel=14 * up * (hop > 0.004), out=14)
+        ankle0 = Vector((-IDLE_STANCE, rig.data.bones["foot.R"].head_local.y + IDLE_AHEAD, rig.data.bones["foot.R"].head_local.z))
+        a = track(t, (0.06, ankle0), (0.20, (-0.12, 0.06, 0.24)), (0.34, (-0.10, -0.24, 0.66)), (0.42, (-0.10, -0.20, 0.68)), (HIT, (-0.09, y + 0.10, 0.46), "hit"),
+                  (0.54, (-0.09, y + 0.10, 0.46)), (0.66, (-0.10, -0.26, 0.42), "out"), (0.82, (-0.12, -0.16, 0.30)), (0.94, ankle0), (1, ankle0))
+        toes = track(t, (0.08, 0), (0.20, -30), (0.34, 25), (0.42, 40), (HIT, 80, "hit"), (0.54, 80), (0.66, 20), (0.82, 5), (0.94, 0)) + shake(t, 0.64, 0.88, 4, 26)
+        P.leg_to("R", a, toes=toes, out=6, spread=2 + 4 * up)
+        guard = [(0.08, 7), (0.26, 84), (0.54, 84), (0.64, 14), (0.9, 10), (1, 7)]
+        hand("R", t, [(0.06, None), (0.34, (0.16, -0.30, 1.36)), (0.42, (0.16, -0.28, 1.36)), (HIT, (0.34, 0.16, 1.06), "hit"), (0.62, (0.56, -0.06, 1.34 + 0.12 * row)),
+                      (0.78, (0.52, -0.12, 1.20 - 0.14 * row)), (1, None)],
+             [(0.1, BACK), (0.34, (0.6, 0.2, -1.0)), (HIT, (0.5, 0.8, -0.4)), (0.7, (0.3, 0.5, -1.0)), (1, BACK)],
+             [(0.08, LOOSE), (0.34, (-0.1, -0.5, 0.9)), (0.42, (-0.1, -0.5, 0.9)), (HIT, (0.0, -0.9, 0.3)), (0.64, (0.9, -0.3, 0.2)), (0.8, (0.7, -0.4, -0.3)), (1, LOOSE)],
+             [(0.08, IN), (0.34, (-0.9, 0.3, 0.0)), (HIT, (-1.0, 0.0, 0.1)), (0.64, (0.0, -0.2, -1.0)), (0.8, (0.0, -0.2, -1.0)), (1, IN)], guard)
+        hand("L", t, [(0.06, None), (0.34, (0.12, -0.40, 1.30)), (0.42, (0.12, -0.42, 1.30)), (HIT, (0.42, -0.24, 1.18), "hit"), (0.62, (0.60, -0.10, 1.26 - 0.14 * row)),
+                      (0.78, (0.54, -0.10, 1.22 + 0.12 * row)), (1, None)],
+             [(0.1, BACK), (0.34, (0.6, 0.2, -1.0)), (HIT, (0.6, 0.5, -0.8)), (0.7, (0.3, 0.5, -1.0)), (1, BACK)],
+             [(0.08, LOOSE), (0.34, (-0.1, -0.5, 0.9)), (0.42, (-0.1, -0.5, 0.9)), (HIT, (0.3, -0.8, 0.3)), (0.64, (0.9, -0.3, 0.2)), (0.8, (0.7, -0.4, -0.3)), (1, LOOSE)],
+             [(0.08, IN), (0.34, (-0.9, 0.3, 0.0)), (HIT, (-0.7, 0.0, -0.6)), (0.64, (0.0, -0.2, -1.0)), (0.8, (0.0, -0.2, -1.0)), (1, IN)], guard)
+
+    def hit_hip(t):
+        """The backside bumps it: turned side-on with the hands up out of the way, the hips swung far out and slammed
+        into the front — then a wiggle, pleased with itself, and round again."""
+        side_on = track(t, (0.06, 0), (0.28, 1), (0.78, 1), (0.98, 0))
+        away = track(t, (0.18, 0), (0.38, 1), (0.42, 1), (HIT, 0, "hit"))
+        bump = track(t, (0.42, 0), (HIT, 1, "hit"), (0.54, 1), (0.62, 0.35, "out"), (0.8, 0))
+        wig = shake(t, 0.58, 0.84, 2)
+        turn = 74 * side_on
+        dy = 0.15 * away - 0.145 * bump + 0.05 * wig
+        lift = 0.05 * (math.sin(math.pi * max(0.0, min(1.0, (t - 0.06) / 0.20))) + math.sin(math.pi * max(0.0, min(1.0, (t - 0.80) / 0.17))))
+        P.move(dy=dy, dx=0.03 * side_on, dz=-IDLE_SOFT - 0.05 * away - 0.035 * bump - 0.012 * abs(wig))
+        P.lean("hips", turn=turn)
+        # (side-on its left is ahead of it: what tips it to a side tips it to the piece or away from it)
+        P.lean("hips", side_=9 * away - 11 * bump + 9 * wig)
+        spine(fwd=3 * side_on, side_=-14 * away + 16 * bump - 12 * wig, turn=-14 * side_on, neck=2 * side_on, look=-52 * track(t, (0.10, 0), (0.30, 1), (0.62, 1), (0.86, 0)))
+        ball = rig.data.bones["toe.L"].head_local.y
+        for s, sg in (("L", 1.0), ("R", -1.0)):
+            a0 = Vector((IDLE_STANCE * sg, ball - IDLE_AHEAD * sg, 0.0))
+            a1 = Vector((0.12, 0.16, 0.0)) if sg > 0 else Vector((0.10, -0.10, 0.0))      # (side-on: one foot by the piece, one away from it)
+            p = a0 * (1 - side_on) + a1 * side_on
+            up = lift if sg > 0 else lift * 0.7
+            P.plant(s, (p.x, p.y, up), heel=(18 * away if sg < 0 else 14 * bump) + 60 * up, out=10)
+        fists = [(0.08, 7), (0.28, 40), (0.8, 40), (1, 7)]
+        c, d = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+
+        def held(x, ahead, z):
+            """A place by the turned body: x to its left, `ahead` of it."""
+            return Vector((x * c + ahead * d, dy + x * d - ahead * c, z))
+        for s, sg in (("L", 1.0), ("R", -1.0)):
+            hang = hanging(s)
+            w = side_on
+            up_at = held(sg * (0.20 + 0.03 * bump), 0.24, 1.30 + 0.05 * bump + 0.03 * wig * sg)
+            hang_at = Vector((hang.x * sg, hang.y, hang.z))
+            at = hang_at * (1 - w) + up_at * w
+            P.arm_to(s, at, elbow=tuple(Vector(BACK) * (1 - w) + Vector((0.8, 0.0, -0.8)) * w))
+            f = Vector((LOOSE[0] * sg, LOOSE[1], LOOSE[2])) * (1 - w) + (held(-0.25 * sg, 0.5, 0.8) - Vector((0, dy, 0))) * w
+            n = Vector((IN[0] * sg, IN[1], IN[2])) * (1 - w) + (held(-0.7 * sg, 0.7, 0.0) - Vector((0, dy, 0))) * w
+            P.hand_face(s, (f.x * sg, f.y, f.z), (n.x * sg, n.y, n.z))
+            k = track(t, *fists)
+            if k > 12:
+                P.bend(f"fingers.{s}", fwd=k)
+                P.bend(f"thumb.{s}", fwd=k * 0.4)
+            else:
+                P.relax(s)
+
+    def hit_head(t):
+        """The forehead against a tall door: it is looked at, the hands taken to its sides, the head drawn far back —
+        bang; and then the knees are soft, the head goes round and a hand rubs it."""
+        y = -HIT_BEFORE["Head"]
+        back = track(t, (0.10, 0), (0.36, 1), (0.42, 1), (HIT, 0, "hit"))
+        butt = track(t, (0.42, 0), (HIT, 1, "hit"), (0.53, 1), (0.60, 0, "out"))
+        daze = track(t, (0.53, 0), (0.62, 1), (0.84, 0.8), (1, 0))
+        ph = (t - 0.53) * 2 * math.pi * 3.2
+        P.lean("hips", fwd=-6 * back + 11 * butt - 3 * daze, side_=3 * daze * math.sin(ph + 0.6))
+        stance(dx=0.03 * daze * math.sin(ph), dy=0.06 * back - 0.09 * butt + 0.05 * daze + 0.015 * daze * math.cos(ph), dz=-0.02 * back - 0.03 * butt - 0.05 * daze,
+               left=(0, -0.04 * butt, 0), right=(0.01, 0.05, 0), heel=(0, 10 * butt))
+        spine(fwd=-22 * back + 31 * butt - 6 * daze + 4 * daze * math.cos(ph), side_=7 * daze * math.sin(ph), neck=-10 * back + 14 * butt + 4 * daze,
+              head=-12 * back + 17 * butt + 10 * daze * math.cos(ph + 0.8), look=14 * daze * math.sin(ph), tilt=12 * daze * math.sin(ph + 0.8))
+        hand("R", t, [(0.08, None), (0.34, (0.27, y + 0.09, 1.34)), (0.53, (0.27, y + 0.09, 1.34)), (0.66, (0.07, -0.10, 1.63)), (0.88, (0.07, -0.11, 1.63)), (1, None)],
+             [(0.1, BACK), (0.34, (0.7, 0.2, -1.0)), (0.66, (0.8, -0.3, -0.6)), (0.88, (0.8, -0.3, -0.6)), (1, BACK)],
+             [(0.08, LOOSE), (0.34, (0.05, -0.35, 1.0)), (0.53, (0.05, -0.35, 1.0)), (0.66, (-0.85, 0.0, 0.5)), (0.88, (-0.85, 0.0, 0.5)), (1, LOOSE)],
+             [(0.08, IN), (0.34, (-0.2, -1.0, -0.2)), (0.53, (-0.2, -1.0, -0.2)), (0.66, (0.0, 1.0, 0.0)), (0.88, (0.0, 1.0, 0.0)), (1, IN)],
+             [(0.08, 7), (0.34, 12), (0.88, 14), (1, 7)])
+        hand("L", t, [(0.08, None), (0.34, (0.27, y + 0.09, 1.34)), (0.53, (0.27, y + 0.09, 1.34)), (0.66, (0.44, -0.22, 1.02)), (0.86, (0.42, -0.18, 0.98)), (1, None)],
+             [(0.1, BACK), (0.34, (0.7, 0.2, -1.0)), (0.66, (0.4, 0.6, -0.8)), (1, BACK)],
+             [(0.08, LOOSE), (0.34, (0.05, -0.35, 1.0)), (0.53, (0.05, -0.35, 1.0)), (0.66, (0.6, -0.8, 0.0)), (0.86, (0.6, -0.8, -0.1)), (1, LOOSE)],
+             [(0.08, IN), (0.34, (-0.2, -1.0, -0.2)), (0.53, (-0.2, -1.0, -0.2)), (0.66, (0.0, 0.0, -1.0)), (0.86, (0.0, 0.0, -1.0)), (1, IN)],
+             [(0.08, 7), (0.34, 12), (0.88, 10), (1, 7)])
+
+    def hit_slap(t):
+        """The flat hand against something hung on a wall: a big swing from behind the shoulder, the other hand on the
+        hip — a slap, a shake of the hand, and the palms are dusted off."""
+        y = -HIT_BEFORE["Slap"]
+        wind = track(t, (0.08, 0), (0.36, 1), (0.42, 1), (HIT, 0, "hit"))
+        land = track(t, (0.42, 0), (HIT, 1, "hit"), (0.54, 1), (0.70, 0))
+        dust = track(t, (0.66, 0), (0.74, 1), (0.90, 1), (1, 0))
+        P.lean("hips", turn=-14 * wind + 10 * land)
+        stance(dx=-0.03 * wind + 0.03 * land, dy=0.03 * wind - 0.05 * land, dz=-0.015 * wind, right=(0, 0.05 * track(t, (0.05, 0), (0.25, 1), (0.8, 1), (1, 0)), 0), heel=(0, 16 * land))
+        spine(fwd=-3 * wind + 6 * land + 6 * dust, side_=-5 * wind, turn=-30 * wind + 26 * land, neck=0, head=10 * dust, look=26 * wind - 16 * land)
+        jit = shake(t, 0.55, 0.68, 4)
+        clap = 0.035 * abs(math.sin(max(0.0, t - 0.74) * 2 * math.pi * 11)) * dust
+        brush = 0.05 * math.sin(max(0.0, t - 0.74) * 2 * math.pi * 11) * dust
+        hand("R", t, [(0.06, None), (0.24, (0.42, 0.02, 1.28)), (0.36, (0.52, 0.20, 1.52)), (0.42, (0.52, 0.22, 1.54)), (HIT, (0.10, y + 0.035, 1.37), "hit"), (0.54, (0.10, y + 0.035, 1.37)),
+                      (0.62, (0.16 + 0.03 * jit, -0.32, 1.26), "out"), (0.74, (0.045 + clap, -0.33, 1.15 + brush)), (0.90, (0.045 + clap, -0.33, 1.15 + brush)), (1, None)],
+             [(0.1, BACK), (0.36, (0.7, 0.3, -0.9)), (HIT, (0.9, 0.1, -0.7)), (0.74, (0.8, 0.1, -0.9)), (1, BACK)],
+             [(0.08, LOOSE), (0.36, (0.35, 0.1, 1.0)), (0.42, (0.35, 0.15, 1.0)), (HIT, (-0.12, -0.05, 1.0)), (0.54, (-0.12, -0.05, 1.0)), (0.62, (-0.2 + 0.6 * jit, -0.6, 0.6)),
+              (0.74, (-0.1, -0.9, 0.35)), (0.90, (-0.1, -0.9, 0.35)), (1, LOOSE)],
+             [(0.08, IN), (0.36, (-0.3, -1.0, 0.1)), (0.42, (-0.3, -1.0, 0.1)), (HIT, (0.0, -1.0, -0.05)), (0.54, (0.0, -1.0, -0.05)), (0.62, (-0.4, -0.6, -0.5)), (0.74, (-1.0, 0.0, 0.0)),
+              (0.90, (-1.0, 0.0, 0.0)), (1, IN)],
+             [(0.08, 7), (0.30, 5), (0.90, 5), (1, 7)])
+        hand("L", t, [(0.06, None), (0.28, (0.235, -0.07, 1.02)), (0.60, (0.235, -0.07, 1.02)), (0.74, (0.045 + clap, -0.33, 1.15 - brush)), (0.90, (0.045 + clap, -0.33, 1.15 - brush)), (1, None)],
+             [(0.1, BACK), (0.28, (1.0, 0.5, -0.1)), (0.60, (1.0, 0.5, -0.1)), (0.74, (0.8, 0.1, -0.9)), (1, BACK)],
+             [(0.08, LOOSE), (0.28, (-0.5, -0.7, -0.5)), (0.60, (-0.5, -0.7, -0.5)), (0.74, (-0.1, -0.9, 0.35)), (0.90, (-0.1, -0.9, 0.35)), (1, LOOSE)],
+             [(0.08, IN), (0.28, (-0.8, 0.4, -0.2)), (0.60, (-0.8, 0.4, -0.2)), (0.74, (-1.0, 0.0, 0.0)), (0.90, (-1.0, 0.0, 0.0)), (1, IN)],
+             [(0.08, 7), (0.28, 30), (0.60, 30), (0.74, 6), (1, 7)])
+
     acts = [key("Idle", 240, idle), key("Walk", 32, walk), key("Run", 22, run), key("CrouchIdle", 90, crouch_idle),
             key("CrouchWalk", 30, crouch_walk), key("Down", 120, down), key("Sit", 90, sit),
             key("Climb", 48, climb), key("Terminal", 120, terminal), key("Work", 90, work),
-            key("Kneel", 90, kneel)]
+            key("Kneel", 90, kneel), key("HitFist", 57, hit_fist), key("HitKick", 57, hit_kick), key("HitHip", 57, hit_hip),
+            key("HitHead", 57, hit_head), key("HitSlap", 57, hit_slap)]
     rig.animation_data.action = None
     P.clear()
     P.apply()

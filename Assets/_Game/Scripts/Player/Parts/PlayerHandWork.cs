@@ -31,6 +31,9 @@ namespace Stealth.Player
         /// <summary>A screwdriver is on a grille's screws (the hand's own turning in the air is not needed: <see cref="PlayerHand.AnchorNow"/>).</summary>
         internal bool AtScrews => m_Act.Job == HandJob.Screws;
 
+        /// <summary>The hand turns a key in its lock.</summary>
+        internal bool AtLock => m_Act.Job == HandJob.Turn;
+
         /// <summary>The hands are on a terminal's keyboard, its touch screen or its dial: busy, nothing is held (every peer).</summary>
         internal bool AtKeys => m_Act.Job == HandJob.Keys;
 
@@ -56,6 +59,9 @@ namespace Stealth.Player
             rig.Work.Play(m_Act);
             Vector3 end = default, tip = default;
             bool tool = rightHolds && !bothHold && m_Player.Hand.WorkingEnd(out end, out tip);
+            rig.Strike.Play(m_Act);
+            rig.Strike.Step(Time.deltaTime);
+            if (bothHold) rig.Work.DropTool();
             rig.Work.Step(Time.deltaTime, m_Player.IsOwner ? m_Share : float.NaN, Tuning.Player.Interaction.VentGrilleTime, tool, end, tip);
         }
 
@@ -63,28 +69,32 @@ namespace Stealth.Player
 
         float m_ActTime;                 // since the act began
         float m_PressedAt = float.NegativeInfinity; // a key's last press
-        Interactable m_Waits;            // used, but the hand is not there yet
+        IHandThing m_Waits;            // used, but the hand is not there yet
         int m_WaitsIndex, m_WaitsAs;
-        float m_WaitLeft;
-        Interactable m_Last;             // the thing used last, and when
+        float m_WaitLeft, m_WaitsFrom;   // it goes off in, seconds; pressed from so far, metres
+        IHandThing m_Last;             // the thing used last, and when
         float m_LastAt = float.NegativeInfinity;
-        Interactable m_Used;             // what the act is about, how far open it was, and how long ago the use went off (−1: not yet)
+        IHandThing m_Used;             // what the act is about, how far open it was, and how long ago the use went off (−1: not yet)
         float m_UsedOpen, m_Since = -1f;
-        Interactable m_OutOf;            // shut with no hand on it (it has no handle, the hands are full): one still steps out of its way
+        IHandThing m_OutOf;            // shut with no hand on it (it has no handle, the hands are full): one still steps out of its way
 
         /// <summary>
         /// Owner: E on a thing. The hand goes to it and the use goes off when it is there; a thing with no place for a hand,
         /// or no hand free, is used at once.
         /// </summary>
-        internal void Use(Interactable target)
+        internal void Use(IHandThing target)
         {
+            // (on the way up to it already: pressed again out of impatience, it would go off with nobody at it)
+            if (ReferenceEquals(m_Waits, target) && target.WalksUp > 0f) return;
             Send(); // (one already on its way goes first: no press is lost, none overtakes another)
             m_OutOf = null;
             if (HandWorkRules.ShutsAlready(target.StandsAs == 0, target.OpenShare > 0.5f, ReferenceEquals(m_Last, target) ? Time.time - m_LastAt : float.PositiveInfinity)) return;
             if (!m_Player.Free) { GoesOff(target); return; }
             bool hurry = m_Player.Motor.IsSprinting && m_Player.Motor.HorizontalSpeed > m_Player.Motor.WalkSpeed;
             var job = target.HandFor(m_Player.transform.position, hurry, out _);
-            if (job == HandJob.None || !Begin(job, target))
+            // (it is walked up to — not at a run, nor crouched: nothing waits for a body that creeps)
+            bool walks = target.WalksUp > 0f && !hurry && !m_Player.Motor.IsCrouching;
+            if (job == HandJob.None || !Begin(job, target, walks))
             {
                 if (target.OpenShare > 0.5f) (m_OutOf, m_Count) = (target, (m_Count + 1) % HandAct.Steps);
                 GoesOff(target);
@@ -93,24 +103,25 @@ namespace Stealth.Player
             m_Waits = m_Used = target;
             m_WaitsIndex = target.Index;
             m_WaitsAs = target.StandsAs;
+            m_WaitsFrom = FlatMath.Distance(m_Player.transform.position, target.Point);
             m_UsedOpen = target.OpenShare;
             m_Since = -1f;
-            m_WaitLeft = HandWorkRules.SendAfter(job, m_Player.BodyView.Rig.Work.ReachTime, hurry, Settings);
+            m_WaitLeft = HandWorkRules.SendAfter(job, m_Player.BodyView.Rig.Work.ReachTime, hurry, Settings, walks ? QuickStep(null).magnitude : 0f);
             if (m_WaitLeft <= 0f) Send();
         }
 
-        /// <summary>A new act of a free hand; false: no body, no hand free, or the thing is too far off to stretch a hand out to it.</summary>
-        bool Begin(HandJob job, Interactable target)
+        /// <summary>A new act of a free hand; false: no body, no hand free, or the thing is too far off to stretch a hand out to it (and not <paramref name="walks"/>: walked up to first).</summary>
+        bool Begin(HandJob job, IHandThing target, bool walks = false)
         {
             var rig = m_Player.BodyView.Rig;
-            if (rig == null || m_BothHold) return false;
+            if (rig == null || m_BothHold || job == HandJob.Turn && !m_RightHolds) return false;
             target.HandFor(m_Player.transform.position, false, out int face);
             var point = target.HandOn(job, face).Point;
             float side = m_Player.transform.InverseTransformPoint(point).x;
             bool goesOn = m_Act.Job is HandJob.Ready or HandJob.Press && m_Act.Kind == target.Kind;
             m_Count = (m_Count + 1) % HandAct.Steps;
-            var act = new HandAct(job, HandWorkRules.Left(m_RightHolds, side, goesOn ? m_Act.Left : null), target.Kind, target.Index, job == HandJob.Ready ? 0 : m_Count);
-            if (act.Packed == 0 || !HandWorkRules.Shows(rig.Work.StretchTo(act.Left, point))) return false;
+            var act = new HandAct(job, job != HandJob.Turn && HandWorkRules.Left(m_RightHolds, side, goesOn ? m_Act.Left : null), target.Kind, target.Index, job == HandJob.Ready ? 0 : m_Count);
+            if (act.Packed == 0 || !walks && !HandWorkRules.Shows(rig.Work.StretchTo(act.Left, point))) return false;
             rig.Work.Play(act);
             m_Act = act;
             m_ActTime = 0f;
@@ -119,7 +130,7 @@ namespace Stealth.Player
         }
 
         /// <summary>The use itself, told to the game.</summary>
-        void GoesOff(Interactable target)
+        void GoesOff(IHandThing target)
         {
             m_Last = target;
             m_LastAt = Time.time;
@@ -133,9 +144,12 @@ namespace Stealth.Player
             var target = m_Waits;
             m_Waits = null;
             m_Since = 0f;
-            if (target == null || target.Index != m_WaitsIndex || !target.Usable(m_Player)) return;
+            if (!target.Stands || target.Index != m_WaitsIndex || !target.Usable(m_Player)) return;
             if (HandWorkRules.StillGoes(target.StandsAs == m_WaitsAs, ReferenceEquals(m_Last, target) ? Time.time - m_LastAt : float.PositiveInfinity, m_UsedOpen > 0.5f)) GoesOff(target);
         }
+
+        /// <summary>The player walks off from a thing whose use waits for the hand: it goes off at once, still in reach — not dropped without a word.</summary>
+        bool LeavesBehind(IHandThing thing) => m_GoesOff && HandThings.Is(thing) && HandWorkRules.LeftBehind(FlatMath.Distance(m_Player.transform.position, thing.Point), m_WaitsFrom);
 
         float m_Share;
         int m_WorksFrame = -1;
@@ -159,12 +173,19 @@ namespace Stealth.Player
             if (!m_Player.Free)
             {
                 Send(); // (pressed before that: not lost)
+                m_Player.FurnitureHit.Stop();
                 m_Act = default;
+                return;
+            }
+            if (m_Player.FurnitureHit.Strikes)
+            {
+                Send();
+                m_Act = m_Player.FurnitureHit.Act;
                 return;
             }
             m_ActTime += dt;
             if (m_Since >= 0f && !(PullsShut && Walks)) m_Since += dt; // (stepping out of the doorway: it shuts as soon as they are out)
-            if (!ReferenceEquals(m_Waits, null) && (m_WaitLeft -= dt) <= 0f) Send();
+            if (!ReferenceEquals(m_Waits, null) && ((m_WaitLeft -= dt) <= 0f || LeavesBehind(m_Waits))) Send();
 
             var terminal = m_Player.UsingTerminal;
             if (terminal != null && terminal.WorkedAt != null)
@@ -195,7 +216,8 @@ namespace Stealth.Player
             {
                 HandJob.None or HandJob.Ready => false,
                 HandJob.Press => rig == null || (m_ActTime >= rig.Work.ReachTime + HandContact.TapTime && ReferenceEquals(m_Waits, null)),
-                HandJob.Lever or HandJob.Shove => rig == null || m_Used == null || LetsGo(rig, Mathf.Abs(m_Used.OpenShare - m_UsedOpen)),
+                HandJob.Turn => rig == null || HandWorkRules.KeyDone(m_ActTime),
+                HandJob.Lever or HandJob.Shove => rig == null || !HandThings.Is(m_Used) || LetsGo(rig, Mathf.Abs(m_Used.OpenShare - m_UsedOpen)),
                 _ => true,
             };
             HoldReady(dt, over);
@@ -213,7 +235,7 @@ namespace Stealth.Player
         }
 
         bool LetsGo(HumanRig rig, float moved) => PullsShut && !m_GoesOff ? HandWorkRules.LetsGoShut(moved, m_Since, Settings)
-            : HandWorkRules.LetsGo(moved, m_Since, m_ActTime - rig.Work.ReachTime, rig.Work.Stretch, Settings);
+            : HandWorkRules.LetsGo(moved, m_Since, m_ActTime - rig.Work.ReachTime, rig.Work.Stretch, rig.Work.Nears, Settings);
 
         /// <summary>The hand pulls a door shut by its handle.</summary>
         bool PullsShut => m_Act.Job == HandJob.Lever && m_UsedOpen > 0.5f;
@@ -226,7 +248,7 @@ namespace Stealth.Player
         /// </summary>
         void HoldReady(float dt, bool over)
         {
-            var eyed = m_Player.UseTarget != null && m_Player.UseAvailable && m_Player.UseTarget.HandFor(m_Player.transform.position, false, out _) == HandJob.Press ? m_Player.UseTarget : null;
+            var eyed = m_Player.UseTarget != null && m_Player.UseAvailable && m_Player.UseTarget.AmongKeys && m_Player.UseTarget.HandFor(m_Player.transform.position, false, out _) == HandJob.Press ? m_Player.UseTarget : null;
             m_EyedFor = eyed != null ? m_EyedFor + dt : 0f;
             m_EyesOff = eyed != null ? 0f : m_EyesOff + dt;
             if (eyed != null) m_Eyed = eyed;
@@ -267,13 +289,20 @@ namespace Stealth.Player
         internal PlayerInputState StepUp(PlayerInputState input, float dt)
         {
             SteppingUp = Walks = false;
-            var dial = m_Player.CrackingSafe;
-            bool quick = dial != null || m_Act.Job is HandJob.Lever or HandJob.Shove or HandJob.Press, screws = m_Act.Job == HandJob.Screws;
+            if (m_Player.FurnitureHit.Strikes)
+            {
+                (m_StepsTo, m_StepLeft, m_KeepsLook) = (0, 0f, false);
+                var struck = m_Player.FurnitureHit.StepUp(input, dt, out bool walks);
+                Walks = walks;
+                return struck;
+            }
+            var dial = Dial(out int dialWork);
+            bool quick = dial != null || m_Act.Job is HandJob.Lever or HandJob.Shove or HandJob.Press or HandJob.Turn, screws = m_Act.Job == HandJob.Screws;
             // (a crouched body creeps on to the key it pressed, the hand before the pad again long before it is there)
             bool creepsOn = m_Creeps && m_StepLeft > 0f && dial == null && m_Act.Job == HandJob.Ready && m_StepsTo != 0;
-            bool clears = m_OutOf != null && m_Act.Job is HandJob.None or HandJob.Ready && dial == null;
+            bool clears = HandThings.Is(m_OutOf) && m_Act.Job is HandJob.None or HandJob.Ready && dial == null;
             quick |= creepsOn || clears;
-            int work = clears ? 0xFE << 24 ^ m_Count << 16 ^ m_OutOf.Index : creepsOn ? m_StepsTo : dial != null ? 0xFF << 24 ^ dial.Index
+            int work = clears ? 0xFE << 24 ^ m_Count << 16 ^ m_OutOf.Index : creepsOn ? m_StepsTo : dial != null ? dialWork
                 : quick ? (int)m_Act.Job << 24 ^ m_Act.Count << 16 ^ m_Act.Index
                 : screws || m_Act.Job == HandJob.Keys ? (int)m_Act.Job << 24 ^ m_Act.Index : 0;
             var body = m_Player.transform;
@@ -282,6 +311,9 @@ namespace Stealth.Player
                 m_StepsTo = work;
                 m_Creeps = quick && m_Player.Motor.IsCrouching;
                 m_AtWork = m_GoesOff = false;
+                m_Rounds = m_RoundTime = m_StoodFor = 0f;
+                m_Nearest = float.MaxValue;
+                m_TurnsBack = true;
                 var step = quick ? QuickStep(dial) : Vector3.zero;
                 if (quick) m_QuickSpot = body.position + step;
                 // (out of a doorway it is a longer one)
@@ -293,7 +325,8 @@ namespace Stealth.Player
             if (screws) LookAlong(input.Look, dt);
             KeepLook(input.Move == Vector2.zero);
             if (clears && m_StepLeft <= 0f) m_OutOf = null;
-            if (work == 0 || m_StepLeft <= 0f || (quick ? Settings.QuickStep : Settings.StepSpeed) <= 0f || m_Player.DeskSeat.Holds) return input;
+            if (m_Player.SeatIndex >= 0) m_StepLeft = 0f; // (nobody steps out of a seat: put down beside the car, they walked back at it)
+            if (work == 0 || m_StepLeft <= 0f || (quick ? Settings.QuickStep : Settings.StepSpeed) <= 0f || m_Player.DeskSeat.Holds || m_Player.SeatIndex >= 0) return input;
             if (m_Act.Job != HandJob.Keys && (input.Move != Vector2.zero || input.Jump))
             {
                 // (E held at a grille on the way past: the work goes on from its place once they stand — walked up to it again)
@@ -305,7 +338,7 @@ namespace Stealth.Player
             }
             if (!m_AtWork) m_StepLeft -= dt;
             Vector3 spot;
-            bool rounds = false; // (not at its desk yet, however near the next point of the way is)
+            bool rounds = false, stands = false; // (not at its desk yet, however near the next point of the way is; up to a stand, no desk)
             if (quick)
             {
                 // (the thing stands: counted again as the body crouches and bends to it)
@@ -327,31 +360,97 @@ namespace Stealth.Player
                 if (at == null) return input;
                 var ahead = Flat(at.forward);
                 var before = at.position - ahead * (terminal.HasKeys ? HandWorkRules.BeforeKeys : terminal.HasDial ? HandWorkRules.BeforeKnob : HandWorkRules.BeforeScreen);
-                spot = HandWorkRules.RoundTheDesk(body.position, before, -ahead);
-                rounds = spot != before;
+                // (round something on its way already, which may stand on its place: at the thing itself, to where the arms are long enough from beside it,
+                // or as near as the way round comes to it)
+                if (m_Rounds != 0f)
+                {
+                    float off = FlatMath.Distance(body.position, at.position);
+                    m_Nearest = Mathf.Min(m_Nearest, off);
+                    if (off < FromBeside || off < FromBesideAtMost && off > m_Nearest + PastIt) return input;
+                }
+                spot = m_Rounds != 0f ? at.position : HandWorkRules.RoundTheDesk(body.position, before, -ahead);
+                (rounds, stands) = (spot != before, !terminal.HasKeys);
                 // (the view is on the screens: the body turns to the desk unseen)
                 body.rotation = Quaternion.RotateTowards(body.rotation, Quaternion.LookRotation(ahead), TurnSpeed * dt);
                 m_StepLeft = Mathf.Max(m_StepLeft, Quaternion.Angle(body.rotation, Quaternion.LookRotation(ahead)) > 1f ? dt : 0f);
             }
             spot.y = body.position.y;
-            var to = AsFarAsItGoes(spot - body.position);
+            var to = stands ? RoundWhatStands(spot - body.position, dt) : AsFarAsItGoes(spot - body.position);
             if (screws && to.magnitude < StandsWithin) m_AtWork = true;
             if (to.magnitude < Near) return input;
             float pace = quick || m_AtWork ? Mathf.Min(m_Creeps ? Settings.CreepSpeed : Settings.QuickStepSpeed, to.magnitude * QuickStepEase) : Mathf.Min(Settings.StepSpeed, to.magnitude * StepEase);
-            var local = body.InverseTransformDirection(to.normalized) * (pace / Mathf.Max(0.1f, m_Player.Motor.StepSpeed));
-            input.Move = new Vector2(local.x, local.z);
-            input.Sprint = false;
+            input = Towards(input, to, pace);
             Walks = true;
-            SteppingUp = m_AtWork ? pace > Shuffle && !Kneels : rounds || to.magnitude > StandsWithin;
+            // (up to a stand by how far it is: a short step round something is none of the last ones)
+            SteppingUp = m_AtWork ? pace > Shuffle && !Kneels : rounds || (stands ? spot - body.position : to).magnitude > StandsWithin;
             return input;
         }
+
+        /// <summary>The keys that walk the body <paramref name="to"/> somewhere over the floor at <paramref name="pace"/> metres a second.</summary>
+        internal PlayerInputState Towards(PlayerInputState input, Vector3 to, float pace)
+        {
+            var local = m_Player.transform.InverseTransformDirection(to.normalized) * (pace / Mathf.Max(0.1f, m_Player.Motor.StepSpeed));
+            input.Move = new Vector2(local.x, local.z);
+            input.Sprint = false;
+            return input;
+        }
+
+        float m_Rounds;      // the side it goes round something on (1: its own right as it walks; 0: straight on), and for how long it has
+        float m_RoundTime;
+        bool m_TurnsBack;    // it may still try the other side
+        float m_Nearest;     // the nearest it has come to what it is worked for on the way round, metres
+        Vector3 m_StoodAt;   // where the body was the last frame, and for how long it has not got on
+        float m_StoodFor;
+
+        /// <summary>
+        /// The way up to a stand, round what stands in it (a chair, a crate): along it, on the side there is more room on, and once back
+        /// to the other when that one is a dead end; <see cref="RoundsFor"/> at most, then up to it and no farther.
+        /// </summary>
+        Vector3 RoundWhatStands(Vector3 to, float dt)
+        {
+            var on = AsFarAsItGoes(to);
+            // (a chair's feet stand out under what the cast sees of it: the body is stopped by them, the way looks free)
+            var at = m_Player.transform.position;
+            m_StoodFor = FlatMath.Distance(at, m_StoodAt) < Standstill * dt ? m_StoodFor + dt : 0f;
+            m_StoodAt = at;
+            bool stopped = m_Rounds == 0f && m_StoodFor > StopsAfter;
+            // (once round it goes on along it till the way ahead is free again: a step on and a step back otherwise)
+            if (!stopped && on.magnitude > (m_Rounds == 0f ? Near : Mathf.Min(RoundStep, to.magnitude - 2f * Near)) || to.magnitude < StandsWithin || m_RoundTime > RoundsFor) return on;
+            m_RoundTime += dt;
+            var ahead = to.normalized * RoundStep;
+            foreach (float turn in s_RoundTurns)
+            {
+                Vector3 right = m_Rounds < 0f ? Vector3.zero : AsFarAsItGoes(Quaternion.AngleAxis(turn, Vector3.up) * ahead),
+                    left = m_Rounds > 0f ? Vector3.zero : AsFarAsItGoes(Quaternion.AngleAxis(-turn, Vector3.up) * ahead);
+                bool goesRight = right.sqrMagnitude >= left.sqrMagnitude;
+                var way = goesRight ? right : left;
+                if (way.magnitude < RoundStep * 0.5f) continue;
+                m_Rounds = goesRight ? 1f : -1f;
+                return way;
+            }
+            if (!m_TurnsBack || m_Rounds == 0f) return on;
+            (m_Rounds, m_TurnsBack) = (-m_Rounds, false);
+            return RoundWhatStands(to, 0f);
+        }
+
+        static readonly float[] s_RoundTurns = { 40f, 75f, 100f };
+
+        // a step along what stands in the way, metres; how long it goes round things on one way, seconds
+        const float RoundStep = 0.3f, RoundsFor = 2f;
+
+        // slower than this the body has not got on, metres a second; so long, and something holds it, seconds
+        const float Standstill = 0.05f, StopsAfter = 0.15f;
+
+        // from so near to what a stand is worked by the arms reach it from beside its place as well; past a wider thing the way round ends where
+        // it comes nearest, no farther off than the second one, a step past that; metres over the floor
+        const float FromBeside = 0.52f, FromBesideAtMost = 0.7f, PastIt = 0.005f;
 
         /// <summary>
         /// A step of the body, as much of it as there is room for: up to what stands in the way (the desk under a high grille
         /// when one stands on the floor, a chair, the wall), and where there is a floor to stand on (the desk one stands on
         /// is not that wide).
         /// </summary>
-        Vector3 AsFarAsItGoes(Vector3 to)
+        internal Vector3 AsFarAsItGoes(Vector3 to)
         {
             float far = to.magnitude;
             if (far < Near) return Vector3.zero;
@@ -369,18 +468,27 @@ namespace Stealth.Player
             return Vector3.zero;
         }
 
-        /// <summary>The quick step up to the thing the act is about, or a safe's dial, over the floor (<see cref="HandWorkRules.StepUpTo"/>).</summary>
-        Vector3 QuickStep(Items.SafeBox dial)
+        /// <summary>What the player works with the mouse — a safe's dial, a vault's panel (none: null) —, and the number of that work.</summary>
+        Vector3? Dial(out int work)
+        {
+            var safe = m_Player.CrackingSafe;
+            var panel = m_Player.CrackingConsole != null ? m_Player.CrackingConsole : m_Player.AtConsole;
+            work = safe != null ? 0xFF << 24 ^ safe.Index : panel != null ? 0xFD << 24 ^ panel.Index : 0;
+            return safe != null ? safe.KnobPoint : panel != null ? panel.WorkedAt : null;
+        }
+
+        /// <summary>The quick step up to the thing the act is about, or a dial, over the floor (<see cref="HandWorkRules.StepUpTo"/>).</summary>
+        Vector3 QuickStep(Vector3? dial)
         {
             var body = m_Player.transform.position;
             var rig = m_Player.BodyView.Rig;
-            if (m_OutOf != null && dial == null && m_Act.Job is HandJob.None or HandJob.Ready) return m_OutOf.StepClear(body, Vector3.zero);
+            if (HandThings.Is(m_OutOf) && dial == null && m_Act.Job is HandJob.None or HandJob.Ready) return m_OutOf.StepClear(body, Vector3.zero);
             if (rig == null || !rig.Reach.ArmNow(dial != null ? m_RightHolds : m_Act.Left, out var shoulder, out _)) return Vector3.zero;
-            if (dial != null) return HandWorkRules.StepUpTo(HandJob.Press, body, shoulder, dial.KnobPoint, Settings);
-            if (m_Used == null) return Vector3.zero;
+            if (dial is { } knob) return HandWorkRules.StepUpTo(HandJob.Press, body, shoulder, knob, Settings);
+            if (!HandThings.Is(m_Used)) return Vector3.zero;
             m_Used.HandFor(body, false, out int side);
             var job = m_Act.Job == HandJob.Ready ? HandJob.Press : m_Act.Job;
-            return side < 0 ? Vector3.zero : m_Used.StepClear(body, HandWorkRules.StepUpTo(job, body, shoulder, m_Used.HandOn(job, side).Point, Settings));
+            return side < 0 ? Vector3.zero : HandThings.StepUp(m_Used, job, side, m_Act.Left, body, shoulder, Settings);
         }
 
         Vector3 m_EyesWas;   // where the look was from a frame ago, kept on a key meanwhile
@@ -394,7 +502,7 @@ namespace Stealth.Player
         {
             var camera = m_Player.Camera;
             bool settles = Time.time - m_PressedAt < BodySettles || (m_Creeps && m_StepLeft > 0f);
-            bool keeps = stands && camera != null && m_Eyed != null && m_Act.Job is HandJob.Press or HandJob.Ready && settles;
+            bool keeps = stands && camera != null && m_Eyed != null && m_Act.Kind == m_Eyed.Kind && m_Act.Job is HandJob.Press or HandJob.Ready && settles;
             // (before the turn: it swings a camera leant off the body's axis aside, and the motor puts it back where it was)
             var eyes = camera != null ? camera.transform.position : Vector3.zero;
             if (keeps && m_KeepsLook)

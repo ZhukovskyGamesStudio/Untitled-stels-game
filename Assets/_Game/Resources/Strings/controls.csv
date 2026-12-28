@@ -16,6 +16,7 @@ action.jump,Прыжок,Jump
 action.crouchhold,Присесть (держать),Crouch (hold)
 action.crouchtoggle,Присесть (переключить),Crouch (toggle)
 action.interact,Использовать,Use
+action.hitopen,Вскрыть мебель ударом (держать),Knock furniture open (hold)
 action.hands,Руки (рюкзак),Hands (backpack)
 action.rotate,Повернуть предмет,Rotate item
 action.mirror,Отзеркалить предмет,Flip item

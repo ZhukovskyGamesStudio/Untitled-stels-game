@@ -28,12 +28,48 @@ namespace Stealth.Player
         }
 
         /// <summary>
-        /// A palm laid on a surface with the normal <paramref name="normal"/>, the arm coming the way <paramref name="approach"/>:
-        /// the fingers on along that way (up, on a wall the arm reaches straight at), the palm on the surface.
+        /// How a palm lies on a surface with the normal <paramref name="normal"/> that stands more or less upright, the arm coming the
+        /// way <paramref name="approach"/>: degrees its fingers are turned from up along it to the left of who faces it (to their
+        /// right: negative). At the shoulder's height up and a little in — to the person's other hand: away from their
+        /// <paramref name="right"/>, a <paramref name="left"/> one to it —, at the waist's level inward, down to a low place: the wrist
+        /// bends back no further than a wrist does; straight down along the arm's way at the waist it hung from it. On a leaf seen
+        /// edge-on there is no inward: along the arm's way, a little up. NaN: the surface lies, the fingers go on along that way.
         /// </summary>
-        public static void Flat(Vector3 normal, Vector3 approach, Vector3 up, out Vector3 finger, out Vector3 palm)
+        public static float Slant(Vector3 normal, Vector3 approach, Vector3 up, Vector3 right, bool left)
+        {
+            normal = normal.normalized;
+            var rise = Vector3.ProjectOnPlane(up.normalized, normal);
+            float upright = rise.magnitude;
+            if (upright < Lies) return float.NaN;
+            rise /= upright;
+            var inward = Vector3.Cross(rise, normal);
+            float across = Vector3.Dot(inward, right.normalized) * (left ? 1f : -1f), side = across < 0f ? -1f : 1f;
+            across *= side;
+            var on = Vector3.ProjectOnPlane(approach.normalized, normal);
+            float climbs = Vector3.Dot(on, rise);
+            // (outward it leans with the arm only where the arm does not go down: there it swung round by the outer side)
+            float most = SlantOut * Mathf.Clamp01(1f + 2f * climbs);
+            float aside = SlantIn * upright * across + SlantOn * Mathf.Max(Vector3.Dot(on, inward) * side, Mathf.Lerp(-1f, -most, upright * across));
+            return Mathf.Atan2(aside, SlantUp * upright + SlantOn * climbs) * Mathf.Rad2Deg * side;
+        }
+
+        // a surface rises by less than this for every metre of it: it lies; how much of the fingers' way is up and inward, and how
+        // much the arm's (no more than so much of that outward: they never turn over that side)
+        const float Lies = 0.05f, SlantUp = 0.9f, SlantIn = 0.5f, SlantOn = 1.6f, SlantOut = 0.25f;
+
+        /// <summary>
+        /// A palm laid on a surface with the normal <paramref name="normal"/>, the arm coming the way <paramref name="approach"/>:
+        /// the palm on it, the fingers turned <paramref name="slant"/> degrees on it (<see cref="Slant"/>), or, NaN, on along the arm's way.
+        /// </summary>
+        public static void Flat(Vector3 normal, Vector3 approach, Vector3 up, float slant, out Vector3 finger, out Vector3 palm)
         {
             palm = -normal.normalized;
+            var rise = Vector3.ProjectOnPlane(up.normalized, palm);
+            if (!float.IsNaN(slant) && rise.sqrMagnitude >= Lies * Lies)
+            {
+                finger = Quaternion.AngleAxis(slant, palm) * rise.normalized;
+                return;
+            }
             finger = Vector3.ProjectOnPlane(approach, palm);
             if (finger.sqrMagnitude < 0.04f * approach.sqrMagnitude) finger = Vector3.ProjectOnPlane(up, palm);
             if (finger.sqrMagnitude < 1e-6f) finger = Vector3.ProjectOnPlane(Vector3.forward, palm);

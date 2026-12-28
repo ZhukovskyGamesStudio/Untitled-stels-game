@@ -1,6 +1,7 @@
 using System.Linq;
 using Stealth.Game;
 using Stealth.Items;
+using Stealth.Level;
 using Stealth.Net;
 using Stealth.Vehicles;
 using Unity.Netcode;
@@ -36,6 +37,50 @@ namespace Stealth.EditorTools
             ("DoorRearR", CarDoors.Rear, CarOpening.Motion.Hinge, 100f),
             ("DoorBonnet", CarDoors.Bonnet, CarOpening.Motion.Lift, 62f),
         };
+
+        /// <summary>
+        /// The doors' handles (van.py front_door, slide_door, rear_door): their middles in the van's space — as its sheets are
+        /// shaped, the rear doors bowed 3.5 cm back in the middle —, how far off the leaf's face, how thick from the middle line (0: none there, the palm on the sheet), upright or level.
+        /// </summary>
+        static readonly (string door, bool inside, Vector3 at, float off, float radius, bool upright)[] HandlePlaces =
+        {
+            ("DoorFront0", false, new(-1.196f, 1.13f, 0.96f), 0.016f, 0.013f, false),
+            ("DoorFront0", true, new(-1.1f, 1.13f, 1.45f), 0.02f, 0.01f, false),
+            ("DoorFront1", false, new(1.196f, 1.13f, 0.96f), 0.016f, 0.013f, false),
+            ("DoorFront1", true, new(1.1f, 1.13f, 1.45f), 0.02f, 0.01f, false),
+            ("DoorSlide", false, new(1.196f, 1.05f, 0.49f), 0.016f, 0.015f, false),
+            ("DoorSlide", true, new(1.116f, 0.98f, 0.53f), 0.004f, 0.01f, true),
+            ("DoorRearR", false, new(0.15f, 1.16f, -3.702f), 0.018f, 0.016f, false),
+            ("DoorRearR", true, new(0.2f, 1.12f, -3.538f), 0.047f, 0.011f, true),
+            ("DoorRearL", false, new(-0.3f, 1.16f, -3.684f), 0f, 0f, false),
+            ("DoorRearL", true, new(-0.2f, 1.12f, -3.538f), 0.047f, 0.011f, true),
+        };
+
+        /// <summary>What a hand takes on a door of the van, outside and inside (<see cref="CarOpening.Bars"/>); the bonnet by the lip at its front.</summary>
+        static DoorBar[] Handles(CarOpening of, Transform body)
+        {
+            var leaf = of.transform;
+            DoorBar Bar(string name, Vector3 at, Vector3 outward, float off, float radius, Vector3 along)
+            {
+                var on = Child(leaf, name).transform;
+                on.SetPositionAndRotation(body.TransformPoint(at - outward * off), body.rotation * Quaternion.LookRotation(outward));
+                return new DoorBar { On = on, Middle = new Vector3(0f, 0f, off), Along = on.InverseTransformDirection(body.TransformDirection(along)), Radius = radius };
+            }
+            if (of.Moves == CarOpening.Motion.Lift)
+            {
+                // the middle of its lowest front edge
+                var at = leaf.GetComponent<MeshFilter>().sharedMesh.vertices.Select(v => body.InverseTransformPoint(leaf.TransformPoint(v))).ToArray();
+                float front = at.Max(v => v.z);
+                var lip = at.Where(v => v.z > front - 0.02f).ToArray();
+                return new[] { Bar("Lip", new Vector3(0f, lip.Average(v => v.y), front - 0.014f), Vector3.forward, 0f, 0.014f, Vector3.right) };
+            }
+            bool side = of.Door != CarDoors.Rear; // (the cab's and the sliding door are in the van's sides)
+            return HandlePlaces.Where(h => h.door == leaf.name).Select(h =>
+            {
+                var outward = side ? Vector3.right * Mathf.Sign(h.at.x) : Vector3.back;
+                return Bar(h.inside ? "HandleInside" : "HandleOutside", h.at, h.inside ? -outward : outward, h.off, h.radius, h.upright ? Vector3.up : side ? Vector3.forward : Vector3.right);
+            }).ToArray();
+        }
 
         /// <summary>The seats' cushion tops (van.py CUSHION_Z, van_interior.py COUCH_SEAT).</summary>
         const float SeatTop = 0.98f;
@@ -367,6 +412,12 @@ namespace Stealth.EditorTools
                 doors.Add(opening);
             }
             car.Doors = doors.ToArray();
+            foreach (var opening in car.Doors) opening.Bars = Handles(opening, body.transform);
+            // (one handle outside opens both rear doors)
+            var rear = car.Doors.Where(d => d.Door == CarDoors.Rear).ToArray();
+            var handled = rear.FirstOrDefault(d => d.Bars[0].Radius > 0f);
+            foreach (var d in rear)
+                if (handled != null && d != handled) d.Bars = d.Bars.Append(handled.Bars[0]).ToArray();
 
             // the seats where the model has them (the scripts' own x is Unity's: their mirror and the import's undo each other)
             car.Seats = new Transform[SeatPlan.Length];
