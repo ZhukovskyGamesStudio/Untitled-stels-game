@@ -37,9 +37,7 @@ void LitRoomFragment(
     InputData inputData;
     InitializeInputData(input, s.normalTS, inputData);
     InitializeBakedGIData(input, inputData);
-#ifdef STEALTH_LIT_OWN
-    inputData.bakedGI += RoomGIAt(inputData.positionWS, inputData.normalWS); // (StealthFragmentPBR hides the fixtures' part itself)
-#else
+#ifndef STEALTH_LIT_OWN // (StealthFragmentPBR adds the room's light itself)
     inputData.bakedGI += RoomGIHiddenAt(inputData.positionWS, inputData.normalWS);
 #endif
     int standsIn = StealthStandsIn(inputData.positionWS, inputData.normalWS);
@@ -50,43 +48,6 @@ void LitRoomFragment(
 #else
     half4 color = UniversalFragmentPBR(inputData, s, IsSpecularSetup(), UseSpecularHighlights(), UseAlphaPremultiply(),
         UseClearCoat() || UseClearCoatMap(), ReceiveShadows(), IsSurfaceTypeTransparent(), UseEnvironmentReflections());
-    #if defined(_ADDITIONAL_LIGHTS)
-    // With the doors' map a ceiling fixture draws no shadow map, and URP's loop knows no rooms: what a fixture of another
-    // room put on this, and of its own room's what the baked share hides, is taken back — counted as URP counted it.
-    UNITY_BRANCH
-    if (_LampBake > 2.5)
-    {
-        BRDFData brdf = InitializeBRDFData(s, IsSpecularSetup(), UseAlphaPremultiply());
-        BRDFData coat = CreateEmptyBRDFData();
-        half4 shadowMask = CalculateShadowMask(inputData);
-        AmbientOcclusionFactor ao = CreateAmbientOcclusionFactor(inputData, s, IsSurfaceTypeTransparent());
-        uint layers = GetMeshRenderingLayer();
-        half3 back = 0.0;
-        uint lamps = GetAdditionalLightsCount();
-        LIGHT_LOOP_BEGIN(lamps)
-        #if USE_CLUSTER_LIGHT_LOOP
-            int lampIndex = lightIndex;
-        #else
-            int lampIndex = GetPerObjectLightIndex(lightIndex);
-        #endif
-        #if USE_STRUCTURED_BUFFER_FOR_LIGHT_DATA
-            float4 lampAt = _AdditionalLightsBuffer[lampIndex].position;
-        #else
-            float4 lampAt = _AdditionalLightsPosition[lampIndex];
-        #endif
-            float open = StealthLampBakeOpen(lampAt, inputData.positionWS, inputData.normalWS);
-            UNITY_BRANCH
-            if (open < 0.999)
-            {
-                Light lamp = GetAdditionalLight(lightIndex, inputData, shadowMask, ao, ReceiveShadows(), IsSurfaceTypeTransparent());
-                if (IsMatchingLightLayer(lamp, layers))
-                    back += (1.0 - open) * LightingPhysicallyBased(brdf, coat, lamp, inputData.normalWS, inputData.viewDirectionWS,
-                        s.clearCoatMask, UseSpecularHighlights(), UseClearCoat() || UseClearCoatMap());
-            }
-        LIGHT_LOOP_END
-        color.rgb = max(color.rgb - back, 0.0);
-    }
-    #endif
 #endif
     color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS)) * StealthEyeHeld(standsIn, inputData.positionWS);
 #ifdef STEALTH_LIT_OWN

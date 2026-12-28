@@ -1,4 +1,4 @@
-// (lighting includes as of 2026-12-27: RoomGI.hlsl - a line to change when only an include did, so that builds see it)
+// (lighting includes as of 2026-12-27 e: RoomGI.hlsl - a line to change when only an include did, so that builds see it)
 // Stealth/Hair: hair cards (humanlib/cards.py) lit as hair, not as flat strips.
 //  - the card's second UV ("Card"): x across it (-1 … 1) rounds its normal into a lock's, y how much light reaches it
 //    (a card deep at the scalp, a root: darker) — without them every card was lit alike and a hairdo had no depth;
@@ -216,17 +216,6 @@ Shader "Stealth/Hair"
                 #endif
                 LIGHT_LOOP_BEGIN(count)
                     Light lamp = GetAdditionalLight(lightIndex, i.positionWS, half4(1, 1, 1, 1));
-                    // (with the doors' map a ceiling fixture draws no shadow map: its own room's baked share, nothing next door)
-                #if USE_CLUSTER_LIGHT_LOOP
-                    int lampIndex = lightIndex;
-                #else
-                    int lampIndex = GetPerObjectLightIndex(lightIndex);
-                #endif
-                #if USE_STRUCTURED_BUFFER_FOR_LIGHT_DATA
-                    lamp.shadowAttenuation *= StealthLampBakeOpen(_AdditionalLightsBuffer[lampIndex].position, i.positionWS, n);
-                #else
-                    lamp.shadowAttenuation *= StealthLampBakeOpen(_AdditionalLightsPosition[lampIndex], i.positionWS, n);
-                #endif
                     colour += Shade(lamp, n, along, v, albedo, shift, occ);
                 LIGHT_LOOP_END
                 #endif

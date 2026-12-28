@@ -206,45 +206,13 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void TheTableKnowsEachCellsRoomAndWhereItsFixturesLightsHang()
+        public void TheTableKnowsEachCellsRoom()
         {
             var plan = new LightGrid(TwoRooms());
-            var colourOf = new Dictionary<int, byte> { [0] = 3, [1] = 7 };
-            // (one light by the wall between the rooms, one in the other room's middle)
-            var near = new Vector3(3.9f, 2.6f, 2.1f);
-            var far = new Vector3(6.2f, 2.45f, 2.1f);
-            var table = LampBakeRooms.Table(plan, Vector2.zero, colourOf, new[] { (near, 0), (far, 1) });
-            Assert.AreEqual(plan.NX * plan.Floors * plan.NZ * 2, table.Length);
-            byte Colour(int x, int z) => table[(x + plan.NX * (0 + plan.Floors * z)) * 2];
-            byte Height(int x, int z) => table[(x + plan.NX * (0 + plan.Floors * z)) * 2 + 1];
+            var table = LampBakeRooms.Table(plan, new Dictionary<int, byte> { [0] = 3, [1] = 7 });
+            Assert.AreEqual(plan.NX * plan.Floors * plan.NZ, table.Length);
             for (int z = 0; z < 8; z++)
-                for (int x = 0; x < 16; x++) Assert.AreEqual(x < 8 ? 3 : 7, Colour(x, z), $"cell {x} {z}");
-            byte nearByte = LampBakeRooms.HeightByte(near.y), farByte = LampBakeRooms.HeightByte(far.y);
-            Assert.Less(Mathf.Abs(nearByte * LampBakeRooms.HeightStep - near.y), LampBakeRooms.HeightSlack, "the byte holds the height within what the shader forgives");
-            for (int z = 0; z < 8; z++)
-                for (int x = 0; x < 16; x++)
-                {
-                    bool byNear = x >= 6 && x <= 7 && z >= 3 && z <= 5, byFar = x >= 11 && x <= 13 && z >= 3 && z <= 5;
-                    Assert.AreEqual(byNear ? nearByte : byFar ? farByte : 0, Height(x, z), $"cell {x} {z}: a light marks its cell and those beside it in its own room, none past the wall");
-                }
-            Assert.AreEqual(1, LampBakeRooms.HeightByte(0f), "a height is never 0: that is no fixture");
-            Assert.AreEqual(0, LampBakeRooms.StoreyOf(-3f, 2));
-            Assert.AreEqual(1, LampBakeRooms.StoreyOf(LevelMetrics.FloorHeight + 2.6f, 2));
-            Assert.AreEqual(1, LampBakeRooms.StoreyOf(99f, 2));
-        }
-
-        [Test]
-        public void TwoLightsSideBySideKeepEachItsOwnCell()
-        {
-            var plan = new LightGrid(TwoRooms());
-            var a = new Vector3(1.2f, 2.6f, 2.1f);
-            var b = new Vector3(1.7f, 2.3f, 2.1f);
-            foreach (var lights in new[] { new[] { (a, 0), (b, 0) }, new[] { (b, 0), (a, 0) } })
-            {
-                var table = LampBakeRooms.Table(plan, Vector2.zero, new Dictionary<int, byte> { [0] = 1, [1] = 2 }, lights);
-                Assert.AreEqual(LampBakeRooms.HeightByte(a.y), table[(2 + plan.NX * 4) * 2 + 1]);
-                Assert.AreEqual(LampBakeRooms.HeightByte(b.y), table[(3 + plan.NX * 4) * 2 + 1]);
-            }
+                for (int x = 0; x < 16; x++) Assert.AreEqual(x < 8 ? 3 : 7, table[x + plan.NX * plan.Floors * z], $"cell {x} {z}");
         }
 
         [Test]

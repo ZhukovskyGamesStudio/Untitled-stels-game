@@ -103,7 +103,7 @@ namespace Stealth.Dev
                 if (floor == null) { Log("faults lift: no floor"); continue; }
                 var m = floor.sharedMaterial;
                 var light = Shader.GetGlobalVectorArray("_LiftCabLight");
-                Log($"faults lift {cab.Lift}: floor {m.name} ({m.shader.name}) colour {(m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : default)}, bounds {floor.bounds}, cab {cab.Middle} half {cab.Half}, cabs {Shader.GetGlobalFloat("_LiftCabCount")}, light up {string.Join(" ", light.Where((_, i) => i % 6 == 2))}, room {ActiveLevel.Layout.RoomAt(feet + Vector3.up)?.Id ?? -1}, grid {Shader.GetGlobalVector("_RoomGIGrid")}, bake {Shader.GetGlobalFloat("_LampBake")}, rects {Shader.GetGlobalFloat("_StealthRectCount")}");
+                Log($"faults lift {cab.Lift}: floor {m.name} ({m.shader.name}) colour {(m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : default)}, bounds {floor.bounds}, cab {cab.Middle} half {cab.Half}, cabs {Shader.GetGlobalFloat("_LiftCabCount")}, light up {string.Join(" ", light.Where((_, i) => i % 6 == 2))}, room {ActiveLevel.Layout.RoomAt(feet + Vector3.up)?.Id ?? -1}, grid {Shader.GetGlobalVector("_RoomGIGrid")}, bake {Shader.GetGlobalFloat("_LampBake")}");
                 IEnumerator Read(string name, Action set)
                 {
                     void Before(ScriptableRenderContext _, Camera __) => set?.Invoke();
@@ -123,9 +123,7 @@ namespace Stealth.Dev
                 Shader.SetGlobalVector("_RoomGIGrid", grid);
                 yield return Shot($"lift{cab.Lift}_back");
                 yield return Read("no bake", () => Shader.SetGlobalFloat("_LampBake", 0f));
-                yield return Read("no bake, no rects", () => { Shader.SetGlobalFloat("_LampBake", 0f); Shader.SetGlobalFloat("_StealthRectsOff", 1f); });
                 LampBake.Shown = LampBake.Shown; // (binds what is baked again)
-                Shader.SetGlobalFloat("_StealthRectsOff", 0f);
                 yield return Read("the cab's light at 9.5", () => { var a = Shader.GetGlobalVectorArray("_LiftCabLight"); for (int i = 0; i < a.Length; i++) if (a[i].x < 9f) a[i] = new Vector4(9.5f, 9.5f, 9.5f, a[i].w); Shader.SetGlobalVectorArray("_LiftCabLight", a); });
                 yield return Read("as it is again", null);
             }

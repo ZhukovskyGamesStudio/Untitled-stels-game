@@ -224,6 +224,7 @@ namespace Stealth.Level
             s_Things.Clear();
             s_Known.Clear();
             s_Merge = -1;
+            s_SkyDark = null; // (told again with the next merge)
         }
 
         // (bit for bit: Unity's == lets a turn under ~0.16° or a move under 10 µm pass as still — a clock's hour hand)
@@ -262,6 +263,24 @@ namespace Stealth.Level
             return moved;
         }
 
+        /// <summary>Whether a box lies whole in rooms the light in the sky falls into nowhere (null: not known, none does).</summary>
+        static System.Func<Bounds, bool> s_SkyDark;
+
+        static int LayerFor(Bounds where) => s_SkyDark != null && s_SkyDark(where) ? ShadowCache.NoSkyLayer : ShadowCache.Layer;
+
+        /// <summary>
+        /// Where the light in the sky falls nowhere (<see cref="PropBatches.TellSky"/>): what stands still there leaves its
+        /// shadow map, like the rooms' merged furniture. What moves casts into it as ever.
+        /// </summary>
+        internal static void TellSky(System.Func<Bounds, bool> dark)
+        {
+            s_SkyDark = dark;
+            foreach (var t in s_Things)
+                if (t.Holding)
+                    for (int k = 0; k < t.Parts.Length; k++)
+                        if (t.Held[k] && t.Parts[k] != null) t.Objects[k].layer = LayerFor(t.Was[k]);
+        }
+
         static void Hold(Thing t)
         {
             t.Holding = true;
@@ -272,9 +291,9 @@ namespace Stealth.Level
             {
                 var p = t.Parts[k];
                 if (p == null || !t.Shown[k]) continue;
-                p.gameObject.layer = ShadowCache.Layer;
                 t.Held[k] = true;
                 t.Was[k] = p.bounds;
+                p.gameObject.layer = LayerFor(t.Was[k]);
                 if (any) all.Encapsulate(t.Was[k]); else { all = t.Was[k]; any = true; }
                 ShadowCache.Hold(p, touch: false);
                 Holding++;
@@ -308,6 +327,7 @@ namespace Stealth.Level
             s_Things.Clear();
             s_Known.Clear();
             s_Told.Clear();
+            s_SkyDark = default;
             s_Merge = -1;
             Holding = default;
         }

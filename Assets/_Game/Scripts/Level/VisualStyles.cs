@@ -893,15 +893,11 @@ namespace Stealth.Level
                 Pivot = g.EyePivot, Compression = g.EyeCompression, Up = EyeAdapt, Down = Mathf.Max(0f, g.EyeStopDown),
                 ToBright = g.EyeToBright, ToDark = g.EyeToDark, Glare = g.EyeGlare, GlareFar = g.EyeGlareFar,
             };
-            Shader.SetGlobalFloat(OwnShadingId, g.PanelLamps ? 1f : 0f);
-            Shader.SetGlobalFloat(PanelLampsId, g.PanelLamps ? 1f : 0f);
             RoomProbeField.Strength = g.Probes;
             ContactShadows.Strength = g.Contact;
 
             s_Volume.sharedProfile = s_Profile;
         }
-
-        static readonly int OwnShadingId = Shader.PropertyToID("_StealthBrdf"), PanelLampsId = Shader.PropertyToID("_StealthArea");
 
         /// <summary>The strength <see cref="Reflect"/> last set (dev tooling puts it back after a comparison).</summary>
         public static float ReflectionsShown { get; private set; }

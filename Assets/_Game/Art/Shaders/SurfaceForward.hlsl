@@ -332,10 +332,9 @@ void SurfaceFragment(
         s.smoothness = 1.0 - sqrt(filtered);
     }
     InitializeBakedGIData(input, inputData);
-    inputData.bakedGI += RoomGIAt(inputData.positionWS, inputData.normalWS); // (the room's solved bounce light: RoomGI.hlsl)
     int standsIn = StealthStandsIn(inputData.positionWS, inputData.normalWS);
     inputData.bakedGI += StealthOpenSky(standsIn, inputData.normalWS);
-    // Our own lighting (SurfaceLighting.hlsl), as Stealth/Lit has. URP's beside it (StealthUniversalPBR, by _StealthBrdf 0) was
+    // Our own lighting (SurfaceLighting.hlsl), as Stealth/Lit has. URP's beside it (by a switch) was
     // a look tool's comparison: a whole second lighting in every pixel's shader, never run in the game, cost a 1440p frame
     // 0.1 ms by being there and doubled the pass's compile (2026-12-17).
     half4 color = StealthFragmentPBR(inputData, s, _Fuzz * (1.0 - _FuzzOff));

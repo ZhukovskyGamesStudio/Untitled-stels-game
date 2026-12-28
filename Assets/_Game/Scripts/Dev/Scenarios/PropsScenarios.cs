@@ -129,7 +129,7 @@ namespace Stealth.Dev
                         mine[k].forceRenderingOff = false; // (the original's room may be culled at this moment)
                         // a door at rest hands its parts to the shadow cache (ShadowRests: layer 20, which the lamps leave
                         // out); a copy is no cached caster — back on its own layer it casts a live shadow, as a door that moves
-                        if (mine[k].gameObject.layer == ShadowCache.Layer) mine[k].gameObject.layer = 0;
+                        if (ShadowCache.IsStatic(mine[k].gameObject)) mine[k].gameObject.layer = 0;
                     }
                     made.Add(copy);
                 }

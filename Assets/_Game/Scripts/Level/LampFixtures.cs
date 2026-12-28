@@ -4,8 +4,7 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// The house's ceiling fixtures as the surfaces' shader walks them when no fixture is an engine light (step 4 of the
-    /// render plan, -lampbake 5; the numbers and the layout: <see cref="LampFixtureRules"/>): every fixture that can burn
+    /// The house's ceiling fixtures as the surfaces' shader walks them when no fixture is an engine light (the numbers and the layout: <see cref="LampFixtureRules"/>): every fixture that can burn
     /// in one buffer, and for every cell of the plan the list of its room's fixtures that reach it (a table and a
     /// second buffer: <see cref="LampFixtureRules.Cells"/>). Listed by
     /// <see cref="LampBake"/> when its maps are whole (the same fixtures, in the baker's order), kept to what the lamps
@@ -73,8 +72,8 @@ namespace Stealth.Level
         /// <summary>
         /// While no list is live the shaders' two buffers hold an element of nothing each: with none set, every draw of a
         /// shader that declares them went the slow way (2026-12-26, hospital: the render thread 4.5 → 7.9 ms a frame, the
-        /// long corridor's frame 12 → 20 ms, in every mode but the one that binds the list). Nothing reads them then:
-        /// the shaders walk the list only in the one light path, which is on only while the list is live (LampBake.Mode).
+        /// long corridor's frame 12 → 20 ms, whenever no list was bound). Nothing reads them then:
+        /// the shaders walk the list only in the one light path, which is on only while the list is live (LampBake.OnePathNow).
         /// Called with every house (<see cref="RoomGIField"/>) and when the list goes.
         /// </summary>
         internal static void Rest()

@@ -7,18 +7,18 @@ using UnityEngine.Rendering;
 namespace Stealth.Level
 {
     /// <summary>
-    /// The house's lamp shadows baked as it is put up (a trial behind <see cref="Stealth.Game.DevFlags.LampBake"/>, 2026-12-24;
-    /// rendering only, every peer): for every point of a grid in the air (<see cref="LampBakeGrid"/>, 12.5 cm) the share
+    /// The house's lamp shadows baked as it is put up (the game's lighting since 2026-12-27; rendering only, every peer): for every point of a grid in the air (<see cref="LampBakeGrid"/>, 12.5 cm) the share
     /// of its room's burning ceiling fixtures' light that arrives past the walls and the furniture, found by the software
     /// ray tracer (<see cref="LampBaker"/>) over what stands still — the merged house, its shadow meshes, the furniture
     /// that draws itself; no doors' leaves, lifts, robots, loot or people. The surface shader (SurfaceLighting.hlsl) reads
-    /// the map where it lights a pixel by a ceiling fixture of the pixel's own room — a lamp with a Light of its own
-    /// instead of its shadow map, the fixtures the room's probes carry instead of the furniture's height map — and tells
-    /// "of the pixel's own room" by a small table (<see cref="LampBakeRooms"/>). Light crossing a doorway keeps today's
-    /// shadow maps at -lampbake 1; from 3 (step 3 of the render plan, <see cref="Doors"/>) a second map holds the light
+    /// the map where it lights a pixel by the ceiling fixtures of the pixel's own room, told by a small table
+    /// (<see cref="LampBakeRooms"/>). A second map holds the light
     /// each room gets through its openings from the rooms behind them (<see cref="LampBakeDoors"/>), a table what each
-    /// opening gives now — the room behind as it burns, its door as far as it stands open —, a fixture's Light lights
-    /// its own room alone and draws no shadow map. A room whose burning fixtures change (a switch in a partly lit room)
+    /// opening gives now — the room behind as it burns, its door as far as it stands open. No ceiling fixture is an
+    /// engine light then: the surfaces walk their room's fixtures (<see cref="LampFixtures"/>), what moves casts in small
+    /// maps of its own (<see cref="MoverShadows"/>). Until a house's maps are whole, on a device that cannot bake them, or
+    /// where the bake gives up, the fixtures are engine lights with shadow maps (the fallback, plainer: a lamp without a
+    /// Light of its own has no highlight there). A room whose burning fixtures change (a switch in a partly lit room)
     /// is baked anew, that room's own share alone — and with doors the light through the openings of the rooms it lights —,
     /// a part a frame (<see cref="RaysAFrame"/>) into a scratch, shown when it is whole: no frame waits for a whole room.
     /// Ticked by <see cref="LightBudget"/>; the loading waits for it (<see cref="RoomGIField.LightReady"/>).
@@ -37,7 +37,22 @@ namespace Stealth.Level
         /// shader reads, <see cref="MeshBatcher.RawBuffers"/>, and nothing is statically batched) and by the bounce
         /// solve's thread (the probes then carry their fixtures' light unhidden: the map hides it).
         /// </summary>
-        public static bool Wanted => Compiled && Stealth.Game.DevFlags.LampBake > 0;
+        public static bool Wanted => s_Able && !Stealth.Game.DevFlags.NoLampBake;
+
+        /// <summary>This device can bake: asked once as the game starts; never in the editor outside play (tools and tests light by the fixtures' Lights).</summary>
+        static bool s_Able;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void AskDevice()
+        {
+            string cannot = Unsupported();
+            s_Able = cannot == null;
+            Application.quitting -= Leave;
+            Application.quitting += Leave; // (out of play in the editor: the tools light by the fixtures' Lights again)
+            if (cannot != null) Debug.LogWarning($"[LampBake] the ceiling fixtures stay engine lights: {cannot}");
+        }
+
+        static void Leave() => s_Able = false;
 
         /// <summary>
         /// The room's probes carry their fixtures' straight light with nothing hiding it (<see cref="RoomRadiosity.Room.Direct"/>):
@@ -47,18 +62,6 @@ namespace Stealth.Level
         public static bool Unhidden => Wanted && Failure == null;
 
         /// <summary>
-        /// The house built next also bakes the light through its doorways (-lampbake 3 and up): a fixture's Light then
-        /// lights its own room alone, the next rooms take its light from the doors' map.
-        /// </summary>
-        public static bool Doors => Wanted && Stealth.Game.DevFlags.LampBake >= 3;
-
-        /// <summary>
-        /// The one light path is asked for (-lampbake 5, step 4 of the render plan): once the house's maps are whole no
-        /// ceiling fixture is an engine light — the surfaces walk their room's fixtures (<see cref="LampFixtures"/>).
-        /// </summary>
-        public static bool OnePath => Wanted && Stealth.Game.DevFlags.LampBake >= 5;
-
-        /// <summary>
         /// This Light is a ceiling fixture's and is not to be drawn: the surfaces light themselves from the fixtures' list
         /// and the standing house's maps. Asked by <see cref="LightBudget"/>, which puts it out; while the maps are being
         /// baked, or are not shown, the fixture is a light as ever.
@@ -66,32 +69,16 @@ namespace Stealth.Level
         public static bool OnePathFor(Light light)
         {
 #if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
-            return OnePath && Ready && s_Shown && LampFixtures.Live && s_FixtureLights.Contains(light);
+            return OnePathNow && s_FixtureLights.Contains(light);
 #else
             return false;
 #endif
         }
-
-        /// <summary>The mode the shaders are told (_LampBake): the switch's, but the one light path only while its list is with them.</summary>
-        static int Mode => Mathf.Min(Stealth.Game.DevFlags.LampBake, LampFixtures.Live ? 5 : 4);
 
         /// <summary>The surfaces walk the fixtures' list now: nothing else is to draw a ceiling fixture's light or its highlight.</summary>
-        public static bool OnePathNow => OnePath && Ready && s_Shown && LampFixtures.Live;
+        public static bool OnePathNow => Wanted && Ready && s_Shown && LampFixtures.Live;
 
-        /// <summary>
-        /// This Light is a ceiling fixture's and needs no shadow map now: the standing house's maps are whole and carry
-        /// its shadows, in its own room and through the doors (<see cref="Doors"/>). Asked by <see cref="LightBudget"/>.
-        /// </summary>
-        public static bool NoMapFor(Light light)
-        {
-#if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
-            return Ready && s_Shown && s_DoorTable != null && s_FixtureLights.Contains(light);
-#else
-            return false;
-#endif
-        }
-
-        /// <summary>Why this build or device cannot bake (null: it can). Asked once, as the switch is read: one that cannot keeps the game as it is.</summary>
+        /// <summary>Why this build or device cannot bake (null: it can). One that cannot has the fixtures as engine lights.</summary>
         public static string Unsupported()
         {
 #if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
@@ -113,8 +100,11 @@ namespace Stealth.Level
         public static bool Shown
         {
             get => s_Shown;
-            set { s_Shown = value; Shader.SetGlobalFloat(ModeId, Ready && value ? Mode : 0); }
+            set { s_Shown = value; Tell(); }
         }
+
+        /// <summary>The shaders are told whether the maps and the fixtures' list are there (_LampBake).</summary>
+        static void Tell() => Shader.SetGlobalFloat(ModeId, OnePathNow ? 1f : 0f);
 
         /// <summary>What the last bake was, for the logs: points, megabytes of the map, what cast, how long from the first dispatch to the GPU's last.</summary>
         public struct Report
@@ -152,19 +142,6 @@ namespace Stealth.Level
             SizeId = Shader.PropertyToID("_LampBakeSize"), PlanId = Shader.PropertyToID("_LampBakePlan"), TuneId = Shader.PropertyToID("_LampBakeTune"),
             ModeId = Shader.PropertyToID("_LampBake"), DoorMapId = Shader.PropertyToID("_LampBakeDoorTex"), DoorTableId = Shader.PropertyToID("_LampBakeDoors");
 
-        /// <summary>A ceiling fixture's Light as the standing house's bake has it: where it hangs, and half the side of a square panel as large as its face.</summary>
-        public readonly struct FixtureLight
-        {
-            public readonly Light Light;
-            public readonly Vector3 At;
-            public readonly float Radius;
-            public FixtureLight(Light light, Vector3 at, float radius) { Light = light; At = at; Radius = radius; }
-        }
-
-        /// <summary>The ceiling fixtures' Lights of the house whose maps are kept (empty without them; <see cref="MoverShadows"/> draws what moves under them).</summary>
-        public static IReadOnlyList<FixtureLight> FixtureLights => s_FixtureList;
-
-        static readonly List<FixtureLight> s_FixtureList = new();
         static LevelLayout s_Of;
         static int s_Merge = -1;
         static bool s_Shown = true;
@@ -172,6 +149,7 @@ namespace Stealth.Level
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
+            s_Able = default;
             Ready = default;
             Failure = default;
             Last = default;
@@ -182,7 +160,6 @@ namespace Stealth.Level
             s_Of = default;
             s_Merge = -1;
             s_Shown = true;
-            s_FixtureList.Clear();
 #if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
             s_Baker = default;
             s_Table = default;
@@ -201,6 +178,10 @@ namespace Stealth.Level
             s_Runs.Clear();
             s_Signs.Clear();
             s_Queue.Clear();
+            s_AnewSince = null;
+            s_AnewFrame = s_AnewMaps = default;
+            s_AnewRays = default;
+            s_AnewRooms.Clear();
             s_Units.Clear();
             s_Working = default;
             s_WorkBox = default;
@@ -335,7 +316,6 @@ namespace Stealth.Level
             s_Lit.Clear();
             s_Burning.Clear();
             s_FixtureLights.Clear();
-            s_FixtureList.Clear();
             s_TableAt = -1;
             s_Jobs = null;
             s_Lamps.Clear();
@@ -343,6 +323,8 @@ namespace Stealth.Level
             s_Runs.Clear();
             s_Signs.Clear();
             s_Queue.Clear();
+            s_AnewSince = null;
+            s_AnewRooms.Clear();
             s_Units.Clear();
             s_Working = false;
             Pending = 0;
@@ -373,8 +355,7 @@ namespace Stealth.Level
                 tall |= room.Levels > 1;
             }
             var grid = new LampBakeGrid(Vector2.zero, plan.NX * HousePlan.Res, plan.NZ * HousePlan.Res, plan.Floors, tall);
-            bool doors = Doors;
-            s_Baker = new LampBaker(kit, grid, plan, doors);
+            s_Baker = new LampBaker(kit, grid, plan, true);
             // (the house's ceiling lamps, every one: its parts cast nothing, its face is a fixture, its Light is told by the table)
             var root = ActiveLevel.Root.transform;
             var lamps = new List<RoomLight>();
@@ -388,10 +369,10 @@ namespace Stealth.Level
             s_Baker.SetFixtures(s_Fixtures);
             var colourOf = Colours(layout, lamps);
             s_Table = Table(plan, lamps, colourOf);
-            if (doors) ListDoors(layout, colourOf);
+            ListDoors(layout, colourOf);
             s_Report = new Report
             {
-                Size = new Vector3Int(grid.NX, grid.NY, grid.NZ), Cell = grid.Cell, Points = grid.Points, Megabytes = grid.Points * (Mode >= 3 ? 12 : 4) / 1048576f,
+                Size = new Vector3Int(grid.NX, grid.NY, grid.NZ), Cell = grid.Cell, Points = grid.Points, Megabytes = grid.Points * 12 / 1048576f,
                 Instances = s_Baker.Instances, Triangles = s_Baker.Triangles, Refused = s_Baker.Refused, RefusedMeshes = s_Baker.RefusedMeshes.Count,
                 RefusedNames = s_Baker.RefusedMeshes.OrderByDescending(kv => kv.Value).Take(16).Select(kv => $"{(kv.Key != null ? kv.Key.name : "?")} x{kv.Value}").ToArray(),
                 Fixtures = s_Fixtures.Count, Rooms = s_Runs.Count, GatherMs = clock.Elapsed.TotalMilliseconds,
@@ -478,6 +459,28 @@ namespace Stealth.Level
         /// back into the map — until the frame's rays are spent.
         /// </summary>
         static void Anew(LampBakeGrid grid)
+        {
+            long rays = AnewRays;
+            AnewShare(grid);
+            if (!Debug.isDebugBuild) return;
+            FrameEvents.Add("k rays baked anew", (int)((AnewRays - rays) / 1000));
+            if (s_Queue.Count == 0 && !s_Working)
+            {
+                if (s_AnewSince == null) return;
+                Debug.LogFormat(LogType.Log, LogOption.NoStacktrace, null, "[LampBake] {0} maps baked anew in {1:0} ms over {2} frames, {3:0.0} M rays; lamps changed in {4}",
+                    Rebakes - s_AnewMaps, s_AnewSince.Elapsed.TotalMilliseconds, Time.frameCount - s_AnewFrame, (AnewRays - s_AnewRays) / 1e6, string.Join(", ", s_AnewRooms));
+                s_AnewSince = null;
+                s_AnewRooms.Clear();
+            }
+        }
+
+        // the rooms baked anew since the queue was last empty, for the log (a development build): when it began, what was counted then, whose lamps changed
+        static System.Diagnostics.Stopwatch s_AnewSince;
+        static int s_AnewFrame, s_AnewMaps;
+        static long s_AnewRays;
+        static readonly List<string> s_AnewRooms = new();
+
+        static void AnewShare(LampBakeGrid grid)
         {
             int asked = Stealth.Game.DevFlags.RebakeRays;
             long most = asked > 0 ? asked : asked < 0 ? long.MaxValue : RaysAFrame, left = most;
@@ -567,20 +570,16 @@ namespace Stealth.Level
             Shader.SetGlobalVector(GridId, new Vector4(grid.Origin.x, grid.Origin.y, 1f / grid.Cell, grid.Cell));
             Shader.SetGlobalVector(SizeId, new Vector4(grid.NX, grid.Layers, grid.NZ, grid.Floors));
             Shader.SetGlobalVector(PlanId, new Vector4(s_Table.width, s_Table.depth, 1f / HousePlan.Res, LevelMetrics.FloorHeight));
-            // (the map read half a cell off the surface, its room a wall's step off it — as the room's solved light is —, a light's height against its cell's)
-            Shader.SetGlobalVector(TuneId, new Vector4(LampBakeGrid.ReadOff, LightGrid.NormalOffset, LampBakeRooms.HeightSlack, 0f));
-            if (s_DoorTable != null)
-            {
-                Shader.SetGlobalTexture(DoorMapId, s_Baker.DoorMap);
-                Shader.SetGlobalTexture(DoorTableId, s_DoorTable);
-                s_TableAt = -1;
-                TellDoors();
-            }
-            // (the one light path: the fixtures as the baker has them, for the surfaces to walk; without the doors' map a
-            // fixture would light no room but its own)
-            if (OnePath && s_DoorTable != null) LampFixtures.Bind(new LightGrid(layout.Plan), grid.Origin, s_Lamps, s_Fixtures, s_Runs);
+            // (the map read half a cell off the surface, its room a wall's step off it — as the room's solved light is)
+            Shader.SetGlobalVector(TuneId, new Vector4(LampBakeGrid.ReadOff, LightGrid.NormalOffset, 0f, 0f));
+            Shader.SetGlobalTexture(DoorMapId, s_Baker.DoorMap);
+            Shader.SetGlobalTexture(DoorTableId, s_DoorTable);
+            s_TableAt = -1;
+            TellDoors();
+            // (the fixtures as the baker has them, for the surfaces to walk)
+            LampFixtures.Bind(new LightGrid(layout.Plan), grid.Origin, s_Lamps, s_Fixtures, s_Runs);
             Ready = true;
-            Shader.SetGlobalFloat(ModeId, s_Shown ? Mode : 0);
+            Tell();
         }
 
         /// <summary>
@@ -691,7 +690,9 @@ namespace Stealth.Level
         /// Each room's fixtures weighed by what they give now (what a square metre of the face sends; one that is out, 0).
         /// A room with none burning keeps the weights it was baked with — at first all alike, so that its switch finds
         /// the map right. True when a room's burning fixtures or their weights against each other changed: that room
-        /// waits to be baked anew (not at <paramref name="first"/>: the whole house is about to be).
+        /// waits to be baked anew (not at <paramref name="first"/>: the whole house is about to be). A room on the alarm's
+        /// floor keeps its maps while the alarm lasts: every partly lit room of the floor was baked anew as its unlit lamps
+        /// came up red, and once more when the alarm, about as short as that baking, was over; it is weighed again then.
         /// </summary>
         static bool Weigh(bool first)
         {
@@ -700,6 +701,7 @@ namespace Stealth.Level
             foreach (var kv in s_Runs)
             {
                 int from = kv.Value.x, to = from + kv.Value.y;
+                if (!first && !Stealth.Game.DevFlags.AlarmRebakes && Alarmed(from, to)) continue;
                 float most = 0f;
                 if (s_Weights == null || s_Weights.Length < kv.Value.y) s_Weights = new float[Mathf.Max(64, kv.Value.y)];
                 var weights = s_Weights;
@@ -729,12 +731,25 @@ namespace Stealth.Level
                 }
                 changed = true;
                 if (first) continue;
+                if (Debug.isDebugBuild)
+                {
+                    if (s_AnewSince == null) (s_AnewSince, s_AnewFrame, s_AnewMaps, s_AnewRays) = (System.Diagnostics.Stopwatch.StartNew(), Time.frameCount, Rebakes, AnewRays);
+                    if (s_AnewRooms.Count < 20) s_AnewRooms.Add($"{(s_Rooms.TryGetValue(kv.Key, out var changedRoom) ? changedRoom.Type : default)} {kv.Key}");
+                }
                 Ask(kv.Key, 0, -1);
                 // (the rooms it lights through its openings were baked with its fixtures as they weighed before: their doors' map)
                 if (s_Lit.TryGetValue(kv.Key, out var lit))
                     foreach (int other in lit) Ask(other, 1, kv.Key);
             }
             return changed;
+        }
+
+        /// <summary>Whether any fixture of a room's run burns in the alarm's colour now.</summary>
+        static bool Alarmed(int from, int to)
+        {
+            for (int i = from; i < to; i++)
+                if (s_Lamps[i] != null && s_Lamps[i].Alarmed) return true;
+            return false;
         }
 
         /// <summary>
@@ -882,28 +897,21 @@ namespace Stealth.Level
             return colourOf;
         }
 
-        /// <summary>The table the shader tells "a ceiling fixture of this pixel's own room" by (<see cref="LampBakeRooms"/>).</summary>
+        /// <summary>The table the shader tells a pixel's room by (<see cref="LampBakeRooms"/>); and the fixtures' Lights are noted, for the light budget to put out.</summary>
         static Texture3D Table(LightGrid plan, List<RoomLight> lamps, Dictionary<int, byte> colourOf)
         {
-            var lights = new List<(Vector3 at, int room)>();
             s_FixtureLights.Clear();
-            s_FixtureList.Clear();
-            var radius = new Dictionary<RoomLight, float>();
-            for (int i = 0; i < s_Lamps.Count; i++) radius[s_Lamps[i]] = Mathf.Sqrt(s_Fixtures[i].HalfX * s_Fixtures[i].HalfZ);
             foreach (var lamp in lamps)
             {
                 if (lamp.Dead || lamp.Room < 0) continue;
                 var light = lamp.Lamp != null ? lamp.Lamp : lamp.GetComponentInChildren<Light>(true); // (as the lamp itself finds its Light)
-                if (light == null) continue;
-                var at = light.transform.position;
-                lights.Add((at, lamp.Room));
-                if (s_FixtureLights.Add(light)) s_FixtureList.Add(new FixtureLight(light, at, radius.TryGetValue(lamp, out float r) ? r : PanelLights.HalfWidth));
+                if (light != null) s_FixtureLights.Add(light);
             }
-            var table = new Texture3D(plan.NX, plan.Floors, plan.NZ, TextureFormat.RG16, false)
+            var table = new Texture3D(plan.NX, plan.Floors, plan.NZ, TextureFormat.R8, false)
             {
                 name = "LampBake rooms", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave,
             };
-            table.SetPixelData(LampBakeRooms.Table(plan, Vector2.zero, colourOf, lights), 0);
+            table.SetPixelData(LampBakeRooms.Table(plan, colourOf), 0);
             table.Apply(false, true);
             return table;
         }

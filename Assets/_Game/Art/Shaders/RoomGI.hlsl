@@ -7,7 +7,7 @@
 #define STEALTH_ROOM_GI_INCLUDED
 
 StructuredBuffer<uint> _RoomGICells;  // LightGrid.Cells: two shut sides, open above
-StructuredBuffer<uint> _RoomGIProbes;   // RoomRadiosity.Pack: six per probe (+x, −x, +y, −y, +z, −z)
+StructuredBuffer<uint> _RoomGIProbes;   // RoomRadiosity.Pack: six per probe (+x, −x, +y, −y, +z, −z); after the whole house's, the same again without the fixtures' straight light
 StructuredBuffer<uint> _RoomGIDirect;   // the same, only the part that comes straight from the fixtures the room carries
 float4 _RoomGIGrid;    // cells along x, along z, floors, cells per metre
 float4 _RoomGIHeights; // floor to floor, a room's height, the step off the surface
@@ -40,6 +40,7 @@ bool GIOpen(int f, int2 c, int2 step)
 #define GI_OPEN_UP 0x20000000u
 #define GI_INSIDE 0x10000000u
 #define GI_SLANTED 0x08000000u
+#define GI_NO_SKY 0x02000000u
 #define GI_WALK_STEPS 16
 #define GI_IN_WALL 0.12
 
@@ -123,6 +124,23 @@ float3 StealthOpenSky(int where, float3 n)
     return where == STEALTH_OPEN_AIR ? _OpenSky.rgb * lerp(0.35, 1.0, n.y * 0.5 + 0.5) : 0.0;
 }
 
+// The light in the sky falls nowhere in the plan's cell a surface looks into, whatever stands open (SkyRooms.cs, by the
+// plan's walls): the sky's shadow map says "in shadow" of every point there and need not be read. (SkyRooms.Asked, line for line: asked off the surface sideways and
+// up, never down — the underside of a ball on the floor would ask the storey below.)
+bool StealthNoSky(float3 p, float3 n)
+{
+    bool none = false;
+    UNITY_BRANCH
+    if (_RoomGIGrid.z > 0.5)
+    {
+        float3 q = p + float3(n.x, max(n.y, 0.0), n.z) * _RoomGIHeights.z;
+        int f = (int)floor((q.y + 0.01) / _RoomGIHeights.x);
+        int2 c = (int2)floor((q.xz - _RoomGIOrigin.xy) * _RoomGIGrid.w);
+        if (GIInside(f, c)) none = (GICell(f, c) & GI_NO_SKY) != 0u;
+    }
+    return none;
+}
+
 // The share of its light a surface is drawn with for the eye as it is used to its own room now: a brighter room far off and
 // the daylight outside are not brightened with it (EyeExposure.Held).
 float StealthEyeHeld(int where, float3 p)
@@ -175,8 +193,8 @@ float3 GILayer(int home, int2 to, bool openX, bool openZ, bool openD, float2 t, 
 }
 
 // (`off`: the way the read point steps off the surface, its normal; `n`: the way the light is asked for; `move`: a face
-// standing in a wall reads the eye's side)
-float3 RoomGIReadFrom(float3 p, float3 off, float3 n, bool direct, bool move)
+// standing in a wall reads the eye's side; `bounce`: the probes' light without the fixtures' straight one)
+float3 RoomGIReadFrom(float3 p, float3 off, float3 n, bool direct, bool move, bool bounce = false)
 {
     if (_RoomGIStrength <= 0.0 || _RoomGIGrid.z < 0.5) return 0;
     float3 q = p + off * _RoomGIHeights.z;
@@ -216,6 +234,7 @@ float3 RoomGIReadFrom(float3 p, float3 off, float3 n, bool direct, bool move)
     float3 e0 = 0, e1 = 0, sq = n * n;
     int3 side = int3(n.x >= 0 ? 0 : 1, n.y >= 0 ? 2 : 3, n.z >= 0 ? 4 : 5);
     int row = 6 * (int)_RoomGIGrid.x, storey = row * (int)_RoomGIGrid.y, at = (f * 3 + lo) * storey + home.y * row + home.x * 6;
+    if (bounce) at += storey * 3 * (int)_RoomGIGrid.z;
     int2 to = int2(s.x * 6, s.y * row);
     UNITY_BRANCH
     if (k < 1.0) e0 = GILayer(at, to, openX, openZ, openD, t, side, sq, direct);
@@ -224,7 +243,7 @@ float3 RoomGIReadFrom(float3 p, float3 off, float3 n, bool direct, bool move)
     return lerp(e0, e1, k) * GIScale() * _RoomGIStrength;
 }
 
-float3 RoomGIRead(float3 p, float3 n, bool direct) { return RoomGIReadFrom(p, n, n, direct, !direct); }
+float3 RoomGIRead(float3 p, float3 n, bool direct, bool bounce = false) { return RoomGIReadFrom(p, n, n, direct, !direct, bounce); }
 
 // The lifts' cabs near the camera (LiftCabLights.cs): steel boxes under a lamp of their own, outside every room. Each its
 // middle and half its size, square to the axes, and the light on its six inner faces (+x, -x, +y, -y, +z, -z the way
@@ -262,31 +281,31 @@ float3 StealthLiftCabSeen(int cab, float3 r, float rough)
     return (sq.x * x.rgb * x.w + sq.y * y.rgb * y.w + sq.z * z.rgb * z.w) * _RoomGIStrength;
 }
 
-float3 RoomGIAt(float3 p, float3 n)
+// The room's light on a surface (bounce: without what comes straight from its fixtures — a surface that walks them itself).
+float3 RoomGIAt(float3 p, float3 n, bool bounce = false)
 {
     int cab = StealthLiftCab(p, n);
     float3 light = 0.0;
     UNITY_BRANCH
     if (cab >= 0) light = StealthLiftCabLight(cab, n);
-    else light = RoomGIRead(p, n, false);
+    else light = RoomGIRead(p, n, false, bounce);
     return light;
 }
 // (of that, the light straight from the fixtures the room carries)
 float3 RoomGIDirectAt(float3 p, float3 n) { return RoomGIRead(p, n, true); }
 
-// The house's baked lamp shadows (LampBake.cs, a trial behind a switch, 2026-12-24): for every point of a grid in the air the
+// The house's baked lamp shadows (LampBake.cs): for every point of a grid in the air the
 // share of its room's burning ceiling fixtures' light that arrives past the walls and the furniture — for a surface facing
 // up (r), across x (g), across z (b); the storeys' slabs of layers one over another along y. And a table, a texel a plan
-// cell (x, storey, z): the room's colour (r: a byte no room within a lamp's reach shares; 0 none) and, where a ceiling
-// fixture's light hangs, its height over the storey's floor (g: a byte of the storey's height; 0 none).
+// cell (x, storey, z): the room's colour (a byte no room within a lamp's reach shares; 0 none).
 TEXTURE3D(_LampBakeTex);                // (read with URP's sampler_LinearClamp)
 TEXTURE3D(_LampBakeRooms);              // (loaded, never sampled)
 float4 _LampBakeGrid;                   // the plan's corner in the world (x, z), 1 / the grid's cell, the cell
 float4 _LampBakeSize;                   // points along x, layers a storey, points along z, storeys
 float4 _LampBakePlan;                   // plan cells along x, along z, plan cells a metre, floor to floor
-float4 _LampBakeTune;                   // the map is read this many cells off the surface, the room this many metres off it, a light's height may be this far from its cell's
-float _LampBake;                        // (5: the one light path — no fixture is a light, a surface walks its room's fixtures, below) 0: none, the game as it was; 1: a room's own fixtures read the map; 2: and a fixture without a shadow map stops at the plan's walls (a frame-cost run); 3 and up: a fixture lights its own room alone, the rooms behind its doorways take its light from the doors' map
-// The light through the doorways (LampBakeDoors.cs, step 3 of the render plan): a second map on the same grid — what
+float4 _LampBakeTune;                   // the map is read this many cells off the surface, the room this many metres off it
+float _LampBake;                        // 1: the standing house has its maps and its fixtures' list — no ceiling fixture is an engine light, a surface walks its room's fixtures (below), the light through a doorway is in the doors' map; 0: the fallback (no maps yet, or a device that cannot bake them) — the fixtures are engine lights with shadow maps
+// The light through the doorways (LampBakeDoors.cs): a second map on the same grid — what
 // comes through the room's opening that gives the point the most from the fixtures of the room behind it, for a surface
 // facing up (r), across x (g), across z (b), square-rooted, and that opening's byte (a; 0 none); over all of it along y
 // the same again for the opening that gives the point the next most — and a table (x that
@@ -328,19 +347,19 @@ float StealthLampBakeShare(float3 P, float3 N)
     return share;
 }
 
-// The plan cell a place stands in (LampBakeRooms.Table): x its room's colour, y the height byte of a ceiling fixture's light there.
-float2 StealthLampBakeCell(float3 at)
+// The colour of the room whose plan cell a place stands in (LampBakeRooms.Table; 0 none).
+float StealthLampBakeCell(float3 at)
 {
     float storey = clamp(floor(at.y / _LampBakePlan.w), 0.0, _LampBakeSize.w - 1.0);
     float2 c = floor((at.xz - _LampBakeGrid.xy) * _LampBakePlan.z);
-    float2 cell = 0.0;
+    float cell = 0.0;
     UNITY_BRANCH
     if (c.x >= 0.0 && c.y >= 0.0 && c.x < _LampBakePlan.x && c.y < _LampBakePlan.y)
-        cell = round(LOAD_TEXTURE3D(_LampBakeRooms, int3((int)c.x, (int)storey, (int)c.y)).rg * 255.0);
+        cell = round(LOAD_TEXTURE3D(_LampBakeRooms, int3((int)c.x, (int)storey, (int)c.y)).r * 255.0);
     return cell;
 }
 
-// The one light path (LampFixtures.cs, step 4 of the render plan, _LampBake 5): no ceiling fixture is an engine light — a
+// The one light path (LampFixtures.cs, _LampBake 1): no ceiling fixture is an engine light — a
 // surface walks the fixtures of its room that reach its cell of the plan. The list holds every fixture of the house, four
 // vectors each (LampFixtureRules.Pack): its face's middle (w: 1 / its light's reach squared) · half the face along x and along z,
 // the height its light hangs at, the map of what moves under it + 1 · its light (w 1: a flat face, 0: a point) · a
@@ -361,16 +380,6 @@ int2 StealthFixtureRun(float3 at)
         run = int2((int)(v.r + 256.0 * v.g + 65536.0 * v.b), (int)v.a);
     }
     return run;
-}
-
-// A lamp at lampAt (w 0: a directional light, nowhere) is a ceiling fixture's light: it hangs where the table says one
-// does, at its height.
-bool StealthLampBakeFixture(float4 lampAt, out float room)
-{
-    float2 cell = StealthLampBakeCell(lampAt.xyz);
-    float storey = clamp(floor(lampAt.y / _LampBakePlan.w), 0.0, _LampBakeSize.w - 1.0);
-    room = cell.x;
-    return lampAt.w > 0.5 && cell.y > 0.5 && abs(lampAt.y - storey * _LampBakePlan.w - cell.y * (_LampBakePlan.w / 255.0)) < _LampBakeTune.z;
 }
 
 // The light a surface in a room (its colour in the table) gets through the room's openings from the fixtures of the rooms
@@ -440,26 +449,9 @@ float3 StealthLampBakeDoorLight(float3 P, float3 flatN, float3 N, float room)
     return light;
 }
 
-// What a lamp at lampAt (w 0: a directional light) keeps of its light at a place, for a shader with a light loop of its
-// own (hair): all of it, but with the doors' map (_LampBake 3 and up) a ceiling fixture — which draws no shadow map then —
-// lights its own room alone, by the share the baked map leaves it there.
-float StealthLampBakeOpen(float4 lampAt, float3 p, float3 n)
-{
-    float open = 1.0;
-    UNITY_BRANCH
-    if (_LampBake > 2.5)
-    {
-        float room;
-        UNITY_BRANCH
-        if (StealthLampBakeFixture(lampAt, room))
-            open = abs(room - StealthLampBakeCell(p + n * _LampBakeTune.y).x) < 0.5 ? StealthLampBakeShare(p, n) : 0.0;
-    }
-    return open;
-}
-
 // The room's light at a place, for what does not shade the room's fixtures itself (skin, hair, a cloud's puff): with the
 // baked lamp shadows on, the probes carry their fixtures' straight light unhidden (RoomRadiosity.Room.Direct), and the
-// map's share hides it here; with the doors' map, the light through the room's doorways comes on top. (A surface does
+// map's share hides it here, and the light through the room's doorways comes on top. (A surface does
 // the same in StealthFragmentPBR, with the bodies' shade too.)
 float3 RoomGIHidden(float3 p, float3 n, float3 light)
 {
@@ -468,8 +460,7 @@ float3 RoomGIHidden(float3 p, float3 n, float3 light)
     {
         float3 direct = min(RoomGIDirectAt(p, n), light);
         light -= direct * (1.0 - StealthLampBakeShare(p, n));
-        UNITY_BRANCH
-        if (_LampBake > 2.5) light += StealthLampBakeDoorLight(p, n, n, StealthLampBakeCell(p + n * _LampBakeTune.y).x);
+        light += StealthLampBakeDoorLight(p, n, n, StealthLampBakeCell(p + n * _LampBakeTune.y));
     }
     return light;
 }

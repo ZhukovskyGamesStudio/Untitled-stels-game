@@ -59,8 +59,6 @@ namespace Stealth.Configs
         public float EyeGlare = 0.7f;
         [Range(0f, 3f), Tooltip("The same for a brighter room seen from 12 m and more: it alone is drawn darker, the eye's own room keeps its brightness. How many stops brighter than from inside it may be shown. A picture only.")]
         public float EyeGlareFar = 0.25f;
-        [Tooltip("Surfaces are lit by the game's own shading and the ceiling panels light as rectangles, not points (SurfaceLighting.hlsl): highlights the shape of the lamp, glancing sheen on matt things. A picture only.")]
-        public bool PanelLamps = true;
         [Range(0, 2), Tooltip("The rooms' own reflections: every room has a reflection probe, so gloss and metal mirror the room and not only what is on the screen (0 = none). A picture only.")]
         public float Probes;
         [Range(0, 1), Tooltip("Contact shadows: small things on a desk get a shadow where they touch, which the lamps' shadow maps are too coarse for (0 = none). A picture only.")]

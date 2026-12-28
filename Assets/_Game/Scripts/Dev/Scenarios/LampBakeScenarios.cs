@@ -10,9 +10,8 @@ using static Stealth.Dev.DevAutomation;
 namespace Stealth.Dev
 {
     /// <summary>
-    /// The scenario "lampbake" (2026-12-24): the house's baked lamp shadows (<see cref="LampBake"/>, the switch -lampbake)
-    /// against the game without them — run it twice on the same seed and house kind, once with the switch and once
-    /// without, and compare the shots of the same name and the frame times of the same view. In the biggest rooms and
+    /// The scenario "lampbake" (2026-12-24): the house's baked lamp shadows (<see cref="LampBake"/>)
+    /// against the fallback without them (-lampbake 0) — run it twice on the same seed and house kind, and compare the shots of the same name and the frame times of the same view. In the biggest rooms and
     /// the longest corridor: the room as the game lit it, then with every fixture burning, from two corners; each view's
     /// frame time over three seconds. With the bake on it logs what was baked (points, megabytes, what cast, what could
     /// not, how long) and, with "-show", adds shots of the share each surface reads (a second pass, after the pictures). "-rooms n" — how many rooms (6).
@@ -65,9 +64,9 @@ namespace Stealth.Dev
             var l = ActiveLevel.Layout;
             if (l == null) { Log("lampbake: FAILED - no house"); yield break; }
             Log($"lampbake: {Screen.width}x{Screen.height}, {SystemInfo.graphicsDeviceName}, {SystemInfo.graphicsDeviceType}, smoothing {GameSettings.Smoothing}, house seed {l.Seed} ({l.PlanKind}), {l.Rooms.Count} rooms");
-            Log($"lampbake: switch {DevFlags.LampBake} (in this build: {LampBake.Compiled}), map ready {LampBake.Ready}{(LampBake.Failure != null ? $", FAILED: {LampBake.Failure}" : "")}; "
+            Log($"lampbake: the bake {(LampBake.Wanted ? "on" : "off")} (in this build: {LampBake.Compiled}), map ready {LampBake.Ready}{(LampBake.Failure != null ? $", FAILED: {LampBake.Failure}" : "")}; "
                 + $"lamp shadow maps {(DevFlags.NoLampShadows ? "off" : "on")}, static batching {(MeshBatcher.RawBuffers ? "off" : "on")}");
-            if (DevFlags.LampBake >= 5) Log($"lampbake: one light path {(LampBake.OnePathNow ? $"on, {LampFixtures.Count} fixtures in the list" : "OFF - the fixtures are engine lights")}");
+            if (LampBake.Wanted) Log($"lampbake: one light path {(LampBake.OnePathNow ? $"on, {LampFixtures.Count} fixtures in the list" : "OFF - the fixtures are engine lights")}");
             if (LampBake.Ready)
             {
                 var b = LampBake.Last;

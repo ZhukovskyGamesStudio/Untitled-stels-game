@@ -11,7 +11,7 @@ namespace Stealth.Level
     /// nearest of what moves is, over <see cref="Far"/>, and whether anything is there at all; its coarser copies
     /// (each texel the mean of four) then hold, for a square of the map, the share covered and the mean drop of what
     /// covers it — a wide soft edge is one look at a coarse copy. Art/Shaders/MoverDepth.shader draws it and
-    /// StealthMoverShade (SurfaceLighting.hlsl) reads it by these same lines.
+    /// StealthMoverTile (SurfaceLighting.hlsl) reads it by these same lines.
     /// </summary>
     public static class MoverShadowRules
     {

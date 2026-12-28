@@ -39,7 +39,7 @@ using Object = UnityEngine.Object;
 namespace Stealth.Dev
 {
     /// <summary>
-    /// Autopilot scenarios of the picture's light and surfaces (see <see cref="DevAutomation"/>): RoomExportScenario, ValueScenario, OcclusionScenario, GiSwitchScenario, TaskLightScenario, AreaScenario, CostScenario, NowScenario, RoomGlossScenario, AuditScenario, FinishScenario.
+    /// Autopilot scenarios of the picture's light and surfaces (see <see cref="DevAutomation"/>): RoomExportScenario, ValueScenario, OcclusionScenario, GiSwitchScenario, TaskLightScenario, AreaScenario, CostScenario, NowScenario, AuditScenario, FinishScenario.
     /// </summary>
     public sealed class RoomExportScenarios : DevScenarioSet
     {
@@ -315,15 +315,12 @@ namespace Stealth.Dev
                 Log($"area: {was.Count} lamps taken as {radius:0.00} m across (were {(was.Count > 0 ? was[0].Item2 : 0f):0.00})");
                 return () => { foreach (var (light, r) in was) if (light != null) light.shapeRadius = r; };
             }
-            Action Highlight() => Both(Global("_StealthBrdf", 1f), Global("_StealthArea", 1f));
             return RoomShots("area", false, new (string, Func<Action>)[]
             {
                 ("a_before", () => Pcss(false)),
                 ("b_shadow_030", () => Both(Pcss(true), Size(0.3f))),
                 ("c_shadow_045", () => Both(Pcss(true), Size(0.45f))),
-                ("d_highlight", () => Both(Pcss(false), Highlight())),
-                ("e_both", () => Both(Pcss(true), Size(0.45f), Highlight())),
-                ("f_shadow_small", () => Both(Pcss(true), Size(0.025f))), // (what a light nobody gave a size gets: the prefab's)
+                ("d_shadow_small", () => Both(Pcss(true), Size(0.025f))), // (what a light nobody gave a size gets: the prefab's)
             }, null, 3);
         }
 
@@ -380,43 +377,11 @@ namespace Stealth.Dev
                 ("d_neutral_curve", () => NeutralGrade()),
                 ("e_occlusion_off_direct", () => SsaoParam("DirectLightingStrength", 0f)),
                 ("f_occlusion_none", NoOcclusion),
-                ("g_fixture_as_point", () => Global("_StealthRectDiffuseOff", 1f)),
-                ("h_no_fixture_part", () => Global("_StealthRectsOff", 1f)),
                 // (the room's solved light off: in a room of carried fixtures that takes their own light with it, so only an
                 // old-lamp room shows "the lamps' own light alone" here)
                 ("i_room_field_off", () => Bounce(0f)),
                 ("j_all_shadowed", () => Budget(55f)),
                 ("k_few_shadowed", () => Budget(1.5f)),
-            }, null, 0, 2);
-        }
-
-        /// <summary>
-        /// The scenario "roomgloss" (2026-12-23): does the light a matt surface's gloss should turn back explain why floors,
-        /// wall bases and furniture are darker than the traced room (the solver-brightness finding)? What does not mirror its
-        /// room reflects nothing of the light from all round today. The same eye: as now; matt surfaces turning back the
-        /// room's solved light (`_RoomGIGloss`, SurfaceLighting.hlsl); rough mirrors no darker than it too (`_RoomGIMetal`:
-        /// the steel sink black in shade); that alone; the earlier try, the room's picture on matt surfaces; then under the
-        /// neutral curve with the whole bounce — the traced picture's neighbours — as now, with both, and each of the two
-        /// without any occlusion (what is left of the gap then is not the gloss). KINDS, AT (stand at such a piece),
-        /// EXPORT=1 writes the room out for the path tracer as "roomexport" does.
-        /// </summary>
-        internal IEnumerator RoomGlossScenario()
-        {
-            string[] all = { "" };
-            Action NoOcclusion() => Both(SsaoParam("Intensity", 0f), Mat(all, "_ShapeShade", v => 0f), Mat(all, "_Contact", v => 0f), Mat(all, "_Corners", v => 0f));
-            Action Gloss(float matt, float metal) => Both(Global("_RoomGIGloss", matt), Global("_RoomGIMetal", metal));
-            Action Traced() => Both(NeutralGrade(), GIMode(0), Bounce(1f));
-            return RoomShots("roomgloss", !string.IsNullOrEmpty(Opt("export")), new (string, Func<Action>)[]
-            {
-                ("a_now", () => null),
-                ("b_gloss", () => Gloss(1f, 0f)),
-                ("c_gloss_metal", () => Gloss(1f, 1f)),
-                ("d_metal", () => Gloss(0f, 1f)),
-                ("e_matte_mirrors", () => MirrorsOnMatte()),
-                ("f_agx", Traced),
-                ("g_agx_gloss", () => Both(Traced(), Gloss(1f, 1f))),
-                ("h_agx_no_occlusion", () => Both(Traced(), NoOcclusion())),
-                ("i_agx_gloss_no_occlusion", () => Both(Traced(), Gloss(1f, 1f), NoOcclusion())),
             }, null, 0, 2);
         }
 
@@ -514,23 +479,18 @@ namespace Stealth.Dev
 
         /// <summary>
         /// The scenario "finish" (steps 7–9 of the rendering report), the same room from two corners: as now; the floors
-        /// polished as a hospital's are (the vinyl's smoothness 0.62 → 0.8) with more break-up of the gloss; the project's own
-        /// shading (multi-scatter, specular anti-aliasing) and the lamps' highlights as rectangles; both; then the lens's
+        /// polished as a hospital's are (the vinyl's smoothness 0.62 → 0.8) with more break-up of the gloss, and more; then the lens's
         /// defects off, and the bloom off and stronger.
         /// </summary>
         internal IEnumerator FinishScenario()
         {
             string[] floors = { "Floor", "Vinyl", "Terrazzo" };
             Action Gloss(float k, float relief) => Both(Mat(floors, "_Smoothness", v => v * k), Mat(floors, "_Relief", v => relief));
-            Action Ours() => Both(Global("_StealthBrdf", 1f), Global("_StealthArea", 1f));
             return RoomShots("finish", false, new (string, Func<Action>)[]
             {
                 ("a_now", () => null),
                 ("b_floor_gloss", () => Gloss(1.3f, 0.35f)),
-                ("c_own_shading", () => Global("_StealthBrdf", 1f)),
-                ("d_own_shading_panels", Ours),
-                ("e_gloss_and_panels", () => Both(Gloss(1.3f, 0.35f), Ours())),
-                ("f_gloss_strong_and_panels", () => Both(Gloss(1.5f, 0.5f), Ours())),
+                ("c_floor_gloss_strong", () => Gloss(1.5f, 0.5f)),
                 ("g_no_lens_defects", () => NoLens(false)),
                 ("h_no_lens_no_grain", () => NoLens(true)),
                 ("i_bloom_off", () => BloomAt(0f, 1.2f)),
@@ -911,7 +871,7 @@ namespace Stealth.Dev
                 reach.Expand(2f * Mathf.Min(range, 6f));
                 if (!reach.Contains(at)) continue;
                 // (as bright as a fixture drawn as a light: LightSource.Show gives that one the look's scale and the pool's
-                // share over RoomLight.Output, as PanelLights.Write gives the carried ones in the game's own shading)
+                // share over RoomLight.Output, as LampFixtures gives every fixture in the one light path)
                 var o = lamp.Output * (LightSource.VisualScale * (LightSource.LampPool > 0f ? LightMath.PoolGain(LightSource.LampPool) : 1f));
                 float power = Mathf.Max(o.maxColorComponent, 1e-6f);
                 var e = new ExLight

@@ -638,6 +638,10 @@ namespace Stealth.EditorTools
                         for (int i = 0; i < mats.Length; i++) mats[i] = Fill(i);
                         r.sharedMaterials = mats;
                         r.shadowCastingMode = ShadowCastingMode.On;
+                        // (the importer measures a leaf's simplifying by its thin edge: the engine drew all 80 thousand triangles of
+                        // the plant down to 57 pixels of height, in every shadow map too; the third level looks the same from a step away,
+                        // from the fourth on its pot falls in to a wedge: always the third)
+                        if (id == "potted_plant_02") r.forceMeshLod = 2;
                     }
                     foreach (var c in go.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
                     if (ownScreen) AddMonitor(go, nb, s);

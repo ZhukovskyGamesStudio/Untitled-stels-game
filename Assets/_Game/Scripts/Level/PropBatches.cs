@@ -112,7 +112,7 @@ namespace Stealth.Level
             foreach (var go in s_Batches)
                 if (go != null)
                 {
-                    if (go.layer == ShadowCache.Layer && go.TryGetComponent<MeshRenderer>(out var shadow)) ShadowCache.Remove(shadow);
+                    if (ShadowCache.IsStatic(go) && go.TryGetComponent<MeshRenderer>(out var shadow)) ShadowCache.Remove(shadow);
                     if (Application.isPlaying) Object.Destroy(go);
                     else Object.DestroyImmediate(go); // (a test's: as ActiveLevel does)
                 }
@@ -238,6 +238,32 @@ namespace Stealth.Level
             s_Whole.Value = true;
         }
 
+        /// <summary>The rooms' furniture shadow meshes the light in the sky is not asked to draw, of all (the "perf" line, the tests).</summary>
+        public static (int unseen, int all) SkyShadows { get; private set; }
+
+        /// <summary>
+        /// The furniture of the rooms <paramref name="sky"/>'s light falls into nowhere (<paramref name="dark"/>, by room; null: not
+        /// known) leaves its shadow map: it lies in the house's own shadow whole, so it adds nothing to it. The lamps, the
+        /// flashlights and the cache draw it as before (<see cref="ShadowCache.NoSkyLayer"/>).
+        /// </summary>
+        public static void TellSky(bool[] dark, Light sky)
+        {
+            sky.cullingMask &= ~(1 << ShadowCache.NoSkyLayer);
+            int unseen = 0, all = 0;
+            foreach (var (room, r) in s_RoomBatches)
+            {
+                if (r == null || !ShadowCache.IsStatic(r.gameObject)) continue;
+                all++;
+                bool no = dark != null && room >= 0 && room < dark.Length && dark[room];
+                if (no) unseen++;
+                int layer = no ? ShadowCache.NoSkyLayer : ShadowCache.Layer;
+                if (r.gameObject.layer != layer) r.gameObject.layer = layer;
+            }
+            SkyShadows = (unseen, all);
+            var plan = ActiveLevel.Layout?.Plan;
+            ShadowRests.TellSky(dark == null || plan == null ? null : where => SkyRooms.AllDark(plan, dark, where));
+        }
+
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
@@ -248,6 +274,7 @@ namespace Stealth.Level
             s_RoomBatches.Clear();
             s_Whole.Value = false;
             Version = default;
+            SkyShadows = default;
             s_Run = default;
         }
     }

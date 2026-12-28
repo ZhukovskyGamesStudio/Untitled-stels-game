@@ -246,7 +246,7 @@ namespace Stealth.Level
         /// frame, not seconds later): solved, or given up after its retries; true when nothing is solved at all (no bounce
         /// in the style, no graphics device).
         /// </summary>
-        public static bool LightReady(int seed) => SolveReady(seed) && LampBake.Settled(seed); // (and its lamp shadows baked, when the trial is on)
+        public static bool LightReady(int seed) => SolveReady(seed) && LampBake.Settled(seed); // (and its lamp shadows baked)
 
         static bool SolveReady(int seed)
         {
@@ -464,7 +464,7 @@ namespace Stealth.Level
         float m_Next;
         RoomRadiosity.Room[] m_GiRooms;
         GraphicsBuffer m_GiBuffer;
-        uint[] m_GiProbes;
+        uint[] m_GiProbes; // (the whole house's light, then the same again without the fixtures' straight part: what a surface that walks the fixtures itself reads — RoomGI.hlsl)
         // (of the probes' light, what comes straight from the fixtures the room carries: the part furniture can shade — FurnitureHeights)
         GraphicsBuffer m_GiDirectBuffer;
         uint[] m_GiDirect;
@@ -566,6 +566,7 @@ namespace Stealth.Level
             var layout = ActiveLevel.Layout;
             if (layout != m_Layout || (m_Idle && s_Bound == null)) Adopt(layout);
             if (m_Grid == null) return;
+            TellSky();
             // the finishes and the furniture stand up over several frames after the plan: read them once they have settled
             int key = StyleDecor.Version * 7919 + ActiveLevel.Props.Count + s_Reread * 104729
                 + Mathf.RoundToInt(LightSource.LampPool * 16f) * 613 + Mathf.RoundToInt(LightSource.CeilingGlow * 16f) * 9973; // (and the lamps' shape: the solve lights with it)
@@ -677,9 +678,9 @@ namespace Stealth.Level
                 lamps[room][g].Add(unit);
                 // (a ceiling grid's panels: those without a Light of their own light the probes themselves; one with a
                 // Light does while the light budget has it out — Recombine)
-                // (with the one light path no ceiling lamp is drawn as a light, the big lamp neither: LampBake.OnePath)
+                // (with the one light path no ceiling lamp is drawn as a light, the big lamp neither: LampBake)
                 if (lamp.Carried) carried[room][g].Add(unit);
-                else if (lamp.IsPanel || LampBake.OnePath) (parts.Keys[room] ??= new List<(RoomLight, RoomRadiosity.Lamp)>()).Add((lamp, unit));
+                else if (lamp.IsPanel || LampBake.Wanted) (parts.Keys[room] ??= new List<(RoomLight, RoomRadiosity.Lamp)>()).Add((lamp, unit));
             }
             // the open hatches' light, each in its hatch's room
             var shaftGlow = new RoomRadiosity.Glow[ShaftKeys.Length][];
@@ -893,7 +894,7 @@ namespace Stealth.Level
                             var beyondCarried = carried[beyond[b]][g];
                             // (with the doors' map that light is in the map, as every fixture's is: LampBake — not
                             // when the bake gave up and the light is solved again as the game has it)
-                            if (beyondCarried.Count > 0 && clear[b] && !(LampBake.Doors && LampBake.Unhidden))
+                            if (beyondCarried.Count > 0 && clear[b] && !LampBake.Unhidden)
                             {
                                 var with = local ?? new Vector3[size];
                                 if (room.Spill(grid, beyondCarried, with)) local = with;
@@ -1028,7 +1029,7 @@ namespace Stealth.Level
                         var lamp = own[k].lamp;
                         if (lamp == null || !lamp.isActiveAndEnabled) continue;
                         // (the grids' panels alone, as ever: with the one light path the big lamps are among these too —
-                        // LampBake.OnePath — and the eye would meter their rooms brighter than without it)
+                        // LampBake — and the eye would meter their rooms brighter than without it)
                         if (!lamp.IsPanel) continue;
                         var output = lamp.Output;
                         var sum = parts.KeySum[r][k];
@@ -1095,6 +1096,7 @@ namespace Stealth.Level
                 m_Changed.Sort(s_BySight);
             }
             const int axes = RoomRadiosity.Axes;
+            int bounceFrom = m_GiProbes.Length / 2;
             long from0 = System.Diagnostics.Stopwatch.GetTimestamp();
             foreach (int r in m_Changed)
             {
@@ -1150,6 +1152,7 @@ namespace Stealth.Level
                     for (int a = 0; a < axes; a++)
                     {
                         m_GiProbes[at + a] = RoomRadiosity.Pack(m_Sum[p * axes + a]);
+                        m_GiProbes[bounceFrom + at + a] = RoomRadiosity.Pack(Vector3.Max(m_Sum[p * axes + a] - m_SumDirect[p * axes + a], Vector3.zero));
                         m_GiDirect[at + a] = RoomRadiosity.Pack(m_SumDirect[p * axes + a]);
                     }
                 }
@@ -1157,6 +1160,7 @@ namespace Stealth.Level
                 foreach (var (from, span) in parts.Spans[r])
                 {
                     m_GiBuffer.SetData(m_GiProbes, from * axes, from * axes, span * axes);
+                    m_GiBuffer.SetData(m_GiProbes, bounceFrom + from * axes, bounceFrom + from * axes, span * axes);
                     m_GiDirectBuffer.SetData(m_GiDirect, from * axes, from * axes, span * axes);
                 }
             }
@@ -1518,7 +1522,7 @@ namespace Stealth.Level
             s_Bound = this;
             FurnitureHeights.Clear(); // (another house's map, until this one's furniture is read)
             Shader.SetGlobalBuffer(CellsId, m_Buffer);
-            LampFixtures.Rest(); // (a house with no fixtures' list — any but the one light path's — still gives the shaders that list's buffers)
+            LampFixtures.Rest(); // (while a house has no fixtures' list it still gives the shaders that list's buffers)
             Shader.SetGlobalVector(GridId, new Vector4(m_Grid.NX, m_Grid.NZ, m_Grid.Floors, 1f / HousePlan.Res));
             Shader.SetGlobalVector(HeightsId, new Vector4(LevelMetrics.FloorHeight, LevelMetrics.WallHeight + 0.05f, LightGrid.NormalOffset, 0f));
             Shader.SetGlobalFloat(LampWallRangeId, s_ShutShortLamps ? LightGrid.ShortLamp : 0f);
@@ -1526,11 +1530,11 @@ namespace Stealth.Level
             LastBiggestRoom = 0;
             for (int i = 0; i < m_GiRooms.Length; i++) LastBiggestRoom = Mathf.Max(LastBiggestRoom, m_GiRooms[i].PatchCount);
             m_SurfaceKey = int.MinValue; // (this house's finishes and furniture are read once they have settled)
-            m_GiProbes = new uint[m_Grid.Count * RoomRadiosity.Layers * RoomRadiosity.Axes];
+            m_GiProbes = new uint[2 * m_Grid.Count * RoomRadiosity.Layers * RoomRadiosity.Axes];
             m_GiBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, m_GiProbes.Length, sizeof(uint)) { name = "RoomGI" };
             m_GiBuffer.SetData(m_GiProbes);
             Shader.SetGlobalBuffer(GiProbesId, m_GiBuffer);
-            m_GiDirect = new uint[m_GiProbes.Length];
+            m_GiDirect = new uint[m_GiProbes.Length / 2];
             m_GiDirectBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, m_GiDirect.Length, sizeof(uint)) { name = "RoomGIDirect" };
             m_GiDirectBuffer.SetData(m_GiDirect);
             Shader.SetGlobalBuffer(GiDirectId, m_GiDirectBuffer);
@@ -1538,8 +1542,62 @@ namespace Stealth.Level
             Shader.SetGlobalVector(GiLayersId, new Vector4(h[0], h[1], h[2], RoomRadiosity.MaxLevel));
         }
 
+        Vector3 m_SkyFrom;            // the way the sky's light went when its cells were last asked for (zero: never)
+        (int openings, int holes) m_SkyWays; // and how many openings the plan's walls, and holes its slabs, had by then
+        System.Threading.Tasks.Task<(bool[] lit, bool[] dark)> m_SkyTask;
+        bool[] m_SkyDark;             // the rooms that light falls into nowhere (null: not known yet)
+        int m_SkyBatches = -1;        // the furniture's merge they were last told to
+
+        /// <summary>
+        /// The cells the light in the sky cannot fall into, told to the shader (<see cref="LightGrid.NoSky"/>), and the rooms
+        /// it falls into nowhere, whose furniture that light then need not draw into its shadow map (<see cref="PropBatches.TellSky"/>).
+        /// Worked out off the main thread once a house and again when that light turns or a breach or a hole is knocked in
+        /// the house (what was known holds until the new answer is there, a fraction of a second).
+        /// </summary>
+        void TellSky()
+        {
+            if (m_SkyTask != null)
+            {
+                if (!m_SkyTask.IsCompleted) return;
+                if (m_SkyTask.IsFaulted) Debug.LogException(m_SkyTask.Exception);
+                var (lit, dark) = m_SkyTask.IsFaulted ? default : m_SkyTask.Result; // (failed: the light may fall anywhere)
+                m_SkyTask = null;
+                m_Grid.TellSky(lit);
+                m_Buffer.SetData(m_Grid.Cells);
+                m_SkyDark = dark;
+                m_SkyBatches = -1;
+            }
+            var sky = MoonLight();
+            if (m_Layout?.Plan == null || sky == null) return;
+            if (m_SkyBatches != PropBatches.Version && PropBatches.Complete)
+            {
+                m_SkyBatches = PropBatches.Version;
+                PropBatches.TellSky(m_SkyDark, sky);
+            }
+            var from = sky.transform.forward;
+            var plan = m_Layout.Plan;
+            var holes = ActiveLevel.Layout == m_Layout ? ActiveLevel.Shell?.FloorHoles : null;
+            var ways = (plan.Openings.Count, holes?.Count ?? 0);
+            if (from == m_SkyFrom && ways == m_SkyWays) return;
+            m_SkyFrom = from;
+            m_SkyWays = ways;
+            var (layout, grid) = (m_Layout, m_Grid);
+            var openings = new List<PlanOpening>(plan.Openings); // (copies: a breach may be knocked while it is worked out)
+            var knocked = holes?.ToArray();
+            m_SkyTask = System.Threading.Tasks.Task.Run(() =>
+            {
+                var lit = SkyRooms.Lit(layout, grid, from, openings, knocked);
+                return (lit, SkyRooms.Dark(grid, lit, layout.Plan.Rooms.Count));
+            });
+        }
+
         void Release()
         {
+            m_SkyFrom = Vector3.zero;
+            m_SkyWays = default;
+            m_SkyTask = null;
+            m_SkyDark = null;
+            m_SkyBatches = -1;
             if (m_Buffer != null)
             {
                 if (s_Bound == this)

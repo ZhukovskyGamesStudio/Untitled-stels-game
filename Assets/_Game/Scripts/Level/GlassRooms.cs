@@ -122,7 +122,11 @@ namespace Stealth.Level
         {
             if (s_Next < 0) return;
             for (int k = 0; k < AFrame && s_Next < s_Probes.Count; k++, s_Next++)
-                if (s_Probes[s_Next] != null) baker.See(s_Probes[s_Next].transform.position, s_Depth, s_Next);
+                if (s_Probes[s_Next] != null)
+                {
+                    baker.See(s_Probes[s_Next].transform.position, s_Depth, s_Next);
+                    if (Debug.isDebugBuild) FrameEvents.Add("glass map");
+                }
             if (s_Next < s_Probes.Count) return;
             s_Next = -1;
             Shader.SetGlobalTexture(DepthId, s_Depth);

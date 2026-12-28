@@ -247,24 +247,15 @@ namespace Stealth.Dev
             DevFlags.NoShadowProxies = Arg("-noshadowproxies") != null;
             DevFlags.NoShadowCache = Arg("-noshadowcache") != null;
             DevFlags.MergeZTest = int.TryParse(Arg("-mergeztest"), out int zt) ? zt : 0;
-            if ((Arg("-perfoff") ?? "").Contains("carried")) DevFlags.NoCarriedRects = true; // (any run, also a plain play: the grids' carried fixtures without their highlight)
             if ((Arg("-perfoff") ?? "").Contains("shadows")) DevFlags.NoLampShadows = true; // (any scenario: the lamps light without shadow maps — the light's own cost)
-            // (-lampbake 1: the house's lamp shadows baked as it is put up, a room's own fixtures read them; 2: and no lamp draws a
-            // shadow map; 3: the light through the doorways baked too, no fixture draws a shadow map; 4: and what moves casts in maps of our own;
-            // 5: no ceiling fixture is an engine light — a surface lights itself from the fixtures' list, LampFixtures)
-            if (Arg("-lampbake") != null) DevFlags.LampBake = int.TryParse(Arg("-lampbake"), out int bake) ? Mathf.Clamp(bake, 0, 5) : 1;
+            // (-lampbake 0: the fallback of a device that cannot bake the lamps' shadows; anything else is the game as it is)
+            DevFlags.NoLampBake = Arg("-lampbake") is "0" or "off";
             // (rays a frame for the rooms baked anew; "all": no limit, a room at once — a value that starts with a dash is not read as one)
             if (Arg("-rebakerays") is { Length: > 0 } rebake) DevFlags.RebakeRays = rebake == "all" ? -1 : int.TryParse(rebake, out int rays) ? Mathf.Max(0, rays) : 0;
-            if (DevFlags.LampBake > 0 && LampBake.Unsupported() is string cannot)
-            {
-                Debug.LogWarning($"[LampBake] the switch is put out: {cannot}");
-                DevFlags.LampBake = 0;
-            }
-            if (DevFlags.LampBake == 2) DevFlags.NoLampShadows = true;
             // (-perfoff normals: without the features that ask for the depth-normals prepass — what drawing the house a
             // second time costs, the most a deferred path could save; -perfoff feature:<Name> switches one off)
             FloorsScenarios.FeaturesOff(Arg("-perfoff") ?? "");
-            // (-global _StealthShadowFull=1,_StealthSkyOff=1: shader globals held through the run — what one part of the picture costs)
+            // (-global _RoomGIStrength=0,_SpecularAAOff=1: shader globals held through the run — what one part of the picture costs)
             var held = new System.Collections.Generic.List<(int id, float value)>();
             foreach (var pair in (Arg("-global") ?? "").Split(',', System.StringSplitOptions.RemoveEmptyEntries))
             {
@@ -670,12 +661,16 @@ namespace Stealth.Dev
             m_Scenarios["stripes"] = Stripes.StripesScenario;
             m_Scenarios["finishes"] = Finishes.FinishesScenario;
             m_Scenarios["spikes"] = Spikes.SpikesScenario;
+            m_Scenarios["alarm"] = Spikes.AlarmScenario;
             m_Scenarios["gallery"] = Robots.GalleryScenario;
             m_Scenarios["lamps"] = Lamps.LampsScenario;
             m_Scenarios["threshold"] = Threshold.ThresholdScenario;
             m_Scenarios["cacheredraw"] = CacheRedraw.CacheRedrawScenario;
             m_Scenarios["props"] = Props.PropsScenario;
             m_Scenarios["gpu"] = Gpu.GpuScenario;
+            m_Scenarios["geometry"] = Gpu.GeometryScenario;
+            m_Scenarios["passes"] = Gpu.PassesScenario;
+            m_Scenarios["plants"] = Gpu.PlantsScenario;
             m_Scenarios["texmem"] = TexMem.TexMemScenario;
             m_Scenarios["content"] = Content.ContentScenario;
             m_Scenarios["houses"] = Houses.HousesScenario;
@@ -711,7 +706,6 @@ namespace Stealth.Dev
             m_Scenarios["lampbake"] = LampBakes.LampBakeScenario;
             m_Scenarios["gi"] = Gi.GiScenario;
             m_Scenarios["grade"] = Gi.GradeScenario;
-            m_Scenarios["panels"] = Gi.PanelsScenario;
             m_Scenarios["albedo"] = Albedo.AlbedoScenario;
             m_Scenarios["ceiling"] = Ceiling.CeilingScenario;
             m_Scenarios["gi2"] = Gi.Gi2Scenario;
@@ -733,7 +727,6 @@ namespace Stealth.Dev
             m_Scenarios["cost"] = RoomExport.CostScenario;
             m_Scenarios["now"] = RoomExport.NowScenario;
             m_Scenarios["routes"] = RoomExport.RoutesScenario;
-            m_Scenarios["roomgloss"] = RoomExport.RoomGlossScenario;
 #if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
             m_Scenarios["rtproof"] = new RtProofScenarios(this).RtProofScenario;
 #endif

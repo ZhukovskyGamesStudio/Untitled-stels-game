@@ -17,6 +17,8 @@ namespace Stealth.Level
         public const uint Inside = 1u << 28, Slanted = 1u << 27;
         /// <summary>And: the open air (a yard, a court, a terrace) — not a sealed shaft, which is nobody's either; the cell's room + 1 in the low bits (0: none).</summary>
         public const uint Outdoor = 1u << 26, RoomBits = 0xFFFu;
+        /// <summary>And: the light in the sky falls nowhere in the cell nor beside it (<see cref="SkyRooms"/>).</summary>
+        public const uint NoSky = 1u << 25;
         /// <summary>
         /// A spot with no shadow map and a range up to this (metres) is shut in by the plan's walls (<see cref="WallBetween"/>,
         /// StealthWallBetween in the shader): the desk lamps, the equipment's working lights, a table lamp the budget left
@@ -45,6 +47,22 @@ namespace Stealth.Level
 
         /// <summary>The room a cell's light belongs to (−1: outside, a sealed shaft).</summary>
         public int RoomAt(int f, int x, int z) => f < 0 || f >= Floors || x < 0 || z < 0 || x >= NX || z >= NZ ? -1 : m_Room[Index(f, x, z)];
+
+        /// <summary>A cell's bits (0 off the plan).</summary>
+        public uint CellAt(int f, int x, int z) => In(f, x, z) ? m_Cells[Index(f, x, z)] : 0u;
+
+        /// <summary>The open air: off the plan, a yard, a court, a terrace.</summary>
+        public bool Outside(int f, int x, int z) => !In(f, x, z) || (m_Cells[Index(f, x, z)] & Outdoor) != 0u;
+
+        /// <summary>Tells every cell whether the light in the sky falls there (<see cref="SkyRooms.Lit"/>; null: nothing is known, it may anywhere).</summary>
+        public void TellSky(bool[] lit)
+        {
+            for (int i = 0; i < m_Cells.Length; i++)
+            {
+                if (lit != null && m_Room[i] >= 0 && !lit[i]) m_Cells[i] |= NoSky;
+                else m_Cells[i] &= ~NoSky;
+            }
+        }
 
         /// <summary>A window between rooms (no glass) stands in the wall on this side of the cell: light passes over its sill, nothing walks through.</summary>
         public bool Window(int f, int x, int z, int dx, int dz)

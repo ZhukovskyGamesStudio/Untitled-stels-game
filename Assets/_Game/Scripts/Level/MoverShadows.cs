@@ -8,13 +8,13 @@ using UnityEngine.Rendering;
 namespace Stealth.Level
 {
     /// <summary>
-    /// The shadows of what moves — robots, people — under the ceiling fixtures whose own shadows are baked
-    /// (<see cref="LampBake"/> with the doors' map, -lampbake 4; step 3 of the render plan). A fixture draws no shadow map
+    /// The shadows of what moves — robots, people — under the ceiling fixtures, whose own shadows are baked
+    /// (<see cref="LampBake"/>). A fixture draws no shadow map
     /// then, and what moves had only the bodies' capsules to shade the floor with. Here each of up to
     /// <see cref="MoverShadowRules.Max"/> fixtures with someone under it gets one small map a frame, drawn from its light
     /// straight down with nothing of the house in it — one face in place of the six of a point light's shadow map —
     /// and its coarser copies (the means: <see cref="MoverShadowRules"/>), which make a shadow's wide soft edge one look.
-    /// StealthMoverShade (SurfaceLighting.hlsl) reads it for the fixture's light in its own room, in place of the capsules.
+    /// StealthMoverTile (SurfaceLighting.hlsl) reads it for the fixture's light in its own room, in place of the capsules.
     /// Static: <see cref="Tick"/> (from <see cref="LightBudget"/>, every frame) chooses the fixtures, <see cref="Draw"/>
     /// (before the frame's first camera, when the bodies are posed) draws the maps. A picture, not gameplay. Not drawn:
     /// loot, door leaves, the lift's cab.
@@ -55,12 +55,8 @@ namespace Stealth.Level
         public static int Tiles { get; private set; }
         public static int Renderers { get; private set; }
 
-        /// <summary>The fixtures draw no shadow maps and what moves casts in maps of its own.</summary>
-        public static bool Wanted => Stealth.Game.DevFlags.LampBake >= 4 && LampBake.Ready && LampBake.Shown && LampBake.FixtureLights.Count > 0;
-
-        /// <summary>The fixtures are those of the one light path's list (<see cref="LampFixtures"/>: any that burns, with or without a Light that is drawn), not the lights.</summary>
-        static bool Listed => LampBake.OnePathNow;
-        static bool s_Listed;
+        /// <summary>The surfaces walk the fixtures' list (<see cref="LampFixtures"/>), and what moves casts in maps of its own.</summary>
+        static bool Wanted => LampBake.OnePathNow;
         static readonly List<int> s_Tiled = new();
 
         /// <summary>Once a frame: the fixtures that have someone under them, nearest the eye first.</summary>
@@ -88,19 +84,12 @@ namespace Stealth.Level
                 s_Feet.Add(at);
             }
             if (s_Bodies.Count == 0) { Tell(0); return; }
-            var fixtures = LampBake.FixtureLights;
             s_Lights.Clear();
-            s_Listed = Listed;
-            if (s_Listed) for (int i = 0; i < LampFixtures.Count; i++) s_Lights.Add(LampFixtures.At(i));
-            else for (int i = 0; i < fixtures.Count; i++) s_Lights.Add(fixtures[i].At);
+            for (int i = 0; i < LampFixtures.Count; i++) s_Lights.Add(LampFixtures.At(i));
             MoverShadowRules.Pick(s_Lights, s_Feet, eye, s_Picked);
-            // (a fixture the budget has put out lights nothing: no map for it — the next nearest does not take its place this frame)
+            // (a fixture that gives no light now: no map for it — the next nearest does not take its place this frame)
             for (int k = s_Picked.Count - 1; k >= 0; k--)
-            {
-                if (s_Listed) { if (!LampFixtures.Burning(s_Picked[k])) s_Picked.RemoveAt(k); continue; }
-                var light = fixtures[s_Picked[k]].Light;
-                if (light == null || !light.isActiveAndEnabled || light.cullingMask == 0) s_Picked.RemoveAt(k);
-            }
+                if (!LampFixtures.Burning(s_Picked[k])) s_Picked.RemoveAt(k);
             if (s_Picked.Count == 0) Tell(0);
         }
 
@@ -109,8 +98,7 @@ namespace Stealth.Level
         {
             if (s_Drawn == Time.frameCount) return;
             s_Drawn = Time.frameCount;
-            if (s_Picked.Count == 0 || !Wanted || s_Listed != Listed || !Ensure()) { Tell(0); return; }
-            var fixtures = LampBake.FixtureLights;
+            if (s_Picked.Count == 0 || !Wanted || !Ensure()) { Tell(0); return; }
             s_Tiled.Clear();
             float now = Time.unscaledTime;
             s_Cmd.Clear();
@@ -120,18 +108,18 @@ namespace Stealth.Level
             int tiles = 0, drawn = 0;
             foreach (int i in s_Picked)
             {
-                if (i >= (s_Listed ? LampFixtures.Count : fixtures.Count)) continue; // (the house changed between the choice and the frame's cameras)
-                var f = s_Listed ? new LampBake.FixtureLight(null, LampFixtures.At(i), LampFixtures.Radius(i)) : fixtures[i];
+                if (i >= LampFixtures.Count) continue; // (the house changed between the choice and the frame's cameras)
+                var at = LampFixtures.At(i);
                 s_Tiled.Add(i);
                 s_Cmd.SetViewport(new Rect(tiles * MoverShadowRules.Side, 0, MoverShadowRules.Side, MoverShadowRules.Side));
-                s_Cmd.SetGlobalVector(DrawAtId, new Vector4(f.At.x, f.At.y, f.At.z, 2f * MoverShadowRules.Scale));
+                s_Cmd.SetGlobalVector(DrawAtId, new Vector4(at.x, at.y, at.z, 2f * MoverShadowRules.Scale));
                 for (int b = 0; b < s_Bodies.Count; b++)
                 {
                     var (who, root) = s_Bodies[b];
-                    if (who == null || root == null || !MoverShadowRules.InView(f.At, s_Feet[b])) continue;
+                    if (who == null || root == null || !MoverShadowRules.InView(at, s_Feet[b])) continue;
                     drawn += Draw(s_Cmd, s_Material, CastOf(who, root, now));
                 }
-                s_At[tiles++] = new Vector4(f.At.x, f.At.y, f.At.z, f.Radius);
+                s_At[tiles++] = new Vector4(at.x, at.y, at.z, LampFixtures.Radius(i));
             }
             s_Cmd.GenerateMips(s_Map);
             Graphics.ExecuteCommandBuffer(s_Cmd);
@@ -140,7 +128,7 @@ namespace Stealth.Level
             Shader.SetGlobalVector(SizeId, new Vector4(1f / s_Map.width, 1f / s_Map.height, MoverShadowRules.Levels, 0f));
             Shader.SetGlobalVector(TuneId, new Vector4(MoverShadowRules.Scale, MoverShadowRules.Far, MoverShadowRules.Side, MoverShadowRules.Bias));
             Renderers = drawn;
-            if (s_Listed) LampFixtures.Tiles(s_Tiled, s_Tiled.Count); // (the list's fixtures know their map by its number)
+            LampFixtures.Tiles(s_Tiled, s_Tiled.Count); // (the list's fixtures know their map by its number)
             Tell(tiles);
             Forget(now);
         }
@@ -281,7 +269,6 @@ namespace Stealth.Level
             s_Gone.Clear();
             s_Drawn = -1;
             s_Told = default;
-            s_Listed = default;
             s_Tiled.Clear();
             Tiles = default;
             Renderers = default;

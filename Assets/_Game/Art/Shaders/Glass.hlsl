@@ -69,7 +69,7 @@ float2 GlassCover(float2 d, float2 halfSide, float2 width)
 float3 GlassLamps(float3 seen, float3 P, float3 N, float3 R, float met, float roughness, float3 dPx, float3 dPy, float3 dRx, float3 dRy)
 {
     UNITY_BRANCH
-    if (_LampBake > 4.5 && _GlassOld < 0.5 && R.y > 0.02)
+    if (_LampBake > 0.5 && _GlassOld < 0.5 && R.y > 0.02)
     {
         int2 run = StealthFixtureRun(P + N * 0.3);
         [loop] for (int listed = run.x; listed < run.x + run.y; listed++)

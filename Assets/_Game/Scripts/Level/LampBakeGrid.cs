@@ -180,21 +180,14 @@ namespace Stealth.Level
     }
 
     /// <summary>
-    /// Which room a place belongs to and where its ceiling fixtures' lights hang, as the surface shader asks while it
-    /// lights a pixel (<see cref="LampBake"/>; pure): two bytes a plan cell a storey. The first is the room's colour — a
-    /// number from 1 that no other room within a lamp's reach has (0: no room); the second, where a ceiling fixture's
-    /// light hangs in the cell or next to it in the same room, its height over the storey's floor (0: none). A lamp
-    /// whose cell says it is a fixture's and whose room is the pixel's own takes its shadow from the baked grid.
+    /// Which room a place belongs to, as the surface shader asks while it lights a pixel (<see cref="LampBake"/>; pure):
+    /// a byte a plan cell a storey, the room's colour — a number from 1 that no other room within a lamp's reach has
+    /// (0: no room).
     /// </summary>
     public static class LampBakeRooms
     {
         /// <summary>The colours rooms are told apart by (a byte, 0 kept for "no room").</summary>
         public const int Colours = 255;
-        /// <summary>A height's byte: the storey's height over 255 (the shader's tolerance is <see cref="HeightSlack"/>).</summary>
-        public static float HeightStep => LevelMetrics.FloorHeight / 255f;
-        /// <summary>How far a light's height may be from its cell's: a step of the byte and a little.</summary>
-        public const float HeightSlack = 0.05f;
-
         /// <summary>
         /// A colour for each room (by its box in the world) so that two rooms whose boxes come within <paramref name="reach"/>
         /// of each other differ: the lowest free one, room after room. With more such neighbours than colours the count
@@ -223,44 +216,20 @@ namespace Stealth.Level
             return dx * dx + dy * dy + dz * dz <= reach * reach;
         }
 
-        /// <summary>The byte of a light's height over its storey's floor (never 0: that is "no fixture").</summary>
-        public static byte HeightByte(float overFloor) => (byte)Mathf.Clamp(Mathf.RoundToInt(overFloor / HeightStep), 1, 255);
-
-        /// <summary>The storey a light hangs in (the shader's rule: its height over whole storeys).</summary>
-        public static int StoreyOf(float y, int floors) => Mathf.Clamp(Mathf.FloorToInt(y / LevelMetrics.FloorHeight), 0, floors - 1);
-
         /// <summary>
-        /// The table, two bytes a cell: x by x, storey by storey, z by z (a 3D texture NX × storeys × NZ).
-        /// <paramref name="colourOf"/>: a room's colour by its id (a room without one counts as none);
-        /// <paramref name="lights"/>: every ceiling fixture's light and its room. A light marks its own cell and the
-        /// eight round it that belong to its room — the shader finds a light's cell by its own arithmetic, which may
-        /// land a cell off at a border —, its own last: where two lights' marks meet, each keeps its own cell.
+        /// The table, a byte a cell: x by x, storey by storey, z by z (a 3D texture NX × storeys × NZ).
+        /// <paramref name="colourOf"/>: a room's colour by its id (a room without one counts as none).
         /// </summary>
-        public static byte[] Table(LightGrid plan, Vector2 origin, IReadOnlyDictionary<int, byte> colourOf, IReadOnlyList<(Vector3 at, int room)> lights)
+        public static byte[] Table(LightGrid plan, IReadOnlyDictionary<int, byte> colourOf)
         {
-            var table = new byte[plan.NX * plan.Floors * plan.NZ * 2];
-            int At(int f, int x, int z) => (x + plan.NX * (f + plan.Floors * z)) * 2;
+            var table = new byte[plan.NX * plan.Floors * plan.NZ];
             for (int f = 0; f < plan.Floors; f++)
                 for (int z = 0; z < plan.NZ; z++)
                     for (int x = 0; x < plan.NX; x++)
                     {
                         int room = plan.RoomAt(f, x, z);
-                        if (room >= 0 && colourOf.TryGetValue(room, out byte c)) table[At(f, x, z)] = c;
+                        if (room >= 0 && colourOf.TryGetValue(room, out byte c)) table[x + plan.NX * (f + plan.Floors * z)] = c;
                     }
-            for (int pass = 0; pass < 2; pass++)
-                foreach (var (at, room) in lights)
-                {
-                    int f = StoreyOf(at.y, plan.Floors);
-                    int cx = Mathf.FloorToInt((at.x - origin.x) / HousePlan.Res), cz = Mathf.FloorToInt((at.z - origin.y) / HousePlan.Res);
-                    byte height = HeightByte(at.y - LevelLayout.FloorY(f));
-                    for (int dz = -1; dz <= 1; dz++)
-                        for (int dx = -1; dx <= 1; dx++)
-                        {
-                            if ((pass == 0) == (dx == 0 && dz == 0)) continue; // (the cells round it first, then its own)
-                            if (plan.RoomAt(f, cx + dx, cz + dz) != room) continue;
-                            table[At(f, cx + dx, cz + dz) + 1] = height;
-                        }
-                }
             return table;
         }
     }

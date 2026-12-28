@@ -206,12 +206,6 @@ namespace Stealth.Dev
             yield return ("11_no_specaa", () => Global("_SpecularAAOff", 1f));
             yield return ("12_flat_normals", () => Scale(("_BumpScale", 0f), ("_Relief", 0f)));
             yield return ("13_matt", () => Scale(("_Smoothness", 0.5f), ("_SmoothLift", 0f)));
-            yield return ("14_no_furniture_shade", () =>
-            {
-                var a = Global("_StealthShadeOff", 1f);
-                var b = Global("_StealthSkyOff", 1f);
-                return () => { a(); b(); };
-            });
         }
     }
 }

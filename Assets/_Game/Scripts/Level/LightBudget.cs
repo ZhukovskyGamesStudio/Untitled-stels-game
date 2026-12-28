@@ -25,7 +25,6 @@ namespace Stealth.Level
         static readonly Unity.Profiling.ProfilerMarker s_LbFill = new("LB.Fill");
         static readonly Unity.Profiling.ProfilerMarker s_LbRoomCulling = new("LB.RoomCulling");
         static readonly Unity.Profiling.ProfilerMarker s_LbProbesPrime = new("LB.ProbesPrime");
-        static readonly Unity.Profiling.ProfilerMarker s_LbPanelLights = new("LB.PanelLights");
         // the scene's one-of-a-kind objects it uses (null when there is none)
         static PlayerController LocalPlayer => PlayerController.Local;
 
@@ -207,7 +206,6 @@ namespace Stealth.Level
             m_Fill?.Dispose();
             BodyShades.Clear();
             MoverShadows.Clear();
-            PanelLights.Clear(); // (the next house, or an editor tool, finds none of this one's lamps in the shader)
         }
 
         // A room probe's picture is a render of its own (RoomProbe, a face a frame), and the pipeline drew every shadowed
@@ -246,7 +244,7 @@ namespace Stealth.Level
             {
                 if (e.Light == null) continue;
                 e.Light.shadows = e.Shadows;
-                e.Light.cullingMask = e.OwnCasters ? e.Mask | 1 << ShadowCache.Layer : e.Mask;
+                e.Light.cullingMask = e.OwnCasters ? e.Mask | ShadowCache.Layers : e.Mask;
             }
             RoomLight.StateVersion++; // (a panel's culling mask: what its CarriedNow reads)
             m_Lights.Clear();
@@ -632,7 +630,7 @@ namespace Stealth.Level
             lbScreensMark.Dispose();
             var lbFillMark = s_LbFill.Auto();
             (m_Fill ??= new RoomGIField()).Tick(Time.time); // (and the soft light its lamps leave in their rooms)
-            LampBake.Step(); // (the house's baked lamp shadows, when the trial is on: a box of its grid a frame, then kept to the lamps)
+            LampBake.Step(); // (the house's baked lamp shadows: a box of its grid a frame, then kept to the lamps)
             lbFillMark.Dispose();
             var lbMetMark = s_LbMet.Auto();
             TakeMet();
@@ -650,7 +648,7 @@ namespace Stealth.Level
             VisualStyles.TickEye(eye, Time.deltaTime); // (the eye gets used to a dark room: every frame, it is a fade)
             BodyShades.Tick(eye, Time.deltaTime); // (what a body hides of the light the room carries: every frame, it moves)
             LiftCabLights.Tick(); // (what a lift's lamp leaves on its cab: every frame, it rides)
-            MoverShadows.Tick(eye); // (the fixtures whose light gets a map of what moves under it, when the baked lamp shadows have their doors: LampBake)
+            MoverShadows.Tick(eye); // (the fixtures whose light gets a map of what moves under it, when the surfaces walk them: LampBake)
             lbEyeMark.Dispose();
             // (the underground came into view or went out of it: its lamps at once, not up to 0.2 s after it)
             bool belowDark = RoomCulling.BelowDark;
@@ -806,8 +804,7 @@ namespace Stealth.Level
                 e.WasOn = on;
                 e.WasSharp = on && m_Sharp[k];
                 m_Lights[index] = e;
-                // (a ceiling fixture whose shadows the house's baked maps carry, in its room and through the doors, draws no map)
-                var shadows = on && !Stealth.Game.DevFlags.NoLampShadows && !(e.Sharpable && LampBake.NoMapFor(e.Light)) ? e.Shadows : LightShadows.None;
+                var shadows = on && !Stealth.Game.DevFlags.NoLampShadows ? e.Shadows : LightShadows.None;
                 if (e.Light.shadows != shadows) e.Light.shadows = shadows;
                 int mask = lit ? e.Mask : 0;
                 if (e.Light.cullingMask != mask)
@@ -827,9 +824,7 @@ namespace Stealth.Level
                 }
             }
             lbApplyMark.Dispose();
-            var lbPanelLightsMark = s_LbPanelLights.Auto();
-            PanelLights.Tick(eye); // (the ceiling panels the picture draws as rectangles: those this pass has just left drawn)
-            lbPanelLightsMark.Dispose();
+            PanelLights.Bind();
         }
 
         /// <summary>
@@ -866,7 +861,7 @@ namespace Stealth.Level
             bool was = e.Watch.Still;
             bool still = StillLamps.Look(ref e.Watch, at, turn, Time.time, ShadowCache.Enabled && !Stealth.Game.DevFlags.LiveStillLamps && e.Light != m_OwnFlash);
             if (still && !was && !StillLamps.Anchor(e.Light)) e.Watch.Still = still = false;
-            e.Mask = still ? e.Mask & ~(1 << ShadowCache.Layer) : e.Mask | 1 << ShadowCache.Layer;
+            e.Mask = still ? e.Mask & ~ShadowCache.Layers : e.Mask | ShadowCache.Layers;
             m_Lights[i] = e;
         }
 
@@ -901,7 +896,7 @@ namespace Stealth.Level
                 // flashlight and the cameras' spots keep their own tiers)
                 bool sharpable = (l.type == LightType.Point || l.type == LightType.Spot && l.spotAngle >= WideSpot && l.GetComponentInParent<RoomLight>() != null) && l.range >= 4f && data != null && !data.usePipelineSettings
                                  && data.additionalLightsShadowResolutionTier == UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium;
-                m_Lights.Add(new Entry { Light = l, Transform = l.transform, Shadows = l.shadows, Mask = l.cullingMask, OwnCasters = (l.cullingMask & (1 << ShadowCache.Layer)) != 0, Cost = CostOf(l), Faces = FacesOf(l.type), Data = data, Sharpable = sharpable, Carried = l.GetComponentInParent<Stealth.Enemies.Detector>() != null || l.GetComponentInParent<Stealth.Player.PlayerController>() != null, Room = NotLooked, SeenFrom = -1f, SeenLast = float.NegativeInfinity });
+                m_Lights.Add(new Entry { Light = l, Transform = l.transform, Shadows = l.shadows, Mask = l.cullingMask, OwnCasters = (l.cullingMask & ShadowCache.Layers) != 0, Cost = CostOf(l), Faces = FacesOf(l.type), Data = data, Sharpable = sharpable, Carried = l.GetComponentInParent<Stealth.Enemies.Detector>() != null || l.GetComponentInParent<Stealth.Player.PlayerController>() != null, Room = NotLooked, SeenFrom = -1f, SeenLast = float.NegativeInfinity });
             }
         }
 

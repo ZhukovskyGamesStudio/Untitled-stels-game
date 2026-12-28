@@ -59,7 +59,7 @@ namespace Stealth.Level
             foreach (var go in s_Batches)
                 if (go != null)
                 {
-                    if (go.layer == ShadowCache.Layer && go.TryGetComponent<MeshRenderer>(out var shadow)) ShadowCache.Remove(shadow);
+                    if (ShadowCache.IsStatic(go) && go.TryGetComponent<MeshRenderer>(out var shadow)) ShadowCache.Remove(shadow);
                     Object.Destroy(go);
                 }
             foreach (var m in s_Meshes)

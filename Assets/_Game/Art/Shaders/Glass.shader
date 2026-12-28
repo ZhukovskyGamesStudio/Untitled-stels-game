@@ -1,4 +1,4 @@
-// (lighting includes as of 2026-12-27 b: Glass.hlsl - a line to change when only an include did, so that builds see it)
+// (lighting includes as of 2026-12-27 e: Glass.hlsl - a line to change when only an include did, so that builds see it)
 // Glass: URP's Lit for the panes of windows, doors, cabinets, balustrades and cars, with a reflection that knows where the
 // room's things stand (Glass.hlsl). Same properties and keywords as URP's Lit: a material moves between the two by its
 // shader alone (RoomLitBuilder, by MaterialGloss.Glass). It writes no depth and casts nothing.

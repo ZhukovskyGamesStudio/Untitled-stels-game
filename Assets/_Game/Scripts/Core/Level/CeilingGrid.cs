@@ -233,7 +233,7 @@ namespace Stealth.Level
         /// <summary>
         /// Of a partly lit room's burning panels, how many are lights with shadows of their own whatever the reach says:
         /// the strongest ones. The rest burn as a lit room's other panels do, through the room's solved light — a big
-        /// room lit over many desks would else take every shadow map in sight (LightBudget, PanelLights.MaxKeys).
+        /// room lit over many desks would else take every shadow map in sight (LightBudget).
         /// </summary>
         public const int FocusKeys = 2;
 

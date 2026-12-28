@@ -21,7 +21,7 @@ float4 _GridMin;                 // the corner of the storey's slab of points (i
 // a fixture: the middle of its face, half of it along x; half along z, its weight (what a square metre of it sends; 0: it
 // does not burn), its light's range, its weight over the strongest of its room (the unit the doors' pass counts in)
 StructuredBuffer<float4> _Fixtures;
-// The doors' pass (_Mode 1; LampBakeDoors.cs, step 3 of the render plan): the light a point gets through its room's
+// The doors' pass (_Mode 1; LampBakeDoors.cs): the light a point gets through its room's
 // openings from the fixtures of the rooms behind them.
 int _Mode;                       // 0: the room's own fixtures' share; 1: the light through the room's openings; 2: how far a room probe sees
 float _DoorMost;                 // the most light a point keeps (LampBakeDoors.Most)

@@ -6,9 +6,9 @@ namespace Stealth.Level
 {
     /// <summary>
     /// A map of the house's furniture seen from straight above, a layer a storey: how high each spot's furniture reaches
-    /// over the floor and where its underside is. The surface shader walks it from a surface towards each ceiling fixture
-    /// whose light the room carries (no Light of its own, so no shadow map): what the furniture hides of the fixture is
-    /// taken off that fixture's light and its reflection there (SurfaceLighting.hlsl, StealthFurnitureShade). Drawn once
+    /// over the floor and where its underside is. The surface shader walks it from a surface up towards
+    /// the ceiling: what the furniture hides of it is taken off the room's bounced light there (SurfaceLighting.hlsl,
+    /// StealthFurnitureSky). Drawn once
     /// the house's furniture has settled, on every peer; the picture only — robots see by <see cref="LightSource"/>.
     /// What moves (robots, players, doors, loot) is not in it.
     /// </summary>

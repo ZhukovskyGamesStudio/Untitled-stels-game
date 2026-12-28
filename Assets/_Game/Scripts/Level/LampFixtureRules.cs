@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// The one light path's numbers (step 4 of the render plan, -lampbake 5; pure): how a ceiling fixture is written for
+    /// The one light path's numbers (pure): how a ceiling fixture is written for
     /// the surfaces' shader (<see cref="LampFixtures"/>, SurfaceLighting.hlsl) — every fixture of the house as the lit
     /// rectangle of its face, and for every cell of the plan the fixtures of its room that reach it — and what one such
     /// fixture puts on a surface, line for line as the shader has it. A fixture is no engine light there: a surface

@@ -49,22 +49,16 @@ namespace Stealth.Game
         /// <summary>No room lamp casts a shadow (the spikes scenario measures what the lamps' shadow maps cost).</summary>
         public static bool NoLampShadows;
         /// <summary>
-        /// The house's lamp shadows baked into a grid of points as it is put up (Stealth.Level.LampBake; -lampbake n, set before the
-        /// house is built): 0 none, the game as it is; 1 the light of a room's own ceiling fixtures takes its shadows from
-        /// the grid; 2 the same and no lamp draws a shadow map (a fixture's light stops at the plan's walls instead) —
-        /// what the frame would cost with every lamp shadow baked; 3 (step 3 of the render plan) the light through the
-        /// doorways is baked too, by how far each door stands open, and no ceiling fixture draws a shadow map; 4 the same
-        /// and what moves casts in small maps of our own, one face a fixture (Stealth.Level.MoverShadows); 5 (step 4) the
-        /// same and no ceiling fixture is an engine light: the surfaces walk their room's fixtures, each a lit rectangle
-        /// (Stealth.Level.LampFixtures).
+        /// No baked lamp shadows and no fixtures' list (-lampbake 0): the ceiling fixtures are engine lights with shadow maps, the
+        /// fallback of a device that cannot bake (Stealth.Level.LampBake) — to look at it on one that can.
         /// </summary>
-        public static int LampBake;
+        public static bool NoLampBake;
         /// <summary>Rays a frame for the rooms whose baked lamp shadows are baked anew (-rebakerays n; 0: LampBake.RaysAFrame; -rebakerays all, here −1: no limit, a room at once).</summary>
         public static int RebakeRays;
+        /// <summary>An alarm bakes its floor's lamp shadows anew, as it did until 2026-12-27 (scenario "alarm": to compare).</summary>
+        public static bool AlarmRebakes;
         /// <summary>The standing lamps draw their static shadows themselves instead of leaving them to the cache (StillLamps; perf runs).</summary>
         public static bool LiveStillLamps;
-        /// <summary>The ceiling grids' fixtures without a light of their own have no highlight (PanelLights; -perfoff carried, any run).</summary>
-        public static bool NoCarriedRects;
         /// <summary>
         /// The engine's fog has no density: clear air for a scenario's far view. The fog itself is never switched off —
         /// the build holds no variants of the game's shaders without it (ShaderVariantRules).
@@ -151,10 +145,10 @@ namespace Stealth.Game
             BlindRobots = default;
             NoRoomProbes = default;
             NoLampShadows = default;
-            LampBake = default;
+            NoLampBake = default;
             RebakeRays = default;
+            AlarmRebakes = default;
             LiveStillLamps = default;
-            NoCarriedRects = default;
             ClearAir = default;
             ForceFlashlight = default;
             ShadowBudget = default;

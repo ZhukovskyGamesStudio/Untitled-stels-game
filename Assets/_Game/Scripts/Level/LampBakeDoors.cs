@@ -5,7 +5,7 @@ namespace Stealth.Level
 {
     /// <summary>
     /// The light a room gets through its openings from the fixtures of the rooms behind them, in the house's baked lamp
-    /// shadows (<see cref="LampBake"/>, step 3 of the render plan; pure): which openings pass light and between which
+    /// shadows (<see cref="LampBake"/>; pure): which openings pass light and between which
     /// rooms (<see cref="Sides"/>), the byte each is told by in the map (<see cref="Bytes"/>), whether a straight way
     /// goes through one (<see cref="Passes"/> — the kernel's Through, line for line), how a point keeps the light
     /// (<see cref="Encode"/>, <see cref="Light"/> — the shader's StealthLampBakeDoorLight), and what a door lets of it by
