@@ -1,20 +1,15 @@
-using Stealth.Configs;
-using Stealth.Game;
-using Stealth.Items;
 using Stealth.Level;
 using Stealth.Player;
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.AI;
 
 namespace Stealth.Enemies
 {
     /// <summary>
-    /// A robot that is a tripod (the listener; server). The navmesh agent only finds its way: the body is moved by the
-    /// tripod's own walk (<see cref="TripodWalk"/>) — it plants the foot nearest to where it goes, draws its legs together
-    /// onto it, turns about it and spreads them again — and its planted foot is replicated (<see cref="Detector.Anchor"/>)
-    /// so that every peer poses the legs (<see cref="TripodRig"/>). Its strike is a swing of the microphone: the windup
-    /// of its attack (<see cref="RobotTraits.Windup"/>, <see cref="TelegraphRules"/>).
+    /// The way up of a robot that is a tripod (the listener; server). The navmesh agent carries it over the floor plan as any
+    /// robot; how high its body goes and to which side it lies (<see cref="BraceWay"/>) is picked here by what is ahead and
+    /// replicated (<see cref="Detector.Anchor"/>: x — the side, y — the crown over the floor); every peer props its legs
+    /// itself (<see cref="TripodRig"/>). Its strike is a swing of the microphone: the windup of its attack
+    /// (<see cref="RobotTraits.Windup"/>, <see cref="TelegraphRules"/>).
     /// </summary>
     public sealed class RobotTripodGait
     {
@@ -25,47 +20,84 @@ namespace Stealth.Enemies
             m_Robot = owner;
         }
 
-        internal TripodWalk Walk;
+        BraceWay m_Way;
+        float m_NextLook;
+        System.Func<BraceLane, int, bool> m_Clear;
 
-        /// <summary>Server, on spawn: the walk starts standing where the robot was put; the agent no longer moves the body.</summary>
+        /// <summary>It looks ahead this often, seconds, and this far, metres (by steps).</summary>
+        const float LookEvery = 0.15f, LookStep = 0.5f;
+        const int LookSteps = 4;
+        /// <summary>What its body takes: from its crown along its up, this thick, metres.</summary>
+        const float BodyLong = 0.55f, BodyRadius = 0.3f;
+        /// <summary>A wall this near is one to prop against.</summary>
+        const float WallWithin = 1.5f;
+
+        /// <summary>The solid house: no bodies, no loose things.</summary>
+        internal const int HoldMask = LevelMetrics.SolidAndCeilingMask & ~LevelMetrics.MovingMask;
+
+        /// <summary>Server, on spawn: it stands on the floor.</summary>
         internal void BeginTripodServer()
         {
             if (m_Robot.Tripod == null) return;
-            Walk = new TripodWalk(m_Robot.transform.position, m_Robot.transform.eulerAngles.y, m_Robot.Traits.Tripod.Spread);
-            m_Robot.Agent.updatePosition = false;
-            m_Robot.Agent.updateRotation = false;
-            m_Robot.SetAnchor(Walk.Pivot);
+            m_Way = new BraceWay(new System.Random(LevelRandom.Mix(LevelRandom.Seed, Salt.ListenerWay, (int)m_Robot.NetId)));
+            Tell();
         }
 
-        /// <summary>Its centre can go straight from one point to another: both on the navmesh, nothing between.</summary>
-        System.Func<Vector3, Vector3, bool> m_Clear;
+        void Tell() => m_Robot.SetAnchor(new Vector3(m_Way.Aside, BraceWay.Height(m_Way.Lane), 0f));
 
-        bool TripodClear(Vector3 from, Vector3 to)
-        {
-            if (!NavMesh.SamplePosition(to, out var end, 0.25f, m_Robot.Agent.areaMask)) return false;
-            if (!NavMesh.SamplePosition(from, out var start, 0.35f, m_Robot.Agent.areaMask)) return false;
-            return !NavMesh.Raycast(start.position, end.position, out _, m_Robot.Agent.areaMask);
-        }
+        /// <summary>The share of its speed it goes on with: its legs carry its body, it waits for them (1 — any other robot).</summary>
+        internal float Pace => m_Way != null && m_Robot.Tripod.Props is { Placed: true } legs ? BraceLegs.Pace(legs.Lag) : 1f;
 
-        /// <summary>Server, every frame after the brain: one frame of the walk along the agent's way; the agent follows the body.</summary>
-        internal void UpdateTripodServer(float dt)
+        /// <summary>Server, every frame after the brain: it waits for its legs; now and then it looks where its body goes next.</summary>
+        internal void UpdateTripodServer(float now)
         {
-            if (Walk == null) return;
+            if (m_Way == null) return;
+            if (m_Robot.AskedSpeed > 0f) m_Robot.Agent.speed = m_Robot.AskedSpeed * Pace;
+            if (now < m_NextLook) return;
+            m_NextLook = now + LookEvery;
             var s = m_Robot.Traits.Tripod;
-            bool standing = Walk.Phase == TripodPhase.Standing;
-            bool way = !m_Robot.Agent.isStopped && m_Robot.Agent.hasPath; // (a new way being worked out: it goes on by the one it has)
-            // a new step only for a way worth it; a step begun is finished while it may move
-            bool wants = way && (!standing || m_Robot.Agent.remainingDistance > s.WorthAStep);
-            var goal = way ? m_Robot.Agent.steeringTarget : m_Robot.transform.position;
-            if (Walk.Tick(wants, goal, m_Robot.Agent.speed, dt, s, m_Clear ??= TripodClear)) // (the method as a delegate once, not every frame)
+            var at = m_Robot.transform.position;
+            bool goes = !m_Robot.Agent.isStopped && m_Robot.Agent.hasPath && m_Robot.Agent.remainingDistance > 0.4f;
+            var prey = m_Robot.FocusClient != Detector.Nobody ? PlayerController.Find(m_Robot.FocusClient) : null;
+            bool near = prey != null && (prey.transform.position - at).sqrMagnitude < s.NearPrey * s.NearPrey;
+            m_Way.Look(now, goes, near, CeilingOver(at), WallBeside(at, m_Robot.transform.right), m_Clear ??= Clear, s);
+            Tell();
+        }
+
+        /// <summary>There is a ceiling of a room's height over this place of the floor (none in a stairwell, a hall of two floors, outside).</summary>
+        internal static bool CeilingOver(Vector3 at) =>
+            Physics.Raycast(at + Vector3.up * BraceWay.Height(BraceLane.Ceiling), Vector3.up, out var over, LevelMetrics.WallHeight, HoldMask, QueryTriggerInteraction.Ignore)
+            && Mathf.Abs(over.point.y - at.y - LevelMetrics.WallHeight) < 0.25f;
+
+        /// <summary>The side a wall is near on: 1 right, −1 left, 0 none.</summary>
+        internal static int WallBeside(Vector3 at, Vector3 right)
+        {
+            var from = at + Vector3.up * BraceWay.Height(BraceLane.Wall);
+            float Off(Vector3 dir) => Physics.Raycast(from, dir, out var hit, WallWithin, HoldMask, QueryTriggerInteraction.Ignore) ? hit.distance : WallWithin;
+            float r = Off(right), l = Off(-right);
+            return r >= WallWithin && l >= WallWithin ? 0 : r < l ? 1 : -1;
+        }
+
+        /// <summary>Nothing is in its body's way in a lane, here and for the next steps of its path.</summary>
+        bool Clear(BraceLane lane, int aside) => Free(m_Robot.transform.position, m_Robot.Agent.steeringTarget, m_Robot.transform.forward, lane, aside);
+
+        internal static bool Free(Vector3 at, Vector3 corner, Vector3 ahead, BraceLane lane, int aside)
+        {
+            float high = BraceWay.Height(lane);
+            for (int i = 0; i <= LookSteps; i++)
             {
-                var at = Walk.Centre;
-                if (NavMesh.SamplePosition(at, out var hit, 0.6f, m_Robot.Agent.areaMask)) at.y = hit.position.y;
-                m_Robot.transform.position = at;
-                m_Robot.Face(goal, dt * 0.6f);
+                var to = corner - at;
+                to.y = 0f;
+                var way = to.sqrMagnitude > 1e-4f ? to.normalized : ahead;
+                var up = BraceWay.Up(high, Vector3.Cross(Vector3.up, way) * aside);
+                var crown = at + Vector3.up * high;
+                var root = lane == BraceLane.Ceiling ? crown - up * 0.35f : crown; // (its legs reach up: a lintel is in their way)
+                if (!CeilingOver(at)) return false;          // (a hall, a stairwell ahead: it comes down before the ceiling ends)
+                if (Physics.CheckCapsule(root, crown + up * BodyLong, BodyRadius, HoldMask, QueryTriggerInteraction.Ignore)) return false;
+                if (to.magnitude <= LookStep) break;         // (round the corner it looks again as it gets there)
+                at += way * LookStep;
             }
-            m_Robot.Agent.nextPosition = m_Robot.transform.position;
-            m_Robot.SetAnchor(Walk.Pivot);
+            return true;
         }
     }
 }

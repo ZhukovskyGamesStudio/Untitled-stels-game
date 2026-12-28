@@ -452,8 +452,8 @@ namespace Stealth.Enemies
             if (m_Brain.ReserveSpent) Telegraph.CancelAttackServer();
             Doorways.UpdateDoorways(now, dt);
             Telegraph.UpdateAttackServer(now, dt);
-            if (Gait.Walk != null) Gait.UpdateTripodServer(dt);
-            else HoldOnDock(dt);
+            HoldOnDock(dt);
+            if (Tripod != null) Gait.UpdateTripodServer(now);
             SetMode(ModeOf(m_Brain.State)); // (resting comes and goes without a change of state)
             SetCharge(m_Brain.Charge(now));
             if (DevFlags.HoldRobots) Agent.isStopped = true;
@@ -629,7 +629,7 @@ namespace Stealth.Enemies
         public void MoveTo(Vector3 destination, float speed)
         {
             Agent.isStopped = false;
-            Agent.speed = speed;
+            Agent.speed = (AskedSpeed = speed) * Gait.Pace;
             // (a chase or a carrier asks every frame: the same spot again is no new path — planning it anew each frame was
             // a path search per robot per frame, and the corners the doorways read went stale with it)
             // (compared with what was asked, not Agent.destination: that is the spot put onto the navmesh, a player's position is above it)
@@ -639,6 +639,8 @@ namespace Stealth.Enemies
         }
 
         Vector3 m_Asked;
+        /// <summary>The speed its brain asked for last, m/s (a tripod goes slower while it waits for its legs).</summary>
+        internal float AskedSpeed { get; private set; }
 
         /// <summary>How close (squared metres) a destination asked again may be to the one the agent goes to and still be the same.</summary>
         const float SameDestination = 0.01f;
@@ -646,7 +648,7 @@ namespace Stealth.Enemies
         public void Move(float speed)
         {
             Agent.isStopped = false;
-            Agent.speed = speed;
+            Agent.speed = (AskedSpeed = speed) * Gait.Pace;
         }
 
         public void Stop() => Agent.isStopped = true;
@@ -1022,7 +1024,7 @@ namespace Stealth.Enemies
         /// <summary>Server: in the middle of an attack (or just after it): it stands and does not turn after its target.</summary>
         public bool Attacking => Telegraph.AttackTarget != null || Time.time < Telegraph.AttackStandUntil;
 
-        [Tooltip("A tripod's body (the listener): the robot walks by planting a foot and folding onto it (TripodWalk).")]
+        [Tooltip("A tripod's body (the listener): the robot props itself along between the floor, the walls and the ceiling (BraceLegs).")]
         [SerializeField] internal TripodRig Tripod;
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

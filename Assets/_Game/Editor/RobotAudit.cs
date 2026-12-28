@@ -200,7 +200,7 @@ namespace Stealth.EditorTools
         }
 
         static string Moves(RobotTraits t, int legs, bool tripod) =>
-            (t.HoverHeight > 0f ? "flies" : tripod ? "walks as a tripod" : legs > 0 ? $"walks on {legs} legs" : "glides on its base (no walking legs)")
+            (t.HoverHeight > 0f ? "flies" : tripod ? "props itself between the floor, the walls and the ceiling on three legs" : legs > 0 ? $"walks on {legs} legs" : "glides on its base (no walking legs)")
             + (t.CanUseStairs ? ", takes stairs" : ", keeps to its floor");
 
         static string Rounds(RobotTraits t) => t.HeardOnly > 0f ? $"stands still; moves {t.HeardOnly:0.#} s after each noise" : "walks its rounds";

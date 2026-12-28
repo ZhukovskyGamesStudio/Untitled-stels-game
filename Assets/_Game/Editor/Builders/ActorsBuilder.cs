@@ -156,7 +156,7 @@ namespace Stealth.EditorTools
             {
                 s.HasEyes = false; s.HearingMultiplier = 1.6f; s.HearingSpeed = 0.25f; // hears far, makes sure slowly
                 t.CanUseStairs = false; // a tripod
-                t.PatrolSpeed = 1.5f; t.InvestigateSpeed = 1.4f; t.ChaseSpeed = 2.2f; t.LoseTargetAfter = 3f;
+                t.PatrolSpeed = 1f; t.InvestigateSpeed = 1f; t.ChaseSpeed = 1.6f; t.LoseTargetAfter = 3f; // (what its legs can do)
                 t.HeardOnly = 1.2f;  // it stands still; it moves and strikes only while it hears someone
             }, sounds => MachineSounds(sounds, RobotKind.Listener));
             Robot(RobotKind.Listener, RobotPrefabs + "/RobotListener.prefab", () => RobotShell("RobotListener", listener, ripple, visuals));

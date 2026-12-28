@@ -5,120 +5,25 @@ using UnityEngine;
 namespace Stealth.Tests
 {
     /// <summary>
-    /// The listener — a tape recorder on a tripod with a microphone over it: its walk (plant a foot, fold onto it, turn about it, spread again), its
-    /// pose from two points, "it moves and strikes only while it hears"; and the guard's battery.
+    /// The listener — a tape recorder on a tripod with a microphone over it: its blow, its boom (how it props itself along — <see cref="BraceLegsTests"/>), "it moves and strikes only while it hears"; and the guard's battery.
     /// </summary>
     public class TripodAndBatteryTests
     {
-        static readonly TripodSettings S = new();
-
-        static float Flat(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
-
         [Test]
-        public void TheFeetStandRoundTheCentreAndTheHeadRisesAsTheyClose()
+        public void AKneeBendsUpwardsAndTheLegStillEndsAtItsFoot()
         {
-            var feet = new Vector3[3];
-            var centre = new Vector3(3f, 0f, -2f);
-            TripodGait.Feet(centre, centre + new Vector3(0f, 0f, S.Spread), Vector3.forward, feet);
-            for (int i = 0; i < 3; i++)
-            {
-                Assert.AreEqual(S.Spread, Flat(feet[i], centre), 1e-4f, "on the circle");
-                Assert.AreEqual(S.Spread * Mathf.Sqrt(3f), Flat(feet[i], feet[(i + 1) % 3]), 1e-3f, "an equal-sided triangle");
-            }
-            Assert.That(Flat(feet[0], centre + new Vector3(0f, 0f, S.Spread)), Is.LessThan(1e-4f), "the planted foot where it is planted");
-            // legs drawn together: all three on the planted foot, and the head higher
-            TripodGait.Feet(centre, centre, Vector3.right, feet);
-            foreach (var f in feet) Assert.That(Flat(f, centre), Is.LessThan(1e-4f));
-            Assert.Greater(TripodGait.CrownHeight(S.Fold), TripodGait.CrownHeight(S.Spread) + 0.1f, "folded, it stands taller");
-            Assert.AreEqual(TripodGait.LegLength, TripodGait.CrownHeight(0f), 1e-4f, "legs straight down: a leg's length");
-            float h = TripodGait.CrownHeight(S.Spread), reach = S.Spread - TripodGait.HingeRadius;
-            Assert.AreEqual(TripodGait.LegLength, Mathf.Sqrt(h * h + reach * reach), 1e-4f, "the legs keep their length");
-        }
-
-        [Test]
-        public void ItPlantsTheFootNearestToWhereItGoes()
-        {
-            var feet = new[] { new Vector3(0f, 0f, 1f), new Vector3(1f, 0f, -1f), new Vector3(-1f, 0f, -1f) };
-            Assert.AreEqual(1, TripodGait.NearestFoot(feet, new Vector3(5f, 0f, -1f)));
-            Assert.AreEqual(0, TripodGait.NearestFoot(feet, new Vector3(0f, 0f, 9f)));
-            Assert.AreEqual(2, TripodGait.NearestFoot(feet, new Vector3(5f, 0f, -1f), f => f.x < -0.5f), "the nearest it may plant");
-            Assert.AreEqual(-1, TripodGait.NearestFoot(feet, Vector3.zero, _ => false));
-        }
-
-        [Test]
-        public void AStepFoldsOntoThePlantedFootTurnsAndSpreadsBeyondIt()
-        {
-            var walk = new TripodWalk(Vector3.zero, 0f, S.Spread);
-            var goal = new Vector3(0f, 0f, 20f);
-            Assert.AreEqual(TripodPhase.Standing, walk.Phase);
-            const float dt = 0.02f;
-            walk.Tick(true, goal, 1.5f, dt, S, null);
-            Assert.AreEqual(TripodPhase.Folding, walk.Phase);
-            var planted = walk.Pivot;
-            Assert.That(Flat(planted, new Vector3(0f, 0f, S.Spread)), Is.LessThan(1e-3f), "the foot towards the goal");
-            float highest = 0f;
-            bool folded = false, turned = false;
-            for (int i = 0; i < 2000 && !(walk.Phase == TripodPhase.Standing && turned); i++)
-            {
-                var before = walk.Centre;
-                walk.Tick(true, goal, 1.5f, dt, S, null);
-                Assert.That(Flat(walk.Pivot, planted), Is.LessThan(1e-4f), "the planted foot stays where it is through the step");
-                Assert.That(Flat(walk.Centre, planted), Is.LessThanOrEqualTo(S.Spread + 1e-3f), "never farther from it than a spread");
-                Assert.That(Flat(before, walk.Centre), Is.LessThan(0.2f), "no jumps");
-                highest = Mathf.Max(highest, TripodGait.CrownHeight(Flat(walk.Centre, planted)));
-                folded |= walk.Phase == TripodPhase.Turning;
-                turned |= walk.Phase == TripodPhase.Spreading;
-            }
-            Assert.IsTrue(folded && turned, "folded, turned, spread");
-            Assert.AreEqual(TripodPhase.Standing, walk.Phase);
-            Assert.AreEqual(TripodGait.CrownHeight(S.Fold), highest, 1e-3f, "tallest with its legs together");
-            Assert.That(Flat(walk.Centre, new Vector3(0f, 0f, 2f * S.Spread)), Is.LessThan(1e-2f), "a spread beyond the planted foot, towards the goal");
-        }
-
-        [Test]
-        public void ItGetsThereStepByStepAndStandsStillWhenToldNotToMove()
-        {
-            var walk = new TripodWalk(Vector3.zero, 90f, S.Spread);
-            var goal = new Vector3(-6f, 0f, 4f);
-            float start = Flat(walk.Centre, goal);
-            for (int i = 0; i < 4000 && Flat(walk.Centre, goal) > S.Spread; i++) walk.Tick(true, goal, 2f, 0.02f, S, null);
-            Assert.That(Flat(walk.Centre, goal), Is.LessThanOrEqualTo(S.Spread), $"from {start:0.0} m away it arrives");
-            // told not to move in the middle of a step: it freezes exactly as it is
-            var far = new Vector3(30f, 0f, 0f);
-            for (int i = 0; i < 12; i++) walk.Tick(true, far, 2f, 0.02f, S, null);
-            Assert.AreNotEqual(TripodPhase.Standing, walk.Phase, "in the middle of a step");
-            var at = walk.Centre;
-            var foot = walk.Pivot;
-            var phase = walk.Phase;
-            for (int i = 0; i < 100; i++) Assert.IsFalse(walk.Tick(false, far, 2f, 0.02f, S, null));
-            Assert.AreEqual(at, walk.Centre);
-            Assert.AreEqual(foot, walk.Pivot);
-            Assert.AreEqual(phase, walk.Phase);
-        }
-
-        [Test]
-        public void AWallInTheWayItSpreadsAnotherWayAndNeverPlantsAFootItCannotFoldOnto()
-        {
-            // a wall along x = 1: nothing passes to x > 1
-            bool Clear(Vector3 a, Vector3 b) => a.x <= 1f && b.x <= 1f;
-            var walk = new TripodWalk(new Vector3(0.4f, 0f, 0f), 90f, S.Spread); // its front foot is at x = 0.95
-            var goal = new Vector3(8f, 0f, 0f);
-            for (int i = 0; i < 3000; i++)
-            {
-                walk.Tick(true, goal, 2f, 0.02f, S, Clear);
-                Assert.That(walk.Centre.x, Is.LessThanOrEqualTo(1f + 1e-3f), "its centre never goes through the wall");
-            }
-        }
-
-        [Test]
-        public void TheLegsKeepTheirFeetWhenThePlantedFootChanges()
-        {
-            var legs = new[] { new Vector3(0f, 0f, 1f), new Vector3(0.87f, 0f, -0.5f), new Vector3(-0.87f, 0f, -0.5f) };
-            // the same triangle, named from another foot
-            var feet = new[] { legs[1], legs[2], legs[0] };
-            var order = new int[3];
-            TripodGait.Assign(legs, feet, order);
-            for (int i = 0; i < 3; i++) Assert.AreEqual(legs[i], feet[order[i]], $"leg {i} stays on its foot");
+            foreach (float lean in new[] { 0f, 15f, 30f, 45f, 60f })
+                for (float d = TripodGait.Folded; d <= TripodGait.Longest; d += 0.05f)
+                {
+                    float a = lean * Mathf.Deg2Rad;
+                    var leg = new Vector3(Mathf.Sin(a), -Mathf.Cos(a), 0f) * d;
+                    var knee = TripodGait.Knee(leg, Vector3.up, Vector3.right, out float drawn, out _);
+                    Assert.AreEqual(TripodGait.Thigh, knee.magnitude, 0.001f, "the thigh keeps its length");
+                    Assert.AreEqual(TripodGait.Shin + drawn, (leg - knee).magnitude, 0.002f, $"the shin ends at the foot: {d} m, {lean} degrees");
+                    Assert.That(drawn, Is.InRange(-0.001f, TripodGait.ShoeOut + 0.001f));
+                    if (d < 1.3f) Assert.Greater(Vector3.Cross(knee, leg).magnitude / d, 0.03f, "bent");
+                    if (d > 0.9f) Assert.Less(Vector3.Angle(knee, Vector3.down), TripodGait.MaxLean + 8f, $"the thigh stays under the recorder: {d} m, {lean} degrees");
+                }
         }
 
         [Test]
@@ -135,9 +40,8 @@ namespace Stealth.Tests
         [Test]
         public void TheCrownTurnsSoThatEveryLegHangsStraightOut()
         {
-            var feet = new Vector3[3];
             var hinges = new[] { 0f, 120f, 240f };
-            TripodGait.Feet(Vector3.zero, TripodGait.Dir(35f) * S.Spread, Vector3.forward, feet);
+            var feet = System.Array.ConvertAll(hinges, h => TripodGait.Dir(35f + h) * 0.5f);
             Assert.AreEqual(35f, TripodGait.CrownYaw(Vector3.zero, feet, hinges, 0f), 0.01f);
             for (int i = 0; i < 3; i++) feet[i] = Vector3.zero;
             Assert.AreEqual(77f, TripodGait.CrownYaw(Vector3.zero, feet, hinges, 77f), "the feet together say nothing: it stays");

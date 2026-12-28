@@ -197,7 +197,7 @@ namespace Stealth.Enemies
         [Tooltip("0: off. Above 0, the robot has no rounds — it stands where it is — and it moves and strikes only while it " +
                  "hears: for this many seconds after the last noise it heard. Silence: it freezes as it is. It answers no alarm and no radio.")]
         public float HeardOnly;
-        [Tooltip("How a robot that is a tripod walks (a prefab with a TripodRig).")]
+        [Tooltip("How a robot that is a tripod props itself along (a body with a TripodRig).")]
         public TripodSettings Tripod = new();
 
         [Header("Attention")]

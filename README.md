@@ -163,7 +163,7 @@ and the moon; where the light does not reach, it is completely dark (there is no
 | Who | How it notices | How to get past | Floors |
 | --- | --- | --- | --- |
 | Guard | eyes; hears noises and comes to look (asleep on its dock it does not; with a flat battery it gives up soon) | outside the cone, behind furniture, crouching, darkness; quiet work; step aside from its staff or duck under the sweep | takes stairs |
-| Listener | a tape recorder on a tripod with a microphone on a boom: blind, stands still; it walks and strikes with the microphone only while it hears | freeze — in silence it neither moves nor strikes | tripod — its own floor |
+| Listener | a tape recorder on a tripod with a microphone on a boom: blind, stands still; only while it hears it moves — propped on its three kneed legs over the floor, the walls and the ceiling — and strikes with the microphone | freeze — in silence it neither moves nor strikes | tripod — its own floor |
 | Drone | camera from above, raises the alarm, throws a net | cover overhead, a step aside while the net flies | flies everywhere |
 | Spider (a sewing machine on needles) | blind: feels its web of string, rushes round the walls and leaps | do not touch the web; its needle stops drawn up — dodge | its own room |
 | Vacuum (ceiling) | laser fan from the ceiling to the floor | stay out from under the fan: go around while it faces away, or hack it | its own room |

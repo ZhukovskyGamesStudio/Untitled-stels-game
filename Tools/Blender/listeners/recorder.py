@@ -2,10 +2,13 @@
 its left +x, metres; z = 0 is the floor.
 
 Modelled with its legs straight down and together, as TripodGait wants it: the crown (CROWN) over the origin, a leg's hinge HINGE out
-from the axis, the leg LEG long, the boom's joint (JOINT) over the crown. What the game turns: Leg0..2 about hinge(k), the Crown with them about
+from the axis, its knee THIGH down it (TripodGait.Thigh), its foot LEG down it (below the floor of the file). A leg bends at the knee, the shin (Leg0Rod)
+folds between the two rails of the thigh (Leg0), and its shoe (Leg0Shoe) draws out of the shin by OUT (TripodGait.ShoeOut).
+The boom's joint (JOINT) is over the crown.
+What the game turns: Leg0..2 about hinge(k), the Crown with them about
 the upright axis (the head over it looks where it likes); Holder about that axis; Boom about JOINT along x, BACK degrees up from how it
 is modelled and DOWN degrees down, with the Holder turned anywhere; ReelA and ReelB about REELS along SPINDLE. Everything on the head stays under what the boom sweeps, and over the legs.
-SPREAD: for pictures it stands with its feet STANCE from its axis (each leg turned about its hinge, the rest lowered)."""
+SPREAD: for pictures it stands on bent knees (the legs turned about their hinges, the rest lowered)."""
 import math
 import random
 from math import cos, pi, radians, sin
@@ -19,13 +22,14 @@ from nurses.stuff import bar, bump, enamel, plate, prof, to
 from workers.truck import _round, frame, inside, loop, thin
 
 NAME = "Listener"
-LEG, HINGE = 1.0, .05
-CROWN, JOINT = V((0, 0, LEG)), V((0, 0, LEG + .42))
+LEG, THIGH, HINGE = 1.28, .62, .05
+CROWN, JOINT = V((0, 0, 1.0)), V((0, 0, 1.42))
 BACK, DOWN = 35, 75                             # how far the boom pitches (TripodGait.StrikeBack, StrikeDown)
 REST = 45                                       # how steeply it stands as modelled, degrees over the level
 REACH = .510                                     # the microphone's middle from the joint
-SPREAD, STANCE = True, .50
+SPREAD = True
 SIZE = 1
+OUT = .42                                       # how far its shoe draws out: LEG .. LEG + OUT straight
 
 # the recorder: x across, y into it, z up its panel; it leans back a little and hangs askew
 REC = at(0, -.165, 1.116, rx=radians(-5), ry=radians(2))
@@ -199,52 +203,69 @@ def crown():
 def leg(k):
     bind(to(f"Leg{k}", f"leg{k}"), texel=1.1)
     X = M.Translation(hinge(k)) @ M.Rotation(2 * pi * k / 3, 4, "Z")                # its -y is away from the axis, its foot at z = -LEG
+    K, Y = X @ at(0, 0, -THIGH), X @ at(0, 0, 1.0 - LEG)                            # the knee; the shin's lower end
     # the hinge's eye and the shoulder that takes the two rails
     lathe([(0, -.0135), (.0098, -.0135), (.0110, -.0120), (.0110, .0120), (.0098, .0135), (0, .0135)], "cast", X @ AX, 28)
     stick(X, ((-.062, .0300, .0105), (-.050, .0285, .0108), (-.034, .0160, .0100), (-.018, .0128, .0098), (-.004, .0125, .0090)), "cast", 4, (10, 4))
     for s in (-1, 1):
         coat(X @ at(s * .0230, 0, 0), .0098, .0110, -.082, -.046, "cast", .0018, grid=12)
         bolts([(X @ V((s * .0230, -.0140, -.071)), X.to_3x3().to_4x4() @ AY)], "steel", None, .0046, .003)
-        stick(X @ at(s * .0230, 0, 0), ((-.566, .0082, .0100), (-.30, .0092, .0112), (-.05, .0098, .0110)), "ash", bow=(s * .0010, 0), grid=(8, 3))
-        coat(X @ at(s * .0230, 0, 0), .0080, .0098, -.5668, -.548, "brass", .0014, grid=8)
-    # the yoke on the slider's head, that runs on the rails
-    stick(X, ((-.436, .0352, .0132), (-.414, .0352, .0132)), "brass", 7, (8, 1))
-    bolts([(X @ V((x, -.0135, -.425)), X.to_3x3().to_4x4() @ AY) for x in (-.007, .007)], "steel", None, .0036, .002)
+        stick(X @ at(s * .0230, 0, 0), ((-.612, .0082, .0100), (-.30, .0092, .0112), (-.05, .0098, .0110)), "ash", bow=(s * .0010, 0), grid=(8, 3))
+        coat(X @ at(s * .0230, 0, 0), .0080, .0098, -.612, -.590, "brass", .0014, grid=8)
+        # the knee: a cheek on the rail's end, its axle's washer and nut
+        lathe([(0, s * .0125), (.0205, s * .0125), (.0215, s * .0135), (.0215, s * .0155), (.0205, s * .0165), (0, s * .0165)][::s], "cast", K @ AX, 28)
+        lathe([(0, s * .0310), (.0190, s * .0310), (.0200, s * .0320), (.0200, s * .0350), (.0110, s * .0370), (.0110, s * .0400), (0, s * .0400)][::s], "cast", K @ AX, 28)
+        stick(X @ at(s * .0330, 0, 0), ((-.618, .0022, .0125), (-.560, .0022, .0085)), "cast", 5, (2, 3))
+        bolts([(X @ V((s * .0350, 0, -.572)), X.to_3x3().to_4x4() @ (AX if s > 0 else M.Rotation(pi, 4, "Z") @ AX))], "steel", None, .0036, .0024)
+    rod, shoe = to(f"Leg{k}Rod", f"leg{k}rod"), to(f"Leg{k}Shoe", f"leg{k}shoe")
+    # the block that holds the rails apart
+    stick(X, ((-.130, .0352, .0132), (-.108, .0352, .0132)), "brass", 7, (8, 1))
+    bolts([(X @ V((x, -.0135, -.119)), X.to_3x3().to_4x4() @ AY) for x in (-.007, .007)], "steel", None, .0036, .002)
+    # the shin: its eye on the knee's axle, its pole
+    bind(rod, texel=1.1)
+    lathe([(0, -.0115), (.0165, -.0115), (.0175, -.0105), (.0175, .0105), (.0165, .0115), (0, .0115)], "cast", K @ AX, 28)
+    stick(K, ((-.070, .0142, .0118), (-.045, .0128, .0116), (-.012, .0108, .0125)), "cast", 4, (8, 3))
     low = {0: "ash", 1: "ash", 2: "rodwhite"}[k]
-    if k == 2:                                                      # (its lower piece is a surveyor's ranging rod: round, red and white)
-        for i, (a, b) in enumerate(((-.415, -.505), (-.505, -.640), (-.640, -.770), (-.770, -.885))):
-            r = lambda z: .0124 - .0030 * (-.415 - z) / .47
-            lathe([(0, b), (r(b), b), (r(a), a), (0, a)], ("rodwhite", "rodred")[i % 2], X, 28, bevel=.0002, lo=9)
+    if k == 2:                                                      # (a surveyor's ranging rod: round, red and white)
+        for i, (a, b) in enumerate(((-.655, -.770), (-.770, -.880), (-.880, -.990), (-.990, -1.085), (-1.085, -1.165))):
+            r = lambda z: .0124 - .0026 * max(0, -.80 - z) / .37
+            lathe([(0, b), (r(b), b), (r(a), a), (0, a)], ("rodwhite", "rodred")[(i + 1) % 2], X, 28, bevel=.0002, lo=9)
     else:
-        stick(X, ((-.890, .0092, .0085), (-.60, .0120, .0098), (-.415, .0126, .0102)), low, grid=(8, 4), bow=(0, .002))
+        stick(X, ((-1.170, .0092, .0085), (-.90, .0120, .0098), (-.80, .0126, .0102), (-.655, .0126, .0102)), low, grid=(8, 6))
     if k == 0:                                                      # how far it is pulled out: a scale cut into the wood
         for i in range(17):
             z = -.590 - .015 * i
-            box((.0110 if i % 5 == 0 else .0060, .0008, .0011), "tar", X @ at(-.0035 + (.0025 if i % 5 == 0 else 0), -.0096 + .0022 * sin(pi * (-.415 - z) / .475) + .0012 * (i / 16), z), .0002, lo=False)
-    # the clamp that holds it: a band round all three, its ears drawn together by a wing screw
-    coat(X, .0325, .0122, -.546, -.516, "steel", .0022, 8, 16)
-    C = X @ at(0, -.0142, -.531)
+            box((.0110 if i % 5 == 0 else .0060, .0008, .0011), "tar", Y @ at(-.0035 + (.0025 if i % 5 == 0 else 0), -.0099 + .0013 * (i / 16), z), .0002, lo=False)
+    bind(to(f"Leg{k}", f"leg{k}"), texel=1.1)
+    # the clamp that held it straight: a band round the rails, its ears drawn together by a wing screw
+    coat(X @ at(0, 0, .055), .0325, .0122, -.546, -.516, "steel", .0022, 8, 16)
+    C = X @ at(0, -.0142, -.476)
     box((.020, .010, .022), "cast", C @ at(0, -.004, 0), .002)
     wing(C @ at(0, -.009, 0) @ AY, "brass" if k != 1 else "steel", .0062)
+    bind(shoe, texel=1.1)
+    pipe(Y @ V((0, 0, -.900)), Y @ V((0, 0, -.440)), .0060, "chrome", 16)            # (its rod, inside the shin till it is drawn out)
     # the shoe: rolled sheet with its seam, a step to tread it in by, the spike
-    lathe([(.0085, -.850), (.0140, -.850), (.0146, -.854), (.0142, -.880), (.0120, -.925), (.0100, -.945), (0, -.945)], "steel", X, 28, lo=9)
-    lathe([(0, -1.0), (.0010, -.998), (.0052, -.962), (.0074, -.944), (.0092, -.942), (.0092, -.934), (0, -.934)], "chrome", X, 20, lo=7)
-    bolts([(X @ V((0, -.0145, z)), X.to_3x3().to_4x4() @ AY) for z in (-.862, -.884)], "rusty", None, .0036, .003)
-    T = X @ at(0, -.012, -.914)
+    lathe([(.0085, -.850), (.0140, -.850), (.0146, -.854), (.0142, -.880), (.0120, -.925), (.0100, -.945), (0, -.945)], "steel", Y, 28, lo=9)
+    lathe([(0, -1.0), (.0010, -.998), (.0052, -.962), (.0074, -.944), (.0092, -.942), (.0092, -.934), (0, -.934)], "chrome", Y, 20, lo=7)
+    bolts([(Y @ V((0, -.0145, z)), Y.to_3x3().to_4x4() @ AY) for z in (-.862, -.884)], "rusty", None, .0036, .003)
+    T = Y @ at(0, -.012, -.914)
     plate(lambda u, v: V(((.0115 - .003 * v) * (2 * u - 1), -.030 * v, .0040 + .0030 * v)), 10, 12, .0042, "steel", T, None, .0003, .001, grid=(2, 2), back=1)
     pipe(T @ V((0, -.020, .001)), T @ V((0, .003, -.016)), .0030, "steel", 10)
+    bind(rod, texel=1.1)
     if k == 1:                                                      # it broke once: a splint of round bar, bound on with wire and tape
-        pipe(X @ V((.0165, -.004, -.835)), X @ V((.0165, -.004, -.600)), .0046, "rusty", 14)
+        pipe(Y @ V((.0165, -.004, -.835)), Y @ V((.0165, -.004, -.600)), .0046, "rusty", 14)
         for z0, z1, m in ((-.655, -.620, "steel"), (-.815, -.775, "steel")):
             n = int((z1 - z0) / .0031)
-            part = wire([[X @ V((.0035 + .0185 * cos(t), .0125 * sin(t) - .001, z0 + (z1 - z0) * i / (n * 12))) for i in range(n * 12 + 1) for t in (2 * pi * i / 12,)]], m, .0014, 3, lo=False)
-            kit.sleeve(part, X @ at(.0035, -.001, 0), [(z0 - .01, .0175, .0115, 0, 0), (z1 + .01, .0175, .0115, 0, 0)], z0 - .002, z1 + .002, .0014, 10)
+            part = wire([[Y @ V((.0035 + .0185 * cos(t), .0125 * sin(t) - .001, z0 + (z1 - z0) * i / (n * 12))) for i in range(n * 12 + 1) for t in (2 * pi * i / 12,)]], m, .0014, 3, lo=False)
+            kit.sleeve(part, Y @ at(.0035, -.001, 0), [(z0 - .01, .0175, .0115, 0, 0), (z1 + .01, .0175, .0115, 0, 0)], z0 - .002, z1 + .002, .0014, 10)
         for i, z in enumerate((-.726, -.716, -.707)):
-            coat(X @ at(.0045, -.001, z, ry=.07 * (i - 1)), .0172, .0118, -.011, .011, "tar", .0012, 2.6, 10, .0004 * i)
+            coat(Y @ at(.0045, -.001, z, ry=.07 * (i - 1)), .0172, .0118, -.011, .011, "tar", .0012, 2.6, 10, .0004 * i)
+    bind(to(f"Leg{k}", f"leg{k}"), texel=1.1)
     if k == 2:                                                      # the strap that held it folded
-        coat(X @ at(0, 0, -.287, ry=.05), .0335, .0125, -.013, .013, "canvas", .0026, 7, 16)
-        loop([X @ at(0, -.0175, -.287, ry=.05) @ V((x, 0, z)) for x, z in frame((.004, 0), (.012, .017), .004)], "brass", .0021)
-        ribbon([X @ V(p) for p in ((.004, -.0172, -.287), (.020, -.0205, -.286), (.036, -.0190, -.296), (.044, -.014, -.330), (.043, -.011, -.372), (.047, -.012, -.405))],
+        X = X @ at(0, 0, .13)
+        coat(X @ at(0, 0, -.487, ry=.05), .0335, .0125, -.013, .013, "canvas", .0026, 7, 16)
+        loop([X @ at(0, -.0175, -.487, ry=.05) @ V((x, 0, z)) for x, z in frame((.004, 0), (.012, .017), .004)], "brass", .0021)
+        ribbon([X @ V(p) for p in ((.004, -.0172, -.487), (.020, -.0205, -.486), (.036, -.0190, -.496), (.044, -.014, -.530), (.043, -.011, -.572), (.047, -.012, -.605))],
                (X.to_3x3() @ V((0, 0, 1)), X.to_3x3() @ V((.95, .1, 0))), "canvas", .021, 10)
 
 
@@ -684,23 +705,26 @@ def belongings():
 
 def baked_with(p):
     """What moves over something is not baked with it; what is far apart may go together."""
-    return {"ReelA": "reels", "ReelB": "reels", "Holder": "boom", "Boom": "boom"}.get(p.bind, "legs" if p.bind.startswith("Leg") else "still")
+    return {"ReelA": "reels", "ReelB": "reels", "Holder": "boom", "Boom": "boom"}.get(p.bind, "still" if not p.bind.startswith("Leg") else p.bind[4:] or "legs")
 
 
 def pose():
     """The stance, for pictures only: the shapes stay as they were modelled, their objects are turned."""
-    out = STANCE - HINGE
-    a, down = math.asin(out / LEG), M.Translation((0, 0, -LEG + math.sqrt(LEG * LEG - out * out)))
+    thigh, shin = radians(48), radians(8)
+    down = M.Translation((0, 0, -1.0 + THIGH * cos(thigh) + (LEG - THIGH) * cos(shin)))
     for p in kit.PARTS:
         X = down
         if p.bind.startswith("Leg"):
-            k = int(p.bind[3:])
-            Z = M.Rotation(2 * pi * k / 3, 4, "Z")
-            X = down @ M.Translation(hinge(k)) @ Z @ M.Rotation(-a, 4, "X") @ Z.inverted() @ M.Translation(-hinge(k))
+            k = int(p.bind[3])
+            Z, knee = M.Rotation(2 * pi * k / 3, 4, "Z"), M.Translation((0, 0, -THIGH))
+            bent = M.Rotation(-thigh, 4, "X")
+            if p.bind[4:]:
+                bent = bent @ knee @ M.Rotation(thigh - shin, 4, "X") @ knee.inverted()
+            X = down @ M.Translation(hinge(k)) @ Z @ bent @ Z.inverted() @ M.Translation(-hinge(k))
         p.hi.matrix_world = X
 
 
-SPREADS = (.10, .20, .40, .55, .605, .86)        # the feet from the axis: TripodSettings.Fold, on its way, Spread (and a tenth over it), TripodRig.SlumpSpread
+LEANS = (0, 12, 25, 38, 50, 62)                  # the thighs from straight down: together .. as far out as they lean (TripodGait.MaxLean)
 
 
 def check(c):
@@ -720,16 +744,24 @@ def check(c):
         for a in range(0, 360, 10):
             c.cut("winds", "rim of " + r, c.about(REELS[k], a, SPINDLE), ("Column", "Eye", "ReelB" if k == 0 else "ReelA"),
                   lambda q, k=k: abs((q - REELS[k]).cross(SPINDLE).length - PACKS[k]) < .012)      # (the tape lies on its winding there)
-    for s in SPREADS:                                               # the crown and the legs under the head, turned anywhere
+    for s in LEANS:                                               # the crown and the legs under the head, turned anywhere
         lean = {}
         for k in range(3):
             Z = M.Rotation(2 * pi * k / 3, 4, "Z")
-            lean[f"Leg{k}"] = M.Translation(hinge(k)) @ Z @ M.Rotation(-math.asin((s - HINGE) / LEG), 4, "X") @ Z.inverted() @ M.Translation(-hinge(k))
+            lean[f"Leg{k}"] = M.Translation(hinge(k)) @ Z @ M.Rotation(-radians(s), 4, "X") @ Z.inverted() @ M.Translation(-hinge(k))
         for k, (n, X) in enumerate(lean.items()):
             c.cut(f"stands {s}", n, X, ("Crown",), lambda q, k=k: (q - hinge(k)).length < .032)
             c.cut(f"stands {s}", n, X, {m: Y for m, Y in lean.items() if m > n})
             for yaw in range(0, 360, 10):
-                c.cut(f"slews {s}", n, c.about(CROWN, yaw, up) @ X, still)
+                c.cut(f"slews {s}", n, c.about(CROWN, yaw, up) @ X, still, lambda q: q.y < -.19 and q.z < .945)   # (what hangs under its chin is brushed aside)
+    for k in range(3):                                              # the knee, either way; the shoe drawn out past the splint
+        Z = M.Rotation(2 * pi * k / 3, 3, "Z")
+        knee = hinge(k) - V((0, 0, THIGH))
+        for a in range(-115, 116, 10):
+            for n in ("Rod", "Shoe"):
+                c.cut(f"bends {a}", f"Leg{k}{n}", c.about(knee, a, Z @ V((1, 0, 0))), (f"Leg{k}",), lambda q: (q - knee).length < .042)
+        for i in range(1, 6):
+            c.cut(f"draws {i}", f"Leg{k}Shoe", M.Translation((0, 0, -OUT * i / 5)), (f"Leg{k}Rod",), lambda q: q.z < 1.0 - 1.12 or (k == 2 and q.z < .22))   # (its rod is inside the shin)
     for yaw in range(0, 360, 10):
         c.cut("slews", "Crown", c.about(CROWN, yaw, up), still, lambda q: off(q) < .037)
 

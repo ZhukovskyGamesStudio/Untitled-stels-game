@@ -21,6 +21,8 @@ namespace Stealth.Tests
         public RobotBody Body { get; }
         /// <summary>Its legs, if it walks.</summary>
         public ProceduralLegs Legs { get; }
+        /// <summary>Its legs, if it is a tripod.</summary>
+        public TripodRig Tripod { get; }
 
         public MachineRun(string kind)
         {
@@ -33,6 +35,7 @@ namespace Stealth.Tests
             Body = At.GetComponent<RobotParts>().Body;
             Legs = Body.GetComponent<ProceduralLegs>();
             if (Legs != null) Legs.Setup();
+            Tripod = Body.GetComponentInChildren<TripodRig>();
         }
 
         public T Part<T>() where T : Component => Body.GetComponent<T>();
@@ -49,6 +52,7 @@ namespace Stealth.Tests
                 At.position += At.forward * (speed * Step);
                 Anim.Tick(Step);
                 if (Legs != null) Legs.Step(Step);
+                if (Tripod != null) Tripod.Step(Step);
                 each?.Invoke();
             }
         }

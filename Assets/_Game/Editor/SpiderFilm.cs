@@ -25,7 +25,7 @@ namespace Stealth.EditorTools
         const int Width = 1280, Height = 720, Fps = 30, Steps = 2;
         const float Dt = 1f / (Fps * Steps);
         /// <summary>The room by its walls' middles, as a house has it.</summary>
-        static readonly Rect s_Room = new(-3.7f, -2.9f, 7.4f, 5.8f);
+        internal static readonly Rect s_Room = new(-3.7f, -2.9f, 7.4f, 5.8f);
 
         /// <summary>The spider driven as SpiderBot drives it, by a clock of its own.</summary>
         sealed class Actor
@@ -157,7 +157,7 @@ namespace Stealth.EditorTools
 
         static readonly List<GameObject> s_Made = new();
 
-        static void Room(VisualStyle style)
+        internal static void Room(VisualStyle style)
         {
             static Material Kit(string name) => AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Game/Data/Styles/Kit/{name}.mat");
             const float half = LevelMetrics.WallThickness / 2f, high = LevelMetrics.WallHeight;

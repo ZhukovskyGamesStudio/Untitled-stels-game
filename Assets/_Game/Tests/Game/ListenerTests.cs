@@ -23,13 +23,9 @@ namespace Stealth.Tests
         [TearDown]
         public void Drop() => m_Run.Dispose();
 
-        void For(float seconds, float turn = 0f, System.Action each = null) => m_Run.For(seconds, turn: turn, each: () =>
-        {
-            m_Rig.Step(MachineRun.Step);
-            each?.Invoke();
-        });
+        void For(float seconds, float turn = 0f, System.Action each = null) => m_Run.For(seconds, turn: turn, each: each);
 
-        Vector3 Foot(int leg) => m_Run.Local(m_Rig.Legs[leg].TransformPoint(0f, -TripodGait.LegLength, 0f));
+        Vector3 Foot(int leg) => m_Run.Local(m_Rig.Shoes[leg].TransformPoint(0f, -TripodGait.Shin, 0f));
 
         /// <summary>The microphone, from the boom's joint, in the robot's axes.</summary>
         Vector3 Mic()
@@ -43,7 +39,7 @@ namespace Stealth.Tests
         {
             Assert.IsEmpty(MachineRun.Shell("Listener").GetComponentsInChildren<Renderer>(true), "no model in the shell");
             var parts = m_Run.Body.GetComponentsInChildren<Renderer>(true);
-            Assert.AreEqual(10, parts.Length);
+            Assert.AreEqual(16, parts.Length, "every leg in three: the thigh, the shin, the shoe");
             foreach (var r in parts.Except(m_Run.Body.Lens))
                 foreach (var map in new[] { "_BaseMap", "_BumpMap", "_MetallicGlossMap", "_OcclusionMap" })
                     Assert.IsNotNull(r.sharedMaterial.GetTexture(map), $"{r.name} {map}");
@@ -60,12 +56,22 @@ namespace Stealth.Tests
             {
                 var foot = Foot(i);
                 Assert.AreEqual(0f, foot.y, 0.01f, "on the floor");
-                Assert.AreEqual(m_Run.Robot.Traits.Tripod.Spread, new Vector2(foot.x, foot.z).magnitude, 0.01f);
-                // the leg's own mesh hangs from its own hinge
-                var mesh = m_Rig.Legs[i].GetComponentInChildren<MeshFilter>();
-                var middle = m_Rig.Legs[i].InverseTransformPoint(mesh.transform.TransformPoint(mesh.sharedMesh.bounds.center));
-                Assert.AreEqual(-0.5f, middle.y, 0.05f);
-                Assert.Less(new Vector2(middle.x, middle.z).magnitude, 0.05f);
+                Assert.Greater(new Vector2(foot.x, foot.z).magnitude, 0.3f, "apart");
+                // every piece of the leg lies along it
+                foreach (var part in new[] { m_Rig.Legs[i], m_Rig.Rods[i], m_Rig.Shoes[i] })
+                {
+                    var mesh = part.GetComponentsInChildren<MeshFilter>().First(f => part == m_Rig.Legs[i] ? !f.name.EndsWith("Rod") && !f.name.EndsWith("Shoe") : true);
+                    var middle = part.InverseTransformPoint(mesh.transform.TransformPoint(mesh.sharedMesh.bounds.center));
+                    Assert.Less(new Vector2(middle.x, middle.z).magnitude, 0.06f, mesh.name);
+                    Assert.Less(middle.y, -0.1f, mesh.name);
+                }
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                float bend = Vector3.Angle(m_Rig.Legs[i].up, m_Rig.Rods[i].up);
+                Assert.Greater(bend, 20f, "its knee is bent");
+                var straight = (m_Rig.Legs[i].position + m_Rig.Shoes[i].TransformPoint(0f, -TripodGait.Shin, 0f)) / 2f;
+                Assert.Greater(m_Rig.Rods[i].position.y, straight.y, "upwards");
             }
             Assert.Greater(m_Run.Local(m_Run.Body.Lens[0].bounds.center).z, 0.1f, "its lamp is at its front");
             Assert.Greater(m_Run.Local(m_Recorder.ReelA.position).x, 0.05f, "the full reel on its right");
@@ -84,7 +90,7 @@ namespace Stealth.Tests
                 {
                     var hinge = m_Run.Local(m_Rig.Legs[i].position);
                     var foot = Foot(i);
-                    Assert.Less(Vector2.Angle(new Vector2(hinge.x, hinge.z), new Vector2(foot.x, foot.z)), 5f, "every leg hangs straight out from under it");
+                    Assert.Less(Vector2.Angle(new Vector2(hinge.x, hinge.z), new Vector2(foot.x, foot.z)), 30f, "every leg goes out on its own side (each foot stands where it holds, not a third of a turn from the next)");
                 }
             });
             Assert.AreEqual(0f, Mathf.DeltaAngle(m_Run.At.eulerAngles.y, m_Rig.Head.eulerAngles.y), 0.1f);
@@ -163,8 +169,8 @@ namespace Stealth.Tests
             For(1f);
             for (int i = 0; i < parts.Length; i++) Assert.IsTrue(was[i] == (parts[i].position, parts[i].rotation), parts[i].name + " is still");
             m_Run.Told(RobotState.Patrol);
-            For(3f);
-            Assert.AreEqual(stood, m_Run.Local(m_Rig.Head.position).y, 0.01f, "switched on it stands up");
+            For(5f); // (foot after foot raises it)
+            Assert.AreEqual(stood, m_Run.Local(m_Rig.Head.position).y, 0.05f, "switched on it stands up");
             Assert.Greater(Mic().y, 0.25f);
         }
     }

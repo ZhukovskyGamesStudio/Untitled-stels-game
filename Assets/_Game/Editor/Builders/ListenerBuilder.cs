@@ -31,14 +31,26 @@ namespace Stealth.EditorTools
                 // (each under the hinge nearest to it: the import mirrors the model's X)
                 var leg = robot.Hang("Leg" + i, robot.Model);
                 var at = leg.bounds.center;
-                leg.transform.SetParent(rig.Legs.OrderBy(l => new Vector2(l.position.x - at.x, l.position.z - at.z).sqrMagnitude).First(), true);
+                int own = Enumerable.Range(0, 3).OrderBy(l => new Vector2(rig.Legs[l].position.x - at.x, rig.Legs[l].position.z - at.z).sqrMagnitude).First();
+                leg.transform.SetParent(rig.Legs[own], true);
+                // its shin about the knee, the shoe that draws out of the shin
+                var knee = rig.Legs[own].position + Vector3.down * TripodGait.Thigh;
+                rig.Rods[own] = Part("Rod", rig.Legs[own]);
+                rig.Shoes[own] = Part("Shoe", rig.Rods[own]);
+
+                Transform Part(string part, Transform under)
+                {
+                    var pivot = robot.Pivot("Leg" + i + part, knee, under, rig.Legs[own].forward);
+                    robot.Hang("Leg" + i + part, robot.Model).transform.SetParent(pivot, true);
+                    return pivot;
+                }
             }
             var recorder = robot.Root.AddComponent<RecorderBody>();
             recorder.ReelA = robot.Joint("ReelA", ReelA, rig.Head, Spindle);
             recorder.ReelB = robot.Joint("ReelB", ReelB, rig.Head, Spindle);
             robot.Lens(rig.Head);
             // (as it stands, its feet half a metre and a hand out; blind: no light of its own)
-            robot.Size(0.55f, 1.75f, new Vector3(0f, 1.45f, 0.1f), light: false);
+            robot.Size(0.55f, 1.85f, new Vector3(0f, 1.5f, 0.1f), light: false);
         });
     }
 }
