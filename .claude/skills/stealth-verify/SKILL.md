@@ -116,7 +116,7 @@ Which scenario to watch:
 | HUD, inventory, the stash at the hatch, hints | `ui` (log `stash:`), `menu` |
 | sound | `ui` (log `audio: music …, one-shots …`); by ear — only by hand in the build |
 | building, stairs, crawl spaces, doors | `floors`, `rooms`, `vent`, `perf` |
-| frame cost on the card, what an alarm costs | `geometry` (each kind of thing in sight switched off in turn), `passes` (each full-screen pass and part of the surface shader), `alarm`; trust the on/off pairs, not whole-frame totals between two runs |
+| frame cost on the card, what an alarm costs | `geometry` (each kind of thing in sight switched off in turn), `passes` (each full-screen pass and part of the surface shader), `seen` (what ends with no pixel on screen, what has tiny triangles, the surfaces' shader: the most a cut there could save), `steps` (each step of the reflections, the moon's shadows of still things), `trials` (changes that show: timed and shot beside the picture as it is), `alarm`; trust the on/off pairs, not whole-frame totals between two runs |
 | robots and sensors | `gallery` (+`HOSTILE=1`), `hack`, `radio`, `lasers` |
 | hit and fall, the sweeper, the seismic, the workers' load | `newbots` |
 | look and materials | `look` (comparison of variants; `RESW=1600 RESH=900` for large frames) |

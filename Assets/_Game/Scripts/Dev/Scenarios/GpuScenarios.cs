@@ -167,9 +167,7 @@ namespace Stealth.Dev
                 if (mesh == null) continue;
                 long tris = 0;
                 for (int i = 0; i < mesh.subMeshCount; i++) tris += mesh.GetIndexCount(i) / 3;
-                var top = r.transform;
-                while (top.parent != null && top.parent != ActiveLevel.Root.transform) top = top.parent;
-                string kind = r is SkinnedMeshRenderer ? "skinned" : System.Text.RegularExpressions.Regex.Replace(top.name, @"[_\-\d]+$|\(Clone\)", "");
+                string kind = KindOf(r);
                 if (!drawn.TryGetValue(kind, out var was)) was = (0, new List<Renderer>());
                 was.all.Add(r);
                 drawn[kind] = (was.tris + tris, was.all);
@@ -183,14 +181,137 @@ namespace Stealth.Dev
         /// triangles are hidden one at a time, several times each, every time held against the moments before and after: the slow
         /// drift that hides a cut of half a millisecond in "gpu" falls out. Live mirrors are off. Nothing is kept.
         /// </summary>
-        internal IEnumerator GeometryScenario() => PairsScenario(false);
+        internal IEnumerator GeometryScenario() => PairsScenario(null, "geometry");
 
         /// <summary>
         /// The scenario "passes": what each full-screen pass and each part of the surface shader costs the card
         /// (<see cref="FloorsScenarios.PerfToggles"/>, the outlines through walls as one, the temporal filter), switched off in
         /// turn the way "geometry" hides things, in the ground floor's biggest and third biggest room.
         /// </summary>
-        internal IEnumerator PassesScenario() => PairsScenario(true);
+        internal IEnumerator PassesScenario() => PairsScenario(PassToggles, "passes", 0, 2);
+
+        /// <summary>
+        /// The scenario "seen": how much of a still frame goes into things that end with no pixel on screen, into things whose
+        /// triangles are tiny there, and into the surfaces' shader (<see cref="SeenThings"/>): each switched off in turn the
+        /// way "passes" does it, for the card and for both CPU threads. What it saves is the most a real cut could.
+        /// </summary>
+        internal IEnumerator SeenScenario() => PairsScenario(SeenToggles, "seen", 0, 1, 2, 3);
+
+        /// <summary>The scenario "steps": what each step of the reflections costs, and the moon's shadows of what never moves (what drawing them once would save at most).</summary>
+        internal IEnumerator StepsScenario() => PairsScenario(StepToggles, "steps", 0, 2);
+
+        /// <summary>
+        /// The scenario "trials": changes that show in the picture, each timed the way "steps" does it and shot beside the
+        /// picture as it is: the scans' coarser levels sooner, the last smoothing pass off.
+        /// </summary>
+        internal IEnumerator TrialsScenario()
+        {
+            Log($"trials: {SystemInfo.graphicsDeviceType}, {SystemInfo.graphicsDeviceName}");
+            m_ShootToggles = true;
+            yield return PairsScenario(TrialToggles, "trials", 0, 1, 2, 3);
+            m_ShootToggles = false;
+        }
+
+        /// <summary>Each toggle's picture is taken beside its timing.</summary>
+        bool m_ShootToggles;
+
+        static List<(string name, Func<Action> off)> TrialToggles()
+        {
+            var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            var data = asset != null && asset.rendererDataList.Length > 0 ? asset.rendererDataList[0] as UniversalRendererData : null;
+            Action Levels(float threshold)
+            {
+                float was = QualitySettings.meshLodThreshold;
+                QualitySettings.meshLodThreshold = threshold;
+                return () => QualitySettings.meshLodThreshold = was;
+            }
+            var all = new List<(string name, Func<Action> off)>
+            {
+                ("the last smoothing pass", () => Off(data != null ? data.rendererFeatures.FirstOrDefault(f => f != null && f.name == "ScreenFxaa") : null)),
+                ("the scans' finest levels (twice sooner)", () => Levels(2f)),
+                ("the scans' finest levels (four times sooner)", () => Levels(4f)),
+            };
+            all.Add(("nothing (the noise)", () => null));
+            return all;
+        }
+
+        static List<(string name, Func<Action> off)> StepToggles()
+        {
+            var ssr = Object.FindObjectsByType<Volume>().Select(v => v.sharedProfile).Where(p => p != null)
+                .Select(p => p.TryGet<ScreenSpaceReflectionVolumeSettings>(out var s) ? s : null).FirstOrDefault(s => s != null);
+            Action Untraced()
+            {
+                var a = Param(ssr?.minimumSmoothness, 1f);
+                var b = Param(ssr?.smoothnessFadeStart, 1f);
+                return () => { b?.Invoke(); a?.Invoke(); };
+            }
+            Action WithoutStill(bool city)
+            {
+                var was = new List<(Renderer r, ShadowCastingMode mode)>();
+                foreach (var r in Object.FindObjectsByType<MeshRenderer>())
+                    if (r.enabled && !r.forceRenderingOff && r.shadowCastingMode != ShadowCastingMode.Off && (ShadowCache.IsStatic(r.gameObject) || (city && KindOf(r) == "City"))) was.Add((r, r.shadowCastingMode));
+                foreach (var (r, mode) in was) if (mode == ShadowCastingMode.ShadowsOnly) r.enabled = false; else r.shadowCastingMode = ShadowCastingMode.Off;
+                return () => { foreach (var (r, mode) in was) if (r != null) { if (mode == ShadowCastingMode.ShadowsOnly) r.enabled = true; else r.shadowCastingMode = mode; } };
+            }
+            return new()
+            {
+                ("reflections", () => Param(ssr?.mode, ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled)),
+                ("a single reflected ray (their fixed steps stay)", Untraced),
+                ("their blur by roughness", () => Param(ssr?.roughnessFilter, ScreenSpaceReflectionVolumeSettings.RoughReflectionsQuality.Disabled)),
+                ("their fine blur (a box instead)", () => Param(ssr?.roughnessFilter, ScreenSpaceReflectionVolumeSettings.RoughReflectionsQuality.BoxBlur)),
+                ("their edge-keeping upscale (a plain one instead)", () => Param(ssr?.upscalingMethod, ScreenSpaceReflectionVolumeSettings.UpscalingMethod.Bilinear)),
+                ("the moon's shadows of the house's still things", () => WithoutStill(false)),
+                ("the moon's shadows of the house's still things and the city", () => WithoutStill(true)),
+                ("nothing (the noise)", () => null),
+            };
+        }
+
+        /// <summary>What the "seen" scenario switches off in the view the eye has now.</summary>
+        List<(string name, Func<Action> off)> SeenToggles()
+        {
+            var eye = SceneQuery.ViewCamera();
+            if (eye == null) return new();
+            var seen = new SeenThings(eye, true);
+            if (seen.Failed)
+            {
+                Log("seen: the picture could not be read back");
+                return new();
+            }
+            // (flat surfaces have no gloss, so their reflections go too: each is held against the reflections alone off)
+            Func<Action> reflections = FloorsScenarios.PerfToggles().Where(t => t.Item1 == "ScreenSpaceReflection").Select(t => t.Item2).FirstOrDefault() ?? (() => null);
+            Action FlatWithout(List<SeenThings.Thing> things)
+            {
+                var mirrors = reflections();
+                var flat = SeenThings.Flat(things);
+                return () => { flat(); mirrors?.Invoke(); };
+            }
+            string Count(List<SeenThings.Thing> things) => $"{things.Count} things, {things.Sum(t => t.Triangles) / 1000} k triangles, {100.0 * things.Sum(t => (long)t.Pixels) / ((long)eye.pixelWidth * eye.pixelHeight):0.0} % of the picture";
+            var hidden = seen.Hidden;
+            var tiny = seen.Tiny;
+            Log($"seen: solid {Count(seen.All)}; hidden {Count(hidden)}; tiny {Count(tiny)}; every square of 2 x 2 pixels is shaded {seen.TimesShaded:0.00} times for the triangles in it");
+            foreach (var kind in hidden.GroupBy(t => KindOf(t.Renderer)).OrderByDescending(g => g.Sum(t => t.Triangles)).Take(8))
+                Log($"seen: hidden {kind.Key}: {Count(kind.ToList())}");
+            foreach (var kind in tiny.GroupBy(t => KindOf(t.Renderer)).OrderByDescending(g => g.Sum(t => t.Triangles)).Take(8))
+                Log($"seen: tiny {kind.Key}: {Count(kind.ToList())}");
+            return new()
+            {
+                ("the hidden things", () => SeenThings.Hide(hidden)),
+                ("the hidden city", () => SeenThings.Hide(hidden.Where(t => KindOf(t.Renderer) == "City").ToList())),
+                ("the tiny things and their pixels", () => SeenThings.Hide(tiny)),
+                ("reflections", reflections),
+                ("reflections and the tiny things' shader", () => FlatWithout(tiny)),
+                ("reflections and every seen thing's shader", () => FlatWithout(seen.Seen)),
+                ("nothing (the noise)", () => null),
+            };
+        }
+
+        /// <summary>The kind of thing under the level's root a renderer belongs to: its topmost parent's name less its number.</summary>
+        static string KindOf(Renderer r)
+        {
+            var top = r.transform;
+            while (top.parent != null && top.parent != ActiveLevel.Root.transform) top = top.parent;
+            return r is SkinnedMeshRenderer ? "skinned" : System.Text.RegularExpressions.Regex.Replace(top.name, @"[_\-\d]+$|\(Clone\)", "");
+        }
 
         /// <summary>What the "passes" scenario switches off: a name, and what switches it off and returns how to switch it back.</summary>
         static List<(string name, Func<Action> off)> PassToggles()
@@ -288,8 +409,10 @@ namespace Stealth.Dev
             Log($"plants: done, {done} plants shot");
         }
 
-        IEnumerator PairsScenario(bool passes)
+        /// <summary>The frames of "geometry" (no toggles: the kinds of thing), "passes" and "seen": pairs of moments, with and without. <paramref name="which"/> of the four rooms (none: all).</summary>
+        IEnumerator PairsScenario(Func<List<(string name, Func<Action> off)>> toggles, string title, params int[] which)
         {
+            bool passes = toggles != null;
             Application.targetFrameRate = -1;
             QualitySettings.vSyncCount = 0;
             DevFlags.SkipGracePeriod = true;
@@ -306,47 +429,57 @@ namespace Stealth.Dev
                 if (mirror.Mirror != null) mirror.Mirror.enabled = false;
             }
             var timing = new FrameTiming[1];
-            double mean = 0;
+            double mean = 0, mainMean = 0, renderMean = 0;
             // (every reading and when it was taken: the card changes its clock as it likes, and nvidia-smi logs it beside the run)
             var cards = new List<string>();
             IEnumerator Card(float seconds)
             {
                 yield return new WaitForSecondsRealtime(0.6f); // (the timings come a few frames late, the lamps' budget sorts five times a second)
-                double gpu = 0;
+                double gpu = 0, main = 0, render = 0;
                 int n = 0;
                 for (float end = Time.realtimeSinceStartup + seconds; Time.realtimeSinceStartup < end;)
                 {
                     FrameTimingManager.CaptureFrameTimings();
-                    if (FrameTimingManager.GetLatestTimings(1, timing) > 0 && timing[0].gpuFrameTime > 0) { gpu += timing[0].gpuFrameTime; n++; }
+                    if (FrameTimingManager.GetLatestTimings(1, timing) > 0 && timing[0].gpuFrameTime > 0) { gpu += timing[0].gpuFrameTime; main += timing[0].cpuMainThreadFrameTime; render += timing[0].cpuRenderThreadFrameTime; n++; }
                     yield return null;
                 }
                 mean = n > 0 ? gpu / n : double.NaN;
+                mainMean = n > 0 ? main / n : double.NaN;
+                renderMean = n > 0 ? render / n : double.NaN;
                 cards.Add($"{DateTime.Now.AddSeconds(-seconds / 2):HH:mm:ss.fff}={mean.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)}");
             }
             // (the middle difference and each time's)
             var saved = new List<double>();
+            var savedMain = new List<double>();
+            var savedRender = new List<double>();
             long left = 0;
             Unity.Profiling.ProfilerRecorder triangles = default;
             IEnumerator Pairs(int times, Func<Action> off)
             {
                 saved.Clear();
+                savedMain.Clear();
+                savedRender.Clear();
                 cards.Clear();
                 yield return Card(0.8f);
                 for (int k = 0; k < times; k++)
                 {
-                    double before = mean;
+                    double before = mean, mainBefore = mainMean, renderBefore = renderMean;
                     var back = off();
+                    if (back == null && k == 0) Log($"{title}: the next has nothing to switch off");
                     yield return Card(0.8f);
                     left = triangles.LastValue;
-                    double without = mean;
+                    double without = mean, mainWithout = mainMean, renderWithout = renderMean;
                     back?.Invoke();
                     yield return Card(0.8f);
                     saved.Add((before + mean) / 2 - without);
+                    savedMain.Add((mainBefore + mainMean) / 2 - mainWithout);
+                    savedRender.Add((renderBefore + renderMean) / 2 - renderWithout);
                 }
             }
-            string Saved() => $"{saved.OrderBy(x => x).ElementAt(saved.Count / 2):0.00} ms less ({string.Join(" ", saved.Select(x => x.ToString("0.00")))})";
-            if (passes)
-                rooms = rooms.Where((_, i) => i is 0 or 2).ToList();
+            static double Middle(List<double> all) => all.OrderBy(x => x).ElementAt(all.Count / 2);
+            string Saved() => $"{Middle(saved):0.00} ms less ({string.Join(" ", saved.Select(x => x.ToString("0.00")))}); main thread {Middle(savedMain):0.00}, render thread {Middle(savedRender):0.00} less";
+            if (which.Length > 0)
+                rooms = rooms.Where((_, i) => which.Contains(i)).ToList();
             triangles = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Triangles Count");
             foreach (var r in rooms)
             {
@@ -355,13 +488,19 @@ namespace Stealth.Dev
                 DevFlags.PinnedPasses = DevFlags.PinnedPicture = passes; // (the passes this room needs, held so while one is off)
                 yield return Card(1.5f);
                 var drawn = DrawnByKind().OrderByDescending(kv => kv.Value.tris).ToList();
-                Log($"geometry: room {r.Id} {r.Type} floor {r.Floor}: gpu {mean:0.00} ms, {triangles.LastValue / 1000} k triangles in all passes, city {(RoomCulling.CityShown ? "drawn" : "not drawn")}, furniture shadow meshes the moon leaves out: {PropBatches.SkyShadows.unseen} of {PropBatches.SkyShadows.all}; once each: " +
+                Log($"geometry: room {r.Id} {r.Type} floor {r.Floor}: gpu {mean:0.00} ms, main thread {mainMean:0.00}, render thread {renderMean:0.00}, {triangles.LastValue / 1000} k triangles in all passes, city {(RoomCulling.CityShown ? "drawn" : "not drawn")}, furniture shadow meshes the moon leaves out: {PropBatches.SkyShadows.unseen} of {PropBatches.SkyShadows.all}; once each: " +
                     string.Join(", ", drawn.Take(14).Select(kv => $"{kv.Key} {kv.Value.tris / 1000} k in {kv.Value.all.Count}")));
                 if (passes)
-                    foreach (var (name, off) in PassToggles())
+                    foreach (var (name, off) in toggles())
                     {
                         yield return Pairs(7, off);
-                        Log($"passes: room {r.Id} without {name}: {Saved()}; cards {string.Join(" ", cards)}");
+                        Log($"{title}: room {r.Id} without {name}: {Saved()}; cards {string.Join(" ", cards)}");
+                        if (!m_ShootToggles) continue;
+                        var back = off();
+                        yield return new WaitForSeconds(1f); // (the temporal filter settles)
+                        yield return Shot($"room{r.Id}_{string.Concat(name.TakeWhile(ch => ch != '(').Where(ch => char.IsLetterOrDigit(ch) || ch == ' ')).Trim().Replace(' ', '_')}_{name.Length}");
+                        yield return new WaitForSeconds(0.5f);
+                        back?.Invoke();
                     }
                 else
                     foreach (var (kind, (tris, all)) in drawn.Where((kv, i) => i < 6 || kv.Key == "skinned"))

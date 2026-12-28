@@ -670,6 +670,9 @@ namespace Stealth.Dev
             m_Scenarios["gpu"] = Gpu.GpuScenario;
             m_Scenarios["geometry"] = Gpu.GeometryScenario;
             m_Scenarios["passes"] = Gpu.PassesScenario;
+            m_Scenarios["seen"] = Gpu.SeenScenario;
+            m_Scenarios["trials"] = Gpu.TrialsScenario;
+            m_Scenarios["steps"] = Gpu.StepsScenario;
             m_Scenarios["plants"] = Gpu.PlantsScenario;
             m_Scenarios["texmem"] = TexMem.TexMemScenario;
             m_Scenarios["content"] = Content.ContentScenario;
