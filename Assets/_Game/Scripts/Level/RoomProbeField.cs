@@ -98,6 +98,8 @@ namespace Stealth.Level
             // — and its bounce solved, before the first of them: the solve runs off the main thread, and the rooms taken before
             // it came kept a picture without it. No picture is taken the usual way meanwhile (it would be such a one); a house
             // that is not ready in RoomProbes.ReadyWithin goes on as it is
+            // (and not while the shaders read the bunker's light: the rooms would be taken without theirs)
+            if (RoomLightView.Below != null && m_PausedAt < 0) return true;
             bool ready = PropBatches.Complete && (m_PausedAt >= 0 || ActiveLevel.Layout == null || RoomGIField.LightReady(ActiveLevel.Layout.Seed));
             if (!ready && now < m_PrimeAt + RoomProbes.ReadyWithin) return true;
             if (m_PausedAt < 0)

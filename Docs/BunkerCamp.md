@@ -228,6 +228,8 @@ puts them in the run's first sewer. What differs from the plan above:
 - **Each station is used at the station itself** (the user: the crate counters went to their stations): `CampStand` is the point by the
   station (aimed at anywhere on the station's front: a tall 1.15 m capsule round the point; the rig's and the dispenser's fronts, the quarters' locker corner by the bay, the reactor's side), its paper notice — "?" and what builds it, then the building's name — taped on the wall beside the station.
 - **Every room is lit from stage 0** by its ceiling lamp (the building's own light), not dark until opened.
+- **Bounced light as in the houses** (`CampLight`): ceilings and upper walls are lit by what the floor sends back, and no lamp shines
+  through a partition or over a lintel. A new wall kind or opening goes into `CampPlan.Passage` / `CampLightPlan` too.
 - **A station's room is open before it is built** (not behind a tarp): a tarp hid the stand with what builds the station; the bare or
   broken station shows it is not built. The tarp curtain waits outside `Assets/`.
 - **The AI's cameras all come at stage 1** (every room but the washroom), not the main rooms first.

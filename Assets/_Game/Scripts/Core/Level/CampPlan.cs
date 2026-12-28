@@ -191,6 +191,8 @@ namespace Stealth.Level
     {
         /// <summary>How many stages of the camp there are (0: the bare bunker … 3: lived in).</summary>
         public const int Stages = 4;
+        /// <summary>Where the camp's hall begins (sewer-local x): the pieces are placed from there.</summary>
+        public float HubX { get; private set; }
         /// <summary>Each building's plot (sewer-local; its front, +Z, into its room), in <see cref="CampBuilding"/>'s order.</summary>
         public readonly List<(CampBuilding building, Vector3 at, float yaw)> Buildings = new();
         /// <summary>Each building's place at its station: where it is used and its notice, in <see cref="CampBuilding"/>'s order.</summary>
@@ -446,7 +448,7 @@ namespace Stealth.Level
         /// <summary>The bunker in a sewer whose hall begins at <paramref name="hubX"/> (sewer-local x).</summary>
         public static CampPlan Make(float hubX)
         {
-            var p = new CampPlan();
+            var p = new CampPlan { HubX = hubX };
             var hub = new Vector3(hubX, 0f, 0f);
             // hall-local: x toward the bay, z across (+ left)
             void Add(CampPieceKind kind, float x, float z, float yaw, int from = 0, int until = Stages, float y = 0f) =>

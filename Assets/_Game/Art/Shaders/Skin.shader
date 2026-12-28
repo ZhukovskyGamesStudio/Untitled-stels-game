@@ -1,4 +1,4 @@
-// (lighting includes as of 2026-12-28 b: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl - a line to change when only an include did, so that builds see it)
+// (lighting includes as of 2026-12-28 d: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl - a line to change when only an include did, so that builds see it)
 // The players' skin (AssetBuilder.HumanMaps): Stealth/Lit's lighting with a woman's face's own colour and the skin's paint — freckles, lips, the
 // shadow round the eyes — laid over its albedo from baked maps, as much as the player's person has (SkinInput.hlsl).
 Shader "Stealth/Skin"

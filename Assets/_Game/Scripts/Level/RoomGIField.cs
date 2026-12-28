@@ -13,9 +13,7 @@ namespace Stealth.Level
     /// </summary>
     public sealed class RoomGIField : IDisposable
     {
-        static readonly int CellsId = Shader.PropertyToID("_RoomGICells"), GridId = Shader.PropertyToID("_RoomGIGrid"),
-            HeightsId = Shader.PropertyToID("_RoomGIHeights"), OriginId = Shader.PropertyToID("_RoomGIOrigin"),
-            GiProbesId = Shader.PropertyToID("_RoomGIProbes"), GiDirectId = Shader.PropertyToID("_RoomGIDirect"), GiStrengthId = Shader.PropertyToID("_RoomGIStrength"), GiLayersId = Shader.PropertyToID("_RoomGILayers");
+        static readonly int GiStrengthId = Shader.PropertyToID("_RoomGIStrength");
 
         /// <summary>
         /// How strong the solved bounce light is (<see cref="RoomRadiosity"/>, experiment 2026-12-08; 0 = none). It goes into
@@ -32,8 +30,6 @@ namespace Stealth.Level
         }
         static float s_GIStrength;
 
-        static readonly int LampWallRangeId = Shader.PropertyToID("_LampWallRange");
-
         /// <summary>
         /// The short spots that have no shadow map (<see cref="LightGrid.ShortLamp"/>) are shut in by the plan's walls
         /// (StealthWallBetween in the surfaces' shader). Off only for a comparison (scenario "leaks").
@@ -44,7 +40,9 @@ namespace Stealth.Level
             set
             {
                 s_ShutShortLamps = value;
-                Shader.SetGlobalFloat(LampWallRangeId, value ? LightGrid.ShortLamp : 0f);
+                if (s_Bound?.m_View == null) return;
+                s_Bound.m_View.WallRange = value ? LightGrid.ShortLamp : 0f;
+                RoomLightView.Show();
             }
         }
         static bool s_ShutShortLamps = true;
@@ -454,6 +452,7 @@ namespace Stealth.Level
         LevelLayout m_Layout;
         LightGrid m_Grid;
         GraphicsBuffer m_Buffer;
+        RoomLightMap m_View; // (its buffers and numbers as the shaders take them: RoomLightView)
         bool[] m_Burning; // (per room: one of its lamps burns)
         // what the lamps were last walked at (RoomLight.StateVersion), for which parts / which house and array: walked again
         // only when one of them changed (five hundred lamps a hospital, ten times a second, burning as they did)
@@ -525,12 +524,7 @@ namespace Stealth.Level
         bool m_SurfaceStale;
         int m_Finishes, m_Furnished;
         float m_ReadMs;
-        /// <summary>
-        /// The heights the furniture's parts are met at from above, a cell's points in a row; where the lowest part met at
-        /// each point starts; whose paint is met (kept between reads: a house is read a few times as it fills).
-        /// </summary>
-        float[] m_Heights, m_Lows;
-        int[] m_Owners;
+        FurnitureBoxes m_Boxes; // (the furniture on this house's cells, kept between reads)
         float m_RetryAt; // after a failed solve: try again then, not every frame
         int m_Faults;
         const int MaxFaults = 3;
@@ -1282,27 +1276,9 @@ namespace Stealth.Level
                 return null;
             }
 
-            // the furniture: every solid part of a placed piece is met from straight above at a lattice of points; a cell those
-            // points mostly cover is a box as high as what is met there on the average, the colour what is seen from above
-            const int side = RoomRadiosity.TopSamples, per = side * side;
-            float step = res / side;
-            var bottom = new float[grid.Count];
-            var top = new float[grid.Count];
-            var albedo = new Vector3[grid.Count];
-            if (m_Heights == null || m_Heights.Length != grid.Count * per)
-            {
-                m_Heights = new float[grid.Count * per];
-                m_Lows = new float[grid.Count * per];
-                m_Owners = new int[grid.Count * per];
-            }
-            else { Array.Clear(m_Heights, 0, m_Heights.Length); Array.Clear(m_Owners, 0, m_Owners.Length); }
-            float[] heights = m_Heights; // (over the storey's floor; 0: nothing met)
-            float[] lows = m_Lows;       // (where the lowest part met there starts, over the floor; read only where something is met)
-            int[] owners = m_Owners;     // (whose paint is met there: its place in paints, from 1)
-            var paints = new List<Vector3>();
-            var touched = new List<int>();
-            var down = new Ray(Vector3.zero, Vector3.down);
-            int furnished = 0;
+            // the furniture: a cell its solid parts mostly cover is a box, the colour what is seen from above
+            var boxes = m_Boxes ??= new FurnitureBoxes(grid);
+            boxes.Begin();
             m_Screens.Clear();
             m_Standing.Clear();
             foreach (var prop in ActiveLevel.Props)
@@ -1312,54 +1288,13 @@ namespace Stealth.Level
                 else StandingOf(prop, m_Standing);
                 // (a lamp: it would shut its own light in; a bench or a fridge with working lights is furniture like any other)
                 if ((prop.GetComponentInChildren<Light>(true) != null && prop.GetComponentInChildren<EquipmentLight>(true) == null) || prop.GetComponentInChildren<RoomLight>(true) != null) continue;
-                int paint = 0;
-                foreach (var col in prop.GetComponentsInChildren<Collider>())
-                {
-                    if (col == null || !col.enabled || col.isTrigger) continue;
-                    var b = col.bounds;
-                    int f = FloorOfY(b.min.y + 0.1f);
-                    float y0 = f * LevelMetrics.FloorHeight;
-                    if (b.max.y - y0 < 0.25f || b.min.y - y0 > LevelMetrics.WallHeight * 0.8f) continue; // (low things on the floor, things on the ceiling; a desk's thin top counts)
-                    float from = b.max.y + 0.05f, reach = b.size.y + 0.1f, low = Mathf.Max(b.min.y - y0, 0f);
-                    int x1 = Mathf.Min(grid.NX * side - 1, Mathf.FloorToInt(b.max.x / step - 0.5f)), z1 = Mathf.Min(grid.NZ * side - 1, Mathf.FloorToInt(b.max.z / step - 0.5f));
-                    for (int sx = Mathf.Max(0, Mathf.CeilToInt(b.min.x / step - 0.5f)); sx <= x1; sx++)
-                        for (int sz = Mathf.Max(0, Mathf.CeilToInt(b.min.z / step - 0.5f)); sz <= z1; sz++)
-                        {
-                            int x = sx / side, z = sz / side;
-                            if (grid.RoomAt(f, x, z) < 0) continue;
-                            down.origin = new Vector3((sx + 0.5f) * step, from, (sz + 0.5f) * step);
-                            if (!col.Raycast(down, out var hit, reach)) continue;
-                            int c = Cell(f, x, z), s = c * per + (sz - z * side) * side + sx - x * side;
-                            // (top is only a mark here: the cell is met; its heights come below, when every piece is in)
-                            if (top[c] == 0f) { top[c] = 1f; touched.Add(c); }
-                            if (heights[s] == 0f || low < lows[s]) lows[s] = low;
-                            float h = Mathf.Max(hit.point.y - y0, 0.001f);
-                            if (h <= heights[s]) continue;
-                            if (paint == 0) { paints.Add(PaintOf(prop)); paint = paints.Count; }
-                            heights[s] = h;
-                            owners[s] = paint;
-                        }
-                }
+                boxes.Meet(prop.GetComponentsInChildren<Collider>(), () => PaintOf(prop));
             }
-            foreach (int c in touched)
-            {
-                int f = c / (grid.NX * grid.NZ), z = c % (grid.NX * grid.NZ) / grid.NX, x = c % grid.NX;
-                int walls = (grid.Opens(f, x, z, -1, 0) ? 0 : 1) | (grid.Opens(f, x, z, 1, 0) ? 0 : 2) | (grid.Opens(f, x, z, 0, -1) ? 0 : 4) | (grid.Opens(f, x, z, 0, 1) ? 0 : 8);
-                float h = RoomRadiosity.TopOf(heights, c * per, walls);
-                if (h <= 0f) { top[c] = 0f; continue; } // (a corner of something: no box)
-                top[c] = f * LevelMetrics.FloorHeight + h;
-                bottom[c] = f * LevelMetrics.FloorHeight + RoomRadiosity.BottomOf(heights, lows, c * per);
-                var sum = Vector3.zero;
-                int met = 0;
-                for (int i = c * per; i < (c + 1) * per; i++)
-                    if (owners[i] > 0) { sum += paints[owners[i] - 1]; met++; }
-                albedo[c] = sum / met;
-                furnished++;
-            }
+            int furnished = boxes.Settle();
             var glassDoors = ShutGlassDoors ? null : GlassDoors(m_Layout, grid);
             m_GlassDoors = s_GIMode == 2 ? 0 : glassDoors?.Count ?? 0;
             CrawlWays(m_Layout, grid, ref glassDoors);
-            var things = new RoomRadiosity.Surfaces { Finish = Finish, Bottom = bottom, Top = top, Albedo = albedo, Panes = glassDoors };
+            var things = new RoomRadiosity.Surfaces { Finish = Finish, Bottom = boxes.Bottom, Top = boxes.Top, Albedo = boxes.Albedo, Panes = glassDoors };
             try { m_GiTask?.Wait(); } // (none runs: ReadSurfaces waits for it; kept for safety)
             catch (AggregateException e) { Debug.LogException(e); }
             if (s_GIMode == 1) things = new RoomRadiosity.Surfaces { Finish = Finish, Panes = glassDoors };
@@ -1461,7 +1396,7 @@ namespace Stealth.Level
         /// and what is seen through are left out (what stands behind a pane or a cover sends the light back, taken as the
         /// rest of the piece); a piece of nothing else is what its panes send back.
         /// </summary>
-        static Vector3 PaintOf(GameObject prop)
+        internal static Vector3 PaintOf(GameObject prop)
         {
             Vector3 sum = Vector3.zero, clearSum = Vector3.zero;
             float weight = 0f, clearWeight = 0f;
@@ -1516,16 +1451,11 @@ namespace Stealth.Level
             m_Grid = new LightGrid(plan, holes);
             m_Origin = origin;
             m_Burning = new bool[plan.Rooms.Count];
-            Shader.SetGlobalVector(OriginId, new Vector4(origin.x, origin.y, 0f, 0f));
             m_Buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, m_Grid.Count, sizeof(uint)) { name = "RoomCells" };
             m_Buffer.SetData(m_Grid.Cells);
             s_Bound = this;
             FurnitureHeights.Clear(); // (another house's map, until this one's furniture is read)
-            Shader.SetGlobalBuffer(CellsId, m_Buffer);
             LampFixtures.Rest(); // (while a house has no fixtures' list it still gives the shaders that list's buffers)
-            Shader.SetGlobalVector(GridId, new Vector4(m_Grid.NX, m_Grid.NZ, m_Grid.Floors, 1f / HousePlan.Res));
-            Shader.SetGlobalVector(HeightsId, new Vector4(LevelMetrics.FloorHeight, LevelMetrics.WallHeight + 0.05f, LightGrid.NormalOffset, 0f));
-            Shader.SetGlobalFloat(LampWallRangeId, s_ShutShortLamps ? LightGrid.ShortLamp : 0f);
             m_GiRooms = RoomRadiosity.Build(m_Grid, plan.Rooms.Count);
             LastBiggestRoom = 0;
             for (int i = 0; i < m_GiRooms.Length; i++) LastBiggestRoom = Mathf.Max(LastBiggestRoom, m_GiRooms[i].PatchCount);
@@ -1533,13 +1463,20 @@ namespace Stealth.Level
             m_GiProbes = new uint[2 * m_Grid.Count * RoomRadiosity.Layers * RoomRadiosity.Axes];
             m_GiBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, m_GiProbes.Length, sizeof(uint)) { name = "RoomGI" };
             m_GiBuffer.SetData(m_GiProbes);
-            Shader.SetGlobalBuffer(GiProbesId, m_GiBuffer);
             m_GiDirect = new uint[m_GiProbes.Length / 2];
             m_GiDirectBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, m_GiDirect.Length, sizeof(uint)) { name = "RoomGIDirect" };
             m_GiDirectBuffer.SetData(m_GiDirect);
-            Shader.SetGlobalBuffer(GiDirectId, m_GiDirectBuffer);
             var h = RoomRadiosity.Heights;
-            Shader.SetGlobalVector(GiLayersId, new Vector4(h[0], h[1], h[2], RoomRadiosity.MaxLevel));
+            m_View = new RoomLightMap
+            {
+                Cells = m_Buffer, Probes = m_GiBuffer, Direct = m_GiDirectBuffer,
+                Grid = new Vector4(m_Grid.NX, m_Grid.NZ, m_Grid.Floors, 1f / HousePlan.Res),
+                Heights = new Vector4(LevelMetrics.FloorHeight, LevelMetrics.WallHeight + 0.05f, LightGrid.NormalOffset, 0f),
+                Origin = new Vector4(origin.x, origin.y, 0f, 0f),
+                Layers = new Vector4(h[0], h[1], h[2], RoomRadiosity.MaxLevel),
+                WallRange = s_ShutShortLamps ? LightGrid.ShortLamp : 0f,
+            };
+            RoomLightView.House = m_View;
         }
 
         Vector3 m_SkyFrom;            // the way the sky's light went when its cells were last asked for (zero: never)
@@ -1603,7 +1540,7 @@ namespace Stealth.Level
             {
                 if (s_Bound == this)
                 {
-                    Shader.SetGlobalVector(GridId, Vector4.zero); // (no floors: the pass reads nothing)
+                    RoomLightView.House = null; // (the shaders read no house)
                     FurnitureHeights.Clear();
                     LampBake.Clear(); // (the house's baked lamp shadows go with it)
                     s_Bound = null;
@@ -1623,8 +1560,8 @@ namespace Stealth.Level
             m_GiDirect = null;
             m_GiRooms = null;
             m_GiProbes = null;
-            m_Heights = m_Lows = null;
-            m_Owners = null;
+            m_View = null;
+            m_Boxes = null;
             m_Parts = m_Solving = null;
             m_WasSettled = false;
             m_Recombine.Clear();

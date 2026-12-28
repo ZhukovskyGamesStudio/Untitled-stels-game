@@ -168,6 +168,8 @@ namespace Stealth.Level
         void OnDestroy()
         {
             if (Active == this) Active = null;
+            m_CampLight?.Dispose();
+            m_CampLight = null;
         }
 
         // ------------------------------------------------------------------ the drive on
@@ -494,6 +496,9 @@ namespace Stealth.Level
         MetaProgress m_CampOf;           // whose counters, at which version, the key was taken from
         int m_CampVersion;
         MetaSettings m_CampRulesOf;
+        readonly List<GameObject> m_CampObjects = new(); // every piece's object by its place in CampPlan.Pieces (null: none built)
+        CampLight m_CampLight;           // the bunker's bounced light (in play only)
+        readonly List<GameObject> m_CampThings = new(); // what stands in its rooms beside the pieces and stations: beds, the terminal, the board
 
         /// <summary>A rescued person put in the bunker, and its place and when it is there.</summary>
         sealed class CampPerson
@@ -512,8 +517,13 @@ namespace Stealth.Level
             m_CampBuildings.Clear();
             m_CampPieces.Clear();
             m_CampPeople.Clear();
+            m_CampThings.Clear();
+            m_CampObjects.Clear();
             m_CampKey = -1;
+            m_CampLight?.Dispose();
+            m_CampLight = null;
             if (plan.Camp == null || Camp == null) return;
+            if (Application.isPlaying) m_CampLight = new CampLight(plan.Camp, transform.position);
             foreach (var (building, at, yaw) in plan.Camp.Buildings)
             {
                 int i = (int)building;
@@ -528,12 +538,14 @@ namespace Stealth.Level
                 var board = Instantiate(Camp.Board, transform);
                 board.name = "CampBoard";
                 board.transform.SetLocalPositionAndRotation(plan.Camp.Board.position, plan.Camp.Board.rotation);
+                m_CampThings.Add(board.gameObject);
             }
             for (int n = 0; n < plan.Camp.Pieces.Count; n++)
             {
                 var piece = plan.Camp.Pieces[n];
                 int k = (int)piece.Kind;
                 var go = k < Camp.Pieces.Length ? Put(Camp.Pieces[k], $"Camp{piece.Kind}{n}", piece.At, piece.Yaw) : null;
+                m_CampObjects.Add(go);
                 if (go == null) continue;
                 go.SetActive(false);
                 m_CampPieces.Add((go, piece));
@@ -544,6 +556,7 @@ namespace Stealth.Level
                 chief.name = "CampChief";
                 chief.transform.SetLocalPositionAndRotation(plan.Camp.Chief.position, plan.Camp.Chief.rotation);
                 chief.Setup();
+                m_CampThings.Add(chief.gameObject);
             }
             // the team's beds in the bunkroom, one per player (CampSeat makes up its player's)
             if (Camp.Seat != null)
@@ -554,6 +567,7 @@ namespace Stealth.Level
                     var (at, yaw) = plan.Camp.Beds[i];
                     seat.transform.SetLocalPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
                     seat.Setup(i);
+                    m_CampThings.Add(seat.gameObject);
                 }
             // the rescued personnel in the quarters: the same every run, each a person of the character editor
             for (int n = 0; n < plan.Camp.Residents.Count; n++)
@@ -577,6 +591,9 @@ namespace Stealth.Level
             UpdateCamp();
         }
 
+        /// <summary>The bunker's bounced light is worked out (or this sewer has none): the loading screen waits for it.</summary>
+        public bool LightReady => m_CampLight == null || m_CampLight.Ready;
+
         /// <summary>Shows each building's stage and the camp's stage from the host's camp, when they change.</summary>
         void UpdateCamp()
         {
@@ -598,6 +615,11 @@ namespace Stealth.Level
             foreach (var (go, piece) in m_CampPieces) go.SetActive(piece.Shown(stage));
             foreach (var p in m_CampPeople)
                 if (p.Body != null) p.Body.gameObject.SetActive(p.At.Shown(b => MetaRules.Level(b, camp, rules)));
+            if (m_CampLight == null) return;
+            // (the lamps and furniture shown are others now: the rooms' light again)
+            var things = new List<GameObject>(m_CampThings);
+            foreach (var view in m_CampBuildings) things.Add(view.gameObject);
+            m_CampLight.Solve(stage, m_CampObjects, things);
         }
 
         // ------------------------------------------------------------------ queries
@@ -652,6 +674,11 @@ namespace Stealth.Level
         {
             using var frameMark = s_UpdateMark.Auto();
             UpdateCamp();
+            if (m_CampLight != null)
+            {
+                var cam = SceneQuery.ViewCamera();
+                m_CampLight.Tick(cam != null ? cam.transform.position : null);
+            }
             if (Water == null || m_FloodStart < 0f) return;
             float t = Mathf.Clamp01((Time.time - m_FloodStart) / 6f);
             var p = Water.localPosition;

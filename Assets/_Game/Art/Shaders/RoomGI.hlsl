@@ -11,7 +11,7 @@ StructuredBuffer<uint> _RoomGIProbes;   // RoomRadiosity.Pack: six per probe (+x
 StructuredBuffer<uint> _RoomGIDirect;   // the same, only the part that comes straight from the fixtures the room carries
 float4 _RoomGIGrid;    // cells along x, along z, floors, cells per metre
 float4 _RoomGIHeights; // floor to floor, a room's height, the step off the surface
-float4 _RoomGIOrigin;  // the plan's corner in the world (x, z)
+float4 _RoomGIOrigin;  // the plan's corner in the world (x, z), its lowest floor's height (z: 0 a house's, the bunker's far below)
 float4 _RoomGILayers;    // the three probe heights over a storey's floor, the brightest value
 float _RoomGIStrength;
 
@@ -41,10 +41,14 @@ bool GIOpen(int f, int2 c, int2 step)
 #define GI_INSIDE 0x10000000u
 #define GI_SLANTED 0x08000000u
 #define GI_NO_SKY 0x02000000u
-#define GI_WALK_STEPS 16
+#define GI_HEAD_X_AT 12
+#define GI_HEAD_Z_AT 17
+#define GI_HEAD_BITS 31u
+#define GI_WALK_STEPS 40
 #define GI_IN_WALL 0.12
 
-float _LampWallRange; // metres: a lamp with no shadow map and a range up to this is shut in by the plan's walls (0: none is) — RoomGIField.ShutShortLamps
+float _LampWallRange; // metres: a lamp with no shadow map and a range up to this is shut in by the plan's walls (0: none is) — RoomLightMap.WallRange
+float _LampWallPoint; // metres: so is a point light with a range from this on (0: none is: the glow at the player's eyes hangs behind the head) — the bunker's stove, strings and screens
 
 // the +x or +z side of a cell is shut (off the plan: shut)
 bool GISideShut(int f, int2 c, uint side) { return !GIInside(f, c) || (GICell(f, c) & side) != 0u; }
@@ -58,6 +62,8 @@ bool StealthWallBetween(float3 p, float3 n, float3 lamp)
 {
     if (_RoomGIGrid.z < 0.5) return false;
     float3 q = p + n * _RoomGIHeights.z;
+    q.y -= _RoomGIOrigin.z;
+    lamp.y -= _RoomGIOrigin.z;
     int f = (int)floor(q.y / _RoomGIHeights.x), fl = (int)floor(lamp.y / _RoomGIHeights.x);
     float2 a = (q.xz - _RoomGIOrigin.xy) * _RoomGIGrid.w, b = (lamp.xz - _RoomGIOrigin.xy) * _RoomGIGrid.w;
     int2 c = (int2)floor(a), to = (int2)floor(b);
@@ -81,11 +87,50 @@ bool StealthWallBetween(float3 p, float3 n, float3 lamp)
         int2 step = alongX ? int2(dir.x, 0) : int2(0, dir.y);
         if (!GIInside(f, c + step)) return false;
         if ((GICell(f, c + step) & GI_SLANTED) != 0u) return false;
-        if ((GICell(f, min(c, c + step)) & (alongX ? GI_BLOCK_X : GI_BLOCK_Z)) != 0u) return true;
+        uint side = GICell(f, min(c, c + step));
+        if ((side & (alongX ? GI_BLOCK_X : GI_BLOCK_Z)) != 0u) return true;
+        float head = ((side >> (alongX ? GI_HEAD_X_AT : GI_HEAD_Z_AT)) & GI_HEAD_BITS) * 0.1; // (the passage's height; 0: to the ceiling)
+        if (head > 0.0 && lerp(q.y, lamp.y, min(next.x, next.y)) - f * _RoomGIHeights.x > head) return true;
         c += step;
         next += alongX ? float2(inv.x, 0.0) : float2(0.0, inv.y);
     }
     return false;
+}
+
+// A place on the lamp as its light reaches this pixel (noise 0..1): a fixture is GI_LAMP_HALF wide each way, so what a wall
+// cuts of its light ends softly — asked of its middle alone the edge was a line ruled over the floor. Kept out of the
+// walls round it (a lamp hung in a wall stays where it is): it never gets into the next room.
+#define GI_LAMP_HALF 0.15
+// How far a place in a cell may go each way (low.xy, high.xy, in cells from the cell's corner): over an open side freely, short of a shut one.
+float4 GIShutIn(int f, int2 c)
+{
+    return float4(GISideShut(f, c - int2(1, 0), GI_BLOCK_X) ? GI_IN_WALL : -1.0, GISideShut(f, c - int2(0, 1), GI_BLOCK_Z) ? GI_IN_WALL : -1.0,
+        GISideShut(f, c, GI_BLOCK_X) ? 1.0 - GI_IN_WALL : 2.0, GISideShut(f, c, GI_BLOCK_Z) ? 1.0 - GI_IN_WALL : 2.0);
+}
+
+float3 StealthLampSpread(float3 p, float3 lamp, float noise)
+{
+    float2 across = float2(lamp.z - p.z, p.x - lamp.x);
+    across /= max(length(across), 1e-3);
+    float2 at = (lamp.xz - _RoomGIOrigin.xy) * _RoomGIGrid.w;
+    int f = (int)floor((lamp.y - _RoomGIOrigin.z) / _RoomGIHeights.x);
+    int2 c = (int2)floor(at);
+    if (!GIInside(f, c)) return lamp;
+    float4 room = GIShutIn(f, c);
+    float2 u = at - c;
+    if (any(u < room.xy) || any(u > room.zw)) return lamp;
+    float2 to = clamp(at + across * ((noise * 2.0 - 1.0) * GI_LAMP_HALF * _RoomGIGrid.w), c + room.xy + 0.001, c + room.zw - 0.001);
+    int2 next = (int2)floor(to);
+    if (next.x != c.x || next.y != c.y) // (over an open side: the walls of the cell it came to; past a corner — only where no wall comes to it)
+    {
+        if (!GIInside(f, next)) return lamp;
+        room = GIShutIn(f, next);
+        bool2 back = bool2(next.x > c.x ? room.x > 0.0 : room.z < 1.0, next.y > c.y ? room.y > 0.0 : room.w < 1.0);
+        if (next.x != c.x && next.y != c.y && any(back)) return lamp;
+        to = clamp(to, next + room.xy + 0.001, next + room.zw - 0.001);
+    }
+    float up = (frac(noise * 7.0) * 2.0 - 1.0) * GI_LAMP_HALF; // (over and under a lintel)
+    return float3(to.x / _RoomGIGrid.w + _RoomGIOrigin.x, lamp.y + up, to.y / _RoomGIGrid.w + _RoomGIOrigin.y);
 }
 
 // Where a surface stands, by the plan's cell a little off it: STEALTH_OPEN_AIR, a room's number + 1, or 0 where nothing is
@@ -103,7 +148,7 @@ int StealthStandsIn(float3 p, float3 n)
     if (_RoomGIGrid.z > 0.5)
     {
         float3 q = p + n * _RoomGIHeights.z;
-        int f = (int)floor(q.y / _RoomGIHeights.x);
+        int f = (int)floor((q.y - _RoomGIOrigin.z) / _RoomGIHeights.x);
         int2 c = (int2)floor((q.xz - _RoomGIOrigin.xy) * _RoomGIGrid.w);
         bool open = true;
         UNITY_BRANCH
@@ -134,7 +179,7 @@ bool StealthNoSky(float3 p, float3 n)
     if (_RoomGIGrid.z > 0.5)
     {
         float3 q = p + float3(n.x, max(n.y, 0.0), n.z) * _RoomGIHeights.z;
-        int f = (int)floor((q.y + 0.01) / _RoomGIHeights.x);
+        int f = (int)floor((q.y - _RoomGIOrigin.z + 0.01) / _RoomGIHeights.x);
         int2 c = (int2)floor((q.xz - _RoomGIOrigin.xy) * _RoomGIGrid.w);
         if (GIInside(f, c)) none = (GICell(f, c) & GI_NO_SKY) != 0u;
     }
@@ -198,6 +243,7 @@ float3 RoomGIReadFrom(float3 p, float3 off, float3 n, bool direct, bool move, bo
 {
     if (_RoomGIStrength <= 0.0 || _RoomGIGrid.z < 0.5) return 0;
     float3 q = p + off * _RoomGIHeights.z;
+    q.y -= _RoomGIOrigin.z;
     int f = (int)floor(q.y / _RoomGIHeights.x);
     // A face standing in a wall (a window's frame, a jamb, a door's lining): asked off itself along its normal it can land
     // on the wall's far side or outside the house — a frame seen from a lit corridor went black. There it reads the side

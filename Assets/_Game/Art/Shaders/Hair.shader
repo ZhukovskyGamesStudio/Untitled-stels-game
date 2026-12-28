@@ -1,4 +1,4 @@
-// (lighting includes as of 2026-12-28: RoomGI.hlsl - a line to change when only an include did, so that builds see it)
+// (lighting includes as of 2026-12-28 d: RoomGI.hlsl - a line to change when only an include did, so that builds see it)
 // Stealth/Hair: hair cards (Tools/Blender/human_pilot/grown.py, hair.py) lit as hair, not as flat strips.
 //  - the card's second UV ("Card"): x across it (-1 … 1) rounds its normal into a lock's, y how light it is: each lock
 //    of a grown hairdo a little lighter or darker than the next, a brow's roots darker;

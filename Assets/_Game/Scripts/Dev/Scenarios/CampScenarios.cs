@@ -33,6 +33,35 @@ namespace Stealth.Dev
     {
         internal CampScenarios(DevAutomation owner) : base(owner) { }
 
+        /// <summary>The frame from where the eye stands: as the bunker is lit, and without its solved light and its walls round the lamps (what the two cost).</summary>
+        IEnumerator FrameTimes(string where)
+        {
+            int sync = QualitySettings.vSyncCount, cap = Application.targetFrameRate;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            float bounce = RoomGIField.GIStrength;
+            while (SewerLocation.Active != null && !SewerLocation.Active.LightReady) yield return null; // (the camp just changed)
+            yield return null;
+            var map = RoomLightView.Below;
+            if (map == null) Log($"FAIL: frame, {where}: the bunker's light is not shown");
+            float range = map?.WallRange ?? 0f;
+            for (int pass = 0; pass < 4; pass++)
+            {
+                bool lit = pass % 2 == 0;
+                RoomGIField.GIStrength = lit ? bounce : 0f;
+                if (map != null) { map.WallRange = lit ? range : 0f; RoomLightView.Show(); }
+                yield return new WaitForSeconds(0.3f);
+                var ms = new List<float>();
+                for (int i = 0; i < 200; i++) { yield return null; ms.Add(Time.unscaledDeltaTime * 1000f); }
+                ms.Sort();
+                Log($"frame, {where}, {(lit ? "lit" : "without")}: median {ms[100]:0.00} ms, 95 % {ms[190]:0.00} ms");
+            }
+            RoomGIField.GIStrength = bounce;
+            if (map != null) { map.WallRange = range; RoomLightView.Show(); }
+            QualitySettings.vSyncCount = sync;
+            Application.targetFrameRate = cap;
+        }
+
         /// <summary>
         /// The survivors' camp for the eye (<c>Tools/dev.sh run camp</c>, Docs/Metaprogression.md M8–M11): the run starts in
         /// the camp's sewer — the hall from the way in and from above with nothing built, then every building at level 1 and
@@ -91,6 +120,7 @@ namespace Stealth.Dev
                 LookFrom(t.TransformPoint(new Vector3(x0 + 1f, 0.1f, 11f)), t.TransformPoint(new Vector3(x1 - 4f, 1f, -6f)));
                 yield return new WaitForSeconds(0.4f);
                 yield return Shot($"L{level}_02_left_corner");
+                yield return FrameTimes($"level {level}");
                 LookFrom(t.TransformPoint(new Vector3(x1 - 1.5f, 0.1f, -11f)), t.TransformPoint(new Vector3(x0 + 4f, 1f, 6f)));
                 yield return new WaitForSeconds(0.4f);
                 yield return Shot($"L{level}_03b_far_right_corner");

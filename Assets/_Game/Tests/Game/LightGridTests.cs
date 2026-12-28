@@ -124,7 +124,7 @@ namespace Stealth.Tests
         [Test]
         public void TheShadersWalkHasTheGridsNumbers()
         {
-            string hlsl = System.IO.File.ReadAllText("Assets/_Game/Art/Shaders/RoomGI.hlsl");
+            string hlsl = System.IO.File.ReadAllText("Assets/_Game/Art/Shaders/RoomGI.hlsl").Replace("\r", "");
             StringAssert.Contains($"#define GI_INSIDE 0x{LightGrid.Inside:X8}u", hlsl);
             StringAssert.Contains($"#define GI_OUTDOOR 0x{LightGrid.Outdoor:X8}u", hlsl);
             StringAssert.Contains($"#define GI_ROOM 0x{LightGrid.RoomBits:X}u", hlsl);
@@ -134,6 +134,8 @@ namespace Stealth.Tests
             StringAssert.Contains($"#define GI_OPEN_UP 0x{LightGrid.OpenUp:X8}u", hlsl);
             StringAssert.Contains($"#define GI_BLOCK_X 0x{LightGrid.BlockX:X8}u", hlsl);
             StringAssert.Contains($"#define GI_BLOCK_Z 0x{LightGrid.BlockZ:X8}u", hlsl);
+            StringAssert.Contains($"#define GI_HEAD_X_AT {LightGrid.HeadXAt}\n", hlsl);
+            StringAssert.Contains($"#define GI_HEAD_Z_AT {LightGrid.HeadZAt}\n#define GI_HEAD_BITS {LightGrid.HeadBits}u", hlsl);
             StringAssert.Contains($"#define GI_WALK_STEPS {LightGrid.WalkSteps}", hlsl);
             StringAssert.Contains(System.FormattableString.Invariant($"#define GI_IN_WALL {LightGrid.InWall}"), hlsl);
         }

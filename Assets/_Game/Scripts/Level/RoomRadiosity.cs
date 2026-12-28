@@ -22,7 +22,9 @@ namespace Stealth.Level
     public static class RoomRadiosity
     {
         /// <summary>Probe heights above a storey's floor: near the floor, mid-wall, under the ceiling.</summary>
-        public static readonly float[] Heights = { 0.15f, LevelMetrics.WallHeight * 0.5f, LevelMetrics.WallHeight - 0.15f };
+        public static readonly float[] Heights = HeightsOf(LevelMetrics.WallHeight);
+        /// <summary>The same in rooms of another height (the bunker's).</summary>
+        public static float[] HeightsOf(float wall) => new[] { 0.15f, wall * 0.5f, wall - 0.15f };
         public const int Layers = 3, Axes = 6;
 
         /// <summary>Development and tests: rooms look the rays' cells up in the house-wide tables, not their own copy (the same answers, slower).</summary>
@@ -118,6 +120,8 @@ namespace Stealth.Level
             public Vector3 Position, Color;
             public float Range;
             internal float Outer, Inner;
+            /// <summary>Where a spot looks (a unit vector; zero: straight down, as a house's lamps).</summary>
+            internal Vector3 Aim;
             /// <summary>
             /// A ceiling fixture, not a bare point (the lamp's cookie, <see cref="LightMath.Cookie"/>): above the horizon it
             /// gives <see cref="Up"/> of its light; with <see cref="Pool"/> over 0 it gathers its light under itself as the
@@ -487,7 +491,7 @@ namespace Stealth.Level
                 {
                     if (!m_Mine[i]) return true;
                     const float h = LevelMetrics.FloorHeight;
-                    if (hi > s * h + LevelMetrics.WallHeight + 0.01f && lo < (s + 1) * h && (s + 1 >= m_Floors || !m_Mine[i + plane])) return true;
+                    if (hi > s * h + Grid.WallHeight + 0.01f && lo < (s + 1) * h && (s + 1 >= m_Floors || !m_Mine[i + plane])) return true;
                 }
                 float bottom = m_Local[i * 2], top = m_Local[i * 2 + 1];
                 const float e = 0.01f;
@@ -507,7 +511,7 @@ namespace Stealth.Level
                         for (int s = fLo; s <= fHi; s++)
                         {
                             if (!m_Mine[s * plane + column]) return true;
-                            if (hi > s * h + LevelMetrics.WallHeight + 0.01f && lo < (s + 1) * h && (s + 1 >= m_Floors || !m_Mine[(s + 1) * plane + column])) return true;
+                            if (hi > s * h + Grid.WallHeight + 0.01f && lo < (s + 1) * h && (s + 1 >= m_Floors || !m_Mine[(s + 1) * plane + column])) return true;
                         }
                     int fm = Mathf.Clamp(Mathf.FloorToInt(((lo + hi) * 0.5f) / h), 0, Grid.Floors - 1);
                     int i = (fm * plane + column) * 2;
@@ -520,7 +524,7 @@ namespace Stealth.Level
                     {
                         if (Grid.RoomAt(s, x, z) != Id) return true;
                         // the slab over this storey's cell, unless the room goes on up through it (an atrium's void)
-                        if (hi > s * h + LevelMetrics.WallHeight + 0.01f && lo < (s + 1) * h && Grid.RoomAt(s + 1, x, z) != Id) return true;
+                        if (hi > s * h + Grid.WallHeight + 0.01f && lo < (s + 1) * h && Grid.RoomAt(s + 1, x, z) != Id) return true;
                     }
                 int f = Mathf.Clamp(Mathf.FloorToInt(((lo + hi) * 0.5f) / h), 0, Grid.Floors - 1);
                 if (Things == null || x < 0 || z < 0 || x >= Grid.NX || z >= Grid.NZ) return false;
@@ -1217,7 +1221,7 @@ namespace Stealth.Level
             var dir = v / dist;
             float facing = -Vector3.Dot(normal, dir);
             if (facing <= 0f) return Vector3.zero;
-            float cone = l.Outer > 0f ? LightMath.SpotFactor(Vector3.Angle(dir, Vector3.down), l.Inner, l.Outer)
+            float cone = l.Outer > 0f ? LightMath.SpotFactor(Vector3.Angle(dir, l.Aim == Vector3.zero ? Vector3.down : l.Aim), l.Inner, l.Outer)
                 : !l.Fixture ? 1f
                 : l.Pool > 0f ? LightMath.PoolCookie(dir.y, l.Up) * LightMath.PoolGain(l.Pool)
                 : LightMath.Cookie(dir.y, l.Up);
@@ -1250,6 +1254,7 @@ namespace Stealth.Level
         /// </summary>
         public static Room[] Build(LightGrid grid, int rooms, Surfaces things = null)
         {
+            var heights = HeightsOf(grid.WallHeight);
             var result = new Room[rooms];
             for (int i = 0; i < rooms; i++) result[i] = new Room();
             var block = new Occluders[rooms];
@@ -1284,11 +1289,11 @@ namespace Stealth.Level
                         }
                         for (int layer = 0; layer < Layers; layer++)
                         {
-                            float h = Heights[layer];
+                            float h = heights[layer];
                             bool buried = furnished && h > bottom && h < top;
                             // a probe inside furniture stands just over it instead: what lies on a bench or a shelf is lit
                             // as the bench's top is, not as the inside of a box (a cabinet up to the ceiling keeps its own)
-                            bool over = buried && top + OverTop < LevelMetrics.WallHeight - 0.05f;
+                            bool over = buried && top + OverTop < grid.WallHeight - 0.05f;
                             if (over) { h = top + OverTop; buried = false; }
                             room.AddProbe(ProbeIndex(grid, f, layer, x, z), new Vector3(cx, y0 + h, cz), buried, over);
                         }
@@ -1298,17 +1303,17 @@ namespace Stealth.Level
                             var p = new Vector3(cx, y0 + Lift, cz);
                             room.AddPatch(p, Vector3.up, area, things?.Finish?.Invoke(p, Vector3.up) ?? Grey(FloorAlbedo));
                         }
-                        if (!above && !(furnished && top > LevelMetrics.WallHeight - Touch))
+                        if (!above && !(furnished && top > grid.WallHeight - Touch))
                         {
-                            var p = new Vector3(cx, y0 + LevelMetrics.WallHeight - Lift, cz);
+                            var p = new Vector3(cx, y0 + grid.WallHeight - Lift, cz);
                             room.AddPatch(p, Vector3.down, area, things?.Finish?.Invoke(p, Vector3.down) ?? Grey(CeilingAlbedo));
                         }
                         if (furnished)
                         {
-                            if (top < LevelMetrics.WallHeight - Touch) room.AddPatch(new Vector3(cx, y0 + top + Lift, cz), Vector3.up, area, paint);
+                            if (top < grid.WallHeight - Touch) room.AddPatch(new Vector3(cx, y0 + top + Lift, cz), Vector3.up, area, paint);
                             if (bottom > Touch) room.AddPatch(new Vector3(cx, y0 + bottom - Lift, cz), Vector3.down, area, paint);
                         }
-                        float wallTop = above ? LevelMetrics.FloorHeight : LevelMetrics.WallHeight;
+                        float wallTop = above ? LevelMetrics.FloorHeight : grid.WallHeight;
                         for (int s = 0; s < 4; s++)
                         {
                             int dx = s == 0 ? 1 : s == 1 ? -1 : 0, dz = s == 2 ? 1 : s == 3 ? -1 : 0;
@@ -1349,7 +1354,7 @@ namespace Stealth.Level
                 && things.Panes.TryGetValue((f, dx < 0 ? x - 1 : x, dz < 0 ? z - 1 : z, dx != 0 ? 0 : 1), out pane);
             if (!glazed) pane = (1f, 0f, 0f, 0f);
             float sill = window ? Mathf.Min(top, LevelMetrics.InnerWindowSill) : glazed ? Mathf.Min(top, pane.sill) : 0f;
-            float cut = passage ? Mathf.Min(top, LevelMetrics.WallHeight) : window ? Mathf.Min(top, LevelMetrics.InnerWindowSill + LevelMetrics.InnerWindowHeight)
+            float cut = passage ? Mathf.Min(top, grid.HeadOf(f, x, z, dx, dz)) : window ? Mathf.Min(top, LevelMetrics.InnerWindowSill + LevelMetrics.InnerWindowHeight)
                 : glazed ? Mathf.Min(top, pane.head) : 0f;
             int underPieces = sill > 0.05f ? Mathf.Max(1, Mathf.RoundToInt(sill / WallStep)) : 0;
             int openPieces = passage || window || glazed ? Mathf.Max(1, Mathf.RoundToInt((cut - sill) / WallStep)) : 0;

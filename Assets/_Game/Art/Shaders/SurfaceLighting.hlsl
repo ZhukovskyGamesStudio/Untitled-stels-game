@@ -479,10 +479,13 @@ bool StealthAdditionalLight(uint i, InputData inputData, half4 shadowMask, Ambie
         float4 lampAt = _AdditionalLightsPosition[lightIndex];
         float4 lampFade = _AdditionalLightsAttenuation[lightIndex];
 #endif
-        // (x is 1 / range² on a desktop; z is a spot's 1 / (cos inner − cos outer), 0 for a point light; a directional light has no place)
+        // (x is 1 / range² on a desktop; z is a spot's 1 / (cos inner − cos outer), 0 for a point light, asked only in the bunker: _LampWallPoint; a directional light has no place)
         UNITY_BRANCH
-        if (lampAt.w > 0.5 && lampFade.z > 0.0 && lampFade.x * _LampWallRange * _LampWallRange >= 0.999)
+        if (lampAt.w > 0.5 && (lampFade.z > 0.0 || (_LampWallPoint > 0.0 && lampFade.x * _LampWallPoint * _LampWallPoint <= 1.001)) && lampFade.x * _LampWallRange * _LampWallRange >= 0.999)
         {
+            // (in the bunker the light so cut is a room's, not a desk lamp's: its edge is as soft as the fixture is wide)
+            if (_LampWallPoint > 0.0)
+                lampAt.xyz = StealthLampSpread(inputData.positionWS, lampAt.xyz, InterleavedGradientNoise(inputData.positionCS.xy, (uint)_AdditionalShadowFadeParams.z));
             UNITY_BRANCH
             if (StealthWallBetween(inputData.positionWS, normalize(inputData.geometricNormalWS), lampAt.xyz)) return false;
         }

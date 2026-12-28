@@ -20,6 +20,13 @@ namespace Stealth.Level
         /// <summary>And: the light in the sky falls nowhere in the cell nor beside it (<see cref="SkyRooms"/>).</summary>
         public const uint NoSky = 1u << 25;
         /// <summary>
+        /// And: how high the open side at +x (five bits from <see cref="HeadXAt"/>) and at +z (from <see cref="HeadZAt"/>) is,
+        /// in tenths of a metre — over that the wall goes on (0: open to the ceiling, as a house's passages are).
+        /// </summary>
+        public const int HeadXAt = 12, HeadZAt = 17;
+        public const uint HeadBits = 31u;
+        public const float HeadStep = 0.1f;
+        /// <summary>
         /// A spot with no shadow map and a range up to this (metres) is shut in by the plan's walls (<see cref="WallBetween"/>,
         /// StealthWallBetween in the shader): the desk lamps, the equipment's working lights, a table lamp the budget left
         /// without shadows. Standing by a wall they lit the next room's floor and corner (play of 2026-12-22). A little
@@ -28,14 +35,16 @@ namespace Stealth.Level
         /// asked either (the glow at the player's eyes hangs behind the head — by a wall, in the next room's cell).
         /// </summary>
         public const float ShortLamp = 3.5f;
-        /// <summary>The longest walk over the cells <see cref="WallBetween"/> makes (two <see cref="ShortLamp"/> ranges of cells, and a spare).</summary>
-        public const int WalkSteps = 16;
+        /// <summary>The longest walk over the cells <see cref="WallBetween"/> makes (two ranges of cells along the longest lamp asked, and a spare: the bunker's, <see cref="CampLightPlan.LampRange"/>).</summary>
+        public const int WalkSteps = 40;
         /// <summary>A lamp this near (in cells) to a shut side of its cell hangs in the wall itself (the exit sign over a door lights both rooms): nothing is said of it.</summary>
         public const float InWall = 0.12f;
         /// <summary>A surface is asked this far off itself, along its normal: a wall's face answers for the room it looks into.</summary>
         public const float NormalOffset = 0.15f;
 
         public readonly int Floors, NX, NZ;
+        /// <summary>A room's height, floor to ceiling (metres).</summary>
+        public readonly float WallHeight;
         readonly int[] m_Room;
         readonly uint[] m_Cells;
         readonly byte[] m_Windows; // bit 0: a window between rooms on the cell's +x side, bit 1: on its +z side
@@ -80,8 +89,20 @@ namespace Stealth.Level
             return (m_Cells[Index(f, lx, lz)] & (dx != 0 ? BlockX : BlockZ)) == 0;
         }
 
-        public LightGrid(HousePlan plan, IEnumerable<(int floor, Rect hole)> holes = null)
+        /// <summary>How high the open side of a cell is: under its lintel, or the whole wall.</summary>
+        public float HeadOf(int f, int x, int z, int dx, int dz)
         {
+            int lx = dx < 0 ? x - 1 : x, lz = dz < 0 ? z - 1 : z;
+            float head = In(f, lx, lz) ? Head(m_Cells[Index(f, lx, lz)], dx != 0) : 0f;
+            return head > 0f ? head : WallHeight;
+        }
+
+        static float Head(uint cell, bool alongX) => ((cell >> (alongX ? HeadXAt : HeadZAt)) & HeadBits) * HeadStep;
+
+        /// <summary><paramref name="head"/>: how high an open passage is (metres, up to 3.1; null, 0: to the ceiling). <paramref name="buried"/>: not a house but rooms under the ground (the bunker) — no sky there, and none of the house's room numbers in the cells.</summary>
+        public LightGrid(HousePlan plan, IEnumerable<(int floor, Rect hole)> holes = null, float wallHeight = LevelMetrics.WallHeight, System.Func<PlanOpening, float> head = null, bool buried = false)
+        {
+            WallHeight = wallHeight;
             Floors = plan.Floors;
             NX = plan.NX;
             NZ = plan.NZ;
@@ -135,8 +156,10 @@ namespace Stealth.Level
                 var w = plan.Walls[o.Wall];
                 if (w.Shaped) continue;
                 if (o.Kind == EdgeType.InnerWindow) Unblock(w, o.At, Mathf.Min(LevelMetrics.InnerWindowWidth, w.Length) / 2f, true);
-                else if (o.Kind is EdgeType.Open or EdgeType.Breach) Unblock(w, o.At, Mathf.Min(LevelMetrics.ClearWidth(o.Width), w.Length) / 2f);
+                else if (o.Kind is EdgeType.Open or EdgeType.Breach) Unblock(w, o.At, Mathf.Min(LevelMetrics.ClearWidth(o.Width), w.Length) / 2f, head: head?.Invoke(o) ?? 0f);
             }
+            if (buried)
+                for (int i = 0; i < m_Cells.Length; i++) m_Cells[i] = (m_Cells[i] & ~(RoomBits | Outdoor)) | NoSky;
         }
 
         /// <summary>
@@ -145,7 +168,7 @@ namespace Stealth.Level
         /// wall's face is the room it looks into — to the lamp's, along the straight line on the plan, and a shut side on the
         /// way is a wall. Positions in the plan's metres (x, height over the ground floor's floor, z). Nothing is said — false
         /// — where either end is off the plan or outside the rooms, by a slanted wall, and of a lamp that hangs in a wall
-        /// (<see cref="InWall"/>); a storey apart is shut unless no slab lies over the lower cell.
+        /// (<see cref="InWall"/>); a passage under a lintel lets by only what goes under it; a storey apart is shut unless no slab lies over the lower cell.
         /// </summary>
         public bool WallBetween(Vector3 point, Vector3 normal, Vector3 lamp)
         {
@@ -175,7 +198,10 @@ namespace Stealth.Level
                 int dx = alongX ? sx : 0, dz = alongX ? 0 : sz;
                 if (!In(f, cx + dx, cz + dz)) return false;
                 if ((m_Cells[Index(f, cx + dx, cz + dz)] & Slanted) != 0u) return false;
-                if ((m_Cells[Index(f, dx < 0 ? cx - 1 : cx, dz < 0 ? cz - 1 : cz)] & (alongX ? BlockX : BlockZ)) != 0u) return true;
+                uint side = m_Cells[Index(f, dx < 0 ? cx - 1 : cx, dz < 0 ? cz - 1 : cz)];
+                if ((side & (alongX ? BlockX : BlockZ)) != 0u) return true;
+                float head = Head(side, alongX);
+                if (head > 0f && Mathf.Lerp(q.y, lamp.y, Mathf.Min(nx, nz)) - f * LevelMetrics.FloorHeight > head) return true;
                 cx += dx;
                 cz += dz;
                 if (alongX) nx += ix; else nz += iz;
@@ -189,7 +215,7 @@ namespace Stealth.Level
         bool Shut(int f, int x, int z, uint side) => !In(f, x, z) || (m_Cells[Index(f, x, z)] & side) != 0u;
 
         /// <summary>Opens the cells' sides that lie on a grid wall within <paramref name="half"/> of a point of it.</summary>
-        void Unblock(PlanWall w, float at, float half, bool window = false)
+        void Unblock(PlanWall w, float at, float half, bool window = false, float head = 0f)
         {
             var mid = w.At(at);
             bool alongZ = Mathf.Abs(w.A.x - w.B.x) < 0.01f;
@@ -202,7 +228,11 @@ namespace Stealth.Level
                 int x = alongZ ? line - 1 : k, z = alongZ ? k : line - 1;
                 if (RoomAt(w.Floor, x, z) < 0 || RoomAt(w.Floor, alongZ ? x + 1 : x, alongZ ? z : z + 1) < 0) continue;
                 if (window) m_Windows[Index(w.Floor, x, z)] |= (byte)(alongZ ? 1 : 2);
-                else m_Cells[Index(w.Floor, x, z)] &= ~(alongZ ? BlockX : BlockZ);
+                else
+                {
+                    m_Cells[Index(w.Floor, x, z)] &= ~(alongZ ? BlockX : BlockZ);
+                    if (head > 0f) m_Cells[Index(w.Floor, x, z)] |= (uint)Mathf.Clamp(Mathf.RoundToInt(head / HeadStep), 1, (int)HeadBits) << (alongZ ? HeadXAt : HeadZAt);
+                }
             }
         }
     }
