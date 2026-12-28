@@ -23,10 +23,13 @@ namespace Stealth.EditorTools
         /// Written when a content build has finished well — the stamp of the files it was built from (DevCycle.ContentStamp) —
         /// and deleted when one starts: a killed or failed one leaves none.
         /// </summary>
-        static string DonePath(BuildVariant variant) => BuildVariants.ContentFolder(variant) + "Done.txt";
+        /// <summary>The variant's content folder; a DirectX 12 trial's (<see cref="Dx12Trial"/>) is another, so the usual players keep theirs.</summary>
+        internal static string FolderOf(BuildVariant variant) => BuildVariants.ContentFolder(variant) + (Dx12Trial ? "Dx12" : "");
+
+        static string DonePath(BuildVariant variant) => FolderOf(variant) + "Done.txt";
 
         /// <summary>The content folder of this variant holds a whole, finished build (a scripts-only player may keep it).</summary>
-        public static bool IsComplete(BuildVariant variant) => Directory.Exists(BuildVariants.ContentFolder(variant)) && File.Exists(DonePath(variant));
+        public static bool IsComplete(BuildVariant variant) => Directory.Exists(FolderOf(variant)) && File.Exists(DonePath(variant));
 
         [MenuItem("Stealth/Build Content")]
         public static void BuildMenu() => Build(BuildVariant.Development);
@@ -41,7 +44,7 @@ namespace Stealth.EditorTools
             bool force = System.Environment.GetEnvironmentVariable("FULL") == "1" || !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("CLEANCONTENT"));
             if (!force && IsComplete(variant) && File.ReadAllText(DonePath(variant)) == DoneText(variant, DevCycle.ContentStamp()))
             {
-                Debug.Log($"[Content] up to date: {BuildVariants.ContentFolder(variant)} was built from the same files, kept");
+                Debug.Log($"[Content] up to date: {FolderOf(variant)} was built from the same files, kept");
                 return true;
             }
             return Build(variant);
@@ -54,7 +57,7 @@ namespace Stealth.EditorTools
         /// </summary>
         public static bool Build(BuildVariant variant)
         {
-            string output = BuildVariants.ContentFolder(variant), done = DonePath(variant);
+            string output = FolderOf(variant), done = DonePath(variant);
             bool shipping = BuildVariants.IsShipping(variant);
             if (File.Exists(done)) File.Delete(done);
             Dx11Only();
@@ -98,26 +101,30 @@ namespace Stealth.EditorTools
         /// <summary>
         /// The Windows player runs DirectX 11 only: DX12 measured slower in Unity, and each graphics API listed compiles every
         /// shader variant again (DX12 was ~half of the content's shader time). Called before the content and the player build,
-        /// so the setting holds even if the project settings are changed back.
+        /// so the setting holds even if the project settings are changed back. <c>WINAPI=dx12</c>: a DirectX 12 player instead,
+        /// for a trial (<c>Tools/dev.sh player</c>, not <c>cycle</c>, and only with PLAYERDIR: a folder of its own); its content has its shaders alone.
         /// </summary>
         public static void Dx11Only()
         {
-            var want = new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 };
+            if (Dx12Trial && SceneBuilder.PlayerDir == null) throw new System.InvalidOperationException("WINAPI=dx12 is a trial: give PLAYERDIR (say Builds/Dx12), the usual player stays as it is");
+            var want = new[] { Dx12Trial ? UnityEngine.Rendering.GraphicsDeviceType.Direct3D12 : UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 };
             var target = BuildTarget.StandaloneWindows64;
             if (PlayerSettings.GetUseDefaultGraphicsAPIs(target) || !PlayerSettings.GetGraphicsAPIs(target).SequenceEqual(want))
             {
                 PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
                 PlayerSettings.SetGraphicsAPIs(target, want);
-                Debug.Log("[Builder] Windows graphics APIs set to DirectX 11 only");
+                Debug.Log($"[Builder] Windows graphics APIs set to {want[0]} only");
             }
         }
+
+        internal static bool Dx12Trial => System.Environment.GetEnvironmentVariable("WINAPI")?.Trim().ToLowerInvariant() == "dx12";
 
         /// <summary>
         /// What the Done file says: the layout, the compression and the files' stamp (a COMPRESSION= comparison build is not
         /// reused as the usual one, nor content built in another layout).
         /// </summary>
         static string DoneText(BuildVariant variant, string filesStamp) =>
-            LayoutOf(variant) + "|" + (BuildVariants.IsShipping(variant) ? ShippingCompression().Item2 : "uncompressed") + "|" + filesStamp;
+            LayoutOf(variant) + "|" + (BuildVariants.IsShipping(variant) ? ShippingCompression().Item2 : "uncompressed") + (Dx12Trial ? "|dx12" : "") + "|" + filesStamp;
 
         static string LayoutOf(BuildVariant variant) => BuildVariants.LooseContent(variant) ? "loose files" : "archive";
 
@@ -183,7 +190,7 @@ namespace Stealth.EditorTools
         public override void PrepareForBuild(BuildPlayerContext context)
         {
             var variant = Variant ?? BuildVariant.Development;
-            string folder = BuildVariants.ContentFolder(variant);
+            string folder = ContentBuild.FolderOf(variant);
             // (a full build empties the player's content first: loose files of assets since changed or deleted, or an archive
             // of the other layout, would stay beside the new content — gigabytes; a scripts-only build keeps it as it is)
             var options = context.BuildPlayerOptions;

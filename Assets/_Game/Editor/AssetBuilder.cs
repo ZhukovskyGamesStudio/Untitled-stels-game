@@ -657,6 +657,7 @@ namespace Stealth.EditorTools
             {
                 if (trial) { PlayerSettings.graphicsJobs = true; PlayerSettings.graphicsJobMode = GraphicsJobMode.Native; }
                 if (il2cpp) PlayerSettings.SetScriptingBackend(standalone, backend);
+                if (ContentBuild.Dx12Trial) PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 });
                 AssetDatabase.SaveAssets(); // (the default jobs setting lands in ProjectSettings too)
             }
         }

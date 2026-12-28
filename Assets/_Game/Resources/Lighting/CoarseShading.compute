@@ -1,0 +1,15 @@
+// A trial (Stealth.Dev.CoarseShading): writes the shading-rate image, a value a tile. Its format cannot be a plain texture's.
+#pragma kernel Fill
+#pragma only_renderers d3d11 d3d12
+
+RWTexture2D<uint> _Into;
+StructuredBuffer<uint> _Values;
+uint _Width;
+
+[numthreads(8, 8, 1)]
+void Fill(uint3 id : SV_DispatchThreadID)
+{
+    uint width, height;
+    _Into.GetDimensions(width, height);
+    if (id.x < width && id.y < height) _Into[id.xy] = _Values[id.y * _Width + id.x];
+}

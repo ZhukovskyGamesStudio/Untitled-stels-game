@@ -202,11 +202,12 @@ namespace Stealth.Dev
 
         /// <summary>
         /// The scenario "trials": changes that show in the picture, each timed the way "steps" does it and shot beside the
-        /// picture as it is: the scans' coarser levels sooner, the last smoothing pass off.
+        /// picture as it is: the solid things shaded once for several pixels (needs a DirectX 12 player), the scans' coarser
+        /// levels sooner, the last smoothing pass off.
         /// </summary>
         internal IEnumerator TrialsScenario()
         {
-            Log($"trials: {SystemInfo.graphicsDeviceType}, {SystemInfo.graphicsDeviceName}");
+            Log($"trials: {SystemInfo.graphicsDeviceType}, {SystemInfo.graphicsDeviceName}; one shading for several pixels: {(ShadingRateInfo.supportsPerDrawCall ? "yes" : "no")}, by an image: {(ShadingRateInfo.supportsPerImageTile ? "yes" : "no")}; video memory {SystemInfo.graphicsMemorySize} MB");
             m_ShootToggles = true;
             yield return PairsScenario(TrialToggles, "trials", 0, 1, 2, 3);
             m_ShootToggles = false;
@@ -231,6 +232,13 @@ namespace Stealth.Dev
                 ("the scans' finest levels (twice sooner)", () => Levels(2f)),
                 ("the scans' finest levels (four times sooner)", () => Levels(4f)),
             };
+            if (ShadingRateInfo.supportsPerImageTile)
+            {
+                all.Add(("nothing, by an image of the full rate (1 x 1: what the image itself costs)", () => CoarseShading.On(ShadingRateFragmentSize.FragmentSize1x1)));
+                all.Add(("every other row's own shading (1 x 2)", () => CoarseShading.On(ShadingRateFragmentSize.FragmentSize1x2)));
+                all.Add(("three pixels in four's own shading (2 x 2)", () => CoarseShading.On(ShadingRateFragmentSize.FragmentSize2x2)));
+                all.Add(("three pixels in four's own shading, past the middle of the picture only (2 x 2)", () => CoarseShading.On(ShadingRateFragmentSize.FragmentSize2x2, 0.5f)));
+            }
             all.Add(("nothing (the noise)", () => null));
             return all;
         }
