@@ -138,7 +138,7 @@ namespace Stealth.UI
                 AtTerminal = terminal != null,
                 SittingKind = terminal != null ? terminal.Kind : default,
                 SittingCanHack = terminal != null && terminal.Charges > 0 && view != null && !view.IsHacked,
-                CarriedItems = inventory.Items.Count,
+                CarriedItems = inventory.Backpack.LooseCount,
                 HasUse = me.UsePrompt != null,
                 UseKind = me.UseTarget != null ? me.UseTarget.Kind : default,
                 UseText = me.UsePrompt,

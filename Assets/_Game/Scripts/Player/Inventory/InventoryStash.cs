@@ -107,12 +107,13 @@ namespace Stealth.Player
         }
 
         /// <summary>
-        /// Every carried item into the first free spot, biggest first — of Linus's backpack when he is in reach (what does not
-        /// fit stays in the backpack), else onto the car's floor when the car is (all of it: the floor has no end).
+        /// Everything in the backpack's and the belt's grids into the first free spot, biggest first — of Linus's backpack when
+        /// he is in reach (what does not fit stays in the backpack), else onto the car's floor when the car is (all of it: the
+        /// floor has no end). What is in the hand, worn or in a quick slot stays there (<see cref="Backpack.Equipped"/>).
         /// </summary>
         public void StashAllServer()
         {
-            var carried = m_Inv.Backpack.Entries.FindAll(e => Backpack.WornIn(e) == WearSlot.None); // (what is worn stays on)
+            var carried = m_Inv.Backpack.Loose();
             if (carried.Count == 0) return;
             if (!AtHatch(out var stash))
             {
@@ -121,15 +122,12 @@ namespace Stealth.Player
                 // at the car: onto its floor, round where the player stands
                 Sewer.PutOnCarServer(carried.ConvertAll(e => (e.Shape, e.Color)), m_Inv.transform.position);
                 m_Inv.ItemNoiseServer();
-                m_Inv.Backpack.Entries.RemoveAll(e => !Backpack.Worn(e));
-                m_Inv.Backpack.Changed();
+                m_Inv.Backpack.KeepEquipped();
                 return;
             }
             if (stash.AddAll(carried, out var left) == 0) return;
             m_Inv.ItemNoiseServer();
-            m_Inv.Backpack.Entries.RemoveAll(e => Backpack.WornIn(e) == WearSlot.None);
-            m_Inv.Backpack.Entries.AddRange(left);
-            m_Inv.Backpack.Changed();
+            m_Inv.Backpack.KeepEquipped(left);
         }
 
         public void UnstashServer(InventoryEntry from, byte x, byte y, byte rot)

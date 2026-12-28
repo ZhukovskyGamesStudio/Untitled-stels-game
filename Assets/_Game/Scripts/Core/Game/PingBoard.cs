@@ -6,9 +6,10 @@ namespace Stealth.Game
     /// <summary>
     /// "Here!" — a spot; Enemy — a robot marked for the team (it is also lit through walls while marked); Thing — a thing
     /// marked for the team (loot, a crate, a panel…: lit through walls in yellow-green, <see cref="Level.MarkedThings"/>); Help —
-    /// a knocked-out player calls the team to themselves: their body is seen through walls while it lasts.
+    /// a knocked-out player calls the team to themselves: their body is seen through walls while it lasts; Linus — he was
+    /// called: his mark goes with him (<see cref="StorageBotRules.Marked"/>). Append only (sent over the network).
     /// </summary>
-    public enum PingKind : byte { Here, Enemy, Thing, Help }
+    public enum PingKind : byte { Here, Enemy, Thing, Help, Linus }
 
     public struct TeamPing
     {
@@ -66,6 +67,7 @@ namespace Stealth.Game
                     PingKind.Here => o.Kind == PingKind.Here && o.Owner == p.Owner,
                     PingKind.Help => o.Kind == PingKind.Help && o.Owner == p.Owner,
                     PingKind.Thing => o.Kind == PingKind.Thing && (o.Position - p.Position).sqrMagnitude < 0.25f, // the same thing marked again
+                    PingKind.Linus => o.Kind == PingKind.Linus, // (one Linus, whoever calls)
                     _ => o.Kind == PingKind.Enemy && o.Target == p.Target,
                 };
                 if (same) m_Pings.RemoveAt(i);
@@ -87,6 +89,14 @@ namespace Stealth.Game
         public bool Calling(ulong owner)
         {
             foreach (var p in m_Pings) if (p.Kind == PingKind.Help && p.Owner == owner) return true;
+            return false;
+        }
+
+        /// <summary>The mark of Linus's last call, while it lasts.</summary>
+        public bool LinusCalled(out TeamPing call)
+        {
+            foreach (var p in m_Pings) if (p.Kind == PingKind.Linus) { call = p; return true; }
+            call = default;
             return false;
         }
 

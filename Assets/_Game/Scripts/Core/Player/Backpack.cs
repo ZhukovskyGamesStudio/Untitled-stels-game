@@ -49,8 +49,11 @@ namespace Stealth.Player
 
         public static bool InBelt(InventoryEntry e) => e.X >= BeltX0 && e.X < BeltX0 + BeltSize;
 
-        /// <summary>Off the backpack's and the belt's grids (the hand, a worn slot, a quick slot).</summary>
-        static bool OffGrid(InventoryEntry e) => InHand(e) || WornIn(e) != WearSlot.None || InQuick(e);
+        /// <summary>
+        /// In a slot of its own — the hand, a worn slot, a quick slot — and not in the backpack's or the belt's grid: what
+        /// puts everything away at once (Linus, the car's floor, the engine) leaves it where it is.
+        /// </summary>
+        public static bool Equipped(InventoryEntry e) => InHand(e) || WornIn(e) != WearSlot.None || InQuick(e);
 
         public readonly List<InventoryEntry> Entries = new();
 
@@ -63,6 +66,28 @@ namespace Stealth.Player
             Entries.Clear();
             Entries.AddRange(items);
             Version++;
+        }
+
+        /// <summary>How many things lie in the grids (not <see cref="Equipped"/>): what "stash all" would put away.</summary>
+        public int LooseCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (var e in Entries) if (!Equipped(e)) n++;
+                return n;
+            }
+        }
+
+        /// <summary>The things in the grids (a new list).</summary>
+        public List<InventoryEntry> Loose() => Entries.FindAll(e => !Equipped(e));
+
+        /// <summary>The grids emptied: only what is <see cref="Equipped"/> stays, and what of them had no room elsewhere (<paramref name="left"/>).</summary>
+        public void KeepEquipped(IEnumerable<InventoryEntry> left = null)
+        {
+            Entries.RemoveAll(e => !Equipped(e));
+            if (left != null) Entries.AddRange(left);
+            Changed();
         }
 
         public int TotalValue
@@ -129,7 +154,7 @@ namespace Stealth.Player
             var set = new HashSet<Vector2Int>();
             for (int i = 0; i < Entries.Count; i++)
             {
-                if (i == ignoreIndex || OffGrid(Entries[i])) continue;
+                if (i == ignoreIndex || Equipped(Entries[i])) continue;
                 var e = Entries[i];
                 foreach (var c in e.Cells) set.Add(new Vector2Int(e.X + c.x, e.Y + c.y));
             }
@@ -141,7 +166,7 @@ namespace Stealth.Player
             for (int i = 0; i < Entries.Count; i++)
             {
                 var e = Entries[i];
-                if (OffGrid(e)) continue;
+                if (Equipped(e)) continue;
                 foreach (var c in e.Cells)
                     if (e.X + c.x == cell.x && e.Y + c.y == cell.y) return i;
             }
@@ -256,7 +281,7 @@ namespace Stealth.Player
             if (index < 0 || index >= Entries.Count || hand < 0 || hand == index) return false;
             var e = Entries[index];
             var held = Entries[hand];
-            if (OffGrid(e) || !ItemCatalog.Holdable(e.Shape)) return false;
+            if (Equipped(e) || !ItemCatalog.Holdable(e.Shape)) return false;
             var occupied = Occupied(index); // (the held one is off the grid)
             bool belt = e.X >= BeltX0 && e.X < BeltX0 + BeltSize;
             for (int r = 0; r < 4; r++)

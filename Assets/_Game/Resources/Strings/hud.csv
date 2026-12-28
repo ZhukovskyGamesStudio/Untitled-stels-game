@@ -86,6 +86,7 @@ hud.to_camp,В лагерь,Back to camp
 hud.hatch.waiting,Ждём: {0},Waiting for: {0}
 hud.hatch.need_exit,Кто-то должен ждать в люке выхода,Someone must wait in the exit hatch
 hud.metres,{0:0} м,{0:0} m
+hud.linus_metres,{=name.raccoon} · {0:0} м,{=name.raccoon} · {0:0} m
 hud.laugh,ХА-ХА-ХА-ХА,HA-HA-HA-HA
 hud.out_cold,Без сознания,Knocked out
 hud.carried,Вас несут в тюрьму,You are being carried to prison
@@ -242,7 +243,7 @@ use.teleport.charging,заряжается: {0}%,charging: {0}%
 # the frame meter (Settings: show FPS),,
 hud.fps,{0} к/с · {1} мс,{0} fps · {1} ms
 start.look_none,своя внешность не создана,no character made
-camp.hr,Отдел кадров,HR tent
+camp.hr,Инструменты,Tools
 camp.storehouse,Припасы,Supplies
 camp.barracks,Бараки,Barracks
 camp.picked,Выбрано,Picked

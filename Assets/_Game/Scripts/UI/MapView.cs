@@ -12,7 +12,7 @@ namespace Stealth.UI
     /// A map of one floor (prefab UI/HUD: the map of a map terminal, <see cref="Level.TerminalKind.Map"/>; the HUD has no
     /// map of its own). Draws the floor (<see cref="MapSketch"/> over an <see cref="ExplorationMap"/>: the whole building
     /// when <see cref="WholeHouse"/>, else what the team has seen) with pooled rectangles, and on top: you, teammates,
-    /// pings and marked robots — and in the whole-house view every robot and device, the lasers, the ways in and out, the
+    /// pings, Linus once called and marked robots — and in the whole-house view every robot and device, the lasers, the ways in and out, the
     /// storage room and the other terminals. Everything is pre-built in the prefab; this only places, sizes and colours it.
     /// </summary>
     public class MapView : MonoBehaviour
@@ -20,6 +20,9 @@ namespace Stealth.UI
         // what it takes from the run (null with no game)
         static ExplorationMap Exploration => Run.Exploration;
         static PingBoard Pings => Run.Pings;
+
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static StorageBot Linus => StorageBot.Active;
 
         [Tooltip("Turns with the view and keeps the player in the centre (minimap); otherwise north-up, the whole floor.")]
         [SerializeField] internal bool FollowPlayer = true;
@@ -160,6 +163,10 @@ namespace Stealth.UI
                 float pulse = 1f + 0.25f * Mathf.Sin(p.Age(now) * 8f);
                 Icon(Flat(p.Position), LevelLayout.FloorOf(p.Position.y), floor, me2, scale, radius, turn, color, null, IconShape.Diamond, pulse, 0f);
             }
+            // Linus called (his mark in the world: HudCallouts)
+            if (Linus is StorageBot linus && StorageBotRules.Marked(linus.Mode, Pings.LinusCalled(out _)))
+                Icon(Flat(linus.transform.position), LevelLayout.FloorOf(linus.transform.position.y), floor, me2, scale, radius, turn, UiPalette.MarkGreen,
+                    FollowPlayer ? null : Loc.T("name.raccoon"), IconShape.Diamond, 1f + 0.25f * Mathf.Sin(now * 8f), 0f);
             // which way each staircase goes, in ink on its highlighter square (the minimap keeps only those in its circle)
             foreach (var (at, up) in m_Stairs)
                 if (!FollowPlayer || (at - me2).magnitude * scale <= radius)
