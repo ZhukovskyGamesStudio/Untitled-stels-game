@@ -30,6 +30,13 @@ namespace Stealth.Vehicles
         public override Vector3 Point => transform.position;
         public override Transform ReachRoot => Car != null ? Car.transform : transform;
 
+        /// <summary>A slap of the palm on its red mushroom (its pivot is the mushroom's middle, its forward out of it: the asset builder).</summary>
+        protected override HandJob PressedBy => HandJob.Shove;
+        protected override (Vector3 at, Vector3 outward) Face => (transform.position + transform.forward * DomeHalf, transform.forward);
+
+        /// <summary>Half the mushroom's height, metres.</summary>
+        const float DomeHalf = 0.02f;
+
         void Awake() => Index = Number;
 
         int m_Lit = -1;

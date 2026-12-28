@@ -47,6 +47,34 @@ namespace Stealth.Level
 
         /// <summary>Where the dial's knob is (the eyes go there).</summary>
         public Vector3 KnobPoint => Knob != null ? Knob.position : Point;
+        /// <summary>The knob's half width, metres (Tools/Blender/vault_console.py).</summary>
+        internal const float KnobRadius = 0.1f;
+        /// <summary>Where the hands work on it: its knob, or the middle of its face.</summary>
+        internal Vector3 WorkedAt => Game == VaultGame.Dial ? KnobPoint : Point;
+
+        /// <summary>
+        /// Where a fingertip goes on a toggle (on the tip of its lever, from above and before) or a key (on its face) — the
+        /// <paramref name="element"/> under the pointer, <see cref="VaultConsoleRules.Face.Hover"/>; false: there is none.
+        /// </summary>
+        internal bool FingerOn(int element, out Vector3 at, out Vector3 outward)
+        {
+            (at, outward) = (default, transform.forward);
+            if (Game == VaultGame.Switches)
+            {
+                if (element < 0 || element >= SwitchCount || Toggles[element] == null) return false;
+                at = Toggles[element].TransformPoint(s_LeverRest * LeverLong);
+                outward = (transform.forward + Vector3.up).normalized;
+                return true;
+            }
+            if (Game != VaultGame.Sequence || Keys == null || element < 0 || element >= Keys.Length || Keys[element] == null) return false;
+            at = Keys[element].bounds.center + transform.forward * KeyHalf;
+            return true;
+        }
+
+        /// <summary>A toggle's lever at rest, in its pivot's space (out of the face and a little up, as the asset builder stands it), and its length; a key's half depth, metres.</summary>
+        static readonly Vector3 s_LeverRest = new(0f, Mathf.Sin(25f * Mathf.Deg2Rad), Mathf.Cos(25f * Mathf.Deg2Rad));
+        const float LeverLong = 0.1f, KeyHalf = 0.012f;
+
         /// <summary>The dial's turn as the panel shows it (0..1).</summary>
         public float ShownTurn => m_Turn;
         /// <summary>The switch lock's lamps as the panel shows them (a bit each).</summary>

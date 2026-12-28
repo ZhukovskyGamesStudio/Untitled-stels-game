@@ -281,6 +281,9 @@ namespace Stealth.Tests
             Assert.AreEqual(BodyPose.None, HumanMath.PoseOf(false, false, false));
             Assert.AreEqual(BodyPose.Struggle, HumanMath.PoseOf(false, true, true, struggling: true), "tearing at a net beats the hands' other work");
             Assert.IsFalse(HumanMath.Carries(true, false, false, BodyPose.Struggle), "both hands are in the net");
+            Assert.AreEqual(BodyPose.Hit, HumanMath.PoseOf(false, false, false, hitting: true));
+            Assert.AreEqual(BodyPose.Ladder, HumanMath.PoseOf(true, false, false, hitting: true));
+            Assert.IsTrue(HumanMath.Carries(true, false, false, BodyPose.Hit), "a blow is struck with the other hand or the leg: what it holds stays in its hand");
             Assert.AreEqual(0f, HumanMath.HeadShare(0.7f, BodyPose.Struggle), "the head does not follow the look while struggling");
             Assert.AreEqual(BodyPose.None, HumanMath.Shown(BodyPose.Work, downed: true, seated: false), "knocked out, the hands are not at work");
             Assert.AreEqual(BodyPose.None, HumanMath.Shown(BodyPose.Terminal, downed: false, seated: true));
@@ -498,6 +501,82 @@ namespace Stealth.Tests
             {
                 Object.DestroyImmediate(go);
                 Object.DestroyImmediate(head.gameObject);
+            }
+        }
+
+        /// <summary>
+        /// A bottom drawer: till it is in reach the hand is held out to it from the shoulder as the body goes down, before and
+        /// under it — measured from the upright one it stayed up in the air beside the face.
+        /// </summary>
+        [Test]
+        public void AHandGoesDownWithTheBodyThatStoops()
+        {
+            const float dt = 1f / 30f;
+            var go = Object.Instantiate(GameConfig.Load().Styles.PlayerHumans[0]);
+            try
+            {
+                go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var rig = go.GetComponent<HumanRig>();
+                rig.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                rig.Animator.Rebind();
+                var handle = new Vector3(0.05f, 0.28f, 0.6f);
+                float highest = float.MinValue, stretch = 9f;
+                for (int i = -10; i < 30; i++)
+                {
+                    rig.Pose(0f, false, false, 50f);
+                    if (i >= 0) rig.Reach.Touch(false, handle, Vector3.back, HandShape.Flat, palm: true, pace: new ReachPace
+                        { Time = 0.25f, Mark = 1, Steady = true, Stoops = true, Lean = HandWorkRules.PressLean, HeldOut = HandWorkRules.HeldOut(stretch) });
+                    rig.Animator.Update(dt);
+                    rig.AfterAnimation(dt);
+                    Assert.IsTrue(rig.Reach.ArmNow(false, out var shoulder, out float arm));
+                    stretch = (handle - shoulder).magnitude / arm;
+                    if (i >= 0) highest = Mathf.Max(highest, rig.HandR.position.y - shoulder.y);
+                }
+                Assert.Less(stretch, HandWorkRules.DoorReach, "the body does not go down to it");
+                Assert.Less(highest, -0.15f, "the hand up at the shoulder");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        /// <summary>
+        /// A hand held out to a bar, straight on its forearm yet, tells how the whole grip would bend it: by what it had of the
+        /// grip it closed on a van's door swinging off, and was folded right over.
+        /// </summary>
+        [Test]
+        public void AHandHeldOutTellsHowItsWholeGripWouldBendIt()
+        {
+            const float dt = 1f / 30f;
+            var go = Object.Instantiate(GameConfig.Load().Styles.PlayerHumans[0]);
+            try
+            {
+                go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var rig = go.GetComponent<HumanRig>();
+                rig.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                rig.Animator.Rebind();
+                (float drawn, float whole) At(float heldOut)
+                {
+                    for (int i = 0; i < 40; i++)
+                    {
+                        rig.Pose(0f, false, false, 20f);
+                        rig.Reach.Grip(false, new Vector3(0.2f, 1.1f, 0.5f), Vector3.right, Vector3.back, 0.012f, new ReachPace { Time = 0.25f, Mark = 1, Steady = true, HeldOut = heldOut });
+                        rig.Animator.Update(dt);
+                        rig.AfterAnimation(dt);
+                    }
+                    return (rig.Reach.WristBend(false), rig.Reach.GripBend(false));
+                }
+                var on = At(0f);
+                Assert.Greater(on.drawn, 20f, "a grip that bends the wrist");
+                Assert.AreEqual(on.drawn, on.whole, 2f, "all of the grip: as it is drawn");
+                var half = At(0.5f);
+                Assert.Less(half.drawn, on.drawn * 0.8f, "held out, straighter");
+                Assert.AreEqual(on.whole, half.whole, 12f, "and yet it tells of the whole grip");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
             }
         }
 
@@ -810,8 +889,10 @@ namespace Stealth.Tests
             var controller = rig.Animator.runtimeAnimatorController;
             Assert.IsNotNull(controller, "no animator controller");
             var clips = controller.animationClips.Select(c => c.name).ToArray();
-            foreach (var n in new[] { "Idle", "Walk", "Run", "CrouchIdle", "CrouchWalk", "Down", "Sit", "Climb", "Terminal", "Work", "Kneel" })
+            foreach (var n in new[] { "Idle", "Walk", "Run", "CrouchIdle", "CrouchWalk", "Down", "Sit", "Climb", "Terminal", "Work", "Kneel", "HitFist", "HitKick", "HitHip", "HitHead", "HitSlap" })
                 Assert.Contains(n, clips, $"the controller has no {n} clip");
+            foreach (var c in controller.animationClips.Where(c => c.name.StartsWith("Hit")))
+                Assert.IsFalse(c.isLooping, $"{c.name}: at its end it stands, not at its start again");
             Assert.IsFalse(rig.Animator.applyRootMotion, "the player controller moves the body, not the animation");
             // a humanoid on the common skeleton, the takes shared by everybody, a layer each for the legs, the upper body, the
             // head and the right hand's grip

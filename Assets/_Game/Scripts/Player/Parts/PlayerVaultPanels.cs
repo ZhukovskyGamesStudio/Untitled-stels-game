@@ -51,6 +51,34 @@ namespace Stealth.Player
             }
         }
 
+        int m_HandSerial = -1, m_HandAt = VaultConsoleRules.None; // the press the finger has shown last, the toggle or key it is at
+
+        /// <summary>Every peer: a hand at the panel this player works — round the dial's knob, or a fingertip before the toggle or key under the pointer, in at every press.</summary>
+        internal void ShowHand()
+        {
+            var rig = m_Player.BodyView.Rig;
+            var c = m_Player.Downed || m_Player.ConsoleIndex < 0 ? null : Interactable.Find(UseKind.VaultConsole, m_Player.ConsoleIndex) as VaultConsole;
+            if (c == null || rig == null || m_Player.HandWork.BothHold)
+            {
+                (m_HandSerial, m_HandAt) = (-1, VaultConsoleRules.None);
+                return;
+            }
+            bool left = m_Player.HandWork.RightHolds;
+            if (c.Game == VaultGame.Dial)
+            {
+                rig.Controls.HoldDial(c.KnobPoint, c.transform.forward, VaultConsole.KnobRadius, c.ShownTurn, left);
+                return;
+            }
+            var face = VaultConsoleRules.Unpack(ConsoleWire, false);
+            bool pressed = m_HandSerial >= 0 && face.Serial != m_HandSerial;
+            m_HandSerial = face.Serial;
+            // (a wrong key is told as a wrong press, not as itself: the one under the finger; and one pressed by its number is not
+            // under the pointer: the finger stays with it until it has been in)
+            if (pressed && face.Event is >= 0 and < VaultConsoleRules.Keys) m_HandAt = face.Event;
+            else if (face.Hover != VaultConsoleRules.None && (m_HandAt == VaultConsoleRules.None || !rig.Controls.FingerGoesIn(left))) m_HandAt = face.Hover;
+            if (c.FingerOn(m_HandAt, out var at, out var outward)) rig.Controls.FingerAt(at, outward, left, pressed);
+        }
+
         /// <summary>How far the pointer goes on a panel's face for a pixel of the mouse, metres.</summary>
         const float PointerRate = 0.0007f;
 

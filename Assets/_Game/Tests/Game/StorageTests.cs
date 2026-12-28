@@ -181,6 +181,31 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void AThingComesOutWithItsDrawerOnTheSideItOpensTo([Values("ReceptionDesk", "FilingCabinet")] string name)
+        {
+            var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{name}.prefab"), new Vector3(3f, 0f, -2f), Quaternion.Euler(0f, 90f, 0f));
+            var thing = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Items/WorldItem.prefab"));
+            try
+            {
+                var storage = go.GetComponent<Storage>();
+                storage.Configure(0);
+                Assert.AreEqual(name == "ReceptionDesk", storage.OpensBack, "the receptionist sits behind the desk");
+                int part = Enumerable.Range(0, storage.PartCount).First(storage.IsDrawer);
+                var (end, _) = storage.LootPose(part, ItemCatalog.Speaker);
+                thing.transform.position = end;
+                thing.GetComponent<WorldItem>().RideServer(storage, part);
+                var back = end - thing.transform.position;
+                Assert.AreEqual(storage.Travel, Vector3.Dot(back, storage.Front), 1e-3f, "in the shut drawer, a drawer's way short of where it comes to lie");
+                Assert.Less((back - storage.Front * storage.Travel).magnitude, 1e-3f, "straight out of the front");
+            }
+            finally
+            {
+                Object.DestroyImmediate(thing);
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
         public void DrawersOfOneColumnAreOneOverAnother()
         {
             Bounds D(float x, float y) => new(new Vector3(x, y, 0f), new Vector3(0.4f, 0.2f, 0.4f));

@@ -479,9 +479,9 @@ def model_exterior_door_panel():
         acc.append(s.rbox((0.09, 0.03, 0.11), (x, -0.054, 1.02), r=0.01, seg=2))
     acc.append(s.rbox((0.6, 0.02, 0.05), (0, -0.058, 1.02), r=0.008, seg=2))
     acc.append(s.rbox((0.84, 0.005, 0.27), (0, -0.0455, 0.145), r=0.002, seg=1))     # kick plate
-    acc.append(s.rcyl(0.011, 0.42, (0.39, 0.06, 1.15), seg=14, r=0.004))            # pull handle on the back stile
+    acc.append(s.rcyl(0.011, 0.42, (0.39, 0.09, 1.15), seg=14, r=0.004))            # pull handle on the back stile, room for the fingers behind it
     for z in (0.98, 1.32):
-        acc.append(s.rcyl(0.009, 0.014, (0.39, 0.049, z), axis="Y", seg=10, r=0.002, bevel_seg=1))
+        acc.append(s.rcyl(0.009, 0.05, (0.39, 0.067, z), axis="Y", seg=10, r=0.002, bevel_seg=1))
     s.part("Accent", acc)
 
     s.part("Eye", [s.rbox((wx + 0.004, 0.01, wz + 0.004), (0, 0, zw), r=0.002, seg=1)])

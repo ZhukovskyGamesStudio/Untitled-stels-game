@@ -116,6 +116,101 @@ namespace Stealth.EditorTools
             return (saved, materials.ToArray());
         }
 
+        /// <summary>
+        /// Takes loose pieces of a part's mesh out onto holders of their own, to move by themselves (a lever modelled in one mesh with
+        /// its leaf): for each of <paramref name="takes"/> the pieces that lie wholly within <paramref name="room"/> of the holder, in
+        /// its space. The part keeps the rest (saved as <paramref name="rest"/>); all of them keep the part's material and where they
+        /// lie on its baked maps.
+        /// </summary>
+        internal static void TakeOut(MeshRenderer part, string rest, Bounds room, params (Transform to, string name)[] takes)
+        {
+            var filter = part.GetComponent<MeshFilter>();
+            var mesh = filter.sharedMesh;
+            var at = mesh.vertices;
+            var idx = mesh.triangles;
+            // the pieces: a triangle's corners, and vertices at one place, belong together
+            var piece = Enumerable.Range(0, at.Length).ToArray();
+            int Of(int i)
+            {
+                while (piece[i] != i) i = piece[i] = piece[piece[i]];
+                return i;
+            }
+            var there = new Dictionary<Vector3, int>();
+            for (int i = 0; i < at.Length; i++)
+                if (there.TryGetValue(at[i], out int same)) piece[Of(i)] = Of(same);
+                else there.Add(at[i], i);
+            for (int i = 0; i < idx.Length; i += 3)
+            {
+                piece[Of(idx[i + 1])] = Of(idx[i]);
+                piece[Of(idx[i + 2])] = Of(idx[i]);
+            }
+            var left = new HashSet<int>(Enumerable.Range(0, at.Length).Select(Of));
+            foreach (var (to, name) in takes)
+            {
+                var m = to.worldToLocalMatrix * part.transform.localToWorldMatrix;
+                var inside = new HashSet<int>(left);
+                for (int i = 0; i < at.Length; i++)
+                    if (!room.Contains(m.MultiplyPoint3x4(at[i]))) inside.Remove(Of(i));
+                if (inside.Count == 0) { Debug.LogWarning($"[Builder] {name}: no loose piece of {mesh.name} there"); continue; }
+                left.ExceptWith(inside);
+                to.gameObject.AddComponent<MeshFilter>().sharedMesh = Some(mesh, i => inside.Contains(Of(i)), m, name);
+                var r = to.gameObject.AddComponent<MeshRenderer>();
+                r.sharedMaterials = part.sharedMaterials;
+                r.shadowCastingMode = part.shadowCastingMode;
+            }
+            filter.sharedMesh = Some(mesh, i => left.Contains(Of(i)), Matrix4x4.identity, rest);
+        }
+
+        /// <summary>The triangles of a one-material mesh whose corners are <paramref name="kept"/>, moved by <paramref name="m"/>, as a saved mesh of its own on the same baked maps.</summary>
+        static Mesh Some(Mesh mesh, System.Func<int, bool> kept, Matrix4x4 m, string name)
+        {
+            var library = ShapesBuilder.Shapes();
+            var (slice, channel) = library.Of(mesh);
+            string mapped = slice >= 0 ? library.Models[slice] : null;
+            Vector3[] v = mesh.vertices, n = mesh.normals;
+            var t = mesh.tangents;
+            var uv = mesh.uv;
+            var maps = new List<Vector2>();
+            if (mapped != null) mesh.GetUVs(channel, maps);
+            bool flip = m.determinant < 0f;
+            var turn = m.inverse.transpose;
+            var now = new Dictionary<int, int>();
+            var from = new List<int>();
+            var tris = new List<int>();
+            var idx = mesh.triangles;
+            for (int i = 0; i < idx.Length; i += 3)
+            {
+                if (!kept(idx[i])) continue;
+                foreach (int c in flip ? new[] { idx[i], idx[i + 2], idx[i + 1] } : new[] { idx[i], idx[i + 1], idx[i + 2] })
+                {
+                    if (!now.TryGetValue(c, out int k))
+                    {
+                        now.Add(c, k = from.Count);
+                        from.Add(c);
+                    }
+                    tris.Add(k);
+                }
+            }
+            var some = new Mesh { name = name };
+            some.SetVertices(from.Select(i => m.MultiplyPoint3x4(v[i])).ToList());
+            some.SetNormals(from.Select(i => turn.MultiplyVector(n[i]).normalized).ToList());
+            if (t.Length == v.Length)
+                some.SetTangents(from.Select(i =>
+                {
+                    var way = m.MultiplyVector(t[i]).normalized;
+                    return new Vector4(way.x, way.y, way.z, flip ? -t[i].w : t[i].w);
+                }).ToList());
+            if (uv.Length == v.Length) some.SetUVs(0, from.Select(i => uv[i]).ToList());
+            if (mapped != null) some.SetUVs(1, from.Select(i => maps[i]).ToList());
+            some.SetTriangles(tris, 0);
+            some.RecalculateBounds();
+            EnsureFolder(MergedDir);
+            var saved = FeaturesBuilder.SaveMesh(some, $"{MergedDir}/{mapped ?? "none"}@{name}.asset");
+            if (saved != some) Object.DestroyImmediate(some); // (copied into the asset that was there)
+            if (mapped != null) RegisterMerged(saved, mapped);
+            return saved;
+        }
+
         /// <summary>Where on its maps the point of a model's surface nearest <paramref name="at"/> lies (its own space).</summary>
         static Vector2 PlainPoint(Mesh mesh, List<Vector2> maps, Vector3 at)
         {

@@ -14,6 +14,7 @@ namespace Stealth.Level
     /// <see cref="CarOut"/> — a front seat's own door from inside: one gets out through it (index: the seat).
     /// <see cref="CarTerminal"/> — the van's terminal: the AI answers on this peer, only an errand is asked of the server.
     /// <see cref="Lamp"/> — a lamp standing on a piece of furniture (index: the prop).
+    /// <see cref="FurnitureHit"/> — a whole piece of furniture knocked open with one blow (index: the prop; its own key, <see cref="GameAction.HitOpen"/>).
     /// </summary>
-    public enum UseKind : byte { Crate, MedTable, Workbench, KeyDoor, GateLever, CarSeat, CarHopper, CarCargo, VaultConsole, Cage, HandDryer, VaultDoor, LightSwitch, VentGrate, ShaftHatch, LiftCall, LiftFloor, VentGrille, DoorLock, Safe, StoragePart, CarBench, Door, ExitButton, PetBot, CarPanic, Mimic, NameSign, SafeKey, CampStand, Stall, Courier, Chief, Overload, Clothes, CarDoor, CarCrates, Lamp, CarOut, CarTerminal }
+    public enum UseKind : byte { Crate, MedTable, Workbench, KeyDoor, GateLever, CarSeat, CarHopper, CarCargo, VaultConsole, Cage, HandDryer, VaultDoor, LightSwitch, VentGrate, ShaftHatch, LiftCall, LiftFloor, VentGrille, DoorLock, Safe, StoragePart, CarBench, Door, ExitButton, PetBot, CarPanic, Mimic, NameSign, SafeKey, CampStand, Stall, Courier, Chief, Overload, Clothes, CarDoor, CarCrates, Lamp, CarOut, CarTerminal, FurnitureHit }
 }

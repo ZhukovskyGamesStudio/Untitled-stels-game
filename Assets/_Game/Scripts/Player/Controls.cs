@@ -93,6 +93,7 @@ namespace Stealth.Player
             new(GameAction.Quick1, "actions", KeyBinding.Of(Key.Digit1)),
             new(GameAction.Quick2, "actions", KeyBinding.Of(Key.Digit2)),
             new(GameAction.Quick3, "actions", KeyBinding.Of(Key.Digit3)),
+            new(GameAction.HitOpen, "actions", KeyBinding.Of(Key.F)),
         };
 
         /// <summary>The action of quick slot <paramref name="slot"/> (0–2).</summary>

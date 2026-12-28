@@ -30,13 +30,9 @@ namespace Stealth.Items
         public override float Reach => 1.5f;
         public override Transform ReachRoot => Pad != null ? Pad.Root : transform;
 
-        public override HandJob HandFor(Vector3 from, bool hurry, out int side)
-        {
-            side = 0;
-            return HandJob.Press;
-        }
+        internal override bool AmongKeys => true;
 
-        public override HandPlace HandOn(HandJob job, int side) => new() { Job = job, Point = Point, Normal = transform.forward };
+        protected override HandJob PressedBy => HandJob.Press;
 
         /// <summary>How far the cap goes in, metres.</summary>
         const float CapTravel = 0.003f;

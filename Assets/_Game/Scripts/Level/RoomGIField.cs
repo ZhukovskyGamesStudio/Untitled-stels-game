@@ -70,7 +70,7 @@ namespace Stealth.Level
         public static Vector3 ScreenGlow;
         /// <summary>
         /// What comes up an open hatch out of its lit shaft (linear RGB, at the hole; StyleGrade.ShaftGlow): a soft emitter
-        /// facing up in the hatch's room, as far as its lid is open (<see cref="ShaftHatch.OpenShare"/>).
+        /// facing up in the hatch's room, as far as its lid is open (<see cref="ShaftHatch.OpenShareOf"/>).
         /// </summary>
         public static Vector3 ShaftGlow;
         /// <summary>The scenario's switch: the moon's patches send nothing round the room (the picture before).</summary>
@@ -951,7 +951,7 @@ namespace Stealth.Level
             for (int i = 0; parts.Shaft != null && i < parts.Shaft.Length; i++)
             {
                 if (parts.Shaft[i] == null) continue;
-                var up = Vector3.Max(ShaftGlow, Vector3.zero) * (Mathf.Round(ShaftHatch.OpenShare(ShaftKeys[i]) * 10f) * 0.1f);
+                var up = Vector3.Max(ShaftGlow, Vector3.zero) * (Mathf.Round(ShaftHatch.OpenShareOf(ShaftKeys[i]) * 10f) * 0.1f);
                 if ((up - parts.ShaftShown[i]).sqrMagnitude < 1e-8f) continue;
                 parts.ShaftShown[i] = up;
                 m_Recombine.Add(parts.ShaftRoom[i]);

@@ -43,44 +43,27 @@ namespace Stealth.Level
         /// </summary>
         public override HandJob HandFor(Vector3 from, bool hurry, out int side)
         {
-            side = -1;
-            float best = float.PositiveInfinity;
-            for (int i = 0; i < Bars.Length; i++)
-            {
-                if (Bars[i].On == null || Door == null) continue;
-                var to = from - Bars[i].On.position;
-                to.y = 0f;
-                if (Vector3.Dot(to, FaceOf(Bars[i])) <= 0f || to.sqrMagnitude >= best) continue;
-                best = to.sqrMagnitude;
-                side = i;
-            }
+            side = Door != null ? DoorBar.Nearest(Bars, from) : -1;
             if (side < 0) return HandJob.None;
+            if (Door.Swing == null) return HandJob.Shove; // (it slides: the palm on the panel leads it aside and back, from either face)
             bool shut = OpenShare <= 0.5f;
             // which way the handle goes when it is used: shut — out to +Z (a both-ways door: away from who comes); open — back to its frame
             var bar = Bars[side];
             var hinge = bar.On.parent;
             var goes = !shut ? hinge.parent.TransformPoint(hinge.localPosition + Vector3.Scale(hinge.localScale, bar.On.localPosition)) - bar.On.position
-                : Door.BothWays ? -FaceOf(bar) : Door.transform.forward;
-            return HandWorkRules.OnDoor(shut, Vector3.Dot(goes, FaceOf(bar)) < 0f, hurry, bar.Radius > 0f);
+                : Door.BothWays ? -bar.Face : Door.transform.forward;
+            return HandWorkRules.OnDoor(shut, Vector3.Dot(goes, bar.Face) < 0f, hurry, bar.Radius > 0f);
         }
 
-        static Vector3 FaceOf(in DoorBar bar) => bar.On.TransformVector(Vector3.forward).normalized;
-
-        /// <summary>The palm goes on the leaf this far from the handle: towards the hinges and up, metres.</summary>
-        internal static readonly Vector3 PalmOff = new(-0.1f, 0.22f, 0f);
+        /// <summary>The palm goes on the leaf this far from the handle: towards the hinges (or a sliding panel's middle) and up, metres; <paramref name="handle"/>: the handle's place on its leaf.</summary>
+        internal static Vector3 PalmOff(Vector3 handle) => new(handle.x < 0f ? 0.1f : -0.1f, 0.22f, 0f);
 
         public override HandPlace HandOn(HandJob job, int side)
         {
             if (side < 0 || side >= Bars.Length || Bars[side].On == null) return default;
             var bar = Bars[side];
-            var place = new HandPlace { Job = job, Normal = FaceOf(bar), Radius = bar.Radius };
-            if (job == HandJob.Lever)
-            {
-                place.Point = bar.On.TransformPoint(bar.Middle);
-                place.Along = bar.On.TransformVector(bar.Along).normalized;
-            }
-            else place.Point = bar.On.parent.TransformPoint(bar.On.localPosition + PalmOff);
-            return place;
+            return job == HandJob.Lever ? bar.Held
+                : new HandPlace { Job = job, Normal = bar.Face, Point = bar.On.parent.TransformPoint(bar.On.localPosition + PalmOff(bar.On.localPosition)) };
         }
 
         internal override Vector3 StepClear(Vector3 from, Vector3 step) => Door == null ? step : OpenShare > 0.5f ? Door.ShutStep(from, step) : Door.StepClear(from, step);

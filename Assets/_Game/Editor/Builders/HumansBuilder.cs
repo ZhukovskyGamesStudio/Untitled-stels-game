@@ -55,7 +55,7 @@ namespace Stealth.EditorTools
                 .OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview")).ToArray();
             AnimationClip Clip(string n) => clips.FirstOrDefault(c => c.name == n);
             var controller = BuildHumanController(Clip("Idle"), Clip("Walk"), Clip("Run"), Clip("CrouchIdle"), Clip("CrouchWalk"), Clip("Down"), Clip("Sit"),
-                Clip("Climb"), Clip("Terminal"), Clip("Work"), Clip("Kneel"));
+                Clip("Climb"), Clip("Terminal"), Clip("Work"), Clip("Kneel"), System.Array.ConvertAll(Hits, m => Clip("Hit" + m)));
 
             // the person's own maps: the skin and the eyes on one atlas (human_<who>_skin_*), each item of the own outfit on its
             // own as the wardrobe's are (human_<who>__<item>_outfit_*); an older person's outfit all on one (human_<who>_outfit_*)
@@ -586,18 +586,21 @@ namespace Stealth.EditorTools
             return foot == null || toe == null ? 1f : Mathf.Sign(toe.position.z - foot.position.z);
         }
 
+        /// <summary>The blows at furniture, each with a take of its own ("HitFist"…).</summary>
+        static readonly HitMove[] Hits = (HitMove[])System.Enum.GetValues(typeof(HitMove));
+
         /// <summary>
         /// The one controller of every rigged human, in four layers over the humanoid Avatar (<see cref="HumanLayers"/>):
         /// <b>Legs</b> (the base: the whole body, unmasked — the root, the legs and the feet are its own), <b>UpperBody</b> (spine, arms, hands; its IK pass carries the held thing in
         /// the right hand), <b>Head</b> (the head and the face; the look turns it after the animation) — the three play the
         /// same states: Speed (m/s) blends Idle → Walk → Run, Crouch blends crouched idle → crouch walk, Down lies on the
         /// floor, Sit sits in the car, Pose (<see cref="BodyPose"/>) plays Climb (by ClimbPhase — the body's height on the ladder: backwards on the way down,
-        /// still when hanging), Terminal or Work — and <b>RightHand</b> (the right fingers) closes them on what the hand holds
+        /// still when hanging), Terminal, Work, Kneel or a blow at furniture (the take of HitMove by HitPhase, mirrored by HitLeft) — and <b>RightHand</b> (the right fingers) closes them on what the hand holds
         /// (its weight is set while holding).
         /// </summary>
         static AnimatorController BuildHumanController(AnimationClip idle, AnimationClip walk, AnimationClip run,
                                                        AnimationClip crouchIdle, AnimationClip crouchWalk, AnimationClip down, AnimationClip sit,
-                                                       AnimationClip climb, AnimationClip terminal, AnimationClip work, AnimationClip kneel)
+                                                       AnimationClip climb, AnimationClip terminal, AnimationClip work, AnimationClip kneel, AnimationClip[] hits)
         {
             // (rewritten every time: their muscles are tuned in HumanSkeleton.Grip / Cup)
             var grip = HandClip(HumanGripPath, "Grip", HumanSkeleton.Grip);
@@ -608,12 +611,13 @@ namespace Stealth.EditorTools
             if (existing != null && !s_Force && existing.layers.Length == HumanLayers.Count && !existing.layers[HumanLayers.Head].iKPass
                 && existing.parameters.Any(p => p.name == "Pose") && existing.parameters.Any(p => p.name == "Cup")
                 && existing.parameters.Any(p => p.name == "Stride") && existing.parameters.Any(p => p.name == "ClimbPhase")
+                && existing.parameters.Any(p => p.name == "HitPhase")
                 && existing.layers[HumanLayers.Legs].avatarMask == null
                 && existing.layers[HumanLayers.Legs].stateMachine.states.All(s => s.state.iKOnFeet)
                 && existing.layers[HumanLayers.Legs].stateMachine.states.Any(s => s.state.motion is BlendTree tree
                     && tree.children.Any(m => m.motion == crouchWalk && Mathf.Approximately(m.threshold, HumanMath.CrouchTakeSpeed))) // (the take's own speed)
                 && existing.animationClips.All(c => c != null)
-                && new[] { idle, walk, run, crouchIdle, crouchWalk, down, sit, climb, terminal, work, kneel }.All(t => t == null || existing.animationClips.Contains(t))) return existing;
+                && new[] { idle, walk, run, crouchIdle, crouchWalk, down, sit, climb, terminal, work, kneel }.Concat(hits).All(t => t == null || existing.animationClips.Contains(t))) return existing;
             // (generated, never tuned by hand: emptied and built anew in the same file — every person's prefab refers to it, also one not built now)
             var c = existing != null ? Emptied(existing) : AnimatorController.CreateAnimatorControllerAtPath(HumanControllerPath);
             c.AddParameter("Speed", AnimatorControllerParameterType.Float);
@@ -623,6 +627,9 @@ namespace Stealth.EditorTools
             c.AddParameter("Pose", AnimatorControllerParameterType.Int);
             c.AddParameter("ClimbPhase", AnimatorControllerParameterType.Float);
             c.AddParameter("Cup", AnimatorControllerParameterType.Float);
+            c.AddParameter("HitMove", AnimatorControllerParameterType.Int);
+            c.AddParameter("HitPhase", AnimatorControllerParameterType.Float);
+            c.AddParameter("HitLeft", AnimatorControllerParameterType.Bool);
             // (the walking states play at it: 1 until HumanRig sets it)
             c.AddParameter(new AnimatorControllerParameter { name = "Stride", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
 
@@ -652,7 +659,7 @@ namespace Stealth.EditorTools
             Layer("Head", HumanMask("HumanHead", AvatarMaskBodyPart.Head), false, 1f);
             Layer("RightHand", HumanMask("HumanRightHand", AvatarMaskBodyPart.RightFingers), false, 0f);
             for (int i = 0; i < HumanLayers.RightHand; i++)
-                BodyStates(c, i, idle, walk, run, crouchIdle, crouchWalk, down, sit, climb, terminal, work, kneel);
+                BodyStates(c, i, idle, walk, run, crouchIdle, crouchWalk, down, sit, climb, terminal, work, kneel, hits);
             var hand = c.layers[HumanLayers.RightHand].stateMachine;
             // one state: the fist round a handle blending into the palm cupped under a compact thing (Cup 0 … 1)
             var held = hand.AddState("Grip");
@@ -680,7 +687,7 @@ namespace Stealth.EditorTools
         /// <summary>The same states in a layer of the controller (the legs, the upper body and the head each play them).</summary>
         static void BodyStates(AnimatorController c, int layer, AnimationClip idle, AnimationClip walk, AnimationClip run,
                                AnimationClip crouchIdle, AnimationClip crouchWalk, AnimationClip down, AnimationClip sit,
-                               AnimationClip climb, AnimationClip terminal, AnimationClip work, AnimationClip kneel)
+                               AnimationClip climb, AnimationClip terminal, AnimationClip work, AnimationClip kneel, AnimationClip[] hits)
         {
             var sm = c.layers[layer].stateMachine;
             var move = c.CreateBlendTreeInController("Move", out var moveTree, layer);
@@ -732,22 +739,29 @@ namespace Stealth.EditorTools
                 To(seated, move, "Sit", false, 0.3f);
             }
             // busy with something (BodyPose): from anywhere but lying and the seat, back to moving when it is over
-            void Busy(string name, AnimationClip clip, BodyPose pose, float blend, bool byClimbPhase = false)
+            void Busy(string name, AnimationClip clip, BodyPose pose, float blend, string phase = null, int hit = -1)
             {
                 if (clip == null) return;
                 var state = sm.AddState(name);
                 state.motion = clip;
-                if (byClimbPhase)
+                if (phase != null)
                 {
-                    // where the body is on the ladder is where the take is (HumanRig: its hands and feet are posed on the rungs)
+                    // (where the body is on the ladder is where the take is, HumanRig: its hands and feet are posed on the rungs; a blow lands when its rule says)
                     state.timeParameterActive = true;
-                    state.timeParameter = "ClimbPhase";
+                    state.timeParameter = phase;
+                }
+                if (hit >= 0)
+                {
+                    // (struck by the right hand or leg in the take, by the left one mirrored)
+                    state.mirrorParameterActive = true;
+                    state.mirrorParameter = "HitLeft";
                 }
                 var into = sm.AddAnyStateTransition(state);
                 into.hasExitTime = false;
                 into.duration = blend;
                 into.canTransitionToSelf = false;
                 into.AddCondition(AnimatorConditionMode.Equals, (int)pose, "Pose");
+                if (hit >= 0) into.AddCondition(AnimatorConditionMode.Equals, hit, "HitMove");
                 into.AddCondition(AnimatorConditionMode.IfNot, 0f, "Down");
                 into.AddCondition(AnimatorConditionMode.IfNot, 0f, "Sit");
                 var back = state.AddTransition(move);
@@ -755,10 +769,11 @@ namespace Stealth.EditorTools
                 back.duration = blend;
                 back.AddCondition(AnimatorConditionMode.NotEqual, (int)pose, "Pose");
             }
-            Busy("Climb", climb, BodyPose.Ladder, 0.2f, byClimbPhase: true);
+            Busy("Climb", climb, BodyPose.Ladder, 0.2f, "ClimbPhase");
             Busy("Terminal", terminal, BodyPose.Terminal, 0.3f);
             Busy("Work", work, BodyPose.Work, 0.22f);
             Busy("Kneel", kneel, BodyPose.Kneel, 0.4f); // (down on the knees and up again: a body's weight takes its time)
+            for (int i = 0; i < hits.Length; i++) Busy("Hit" + Hits[i], hits[i], BodyPose.Hit, 0.16f, "HitPhase", (int)Hits[i]);
             // the legs' layer puts the feet where the take put them (Foot IK): the humanoid retargeting alone rebuilds the
             // legs from their muscles and the standing feet slid 2-3 cm under a swaying body (HumanRigTests.TheFeetStayPutStandingStill)
             if (layer == HumanLayers.Legs)

@@ -29,6 +29,21 @@ namespace Stealth.Level
             return available ? Loc.T("use.keydoor") : Carries(player) ? Loc.T("use.keydoor.hand") : Loc.T("use.keydoor.nokey");
         }
 
+        /// <summary>The key in the hand goes into the lock on the face the person stands at, and turns.</summary>
+        public override HandJob HandFor(Vector3 from, bool hurry, out int side)
+        {
+            side = -1;
+            for (int i = 0; Panels != null && i < Panels.Length; i++)
+                if (Panels[i] != null && Vector3.Dot(from - Panels[i].transform.position, Panels[i].transform.forward) > 0f) side = i;
+            return side < 0 ? HandJob.None : HandJob.Turn;
+        }
+
+        public override HandPlace HandOn(HandJob job, int side) => side < 0 || Panels == null || side >= Panels.Length || Panels[side] == null ? default
+            : new HandPlace { Job = job, Point = Panels[side].transform.TransformPoint(s_Keyhole), Normal = Panels[side].transform.forward };
+
+        /// <summary>The keyhole's mouth on a panel (Tools/Blender/poi.py model_key_lock).</summary>
+        static readonly Vector3 s_Keyhole = new(0f, 0.002f, 0.06f);
+
         protected override void Follow()
         {
             // (open doors need no hint)

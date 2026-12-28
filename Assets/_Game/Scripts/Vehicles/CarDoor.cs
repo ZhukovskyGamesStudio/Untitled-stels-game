@@ -43,6 +43,28 @@ namespace Stealth.Vehicles
         // (on the drive nobody gets out: GameSewer.UseSewerServer)
         public override bool Usable(PlayerController player) => Car != null && player != null && Car.SeatOf(player.ClientId) == Seat && !Car.Scripted;
 
+        /// <summary>The leaf it is the inside of (none on a car whose doors do not open).</summary>
+        CarOpening Leaf
+        {
+            get
+            {
+                if (Car == null || Car.Doors == null) return null;
+                foreach (var d in Car.Doors)
+                    if (d != null && d.Door == Car.DoorOf(Seat) && d.Bars.Length > CarOpening.Inside) return d;
+                return null;
+            }
+        }
+
+        /// <summary>The hand on the leaf's inside handle.</summary>
+        public override HandJob HandFor(Vector3 from, bool hurry, out int side)
+        {
+            side = CarOpening.Inside;
+            return Leaf != null ? HandJob.Lever : HandJob.None;
+        }
+
+        public override HandPlace HandOn(HandJob job, int side) => Leaf is var leaf && leaf != null ? leaf.HandOn(job, side) : default;
+        public override float OpenShare => Leaf is var leaf && leaf != null ? leaf.OpenShare : 0f;
+
         public override string Prompt(PlayerController player, out bool available)
         {
             available = Usable(player);

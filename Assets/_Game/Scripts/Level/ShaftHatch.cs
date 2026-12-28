@@ -70,14 +70,73 @@ namespace Stealth.Level
             return Loc.T(open ? "use.shaft_close" : "use.shaft_open");
         }
 
+        // the lifting bar on the lid by its free edge and the grab bar under it, across the lid: their middles from its hinge,
+        // their half thickness; and the palm on the standing lid, so far under its edge, metres (Tools/Blender/hatches.py)
+        const float LidSide = 2f * (Basement.ShaftHalf + 0.03f), LidThick = 0.035f, BarRadius = 0.011f, PalmUnder = 0.2f;
+        static readonly Vector3 LiftBar = new(0f, 0.065f, LidSide - 0.1f), GrabBar = new(0f, -0.06f, LidSide - 0.23f), PalmOn = new(0f, LidThick, LidSide - PalmUnder);
+
+        /// <summary>A person whose feet are this far under the floor is on the ladder, metres: both hands are on its rungs.</summary>
+        const float OnLadder = 0.3f;
+
+        /// <summary>The way the lid runs from its hinge, shut, over the floor.</summary>
+        Vector3 Runs => Lid.parent.TransformDirection(m_LidBase * Vector3.forward);
+
+        /// <summary>
+        /// Shut, it is lifted by the bar at its free edge (from past the edge: 0, from the hinge's side: 1). Standing, it is pushed
+        /// over from behind (2) or pulled down by the bar under it (3).
+        /// </summary>
+        public override HandJob HandFor(Vector3 from, bool hurry, out int side)
+        {
+            side = -1;
+            if (Lid == null || from.y < transform.position.y - OnLadder) return HandJob.None;
+            if (OpenShare <= 0.5f) side = Vector3.Dot(from - Lid.TransformPoint(LiftBar), Runs) >= 0f ? 0 : 1;
+            else side = Vector3.Dot(from - Lid.position, Lid.up) > 0f ? 2 : 3;
+            return side == 2 ? HandJob.Shove : HandJob.Lever;
+        }
+
+        public override HandPlace HandOn(HandJob job, int side)
+        {
+            if (side < 0 || Lid == null) return default;
+            if (job == HandJob.Shove) return new HandPlace { Job = job, Point = Lid.TransformPoint(PalmOn), Normal = Lid.up };
+            return new HandPlace
+            {
+                Job = job, Point = Lid.TransformPoint(side == 3 ? GrabBar : LiftBar), Along = Lid.right, Radius = BarRadius,
+                Normal = side == 3 ? -Lid.up : side == 1 ? -Runs : Runs, // (it turns in the fist as the lid goes up)
+            };
+        }
+
+        public override float OpenShare => m_Open.Smooth;
+        internal override int StandsAs => World.IsOpened(Key) ? 1 : 0;
+        internal override bool Stoops => true;
+
+        /// <summary>Up to the lid, not onto it, nor into the hole under it.</summary>
+        internal override Vector3 StepClear(Vector3 from, Vector3 step)
+        {
+            const int parts = 8;
+            for (int i = parts; i > 0; i--)
+            {
+                var some = step * (i / (float)parts);
+                if (!Over(from + some)) return some;
+            }
+            return Vector3.zero;
+        }
+
+        /// <summary>Whether a body there stands on the lid or over the hole.</summary>
+        bool Over(Vector3 at)
+        {
+            var p = transform.InverseTransformPoint(at);
+            const float edge = Basement.ShaftHalf + PlayerController.BodyRadius;
+            return Mathf.Abs(p.x) < edge && Mathf.Abs(p.z) < edge && Mathf.Abs(p.y) < 1f;
+        }
+
         OpenTween m_Open;
         static readonly System.Collections.Generic.List<ShaftHatch> s_Standing = new();
 
         /// <summary>How far the lid with this key stands open now, 0…1 (no such lid: 0).</summary>
-        public static float OpenShare(int key)
+        public static float OpenShareOf(int key)
         {
             foreach (var hatch in s_Standing)
-                if (hatch.Key == key) return hatch.m_Open.Smooth;
+                if (hatch.Key == key) return hatch.OpenShare;
             return 0f;
         }
 

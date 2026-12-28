@@ -144,6 +144,8 @@ namespace Stealth.Player
         [Header("Things used (heard once; a walking step is WalkRadius)")]
         [UnityEngine.Tooltip("A drawer, a cupboard, a wardrobe opened or shut, clothes taken, a seat taken, metres.")]
         [SerializeField] internal float FurnitureRadius = 5f;
+        [UnityEngine.Tooltip("A whole piece of furniture knocked open with one blow, metres: quicker than drawer by drawer, and louder.")]
+        [SerializeField] internal float FurnitureHitRadius = 11f;
         [UnityEngine.Tooltip("A door opened or shut by hand, the car's too; a lock or a padlock coming off; a safe unlocked, metres.")]
         [SerializeField] internal float DoorRadius = 6f;
         [UnityEngine.Tooltip("A light switch, a lamp, a button, metres.")]

@@ -442,8 +442,11 @@ namespace Stealth.EditorTools
             gate.DoorCollider = box;
             // the lever on the portal's jamb beside the opening, on the exit's face (facing +X), not on the tunnel's wall
             var lever = SewerModel("sewer_lever", root.transform, LeverOnJamb, 90f, false, "Lever");
-            lever.AddComponent<GateLever>();
+            lever.AddComponent<GateLever>().Gate = gate;
             gate.Handle = Find(lever, "AccentHandle");
+            var grip = Child(gate.Handle, "Grip").transform; // (sewer.py: the bar across the handle's end)
+            grip.SetPositionAndRotation(lever.transform.TransformPoint(new Vector3(0f, 0.31f, 0.21f)), lever.transform.rotation);
+            gate.Grip = grip;
             var bulb = Find(lever, "GlowBulb");
             gate.LeverBulb = bulb != null ? bulb.GetComponent<Renderer>() : null;
             // its light comes from its caged bulb over the box: red while the way is shut, so it is found in the dark
@@ -936,6 +939,9 @@ namespace Stealth.EditorTools
             var press = new GameObject("Press");
             press.transform.SetParent(panic.transform, false);
             press.transform.position = dome != null ? dome.bounds.center : panic.transform.position;
+            // (its forward out of the housing under the mushroom, or of the disc it stands on: the way a palm comes down on it)
+            var under = panic.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name.StartsWith("Hazard_Panic") || r.name.StartsWith("CabTin"));
+            if (dome != null) press.transform.rotation = Quaternion.LookRotation(under != null ? dome.bounds.center - under.bounds.center : panic.transform.up, panic.transform.forward);
             var button = press.AddComponent<CarPanicButton>();
             button.Car = car;
             button.Number = number;

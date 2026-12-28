@@ -89,6 +89,25 @@ namespace Stealth.Level
 
         WhileMoving m_Lid;
 
+        /// <summary>The palm on the lid near its free edge: so far from its hinge, and off its middle to its faces, metres.</summary>
+        const float PalmAt = 0.8f * (VentPlan.Res - 0.12f), LidHalf = 0.012f;
+
+        /// <summary>The palm takes the lid's weight, from the room under it (0) or in the duct over it (1), and lets it down.</summary>
+        public override HandJob HandFor(Vector3 from, bool hurry, out int side)
+        {
+            side = from.y > transform.position.y - 0.5f ? 1 : 0;
+            return Lid != null ? HandJob.Shove : HandJob.None;
+        }
+
+        public override HandPlace HandOn(HandJob job, int side)
+        {
+            float way = side == 1 ? 1f : -1f;
+            return Lid == null ? default : new HandPlace { Job = job, Point = Lid.TransformPoint(new Vector3(0f, way * LidHalf, PalmAt)), Normal = Lid.up * way };
+        }
+
+        public override float OpenShare => m_Open.Value;
+        internal override int StandsAs => Open ? 1 : 0;
+
         protected override int Key => OpenKeys.Vent(Index);
 
         protected override void Follow()

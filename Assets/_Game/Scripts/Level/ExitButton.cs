@@ -22,6 +22,28 @@ namespace Stealth.Level
         public override Vector3 Point => transform.position + transform.forward * 0.03f;
         public override float AimRadius => 0.3f;
 
+        protected override HandJob PressedBy => HandJob.Press;
+        protected override (Vector3 at, Vector3 outward) Face => (Cap != null ? Cap.position + transform.forward * CapFace : Point, transform.forward);
+
+        /// <summary>The cap's face over its pivot, and how far it goes in, metres.</summary>
+        const float CapFace = 0.0145f, CapTravel = 0.008f;
+
+        SpringPart m_Pushed;
+
+        public override void HandWorks(int side, float amount) => (m_Pushed ??= new SpringPart(this, PushCap)).Hold(amount);
+
+        /// <summary>The cap as far in as a finger has it, or all the way while the door is held open from inside.</summary>
+        void PushCap(float amount)
+        {
+            if (Cap != null) Cap.localPosition = m_CapOut - Vector3.forward * (CapTravel * (m_Shown == 1 ? 1f : amount));
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            m_Pushed?.Stop();
+        }
+
         int m_Shown = -1;
         Vector3 m_CapOut;
 
@@ -53,7 +75,7 @@ namespace Stealth.Level
             if (on == m_Shown) return;
             if (m_Shown >= 0 && on == 1) Audio.Sfx.At(Audio.Sfx.Bank == null ? null : Audio.Sfx.Bank.SwitchOn, Point, 1f, Audio.Sfx.Group.Items, 0.8f);
             m_Shown = on;
-            if (Cap != null) Cap.localPosition = m_CapOut - Vector3.forward * (on == 1 ? 0.008f : 0f);
+            PushCap(0f);
             if (Lamp != null) Lamp.enabled = on == 0;
         }
     }

@@ -197,7 +197,7 @@ namespace Stealth.Level
             for (int i = 0; s_Shafts != null && i < s_Shafts.Count; i++)
             {
                 int key = i == 0 ? OpenKeys.Shaft : OpenKeys.ExitShaft;
-                if (World.IsOpened(key) || ShaftHatch.OpenShare(key) > 0f) open |= 1 << i;
+                if (World.IsOpened(key) || ShaftHatch.OpenShareOf(key) > 0f) open |= 1 << i;
             }
             return open;
         }

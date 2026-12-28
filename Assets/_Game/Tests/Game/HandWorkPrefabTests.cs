@@ -12,7 +12,7 @@ namespace Stealth.Tests
     /// <summary>What a hand works in the world (Interactable.HandOn): the levers, the grille's screws, the keypad's caps, the console's keyboard are where the prefabs say, and move as real ones do.</summary>
     public class HandWorkPrefabTests
     {
-        static readonly string[] s_WithBars = { "WoodDoor", "NarrowDoor", "WoodDoubleDoor", "ShopDoor", "ClinicDoor", "ClinicSwingDoor", "EntranceDoor" };
+        static readonly string[] s_WithBars = { "WoodDoor", "NarrowDoor", "WoodDoubleDoor", "ShopDoor", "ClinicDoor", "ClinicSwingDoor", "EntranceDoor", "FlatDoor", "ExteriorDoor" };
 
         static GameObject Make(string path)
         {
@@ -22,7 +22,7 @@ namespace Stealth.Tests
         }
 
         /// <summary>How far a point is from the nearest of the meshes' surfaces, metres (over their triangles' middles, corners and edges).</summary>
-        static float ToMesh(IEnumerable<MeshFilter> meshes, Vector3 point)
+        internal static float ToMesh(IEnumerable<MeshFilter> meshes, Vector3 point)
         {
             float best = float.PositiveInfinity;
             foreach (var f in meshes)
@@ -44,8 +44,46 @@ namespace Stealth.Tests
             return best;
         }
 
+        /// <summary>
+        /// How far a point is from a surface, the insides of its faces counted: a palm in the middle of a big flat door is far
+        /// from all its edges (<see cref="ToMesh"/>).
+        /// </summary>
+        internal static float ToFace(IEnumerable<MeshFilter> meshes, Vector3 point)
+        {
+            float best = ToMesh(meshes, point);
+            foreach (var f in meshes)
+            {
+                var v = f.sharedMesh.vertices;
+                var t = f.sharedMesh.triangles;
+                var m = f.transform.localToWorldMatrix;
+                for (int i = 0; i < t.Length; i += 3)
+                {
+                    Vector3 a = m.MultiplyPoint3x4(v[t[i]]), b = m.MultiplyPoint3x4(v[t[i + 1]]), c = m.MultiplyPoint3x4(v[t[i + 2]]);
+                    var n = Vector3.Cross(b - a, c - a);
+                    if (n.sqrMagnitude < 1e-16f) continue;
+                    n /= n.magnitude; // (Normalize gives nothing for a face of a few millimetres: every point lay on it)
+                    float off = Vector3.Dot(point - a, n);
+                    var foot = point - n * off;
+                    if (Vector3.Dot(Vector3.Cross(b - a, foot - a), n) >= 0f && Vector3.Dot(Vector3.Cross(c - b, foot - b), n) >= 0f && Vector3.Dot(Vector3.Cross(a - c, foot - c), n) >= 0f)
+                        best = Mathf.Min(best, Mathf.Abs(off));
+                }
+            }
+            return best;
+        }
+
+        /// <summary>How deep a hand's place lies under the face of the thing it is on, as the person sees it, metres (below 0: before it; far below: beside it).</summary>
+        internal static float Under(Transform thing, in HandPlace on)
+        {
+            float before = float.PositiveInfinity;
+            foreach (var f in thing.GetComponentsInChildren<MeshFilter>()) before = Mathf.Min(before, Before(f, on.Point, -on.Normal));
+            return -before;
+        }
+
+        /// <summary>What the person sees first where the hand goes: the name of the mesh.</summary>
+        internal static string Nearest(Transform thing, HandPlace on) => thing.GetComponentsInChildren<MeshFilter>().OrderBy(f => Before(f, on.Point, -on.Normal)).First().name;
+
         /// <summary>How far before a mesh's nearest face a point is, looking along <paramref name="way"/> (behind it: below 0; not before it at all: far).</summary>
-        static float Before(MeshFilter mesh, Vector3 point, Vector3 way)
+        internal static float Before(MeshFilter mesh, Vector3 point, Vector3 way)
         {
             const float back = 0.2f;
             var v = System.Array.ConvertAll(mesh.sharedMesh.vertices, mesh.transform.TransformPoint);
@@ -82,10 +120,11 @@ namespace Stealth.Tests
                     Assert.AreEqual(i % 2 == 0 ? 1f : -1f, Mathf.Sign(on.Normal.z), "the front's bar first, then the back's");
                     Assert.AreEqual(on.Normal, palm.Normal);
                     var leaf = bar.On.parent;
-                    Assert.That(ToMesh(leaf.GetComponentsInChildren<MeshFilter>(), palm.Point), Is.LessThan(0.25f), $"{i}: the palm on the leaf");
+                    Assert.That(ToFace(leaf.GetComponentsInChildren<MeshFilter>(), palm.Point), Is.LessThan(0.04f), $"{i}: the palm on the leaf");
                     Assert.That(Mathf.Abs(palm.Point.z), Is.LessThan(LevelMetrics.WallThickness / 2f + 0.02f), $"{i}: the palm on the leaf's face");
                     if (bar.Radius <= 0f) continue;
                     Assert.That(ToMesh(leaf.GetComponentsInChildren<MeshFilter>(), on.Point), Is.EqualTo(bar.Radius).Within(0.004f), $"{i}: the bar runs through its middle");
+                    Assert.That(Under(leaf, on), Is.EqualTo(bar.Radius).Within(0.006f), $"{i}: in the bar, not beside it");
                     Assert.That(Mathf.Abs(on.Point.z - palm.Point.z), Is.InRange(0.03f, 0.09f), $"{i}: room for the fingers behind it");
                     if (!bar.Turns) continue;
                     handle.HandWorks(i, 1f);
@@ -175,6 +214,26 @@ namespace Stealth.Tests
                 var handle = go.GetComponent<DoorHandle>();
                 foreach (float z in new[] { 0.8f, -0.8f })
                     Assert.AreEqual(handle.Bars[0].Radius > 0f ? HandJob.Lever : HandJob.Shove, handle.HandFor(new Vector3(0.1f, 0f, z), false, out _), $"from z {z}");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
+        public void ASlidingDoorIsShovedAsideFromBothSides([Values("AutoDoor", "StorageDoor", "VehicleDoor")] string name)
+        {
+            var go = Make("Level/" + name);
+            try
+            {
+                var handle = go.GetComponent<DoorHandle>();
+                foreach (float z in new[] { 0.8f, -0.8f })
+                {
+                    Assert.AreEqual(HandJob.Shove, handle.HandFor(new Vector3(0.1f, 0f, z), false, out int side), $"from z {z}");
+                    var on = handle.HandOn(HandJob.Shove, side);
+                    Assert.AreEqual(Mathf.Sign(z), Mathf.Sign(on.Normal.z));
+                    Assert.That(handle.Bars[side].On.parent.GetComponentsInChildren<MeshFilter>().Min(m => Before(m, on.Point, -on.Normal)), Is.InRange(-0.03f, 0.03f), "the palm on the leaf");
+                    var step = new Vector3(0f, 0f, -z * 0.4f);
+                    Assert.AreEqual(step, go.GetComponent<AutoDoor>().StepClear(new Vector3(0.1f, 0f, z), step), "it swings into nobody's way");
+                }
             }
             finally { Object.DestroyImmediate(go); }
         }
@@ -362,13 +421,15 @@ namespace Stealth.Tests
                 var terminal = go.GetComponent<SecurityTerminal>();
                 terminal.Configure(0, TerminalKind.Overload);
                 terminal.PoseDial(dt);
-                float Starts(int level, params bool[] hands)
+                float Starts(int level, params bool[] hands) => After(level, 0f, hands);
+                // (its hand still so far from there for the first so many seconds that the body walks)
+                float After(int level, float walk, params bool[] hands)
                 {
                     float was = terminal.KnobTurn, t = 0f;
                     terminal.PreviewLevel(level);
                     for (; t < 3f && terminal.KnobTurn == was; t += dt)
                     {
-                        foreach (bool on in hands) terminal.HandAtKnob(on);
+                        foreach (bool on in hands) terminal.HandAtKnob(on, walks: t < walk);
                         terminal.PoseDial(dt);
                     }
                     for (int i = 0; i < 100; i++) terminal.PoseDial(dt);
@@ -379,6 +440,20 @@ namespace Stealth.Tests
                 Assert.AreEqual(dt, Starts(ChargePower.Default, true), 1e-3f, "under a hand: at once");
                 Assert.That(Starts(ChargePower.Default + 2, false), Is.InRange(0.6f, 0.85f), "for a hand on its way");
                 Assert.AreEqual(dt, Starts(ChargePower.Default, false, true), 1e-3f, "another's hand is not waited for");
+                Assert.That(After(ChargePower.Default + 2, 1.2f, false), Is.InRange(1.8f, 2.1f), "while they walk up to it, and then for the hand");
+                Assert.That(After(ChargePower.Default, 10f, false), Is.InRange(2.3f, 2.6f), "not for ever: they cannot get to it");
+                // …and only once: every next turn of the same hands that cannot reach it goes at once
+                for (int turn = 1; turn <= 2; turn++)
+                {
+                    terminal.PreviewLevel(ChargePower.Default + turn);
+                    float t = 0f;
+                    for (; t < 5f && (t == 0f || terminal.KnobTurns); t += dt)
+                    {
+                        terminal.HandAtKnob(false, walks: true);
+                        terminal.PoseDial(dt);
+                    }
+                    if (turn > 1) Assert.Less(t, 1f, "the walk up is waited for once");
+                }
             }
             finally { Object.DestroyImmediate(go); }
         }

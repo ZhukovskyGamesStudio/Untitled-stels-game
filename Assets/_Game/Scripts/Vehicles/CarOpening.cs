@@ -26,13 +26,16 @@ namespace Stealth.Vehicles
         [Tooltip("Seconds from shut to open (and back).")]
         [SerializeField] internal float Swing = 0.55f;
 
+        [Tooltip("What a hand takes: its face outside, its face inside; on a leaf without a handle outside, last, the handle of the leaf beside it that opens both.")]
+        [SerializeField] internal DoorBar[] Bars = System.Array.Empty<DoorBar>();
+
         /// <summary>The sliding door first steps out of its opening this far, metres, then rolls back its own length.</summary>
         const float StepOut = 0.07f;
 
         Renderer m_Renderer;
         Vector3 m_RestPosition, m_Out, m_Back, m_Axis;
         Quaternion m_RestRotation;
-        float m_Sign = 1f, m_Open;
+        float m_Sign = 1f, m_Open, m_Leaf;
         bool m_Ready, m_WasOpen;
 
         public override UseKind Kind => UseKind.CarDoor;
@@ -92,6 +95,7 @@ namespace Stealth.Vehicles
             }
             float side = Mathf.Sign(car.InverseTransformPoint(centre).x);
             float length = TryGetComponent<MeshFilter>(out var mesh) && mesh.sharedMesh != null ? AlongCar(car, transform, mesh.sharedMesh.bounds) : 1f;
+            if (mesh != null && mesh.sharedMesh != null) m_Leaf = FromHinge(car, transform, mesh.sharedMesh.bounds);
             m_Out = parent.InverseTransformVector(car.right * (side * StepOut));
             m_Back = parent.InverseTransformVector(-car.forward * (length * 0.96f));
         }
@@ -104,6 +108,18 @@ namespace Stealth.Vehicles
                 ReadRest();
                 return m_Ready && transform.parent != null ? transform.parent.TransformPoint(m_RestPosition) : transform.position;
             }
+        }
+
+        /// <summary>How far over the floor a leaf reaches from its hinge, metres.</summary>
+        static float FromHinge(Transform car, Transform part, Bounds local)
+        {
+            float most = 0f;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = local.center + Vector3.Scale(local.extents, new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                most = Mathf.Max(most, Vector3.ProjectOnPlane(part.TransformPoint(corner) - part.position, car.up).magnitude);
+            }
+            return most;
         }
 
         /// <summary>How long a part is along the car (its mesh's box seen in the car's space), metres.</summary>
@@ -159,6 +175,48 @@ namespace Stealth.Vehicles
             float outK = Mathf.Clamp01(k / 0.2f), backK = Mathf.Clamp01((k - 0.2f) / 0.8f);
             transform.localPosition = m_RestPosition + m_Out * outK + m_Back * backK;
         }
+
+        /// <summary>
+        /// By its handle on the face towards the person; a hinged one standing open is pushed shut by the palm from outside. (The
+        /// sliding door is rolled by its handle both ways, the bonnet lifted and let down by its lip.)
+        /// </summary>
+        public override HandJob HandFor(Vector3 from, bool hurry, out int side)
+        {
+            side = DoorBar.Nearest(Bars, from);
+            if (Moves == Motion.Slide && OpenShare > 0.5f && side == Inside) side = -1; // (rolled back, that handle is behind the van's side)
+            if (side < 0) return HandJob.None;
+            if (Moves == Motion.Hinge && OpenShare > 0.5f && side != Inside) return HandJob.Shove;
+            if (Bars[side].Radius <= 0f) side = Bars.Length > Inside + 1 ? Inside + 1 : -1;
+            return side < 0 ? HandJob.None : HandJob.Lever;
+        }
+
+        public override HandPlace HandOn(HandJob job, int side) => side < 0 || side >= Bars.Length || Bars[side].On == null ? default
+            : job == HandJob.Lever ? Bars[side].Held
+            : new HandPlace { Job = job, Normal = Bars[side].Face, Point = Bars[side].On.TransformPoint(PalmOff) };
+
+        /// <summary>
+        /// A hinged leaf pulled open from outside comes round at who pulls it: they step up only as near as it leaves them
+        /// room, or back out of its way (both leaves of the rear, which open together).
+        /// </summary>
+        internal override Vector3 StepClear(Vector3 from, Vector3 step)
+        {
+            if (Moves != Motion.Hinge || OpenShare > 0.5f || Car == null || Car.Doors == null || DoorBar.Nearest(Bars, from) == Inside) return step;
+            var to = from + step;
+            for (int pass = 0; pass < 2; pass++) // (out of the one's way may be into the other's)
+                foreach (var d in Car.Doors)
+                    if (d != null && d.Door == Door && d.Moves == Motion.Hinge) to = DoorRoom.OutOfArc(to, d.ShutPosition, d.m_Leaf, BackMost);
+            return to - from;
+        }
+
+        /// <summary>One steps back with a leaf no farther than this, metres.</summary>
+        const float BackMost = 0.5f;
+
+        /// <summary>Which of its <see cref="Bars"/> is the one inside; and the palm goes on the leaf this far under the handle outside, metres.</summary>
+        internal const int Inside = 1;
+        static readonly Vector3 PalmOff = new(0f, -0.16f, 0f);
+
+        public override float OpenShare => m_Open;
+        internal override int StandsAs => Car != null && Car.DoorOpen(Door) ? 1 : 0;
 
         public override string Prompt(PlayerController player, out bool available)
         {

@@ -19,5 +19,7 @@ namespace Stealth.Player
         Kneel,
         /// <summary>In the chair at a console's keyboard (<see cref="PlayerDeskSeat"/>): the Sit take, the hands on the keys.</summary>
         Sit,
+        /// <summary>Knocking a piece of furniture open: the take of the blow (<see cref="HitMove"/>), played by its phase (<see cref="HitRules.Phase"/>).</summary>
+        Hit,
     }
 }

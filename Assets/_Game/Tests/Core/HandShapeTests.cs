@@ -63,15 +63,99 @@ namespace Stealth.Tests
             Assert.AreEqual(0f, Vector3.Dot(finger, palm), 1e-4f);
         }
 
-        /// <summary>A palm laid on a table lies on it, the fingers ahead; one laid on a wall the arm reaches straight at has its fingers up.</summary>
+        /// <summary>A palm laid on a table lies on it, the fingers ahead along the arm.</summary>
         [Test]
         public void APalmLiesOnTheSurface()
         {
-            HandContact.Flat(Vector3.up, new Vector3(0f, -0.6f, 0.6f), Vector3.up, out var finger, out var palm);
+            var approach = new Vector3(0f, -0.6f, 0.6f);
+            float slant = HandContact.Slant(Vector3.up, approach, Vector3.up, Vector3.right, left: false);
+            Assert.IsNaN(slant);
+            HandContact.Flat(Vector3.up, approach, Vector3.up, slant, out var finger, out var palm);
             Assert.AreEqual(-1f, palm.y, 1e-5f);
             Assert.Greater(finger.z, 0.99f);
-            HandContact.Flat(Vector3.back, Vector3.forward, Vector3.up, out finger, out palm);
-            Assert.Greater(finger.y, 0.99f, "up the wall");
+        }
+
+        /// <summary>
+        /// A palm pushing something upright: at the shoulder's height the fingers up it and a little in, at the waist's level inward,
+        /// on a low place down — a wrist bent back that far, not a hand hanging from it with the fingers down at the waist. The left
+        /// hand is the right one's mirror.
+        /// </summary>
+        [Test]
+        public void APushingPalmLiesAsAWristLetsIt()
+        {
+            Vector3 Fingers(float drop, float aside, bool left)
+            {
+                var approach = new Vector3(aside, -drop, 0.36f); // (from the shoulder; the wall faces the person: its normal is back)
+                HandContact.Flat(Vector3.back, approach, Vector3.up, HandContact.Slant(Vector3.back, approach, Vector3.up, Vector3.right, left), out var finger, out var palm);
+                Assert.Less((palm - Vector3.forward).magnitude, 1e-4f, "the palm to the wall");
+                Assert.AreEqual(0f, finger.z, 1e-4f, "the fingers on it");
+                Assert.AreEqual(1f, finger.magnitude, 1e-4f);
+                return finger;
+            }
+            Assert.Greater(Fingers(0f, 0f, false).y, 0.8f, "at the shoulder: up");
+            Assert.Less(Fingers(0f, 0f, false).x, -0.3f, "...and in, a right hand's to the left");
+            Assert.AreEqual(0f, Fingers(0.24f, 0f, false).y, 0.25f, "at the waist: level");
+            Assert.Less(Fingers(0.24f, 0f, false).x, -0.9f);
+            Assert.Less(Fingers(0.9f, 0f, false).y, -0.7f, "a low place: down");
+            foreach (float aside in new[] { -0.15f, -0.1f, 0f, 0.1f, 0.15f })
+                foreach (float drop in new[] { 0.22f, 0.28f, 0.35f })
+                    Assert.That(Fingers(drop, aside, false).y, Is.InRange(-0.5f, 0.35f), $"at the waist, {aside:0.00} aside: about level, not hanging");
+            foreach (float drop in new[] { 0f, 0.24f, 0.5f })
+                foreach (float aside in new[] { -0.2f, 0f, 0.2f })
+                    Assert.Less((Fingers(drop, aside, false) - Vector3.Scale(Fingers(drop, -aside, true), new Vector3(-1f, 1f, 1f))).magnitude, 1e-3f, "the left hand: the mirror");
+            // (stepping aside or lower, the hand comes round, it does not flip)
+            for (float aside = -0.4f; aside <= 0.4f; aside += 0.1f)
+            {
+                var was = Fingers(0f, aside, false);
+                for (float drop = 0.01f; drop < 1f; drop += 0.01f)
+                {
+                    var now = Fingers(drop, aside, false);
+                    Assert.Less(now.x, 0f, "never over the outer side");
+                    Assert.Less(Vector3.Angle(was, now), 8f, $"{aside:0.0} aside, {drop:0.00} down");
+                    was = now;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Inward is the person's, not the surface's: on a thigh one kneels on (it faces up and away) the fingers go down along it
+        /// and to the other knee; on a leaf standing open edge-on to them, along the arm's way — and no jump as a leaf passes that.
+        /// </summary>
+        [Test]
+        public void InwardIsThePersonsOwn()
+        {
+            Vector3 On(Vector3 normal, Vector3 approach, bool left)
+            {
+                HandContact.Flat(normal, approach, Vector3.up, HandContact.Slant(normal, approach, Vector3.up, Vector3.right, left), out var finger, out _);
+                return finger;
+            }
+            var thigh = new Vector3(0f, Mathf.Sin(34f * Mathf.Deg2Rad), Mathf.Cos(34f * Mathf.Deg2Rad));
+            var knee = Vector3.ProjectOnPlane(Vector3.down, thigh).normalized;
+            var rests = On(thigh, new Vector3(0f, -0.6f, 0.15f), true);
+            Assert.Greater(Vector3.Dot(rests, knee), 0.8f, "down the thigh");
+            Assert.GreaterOrEqual(rests.x, 0f, "the left hand's not outward");
+            // a cupboard's door hinged on the left, open at a right angle: its front looks to the left, the left hand on it
+            var leaf = On(Vector3.left, new Vector3(0f, -0.9f, 0.4f), true);
+            Assert.Greater(leaf.z, 0.5f, "ahead, as the arm goes");
+            Assert.Less(leaf.y, 0f, "and down");
+            foreach (bool left in new[] { false, true })
+                for (float turn = -100f; turn < 100f; turn += 1f)
+                {
+                    Vector3 At(float t) => On(Quaternion.AngleAxis(t, Vector3.up) * Vector3.back, new Vector3(0.05f, -0.5f, 0.4f), left);
+                    Assert.Less(Vector3.Angle(At(turn), At(turn + 1f)), 6f, $"{left} {turn}");
+                }
+        }
+
+        /// <summary>A slant is kept as the thing turns under the hand: the fingers go round with it.</summary>
+        [Test]
+        public void APalmOnALeafTurnsWithIt()
+        {
+            float slant = HandContact.Slant(Vector3.back, new Vector3(0f, -0.2f, 0.4f), Vector3.up, Vector3.right, left: false);
+            HandContact.Flat(Vector3.back, Vector3.forward, Vector3.up, slant, out var shut, out _);
+            var turn = Quaternion.AngleAxis(50f, Vector3.up);
+            HandContact.Flat(turn * Vector3.back, Vector3.forward, Vector3.up, slant, out var open, out var palm);
+            Assert.Less((open - turn * shut).magnitude, 1e-4f);
+            Assert.Less((palm - turn * Vector3.forward).magnitude, 1e-4f);
         }
 
         /// <summary>The hand turned so its own axes go where they should, and the wrist put so its contact point is on the place.</summary>

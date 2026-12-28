@@ -10,7 +10,7 @@ namespace Stealth.Player
     /// from the moment it hears of it — the same for the owner and for everyone who watches: a finger to a key and in, a
     /// fist round a lever that goes down and leads the leaf, a palm on a door, a screwdriver from screw to screw with the
     /// other palm on the frame, ten fingers on a keyboard, one on a kiosk's screen, a hand round a power dial. The thing says where the hand goes
-    /// (<see cref="Interactable.HandOn"/>), <see cref="HandWorkRules"/> say when, <see cref="HumanRigReach"/> moves the arm.
+    /// (<see cref="IHandThing.HandOn"/>), <see cref="HandWorkRules"/> say when, <see cref="HumanRigReach"/> moves the arm.
     /// </summary>
     public sealed class HumanRigWork
     {
@@ -21,12 +21,12 @@ namespace Stealth.Player
         static HandWorkSettings Settings => Tuning.Player.HandWork;
 
         HandAct m_Act;
-        Interactable m_Thing;
+        IHandThing m_Thing;
         SecurityTerminal m_Terminal;
         int m_Side;
         float m_Time;                // since it began, seconds
         int m_Mark;                  // the hand's place: another number, another way there (ReachPace.Mark)
-        bool m_Tapped, m_Opens, m_Near, m_LetGo, m_Presses, m_Types;
+        bool m_Tapped, m_Opens, m_Near, m_LetGo, m_OnBeside, m_Presses, m_Types;
         Vector3 m_ReadyAt;           // where the finger waits, eased after the eyes
         bool m_Flips;                // the terminal was flipped, no finger has shown it yet
         float m_KeyLeft = float.PositiveInfinity, m_KeyRight = float.PositiveInfinity; // since each hand's index pressed a key, seconds
@@ -36,7 +36,9 @@ namespace Stealth.Player
         bool m_AtKnob;               // ...the one or the other: not come up from where the arm hangs any more
         float m_KnobTime;            // ...and takes so long there, or away from it, seconds
         float m_Share;               // of the grille's screws
-        float m_Bent;                // the wrist on a door's lever last frame, degrees
+        float m_Bent;                // how far the whole grip on a leaf bends the wrist as it was drawn last, degrees
+        float m_Grips, m_Gripped;    // how much of the grip's turn the hand has as it was drawn last (the rest: straight on its forearm), and before that
+        Vector3 m_Taken;             // where the palm's place on a leaf was as the hand got to it (world)
         int m_HoldsAt = -1;          // which place of the grille the free hand holds
         float m_Tool;                // how far the tool has gone to its thing, 0…1 of the time it takes
 
@@ -44,8 +46,10 @@ namespace Stealth.Player
         public float ReachTime { get; private set; }
         /// <summary>How far the thing is from the shoulder of the hand that takes it, in arm's lengths.</summary>
         public float Stretch { get; private set; }
+        /// <summary>...and it comes nearer: the body is on its way to it, or it on its way here (<see cref="HandWorkRules.Nears"/>).</summary>
+        public bool Nears { get; private set; }
         /// <summary>The hands are at a thing of the house, or on their way to one (a console aside).</summary>
-        internal bool AtThing => m_Thing != null || AtScreen || (m_Terminal != null && m_Terminal.HasDial);
+        internal bool AtThing => HandThings.Is(m_Thing) || AtScreen || (m_Terminal != null && m_Terminal.HasDial);
         /// <summary>It stands at a kiosk's screen: upright, whichever way the person walked up (from a crouch the screen, tilted to a standing person's eyes, is seen edgeways).</summary>
         internal bool AtScreen => m_Terminal != null && m_Terminal.HasTouch;
         /// <summary>The hands are on a console's keys, or on their way from near enough.</summary>
@@ -60,40 +64,44 @@ namespace Stealth.Player
         /// </summary>
         public void Play(HandAct act, Component at = null)
         {
+            if (act.Job == HandJob.Hit) act = default; // (the whole body's: HumanRigStrike)
             bool on = act.GoesOn(m_Act);
             bool same = on && act.Index == m_Act.Index;
             m_Flips |= same && act.Job == HandJob.Keys && act.Count != m_Act.Count;
             m_Act = act;
             m_Presses &= act.Job is HandJob.Ready or HandJob.Press;
             // (a thing not there yet — a house still building for who has just come in — is looked for until it is)
-            bool found = act.Job is HandJob.None || (act.Job == HandJob.Keys ? m_Terminal != null : m_Thing != null);
+            bool found = act.Job is HandJob.None || (act.Job == HandJob.Keys ? m_Terminal != null : HandThings.Is(m_Thing));
             if (same && found) return;
-            m_Thing = act.Job is HandJob.None or HandJob.Keys ? null : at as Interactable ?? Interactable.Find(act.Kind, act.Index);
+            m_Thing = act.Job is HandJob.None or HandJob.Keys ? null : HandThings.Find(act.Kind, act.Index, at);
             m_Terminal = act.Job == HandJob.Keys ? at as SecurityTerminal ?? SecurityTerminal.Find(act.Index) : null;
             // (a number of another house, on a peer that has not built this one yet: across the building)
-            if (at == null && m_Thing != null && FlatMath.Distance(m_Thing.Point, m_Rig.transform.position) > Farthest) m_Thing = null;
+            if (at == null && HandThings.Is(m_Thing) && FlatMath.Distance(m_Thing.Point, m_Rig.transform.position) > Farthest) m_Thing = null;
             m_Side = 0;
-            if (m_Thing != null) m_Thing.HandFor(m_Rig.transform.position, false, out m_Side);
-            if (same && m_Thing == null && m_Terminal == null) return;
+            if (HandThings.Is(m_Thing)) m_Thing.HandFor(m_Rig.transform.position, false, out m_Side);
+            if (same && !HandThings.Is(m_Thing) && m_Terminal == null) return;
             if (on && found) return; // (ready at the next key: the hand glides over)
             m_Time = 0f;
             m_Mark++;
-            m_Tapped = m_LetGo = m_Types = false;
+            m_Tapped = m_LetGo = m_Types = m_OnBeside = false;
             m_Flips = act.Job == HandJob.Keys; // (its first touch wakes the terminal)
             m_Lingers = 0f;
             m_OnKnob = m_AtKnob = false;
             m_HoldsAt = -1;
-            m_Opens = m_Thing != null && m_Thing.OpenShare < 0.5f;
+            m_Opens = HandThings.Is(m_Thing) && m_Thing.OpenShare < 0.5f;
             m_Share = act.Job == HandJob.Screws ? act.Count / (float)HandAct.Steps : 0f;
-            Stretch = m_Thing != null ? StretchTo(act.Left, m_Thing.HandOn(act.Job, m_Side).Point) : 0f;
+            Stretch = HandThings.Is(m_Thing) ? StretchTo(act.Left, m_Thing.HandOn(act.Job, m_Side).Point) : 0f;
+            m_Taken = HandThings.Is(m_Thing) ? m_Thing.HandOn(act.Job, m_Side).Point : default;
             m_Near = false;
+            m_Grips = m_Gripped = 0f;
+            Nears = false;
             ReachTime = act.Job switch
             {
                 HandJob.Ready => ReadyTime,
                 HandJob.Keys => Settings.KeysTime,
-                _ => HandWorkRules.Reach(m_Thing != null ? DistanceTo(m_Thing.HandOn(act.Job, m_Side).Point) : 0f, Settings),
+                _ => HandWorkRules.Reach(HandThings.Is(m_Thing) ? DistanceTo(m_Thing.HandOn(act.Job, m_Side).Point) : 0f, Settings),
             };
-            if (act.Job == HandJob.Ready) m_ReadyAt = ReadyPlace(m_Thing != null ? m_Thing.HandOn(HandJob.Press, m_Side) : default);
+            if (act.Job == HandJob.Ready) m_ReadyAt = ReadyPlace(HandThings.Is(m_Thing) ? m_Thing.HandOn(HandJob.Press, m_Side) : default);
         }
 
         /// <summary>The hand comes up to a keypad unhurried, seconds; a tool goes to its thing in, seconds.</summary>
@@ -128,22 +136,41 @@ namespace Stealth.Player
         {
             m_Time += dt;
             bool screws = m_Act.Job == HandJob.Screws && tool && m_Thing is VentGrille grille && grille != null && ToolReaches(grille); // (not one of a house taken down)
-            m_Tool = Mathf.MoveTowards(m_Tool, screws ? 1f : 0f, dt / ToolTime);
-            m_Rig.Tool.Weight = tool ? HandMotion.MinJerk(m_Tool) : 0f;
+            bool turns = m_Act.Job == HandJob.Turn && tool && HandThings.Is(m_Thing) && m_Side >= 0 && Stretch <= HandWorkRules.ToolReach(false);
+            // (one put away, or used up by its thing, comes off it on its way to the pocket: let go of at once, key and hand jumped out of the lock)
+            m_Tool = Mathf.MoveTowards(m_Tool, screws || turns ? 1f : 0f, dt / (tool ? ToolTime : HeldGripRules.StowTime));
+            m_Rig.Tool.Weight = HandMotion.MinJerk(m_Tool);
             if (m_Side < 0) return; // (no face of it is towards the person)
             switch (m_Act.Job)
             {
-                case HandJob.Ready when m_Thing != null: HoldReady(dt); break;
-                case HandJob.Press when m_Thing != null: Press(); break;
-                case HandJob.Lever or HandJob.Shove when m_Thing != null: Open(); break;
+                case HandJob.Ready when HandThings.Is(m_Thing): HoldReady(dt); break;
+                case HandJob.Press when HandThings.Is(m_Thing): Press(); break;
+                case HandJob.Lever or HandJob.Shove when HandThings.Is(m_Thing): Open(dt); break;
                 case HandJob.Keys when m_Terminal != null && m_Terminal.HasKeys: Type(dt); break;
                 case HandJob.Keys when m_Terminal != null && m_Terminal.HasTouch: TouchScreen(dt); break;
                 case HandJob.Keys when m_Terminal != null && m_Terminal.HasDial: TurnKnob(dt); break;
+                case HandJob.Turn when turns: TurnKey(end, tip); break;
                 case HandJob.Screws when screws:
                     m_Share = float.IsNaN(share) ? UnscrewPlan.Follow(m_Share, hold > 0f ? dt / hold : 0f, m_Act.Count) : share;
                     Unscrew((VentGrille)m_Thing, end, tip);
                     break;
             }
+        }
+
+        /// <summary>Both hands took something else (the map): the tool is off its thing at once, or what they hold now would be drawn to it.</summary>
+        internal void DropTool() => m_Tool = 0f;
+
+        /// <summary>The key in the hand into its lock, and round.</summary>
+        void TurnKey(Vector3 end, Vector3 tip)
+        {
+            var at = m_Thing.HandOn(HandJob.Turn, m_Side);
+            m_Rig.Tool.Point = m_Rig.Tool.LeansFor = at.Point - at.Normal * (HandWorkRules.KeyDeep * m_Rig.Tool.Weight);
+            m_Rig.Tool.Into = -at.Normal;
+            m_Rig.Tool.Spin = -HandWorkRules.KeyTurn * HandWorkRules.Key(m_Time);
+            (m_Rig.Tool.SpinFrom, m_Rig.Tool.SpinTo) = (0f, -HandWorkRules.KeyTurn);
+            m_Rig.Tool.Lean = HandWorkRules.DoorLean;
+            m_Rig.Tool.End = end;
+            m_Rig.Tool.Tip = tip;
         }
 
         bool m_ToolReaches;
@@ -205,24 +232,46 @@ namespace Stealth.Player
         /// is over or the leaf has gone out of reach. From farther off the open hand is held out to it until the body has
         /// stepped near enough, or the leaf that is pulled shut has come to it (<see cref="HandWorkRules.HeldOut"/>).
         /// </summary>
-        void Open()
+        void Open(float dt)
         {
             if (m_LetGo) return;
             if (m_Opens && m_Act.Job == HandJob.Lever) m_Thing.HandWorks(m_Side, HandWorkRules.Lever(m_Time - ReachTime, Settings));
             var on = m_Thing.HandOn(m_Act.Job, m_Side);
+            var beside = m_Thing.Beside;
+            if (m_Act.Left && beside.Job == HandJob.Lever)
+            {
+                // (the right hand is full: the left one takes its own end of a wheel, until that has gone up out of its way)
+                on = beside;
+                m_OnBeside = true;
+            }
+            else if (m_OnBeside) { m_LetGo = true; return; }
             if (!m_Rig.Reach.ArmNow(m_Act.Left, out var shoulder, out float arm)) return;
+            float far = Stretch;
             Stretch = (on.Point - shoulder).magnitude / arm;
+            Nears = HandWorkRules.Nears(far, Stretch, dt);
             m_Near |= Stretch <= HandWorkRules.DoorReach;
             // (as bent as it will be this frame: a leaf that passes edge-on folds the wrist over in one or two)
             float was = m_Bent;
-            m_Bent = m_Rig.Reach.WristBend(m_Act.Left);
+            m_Bent = m_Rig.Reach.GripBend(m_Act.Left);
             if (m_Near && m_Time > ReachTime && Stretch > HandWorkRules.DoorReach + Slack
-                || m_Time > ReachTime + HandWorkRules.TouchTime && m_Bent + Mathf.Max(0f, m_Bent - was) > HandWorkRules.WristMost) { m_LetGo = true; return; }
+                || HandWorkRules.FoldsOver(m_Time - ReachTime, m_Bent, was, m_Grips, m_Gripped, m_Act.Job == HandJob.Shove ? HandWorkRules.PalmMost : HandWorkRules.WristMost)) { m_LetGo = true; return; }
+            // (the leaf comes at the eyes, not the eyes at the leaf: the body may be on its step up to it yet)
+            if (m_Time <= ReachTime) m_Taken = on.Point;
+            else if (m_Act.Job == HandJob.Shove)
+            {
+                var eyes = m_Rig.EyesNow();
+                if (HandWorkRules.AtTheFace((on.Point - eyes).magnitude, (m_Taken - eyes).magnitude, m_Rig.transform.lossyScale.y)) { m_LetGo = true; return; }
+            }
             var pace = Quick;
-            pace.Lean = HandWorkRules.DoorLean;
+            pace.Stoops = m_Thing.Stoops;
+            bool own = m_Rig.Eyes != null;
+            pace.Lean = !m_Thing.Stoops ? HandWorkRules.DoorLean : own ? HandWorkRules.StoopLean : HandWorkRules.PressLean;
+            if (own) pace.Deepest = HandWorkRules.StoopDrop;
             pace.HeldOut = HandWorkRules.HeldOut(Stretch);
+            (m_Gripped, m_Grips) = (m_Grips, 1f - pace.HeldOut);
             if (m_Act.Job == HandJob.Lever && on.Radius > 0f) m_Rig.Reach.Grip(m_Act.Left, on.Point, on.Along, on.Normal, on.Radius, pace);
             else m_Rig.Reach.Touch(m_Act.Left, on.Point, on.Normal, HandShape.Flat, palm: true, pace: pace);
+            if (!m_Act.Left && beside.Job == HandJob.Lever) m_Rig.Reach.Grip(true, beside.Point, beside.Along, beside.Normal, beside.Radius, pace);
         }
 
         /// <summary>A leaf is let go this much farther out than it is taken (in arm's lengths): the body's sway does not open the hand.</summary>
@@ -361,7 +410,7 @@ namespace Stealth.Player
             if (m_Near && (m_Flips || m_Terminal.KnobTurns)) (m_Lingers, m_Flips) = (HandWorkRules.KnobLingers, false);
             else if (m_OnKnob && m_Rig.Reach.There(false)) m_Lingers = Mathf.Max(0f, m_Lingers - dt);
             bool holds = m_Near && m_Lingers > 0f, on = holds && m_OnKnob && m_Rig.Reach.There(false);
-            m_Terminal.HandAtKnob(on);
+            m_Terminal.HandAtKnob(on, walks: !m_Near);
             if (!m_Near) { m_OnKnob = m_AtKnob = false; return; }
             bool comes = !m_AtKnob || !m_Rig.Reach.Reaching(false);
             if (comes || holds != m_OnKnob) m_KnobTime = comes ? ToKnob : holds ? BackToKnob : OffKnob;

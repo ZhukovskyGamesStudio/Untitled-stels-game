@@ -139,6 +139,7 @@ namespace Stealth.Level
                     pool = new List<int>(kiosk ? Spares() : desks);
                 }
                 if (pool.Count == 0) continue; // (nothing left for this kind)
+                if (kiosk && pool.FindAll(d => StandRoom.InTheWay(l, d) < 0) is { Count: > 0 } roomy) pool = roomy;
                 int pick = pool[rng.Next(pool.Count)];
                 if (l.Terminals.Count > 0)
                 {
@@ -155,20 +156,17 @@ namespace Stealth.Level
                 }
                 (kiosk ? spares : doctor ? doctors : desks).Remove(pick);
                 var p = l.Props[pick];
-                // (an advanced workstation's or a doctor's desk's loot lay on its own top: the console's is higher and has its box there)
-                if (p.Kind is PropKind.AdvancedPc or PropKind.DoctorDesk)
-                {
-                    var top = PropFootprints.FootAt(p.Kind, p.Position, p.RotationY);
-                    l.ItemSpots.RemoveAll(q => q.y > p.Position.y + 0.5f && q.y < p.Position.y + 1.5f && top.Contains(new Vector2(q.x, q.z)));
-                }
+                if (kiosk || p.Kind is PropKind.AdvancedPc or PropKind.DoctorDesk) ClearTop(l, p);
                 p.Kind = PropKind.Terminal;
                 l.Props[pick] = p;
                 l.Terminals.Add((pick, kind));
-                if (kiosk) l.KioskTerminals.Add(pick);
+                if (!kiosk) continue;
+                l.KioskTerminals.Add(pick);
+                StandRoom.SetAside(l, pick);
             }
             // a charging room's overload terminal: in its zones (the core), the desk or kiosk spot nearest the room but never
             // in a charging room (it works from afar: its screen shows the room) — none there, that room has none; a stand
-            // always (one look for it, not the robots' console)
+            // always (one look for it, not the robots' console), with room to stand before it where there is such a spot
             var overZones = s.ZonesOf(TerminalKind.Overload);
             foreach (int room in l.ChargingRooms)
             {
@@ -183,6 +181,8 @@ namespace Stealth.Level
                         var p = l.Props[d].Position;
                         if (!DangerZones.In(l, overZones, p) || l.IsChargingRoom(l.Plan.RoomAt(p + Vector3.up * 0.3f)?.Id ?? -1)) continue;
                         float far = new Vector2(p.x - at.x, p.z - at.z).magnitude + Mathf.Abs(p.y - at.y) * 2f;
+                        if (far >= best) continue;
+                        if (StandRoom.InTheWay(l, d) >= 0) far += Cramped;
                         if (far < best) { best = far; pick = d; kiosk = stand; }
                     }
                 }
@@ -191,14 +191,27 @@ namespace Stealth.Level
                 if (pick < 0) continue;
                 (kiosk ? spares : desks).Remove(pick);
                 var t = l.Props[pick];
+                ClearTop(l, t);
                 t.Kind = PropKind.Terminal;
                 l.Props[pick] = t;
                 l.Terminals.Add((pick, TerminalKind.Overload));
                 l.KioskTerminals.Add(pick);
                 l.OverloadRooms[pick] = room;
+                StandRoom.SetAside(l, pick);
             }
             consoles.AddRange(leftover);
             foreach (int i in consoles) Idle(l, i);
+        }
+
+        /// <summary>A stand with no room to stand before it counts so much farther off than it is, metres: only where there is no other.</summary>
+        const float Cramped = 10000f;
+
+        /// <summary>The loot on a piece that a terminal takes the place of goes with it: an advanced workstation's and a doctor's desk's lay on their own tops (a console's is higher and has its box there), and a stand has no top at all.</summary>
+        internal static void ClearTop(LevelLayout l, in PropPlacement desk)
+        {
+            var top = PropFootprints.FootAt(desk.Kind, desk.Position, desk.RotationY);
+            float floor = desk.Position.y;
+            l.ItemSpots.RemoveAll(q => q.y > floor + 0.5f && q.y < floor + 1.5f && top.Contains(new Vector2(q.x, q.z)));
         }
 
         /// <summary>The shop's paint booth: its one door widened for a car (it is driven in), remembered for its big sliding door.</summary>

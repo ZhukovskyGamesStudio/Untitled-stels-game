@@ -20,6 +20,10 @@ namespace Stealth.Player
         Screws,
         /// <summary>Both hands on a terminal's keyboard, a finger on its screen when it has none (a kiosk), or a hand on its power dial.</summary>
         Keys,
+        /// <summary>The key in the right hand goes into its lock and turns there.</summary>
+        Turn,
+        /// <summary>A blow that knocks a piece of furniture open (<see cref="HitRules"/>): the whole body's, by the fist, the foot, the hip or the head.</summary>
+        Hit,
     }
 
     /// <summary>
@@ -38,7 +42,7 @@ namespace Stealth.Player
         /// <summary>
         /// A press, a lever, a shove: counts up with each (the same key pressed twice is two acts). At the screws: how many
         /// <see cref="Steps"/>ths of the work are done. At a terminal typed at: 1 while the fingers do not pause; at one that is
-        /// read (a map, a kiosk): counts up with each flip of what it shows.
+        /// read (a map, a kiosk): counts up with each flip of what it shows. A blow: which one it is (<see cref="HitRules.Count"/>).
         /// </summary>
         public readonly int Count;
 
@@ -51,7 +55,7 @@ namespace Stealth.Player
             Count = count;
         }
 
-        const int JobBits = 3, KindBits = 6, CountBits = 4;
+        const int JobBits = 4, KindBits = 6, CountBits = 4;
         const int KindAt = JobBits + 1, CountAt = KindAt + KindBits, IndexAt = CountAt + CountBits;
 
         /// <summary>How many different counts there are.</summary>

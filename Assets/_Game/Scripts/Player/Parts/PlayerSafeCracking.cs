@@ -101,7 +101,7 @@ namespace Stealth.Player
             if (m_Player.Cracking == null)
             {
                 m_Player.DialSafe = -1;
-                if (m_Player.SafeTarget == null || !Controls.Pressed(GameAction.Interact) || m_Player.CursorMode) return;
+                if (m_Player.SafeTarget == null || !Controls.Pressed(GameAction.Interact) || m_Player.CursorMode || m_Player.FurnitureHit.Strikes) return;
                 m_Player.Cracking = DialOf(m_Player.SafeTarget); // the digits found before are still found
                 m_Player.Cracking.SetDial(m_Player.SafeTarget.ShownTurn * m_Player.Cracking.DialSize); // (from where the dial stands on the door)
                 m_Player.CrackingSafe = m_Player.SafeTarget;

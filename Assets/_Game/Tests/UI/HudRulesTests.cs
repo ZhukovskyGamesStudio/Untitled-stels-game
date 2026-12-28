@@ -170,6 +170,22 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void FurnitureThatABlowOpensHintsItsKeyBeforeTheQuietOne()
+        {
+            PromptContext At(string drawer, float blow = 0f, bool cursor = false) => new() { Playing = true, Knockable = true, Storage = drawer, HitProgress = blow, CursorMode = cursor };
+            var c = At(null);
+            Assert.AreEqual(ReticleIcon.Dot, ReticleRules.Choose(c).Icon, "its carcass looked at: nothing to press E on");
+            var hints = Hints(c);
+            Assert.AreEqual(1, hints.Count);
+            Assert.AreEqual(Controls.Get(GameAction.HitOpen), hints[0].Key);
+            hints = Hints(At("open"));
+            Assert.AreEqual(Controls.Get(GameAction.Interact), hints[^1].Key, "a drawer under the crosshair: E last, the nearest to the eye");
+            Assert.AreEqual(Controls.Get(GameAction.HitOpen), hints[^2].Key);
+            Assert.AreEqual(0.6f, ReticleRules.Choose(At("open", 0.6f)).Progress, 1e-4f, "the ring fills while the key is held");
+            Assert.IsFalse(Hints(At("open", cursor: true)).Any(h => h.Key.Equals(Controls.Get(GameAction.HitOpen))));
+        }
+
+        [Test]
         public void ReviveBeatsEverythingAndShowsTheHold()
         {
             var c = Idle;

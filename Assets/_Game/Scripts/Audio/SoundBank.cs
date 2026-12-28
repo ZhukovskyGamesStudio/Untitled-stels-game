@@ -95,6 +95,8 @@ namespace Stealth.Audio
         [SerializeField] internal AudioClip DoorHeavyOpen, DoorHeavyShut;
         [Tooltip("Furniture that opens: a wooden drawer and cupboard, a steel one.")]
         [SerializeField] internal AudioClip DrawerOpen, DrawerClose, SteelDrawerOpen, SteelDrawerClose, CupboardOpen, CupboardClose, SteelCupboardOpen, SteelCupboardClose;
+        [Tooltip("A blow that knocks furniture open: on wood, on sheet steel.")]
+        [SerializeField] internal AudioClip FurnitureHitWood, FurnitureHitSteel;
         [Tooltip("A light switch; the shaft's iron lid; a vent's grille coming off.")]
         [SerializeField] internal AudioClip SwitchOn, SwitchOff, HatchOpen, GrilleOff;
         [Tooltip("Ticks while a player works at something with E held: hacking (a robot, a terminal), picking a lock, unscrewing a grille.")]

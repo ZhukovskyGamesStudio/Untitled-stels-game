@@ -86,6 +86,18 @@ namespace Stealth.Tests
             }
             var near = eyes + new Vector3(0f, -0.1f, 0.25f);
             Assert.Less((HandMotion.RoundEyes(near, near, eyes, 1f) - near).magnitude, 1e-5f, "a place nearer than that is still got to");
+            // let go of a place right before them: out to where a hand passes, then on, with no jump
+            var close = eyes + new Vector3(0f, 0.05f, 0.1f);
+            Vector3 Back(float t) => Vector3.Lerp(close, new Vector3(-0.25f, 0.9f, 0.05f), HandMotion.MinJerk(t));
+            was = HandMotion.RoundEyes(Back(0f), close, eyes, 1f, 0f);
+            Assert.Less((was - close).magnitude, 1e-5f, "from where it is");
+            for (float t = 0.01f; t <= 1f; t += 0.01f)
+            {
+                var now = HandMotion.RoundEyes(Back(t), close, eyes, 1f, t);
+                if (t > 0.41f) Assert.GreaterOrEqual((now - eyes).magnitude, HandMotion.EyesClear - 1e-4f, $"{t:0.00} of the way back");
+                Assert.Less((now - was).magnitude, 0.03f, $"{t:0.00}: no jump");
+                was = now;
+            }
         }
 
         [Test]

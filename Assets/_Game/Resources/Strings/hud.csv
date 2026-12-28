@@ -16,6 +16,7 @@ inventory.body,Снаряжение,Gear
 inventory.full_charge,Фонарик заряжен,Flashlight is full
 hint.drawer.open,открыть ящик,open drawer
 hint.drawer.close,закрыть ящик,close drawer
+hint.hit_open,вскрыть ударом,knock it open
 hint.locker.open,открыть дверцу,open the door
 hint.locker.close,закрыть дверцу,close the door
 hint.terminal,терминал,terminal

@@ -39,6 +39,8 @@ namespace Stealth.Player
             /// <summary>A touch: the point and the surface's normal, by the fingertip or by the palm (<see cref="Touch"/>).</summary>
             public bool Touches, ByPalm;
             public Vector3 Point, Normal;
+            /// <summary>How the palm lies on it (<see cref="HandContact.Slant"/>): once it is on it stays so, whichever way the leaf under it turns.</summary>
+            public float Slant;
             /// <summary>A bar taken in the fist (<see cref="Grip"/>): <see cref="Point"/> is its middle.</summary>
             public bool Grips;
             public RimGrip Bar;
@@ -54,6 +56,9 @@ namespace Stealth.Player
             /// <summary>Going back to the take: the share of the way back gone, and how long it takes, seconds.</summary>
             public float Back, BackTime;
             public Quaternion? LastTurn;
+            /// <summary>From one thing touched or held straight to another: the turn and the shape it had there, which go over into the new ones on the way.</summary>
+            public Quaternion? FromTurn;
+            public HandShape? FromShape;
             /// <summary>How much of its turn the hand had (<see cref="ReachPace.HeldOut"/>: the rest straight on its forearm).</summary>
             public float LastTurned;
             /// <summary>The way began at the take's own hand (not from another place): the arm is taken over from it, not at once.</summary>
@@ -65,6 +70,8 @@ namespace Stealth.Player
             /// <summary>The place the body stoops for (<see cref="ReachPace.Stoops"/>): it comes after the hand's, unhurriedly.</summary>
             public Vector3 StoopsFor;
             public bool Stooping;
+            /// <summary>Its place on the thing itself, however little of the way there the hand is held out (<see cref="ReachPace.HeldOut"/>).</summary>
+            public Vector3 Whole;
             /// <summary>Where the hand was drawn last frame, and how fast it went (world).</summary>
             public Vector3 Drawn, Speed;
             public bool DrawnKnown;
@@ -209,6 +216,19 @@ namespace Stealth.Player
             return 0f;
         }
 
+        /// <summary>
+        /// How far all of the turn its place asks for would bend a hand on its forearm as that is drawn, degrees: one held out
+        /// to it has only a part of it yet (<see cref="ReachPace.HeldOut"/>). The twist is the forearm's own. No turn asked: 0.
+        /// </summary>
+        internal float GripBend(bool left)
+        {
+            if ((left ? m_Left : m_Right).LastTurn is not { } turn) return 0f;
+            var fore = left ? m_Rig.m_ForearmL : m_Rig.m_ForearmR;
+            foreach (var f in m_Rig.Forearms)
+                if (f.Bone == fore) return Vector3.Angle(f.Axis, Quaternion.Inverse(fore.rotation) * turn * Quaternion.Inverse(f.HandRest) * f.Axis);
+            return 0f;
+        }
+
         /// <summary>Whether a hand is at its place: its way done, not on its way back.</summary>
         public bool There(bool left)
         {
@@ -221,16 +241,45 @@ namespace Stealth.Player
 
         /// <summary>
         /// A thing out of reach yet (<see cref="ReachPace.HeldOut"/>): the hand's place is before it on the arm's way to it, the elbow
-        /// a little bent.
+        /// a little bent. A body going down to it: from the shoulder as it is bent, not as the take has it upright — the hand
+        /// hung in the air by the face as that came down.
         /// </summary>
         void HoldOut(ref Hand hand, bool left)
         {
             if (hand.Pace.HeldOut <= 0f || !Arm(left, out var shoulder, out float arm)) return;
+            if (hand.Pace.Stoops) shoulder += left ? m_BentLeft : m_BentRight;
             hand.Place = Vector3.Lerp(hand.Place, shoulder + Vector3.ClampMagnitude(hand.Place - shoulder, arm * OutShare), hand.Pace.HeldOut);
+        }
+
+        /// <summary>
+        /// Where a place will be for the body once the step it is on is done: it bows for how low the thing is, not for what it is
+        /// walking up to — bowed and straight again in half a second, the owner's view nodded.
+        /// </summary>
+        Vector3 SteppedUpTo(Vector3 place, bool left)
+        {
+            if (!Arm(left, out var shoulder, out _)) return place;
+            var over = Vector3.ProjectOnPlane(place - shoulder, m_Rig.transform.up);
+            float far = over.magnitude;
+            return far < 1e-3f ? place : place - over * (Mathf.Clamp(Vector3.Dot(m_Going, over / far) * StepAhead, 0f, Mathf.Max(0f, far - StepsTo * m_Rig.transform.lossyScale.y)) / far);
+        }
+
+        Vector3 m_Going, m_StoodAt;  // how fast the body goes over the floor (world, metres a second), and where it stood a frame ago
+        bool m_StoodKnown;
+        /// <summary>A quick step goes on for this long at its pace, seconds, and ends this far from the thing, metres; nobody walks up to one faster than this, metres a second (put somewhere else).</summary>
+        const float StepAhead = 0.25f, StepsTo = 0.4f, StepFastest = 4f;
+
+        void Going()
+        {
+            var now = m_Rig.transform.position;
+            var gone = Vector3.ProjectOnPlane(now - m_StoodAt, m_Rig.transform.up);
+            m_Going = !m_StoodKnown || m_Rig.m_Dt <= 1e-5f || gone.magnitude > StepFastest * m_Rig.m_Dt ? Vector3.zero : gone / m_Rig.m_Dt;
+            (m_StoodAt, m_StoodKnown) = (now, true);
         }
 
         /// <summary>A hand held out to what it does not reach yet is this far from its shoulder, in arm's lengths.</summary>
         const float OutShare = 0.82f;
+
+        Vector3 m_BentLeft, m_BentRight;  // how far the bent body took each shoulder a frame ago (world)
 
         /// <summary>A touch made a place for the wrist and a turn for the hand, from the shoulder's way to the point (in by the tap's depth).</summary>
         void Place(ref Hand hand, bool left, Transform wrist)
@@ -248,7 +297,12 @@ namespace Stealth.Player
             }
             var approach = hand.Point - shoulder.position;
             Vector3 finger, palm;
-            if (hand.ByPalm) HandContact.Flat(hand.Normal, approach, rig.transform.up, out finger, out palm);
+            if (hand.ByPalm)
+            {
+                bool planted = hand.Busy && hand.Back <= 0f && hand.Pace.Mark == hand.Mark && hand.Path.Done >= ShapeLead && !float.IsNaN(hand.Slant);
+                if (!planted) hand.Slant = HandContact.Slant(hand.Normal, approach, rig.transform.up, rig.transform.right, left);
+                HandContact.Flat(hand.Normal, approach, rig.transform.up, hand.Slant, out finger, out palm);
+            }
             else HandContact.Tip(hand.Normal, approach, rig.transform.up, out finger, out palm);
             var turn = HandContact.Turn(along, palmLocal, finger, palm);
             var contact = hand.ByPalm ? rig.Fingers.PalmMiddle(left) : rig.Fingers.Tip(left, hand.Shape ?? HandShape.Point);
@@ -285,7 +339,7 @@ namespace Stealth.Player
             m_Left = m_Right = default;
             m_HelpLeft = m_HelpRight = default;
             m_Bent = default;
-            m_EyesMoved = Vector3.zero;
+            m_BentLeft = m_BentRight = m_EyesMoved = Vector3.zero;
             m_Leant = 0f;
         }
 
@@ -296,6 +350,7 @@ namespace Stealth.Player
             {
                 if (hand.Tapping && (hand.Tapped += dt) >= HandContact.TapTime) hand.Tapping = false;
                 if (hand.Touches || hand.Grips) Place(ref hand, left, wrist);
+                hand.Whole = hand.Place;
                 HoldOut(ref hand, left);
                 var from = hand.DrawnKnown ? hand.Drawn : wrist.position;
                 // a place with a mark of its own is the same place wherever it goes; one without is another one when it jumps
@@ -303,6 +358,10 @@ namespace Stealth.Player
                     || (hand.Pace.Mark == 0 && (hand.Place - hand.Path.To).sqrMagnitude > NewWay * NewWay);
                 if (another)
                 {
+                    // (let go of a louvre for the thigh, the hand turned over and opened in one frame)
+                    bool over = hand.Busy && hand.Back <= 0f && (hand.Touches || hand.Grips);
+                    var (turn, shape) = (over ? TurnOf(hand) : null, over ? ShapeOf(hand) : null);
+                    (hand.FromTurn, hand.FromShape) = (turn, shape);
                     hand.Fresh = !hand.Busy;
                     // (the arm is all the way's from where it was drawn; the turn was as much of it as the arm)
                     hand.Began = hand.Had;
@@ -350,6 +409,20 @@ namespace Stealth.Player
 
         /// <summary>The share of the way back the hand takes to come off the surface it touched.</summary>
         const float LiftShare = 0.4f;
+
+        /// <summary>How the hand is turned now: as its place asks, come over from the turn at the place before.</summary>
+        static Quaternion? TurnOf(in Hand hand) => hand is { FromTurn: { } from, LastTurn: { } to } ? Quaternion.Slerp(from, to, Over(hand)) : hand.LastTurn;
+
+        /// <summary>...and its shape; one closed round a bar is a hook.</summary>
+        static HandShape? ShapeOf(in Hand hand)
+        {
+            if (hand.LastShape is not { } to) return null;
+            if (hand.FromShape is { } from) to = HandShape.Lerp(from, to, Over(hand));
+            return hand.Had.Closed > 0f ? HandShape.Lerp(to, HandShape.Hooked, hand.Had.Closed) : to;
+        }
+
+        /// <summary>How far it has come over from the turn and the shape at the place before; let go half way, it stays as it is.</summary>
+        static float Over(in Hand hand) => HandMotion.MinJerk(hand.Path.Done / ShapeLead);
 
         /// <summary>How big the place a hand let go of goes back to is, metres: loose, but not flung.</summary>
         const float BackWidth = 0.05f;
@@ -400,11 +473,13 @@ namespace Stealth.Player
             m_Leant = 0f;
             var rig = m_Rig;
             rig.BindBones();
+            Going();
             if (rig.HandR != null) Go(ref m_Right, false, rig.HandR, rig.m_Dt);
             if (rig.m_HandL != null) Go(ref m_Left, true, rig.m_HandL, rig.m_Dt);
             var helpLeft = m_HelpLeft;
             var helpRight = m_HelpRight;
             m_HelpLeft = m_HelpRight = default; // (asked for every frame)
+            m_BentLeft = m_BentRight = Vector3.zero;
             if (!m_Left.Busy && !m_Right.Busy && helpLeft.Weight <= 0f && helpRight.Weight <= 0f && m_Bent.Upright) { m_Bent = default; return; }
             var hips = rig.Hips;
             if (hips == null || rig.HeadBone == null) return;
@@ -420,6 +495,8 @@ namespace Stealth.Player
             var before = rig.EyesNow();
             var look = rig.HeadBone.rotation;
             var stands = new Stands(rig);
+            Arm(true, out var stoodLeft, out _);
+            Arm(false, out var stoodRight, out _);
             var bend = new Bent { Bow = help.Axis * help.Lean, Drop = help.Drop };
             // the loins and the chest bend about their own joints, higher than the hips: the shoulder came less far than the
             // rule had it — the rest is the hips' (asked again of the bones as they are then)
@@ -435,6 +512,8 @@ namespace Stealth.Player
             m_Bent.Follow(bend, Heavy, rig.m_Dt);
             Bend(m_Bent, size);
             m_Leant = m_Bent.Lean;
+            if (Arm(true, out var left, out _)) m_BentLeft = left - stoodLeft;
+            if (Arm(false, out var right, out _)) m_BentRight = right - stoodRight;
             rig.PutFeetBack();
             rig.HeadBone.rotation = look;
             m_EyesMoved = rig.EyesNow() - before;
@@ -548,13 +627,16 @@ namespace Stealth.Player
             float most = hand.Pace.Lean > 0f ? hand.Pace.Lean : !steady ? ReachRules.MostLean : seen ? SeenLean : SteadyLean;
             // (a quick hand's way is too short to bend by: the trunk goes at its own pace, and from one key to the next stays as it is)
             float share = steady ? SteadyWeight(hand) : BodyWeight(hand);
-            float deepest = !steady || (seen || hand.Pace.Stoops) && !m_Rig.Crouches ? float.MaxValue : 0f;
-            var to = hand.Path.To;
+            float deepest = steady && (m_Rig.Crouches || !seen && !hand.Pace.Stoops) ? 0f : hand.Pace.Deepest > 0f ? hand.Pace.Deepest * m_Rig.m_Size : float.MaxValue;
+            // (a low thing is out of reach just because the body has not gone down to it yet)
+            var to = hand.Pace.Stoops ? hand.Whole : hand.Path.To;
             if (hand.Pace.Stoops || hand.Stooping && hand.Back > 0f)
             {
                 // (from key to key: the rows of a pad are hand's breadths apart, the hips jumped up and down with every key)
                 to = hand.StoopsFor = hand.Stooping ? Vector3.Lerp(hand.StoopsFor, to, 1f - Mathf.Exp(-StoopFollow * m_Rig.m_Dt)) : to;
                 hand.Stooping = true;
+                // (after the easing: before it, it came too late for a step of a quarter of a second)
+                if (hand.Back <= 0f) to = SteppedUpTo(to, left);
             }
             else hand.Stooping = false;
             // (let go: no more help than it had — up from its knees, the body went down again after the low place its hand came from)
@@ -602,8 +684,8 @@ namespace Stealth.Player
         internal void Arms()
         {
             var rig = m_Rig;
-            if (m_Right.Busy) rig.ReachTo(false, PastTheEyes(m_Right), m_Right.LastTurn, Weight(m_Right), Turned(m_Right));
-            if (m_Left.Busy) rig.ReachTo(true, PastTheEyes(m_Left), m_Left.LastTurn, Weight(m_Left), Turned(m_Left));
+            if (m_Right.Busy) rig.ReachTo(false, PastTheEyes(m_Right), TurnOf(m_Right), Weight(m_Right), Turned(m_Right));
+            if (m_Left.Busy) rig.ReachTo(true, PastTheEyes(m_Left), TurnOf(m_Left), Weight(m_Left), Turned(m_Left));
             Shape(false, ref m_Right);
             Shape(true, ref m_Left);
             Drawn(ref m_Right, rig.HandR, rig.m_Dt);
@@ -611,7 +693,7 @@ namespace Stealth.Player
         }
 
         /// <summary>Where a hand is drawn (<see cref="At"/>): under its owner's eyes it goes round them (<see cref="HandMotion.RoundEyes"/>).</summary>
-        Vector3 PastTheEyes(in Hand hand) => m_Rig.Eyes != null ? HandMotion.RoundEyes(At(hand), hand.Path.To, m_Rig.Eyes.position, m_Rig.transform.lossyScale.y) : At(hand);
+        Vector3 PastTheEyes(in Hand hand) => m_Rig.Eyes != null ? HandMotion.RoundEyes(At(hand), hand.Path.To, m_Rig.Eyes.position, m_Rig.transform.lossyScale.y, hand.Back) : At(hand);
 
         /// <summary>
         /// The hand takes its shape on the way, done well before it gets there (the grasp opens and forms in flight); on a
@@ -621,7 +703,8 @@ namespace Stealth.Player
         {
             if (!hand.Busy) return;
             var fingers = m_Rig.Fingers;
-            if (hand.LastShape.HasValue) fingers.Put(left, hand.LastShape.Value, ShapeWeight(hand));
+            if (hand.LastShape is { } shape)
+                fingers.Put(left, hand.FromShape is { } from ? HandShape.Lerp(from, shape, Over(hand)) : shape, ShapeWeight(hand));
             if (hand.Grips) fingers.Wrap(left, hand.Bar, hand.Point, Closed(hand));
             if (hand.Touches) fingers.KeepOff(left, hand.Point, hand.Normal, !hand.ByPalm, Weight(hand) * hand.LastTurned);
         }
@@ -660,6 +743,8 @@ namespace Stealth.Player
         internal float Lean;
         /// <summary>Steady, but the thing may be low: the body goes down to it all the same, the knees too, under its owner's eyes as well — and stays down from one place to the next.</summary>
         internal bool Stoops;
+        /// <summary>...the hips no further than this, metres of a person of scale 1 (0: as far as it takes).</summary>
+        internal float Deepest;
         /// <summary>How far the thing is out of reach yet, 0…1: the hand is only held out to it, open, straight on its forearm (<see cref="HandWorkRules.HeldOut"/>).</summary>
         internal float HeldOut;
         /// <summary>The hand swings out this far on its way from where it hangs, and as it is let go, metres (world): round what it would go through (a knob above it). None: straight.</summary>

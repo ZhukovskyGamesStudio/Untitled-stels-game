@@ -189,11 +189,55 @@ namespace Stealth.Items
             Wake();
         }
 
+        /// <summary>
+        /// Server: the item is flung out of a piece of furniture that was knocked open. For a moment it does not meet what
+        /// it comes out of nor who struck it (<paramref name="past"/>): its parts fly open through the place it starts from,
+        /// and the person stands right before them.
+        /// </summary>
+        internal void FlyServer(Vector3 speed, Vector3 spin, List<Collider> past)
+        {
+            m_RidesIn = null;
+            ApplyPhysics(hidden: Taking);
+            if (Body == null || Body.isKinematic) return;
+            Body.linearVelocity = speed;
+            Body.angularVelocity = spin;
+            Meet(all: true); // (flung again out of the same drawer: what it did not meet then it meets now)
+            m_Past = new List<Collider>(past);
+            foreach (var c in m_Past) Meets(c, false);
+            m_PastUntil = Time.time + PastTime;
+            Wake();
+        }
+
+        List<Collider> m_Past;      // server: what it does not meet, flying out of its furniture, and until when
+        float m_PastUntil;
+
+        /// <summary>Flung out, it has left its furniture and who struck it behind within this long, seconds; what it still lies in then (a drawer it did not get clear of) it goes on not meeting, for this much longer it is asked.</summary>
+        const float PastTime = 0.6f, PastMost = 3f;
+
+        /// <summary>It meets again what it came out of; <paramref name="all"/>: else only what it is clear of by now — met while it lies in it, it was thrown off.</summary>
+        void Meet(bool all)
+        {
+            if (m_Past == null || Solid == null) return;
+            for (int i = m_Past.Count - 1; i >= 0; i--)
+            {
+                var c = m_Past[i];
+                if (!all && c != null && c.enabled && c.bounds.Intersects(Solid.bounds)) continue;
+                Meets(c, true);
+                m_Past.RemoveAt(i);
+            }
+            if (m_Past.Count == 0 || Time.time >= m_PastUntil + PastMost) m_Past = null;
+        }
+
+        void Meets(Collider c, bool meets)
+        {
+            if (Solid != null && Solid.enabled && c != null && c.enabled && c.gameObject.activeInHierarchy) Physics.IgnoreCollision(Solid, c, !meets);
+        }
+
         void Ride()
         {
             if (m_RidesIn == null) return;
             float left = m_RidesIn.Travel - m_RidesIn.OutBy(m_RidesPart);
-            transform.position = m_RideEnd - m_RidesIn.transform.forward * Mathf.Max(0f, left);
+            transform.position = m_RideEnd - m_RidesIn.Front * Mathf.Max(0f, left);
             if (left > 0.002f && Time.time < m_RideUntil) return;
             m_RidesIn = null;
             transform.position = m_RideEnd;
@@ -204,6 +248,7 @@ namespace Stealth.Items
         bool Step()
         {
             Ride();
+            if (m_Past != null && Time.time >= m_PastUntil) Meet(all: false);
             bool back = Taking && Time.time >= m_HiddenUntil;
             if (back)
             {
@@ -213,7 +258,7 @@ namespace Stealth.Items
                 ApplyPhysics(hidden: false);
             }
             UpdateMusic();
-            return back || Taking || m_RidesIn != null || (Shape == ItemCatalog.Speaker && Game.Session.ServerTime < PlayUntil);
+            return back || Taking || m_RidesIn != null || m_Past != null || (Shape == ItemCatalog.Speaker && Game.Session.ServerTime < PlayUntil);
         }
 
         bool m_Playing;

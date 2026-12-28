@@ -143,6 +143,7 @@ namespace Stealth.Player
             }
             UpdateBodyPose();
             m_Player.SafeCracking.ShowDial(); // (the safe's dial turns without a rig too)
+            m_Player.VaultPanels.ShowHand();
             if (Rig == null) return;
             UpdateBootsWorn();
             UpdateOwnLook();
@@ -401,7 +402,7 @@ namespace Stealth.Player
             bool atTerminal = (m_Player.UsingTerminal != null && !m_Player.UsingTerminal.HasTouch && !m_Player.UsingTerminal.HasDial) || (m_Player.Cracking != null && m_Player.CrackingSafe == null) || m_Player.AtConsole != null;
             bool stands = !m_Player.HandWork.SteppingUp && !m_Player.DeskSeat.Holds; // (walking up to its work first, or over to the chair)
             m_Player.Pose = m_Player.Downed ? BodyPose.None
-                : HumanMath.PoseOf(m_Player.Climbing, atTerminal && stands, Time.time < m_WorkingUntil && stands, m_Player.Tearing && m_Player.Netted, m_Player.HandWork.Kneels && stands, m_Player.DeskSeat.Sits);
+                : HumanMath.PoseOf(m_Player.Climbing, atTerminal && stands, Time.time < m_WorkingUntil && stands, m_Player.Tearing && m_Player.Netted, m_Player.HandWork.Kneels && stands, m_Player.DeskSeat.Sits, m_Player.FurnitureHit.Swings);
         }
 
         internal bool BodyShown;

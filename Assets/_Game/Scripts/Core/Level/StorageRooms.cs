@@ -134,6 +134,7 @@ namespace Stealth.Level
             }
             if (best < 0) return; // no desk: the door stays open (StorageTerminal −1)
             var t = l.Props[best];
+            TerminalPlan.ClearTop(l, t); // (it is a stand)
             t.Kind = PropKind.Terminal;
             l.Props[best] = t;
             l.Terminals.Add((best, TerminalKind.Doors));

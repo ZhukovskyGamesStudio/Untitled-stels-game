@@ -54,6 +54,7 @@ the shirt's lanyard, the cable on the cargo trousers, the tape on the headphones
 | Tab (hold) | "hands": a cursor, drag items between the backpack, its quick slots and the hand, the body's head, belt and feet slots (the panel at the right), the floor and the stash at the hatch; R rotates, T mirrors |
 | E (hold) | lift an ally (unconscious) · hack a device or a robot from behind or from the side (1.75 s, lasts 30 s; if you step away the progress is kept) |
 | 1 / 2 / 3 | take the thing in that quick slot (the row above the backpack) into the hand; the held thing goes into the slot; an empty slot takes the held thing back. Rebindable in Settings → Controls |
+| E / F (hold) at furniture | E — open one drawer or door, quietly · F — knock the whole piece open with a fist, a boot, a hip: everything flies out at once, and it is loud |
 | E at a hatch | open or close the shaft cover (like a crate or a shelf) |
 | E at a crate, a med table, a workbench, a keyed door | search a crate · lie down on the med table (hospital: cures every trauma, once per house) · auto bench (car workshop: car upgrades) · open a door with a key |
 | R | use the item in your hand — any of them: flashlight (on/off), first-aid kit, coffee, tablet, hammer, stunner (all robots and cameras in the house freeze for 10 s)…; the hint at the bottom right appears when there is something to use in your hand |

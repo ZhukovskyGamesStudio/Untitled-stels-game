@@ -10,7 +10,7 @@ using UnityEngine;
 namespace Stealth.Game
 {
     /// <summary>
-    /// The server's locks: a locked door hacked open, the storage room's door held open from inside by its exit button, drawers and lockers opened and shut (hidden loot inside, what lies in a drawer goes in with it), safes cracked or opened by their code.
+    /// The server's locks: a locked door hacked open, the storage room's door held open from inside by its exit button, drawers and lockers opened and shut (hidden loot inside, what lies in a drawer goes in with it), a whole piece of furniture knocked open, safes cracked or opened by their code.
     /// </summary>
     public sealed class GameLocks
     {
@@ -103,6 +103,44 @@ namespace Stealth.Game
             var (pos, rot) = storage.LootPose(part, loot.shape);
             var item = Session.Spawn(m_Game.ItemPrefab, pos, rot, go => go.GetComponent<WorldItem>().SetLook(loot.shape, loot.color));
             if (item != null) item.GetComponent<WorldItem>().RideServer(storage, part);
+        }
+
+        /// <summary>
+        /// Server: a player knocked a whole piece of furniture open with one blow (<see cref="HitRules"/>): every part of it is
+        /// open now, the drawers of a column all together, and what lay in them — hidden, or in a drawer that was out —
+        /// flies out into the room.
+        /// </summary>
+        internal void HitOpenServer(PlayerController player, int prop)
+        {
+            if (m_Game.Phase != RunPhase.Playing || player == null || player.Downed) return;
+            var storage = Items.Storage.ByIndex(prop);
+            if (storage == null || !storage.Knockable || Vector3.Distance(storage.transform.position, player.transform.position) > StorageReach) return;
+            var rng = new System.Random(LevelRandom.Mix(m_Game.Level.Seed, Salt.KnockedOut, prop));
+            var past = new List<Collider>(storage.GetComponentsInChildren<Collider>());
+            if (player.Controller != null) past.Add(player.Controller);
+            void Fling(WorldItem item, int part)
+            {
+                var (speed, spin) = HitRules.Throw(storage.Front, storage.Aside(part, player.transform.position), storage.Covered(part), rng, Tuning.Player.FurnitureHit);
+                item.FlyServer(speed, spin, past);
+            }
+            // (first what lies in drawers that are out: once all of them are, their places are others)
+            for (int part = 0; part < storage.PartCount; part++)
+            {
+                if (!storage.IsDrawer(part) || !storage.IsOpen(part)) continue;
+                var inside = storage.OpenInside(part);
+                foreach (var item in WorldItem.Around(inside.center, inside.extents.magnitude))
+                    if (!item.Taking && inside.Contains(item.transform.position)) Fling(item, part);
+            }
+            for (int part = 0; part < storage.PartCount; part++)
+            {
+                int key = OpenKeys.Storage(prop, part);
+                if (!m_Game.OpenedKeys.Add(key)) continue;
+                m_Game.OpenedKeys.Remove(OpenKeys.Ajar(prop, part));
+                if (!m_Game.Hidden.Remove(key, out var loot)) continue;
+                var (pos, rot) = storage.ThrownFrom(part, loot.shape);
+                var item = Session.Spawn(m_Game.ItemPrefab, pos, rot, go => go.GetComponent<WorldItem>().SetLook(loot.shape, loot.color));
+                if (item != null) Fling(item.GetComponent<WorldItem>(), part);
+            }
         }
 
         /// <summary>

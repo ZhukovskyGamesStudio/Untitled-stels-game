@@ -198,7 +198,7 @@ namespace Stealth.Player
             if (input.CrouchToggle) m_CrouchToggled = !m_CrouchToggled;
             if (input.Sprint && input.Move.y > 0.1f && m_CrouchToggled && CanStandUp()) m_CrouchToggled = false; // sprint stands up
             if (downed) m_CrouchToggled = false;
-            bool crouch = (input.CrouchHeld || m_CrouchToggled) && !downed;
+            bool crouch = (input.CrouchHeld || m_CrouchToggled) && !downed && !input.Upright;
             if (m_Tucked && (m_Controller.isGrounded || downed)) m_Tucked = false; // landed: the knees come down (BlockedByCeiling keeps it low if it must)
             if (m_Tucked) crouch = true;
             // (asked until the body is up: on its way it may walk under something low)

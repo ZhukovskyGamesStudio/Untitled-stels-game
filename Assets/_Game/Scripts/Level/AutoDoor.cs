@@ -66,6 +66,8 @@ namespace Stealth.Level
         [SerializeField] internal float SwingTime = VaultSwingTime;
         [Tooltip("The vault door's wheel (pivot on the disc's axis, local Z): spins before the door swings.")]
         [SerializeField] internal Transform Wheel;
+        /// <summary>How far the vault's wheel has been turned, degrees.</summary>
+        internal float WheelTurned => VaultWheelTurns * 360f * Mathf.SmoothStep(0f, 1f, m_Spin);
         [Tooltip("Padlocks on both faces, hung on the panels' seam: shown while a hackable lock holds the door.")]
         [SerializeField] internal Transform[] Padlocks;
         [Tooltip("The robots' electronic lock on both faces of the main leaf: shown on doors with such a lock, also once it is hacked.")]
@@ -342,7 +344,7 @@ namespace Stealth.Level
         float LeafSide(float way) => Swing == null ? 0f : BothWays ? way : 1f;
 
         /// <summary>A step up to it that leaves the doorway free: whoever stepped into it could not shut the door after a look (<see cref="DoorRoom.StepShare"/>).</summary>
-        internal Vector3 StepClear(Vector3 from, Vector3 step) =>
+        internal Vector3 StepClear(Vector3 from, Vector3 step) => Swing == null ? step : // (its panels go aside)
             step * DoorRoom.StepShare(Local(from), Local(from + step), Width, LeafSide(IsOpen ? m_Way : AwayFrom(transform.position, transform.forward, from)));
 
         /// <summary>
@@ -449,6 +451,13 @@ namespace Stealth.Level
             m_Open.Value = open;
             m_Way = way;
             ShowSwing(open, SecondForRobots ? 0f : open, way);
+        }
+
+        /// <summary>A vault door's wheel stands turned this share (0 .. 1) of its way round: for the films, as <see cref="StandAt"/>.</summary>
+        internal void StandWheel(float spin)
+        {
+            m_Spin = spin;
+            Wheel.localRotation = Quaternion.Euler(0f, 0f, -WheelTurned);
         }
 
         /// <summary>Slides the panels apart: <paramref name="open"/> 0 shut .. 1 open.</summary>
@@ -618,7 +627,7 @@ namespace Stealth.Level
                 if (Swing == null) ShowSlide(m_Open.Value);
                 else
                 {
-                    if (Wheel != null) Wheel.localRotation = Quaternion.Euler(0f, 0f, -VaultWheelTurns * 360f * Mathf.SmoothStep(0f, 1f, m_Spin));
+                    if (Wheel != null) Wheel.localRotation = Quaternion.Euler(0f, 0f, -WheelTurned);
                     ShowSwing(m_Open.Value, SecondForRobots ? m_OpenB.Value : m_Open.Value, m_Way);
                 }
                 if (moved) ShadowRests.Stir(this); // (out of the shadow cache while it moves)

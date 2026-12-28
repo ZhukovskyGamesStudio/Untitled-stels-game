@@ -6,6 +6,9 @@ namespace Stealth.Level
     /// <summary>The sewer gate's lever (on the exit's side): a press of E — not a hold — opens the gate for the car (<see cref="SewerGate"/>).</summary>
     public class GateLever : Interactable
     {
+        [Tooltip("The gate it opens: its handle turns under the hand.")]
+        [SerializeField] internal SewerGate Gate;
+
         public override UseKind Kind => UseKind.GateLever;
         /// <summary>
         /// Where the hands reach and the crosshair aims: the handle sticks out of the tunnel's wall, its pivot is in the
@@ -33,5 +36,21 @@ namespace Stealth.Level
             available = !World.IsOpened(OpenKeys.Gate);
             return available ? Loc.T("use.lever") : null;
         }
+
+        /// <summary>The fist on the handle's grip, which it pulls out and down.</summary>
+        public override HandJob HandFor(Vector3 from, bool hurry, out int side)
+        {
+            side = 0;
+            return Gate != null && Gate.Grip != null ? HandJob.Lever : HandJob.None;
+        }
+
+        public override HandPlace HandOn(HandJob job, int side) => Gate == null || Gate.Grip == null ? default
+            : new HandPlace { Job = job, Point = Gate.Grip.position, Along = Gate.Grip.right, Normal = transform.forward, Radius = GripRadius };
+
+        public override float OpenShare => Gate != null ? Gate.LeverDown : 0f;
+        internal override int StandsAs => World.IsOpened(OpenKeys.Gate) ? 1 : 0;
+
+        /// <summary>The grip's half thickness, metres (Tools/Blender/sewer.py).</summary>
+        const float GripRadius = 0.028f;
     }
 }

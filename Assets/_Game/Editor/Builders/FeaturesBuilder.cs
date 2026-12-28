@@ -187,7 +187,20 @@ namespace Stealth.EditorTools
             if (spokes != null) spokes.SetParent(wheel.transform, true);
             else Debug.LogWarning("[Builder] vault_door has no TrimWheel: run Tools/Blender/rooms2_special.py --only vault_door");
             door.Wheel = wheel.transform;
-            root.AddComponent<VaultHandle>().Door = door;
+            var handle = root.AddComponent<VaultHandle>();
+            handle.Door = door;
+            handle.BallRight = Ball(30f);
+            handle.BallLeft = Ball(150f);
+            // (rooms2_special.py: three spokes with a ball at 0.56 of the disc, at 30°, 150°, 270°; as deep as the mesh has it)
+            Vector3 Ball(float at)
+            {
+                var way = Quaternion.Euler(0f, 0f, at) * Vector3.right * (0.56f * grow);
+                var mesh = spokes != null ? spokes.GetComponent<MeshFilter>().sharedMesh : null;
+                var of = mesh == null ? new Vector3[0] : mesh.vertices.Select(v => wheel.transform.InverseTransformPoint(spokes.TransformPoint(v)))
+                    .Where(v => new Vector2(v.x - way.x, v.y - way.y).magnitude < 0.06f).ToArray();
+                if (of.Length == 0) { Debug.LogWarning($"[Builder] the vault's wheel has no ball at {at}°"); return Vector3.zero; }
+                return new Vector3(way.x, way.y, (of.Min(v => v.z) + of.Max(v => v.z)) / 2f);
+            }
             // the disc's collider: a round plate as thick as the disc (its bounds without the wheel), on an object of its own on the hinge
             var disc = leaf.GetComponentsInChildren<MeshRenderer>().OrderByDescending(r => r.bounds.size.x * r.bounds.size.y).First().bounds;
             var plate = Child(hinge.transform, "LeafCollider", new Vector3(-VaultDoorOffAxis * grow, VaultBoreCentre * grow, 0f)).AddComponent<MeshCollider>();
@@ -372,6 +385,7 @@ namespace Stealth.EditorTools
             // the leaves: hinged at the inner edges of the jambs, against the outer face, their glass and handles as modelled
             // (0.9 x 2.28 x 0.09) scaled to the opening; turned so the push bar faces in and the pull handle out at the meeting stiles
             float leafW = (clear - 2f * lining) / 2f, leafH = height - lining - 0.01f, hingeZ = wall / 2f + proud - 0.05f;
+            var bars = new List<DoorBar>(); // what a hand takes: each leaf's front, then its back (DoorHandle.Bars)
             Transform Leaf(string name, float side)
             {
                 var hinge = Child(root.transform, name, new Vector3(side * (clear / 2f - lining), 0f, hingeZ)).transform;
@@ -381,6 +395,10 @@ namespace Stealth.EditorTools
                 leaf.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
                 leaf.transform.localScale = new Vector3((side < 0f ? 1f : -1f) * leafW / 0.9f, leafH / 2.28f, 1f);
                 Paint(leaf, "PropAccent", "Metal", "StairGlass");
+                // (the model's own places, its X mirrored: the pull bar 0.39 from its middle and 0.09 off it, the push bar's face 0.068)
+                Vector3 On(float x, float y, float z) => hinge.InverseTransformPoint(leaf.transform.TransformPoint(new Vector3(-x, y, z)));
+                bars.Add(new DoorBar { On = Child(hinge, "PullA", On(0.39f, 1.15f, -0.045f)).transform, Middle = new Vector3(0f, 0f, 0.045f), Along = Vector3.up, Radius = 0.011f });
+                bars.Add(new DoorBar { On = DoorBuilder.PalmSpot(hinge, "PushB", On(0.2f, 1.02f, 0.068f), -1f) });
                 return hinge;
             }
             door.Swing = Leaf("LeafL", -1f);   // the left leaf turns by −SwingAngle about Y: its free edge (+X) out to +Z
@@ -395,7 +413,9 @@ namespace Stealth.EditorTools
             door.Padlocks = new Transform[0];
             door.LockUnits = new GameObject[0];
             door.UnitLamps = new Renderer[0];
-            root.AddComponent<DoorHandle>().Door = door;
+            var handle = root.AddComponent<DoorHandle>();
+            handle.Door = door;
+            handle.Bars = bars.ToArray();
             LevelPrefabBuilder.Muffles(root, SoundMaterial.Door);
             return root;
         }

@@ -13,8 +13,10 @@ namespace Stealth.Level
         [Tooltip("The shutter: it slides up by its height.")]
         [SerializeField] internal Transform Door;
         [SerializeField] internal Collider DoorCollider;
-        [Tooltip("The lever's handle: it flips when the gate opens.")]
+        [Tooltip("The lever's handle: it is pulled down when the gate opens.")]
         [SerializeField] internal Transform Handle;
+        [Tooltip("The middle of the handle's grip, a bar along its X; +Z out of the jamb.")]
+        [SerializeField] internal Transform Grip;
         [SerializeField] internal Light[] HazardLights;
         [Tooltip("The spot over the lever: red while the gate is shut, green once it opens.")]
         [SerializeField] internal Light LeverLight;
@@ -28,7 +30,13 @@ namespace Stealth.Level
 
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), EmissionId = Shader.PropertyToID("_EmissionColor");
 
-        OpenTween m_Open;
+        /// <summary>The handle is pulled this far down, degrees, in this long, seconds.</summary>
+        const float HandleTurn = 70f, HandleTime = 0.4f;
+
+        /// <summary>How far the lever is pulled down, 0…1.</summary>
+        internal float LeverDown => m_Lever.Smooth;
+
+        OpenTween m_Open, m_Lever;
         Vector3 m_Closed;
         Quaternion m_HandleRest;
 
@@ -65,7 +73,8 @@ namespace Stealth.Level
                 Audio.Sfx.At(Audio.Sfx.Bank?.GateOpen, transform.position + Vector3.up * 2f, 1f, Audio.Sfx.Group.Items);
             if (Door != null) Door.localPosition = m_Closed + Vector3.up * Lift * m_Open.Smooth;
             if (DoorCollider != null) DoorCollider.enabled = m_Open.Value < 0.6f;
-            if (Handle != null) Handle.localRotation = m_HandleRest * Quaternion.Euler(open ? 70f : 0f, 0f, 0f);
+            m_Lever.Step(open, Time.deltaTime, HandleTime);
+            if (Handle != null) Handle.localRotation = m_HandleRest * Quaternion.Euler(HandleTurn * m_Lever.Smooth, 0f, 0f);
             if (HazardLights != null)
                 foreach (var l in HazardLights)
                     if (l != null) LightSource.SetIntensity(l, !m_Open.Settled ? 3f * (Mathf.Sin(Time.time * 10f) > 0f ? 1f : 0.1f) : 0f);
