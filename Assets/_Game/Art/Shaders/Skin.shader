@@ -1,5 +1,5 @@
-// (lighting includes as of 2026-12-28: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl - a line to change when only an include did, so that builds see it)
-// The players' skin (AssetBuilder.HumanMaps): URP's Lit with a woman's face's own colour and the skin's paint — freckles, lips, the
+// (lighting includes as of 2026-12-28 b: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl - a line to change when only an include did, so that builds see it)
+// The players' skin (AssetBuilder.HumanMaps): Stealth/Lit's lighting with a woman's face's own colour and the skin's paint — freckles, lips, the
 // shadow round the eyes — laid over its albedo from baked maps, as much as the player's person has (SkinInput.hlsl).
 Shader "Stealth/Skin"
 {
@@ -128,74 +128,39 @@ Shader "Stealth/Skin"
             #pragma fragment LitRoomFragment
 
             // -------------------------------------
-            // Material Keywords
-            #pragma shader_feature_local _NORMALMAP
-            #pragma shader_feature_local _PARALLAXMAP
-            #pragma shader_feature_local _RECEIVE_SHADOWS_OFF
-            #pragma shader_feature_local _ _DETAIL_MULX2 _DETAIL_SCALED
-            #pragma shader_feature_local_fragment _SURFACE_TYPE_TRANSPARENT
-            #pragma shader_feature_local_fragment _ALPHATEST_ON
-            #pragma shader_feature_local_fragment _ _ALPHAPREMULTIPLY_ON _ALPHAMODULATE_ON
-            #pragma shader_feature_local_fragment _EMISSION
-            #pragma shader_feature_local_fragment _METALLICSPECGLOSSMAP
-            #pragma shader_feature_local_fragment _SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A
-            #pragma shader_feature_local_fragment _OCCLUSIONMAP
-            #pragma shader_feature_local_fragment _SPECULARHIGHLIGHTS_OFF
-            #pragma shader_feature_local_fragment _ENVIRONMENTREFLECTIONS_OFF
-            #pragma shader_feature_local_fragment _SCREENSPACEREFLECTIONS_OFF
-            #pragma shader_feature_local_fragment _SPECULAR_SETUP
-
-            // -------------------------------------
-            // Universal Pipeline keywords
-#if defined(UNITY_PLATFORM_META_QUEST)
-            #pragma multi_compile _ META_QUEST_LIGHTUNROLL
-#endif
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
-            #pragma multi_compile _ EVALUATE_SH_MIXED EVALUATE_SH_VERTEX
+            // Stealth/Lit's own (the same switches and variants): the ceiling fixtures' light and their highlight on the skin.
+            // Under URP's lighting it had the lamps from the room's probes alone, and a face in a lit room had no shine
+            #pragma dynamic_branch_local _ _NORMALMAP
+            #pragma dynamic_branch_local _ _DETAIL_MULX2 _DETAIL_SCALED
+            // (_ALPHATEST_ON is asked with #if by URP: the depth passes have it as a variant; here the same switch under its own name)
+            #pragma dynamic_branch_local_fragment _ _STEALTH_CUTOUT
+            // (a see-through layer of ours, a stain or a web. Not URP's _SURFACE_TYPE_TRANSPARENT, which also takes the corners' shade off;
+            // and not the material's _Surface: the number is a constant 0 in URP 17.7's SurfaceType.hlsl)
+            #pragma dynamic_branch_local_fragment _ _STEALTH_LAYER
+            #pragma dynamic_branch_local_fragment _ _EMISSION
+            #pragma dynamic_branch_local_fragment _ _METALLICSPECGLOSSMAP
+            #pragma dynamic_branch_local_fragment _ _OCCLUSIONMAP
+            #pragma dynamic_branch_local_fragment _ _ENVIRONMENTREFLECTIONS_OFF
+            // (as Stealth/Surface's)
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
-            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
-            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
-            #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
             #pragma multi_compile_fragment _ _SCREEN_SPACE_REFLECTION
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SHADOWS_PCSS
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
-            #pragma multi_compile_fragment _ _SCREEN_SPACE_IRRADIANCE
-            #pragma multi_compile_fragment _ _DBUFFER_MRT1 _DBUFFER_MRT2 _DBUFFER_MRT3
             #pragma multi_compile_fragment _ _LIGHT_COOKIES
             #pragma multi_compile _ _LIGHT_LAYERS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
-#if defined(UNITY_PLATFORM_META_QUEST)
-            #pragma multi_compile _ META_QUEST_ORTHO_PROJ
-            #pragma multi_compile _ META_QUEST_NO_SPOTLIGHTS_LIGHT_LOOP
-#endif
-            #include_with_pragmas "Packages/com.unity.render-pipelines.core/ShaderLibrary/FoveatedRenderingKeywords.hlsl"
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
-
-
-            // -------------------------------------
-            // Unity defined keywords
-            #pragma multi_compile _ LIGHTMAP_SHADOW_MIXING
-            #pragma multi_compile _ SHADOWS_SHADOWMASK
-            #pragma multi_compile _ DIRLIGHTMAP_COMBINED
-            #pragma multi_compile _ LIGHTMAP_ON
-            #pragma multi_compile_fragment _ LIGHTMAP_BICUBIC_SAMPLING
-            #pragma multi_compile_fragment _ REFLECTION_PROBE_ROTATION
-            #pragma multi_compile _ DYNAMICLIGHTMAP_ON
-            #pragma multi_compile _ USE_LEGACY_LIGHTMAPS
-            #pragma multi_compile _ LOD_FADE_CROSSFADE
-            #pragma multi_compile_fragment _ DEBUG_DISPLAY
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
-            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ProbeVolumeVariants.hlsl"
-
-            //--------------------------------------
-            // GPU Instancing
             #pragma multi_compile_instancing
-            #pragma instancing_options renderinglayer
-            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
-
+            #define STEALTH_LIT_OWN 1
             #include "SkinInput.hlsl"
-            #include "LitRoom.hlsl" // (URP's lit pass with the room's bounce light)
+            #include "LitRoom.hlsl" // (URP's lit pass with the room's light, the game's own lighting)
             ENDHLSL
         }
 

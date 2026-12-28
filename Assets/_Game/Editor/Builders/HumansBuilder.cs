@@ -1,4 +1,5 @@
 using Stealth.Player;
+using Stealth.Level;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -440,7 +441,7 @@ namespace Stealth.EditorTools
         static Material HumanMaps(string name, string who, string atlas, bool normal = true)
         {
             var m = FamiliesBuilder.LitAsset($"{HumansDataDir}/{name}.mat");
-            // the skin of the one model: its paint laid per player (Stealth/Skin over URP's Lit, the masks human.py baked)
+            // the skin of the one model: its paint laid per player (Stealth/Skin, the masks human.py baked)
             var paint = atlas == "skin" ? FamiliesBuilder.Tex($"{HumanTextures}/human_{who}_{atlas}_paint1.png") : null;
             var skin = paint != null ? Shader.Find("Stealth/Skin") : null;
             if (skin != null && m.shader != skin) m.shader = skin;
@@ -448,6 +449,10 @@ namespace Stealth.EditorTools
             {
                 m.SetTexture("_SkinSoftMap", FamiliesBuilder.Tex($"{HumanTextures}/human_{who}_{atlas}_soft_base.png"));
                 for (int i = 1; i <= 3; i++) m.SetTexture($"_SkinPaint{i}", FamiliesBuilder.Tex($"{HumanTextures}/human_{who}_{atlas}_paint{i}.png"));
+                // wet eyes mirror the room (its probe), the skin does not: its shine is the lamps' and the screen's (MirrorsBuilder leaves this shader alone)
+                bool eyes = !normal;
+                m.SetFloat(MaterialGloss.MirrorProperty, eyes ? 1f : 0f);
+                if (eyes) m.DisableKeyword(MaterialGloss.NoMirrorKeyword); else m.EnableKeyword(MaterialGloss.NoMirrorKeyword);
             }
             m.SetColor("_BaseColor", Color.white);
             m.SetTexture("_BaseMap", FamiliesBuilder.Tex($"{HumanTextures}/human_{who}_{atlas}_base.png"));

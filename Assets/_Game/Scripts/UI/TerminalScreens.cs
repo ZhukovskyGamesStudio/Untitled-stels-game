@@ -149,8 +149,8 @@ namespace Stealth.UI
             return best;
         }
 
-        LevelLayout m_Rehearsed;
-        SecurityTerminal m_Rehearsal;
+        /// <summary>The house's map terminal drawn once ahead, and whether that is done (this house's: gone with it).</summary>
+        readonly Scoped<(SecurityTerminal Terminal, bool Done)> m_Rehearsal = new(Scope.House);
 
         /// <summary>
         /// One redraw of a map terminal nobody is near yet, once a house as soon as it stands (under the loading's cover): its
@@ -159,14 +159,12 @@ namespace Stealth.UI
         SecurityTerminal Rehearsal()
         {
             if (!ActiveLevel.Ready || ActiveLevel.Layout == null || ActiveLevel.Root == null) return null;
-            if (m_Rehearsed != ActiveLevel.Layout)
-            {
-                m_Rehearsal = null;
+            if (m_Rehearsal.Value.Done) return null;
+            if (m_Rehearsal.Value.Terminal == null)
                 foreach (var t in SecurityTerminal.All)
                     // (this house's own: the one before may still be on its way out)
-                    if (t.Kind == TerminalKind.Map && t.Index >= 0 && t.transform.IsChildOf(ActiveLevel.Root.transform)) { m_Rehearsal = t; m_Rehearsed = ActiveLevel.Layout; break; }
-            }
-            return m_Rehearsal;
+                    if (t.Kind == TerminalKind.Map && t.Index >= 0 && t.transform.IsChildOf(ActiveLevel.Root.transform)) { m_Rehearsal.Value = (t, false); break; }
+            return m_Rehearsal.Value.Terminal;
         }
 
         /// <summary>The mask of floor <paramref name="i"/>'s map viewport on or off (off between the redraws' photographs).</summary>
@@ -256,7 +254,7 @@ namespace Stealth.UI
                 // every frame (ClipperRegistry.Cull 0.74 ms, 2026-12-04 profile); switching the canvases off instead rebuilt
                 // every piece on the way back on (44 ms frames twice a second)
                 for (int i = 0; i < Maps.Length; i++) Clip(i, false);
-                m_Rehearsal = null;
+                if (m_Rehearsal.Value.Terminal != null) m_Rehearsal.Value = (null, true);
                 return;
             }
             // this frame's picture: the camera square in front of its canvas (or of the kiosk's board), as wide as the screen

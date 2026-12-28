@@ -55,7 +55,7 @@ namespace Stealth.Game
         public static bool NoLampBake;
         /// <summary>Rays a frame for the rooms whose baked lamp shadows are baked anew (-rebakerays n; 0: LampBake.RaysAFrame; -rebakerays all, here −1: no limit, a room at once).</summary>
         public static int RebakeRays;
-        /// <summary>An alarm bakes its floor's lamp shadows anew, as it did until 2026-12-27 (scenario "alarm": to compare).</summary>
+        /// <summary>An alarm bakes the partly lit rooms' lamp shadows anew, as it did until 2026-12-27 (scenario "alarm": to compare).</summary>
         public static bool AlarmRebakes;
         /// <summary>The standing lamps draw their static shadows themselves instead of leaving them to the cache (StillLamps; perf runs).</summary>
         public static bool LiveStillLamps;

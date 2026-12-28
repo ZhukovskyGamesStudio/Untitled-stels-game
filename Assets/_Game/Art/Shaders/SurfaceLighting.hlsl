@@ -1,4 +1,4 @@
-// Stealth/Surface's and Stealth/Lit's own lighting, in the place of URP's UniversalFragmentPBR.
+// Stealth/Surface's, Stealth/Lit's and Stealth/Skin's own lighting, in the place of URP's UniversalFragmentPBR.
 //
 // What URP's mobile formula leaves out, and this puts back:
 //  * Fresnel on lamp light: Schlick's F from the half vector (URP folds it into a constant: a lamp's highlight on a wall

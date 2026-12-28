@@ -79,21 +79,23 @@ namespace Stealth.EditorTools
             Made("BunkerLocker", "powdercoat_matt", new Color(0.36f, 0.42f, 0.38f));
             Made("BunkerSteel", "steel", new Color(0.6f, 0.61f, 0.63f), 0.4f);
             Made("BunkerCanvas", "fabric", new Color(0.36f, 0.38f, 0.27f), 0.8f);        // tarps and covers: weathered olive
-            // breeze blocks: the scanned concrete wall, tinted to a block's grey
-            var blocks = FamiliesBuilder.LitAsset($"{MaterialsDir}/{Category}/BunkerBlocks.mat");
-            FamiliesBuilder.SetPbr(blocks, $"{FamiliesBuilder.ExternalTextures}/concrete_wall_006", new Color(1.25f, 1.24f, 1.2f), 0.3f);
-            EditorUtility.SetDirty(blocks);
             // the old facility's shell: board-formed concrete gone pale (walls over the paint, ceilings), the grey-green
-            // oil paint below, the worn floor slab — scanned surfaces, a repeat every few metres
-            void Scan(string name, string texture, Color tint, float smoothness, float tiling)
+            // oil paint below, the worn floor slab; the team's breeze blocks are the same concrete, a little greyer. In
+            // their own colours (Tools/Art/generate_concrete.py: under a tint the scans stayed brown, brown and black), a
+            // repeat every few metres
+            void Shell(string name, string surface, string texture, Color tint, float tiling)
             {
                 var m = FamiliesBuilder.LitAsset($"{MaterialsDir}/{Category}/{name}.mat");
-                FamiliesBuilder.SetPbr(m, $"{FamiliesBuilder.ExternalTextures}/{texture}", tint, smoothness, tiling);
+                SurfacesBuilder.SetSurface(m, surface, tint, 1f, wear: 0.5f, folder: $"{SurfacesBuilder.SurfaceTextures}/{texture}");
+                foreach (string map in new[] { "_BaseMap", "_BumpMap", "_MetallicGlossMap", "_OcclusionMap" }) m.SetTextureScale(map, Vector2.one * tiling);
+                // (what goes by the height over a storey's floor: the bunker's floors are at no storey's height)
+                foreach (string p in new[] { "_FloorDirt", "_WallBand", "_Contact" }) m.SetFloat(p, 0f);
                 EditorUtility.SetDirty(m);
             }
-            Scan("BunkerPoured", "concrete_wall_006", new Color(1.3f, 1.28f, 1.24f), 0.25f, 0.35f);
-            Scan("BunkerPaint", "peeling_painted_wall", new Color(0.72f, 0.84f, 0.76f), 0.35f, 0.5f);
-            Scan("BunkerScreed", "hangar_concrete_floor", new Color(0.9f, 0.89f, 0.86f), 0.4f, 0.3f);
+            Shell("BunkerBlocks", "scan_wall", "concrete_poured", new Color(0.93f, 0.94f, 0.95f), 0.3f);
+            Shell("BunkerPoured", "scan_wall", "concrete_poured", Color.white, 0.35f);
+            Shell("BunkerPaint", "scan_wall", "oil_paint", Color.white, 0.5f);
+            Shell("BunkerScreed", "scan_floor", "concrete_slab", Color.white, 0.3f);
             Glass(FamiliesBuilder.LitAsset($"{MaterialsDir}/{Category}/BunkerGlass.mat"), new Color(0.75f, 0.8f, 0.78f), 0.18f);
             // the AI's screens and tell-tales: amber
             Mat(Category, "BunkerScreen", new Color(0.18f, 0.1f, 0.03f), new Color(1.1f, 0.59f, 0.15f), smoothness: 0.85f); // (the AI's CRTs bloom a little: LightLeakTests)

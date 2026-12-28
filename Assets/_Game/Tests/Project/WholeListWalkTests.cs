@@ -55,7 +55,7 @@ namespace Stealth.Tests
             ["Level/RoomGIField.cs"] = (4, "the house's light is solved: every lamp (one of the four is the development read-out of a room's lamps, BalanceOf)"),
             ["Level/SecurityTerminal.cs"] = (1, "the list a terminal shows: all of them"),
             ["UI/MapView.cs"] = (4, "the open map shows them all"),
-            ["UI/TerminalScreens.cs"] = (1, "the house's two or three map terminals"),
+            ["UI/TerminalScreens.cs"] = (2, "the house's two or three map terminals: the nearest one, and once a house the one drawn ahead"),
         };
 
         [Test]

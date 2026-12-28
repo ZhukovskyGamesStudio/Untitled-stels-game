@@ -1,6 +1,6 @@
 // URP's own lit pass with the room's solved bounce light in it (RoomGI.hlsl), for what is not a Stealth/Surface: included
-// after an input file (URP's LitInput.hlsl or one of its stead). Stealth/Lit draws with the game's own lighting
-// (STEALTH_LIT_OWN: SurfaceLighting.hlsl), Stealth/Skin with URP's. The fragment is URP 17.7's LitPassFragment, less what no
+// after an input file (URP's LitInput.hlsl or one of its stead). Stealth/Lit and Stealth/Skin draw with the game's own lighting
+// (STEALTH_LIT_OWN: SurfaceLighting.hlsl). The fragment is URP 17.7's LitPassFragment, less what no
 // material of ours has (parallax, decals, clear coat): on a URP upgrade compare it with the new one.
 #ifndef STEALTH_LIT_ROOM_INCLUDED
 #define STEALTH_LIT_ROOM_INCLUDED

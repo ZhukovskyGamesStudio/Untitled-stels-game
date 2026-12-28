@@ -1576,7 +1576,8 @@ namespace Stealth.Level
             }
             var from = sky.transform.forward;
             var plan = m_Layout.Plan;
-            var holes = ActiveLevel.Layout == m_Layout ? ActiveLevel.Shell?.FloorHoles : null;
+            var standing = ActiveLevel.Layout; // (the holes knocked are the standing house's: none of them for a house solved ahead)
+            var holes = standing == m_Layout ? ActiveLevel.Shell?.FloorHoles : null;
             var ways = (plan.Openings.Count, holes?.Count ?? 0);
             if (from == m_SkyFrom && ways == m_SkyWays) return;
             m_SkyFrom = from;
