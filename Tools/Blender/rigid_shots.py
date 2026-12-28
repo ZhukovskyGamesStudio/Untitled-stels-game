@@ -1,5 +1,5 @@
 """Pictures of a machine without a skeleton (<root>/<robot>.blend with its maps; draft.blend, its dense shapes) beside a guard:
-blender.exe -b <root>/<robot>.blend --python-exit-code 1 --python Tools/Blender/rigid_shots.py -- <worker|drone|washer|camera|laser|spider> <out folder> [names of its views] [--wide 1400] [--samples 48]"""
+blender.exe -b <root>/<robot>.blend --python-exit-code 1 --python Tools/Blender/rigid_shots.py -- <a robot of VIEWS> <out folder> [names of its views] [--wide 1400] [--samples 48]"""
 import math
 import os
 import sys
@@ -8,8 +8,31 @@ import bpy
 from mathutils import Matrix as M, Vector as V
 
 ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../Assets/_Game/Art")
+
+
+def standing(h, wide=1.0):
+    """The usual views of a machine that stands on the floor, h metres high and about `wide` across."""
+    m, d = h * .5, max(h, wide * 1.15)
+    return {
+        "beside": ((2.3, -4.6, 1.55), (.42, 0, .92), 46, True),
+        "front": ((.95 * d, -1.85 * d, m + .55 * d), (0, 0, m), 45, False),
+        "side": ((2.5 * d, .02, m + .15 * d), (0, 0, m), 55, False),
+        "back": ((-1.1 * d, 1.75 * d, m + .60 * d), (0, 0, m), 45, False),
+        "right": ((-1.25 * d, -1.70 * d, m + .20 * d), (0, 0, m), 45, False),
+        "face": ((.30 * d, -1.05 * d, h * .95), (0, -.1, h * .72), 55, False),
+        "top": ((.75 * d, -.90 * d, h + .80 * d), (0, 0, h * .65), 45, False),
+    }
+
+
 # (how high it hovers, {where from, what at, the lens, with the guard})
 VIEWS = {
+    "listener": (0, standing(1.70, .9)),
+    "thumper": (0, standing(1.20, 1.4)),
+    "driller": (0, standing(1.35, 1.5)),
+    "exterminator": (0, standing(1.45, 1.0)),
+    "banshee": (.3, standing(2.05, .9)),
+    "salesman": (0, standing(1.95, .9)),
+    "repairman": (0, standing(1.15, .8)),
     "worker": (0, {
        "beside": ((2.3, -4.1, 1.55), (.42, 0, .80), 50, True),
         "front": ((1.55, -2.6, 1.15), (0, .03, .70), 45, False),

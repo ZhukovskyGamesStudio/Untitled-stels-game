@@ -32,6 +32,7 @@ namespace Stealth.Tests
             "SpiderBot.Status.Light", "LiveFloor.Status.Light", "LureRelay.Status.Light", // a device shows itself by its lamps (FieldBeamTests)
             "RobotController.Status.Light", // a blind robot shines none (FieldBeamTests: every seeing one has its light)
             "RobotBody.StatusLight",
+            "TripodRig.Robot",              // the listener's body on its own: RobotParts.Wire gives it its robot
             "SafeKey.Safe",                 // only a safe's keys: the conspiracy hatch's locks are not safes (SafeKey.Pad is set by its keypad)
             "GlowLamp.Picture",             // only a lamp with one shade has the eye's light in it
             "RoomLight.Halo",               // a ceiling grid's panel has no glow on the ceiling round it
@@ -252,8 +253,8 @@ namespace Stealth.Tests
                 foreach (var t in Load(path).GetComponentsInChildren<Transform>(true))
                 {
                     bool moving = t.name.StartsWith("AccentLeg") || t.name.StartsWith("AccentWheel") || t.name.StartsWith("AccentRotor");
-                    if (!moving || t.name.EndsWith(RobotAnimator.PivotSuffix)) continue;
-                    Assert.IsTrue(t.parent.name.EndsWith(RobotAnimator.PivotSuffix), $"{path}: {t.name} hangs on a pivot");
+                    if (!moving || t.name.EndsWith("Pivot")) continue; // (…_Pivot: turned by RobotAnimator; …Pivot: by the body's own component, RigidRobot)
+                    Assert.IsTrue(t.parent.name.EndsWith("Pivot"), $"{path}: {t.name} hangs on a pivot");
                 }
         }
 

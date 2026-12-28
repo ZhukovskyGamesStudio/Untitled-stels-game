@@ -76,6 +76,11 @@ namespace Stealth.Enemies
             if (body.Muzzle != null) robot.Muzzle = body.Muzzle;
             robot.Drone = body.GetComponent<DroneBody>();
             robot.Washer = body.GetComponent<WasherBody>();
+            if (body.TryGetComponent(out TripodRig tripod))
+            {
+                robot.Tripod = tripod;
+                tripod.Robot = robot;
+            }
             // what glows says what it senses (SecurityPalette.Glow): the lens is blue on a robot that sees; on a blind one
             // it is a lamp like the rest, which go with its hearing
             bool sees = Definition.Behaviour.Senses.HasEyes;

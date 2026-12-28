@@ -66,6 +66,10 @@ namespace Stealth.Enemies
         /// <summary>Fully tucked, a foot stands this share of its way in towards the point under the body.</summary>
         public const float TuckIn = 0.45f;
 
+        /// <summary>0…1: the model it carries has left the floor (a repairman up a wall): the feet go with that model, as they stand under it at rest.</summary>
+        [NonSerialized] internal float Carried;
+        [NonSerialized] internal Transform Carrier;
+
         AnimationSettings m_S = new();
         Vector3 m_LastPos, m_Velocity;
 
@@ -106,6 +110,8 @@ namespace Stealth.Enemies
             float speed = Vector3.ProjectOnPlane(m_Velocity, up).magnitude;
             var lead = Vector3.ProjectOnPlane(m_Velocity, up) * m_S.StepTime * 0.6f; // step a little ahead of the body
 
+            int may = Climbs ? StepTurns.None : Turn(lead, up);
+
             var give = Vector3.zero;
             foreach (var leg in Legs)
             {
@@ -115,7 +121,7 @@ namespace Stealth.Enemies
                 // one that no longer reaches its foot, or has it right under its hip, steps out of turn
                 float least = Climbs ? LegMath.LeastReach(leg.Upper, leg.Lower) : 0f, apart = (leg.Hip.position - leg.Planted).magnitude;
                 bool late = Climbs && leg.Ready && (apart > length * 0.98f || apart < least);
-                bool waits = leg.Ready && !teleport && !leg.Stepping && !leg.Loose && !late && !MayStep(leg.Group);
+                bool waits = leg.Ready && !teleport && !leg.Stepping && !leg.Loose && !late && !(Climbs ? MayStep(leg.Group) : leg.Group == may);
                 var normal = up;
                 bool holds = true;
                 var target = waits ? leg.Planted : Climbs ? Hold(leg, transform.TransformPoint(leg.RestFoot) + lead, up, 1f, out normal, out holds) : Ground(transform.TransformPoint(leg.RestFoot), up, length) + lead;
@@ -143,9 +149,10 @@ namespace Stealth.Enemies
                     leg.Ready = true;
                     leg.Normal = leg.Eased = normal;
                 }
-                if (!waits && !leg.Loose && !leg.Stepping && (late || LegMath.ShouldStep(leg.Planted, target, length * m_S.StepStride) && MayStep(leg.Group)))
+                if (!waits && !leg.Loose && !leg.Stepping && (late || LegMath.ShouldStep(leg.Planted, target, length * m_S.StepStride) && (Climbs ? MayStep(leg.Group) : leg.Group == may)))
                 {
                     leg.Stepping = true;
+                    m_LastGroup = leg.Group;
                     leg.StepT = 0f;
                     leg.From = leg.Planted;
                 }
@@ -182,7 +189,9 @@ namespace Stealth.Enemies
                     if (bent.sqrMagnitude < least * least) foot = leg.Hip.position + bent.normalized * least;
                     KeepKneeOut(leg, foot);
                 }
-                Solve(leg, foot, Climbs ? leg.Eased : Vector3.zero);
+                bool carried = Carried > 0f && Carrier != null;
+                if (carried) foot = Vector3.Lerp(foot, Carrier.TransformPoint(leg.RestFoot), Carried);
+                Solve(leg, foot, Climbs ? leg.Eased : Vector3.zero, carried ? Carrier : transform);
                 if (Climbs) RollShin(leg, foot, dt);
             }
             if (Legs.Length > 0) Give = give / Legs.Length;
@@ -191,14 +200,36 @@ namespace Stealth.Enemies
         /// <summary>How quickly a foot that holds nothing comes to its rest beside the body, a second.</summary>
         const float LooseRate = 14f;
 
-        /// <summary>A step under way can be joined by its group till this share of it.</summary>
-        const float JoinTill = 0.35f;
+        int m_LastGroup = 1;
 
-        /// <summary>No leg of the other group is in a step; climbing, its own group's step has only begun (joined late, and again, a group never let the other one step).</summary>
+        /// <summary>On a floor: the group that may begin a step in this frame (<see cref="StepTurns"/>).</summary>
+        int Turn(Vector3 lead, Vector3 up)
+        {
+            int stepping = StepTurns.None;
+            float furthest = 0f;
+            bool due0 = false, due1 = false;
+            foreach (var leg in Legs)
+            {
+                if (leg.Hip == null || leg.Knee == null || !leg.Ready) continue;
+                if (leg.Stepping)
+                {
+                    stepping = leg.Group;
+                    furthest = Mathf.Max(furthest, leg.StepT);
+                    continue;
+                }
+                var behind = Vector3.ProjectOnPlane(transform.TransformPoint(leg.RestFoot) + lead - leg.Planted, up); // (its ground is looked for when it steps)
+                if (!LegMath.ShouldStep(Vector3.zero, behind, (leg.Upper + leg.Lower) * m_S.StepStride)) continue;
+                if (leg.Group == 0) due0 = true;
+                else due1 = true;
+            }
+            return StepTurns.May(stepping, furthest, m_LastGroup, due0, due1);
+        }
+
+        /// <summary>Climbing: no leg of the other group is in a step, and its own group's step has only begun (joined late, and again, a group never let the other one step).</summary>
         bool MayStep(int group)
         {
             foreach (var l in Legs)
-                if (l.Stepping && (l.Group != group || Climbs && l.StepT > JoinTill)) return false;
+                if (l.Stepping && (l.Group != group || l.StepT > StepTurns.JoinTill)) return false;
             return true;
         }
 
@@ -287,12 +318,12 @@ namespace Stealth.Enemies
             }
         }
 
-        void Solve(Leg leg, Vector3 foot, Vector3 normal)
+        void Solve(Leg leg, Vector3 foot, Vector3 normal, Transform axes)
         {
             leg.Hip.localRotation = leg.HipRest;
             leg.Knee.localRotation = leg.KneeRest;
             var hip = leg.Hip.position;
-            var knee = LegMath.Knee(hip, foot, leg.Upper, leg.Lower, transform.TransformDirection(leg.KneeHint) + normal);
+            var knee = LegMath.Knee(hip, foot, leg.Upper, leg.Lower, axes.TransformDirection(leg.KneeHint) + normal);
             leg.Hip.rotation = Quaternion.FromToRotation(leg.Knee.position - hip, knee - hip) * leg.Hip.rotation;
             var kneeAt = leg.Knee.position;
             var footNow = leg.Knee.TransformPoint(leg.FootInKnee);

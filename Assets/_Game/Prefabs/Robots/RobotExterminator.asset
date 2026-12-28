@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5ec3dd943a189e46a34a294a8b275b7, type: 3}
+  m_Name: RobotExterminator
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Enemies.RobotDefinition
+  Body: {fileID: 3674148682585200284, guid: 6513f821faa602a46a72049aa62c82a7, type: 3}
+  Animation: {fileID: 11400000, guid: 552c25b7fc35b2247b44efb13f2154a2, type: 2}
+  Behaviour: {fileID: 11400000, guid: 44695b5061c21bb4caad55b836009b6e, type: 2}
+  Faction: 0
+  Sounds: {fileID: 11400000, guid: b0b39f29ff3902e4ca03c197d781335b, type: 2}

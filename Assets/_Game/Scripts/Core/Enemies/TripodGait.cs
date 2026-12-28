@@ -8,11 +8,12 @@ namespace Stealth.Enemies
     public enum TripodPhase : byte { Standing, Folding, Turning, Spreading }
 
     /// <summary>
-    /// The geometry of a robot that is a tripod (the listener: a studio microphone on a tripod; pure). Its three feet stand
+    /// The geometry of a robot that is a tripod (the listener: a tape recorder on a tripod, a microphone on a boom over it; pure). Its three feet stand
     /// on a circle round its centre, at 120° to one another; one of them is planted (the pivot). The whole pose follows from
     /// two points — the centre and the planted foot: the nearer the centre is to that foot, the closer the legs are drawn
     /// together and the higher the head stands (the legs do not change their length), like a tripod being folded to be put
-    /// into its case. The model's sizes are Tools/Blender/listener_tripod.py's: keep them equal.
+    /// into its case. The model's sizes and the boom's limits are Tools/Blender/listeners/recorder.py's (LEG, HINGE, CROWN, JOINT, BACK,
+    /// DOWN, SPREADS), which checks that nothing goes into anything within them: keep them equal.
     /// </summary>
     public static class TripodGait
     {
@@ -114,8 +115,90 @@ namespace Stealth.Enemies
             return t < StrikeHit ? 360f * Mathf.SmoothStep(0f, 1f, t / StrikeHit) : 360f;
         }
 
+        /// <summary>Switched off: the feet slide out to this share of a leg's length, the boom hangs this many degrees down from its rest (within <see cref="StrikeDown"/>).</summary>
+        public const float SlumpSpread = 0.86f, Droop = 70f;
+
+        /// <summary>
+        /// Which way the crown is turned for its hinges (at <paramref name="hinges"/> degrees round it) to lie over the feet, so
+        /// that every leg hangs straight out; <paramref name="was"/> if the feet say nothing.
+        /// </summary>
+        public static float CrownYaw(Vector3 centre, Vector3[] feet, float[] hinges, float was)
+        {
+            var sum = Vector3.zero;
+            for (int i = 0; i < feet.Length; i++)
+            {
+                var to = feet[i] - centre;
+                to.y = 0f;
+                if (to.sqrMagnitude > 1e-4f) sum += Dir(AngleOf(to) - hinges[i]);
+            }
+            return sum.sqrMagnitude > 0.25f ? AngleOf(sum) : was;
+        }
+
         /// <summary>The strike: wound back by here, lands here (shares of its time); how far back and down it swings, degrees.</summary>
         public const float WindUp = 0.3f, StrikeHit = 0.55f, StrikeBack = 35f, StrikeDown = 75f;
+    }
+
+    /// <summary>
+    /// The weight of the listener's boom (pure: a state stepped by time): it nods as the head rises and sinks with a step,
+    /// carries the blow (<see cref="TripodGait.StrikePitch"/>), and switched off falls from wherever it was onto its stop,
+    /// where it jumps and lies.
+    /// </summary>
+    public sealed class TripodBoom
+    {
+        /// <summary>The most it nods, degrees.</summary>
+        public const float MaxNod = 5f;
+        const float Falls = 270f, Bounces = 0.32f, Lifts = 140f, Swings = 9f, Settles = 0.16f, Lags = 40f, LongestStep = 1f / 60f;
+
+        float m_Hang, m_HangRate, m_Nod, m_NodRate, m_Rise, m_Blow;
+
+        /// <summary>Degrees down from its rest, within <see cref="TripodGait.StrikeBack"/> up and <see cref="TripodGait.StrikeDown"/> down.</summary>
+        public float Pitch { get; private set; }
+        /// <summary>It lies on its stop, switched off.</summary>
+        public bool Lies { get; private set; }
+
+        /// <summary><paramref name="rise"/>: how fast the head goes up, m/s; <paramref name="blow"/>: the strike's pitch now, degrees.</summary>
+        public void Step(bool off, float rise, float blow, float dt)
+        {
+            if (dt <= 0f) return;
+            if (off)
+            {
+                m_Hang += m_Blow; // (a blow cut short: it falls from there)
+                blow = 0f;
+            }
+            m_Blow = blow;
+            m_NodRate += Mathf.Clamp(rise - m_Rise, -1f, 1f) * Lags;
+            m_Rise = rise;
+            for (float left = dt; left > 0f; left -= LongestStep) Live(off, Mathf.Min(left, LongestStep));
+            Lies = off && m_HangRate == 0f && m_Hang == TripodGait.Droop && m_Nod == 0f;
+            Pitch = Mathf.Clamp(m_Hang + m_Nod + m_Blow, -TripodGait.StrikeBack, TripodGait.StrikeDown);
+        }
+
+        void Live(bool off, float dt)
+        {
+            m_NodRate -= (m_Nod * Swings * Swings + m_NodRate * 2f * Settles * Swings) * dt;
+            m_Nod = Mathf.Clamp(m_Nod + m_NodRate * dt, -MaxNod, MaxNod);
+            if (Mathf.Abs(m_Nod) < 0.02f && Mathf.Abs(m_NodRate) < 0.2f) m_Nod = m_NodRate = 0f;
+            if (!off)
+            {
+                // lifted: slowly at first, slower again as it comes to its place
+                m_HangRate = Mathf.MoveTowards(m_HangRate, Mathf.Clamp(-m_Hang * 5f, -Lifts, Lifts), 500f * dt);
+                m_Hang += m_HangRate * dt;
+                if (Mathf.Abs(m_Hang) < 0.02f && Mathf.Abs(m_HangRate) < 0.5f) m_Hang = m_HangRate = 0f;
+                return;
+            }
+            if (m_Hang > TripodGait.Droop)
+            {
+                m_HangRate = 0f;
+                m_Hang = Mathf.MoveTowards(m_Hang, TripodGait.Droop, 30f * dt);
+                return;
+            }
+            if (m_HangRate == 0f && m_Hang == TripodGait.Droop) return;
+            m_HangRate += Falls * dt;
+            m_Hang += m_HangRate * dt;
+            if (m_Hang < TripodGait.Droop) return;
+            m_Hang = TripodGait.Droop;
+            m_HangRate = m_HangRate * Bounces < 8f ? 0f : -m_HangRate * Bounces;
+        }
     }
 
     /// <summary>How a tripod robot walks (RobotTraits.Tripod; the listener).</summary>

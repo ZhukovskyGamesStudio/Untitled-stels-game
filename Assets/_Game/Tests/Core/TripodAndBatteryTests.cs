@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Stealth.Tests
 {
     /// <summary>
-    /// The listener — a microphone on a tripod: its walk (plant a foot, fold onto it, turn about it, spread again), its
+    /// The listener — a tape recorder on a tripod with a microphone over it: its walk (plant a foot, fold onto it, turn about it, spread again), its
     /// pose from two points, "it moves and strikes only while it hears"; and the guard's battery.
     /// </summary>
     public class TripodAndBatteryTests
@@ -130,6 +130,42 @@ namespace Stealth.Tests
             Assert.AreEqual(0f, TripodGait.StrikePitch(1f), 1e-3f, "back up");
             Assert.AreEqual(360f, TripodGait.StrikeSpin(TripodGait.StrikeHit), 1e-3f, "the holder has spun a whole turn by the hit");
             Assert.AreEqual(360f, TripodGait.StrikeSpin(1f), 1e-3f, "and ends as it began");
+        }
+
+        [Test]
+        public void TheCrownTurnsSoThatEveryLegHangsStraightOut()
+        {
+            var feet = new Vector3[3];
+            var hinges = new[] { 0f, 120f, 240f };
+            TripodGait.Feet(Vector3.zero, TripodGait.Dir(35f) * S.Spread, Vector3.forward, feet);
+            Assert.AreEqual(35f, TripodGait.CrownYaw(Vector3.zero, feet, hinges, 0f), 0.01f);
+            for (int i = 0; i < 3; i++) feet[i] = Vector3.zero;
+            Assert.AreEqual(77f, TripodGait.CrownYaw(Vector3.zero, feet, hinges, 77f), "the feet together say nothing: it stays");
+        }
+
+        [Test]
+        public void SwitchedOffTheBoomFallsOntoItsStopEvenOutOfABlow()
+        {
+            foreach (float blow in new[] { 0f, -TripodGait.StrikeBack, TripodGait.StrikeDown })
+            {
+                const float dt = 1f / 60f;
+                var boom = new TripodBoom();
+                boom.Step(false, 0f, blow, dt);
+                Assert.AreEqual(blow, boom.Pitch, 0.01f);
+                float was = boom.Pitch, t = 0f;
+                for (; t < 5f && !boom.Lies; t += dt)
+                {
+                    boom.Step(true, 0f, 0f, dt);
+                    Assert.Less(Mathf.Abs(boom.Pitch - was), 6f, "no jumps");
+                    Assert.That(boom.Pitch, Is.InRange(-TripodGait.StrikeBack, TripodGait.StrikeDown));
+                    was = boom.Pitch;
+                }
+                Assert.IsTrue(boom.Lies);
+                Assert.AreEqual(TripodGait.Droop, boom.Pitch, 0.01f);
+                Assert.That(t, Is.LessThan(2.5f));
+                for (int i = 0; i < 240; i++) boom.Step(false, 0f, 0f, dt);
+                Assert.AreEqual(0f, boom.Pitch, 0.05f, "switched on it is lifted again");
+            }
         }
 
         // ------------------------------------------------------------------ ears only

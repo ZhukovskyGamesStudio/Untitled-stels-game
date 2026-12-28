@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5ec3dd943a189e46a34a294a8b275b7, type: 3}
+  m_Name: RobotRepairman
+  m_EditorClassIdentifier: Stealth.Game::Stealth.Enemies.RobotDefinition
+  Body: {fileID: 156314430148538298, guid: ce537ffe5b2ca554aabfdc12f920c709, type: 3}
+  Animation: {fileID: 11400000, guid: 8fe5c5c18bf1b614eba09a953ee4b25e, type: 2}
+  Behaviour: {fileID: 11400000, guid: a6fdfd6ca7f33a74f85d27754cc69d1a, type: 2}
+  Faction: 0
+  Sounds: {fileID: 11400000, guid: 135393e03f4ab5742ae6b7d04148fdb4, type: 2}

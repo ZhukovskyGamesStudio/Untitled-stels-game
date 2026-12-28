@@ -305,13 +305,15 @@ namespace Stealth.EditorTools
                 t.PatrolSpeed = 1.5f; t.InvestigateSpeed = 1.8f; t.ChaseSpeed = 1.8f;
                 t.Role = RobotRole.Warden; t.RolePeriod = 12f; t.RoleRadius = 14f; t.RoleLimit = 3; // three locks (set again or hung) per charge, then off to a charging dock
             }));
-            robot(RobotKind.Repairman, ActorsBuilder.RobotPrefabs + "/RobotRepairman.prefab", () => ActorsBuilder.MobileRobot("RobotRepairman", ModelOr("robot_repairman", "robot_thumper"), "WorkerBody", 0.4f, new Vector3(0.15f, 0.58f, 0.22f), ripple, (s, t, anim) =>
+            // a toolbox on four legs with a draughtsman's lamp for an eye (RepairmanBuilder)
+            var repairman = ActorsBuilder.RobotDefinitionAsset("RobotRepairman", RepairmanBuilder.Body(), RobotKind.Repairman, (s, t, anim) =>
             {
                 s.ViewDistance = 8f; s.ViewAngle = 90f; s.DetectionSpeed = 0.45f; s.HearingMultiplier = 0f; // only eyes: deaf to the players
                 t.CanAttack = false; t.WarningTime = 3f;
                 t.PatrolSpeed = 1.6f; t.InvestigateSpeed = 2f; t.ChaseSpeed = 2f;
                 t.Role = RobotRole.Repairman; t.RolePeriod = 10f; t.RoleRadius = 18f;
-            }));
+            }, sounds => ActorsBuilder.MachineSounds(sounds, RobotKind.Repairman));
+            robot(RobotKind.Repairman, ActorsBuilder.RobotPrefabs + "/RobotRepairman.prefab", () => ActorsBuilder.RobotShell("RobotRepairman", repairman, ripple, visuals));
             robot(RobotKind.Smoker, ActorsBuilder.RobotPrefabs + "/RobotSmoker.prefab", () =>
             {
                 var go = ActorsBuilder.MobileRobot("RobotSmoker", ModelOr("robot_smoker", "robot_sweeper"), "SweeperBody", 0.45f, new Vector3(0, 0.8f, 0.3f), ripple, (s, t, anim) =>
@@ -403,13 +405,15 @@ namespace Stealth.EditorTools
                 }
                 return go;
             });
-            robot(RobotKind.Salesman, ActorsBuilder.RobotPrefabs + "/RobotSalesman.prefab", () => ActorsBuilder.MobileRobot("RobotSalesman", ModelOr("robot_salesman", "robot_listener"), "ListenerBody", 0.4f, new Vector3(0, 1.52f, 0.18f), ripple, (s, t, anim) =>
+            // a soda water machine with a street loudspeaker (SalesmanBuilder)
+            var salesman = ActorsBuilder.RobotDefinitionAsset("RobotSalesman", SalesmanBuilder.Body(), RobotKind.Salesman, (s, t, anim) =>
             {
                 s.ViewDistance = 12f; s.ViewAngle = 120f; s.DetectionSpeed = 0.9f; s.HearingMultiplier = 0.5f;
                 t.CanUseStairs = false;
                 t.PatrolSpeed = 1.6f; t.InvestigateSpeed = 3f; t.ChaseSpeed = 4.2f; t.LoseTargetAfter = 6f; t.WarningTime = 0.8f;
                 t.Attack = AttackKind.Pester; t.AttackRange = 2.5f; t.AttackCooldown = 2.2f; t.RoleRadius = 14f; // how far its talk carries
-            }));
+            }, sounds => ActorsBuilder.MachineSounds(sounds, RobotKind.Salesman));
+            robot(RobotKind.Salesman, ActorsBuilder.RobotPrefabs + "/RobotSalesman.prefab", () => ActorsBuilder.RobotShell("RobotSalesman", salesman, ripple, visuals));
             robot(RobotKind.Gunner, ActorsBuilder.RobotPrefabs + "/RobotGunner.prefab", () =>
             {
                 var go = ActorsBuilder.MobileRobot("RobotGunner", ModelOr("robot_gunner", "robot_guard"), "RobotBody", 0.45f, new Vector3(0, 1.84f, 0.29f), ripple, (s, t, anim) =>
@@ -444,32 +448,38 @@ namespace Stealth.EditorTools
                 rc.Tracer = tracer;
                 return go;
             });
-            robot(RobotKind.Driller, ActorsBuilder.RobotPrefabs + "/RobotDriller.prefab", () => ActorsBuilder.MobileRobot("RobotDriller", ModelOr("robot_driller", "robot_thumper"), "ThumperBody", 0.6f, new Vector3(0, 1.15f, 0.23f), ripple, (s, t, anim) =>
+            // a meat grinder on tracks (DrillerBuilder)
+            var driller = ActorsBuilder.RobotDefinitionAsset("RobotDriller", DrillerBuilder.Body(), RobotKind.Driller, (s, t, anim) =>
             {
                 s.ViewDistance = 10f; s.ViewAngle = 90f; s.DetectionSpeed = 0.6f; s.HearingMultiplier = 0.6f;
                 t.CanUseStairs = false;
                 t.PatrolSpeed = 1.2f; t.InvestigateSpeed = 2.4f; t.ChaseSpeed = 3.4f; t.AttackRange = 1.9f;
                 t.Role = RobotRole.Driller; t.RoleRadius = 2.2f; t.RoleLimit = 4; // how far ahead a door or a wall is broken; walls per house
-            }));
+            }, sounds => ActorsBuilder.MachineSounds(sounds, RobotKind.Driller));
+            robot(RobotKind.Driller, ActorsBuilder.RobotPrefabs + "/RobotDriller.prefab", () => ActorsBuilder.RobotShell("RobotDriller", driller, ripple, visuals));
+            // a gas stove with a cylinder and a gas mask (ExterminatorBuilder)
+            var exterminator = ActorsBuilder.RobotDefinitionAsset("RobotExterminator", ExterminatorBuilder.Body(), RobotKind.Exterminator, (s, t, anim) =>
+            {
+                s.ViewDistance = 9f; s.ViewAngle = 110f; s.DetectionSpeed = 0.6f; s.HearingMultiplier = 0.4f;
+                t.CanUseStairs = false;
+                t.PatrolSpeed = 1.1f; t.InvestigateSpeed = 1.8f; t.ChaseSpeed = 2.4f;
+                t.Attack = AttackKind.Gas; t.AttackRange = 5f; t.AttackCooldown = 9f; t.RoleRadius = 5.5f; t.RoleDuration = 12f;
+            }, sounds => ActorsBuilder.MachineSounds(sounds, RobotKind.Exterminator));
             robot(RobotKind.Exterminator, ActorsBuilder.RobotPrefabs + "/RobotExterminator.prefab", () =>
             {
-                var go = ActorsBuilder.MobileRobot("RobotExterminator", ModelOr("robot_exterminator", "robot_thumper"), "SweeperBody", 0.5f, new Vector3(0, 1.04f, 0.27f), ripple, (s, t, anim) =>
-                {
-                    s.ViewDistance = 9f; s.ViewAngle = 110f; s.DetectionSpeed = 0.6f; s.HearingMultiplier = 0.4f;
-                    t.CanUseStairs = false;
-                    t.PatrolSpeed = 1.1f; t.InvestigateSpeed = 1.8f; t.ChaseSpeed = 2.4f;
-                    t.Attack = AttackKind.Gas; t.AttackRange = 5f; t.AttackCooldown = 9f; t.RoleRadius = 5.5f; t.RoleDuration = 12f;
-                });
+                var go = ActorsBuilder.RobotShell("RobotExterminator", exterminator, ripple, visuals);
                 GivePatch(go, gas);
                 return go;
             });
-            robot(RobotKind.Banshee, ActorsBuilder.RobotPrefabs + "/RobotBanshee.prefab", () => ActorsBuilder.MobileRobot("RobotBanshee", ModelOr("robot_banshee", "robot_listener"), "ListenerBody", 0.33f, new Vector3(0, 1.8f, 0.22f), ripple, (s, t, anim) =>
+            // a cluster of street loudspeakers over an oilcloth skirt (BansheeBuilder)
+            var banshee = ActorsBuilder.RobotDefinitionAsset("RobotBanshee", BansheeBuilder.Body(), RobotKind.Banshee, (s, t, anim) =>
             {
                 s.HasEyes = false; s.HearingMultiplier = 1.4f; // blind: it comes to what it hears
                 t.HoverHeight = 0.3f;
                 t.PatrolSpeed = 1.4f; t.InvestigateSpeed = 3f; t.ChaseSpeed = 3.8f;
                 t.Attack = AttackKind.Shriek; t.AttackRange = 6f; t.AttackCooldown = 7f; t.RoleRadius = 8f; t.RoleDuration = 3.5f;
-            }));
+            }, sounds => ActorsBuilder.MachineSounds(sounds, RobotKind.Banshee));
+            robot(RobotKind.Banshee, ActorsBuilder.RobotPrefabs + "/RobotBanshee.prefab", () => ActorsBuilder.RobotShell("RobotBanshee", banshee, ripple, visuals));
             // (it drags with the right arm, the three-claw clamp: S16_Derelict.maniac — sh, el, the claws' middle at Blender -x)
             robot(RobotKind.Maniac, ActorsBuilder.RobotPrefabs + "/RobotManiac.prefab", () => ActorsBuilder.DragArm(ActorsBuilder.MobileRobot("RobotManiac", ModelOr("robot_maniac", "robot_guard"), "ThumperBody", 0.4f, new Vector3(0, 1.735f, 0.37f), ripple, (s, t, anim) =>
             {

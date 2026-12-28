@@ -163,6 +163,8 @@ namespace Stealth.Enemies
         /// <summary>A body on four propellers with a net under it (the drone).</summary>
         DroneBody m_Drone;
         WasherBody m_Washer;
+        /// <summary>Any other body in rigid pieces: its own rule moves its parts and leans it.</summary>
+        MachineBody m_Machine;
 
         /// <summary>How far the body goes with an attack's pose: degrees of lean, metres of lift and of push, share of swelling, metres of tremble.</summary>
         const float AttackLean = 14f, AttackLift = 0.1f, AttackPush = 0.12f, AttackSwell = 0.14f, AttackShake = 0.012f;
@@ -397,6 +399,7 @@ namespace Stealth.Enemies
             m_Truck = GetComponentInChildren<TruckBody>(true);
             m_Drone = GetComponentInChildren<DroneBody>(true);
             m_Washer = GetComponentInChildren<WasherBody>(true);
+            m_Machine = GetComponentInChildren<MachineBody>(true);
             // a device with nothing of its own to move (a plate, a motion sensor): its frame would do nothing — the body's
             // motion, the capsule and passing through are a robot's only, an attack is shown only by a robot (RobotTelegraph)
             if (m_Robot == null && m_Rotors.Count == 0 && m_Wheels.Count == 0 && m_Drills.Count == 0 && m_Legs.Count == 0 && m_WalkLegs == null
@@ -455,6 +458,7 @@ namespace Stealth.Enemies
             float bore = RotorSpeed * 0.6f * drill * dt * power;
             if (bore != 0f) foreach (var bit in m_Drills) bit.Rotate(0f, 0f, bore, Space.Self);
             m_Climb = Mathf.MoveTowards(m_Climb, m_Robot != null && m_Robot.ClimbingShown && !hacked ? 1f : 0f, dt * 0.9f);
+            if (m_WalkLegs != null) (m_WalkLegs.Carrier, m_WalkLegs.Carried) = (Model, RoleRules.ClimbEase(m_Climb)); // (its feet go up with it)
             float swing = Mathf.Clamp01(m_Speed / 2f) * LegSwing;
             // (standing, the legs hang straight: put so once, not every frame)
             if (swing != 0f || !m_LegsStill)
@@ -479,7 +483,7 @@ namespace Stealth.Enemies
             }
             float t = Time.time + m_Seed;
             // an attack: the body swells with a breath in and trembles, whatever it moves by
-            Model.localScale = m_ModelScale * (1f + m_Attack.Swell * AttackSwell);
+            if (m_Machine == null) Model.localScale = m_ModelScale * (1f + m_Attack.Swell * AttackSwell); // (iron does not swell)
             var shake = m_Attack.Shake > 0f ? new Vector3(Mathf.Sin(t * 71f), 0f, Mathf.Sin(t * 53f + 1.3f)) * (AttackShake * m_Attack.Shake) : Vector3.zero;
             if (m_Truck != null)
             {
@@ -497,6 +501,20 @@ namespace Stealth.Enemies
                 Model.localRotation = m_ModelRest * tilt;
                 Model.localPosition = m_ModelBase + shaken;
                 return;
+            }
+            if (m_Machine != null)
+            {
+                m_Machine.Move(new MachineMotion
+                {
+                    Velocity = local, TurnRate = m_TurnRate, State = state, Off = m_Slump, Start = m_Recoil, Stomp = m_Stomp,
+                    Attack = m_AttackKind, Pose = m_Attack, Hover = m_Robot.Traits.HoverHeight, Climb = m_Climb, Seed = m_Seed,
+                }, dt, out var tilt, out var shift);
+                if (m_Climb <= 0f)                                        // (up a wall the climb below holds the model)
+                {
+                    Model.localRotation = m_ModelRest * tilt;
+                    Model.localPosition = m_ModelBase + shift;
+                    return;
+                }
             }
             if (m_Drone != null)
             {
@@ -580,10 +598,10 @@ namespace Stealth.Enemies
         void FitCapsule()
         {
             if (m_Capsule == null || m_Robot == null) return;
-            if (m_Drone != null)
+            if (m_Drone != null || m_Machine != null)
             {
                 // it goes down whole, as far as the body fell
-                float middle = (m_CapTop + m_CapBottom) * 0.5f - m_Drone.Fallen;
+                float middle = (m_CapTop + m_CapBottom) * 0.5f - (m_Drone != null ? m_Drone.Fallen : m_Machine.Fallen);
                 if (m_Capsule.center.y != middle) m_Capsule.center = new Vector3(m_Capsule.center.x, middle, m_Capsule.center.z);
                 return;
             }

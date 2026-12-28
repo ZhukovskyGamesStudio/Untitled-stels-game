@@ -3,22 +3,24 @@ using UnityEngine;
 namespace Stealth.Enemies
 {
     /// <summary>
-    /// The body of a tripod robot on every peer (prefab RobotListener: a studio microphone on a tripod). Poses the model
-    /// from the robot's place and its planted foot (<see cref="Detector.Anchor"/>, <see cref="TripodGait"/>): the three legs
-    /// from the hinges under the head to their feet on the floor, the head as high as the legs' spread lets it, the
-    /// microphone's holder turned to what the robot listens to; a strike swings the boom (<see cref="Strike"/>); switched
-    /// off, the legs slide apart and the boom hangs.
+    /// The body of a tripod robot on every peer (the listener: a tape recorder on a tripod, a microphone on a boom over it).
+    /// Poses the model from the robot's place and its planted foot (<see cref="Detector.Anchor"/>, <see cref="TripodGait"/>): the
+    /// three legs from the hinges of the crown to their feet on the floor, the crown turned with them, the head over it as
+    /// high as the legs' spread lets it and turned as the robot is, the microphone's holder turned to what the robot listens
+    /// to; a strike swings the boom (<see cref="Strike"/>, <see cref="TripodBoom"/>); switched off, the legs slide apart and the boom falls.
     /// </summary>
     public class TripodRig : MonoBehaviour
     {
         [SerializeField] internal RobotController Robot;
-        [Tooltip("The head: the hub the legs hinge on with everything that stands on it (a pivot at TripodGait.Crown).")]
+        [Tooltip("The crown the legs hinge on: it turns with them under the head (a pivot at TripodGait.Crown).")]
+        [SerializeField] internal Transform Crown;
+        [Tooltip("The head: everything that stands on the crown (a pivot at the same point).")]
         [SerializeField] internal Transform Head;
-        [Tooltip("The three legs: a pivot at each hinge, the leg hanging along its −Y, its +Z out from the head.")]
+        [Tooltip("The three legs: a pivot at each hinge, the leg hanging along its −Y, its +Z out from the crown.")]
         [SerializeField] internal Transform[] Legs = new Transform[3];
         [Tooltip("The microphone's holder: turns about the stand's axis (a pivot at TripodGait.BoomJoint, under the head).")]
         [SerializeField] internal Transform Holder;
-        [Tooltip("The boom with the microphone and the pop filter: pitches at the holder (a pivot under it).")]
+        [Tooltip("The boom with the microphone: pitches at the holder (a pivot under it).")]
         [SerializeField] internal Transform Boom;
 
         readonly Vector3[] m_Feet = new Vector3[3];   // where each leg stands (world)
@@ -26,10 +28,13 @@ namespace Stealth.Enemies
         readonly int[] m_Order = { 0, 1, 2 };
         readonly float[] m_Travel = new float[3];     // how far each foot has gone since it last stood still (it lands when it stops)
         readonly float[] m_Still = new float[3];      // how long each foot has stood
-        readonly float[] m_HingeYaw = new float[3];   // each hinge's place round the head, degrees (from the prefab)
-        bool m_Placed;
+        readonly float[] m_HingeYaw = new float[3];   // each hinge's place round the crown, degrees (from the prefab)
+        readonly TripodBoom m_Boom = new();
+        bool m_Placed, m_Lies;
+        Vector3 m_LaidAt;
+        Quaternion m_LaidTurn;
         Vector3 m_Heading = Vector3.forward;
-        float m_Strike = -1f, m_StrikeTime = 1f, m_Slump, m_Listen, m_Seed;
+        float m_Strike = -1f, m_StrikeTime = 1f, m_Slump, m_Listen, m_Clock, m_CrownYaw, m_Height;
 
         /// <summary>How fast a leg's foot goes to where it should stand, metres a second (a client's planted foot arrives a moment before its body does).</summary>
         const float FootSpeed = 6f;
@@ -37,20 +42,22 @@ namespace Stealth.Enemies
         const float StepFrom = 0.08f, StillStep = 0.0015f;
         /// <summary>A foot still this long has stopped (a replicated body's frames without news do not end its step), seconds.</summary>
         const float StillFor = 0.05f;
-        /// <summary>Switched off, the feet slide out to this share of a leg's length.</summary>
-        const float SlumpSpread = 0.86f;
-        /// <summary>Listening, the holder sweeps this far to each side, degrees; the boom hangs this far when switched off.</summary>
-        const float Sweep = 28f, Droop = 70f;
+        /// <summary>Listening, the holder sweeps this far to each side, degrees.</summary>
+        const float Sweep = 28f;
 
-        void Awake()
+        /// <summary>As the prefab stands: where the hinges are, and where it is.</summary>
+        void Place()
         {
-            for (int i = 0; i < Legs.Length && i < 3; i++)
-                if (Legs[i] != null && Head != null)
-                {
-                    var o = Head.InverseTransformPoint(Legs[i].position);
-                    m_HingeYaw[i] = TripodGait.AngleOf(new Vector3(o.x, 0f, o.z));
-                }
-            m_Seed = (transform.position.x * 5.3f + transform.position.z * 2.9f) % 7f;
+            m_Placed = true;
+            for (int i = 0; i < 3; i++)
+            {
+                m_Feet[i] = m_Want[i];
+                var o = Crown.InverseTransformPoint(Legs[i].position);
+                m_HingeYaw[i] = TripodGait.AngleOf(new Vector3(o.x, 0f, o.z));
+            }
+            m_CrownYaw = transform.eulerAngles.y;
+            m_Height = float.NaN;
+            m_Clock = (transform.position.x * 5.3f + transform.position.z * 2.9f) % 7f; // (robots out of step with each other)
         }
 
         float m_Floor = float.NaN, m_FloorAt = -1f;
@@ -78,10 +85,17 @@ namespace Stealth.Enemies
         void LateUpdate()
         {
             using var frameMark = s_LateUpdateMark.Auto();
-            if (Robot == null || Head == null || Robot.Profile == null) return;
-            float dt = Time.deltaTime;
+            Step(Time.deltaTime);
+        }
+
+        /// <summary>One frame of the pose (the game's LateUpdate; a test steps it itself).</summary>
+        internal void Step(float dt)
+        {
+            if (dt <= 0f || Robot == null || Robot.Profile == null) return;
             var settings = Robot.Traits.Tripod;
             bool off = Robot.IsHacked;
+            if (m_Lies && off && transform.position == m_LaidAt && transform.rotation == m_LaidTurn) return; // (switched off it lies as it fell)
+            m_Clock += dt;
             m_Slump = Mathf.MoveTowards(m_Slump, off ? 1f : 0f, dt * (off ? 1.2f : 2.5f));
 
             var centre = transform.position;
@@ -91,16 +105,13 @@ namespace Stealth.Enemies
             var to = planted - centre;
             float spread = Mathf.Min(to.magnitude, settings.Spread * 1.1f);
             if (spread > 0.02f) m_Heading = to / to.magnitude;
-            // switched off it sinks: the feet slide out from under it
-            spread = Mathf.Lerp(spread, TripodGait.LegLength * SlumpSpread, m_Slump);
+            // switched off it sinks: the feet slide out from under it, faster and faster
+            spread = Mathf.Lerp(spread, TripodGait.LegLength * TripodGait.SlumpSpread, m_Slump * m_Slump);
             TripodGait.Feet(centre, centre + m_Heading * spread, m_Heading, m_Want);
-            if (!m_Placed)
-            {
-                for (int i = 0; i < 3; i++) m_Feet[i] = m_Want[i];
-                m_Placed = true;
-            }
+            if (!m_Placed) Place();
             TripodGait.Assign(m_Feet, m_Want, m_Order);
             float reach = 0f;
+            bool stand = true;
             for (int i = 0; i < 3; i++)
             {
                 var was = m_Feet[i];
@@ -109,6 +120,7 @@ namespace Stealth.Enemies
                 // a leg that went somewhere and stopped there was set down: heard (not one sliding out from under a
                 // switched-off body)
                 float moved = (m_Feet[i] - was).magnitude;
+                stand &= moved <= 0f;
                 if (moved > StillStep) { m_Travel[i] += moved; m_Still[i] = 0f; }
                 else if ((m_Still[i] += dt) >= StillFor)
                 {
@@ -117,14 +129,15 @@ namespace Stealth.Enemies
                 }
             }
 
-            // the head over the centre, as high as the widest leg lets it
+            // the head over the centre, as high as the widest leg lets it; the crown under it goes round with the legs
             float yaw = transform.eulerAngles.y;
             var crown = new Vector3(centre.x, centre.y + TripodGait.CrownHeight(reach), centre.z);
             Head.SetPositionAndRotation(crown, Quaternion.Euler(0f, yaw, 0f));
-            for (int i = 0; i < 3 && i < Legs.Length; i++)
+            m_CrownYaw = TripodGait.CrownYaw(centre, m_Feet, m_HingeYaw, m_CrownYaw);
+            Crown.SetPositionAndRotation(crown, Quaternion.Euler(0f, m_CrownYaw, 0f));
+            for (int i = 0; i < 3; i++)
             {
-                if (Legs[i] == null) continue;
-                var outward = TripodGait.Dir(yaw + m_HingeYaw[i]);
+                var outward = TripodGait.Dir(m_CrownYaw + m_HingeYaw[i]);
                 var hinge = crown + outward * TripodGait.HingeRadius;
                 var leg = m_Feet[i] - hinge;
                 if (leg.sqrMagnitude < 1e-6f) continue;
@@ -134,7 +147,7 @@ namespace Stealth.Enemies
             }
 
             // the holder: listening, it sweeps; onto someone, it points at them; striking, it spins
-            float want = Mathf.Sin((Time.time + m_Seed) * 0.7f) * Sweep;
+            float want = Mathf.Sin(m_Clock * 0.7f) * Sweep;
             if (!off && Robot.Awareness > 0.05f && Robot.FocusClient != Detector.Nobody)
             {
                 var p = Player.PlayerController.Find(Robot.FocusClient);
@@ -144,18 +157,28 @@ namespace Stealth.Enemies
                     want = Mathf.Clamp(TripodGait.AngleOf(new Vector3(local.x, 0f, local.z)), -120f, 120f);
                 }
             }
-            if (off) want = m_Listen;
+            if (off)
+            {
+                if (m_Strike >= 0f) m_Listen += TripodGait.StrikeSpin(m_Strike); // (a blow cut short: it stays as it was turned)
+                m_Strike = -1f;
+                want = m_Listen;
+            }
             m_Listen = Mathf.MoveTowardsAngle(m_Listen, want, (Robot.State is RobotState.Chase or RobotState.Alerted ? 360f : 90f) * dt);
-            float spin = 0f, pitch = Droop * m_Slump;
+            float spin = 0f, blow = 0f;
             if (m_Strike >= 0f)
             {
                 m_Strike += dt / m_StrikeTime;
                 spin = TripodGait.StrikeSpin(m_Strike);
-                pitch += TripodGait.StrikePitch(m_Strike);
+                blow = TripodGait.StrikePitch(m_Strike);
                 if (m_Strike >= 1f) m_Strike = -1f;
             }
-            if (Holder != null) Holder.localRotation = Quaternion.Euler(0f, m_Listen + spin, 0f);
-            if (Boom != null) Boom.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            float height = crown.y - centre.y;
+            m_Boom.Step(off, float.IsNaN(m_Height) ? 0f : (height - m_Height) / dt, blow, dt);
+            m_Height = height;
+            Holder.localRotation = Quaternion.Euler(0f, m_Listen + spin, 0f);
+            Boom.localRotation = Quaternion.Euler(m_Boom.Pitch, 0f, 0f);
+            m_Lies = off && m_Slump >= 1f && stand && m_Boom.Lies;
+            (m_LaidAt, m_LaidTurn) = (transform.position, transform.rotation);
         }
     }
 }

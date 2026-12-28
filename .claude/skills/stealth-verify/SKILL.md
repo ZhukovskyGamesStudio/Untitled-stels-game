@@ -40,6 +40,8 @@ disk clean — log `[Builder] surface sets: N materials unchanged`). The asset s
 
 Autopilot scenarios do not catch most of the bugs a player finds: do not count a scenario run as verification, run it only on request.
 
+**Only whether it compiles**, without Unity (20 s for everything, beside a running editor too): `python Tools/cs_check.py [Stealth.Editor Stealth.Tests.Game …]` — the named assemblies and those under them, by the compiler settings of Unity's last run. It makes no `.meta` files and does not replace the tests.
+
 ## 1. Tests
 
 **Which tests run:** the tests sit in one assembly per layer — `Stealth.Tests.Core`, `.Game`, `.UI`, `.Net`

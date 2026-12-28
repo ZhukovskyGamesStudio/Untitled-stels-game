@@ -20,7 +20,7 @@ namespace Stealth.EditorTools
         static readonly string[] Robots =
         {
             "Guard", "Gunner", "Maniac", "Nurse", "NurseCorset", "NurseMicro", "Thumper", "Sweeper", "Driller", "Mimic", "Drone", "Banshee",
-            "Exterminator", "Salesman", "Spider", "Worker",
+            "Exterminator", "Salesman", "Spider", "Worker", "Listener",
         };
         static readonly StaffBlow[] Staff = { StaffBlow.Thrust, StaffBlow.Chop, StaffBlow.Sweep, StaffBlow.Rise };
         /// <summary>The nurse's: with the needle at a player, with the mallet at another robot.</summary>
@@ -86,6 +86,7 @@ namespace Stealth.EditorTools
                 var anim = go.GetComponent<RobotAnimator>();
                 var legs = go.GetComponentInChildren<ProceduralLegs>(true);
                 var takes = go.GetComponentInChildren<RobotTakes>(true);
+                var tripod = robot != null ? robot.Tripod : null;
                 var model = anim != null && anim.Model != null ? anim.Model : go.transform.Find("Model");
                 float hover = robot != null ? robot.Traits.HoverHeight : 0f;
                 go.transform.SetPositionAndRotation(Vector3.up * hover, Quaternion.identity);
@@ -105,6 +106,7 @@ namespace Stealth.EditorTools
                     if (takes != null) takes.Step(Step);
                     if (spider != null) spider.Body.Step(-1f, windup, spider.Profile.LeapTime, false, Step);
                     if (legs != null) legs.Step(Step);
+                    if (tripod != null) tripod.Step(Step);
                 }
 
                 float act = TelegraphRules.ActTime;
@@ -122,6 +124,7 @@ namespace Stealth.EditorTools
                             started = true;
                             if (loads) anim.HandleCargo(SwingKind.Pickup, robot.Traits.LootHandleTime);
                             else if (anim != null && robot != null) anim.Telegraph(kind, windup, atRobot, blow);
+                            if (tripod != null) tripod.Strike(windup / TripodGait.StrikeHit); // (as RobotTelegraph does)
                         }
                         clock += Step;
                         if (anim != null) anim.Tick(Step);
@@ -132,6 +135,7 @@ namespace Stealth.EditorTools
                             spider.Body.Step(clock, windup, spider.Profile.LeapTime, false, Step);
                         }
                         if (legs != null) legs.Step(Step);
+                        if (tripod != null) tripod.Step(Step);
                     }
                     // a gun's sight line while it aims, the tracer with the shot (RobotController.ShowAttack)
                     if (robot != null && robot.Tracer != null)
@@ -249,7 +253,7 @@ namespace Stealth.EditorTools
             }
         }
 
-        /// <summary>The robot hacked as every peer shows it, its body given two seconds to settle into its switched-off pose.</summary>
+        /// <summary>The robot hacked as every peer shows it, its body given three seconds to settle into its switched-off pose.</summary>
         static void SwitchOff(GameObject go)
         {
             var detector = go.GetComponent<Detector>();
@@ -260,10 +264,15 @@ namespace Stealth.EditorTools
             state.Hacked = true;
             detector.ApplyReplicated(state);
             var takes = go.GetComponentInChildren<RobotTakes>(true);
-            for (int i = 0; i < 120; i++)
+            var legs = go.GetComponentInChildren<ProceduralLegs>(true);
+            if (legs != null) legs.Setup();
+            var tripod = go.TryGetComponent<RobotController>(out var robot) ? robot.Tripod : null;
+            for (int i = 0; i < 180; i++)
             {
                 anim.Tick(Step);
                 if (takes != null) takes.Step(Step);
+                if (legs != null) legs.Step(Step);
+                if (tripod != null) tripod.Step(Step);
             }
         }
 

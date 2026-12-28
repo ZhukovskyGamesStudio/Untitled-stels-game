@@ -18,6 +18,9 @@ MonoBehaviour:
     LegSwing: 25
     Lean: 0
     Bob: 0
+    StepStride: 0.06
+    StepTime: 0.14
+    StepLift: 0.085
   Senses:
     HasEyes: 0
     ViewDistance: 13

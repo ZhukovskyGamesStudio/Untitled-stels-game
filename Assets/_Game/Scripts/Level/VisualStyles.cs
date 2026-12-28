@@ -605,8 +605,8 @@ namespace Stealth.Level
         /// </summary>
         public static readonly HashSet<string> Styled = new()
         {
-            "robot_warden", "robot_repairman", "robot_smoker", "robot_relay", "robot_mimic",
-            "robot_salesman", "robot_gunner", "robot_driller", "robot_exterminator", "robot_banshee", "robot_maniac",
+            "robot_warden", "robot_smoker", "robot_relay", "robot_mimic",
+            "robot_gunner", "robot_maniac",
         };
 
         /// <summary>The robots' own materials (the charging room): never recoloured by a style's palette.</summary>
