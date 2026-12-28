@@ -81,5 +81,38 @@ namespace Stealth.Dev
             DevFlags.ForcedTime = was;
             VisualStyles.RefreshSky();
         }
+
+        /// <summary>
+        /// The scenario "terrace" (2026-12-26): every roof terrace of the house by day — from each way onto it, and from
+        /// its far corner back at the house (HOUSEKIND=Hospital: the others have none).
+        /// </summary>
+        internal IEnumerator TerraceScenario()
+        {
+            Me.Cheats.RequestCheat(Cheat.KillRobots, true);
+            yield return new WaitForSeconds(8f);
+            int was = DevFlags.ForcedTime;
+            DevFlags.ForcedTime = (int)DayTime.Day;
+            VisualStyles.RefreshSky();
+            var plan = ActiveLevel.Layout.Plan;
+            Log($"terrace: {plan.Terraces.Count} of them, {TerraceDressing.Of(plan, ActiveLevel.Layout.Seed).Count} pieces stand there");
+            for (int i = 0; i < plan.Terraces.Count; i++)
+            {
+                var floor = TerraceDressing.Floor(plan.Terraces[i]);
+                float y = LevelLayout.FloorY(plan.Terraces[i].Floor) + 0.05f;
+                var middle = new Vector3(floor.center.x, y + 1f, floor.center.y);
+                var from = TerraceDressing.Ways(plan, plan.Terraces[i]);
+                foreach (var corner in new[] { floor.min + Vector2.one, floor.max - Vector2.one }) // (not from inside the plant)
+                    if (TerraceDressing.Of(plan, ActiveLevel.Layout.Seed).All(p => !new Rect(p.Foot.position - Vector2.one * 0.5f, p.Foot.size + Vector2.one).Contains(corner))) from.Add(corner);
+                for (int k = 0; k < from.Count; k++)
+                {
+                    LookFrom(new Vector3(from[k].x, y, from[k].y), middle);
+                    // (asked every frame, as in "weather": the gas tints the shot)
+                    for (float t = 0f; t < 3f; t += Time.unscaledDeltaTime) { Me.Cheats.RequestCheat(Cheat.Invulnerable, true); yield return null; }
+                    yield return Shot($"t{i}_{k}");
+                }
+            }
+            DevFlags.ForcedTime = was;
+            VisualStyles.RefreshSky();
+        }
     }
 }

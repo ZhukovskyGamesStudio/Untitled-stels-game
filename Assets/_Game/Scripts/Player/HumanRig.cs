@@ -810,7 +810,7 @@ namespace Stealth.Player
                 var up = HeadBone.rotation * m_FaceUpLocal;
                 var eyes = HeadBone.position + up * (HumanMath.EyesUp * size) + face * (HumanMath.EyesAhead * size);
                 var look = Quaternion.LookRotation(face, up);
-                float k = m_LyingView ? 1f - Mathf.Exp(-LyingEyeEase * Time.deltaTime) : 0.15f;
+                float k = m_LyingView ? 1f - Mathf.Exp(-LyingEyeEase * m_Dt) : 0.15f;
                 m_LyingView = true;
                 Eyes.SetPositionAndRotation(Vector3.Lerp(Eyes.position, eyes, k), Quaternion.Slerp(Eyes.rotation, look, k));
                 return;
@@ -839,7 +839,7 @@ namespace Stealth.Player
                 // the camera, so the whole dashboard shook back and forth on the drive
                 m_EyeShift = Vector3.zero;
                 var want = transform.InverseTransformPoint(HumanMath.SeatEyes(HeadBone.position, transform.forward, transform.up, m_Size));
-                m_SeatEye = m_SeatEyeSet ? Vector3.Lerp(m_SeatEye, want, 1f - Mathf.Exp(-HumanMath.SeatEyeEase * Time.deltaTime)) : want;
+                m_SeatEye = m_SeatEyeSet ? Vector3.Lerp(m_SeatEye, want, 1f - Mathf.Exp(-HumanMath.SeatEyeEase * m_Dt)) : want;
                 m_SeatEyeSet = true;
                 Eyes.position = transform.TransformPoint(m_SeatEye);
                 return;
@@ -947,7 +947,7 @@ namespace Stealth.Player
         /// </summary>
         void FitCrouch()
         {
-            m_CrouchFit = Mathf.MoveTowards(m_CrouchFit, m_Crouching && !Kneels ? 1f : 0f, Time.deltaTime * HumanMath.CrouchFitRate);
+            m_CrouchFit = Mathf.MoveTowards(m_CrouchFit, m_Crouching && !Kneels ? 1f : 0f, m_Dt * HumanMath.CrouchFitRate);
             if (m_CrouchFit <= 0f || HeadBone == null || Hips == null || FootL == null || FootR == null) return;
             BindBones();
             if (m_ThighL == null || m_ShinL == null || m_ThighR == null || m_ShinR == null) return;
@@ -1104,7 +1104,7 @@ namespace Stealth.Player
                 float sole = Mathf.Min(SoleOf(FootL, ToeL, size), SoleOf(FootR, ToeR, size));
                 want = HumanMath.PlantShift(sole, floor, 0f);
             }
-            m_Ground = HumanMath.PlantFollow(m_Ground, want, Time.deltaTime);
+            m_Ground = HumanMath.PlantFollow(m_Ground, want, m_Dt);
             if (Mathf.Abs(m_Ground) > 1e-4f) Hips.position += Vector3.up * m_Ground;
             if (onFloor)
             {

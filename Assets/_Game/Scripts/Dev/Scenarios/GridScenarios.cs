@@ -54,16 +54,10 @@ namespace Stealth.Dev
             ("a_now", () => GridNote("as the house starts", null)),
             ("b_switched", GridSwitch),
             ("c_all_on", GridAllOn),
-            // (to compare: the fixtures without their rectangles' highlight — only a light of its own has a round one)
-            ("d_all_on_no_rects", () => Both(GridAllOn(), Global("_StealthRectsOff", 1f))),
-            // (and with them, but nothing shaded by the furniture: FurnitureHeights)
-            ("e_all_on_no_shade", () => Both(GridAllOn(), Global("_StealthShadeOff", 1f))),
-            // (and the room's bounced light past the furniture as if it were not there)
-            ("f_all_on_no_sky", () => Both(GridAllOn(), Global("_StealthSkyOff", 1f))),
             // (the bloom round faces as bright as their light: weaker, and held by its clamp)
-            ("g_all_on_bloom_010", () => Both(GridAllOn(), BloomAt(0.1f, 1.2f))),
-            ("h_all_on_bloom_005", () => Both(GridAllOn(), BloomAt(0.05f, 1.2f))),
-            ("i_all_on_bloom_clamp4", () => Both(GridAllOn(), BloomAt(0.3f, 1.2f, 4f))),
+            ("d_all_on_bloom_010", () => Both(GridAllOn(), BloomAt(0.1f, 1.2f))),
+            ("e_all_on_bloom_005", () => Both(GridAllOn(), BloomAt(0.05f, 1.2f))),
+            ("f_all_on_bloom_clamp4", () => Both(GridAllOn(), BloomAt(0.3f, 1.2f, 4f))),
         }, null, 0, 2);
 
         internal Action GridNote(string what, Action undo)
@@ -84,8 +78,7 @@ namespace Stealth.Dev
             float y = LevelLayout.FloorY(room.Floor) + 1.2f;
             var places = new[] { new Vector2(0.5f, 0.5f), new Vector2(0.25f, 0.25f), new Vector2(0.75f, 0.25f), new Vector2(0.25f, 0.75f), new Vector2(0.75f, 0.75f) };
             var counted = places.Select(p => Perception.Illumination(new Vector3(b.xMin + b.width * p.x, y, b.yMin + b.height * p.y))).ToArray();
-            Log($"grid: [{what}] {FurnitureHeights.Describe}, shade off {Shader.GetGlobalFloat("_StealthShadeOff")}");
-            Log($"grid: [{what}] rectangles {PanelLights.Rects} ({PanelLights.RectKeys} lights of their own), shader count {Shader.GetGlobalFloat("_StealthRectCount")} area {Shader.GetGlobalFloat("_StealthArea")} off {Shader.GetGlobalFloat("_StealthRectsOff")}; first: {PanelLights.Describe(0)}; first carried: {PanelLights.Describe(PanelLights.RectKeys)}");
+            Log($"grid: [{what}] {FurnitureHeights.Describe}");
             string state = CeilingGrid.Hangs(l, room) ? CeilingGrid.StateOf(room.Type, l.ZoneOf(room.Id), l.Seed, room.Id, l.Ceiling).ToString() : "old lamps";
             Log($"grid: [{what}] room {room.Type} {room.Id} ({room.Area:0} m², {(room.Dark ? "dark" : "lit")}, {state}): {lamps.Count} lamps, {lamps.Count(x => x.IsPanel && !x.Carried)} panels with a light, "
                 + $"{burning} burning, {lamps.Count(x => x.CarriedNow && x.Output.maxColorComponent > 1e-4f)} carried by the room's light; robots count {string.Join(" / ", counted.Select(c => c.ToString("0.00")))} "

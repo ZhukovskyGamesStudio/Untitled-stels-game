@@ -21,6 +21,7 @@ MonoBehaviour:
   - {fileID: 4708755305545730581, guid: ceed1dbd4e909a84bb45bbd5ebea701a, type: 3}
   WarmList: {fileID: 4900000, guid: 44db063b8de269748b45fa6a7cf37504, type: 3}
   WarmedShaders:
+  - {fileID: 4800000, guid: e90c66584633484f96b2c79aeaa8b8c5, type: 3}
   - {fileID: 4800000, guid: 9b381ab170ea4874bafc0de87ff6f9f4, type: 3}
   - {fileID: 4800000, guid: dbb158a7915eb684a930b883d61b81b6, type: 3}
   - {fileID: 4800000, guid: c26212f4daa803e4dbeb95fd96a74fcf, type: 3}

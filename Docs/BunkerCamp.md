@@ -205,7 +205,8 @@ Facts the code relies on:
   washroom wall and both cubicles have `BodyDoor0` on Blender +X opening toward −Y. In the game they stand posed open
   (`BunkerBuilder.PoseOpen`), not used.
 - **Part-name prefixes** get their materials in `BunkerBuilder.PartMaterial`: Blocks, Poured, Paint, Screed, Plywood, Galv, Composite, Graphite, Screen, Amber,
-  Copper, Rubber, Fabric, Tape, Enamel, Glass, Paper, Canvas. Amber is the AI's colour.
+  Copper, Rubber, Fabric, Tape, Enamel, Glass, Paper, Canvas. Amber is the AI's colour. The shell's concrete, oil paint and slab (Blocks, Poured,
+  Paint, Screed) are `Art/Textures/Surfaces/concrete_poured|oil_paint|concrete_slab`, made in their own colours by `Tools/Art/generate_concrete.py`.
 - **Nothing in the bunker is loot**: tins, jars and tools are baked, no `Loose*` parts.
 - The car session builds the car's AI terminal pieces; one set of AI camera, screen and speaker should serve both.
 

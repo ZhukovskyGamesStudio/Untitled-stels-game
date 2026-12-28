@@ -130,7 +130,7 @@ Material:
     - _QueueOffset: 0
     - _ReceiveFog: 1
     - _ReceiveShadows: 1
-    - _Relief: 0.48000002
+    - _Relief: 0.036000002
     - _ReliefTile: 0.35
     - _RoomHeight: 2.75
     - _Scratches: 0.725
@@ -141,7 +141,7 @@ Material:
     - _ShapeSlice: 0
     - _ShapeUv: 1
     - _SheenVary: 0.65
-    - _SmoothLift: 0
+    - _SmoothLift: 0.6119052
     - _Smoothness: 1
     - _SmoothnessTextureChannel: 0
     - _SmudgeSheen: 1
@@ -161,13 +161,13 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 1.0120778, g: 0.9915076, b: 0.9637409, a: 1}
+    - _BaseColor: {r: 0.89320344, g: 0.9003491, b: 0.89320344, a: 1}
     - _Color: {r: 0.95387965, g: 0.95387965, b: 0.97693974, a: 1}
     - _DirtColor: {r: 0.335, g: 0.3, b: 0.255, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _EmissionColorLDR: {r: 1, g: 1, b: 1, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _WearColor: {r: 0.8678977, g: 0.84985495, b: 0.822271, a: 1}
+    - _WearColor: {r: 0.787753, g: 0.7881869, b: 0.77455294, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &6385290431779692782

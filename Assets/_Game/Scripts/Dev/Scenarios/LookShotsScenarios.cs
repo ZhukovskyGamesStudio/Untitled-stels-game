@@ -301,8 +301,6 @@ namespace Stealth.Dev
             // round six: our own shading (SurfaceLighting.hlsl) and the ceiling panels as rectangles, alone and with the
             // candidates (bounce ×2 shadowed, natural saturation, field of view 65)
             System.Action Lit() => BounceLights(2f, 5f, true);
-            System.Action Brdf() => Global("_StealthBrdf", 1f);
-            System.Action Panels() => Global("_StealthArea", 1f);
             System.Action Candidates() => All(Lit, () => Grade(Natural), () => Fov(65f))();
             // round seven: gloss. Every material in view logged once; the style kit's plain-Lit pieces (floors) moved onto
             // Stealth/Surface (else our shading and the panels never reach the floor); smoothness as the real things have it
@@ -368,10 +366,7 @@ namespace Stealth.Dev
                 }
                 return () => { foreach (var (m, p, v) in was) if (m != null) m.SetFloat(p, v); };
             }
-            System.Action Ours() => All(Brdf, Panels)();
-            // round nine: the diffuse lit by the room's probe (SurfaceLighting.hlsl StealthProbeDiffuse), with the screen's room
-            // fill off (it would count the same light twice) or kept
-            System.Action Gi(float k) => All(Ours, () => Global("_StealthProbeGI", k))();
+            System.Action Ours() => null; // (our own shading: a switch until 2026-12-17, every surface's now)
             // diagnostic: what the probes near the camera are doing (their strength is the style's StyleGrade.Probes)
             System.Action ProbeLog(string when)
             {
@@ -424,7 +419,7 @@ namespace Stealth.Dev
                     Retake();
                 };
             }
-            System.Action Clean(float k) => All(() => Gi(k), ProbesFull, NoLampsInProbes)();
+            System.Action Clean(float k) => All(Ours, ProbesFull, NoLampsInProbes)();
 #if SURFACE_CACHE
             // rounds 13-17, reverted (to try again: the "Surface Cache GI" note in the stealth-styles skill lists what it needs,
             // static batching off and the shader's debug globals among them): URP's Surface Cache GI, on by default once its

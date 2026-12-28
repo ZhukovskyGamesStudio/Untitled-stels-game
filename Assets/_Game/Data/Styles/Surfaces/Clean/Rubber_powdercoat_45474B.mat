@@ -130,7 +130,7 @@ Material:
     - _QueueOffset: 0
     - _ReceiveFog: 1
     - _ReceiveShadows: 1
-    - _Relief: 0.45
+    - _Relief: 0.2
     - _ReliefTile: 1.6
     - _RoomHeight: 2.75
     - _Scratches: 0.3224225
@@ -142,7 +142,7 @@ Material:
     - _ShapeUv: 1
     - _SheenVary: 0.5
     - _SmoothLift: 0
-    - _Smoothness: 1.0187489
+    - _Smoothness: 1.0187469
     - _SmoothnessTextureChannel: 0
     - _SmudgeSheen: 1
     - _Smudges: 0.5

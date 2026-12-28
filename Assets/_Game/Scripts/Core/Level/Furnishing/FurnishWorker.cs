@@ -26,6 +26,7 @@ namespace Stealth.Level
         protected bool HasPrinter { get => Site.HasPrinter; set => Site.HasPrinter = value; }
         protected bool HasFridge { get => Site.HasFridge; set => Site.HasFridge = value; }
         protected bool HasTable { get => Site.HasTable; set => Site.HasTable = value; }
+        protected int TableTries { get => Site.TableTries; set => Site.TableTries = value; }
         protected MorgueLayout MorgueKind { get => Site.MorgueKind; set => Site.MorgueKind = value; }
         protected int MorgueTables { get => Site.MorgueTables; set => Site.MorgueTables = value; }
         protected PharmacyLayout PharmacyKind { get => Site.PharmacyKind; set => Site.PharmacyKind = value; }
@@ -36,6 +37,8 @@ namespace Stealth.Level
         protected ArchiveLayout ArchiveKind { get => Site.ArchiveKind; set => Site.ArchiveKind = value; }
         protected LabLayout LabKind { get => Site.LabKind; set => Site.LabKind = value; }
         protected Practice CurrentPractice { get => Site.CurrentPractice; set => Site.CurrentPractice = value; }
+        protected TreatmentKind Treatment { get => Site.Treatment; set => Site.Treatment = value; }
+        protected ClinicLounge Lounge { get => Site.Lounge; set => Site.Lounge = value; }
         protected bool GeneratorPlaced { get => Site.GeneratorPlaced; set => Site.GeneratorPlaced = value; }
         protected bool BareIsland { get => Site.BareIsland; set => Site.BareIsland = value; }
         protected bool LabRowsPlaced { get => Site.LabRowsPlaced; set => Site.LabRowsPlaced = value; }
@@ -71,8 +74,14 @@ namespace Stealth.Level
         /// <summary>The house is a dental clinic: its treatment rooms are dental surgeries, its reception a practice's.</summary>
         protected bool Dental => Specialty == HospitalSpecialty.Dental;
 
+        /// <summary>The house is a general hospital: its treatment rooms are examination, procedure and infusion rooms.</summary>
+        protected bool General => Clinic && Specialty == HospitalSpecialty.General;
+
         /// <summary>The house is an eye clinic: its treatment rooms are examination lanes, its reception an optician's.</summary>
         protected bool Eye => Specialty == HospitalSpecialty.Eye;
+
+        /// <summary>How many of this kind the room being furnished has.</summary>
+        protected int Has(PropKind k) => RoomCounts.TryGetValue(k, out int n) ? n : 0;
 
         protected void Keep(int floor, Vector3 a, Vector3 b) => Site.Keep(floor, a, b);
         protected float R(float a, float b) => a + (float)Rng.NextDouble() * (b - a);

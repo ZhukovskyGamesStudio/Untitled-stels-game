@@ -54,7 +54,9 @@ namespace Stealth.Level
             // closest to the centre first, a little shuffled
             var c = room.Center;
             var keys = new Dictionary<Vector3, float>();
-            foreach (var s in spots) keys[s] = (s - c).sqrMagnitude + (float)Rng.NextDouble() * 6f;
+            // (a small clinic lab's bench island stays by the centre: 1.2 m off it, it left one wall no room for a cupboard)
+            float shuffle = room.Type == RoomType.Lab && (Dental || Eye) && room.Area < ClinicRooms.BenchIslandSnug ? 1f : 6f;
+            foreach (var s in spots) keys[s] = (s - c).sqrMagnitude + (float)Rng.NextDouble() * shuffle;
             spots.Sort((p, q) => keys[p].CompareTo(keys[q]));
             int placed = 0;
             foreach (var s in spots)
@@ -65,7 +67,11 @@ namespace Stealth.Level
                 var batch = new PieceBatch();
                 Island(room, f, batch);
                 // a small room keeps a narrower way round its table (the walk check at placement has the last word)
-                float aisle = room.Area < 24f ? 0.8f : batch.Pieces.Exists(p => p.Kind == PropKind.LabIsland) ? ClinicRooms.LabIslandAisle
+                // (a clinic lab's bench island: the lab island's aisle, and the small room's under ClinicRooms.BenchIslandSnug m² —
+                // a 6.5 m lab, its door on one wall and benches with their stools at the other, missed the lab island's by 8 cm
+                // and its middle stayed bare)
+                bool benches = batch.Pieces.Exists(p => p.Kind is PropKind.DentalLabBench or PropKind.GlazingBench);
+                float aisle = room.Area < 24f || (benches && room.Area < ClinicRooms.BenchIslandSnug) ? 0.8f : benches || batch.Pieces.Exists(p => p.Kind == PropKind.LabIsland) ? ClinicRooms.LabIslandAisle
                     : IcuStation ? ClinicRooms.LabIslandAisle : Aisle; // (the station's stools stand out into its walk)
                 if (batch.Pieces.Count > 0 && Placer.TryCommit(room, batch, 0.05f, aisle)) placed++;
             }

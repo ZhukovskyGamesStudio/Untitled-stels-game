@@ -39,6 +39,15 @@ namespace Stealth.Level
         /// <summary>A piece of this kind already stands in the room.</summary>
         internal bool Has(PlanRoom room, PropKind kind) => Newest(room, kind) >= 0;
 
+        /// <summary>How many pieces of this kind stand in the room.</summary>
+        internal int Count(PlanRoom room, PropKind kind)
+        {
+            int n = 0;
+            foreach (var p in Layout.Props)
+                if (p.Kind == kind && Plan.RoomAt(p.Position + Vector3.up * 0.3f) == room) n++;
+            return n;
+        }
+
         /// <summary>
         /// How far the room runs from <paramref name="from"/> along <paramref name="dir"/> to the face of the wall there,
         /// metres (0: not in the room).

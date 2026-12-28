@@ -158,13 +158,13 @@ namespace Stealth.EditorTools
             Mat("Booth_Floor", new Color(0.76f, 0.77f, 0.79f), "grating", 0.45f, 1f);
             Mat("Booth_Ceiling", new Color(0.98f, 0.98f, 0.97f), "boothwall", 0.1f);
             // the hospital (Data/Styles/Houses/Hospital)
-            Mat("Clinic_Wall", new Color(0.84f, 0.92f, 0.9f), "plaster", 0.38f);   // washable eggshell paint
+            Mat("Clinic_Wall", new Color(0.95f, 0.94f, 0.9f), "plaster", 0.38f);   // washable eggshell paint
             Mat("Clinic_WardWall", new Color(0.95f, 0.9f, 0.82f), "plaster", 0.38f);
             Mat("Clinic_Guard", new Color(0.6f, 0.71f, 0.78f), "panels", 0.6f);    // vinyl wall protection
             Mat("Clinic_Ceiling", new Color(0.95f, 0.95f, 0.93f), "panels", 0.1f);
-            Mat("Clinic_Floor", new Color(0.8f, 0.84f, 0.86f), "vinyl", 0.72f);   // polished sheet vinyl: the lamps lie in it
-            Mat("Theatre_Wall", new Color(0.9f, 0.96f, 0.93f), "panels", 0.45f);
-            Mat("Theatre_Floor", new Color(0.55f, 0.7f, 0.65f), "vinyl", 0.75f);
+            Mat("Clinic_Floor", new Color(0.74f, 0.78f, 0.8f), "vinyl", 0.72f);   // polished sheet vinyl: the lamps lie in it
+            Mat("Theatre_Wall", new Color(0.94f, 0.96f, 0.95f), "panels", 0.45f);
+            Mat("Theatre_Floor", new Color(0.54f, 0.64f, 0.61f), "vinyl", 0.75f);
             // the apartment block (Data/Styles/Houses/Apartments)
             // (the pictures are dark, so the colours go over 1: the papers reflect 0.33–0.45, the floors 0.09–0.25, as a flat's do)
             Mat("Home_Wallpaper", new Color(1.18f, 1.05f, 0.83f), "damask", 0.15f);

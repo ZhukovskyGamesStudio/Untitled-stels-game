@@ -11,7 +11,17 @@ namespace Stealth.Level
     public sealed class RoomProbeField
     {
         /// <summary>How strong the style shows the rooms' reflections (StyleGrade.Probes; 0 = none, the probes are off).</summary>
-        public static float Strength { get; set; }
+        public static float Strength
+        {
+            get => s_Strength;
+            set
+            {
+                s_Strength = value;
+                Shader.SetGlobalFloat(GlassFullId, value > 0f ? 1f / value : 1f); // (glass mirrors the whole of the picture: Glass.hlsl)
+            }
+        }
+        static float s_Strength; // survives Play: no, ResetStatics puts it back through Strength
+        static readonly int GlassFullId = Shader.PropertyToID("_GlassFull");
 
         readonly List<RoomProbes.State> m_States = new();
         readonly Dictionary<int, float> m_Lamps = new();
@@ -20,7 +30,7 @@ namespace Stealth.Level
         readonly List<RoomProbe> m_Queue = new();
         int m_Primed = int.MaxValue; // (nothing to take until a house is built: Restart)
         float m_PrimeAt;
-        int m_PausedAt = -1, m_Taken;
+        int m_PausedAt = -1, m_Taken, m_Dark;
 
         static float Luma(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
 
@@ -28,6 +38,9 @@ namespace Stealth.Level
         // lamp of the house was walked at every tick, burning as it did
         int m_SummedAt;
         bool m_Summed;
+
+        /// <summary>The room whose picture is being taken (−1: none).</summary>
+        public int TakingRoom => m_Taking != null ? m_Taking.Room : -1;
 
         void SumLamps()
         {
@@ -51,7 +64,7 @@ namespace Stealth.Level
             m_PrimeAt = Time.time + RoomProbes.PrimeAfter;
             m_Taking = null;
             m_PausedAt = -1;
-            m_Taken = 0;
+            m_Taken = m_Dark = 0;
             RoomCulling.Paused = false;
         }
 
@@ -64,10 +77,11 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// Right after a house is built, every lit room's picture, one probe a frame or two, all of its faces at once,
+        /// Right after a house is built, every room's picture (a dark one's too: its glass mirrors the dark room, not the lit
+        /// one next door), one probe a frame or two, all of its faces at once,
         /// nearest the camera first — while the team is still on its way up (about 2 s for a big house). Before, a probe
         /// was taken only on coming within <see cref="RoomProbes.Reach"/>, a face a frame, and running into new rooms or onto
-        /// a new floor set off a chain of them. A room dark then is taken later the usual way (<see cref="Tick"/>).
+        /// a new floor set off a chain of them.
         /// Returns whether it is still at it (the usual ticking waits).
         /// </summary>
         public bool Prime(float now, Vector3 camera)
@@ -103,7 +117,7 @@ namespace Stealth.Level
             }
             if (m_Taking != null && m_Taking.Busy) return true;
             // (a finished picture far from the camera: its probe off again, as Tick keeps them — the atlas)
-            if (m_Taking != null && !RoomProbes.Shown(Mathf.Sqrt(m_Taking.Box.SqrDistance(camera)))) m_Taking.Probe.enabled = false;
+            if (m_Taking != null && !RoomProbes.Shown(RoomProbes.Away(m_Taking.Box, camera))) m_Taking.Probe.enabled = false;
             m_Taking = null;
             SumLamps();
             while (m_Primed < m_Queue.Count)
@@ -111,16 +125,16 @@ namespace Stealth.Level
                 var p = m_Queue[m_Primed++];
                 if (p == null) continue;
                 m_Lamps.TryGetValue(p.Room, out float lamps);
-                if (lamps <= 0.001f) continue;
+                if (lamps <= 0.001f) m_Dark++;
+                m_Taking = p; // (before it is taken: whose lamps light it, LightBudget.BeforeCamera)
                 p.Take(lamps, now, atOnce: true);
                 p.Probe.intensity = Strength;
-                m_Taking = p;
                 m_Taken++;
                 return true;
             }
             m_Primed = int.MaxValue;
             RoomCulling.Paused = false;
-            Debug.Log($"[Probes] {m_Taken} rooms' pictures taken at load ({m_Queue.Count - m_Taken} dark), {now - m_PrimeAt:0.0} s");
+            Debug.Log($"[Probes] {m_Taken} rooms' pictures taken at load ({m_Dark} of dark rooms), {now - m_PrimeAt:0.0} s");
             return false;
         }
 
@@ -145,7 +159,7 @@ namespace Stealth.Level
                     if (Mathf.Abs(p.Probe.intensity - intensity) > 0.01f) p.Probe.intensity = intensity;
                     // (only the near ones on: every probe the camera's frustum touches takes room in the pipeline's atlas,
                     // which grows — one long frame each time — and holds 64)
-                    bool on = RoomProbes.Shown(distance, p.Probe.enabled) || p == m_Taking;
+                    bool on = RoomProbes.Shown(RoomProbes.Away(p.Box, camera), p.Probe.enabled) || p == m_Taking;
                     if (p.Probe.enabled != on) p.Probe.enabled = on;
                 }
                 m_States.Add(new RoomProbes.State
@@ -154,7 +168,6 @@ namespace Stealth.Level
                     Taken = taken,
                     Stale = taken && RoomProbes.Stale(lamps, p.LampsThen),
                     Age = now - p.TakenAt,
-                    Dark = lamps <= 0.001f,
                 });
             }
             if (m_Taking != null && m_Taking.Busy) RoomCulling.Watch(m_Taking.Room, now); // (drawn until its last face is taken)

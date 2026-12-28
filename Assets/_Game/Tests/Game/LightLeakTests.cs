@@ -185,7 +185,7 @@ namespace Stealth.Tests
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
                 if (mat == null || mat.shader == null || mat.renderQueue < (int)RenderQueue.Transparent) continue;
-                if (mat.shader.name != "Universal Render Pipeline/Lit") continue;
+                if (mat.shader.name is not (MaterialGloss.LitShader or MaterialGloss.GlassShader)) continue;
                 checkedCount++;
                 Assert.IsFalse(mat.GetShaderPassEnabled("DepthNormals"), $"{path} draws into the depth-normals prepass");
                 Assert.IsTrue(mat.IsKeywordEnabled("_SCREENSPACEREFLECTIONS_OFF"), $"{path} takes screen-space reflections");
@@ -368,6 +368,13 @@ namespace Stealth.Tests
             Assert.IsTrue(LightBudget.Leaks(new Vector3(3f, 2.7f, 7f), 1, reach, inView), "a lamp under a room in view a floor up: the slab does not stop it");
             Assert.IsFalse(LightBudget.Leaks(new Vector3(3f, 2.7f, 7f), 3, reach, new List<(int, Bounds)>()), "nothing in view");
             Assert.IsFalse(LightBudget.InView(0f), "drawn by the culling but not reached by the eye's rays: not in view");
+            // the live mirror's picture, where no lamp has its shadow: only what cannot light the mirror's room through a wall
+            var mirrorRoom = Box(0, 0, 0, 6, 2.75f, 4);
+            Assert.IsTrue(LightBudget.LightsMirror(5, new Vector3(3f, 2.7f, 2f), 9.5f, 5, mirrorRoom), "the mirror's own room's lamp");
+            Assert.IsFalse(LightBudget.LightsMirror(6, new Vector3(8f, 2.7f, 2f), 9.5f, 5, mirrorRoom), "the next room's lamp, 2 m beyond the wall: it would light the mirror's room through it");
+            Assert.IsTrue(LightBudget.LightsMirror(7, new Vector3(20f, 2.7f, 2f), 9.5f, 5, mirrorRoom), "a lamp too far to reach the mirror's room: it lights what the mirror shows of its own");
+            Assert.IsFalse(LightBudget.LightsMirror(8, new Vector3(3f, 6.8f, 2f), 9.5f, 5, mirrorRoom), "a lamp of the room a floor up: the slab does not stop it");
+            Assert.IsTrue(LightBudget.LightsMirror(-1, new Vector3(8f, 2.7f, 2f), 9.5f, 5, mirrorRoom), "a light of no room (off the plan) is left as it was");
             Assert.IsTrue(LightBudget.InView(0.01f), "reached by the rays");
             Assert.AreEqual(LevelMetrics.WallHeight, LightBudget.BoxOf(new PlanRoom { Floor = 0, Levels = 1, Bounds = new Rect(0, 0, 4, 4) }).max.y, 1e-4f, "a room's box: to the top of its walls");
             Assert.AreEqual(LevelLayout.FloorY(1) + LevelMetrics.WallHeight, LightBudget.BoxOf(new PlanRoom { Floor = 0, Levels = 2, Bounds = new Rect(0, 0, 4, 4) }).max.y, 1e-4f, "a two-storey room's: to its upper walls' top");

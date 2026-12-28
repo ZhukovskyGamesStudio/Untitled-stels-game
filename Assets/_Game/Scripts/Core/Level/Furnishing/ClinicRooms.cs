@@ -59,6 +59,35 @@ namespace Stealth.Level
         /// </summary>
         public static bool ScannerOf(int seed, PlanRoom room) => room.Area >= 40f && new System.Random(LevelRandom.Mix(seed, Salt.Scanner, room.Id)).Next(100) < 40;
 
+        /// <summary>From this area a treatment room may be an infusion room (a row of recliners needs the wall).</summary>
+        internal const float InfusionArea = 22f;
+        /// <summary>From this area an infusion room has a second row of recliners on another wall.</summary>
+        internal const float InfusionSecondRow = 34f;
+
+        /// <summary>
+        /// What a general hospital's treatment room is (pure): by the house's seed and the room, a stream of its own — four in
+        /// ten examination rooms, three procedure rooms, three infusion rooms; a small room is never the infusion room, the
+        /// emergency department's are procedure rooms most of all.
+        /// </summary>
+        public static TreatmentKind TreatmentKindOf(int seed, PlanRoom room)
+        {
+            int roll = new System.Random(LevelRandom.Mix(seed, Salt.Treatment, room.Id)).Next(10);
+            if (room.Unit == HospitalUnit.Emergency) return roll < 7 ? TreatmentKind.Procedure : TreatmentKind.Examination;
+            if (room.Area < InfusionArea) return roll < 6 ? TreatmentKind.Examination : TreatmentKind.Procedure;
+            return roll < 4 ? TreatmentKind.Examination : roll < 7 ? TreatmentKind.Procedure : TreatmentKind.Infusion;
+        }
+
+        /// <summary>
+        /// What a hospital's lounge is (pure): a ward's is its day room, the services' the staff room; any other by the
+        /// house's seed and the room, a stream of its own — half staff rooms, half relatives' rooms.
+        /// </summary>
+        public static ClinicLounge LoungeOf(int seed, PlanRoom room) => room.Unit switch
+        {
+            HospitalUnit.Ward => ClinicLounge.DayRoom,
+            HospitalUnit.Services => ClinicLounge.StaffRoom,
+            _ => new System.Random(LevelRandom.Mix(seed, Salt.ClinicLounge, room.Id)).Next(2) == 0 ? ClinicLounge.StaffRoom : ClinicLounge.Relatives,
+        };
+
         /// <summary>What a records archive is (pure): by the house's seed and the room, a stream of its own — one in three each.</summary>
         public static ArchiveLayout ArchiveLayoutOf(int seed, int room) => (ArchiveLayout)new System.Random(LevelRandom.Mix(seed, Salt.Archive, room)).Next(3);
 
@@ -208,6 +237,12 @@ namespace Stealth.Level
         /// <summary>The ophthalmic microscope beside the theatre table's head: along the table from its head and out from its side (its base's middle), metres.</summary>
         internal const float MicroscopeAlong = 0.3f, MicroscopeOut = -0.06f; // (the base 0.11–0.81 m behind the model's middle clears the table's side by 0.05; the head comes over the table's middle line)
 
+        /// <summary>How often a clinic lab's wall bench has a wall cupboard over it (<see cref="SpecialtyLabFurnishing"/>).</summary>
+        internal const float BenchCupboardChance = 0.6f;
+        /// <summary>The most tall cupboards a clinic lab's walls take (<see cref="SpecialtyLabFurnishing"/>).</summary>
+        internal const int LabCupboards = 2;
+        /// <summary>Under this floor area, m², a clinic lab's bench island keeps a small room's way round it (<see cref="IslandPlacer"/>).</summary>
+        internal const float BenchIslandSnug = 50f;
         internal const float LabIslandAisle = 1.0f; // (the walkway round the lab island: a robot is 0.8 m wide — the full aisle kept it out of labs under 7 m)
     }
 }

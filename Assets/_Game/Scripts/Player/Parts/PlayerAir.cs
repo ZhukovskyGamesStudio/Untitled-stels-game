@@ -82,6 +82,7 @@ namespace Stealth.Player
         // every frame: the engine's fog is written only when it changes (Equals: exact, Color's == is approximate)
         static void FogDensity(float was, float value)
         {
+            if (Stealth.Game.DevFlags.ClearAir) value = 0f; // (a scenario's far view: no haze, the fog stays on)
             if (was != value) RenderSettings.fogDensity = value;
         }
 

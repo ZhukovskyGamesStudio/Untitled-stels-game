@@ -27,3 +27,5 @@ All CC0 (public domain: free, commercial use included, no attribution required â
 | rough_linen | https://polyhaven.com/a/rough_linen |
 | cotton_jersey | https://polyhaven.com/a/cotton_jersey |
 | denim_fabric | https://polyhaven.com/a/denim_fabric |
+
+concrete_poured, oil_paint and concrete_slab are made by Tools/Art/generate_concrete.py from scans the project already has (Art/External/Textures, listed in its own CREDITS): concrete_wall_006, peeling_painted_wall, hangar_concrete_floor.

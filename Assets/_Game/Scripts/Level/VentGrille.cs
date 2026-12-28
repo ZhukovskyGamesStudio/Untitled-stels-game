@@ -33,6 +33,12 @@ namespace Stealth.Level
 
         public bool Open => Index >= 0 && World.IsOpened(Key);
 
+        /// <summary>The grille is off, as it is shown now.</summary>
+        internal bool Off => m_Shown == 1;
+
+        /// <summary>The part is the grille itself, in its hole or leaning by it: it goes from one place to the other (the frame stays).</summary>
+        internal bool Moves(Transform part) => (Mounted != null && part.IsChildOf(Mounted.transform)) || (Removed != null && part.IsChildOf(Removed.transform));
+
         int m_Shown = -1;
 
         public override HandJob HandFor(Vector3 from, bool hurry, out int side)

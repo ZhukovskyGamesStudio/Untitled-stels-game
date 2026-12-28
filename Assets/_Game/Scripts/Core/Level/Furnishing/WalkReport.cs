@@ -31,6 +31,45 @@ namespace Stealth.Level
         [System.ThreadStatic]
         static List<string> s_LastNotes;
 
+        /// <summary>
+        /// On: every anchor that stood nowhere leaves a line in <see cref="Refused"/> — the room, the options asked, and how
+        /// many of the spots tried each check refused (the room audit's "why has this room no couch"). Off in the game.
+        /// </summary>
+        public static bool TraceRefusals { get => s_Trace; set => s_Trace = value; }
+
+        /// <summary>The anchors that stood nowhere since the list was last cleared (filled only under <see cref="TraceRefusals"/>).</summary>
+        public static List<string> Refused => s_Refused ??= new List<string>();
+
+        /// <summary>A placement check's "no" with its reason: counted while an anchor is traced, always false.</summary>
+        internal static bool No(string why)
+        {
+            if (!s_Trace) return false;
+            s_Why ??= new Dictionary<string, int>();
+            s_Why[why] = (s_Why.TryGetValue(why, out int n) ? n : 0) + 1;
+            return false;
+        }
+
+        /// <summary>An anchor starts its tries: the reasons are counted from here.</summary>
+        internal static void BeginAnchor() { if (s_Trace) s_Why?.Clear(); }
+
+        /// <summary>The anchor stood nowhere: its line, the commonest reason first.</summary>
+        internal static void RefuseAnchor(string what)
+        {
+            if (!s_Trace) return;
+            var parts = new List<string>();
+            if (s_Why != null) { var by = new List<KeyValuePair<string, int>>(s_Why); by.Sort((x, y) => y.Value.CompareTo(x.Value)); foreach (var kv in by) parts.Add($"{kv.Key} {kv.Value}"); }
+            Refused.Add($"{what}: {(parts.Count > 0 ? string.Join(", ", parts) : "no spot tried")}");
+        }
+
+        [System.ThreadStatic]
+        static bool s_Trace;
+
+        [System.ThreadStatic]
+        static List<string> s_Refused;
+
+        [System.ThreadStatic]
+        static Dictionary<string, int> s_Why;
+
         [System.ThreadStatic]
         static List<(PropKind, Vector3)> s_LastCut;
     }

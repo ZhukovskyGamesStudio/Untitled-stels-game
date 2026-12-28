@@ -19,6 +19,11 @@ namespace Stealth.Configs
         public float Tint;
         [Tooltip("Rooms whose lamps are another kind than the house's")]
         public RoomLamp[] Rooms = new RoomLamp[0];
+        [Tooltip("The colour temperature the eye is adapted to inside this house, kelvin: tubes of it draw white, warmer rooms warm, colder ones blue. 0: the game's (Perception → LampAdapted). A house lit by tubes colder than the game's (a hospital's, 5000 K against 4500, until 2026-12-22) drew every lamp short of red, and its wood and cream grey")]
+        [SerializeField] internal float Adapted;
+
+        /// <summary>The colour temperature the eye is adapted to in this house: its own, or <paramref name="games"/> where it names none.</summary>
+        public float AdaptedOr(float games) => Adapted > 0f ? Adapted : games;
 
         /// <summary>The kelvin and tint (Duv × 1000) of the lamps of <paramref name="room"/> in this house (kelvin 0: no say).</summary>
         public (float kelvin, float tint) Of(RoomType room)

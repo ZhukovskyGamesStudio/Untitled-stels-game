@@ -126,7 +126,7 @@ namespace Stealth.Level
             var own = f == CeilingFixture.Louvre ? TrofferLouvre : f == CeilingFixture.Disc ? TrofferDisc : f == CeilingFixture.Batten ? TrofferBatten : Troffer;
             return own != null ? own : Troffer;
         }
-        [Tooltip("A room's reflection probe (RoomProbe): one per room.")]
+        [Tooltip("A room's reflection probe (RoomProbe): one a room, several in a corridor or an L.")]
         [SerializeField] internal GameObject RoomProbe;
         [Tooltip("The live picture of the nearest mirror looked at (LiveMirror): one per house.")]
         [SerializeField] internal GameObject LiveMirror;

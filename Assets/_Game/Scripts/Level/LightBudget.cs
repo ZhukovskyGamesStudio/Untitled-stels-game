@@ -25,7 +25,6 @@ namespace Stealth.Level
         static readonly Unity.Profiling.ProfilerMarker s_LbFill = new("LB.Fill");
         static readonly Unity.Profiling.ProfilerMarker s_LbRoomCulling = new("LB.RoomCulling");
         static readonly Unity.Profiling.ProfilerMarker s_LbProbesPrime = new("LB.ProbesPrime");
-        static readonly Unity.Profiling.ProfilerMarker s_LbPanelLights = new("LB.PanelLights");
         // the scene's one-of-a-kind objects it uses (null when there is none)
         static PlayerController LocalPlayer => PlayerController.Local;
 
@@ -84,6 +83,8 @@ namespace Stealth.Level
             public UniversalAdditionalLightData Data { get; init; }
             /// <summary>A room lamp on medium maps of its own: it may be given sharp ones while it is among the nearest.</summary>
             public bool Sharpable { get; init; }
+            /// <summary>On a robot, a device or a player: it goes away, a room's picture stays.</summary>
+            public bool Carried { get; init; }
             /// <summary>The plan room the light was last found in, and where it stood then (a lamp does not move: found once).</summary>
             public int Room;
             public Vector3 RoomAt;
@@ -101,6 +102,7 @@ namespace Stealth.Level
         bool m_Gone;                             // a light of the list is no more
         float m_NextSort;
         bool m_BelowDark;
+        bool m_OnePath;
 
         /// <summary>
         /// Shadow atlas cost of a light (pure): a point light renders six maps; room-sized lights use medium maps (512²),
@@ -203,7 +205,7 @@ namespace Stealth.Level
         {
             m_Fill?.Dispose();
             BodyShades.Clear();
-            PanelLights.Clear(); // (the next house, or an editor tool, finds none of this one's lamps in the shader)
+            MoverShadows.Clear();
         }
 
         // A room probe's picture is a render of its own (RoomProbe, a face a frame), and the pipeline drew every shadowed
@@ -242,7 +244,7 @@ namespace Stealth.Level
             {
                 if (e.Light == null) continue;
                 e.Light.shadows = e.Shadows;
-                e.Light.cullingMask = e.OwnCasters ? e.Mask | 1 << ShadowCache.Layer : e.Mask;
+                e.Light.cullingMask = e.OwnCasters ? e.Mask | ShadowCache.Layers : e.Mask;
             }
             RoomLight.StateVersion++; // (a panel's culling mask: what its CarriedNow reads)
             m_Lights.Clear();
@@ -254,9 +256,14 @@ namespace Stealth.Level
 
         void BeforeCamera(UnityEngine.Rendering.ScriptableRenderContext context, Camera camera)
         {
+            MoverShadows.Draw(); // (once a frame, before its first camera: the bodies are posed by now)
             bool mirror = LiveMirror.Films(camera);
-            if (camera.cameraType != CameraType.Reflection && !mirror) return;
-            Unmute(); // (a probe face never left unfinished: still, nothing is muted twice)
+            bool probe = camera.cameraType == CameraType.Reflection;
+            // (a mirror's or a probe's picture that broke off in the middle left the lights as it had them: put back before the
+            // next camera, whichever it is; nor is anything muted twice)
+            if (m_AnyMuted) Unmute();
+            if (!probe && !mirror) return;
+            m_AnyMuted = true;
             if (mirror)
             {
                 // the live mirror draws no shadow maps of its own (a second atlas a frame): a lamp with shadows would read an
@@ -264,14 +271,27 @@ namespace Stealth.Level
                 // No ambient occlusion: its oblique near plane is not the plane the occlusion's depth sums assume
                 var ao = Ssao();
                 if (ao != null && ao.isActive) { ao.SetActive(false); m_SsaoMuted = true; }
+                MuteEyeGlow();
+                MuteSky();
                 // nor screen reflections (their thickness test reads depth the same way) and smoothing (the view smooths the frame)
                 foreach (var f in MirrorSkips())
                     if (f.isActive) { f.SetActive(false); m_MirrorMuted.Add(f); }
+                // Without its shadow a lamp of another room lights the mirror's room through the wall: with the room's own
+                // light off the mirror showed it lit (2026-12-24). Such a lamp lights nothing in the mirror's picture; what
+                // it bounces in through a doorway still comes with the room's solved light.
+                // (a room's lamps alone, Sharpable: a flashlight or a robot's beam in the doorway keeps its light)
+                var plan = ActiveLevel.Layout?.Plan;
+                int room = LiveMirror.Room;
+                var own = plan != null && room >= 0 && room < plan.Rooms.Count ? plan.Rooms[room] : null;
+                var box = own != null ? BoxOf(own) : default;
                 foreach (var e in m_Lights)
                 {
-                    if (e.Light == null || e.Light.shadows == LightShadows.None) continue;
+                    if (e.Light == null) continue;
+                    bool leaks = own != null && e.Sharpable && !LightsMirror(RoomOf(e, plan), e.Transform.position, e.Light.range, own.Id, box);
+                    if (leaks ? e.Light.cullingMask == 0 : e.Light.shadows == LightShadows.None) continue;
                     m_Muted.Add((e.Light, e.Light.shadows, e.Light.cullingMask));
                     e.Light.shadows = LightShadows.None;
+                    if (leaks) e.Light.cullingMask = 0;
                 }
                 return;
             }
@@ -279,18 +299,77 @@ namespace Stealth.Level
             // whole view twice, a depth-normals prepass for it, in a 128-pixel blurred picture that cannot show it)
             var ssao = Ssao();
             if (ssao != null && ssao.isActive) { ssao.SetActive(false); m_SsaoMuted = true; }
+            MuteEyeGlow();
+            MuteSky();
+            VisualStyles.HoldForEye(false); // (a room's picture is light, not what the eye is used to: it is shown later, from anywhere)
+            // Nor what somebody carries — the player's own flashlight, a friend's, a robot's beam: the picture stays when they are gone.
+            // And no lamp of another room that would light this one through the wall, its shadows off (as in a mirror's
+            // picture, LightsMirror): a dark room beside a lit ward mirrored itself lit
+            var house = ActiveLevel.Layout?.Plan;
+            int taking = m_Probes.TakingRoom;
+            var its = house != null && taking >= 0 && taking < house.Rooms.Count ? house.Rooms[taking] : null;
+            var walls = its != null ? BoxOf(its) : default;
+            if (m_OwnFlash != null && m_OwnFlash.enabled && m_OwnFlash.cullingMask != 0)
+            {
+                m_Muted.Add((m_OwnFlash, m_OwnFlash.shadows, m_OwnFlash.cullingMask));
+                m_OwnFlash.cullingMask = 0;
+            }
             var eye = camera.transform.position;
             float sight = camera.farClipPlane;
             foreach (var e in m_Lights)
             {
-                if (e.Light == null) continue;
+                if (e.Light == null || e.Light == m_OwnFlash) continue;
                 bool shadowed = e.Light.shadows != LightShadows.None;
-                bool hidden = e.Light.cullingMask == 0 && e.Mask != 0 && RoomProbes.Reaches(e.Light.transform.position, e.Light.range, eye, sight);
-                if (!shadowed && !hidden) continue;
+                // (not a fixture of the one light path: the probe's picture is drawn by the same surfaces, from the fixtures' list)
+                bool hidden = e.Light.cullingMask == 0 && e.Mask != 0 && RoomProbes.Reaches(e.Light.transform.position, e.Light.range, eye, sight)
+                    && !LampBake.OnePathFor(e.Light);
+                // (also a lamp the budget lit without shadows: it leaks where the eye does not see, and the probe does)
+                bool through = e.Carried || its != null && e.Sharpable && !LightsMirror(RoomOf(e, house), e.Transform.position, e.Light.range, its.Id, walls);
+                if (through ? e.Light.cullingMask == 0 : !shadowed && !hidden) continue;
                 m_Muted.Add((e.Light, e.Light.shadows, e.Light.cullingMask));
                 if (shadowed) e.Light.shadows = LightShadows.None;
-                if (hidden) e.Light.cullingMask = e.Mask;
+                if (through) e.Light.cullingMask = 0;
+                else if (hidden) e.Light.cullingMask = e.Mask;
             }
+        }
+
+        /// <summary>
+        /// The faint light at the player's own eyes (PlayerController.EyeGlow) is for the eye's view alone: it hangs 0.6 m
+        /// behind the eyes and casts no shadow, so a mirror showed the wall behind the player brightly lit in a room with
+        /// its light off (2026-12-24: the mirror's picture of three dark rooms was 30–55 % darker without it), and a room's
+        /// reflection picture taken with the player inside kept a lit patch. Not in a mirror's or a probe's picture.
+        /// </summary>
+        void MuteEyeGlow()
+        {
+            var player = LocalPlayer;
+            var glow = player != null ? player.EyeGlow : null;
+            if (glow == null || !glow.enabled || glow.cullingMask == 0) return;
+            m_Muted.Add((glow, glow.shadows, glow.cullingMask));
+            glow.cullingMask = 0;
+        }
+
+        /// <summary>The room of a lamp, looked up when no sort has asked yet (the house's first pictures).</summary>
+        static int RoomOf(in Entry e, HousePlan plan) =>
+            e.Room != NotLooked || plan == null ? e.Room : SpaceOf(plan, e.Transform.position);
+
+        /// <summary>The room a point hangs in, a tall room's upper storeys too (−1: none, or underground).</summary>
+        static int SpaceOf(HousePlan plan, Vector3 at) =>
+            at.y <= LevelLayout.Underground ? -1 : plan.SpaceAt(Mathf.Clamp(LevelLayout.FloorOf(at.y), 0, plan.Floors - 1), new Vector2(at.x, at.z));
+
+        Light m_Sky;
+        bool m_SkyMuted;
+
+        /// <summary>
+        /// The light in the sky (the sun, the moon) out of a mirror's or a probe's picture: neither draws shadow maps, and
+        /// without its shadows it shines through every wall — by day a mirror showed its dark room sunlit from one side, and
+        /// so did every room's reflections (play of 2026-12-26). The windows' soft light stays (the rooms' solved light).
+        /// </summary>
+        void MuteSky()
+        {
+            if (m_Sky == null) m_Sky = RoomGIField.SkyLight();
+            if (m_Sky == null || !m_Sky.enabled) return;
+            m_SkyMuted = true;
+            m_Sky.enabled = false;
         }
 
         void AfterCamera(UnityEngine.Rendering.ScriptableRenderContext context, Camera camera)
@@ -330,8 +409,14 @@ namespace Stealth.Level
             return null;
         }
 
+        bool m_AnyMuted;
+
         void Unmute()
         {
+            m_AnyMuted = false;
+            VisualStyles.HoldForEye(true);
+            if (m_SkyMuted && m_Sky != null) m_Sky.enabled = true;
+            m_SkyMuted = false;
             if (m_SsaoMuted) { m_SsaoMuted = false; Ssao()?.SetActive(true); }
             foreach (var f in m_MirrorMuted) if (f != null) f.SetActive(true);
             m_MirrorMuted.Clear();
@@ -462,6 +547,15 @@ namespace Stealth.Level
         }
 
         /// <summary>
+        /// Whether a lamp that lost its shadow for the live mirror's picture may light it (pure): a lamp of the mirror's own
+        /// room, one of no room (not on the plan), and one whose light does not reach the mirror's room (<paramref name="box"/>,
+        /// as <see cref="BoxOf"/>) — it lights only what the mirror shows of other rooms. A lamp of another room that
+        /// reaches would light the mirror's room through the wall.
+        /// </summary>
+        public static bool LightsMirror(int lampRoom, Vector3 lamp, float range, int room, Bounds box) =>
+            lampRoom == room || lampRoom < 0 || box.SqrDistance(lamp) >= range * range;
+
+        /// <summary>
         /// Whether a room counts as in view for <see cref="Leaks"/> and <see cref="Queue"/> (pure): when the eye's rays reach
         /// it (<see cref="RoomCulling.ViewShare"/>, through doorways and glass). The culling's "drawn" is no measure: it also
         /// keeps drawn the rooms round the camera and on the floors above and below — in a garage's hall nearly all, and
@@ -536,6 +630,7 @@ namespace Stealth.Level
             lbScreensMark.Dispose();
             var lbFillMark = s_LbFill.Auto();
             (m_Fill ??= new RoomGIField()).Tick(Time.time); // (and the soft light its lamps leave in their rooms)
+            LampBake.Step(); // (the house's baked lamp shadows: a box of its grid a frame, then kept to the lamps)
             lbFillMark.Dispose();
             var lbMetMark = s_LbMet.Auto();
             TakeMet();
@@ -552,11 +647,18 @@ namespace Stealth.Level
             var lbEyeMark = s_LbEye.Auto();
             VisualStyles.TickEye(eye, Time.deltaTime); // (the eye gets used to a dark room: every frame, it is a fade)
             BodyShades.Tick(eye, Time.deltaTime); // (what a body hides of the light the room carries: every frame, it moves)
+            LiftCabLights.Tick(); // (what a lift's lamp leaves on its cab: every frame, it rides)
+            MoverShadows.Tick(eye); // (the fixtures whose light gets a map of what moves under it, when the surfaces walk them: LampBake)
             lbEyeMark.Dispose();
             // (the underground came into view or went out of it: its lamps at once, not up to 0.2 s after it)
             bool belowDark = RoomCulling.BelowDark;
             if (belowDark != m_BelowDark) m_NextSort = 0f;
             m_BelowDark = belowDark;
+            // (the one light path came on or went: the fixtures' Lights out or back in the same frame — for up to 0.2 s a
+            // fixture lit twice, or not at all)
+            bool onePath = LampBake.OnePathNow;
+            if (onePath != m_OnePath) m_NextSort = 0f;
+            m_OnePath = onePath;
             if (Time.time < m_NextSort) return;
             m_NextSort = Time.time + 0.2f;
             var lbContactEquipmentMark = s_LbContactEquipment.Auto();
@@ -654,7 +756,12 @@ namespace Stealth.Level
                 if (allowed && unlimited && GameSettings.SeenRoomsOnly && known && e.Sharpable && place == Place.Unseen) allowed = false;
                 // (a shaft's light or the sewer's, with nothing of the underground in the picture: two of them took shadows from
                 // the rooms' lamps all over the house, 2026-12-17)
-                if (known && belowDark && e.Light != ownFlash && e.At.y < LevelLayout.Underground) allowed = false;
+                // (the lamp under a shut lid too: through the slits at its hinges it left patches on the wall)
+                if (known && belowDark && e.Light != ownFlash && e.At.y < LevelLayout.UnderFloors) allowed = false;
+                // (the one light path: a ceiling fixture is no engine light — the surfaces walk the fixtures' list, and
+                // the room's solved light carries it for what does not: RoomLight.CarriedNow)
+                // (any of the bake's fixtures, a tall room's narrow spot too: it is in the list)
+                if (allowed && LampBake.OnePathFor(e.Light)) allowed = false;
                 s_Allowed.Add(allowed);
                 s_Rooms.Add(e.Room);
                 s_Lead.Add(CanLead(e.SeenFrom < 0f ? -1f : now - e.SeenFrom, e.WasOn));
@@ -717,9 +824,7 @@ namespace Stealth.Level
                 }
             }
             lbApplyMark.Dispose();
-            var lbPanelLightsMark = s_LbPanelLights.Auto();
-            PanelLights.Tick(eye); // (the ceiling panels the picture draws as rectangles: those this pass has just left drawn)
-            lbPanelLightsMark.Dispose();
+            PanelLights.Bind();
         }
 
         /// <summary>
@@ -756,7 +861,7 @@ namespace Stealth.Level
             bool was = e.Watch.Still;
             bool still = StillLamps.Look(ref e.Watch, at, turn, Time.time, ShadowCache.Enabled && !Stealth.Game.DevFlags.LiveStillLamps && e.Light != m_OwnFlash);
             if (still && !was && !StillLamps.Anchor(e.Light)) e.Watch.Still = still = false;
-            e.Mask = still ? e.Mask & ~(1 << ShadowCache.Layer) : e.Mask | 1 << ShadowCache.Layer;
+            e.Mask = still ? e.Mask & ~ShadowCache.Layers : e.Mask | ShadowCache.Layers;
             m_Lights[i] = e;
         }
 
@@ -791,7 +896,7 @@ namespace Stealth.Level
                 // flashlight and the cameras' spots keep their own tiers)
                 bool sharpable = (l.type == LightType.Point || l.type == LightType.Spot && l.spotAngle >= WideSpot && l.GetComponentInParent<RoomLight>() != null) && l.range >= 4f && data != null && !data.usePipelineSettings
                                  && data.additionalLightsShadowResolutionTier == UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium;
-                m_Lights.Add(new Entry { Light = l, Transform = l.transform, Shadows = l.shadows, Mask = l.cullingMask, OwnCasters = (l.cullingMask & (1 << ShadowCache.Layer)) != 0, Cost = CostOf(l), Faces = FacesOf(l.type), Data = data, Sharpable = sharpable, Room = NotLooked, SeenFrom = -1f, SeenLast = float.NegativeInfinity });
+                m_Lights.Add(new Entry { Light = l, Transform = l.transform, Shadows = l.shadows, Mask = l.cullingMask, OwnCasters = (l.cullingMask & ShadowCache.Layers) != 0, Cost = CostOf(l), Faces = FacesOf(l.type), Data = data, Sharpable = sharpable, Carried = l.GetComponentInParent<Stealth.Enemies.Detector>() != null || l.GetComponentInParent<Stealth.Player.PlayerController>() != null, Room = NotLooked, SeenFrom = -1f, SeenLast = float.NegativeInfinity });
             }
         }
 

@@ -21,7 +21,7 @@ from scipy import ndimage
 N = int(os.environ.get("SURFACE_SIZE", "1024"))         # (2048 only for the scanned surfaces: the drawn ones take their relief from pixel steps)
 BASE = 0.86
 SCANS = os.environ.get("SURFACE_SCANS") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "cache", "surfaces")
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "_Game", "Art", "Textures", "Surfaces")
+OUT = os.environ.get("SURFACE_OUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "_Game", "Art", "Textures", "Surfaces")   # (SURFACE_OUT: somewhere else, to measure a change before it is the game's)
 Y, X = np.mgrid[0:N, 0:N] / N
 FX = np.fft.fftfreq(N) * N
 FXX, FYY = np.meshgrid(FX, FX)
@@ -154,8 +154,8 @@ def gloss():
     marks = blobs(12, 8, 40, 0.04, 0.5)
     hair = scratches(13, 60, 0.07, 0.6)
     a = BASE + 0.006 * wave + 0.02 * hair
-    sheen, _, _ = story("gloss", streaks=0.012, spots=0.004)   # (a cloth's passes and dried drops: a glossy coat shows both)
-    save("gloss", a, peel, 0.92 - 0.05 * marks - 0.12 * hair + 0.006 * wave + sheen, strength=0.019)   # (gloss enamel: 70–85 gloss units and over; 0.035 until 2026-12-13 — optically flat: the orange peel of sprayed enamel, mean tilt ~1°, gives the fridge a living highlight; asset-audit-2)
+    sheen, _, _ = story("gloss", streaks=0.006, spots=0.003)   # (a cloth's passes and dried drops: a glossy coat shows both)
+    save("gloss", a, peel, 0.92 - 0.03 * marks - 0.12 * hair + 0.006 * wave + sheen, strength=0.0075)   # (gloss enamel: 70–85 gloss units and over; 0.035 until 2026-12-13 — optically flat: the orange peel of sprayed enamel, mean tilt ~1°, gives the fridge a living highlight; asset-audit-2)
 
 
 def laminate():
@@ -169,7 +169,7 @@ def laminate():
     wipe = band(33, 2, 24, fall=1.0)
     hair = scratches(34, 46, 0.2, 0.6)
     a = BASE + 0.01 * pebble - 0.06 * fleck + 0.004 * wipe + 0.03 * hair
-    sheen, _, _ = story("laminate", polish=0.03, spots=0.012, scuffs=0.01)   # (round marks only: see above)
+    sheen, _, _ = story("laminate", polish=0.01, spots=0.006, scuffs=0.006)   # (round marks only: see above)
     save("laminate", a, pebble - 0.6 * hair, 0.7 + 0.008 * wipe - 0.1 * hair + sheen, strength=0.045)     # (a worktop's standard matt to satin: at 0.5 a black top was velvet)
 
 
@@ -231,11 +231,14 @@ def even(a, keep=0.45, size=0.12):
     return (a - low) + keep * (low - low.mean())
 
 
-def scanned(name, set_name, contrast=1.0, smooth=None, sheen=1.0, metal=0.0, relief=1.0, turn=False, colour=0.0, gain=None, meso=0.03, cavity=0.0, **marks):
+def scanned(name, set_name, contrast=1.0, smooth=None, sheen=1.0, metal=0.0, relief=1.0, turn=False, colour=0.0, gain=None, meso=0.004, cavity=0.0, **marks):
     """A surface from a scan (Tools/Art/fetch_surfaces.py): its lightness made neutral round BASE, its relief, its sheen as
     scanned (smooth: the mean it is moved to, sheen: how much of its unevenness). meso: what a scan made to tile has lost -
     unevenness of a few centimetres to a hand's breadth (5-40 cycles a tile), the same shape in the sheen (its deviation)
-    and in the relief (about a degree of tilt at 0.03): a sheet is never one gloss and never dead flat. What is wider
+    and in the relief (about a degree of tilt at 0.03): a sheet is never one gloss and never dead flat — but nearly.
+    (0.03 until 2026-12-22: measured at that size, 4-40 cycles a tile, fifteen CC0 scans of clean plastic, porcelain and
+    powder coat tilt 0.02-0.14 degrees and vary 0.002-0.03 in gloss; ours tilted 1.0-1.1 and varied 0.03-0.05 — a
+    ceiling lamp's reflection in a locker's wall or a worktop broke into blobs, as hammered sheet. Now about 0.13.) What is wider
     than that is the shader's (relief.png, wear.png at their own scales): in the tile it would repeat.
     cavity: how much duller its own pores and creases are than its faces (the roughness starts from the relief);
     marks: its story(): streaks, polish, spots, scuffs, dents, brushed."""
@@ -298,84 +301,84 @@ def powdercoat():
     """Powder-coated sheet steel."""
     # (how smooth: the finish as sold, PhysicalMaterials.Sheen in the game's code — matt to semi-gloss powder coat is
     # 0.73–0.90; its unevenness less than scanned: times the builder's factor a wide one sparkled like chrome)
-    scanned("powdercoat", "Metal027", contrast=0.45, smooth=0.80, sheen=0.8, relief=0.6, polish=0.02, spots=0.012, scuffs=0.012, dents=0.5)   # (reliefs of the 2K scans: at the 1K numbers their normals were 2-3x too steep and widened every highlight)
+    scanned("powdercoat", "Metal027", contrast=0.45, smooth=0.80, sheen=0.8, relief=0.6, polish=0.008, spots=0.006, scuffs=0.008, dents=0.1)   # (reliefs of the 2K scans: at the 1K numbers their normals were 2-3x too steep and widened every highlight)
 
 
 def steel():
     """Brushed, handled steel."""
-    scanned("steel", "Metal009", contrast=1.0, smooth=0.58, sheen=1.1, metal=1.0, relief=1.5, streaks=0.03, brushed=0.6, polish=0.02, spots=0.025, dents=0.35)   # (metal 0.8 until 2026-12-12: a metal is a metal or it is not)
+    scanned("steel", "Metal009", contrast=1.0, smooth=0.58, sheen=0.5, metal=1.0, relief=1.0, streaks=0.01, brushed=0.6, polish=0.006, spots=0.006, dents=0.1)   # (metal 0.8 until 2026-12-12: a metal is a metal or it is not)
 
 
 def anodised():
     """Anodised aluminium extrusion (2026-12-14): the steel scan's fine brushing, without its dents, spots and handled
     polish — on a frame 3 cm wide those bent the reflection into crumpled foil. An extrusion is straight and even."""
-    scanned("anodised", "Metal009", contrast=0.5, smooth=0.62, sheen=0.35, metal=1.0, relief=0.35, brushed=0.4, polish=0.008, spots=0.005, meso=0.012)
+    scanned("anodised", "Metal009", contrast=0.5, smooth=0.62, sheen=0.35, metal=1.0, relief=0.35, brushed=0.4, polish=0.006, spots=0.004, meso=0.003)
 
 
 def plastic():
     """Moulded plastic, used."""
-    scanned("plastic", "Plastic013A", contrast=2.2, smooth=0.45, sheen=1.8, relief=0.4, polish=0.035, scuffs=0.02, dents=0.25)
+    scanned("plastic", "Plastic013A", contrast=2.2, smooth=0.45, sheen=1.2, relief=0.4, polish=0.01, scuffs=0.01, dents=0.04)
 
 
 def plastic_rough():
     """Plastic that has stood for years."""
-    scanned("plastic_rough", "Plastic018B", contrast=1.2, smooth=0.4, sheen=0.9, relief=0.5, polish=0.04, scuffs=0.015)
+    scanned("plastic_rough", "Plastic018B", contrast=1.2, smooth=0.4, sheen=0.5, relief=0.5, polish=0.012, scuffs=0.01)
 
 
 def leather():
     """Leatherette."""
-    scanned("leather", "Leather026", gain=2.0, smooth=0.42, sheen=1.6, relief=1.0, cavity=0.35, polish=0.05)
+    scanned("leather", "Leather026", gain=2.0, smooth=0.42, sheen=1.6, relief=1.0, cavity=0.35, polish=0.02)
 
 
 def ceramic():
     """Glazed ware."""
-    scanned("ceramic", "Porcelain001", contrast=1.5, smooth=0.87, sheen=1.4, relief=3.0, spots=0.02, streaks=0.012, dents=0.3)
+    scanned("ceramic", "Porcelain001", contrast=1.5, smooth=0.87, sheen=1.0, relief=1.5, spots=0.008, streaks=0.006, dents=0.03)
 
 
 def cardboard():
     """Kraft board."""
-    scanned("cardboard", "Cardboard004", contrast=1.3, smooth=0.2, relief=1.6, colour=0.8, cavity=0.15, scuffs=0.015)   # (colour: its torn patches keep their grey fibre under the kraft's tint, 2026-12-14)
+    scanned("cardboard", "Cardboard004", contrast=1.3, smooth=0.2, relief=1.6, colour=0.8, cavity=0.15, scuffs=0.015, meso=0.03)   # (colour: its torn patches keep their grey fibre under the kraft's tint, 2026-12-14)
 
 
 def paper():
     """Paper."""
-    scanned("paper", "Paper001", contrast=2.0, smooth=0.22, relief=1.2)
+    scanned("paper", "Paper001", contrast=2.0, smooth=0.22, relief=0.35)   # (the scan is a rough, fibrous sheet, and a tile shows it four times its size: at 1.2 its grain tilted 10 degrees and every sheet and printed pack was speckled under a low lamp, 2026-12-22)
 
 
 def felt():
     """Felt and baize."""
-    scanned("felt", "Fabric034", contrast=1.2, smooth=0.1, relief=0.6)
+    scanned("felt", "Fabric034", contrast=1.2, smooth=0.1, relief=0.6, meso=0.03)
 
 
 def wood():
     """Walnut veneer under a satin lacquer."""
-    scanned("wood", "american_walnut_veneer", contrast=1.6, smooth=0.70, sheen=0.6, relief=1.6, colour=0.8, cavity=0.3, streaks=0.02, along=1.0, polish=0.02, scuffs=0.015)   # (lacquered: the film evens the pores' sheen)
+    scanned("wood", "american_walnut_veneer", contrast=1.6, smooth=0.70, sheen=0.6, relief=1.6, colour=0.8, cavity=0.3, streaks=0.01, along=1.0, polish=0.008, scuffs=0.008)   # (lacquered: the film evens the pores' sheen)
 
 
 def oak():
     """Oak veneer."""
-    scanned("oak", "oak_veneer_01", contrast=1.2, smooth=0.70, sheen=0.3, relief=1.5, turn=True, colour=0.8, cavity=0.3, streaks=0.02, polish=0.02, scuffs=0.015)
+    scanned("oak", "oak_veneer_01", contrast=1.2, smooth=0.70, sheen=0.3, relief=1.5, turn=True, colour=0.8, cavity=0.3, streaks=0.01, polish=0.008, scuffs=0.008)
 
 
 def timber():
     """Plain sawn wood."""
-    scanned("timber", "plywood", contrast=0.75, smooth=0.22, relief=1.6, colour=0.8, cavity=0.2, scuffs=0.02)
+    scanned("timber", "plywood", contrast=0.75, smooth=0.22, relief=1.6, colour=0.8, cavity=0.2, scuffs=0.02, meso=0.03)
 
 
 def fabric():
     """Woven upholstery."""
-    scanned("fabric", "rough_linen", contrast=1.6, smooth=0.12, relief=1.5)
+    scanned("fabric", "rough_linen", contrast=1.6, smooth=0.12, relief=1.5, meso=0.03)
 
 
 def wool():
     """Wool upholstery (its relief; its plaid evened out — and its colours: the scan is a glen check with pink and yellow
     stripes, the only scan with much hue of its own besides the woods and cardboard; measured 2026-12-14)."""
-    scanned("wool", "wool_boucle", gain=0.28, smooth=0.08, relief=1.4)
+    scanned("wool", "wool_boucle", gain=0.28, smooth=0.08, relief=1.4, meso=0.03)
 
 
 def cloth():
     """Thin cloth: clothes, curtains, drapes."""
-    scanned("cloth", "cotton_jersey", contrast=2.0, smooth=0.12, relief=1.6)
+    scanned("cloth", "cotton_jersey", contrast=2.0, smooth=0.12, relief=1.6, meso=0.03)
 
 
 def wear():
@@ -439,6 +442,30 @@ def pane():
     print(f"wrote pane: smooth {smooth.mean():.3f} min {smooth.min():.2f} share below 0.9 {np.mean(smooth < 0.9):.3f}")
 
 
+def film():
+    """What lies on the glass of furniture that is used and wiped now and then (tileable, one tile about a metre): a thin
+    uneven film of dust, the cloth's strokes through it, the soft smears of hands. Clean glass between them takes a little of
+    the view behind and scatters nothing. Alpha: what the pane takes of the view; colour: of that, what it throws back."""
+    dust = 0.55 + 0.45 * np.clip(0.5 + 0.35 * band(71, 1.5, 7), 0, 1)
+    # the strokes: long along the wipe, thin across it, the wipe itself a slow curve (whole cycles over the tile: it repeats)
+    bend = 0.05 * np.sin(2 * np.pi * X) + 0.03 * band(72, 1, 3)
+    at = [((Y + bend) * N) % N, (X * N) % N]
+    strokes = ndimage.map_coordinates(band(73, 3, 90, sx=0.06, sy=1.0, fall=0.6), at, order=1, mode="wrap")
+    wiped = blobs(74, 1.5, 5, 0.6, 0.6)                        # where the cloth went
+    dust *= 1 - 0.4 * wiped * step(-1.0, 2.2, strokes)
+    smears = blobs(75, 5, 40, 0.12, 1.1, sx=0.7, fall=1.6) * blobs(76, 1.5, 4, 0.4, 0.8) * (0.55 + 0.45 * unit(band(77, 60, 160, sx=0.25)))   # (dragged a little, streaked by the skin)
+    lies = 0.045 * dust + 0.022 * wiped * step(0.9, 2.8, strokes) + 0.035 * smears
+    clean = 0.07
+    alpha = clean + lies
+    colour = (np.array([0.012, 0.018, 0.016]) * clean + np.array([0.50, 0.49, 0.46]) * lies[..., None]) / alpha[..., None]   # (linear)
+    colour = np.where(colour <= 0.0031308, colour * 12.92, 1.055 * np.maximum(colour, 1e-6) ** (1 / 2.4) - 0.055)
+    folder = os.path.join(OUT, "pane")
+    os.makedirs(folder, exist_ok=True)
+    img = np.concatenate([colour, alpha[..., None]], -1)
+    Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(folder, "film.png"), optimize=True)
+    print(f"wrote pane/film: dust {lies.mean():.3f} most {lies.max():.3f}, takes {alpha.mean():.3f}")
+
+
 SURFACES = [powdercoat, gloss, anodised, plastic, plastic_rough, laminate, fabric, wool, cloth, felt, leather, rubber, steel, ceramic, cardboard, paper, wood, oak,
             timber, leaf, stone, wallpaint]
 
@@ -485,3 +512,5 @@ if __name__ == "__main__":
             flat()
         if not args or "pane" in args:              # (a mask only: not in SURFACES, which the contact sheet reads whole)
             pane()
+        if not args or "film" in args:              # (the furniture's glass: in the pane's folder)
+            film()

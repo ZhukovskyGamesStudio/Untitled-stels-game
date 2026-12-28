@@ -113,12 +113,11 @@ namespace Stealth.Dev
                 Log($"darkbox: without {name}: max {mx:0.000} mean {mn:0.0000}");
                 Only(pick, true);
             }
-            bool fog = RenderSettings.fog;
-            RenderSettings.fog = false;
+            ClearAir();
             yield return null;
             var (fx, fm) = MeasureFrame();
             Log($"darkbox: without fog: max {fx:0.000} mean {fm:0.0000}");
-            RenderSettings.fog = fog;
+            RestoreAir();
 
             // Control: outside the box, looking at it.
             var outside = c + new Vector3(-2.2f, 0.05f, -2.2f);

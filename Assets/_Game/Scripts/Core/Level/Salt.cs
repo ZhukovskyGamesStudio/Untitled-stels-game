@@ -9,7 +9,7 @@ namespace Stealth.Level
     {
         // the house and its plan
         public const int HouseKind = 0x4B1D, HouseKindSeed = 0x5EED, HouseTitle = 0x4E41, HouseSize = 0x512E, Program = 0x9206, PlanAttempt = 0xBAD;
-        public const int Furniture = 0xF0E, Practice = 0xD0C7, Morgue = 0x3069, ClinicLab = 0x1AB5, Pharmacy = 0x9A4C, Icu = 0x1C0B, IcuRoom = 0x1C0D, Archive = 0xA2C1, Scanner = 0x5CA7, Specialty = 0x5BEC, StorageRoom = 0x5702, RaisedVents = 0x4856, Terminals = 0x7E41, Locks = 0x10C4;
+        public const int Furniture = 0xF0E, Practice = 0xD0C7, Morgue = 0x3069, ClinicLab = 0x1AB5, Pharmacy = 0x9A4C, Icu = 0x1C0B, IcuRoom = 0x1C0D, Archive = 0xA2C1, Scanner = 0x5CA7, Treatment = 0x7EA7, ClinicLounge = 0x10C6, Specialty = 0x5BEC, StorageRoom = 0x5702, RaisedVents = 0x4856, Terminals = 0x7E41, Locks = 0x10C4;
         public const int ChargingRoom = 0xC4A6, Wards = 0x3A2D, Vents = 0x7E47, VentLids = 0x6A7E, VentClimbs = 0xC1B, Risers = 0x715E, ExtraStairs = 0x57E2, HospitalProfile = 0x4057, HospitalEntrance = 0x4058, Porch = 0x4059, HospitalLifts = 0x405A, HospitalFinish = 0x405B, Landmarks = 0x1A4D, LightCourt = 0x1A4E;
         public const int Utilities = 0x51E7, City = 0xC17E, CityDetail = 0xC1D7, Decor = 0x0DECA7, StreetDoors = 0xD00E;
         // the house's own grounds: paths, car parks, lawns, trees, fences (YardPlan; one stream per step: index = the step)
@@ -66,6 +66,8 @@ namespace Stealth.Level
         public const int CeilingCircuits = 0xCE14;
         public const int CeilingBroken = 0xCE15;
         public const int CeilingFlicker = 0xCE16;
+        // partly lit rooms: which of the rooms found lit burn their whole grid all the same (CeilingGrid.StateOf)
+        public const int CeilingLitWhole = 0xCE17;
         // a hospital's brief (HospitalBrief): its size, its departments, which landmark first, the cores, the claimed rooms, the court, the dead parts
         public const int BriefSize = 0xB81A;
         public const int BriefDepartments = 0xB81B;
@@ -76,6 +78,8 @@ namespace Stealth.Level
         public const int BriefDead = 0xB820;
         /// <summary>A hospital building's shape (<see cref="HospitalBuilding"/>).</summary>
         public const int BriefMass = 0xB821;
+        /// <summary>What stands on the roof terraces (<see cref="TerraceDressing"/>), a stream a terrace.</summary>
+        public const int TerraceDressing = 0x7E44;
         /// <summary>Which blow of its staff a guard strikes next (<see cref="Stealth.Enemies.BlowRules.Pick"/>).</summary>
         public const int StaffBlows = 0xB10C;
         /// <summary>What a nurse does while she waits, and which blow she shows next (<see cref="Stealth.Enemies.NurseTakes"/>).</summary>

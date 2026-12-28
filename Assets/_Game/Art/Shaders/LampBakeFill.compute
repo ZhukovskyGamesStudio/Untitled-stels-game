@@ -1,0 +1,150 @@
+// The second step of the house's baked lamp shadows (LampBake.cs): a point of the grid without a value of its own —
+// inside a solid, or lit by nothing — takes the mean of its six neighbours that have one, so a surface that reads between
+// the eight points round a place half a cell off itself never reads the inside of the furniture it stands by. Run twice,
+// from the map into a storey's scratch and back; the second run (_Last) also gives what is still without a value a full
+// share: nothing was found to hide anything there (a room no fixture burns in, the middle of a wall). In the doors' map
+// (_Ids; its two halves — each point's strongest opening and its next one — are filled together, so no point is given one
+// opening twice) the first run also gives a dark point in the open the bytes of the lit points next to it.
+#pragma kernel Fill
+
+Texture3D<float4> _From;
+RWTexture3D<float4> _To;
+int _FromY, _ToY;                // the storey's first layer in each texture
+int _FromSecond, _ToSecond;      // the doors' map: how many layers over it a point's second opening is kept
+int _BoxX, _BoxLayer, _BoxZ;     // the box's first point along x, its first layer in the storey's slab, along z
+int _SizeX, _SizeLayers, _SizeZ; // the box
+int _GridX, _GridLayers, _GridZ; // the storey's slab of points
+int _Last;
+int _Ids;                        // the doors' map (LampBakeDoors.cs): a is an opening's byte, 1 the mark of a point with no value
+// A room baked anew a part a frame (LampBaker.BeginAnew … EndAnew): _Copy — the box as it is, nothing filled (the map into
+// the scratch the room is baked in); _OnlyRun not under 0 — only the points the kernel touched are filled, those of the
+// plan cells _OnlyKind names (not 0; the kernel's own table): the rest pass through the first run as they are and are not
+// written by the last. Under 0: every point.
+int _Copy, _OnlyRun;
+StructuredBuffer<uint> _OnlyKind;
+int _PlanNX, _PlanNZ;            // the plan's cells along x and z
+float _PlanPer;                  // grid points a plan cell
+
+bool Asked(int3 at)
+{
+    if (_OnlyRun < 0) return true;
+    int cx = (int)floor((float(at.x) + 0.5) / _PlanPer), cz = (int)floor((float(at.z) + 0.5) / _PlanPer);
+    if (at.x < 0 || at.z < 0 || cx >= _PlanNX || cz >= _PlanNZ) return false;
+    return _OnlyKind[cz * _PlanNX + cx] != 0u;
+}
+
+// The k-th of a point's six neighbours, as the doors' map has it: both its openings. False: none there, or inside a solid.
+bool Beside(int3 at, int k, bool asked, out float4 one, out float4 two)
+{
+    one = two = 0.0;
+    int3 to = at + int3(k == 0, k == 2, k == 4) - int3(k == 1, k == 3, k == 5);
+    if (to.x < 0 || to.y < 0 || to.z < 0 || to.x >= _GridX || to.y >= _GridLayers || to.z >= _GridZ) return false;
+    // (of a room baked anew in part, a neighbour that was not touched may be a filled point inside a solid: a lit point
+    // there lent its byte when it was baked)
+    if (asked && !Asked(to)) return false;
+    one = _From[int3(to.x, to.y + _FromY, to.z)];
+    two = _From[int3(to.x, to.y + _FromY + _FromSecond, to.z)];
+    return one.a <= 0.998;
+}
+
+float Sum(float4 w) { return w.r + w.g + w.b; }
+bool Other(float a, float mark) { return a > 0.002 && abs(a - mark) > 0.002; }
+
+// A neighbour's light through one opening: its own if it names it, none if it has room for it and does not; one lit through
+// two others is left out (n 0): what it gets through this one is not known.
+void Add(float4 one, float4 two, float mark, inout float3 sum, inout float n)
+{
+    if (one.a > 0.002 && !Other(one.a, mark)) { sum += one.rgb; n += 1.0; }
+    else if (two.a > 0.002 && !Other(two.a, mark)) { sum += two.rgb; n += 1.0; }
+    else if (two.a <= 0.002) n += 1.0;
+}
+
+// The doors' map: v and u are the point's strongest and next opening.
+void FillDoors(int3 at, inout float4 v, inout float4 u)
+{
+    bool solid = v.a > 0.998;
+    // (a point in the open that no light reaches, or none through a second opening, next to one that light does reach:
+    // it takes that one's byte and stays dark, so a surface between the two reads the light fading over a cell. Only in the
+    // first pass: in a whole house's fill it reads the bake itself, where a byte is a lit point's own and never a filled
+    // one's inside a wall; a room baked anew reads its filled neighbours past its box.)
+    if (!solid && (_Last != 0 || u.a > 0.002)) return;
+    float4 one, two;
+    int k;
+    bool any = false, pick = solid || v.a <= 0.002;
+    float mark = pick ? 0.0 : v.a, next = 0.0, most = 0.0;
+    [loop] for (k = 0; k < 6; k++)
+        if (Beside(at, k, !solid, one, two))
+        {
+            any = true;
+            if (pick && one.a > 0.002 && Sum(one) > most) { most = Sum(one); mark = one.a; }
+        }
+    most = 0.0;
+    [loop] for (k = 0; k < 6; k++)
+        if (Beside(at, k, !solid, one, two))
+        {
+            if (Other(one.a, mark) && Sum(one) > most) { most = Sum(one); next = one.a; }
+            if (Other(two.a, mark) && Sum(two) > most) { most = Sum(two); next = two.a; }
+        }
+    if (!solid)
+    {
+        if (pick) v = float4(0.0, 0.0, 0.0, mark);
+        u = float4(0.0, 0.0, 0.0, next);
+        return;
+    }
+    if (!any)
+    {
+        v = u = float4(0.0, 0.0, 0.0, _Last != 0 ? 0.0 : 1.0);
+        return;
+    }
+    float3 sum = 0.0, sumNext = 0.0;
+    float n = 0.0, nNext = 0.0;
+    [loop] for (k = 0; k < 6; k++)
+        if (Beside(at, k, false, one, two))
+        {
+            if (mark > 0.0) Add(one, two, mark, sum, n);
+            if (next > 0.0) Add(one, two, next, sumNext, nNext);
+        }
+    v = float4(sum / max(n, 1.0), mark);
+    u = float4(sumNext / max(nNext, 1.0), next);
+}
+
+[numthreads(4, 4, 4)]
+void Fill(uint3 id : SV_DispatchThreadID)
+{
+    if ((int)id.x >= _SizeX || (int)id.y >= _SizeLayers || (int)id.z >= _SizeZ) return;
+    int3 at = int3(id) + int3(_BoxX, _BoxLayer, _BoxZ);
+    float4 v = _From[int3(at.x, at.y + _FromY, at.z)];
+    if (_Ids != 0)
+    {
+        float4 u = _From[int3(at.x, at.y + _FromY + _FromSecond, at.z)];
+        bool kept = _Copy != 0 || !Asked(at);
+        if (!kept) FillDoors(at, v, u);
+        if (!kept || _Copy != 0 || _Last == 0)
+        {
+            _To[int3(at.x, at.y + _ToY, at.z)] = v;
+            _To[int3(at.x, at.y + _ToY + _ToSecond, at.z)] = u;
+        }
+        return;
+    }
+    if (_Copy != 0 || !Asked(at))
+    {
+        if (_Copy != 0 || _Last == 0) _To[int3(at.x, at.y + _ToY, at.z)] = v;
+        return;
+    }
+    if (v.a < 0.5)
+    {
+        float3 sum = 0.0;
+        float n = 0.0;
+        for (int s = 0; s < 6; s++)
+        {
+            int3 to = at + int3(s == 0, s == 2, s == 4) - int3(s == 1, s == 3, s == 5);
+            if (to.x < 0 || to.y < 0 || to.z < 0 || to.x >= _GridX || to.y >= _GridLayers || to.z >= _GridZ) continue;
+            float4 w = _From[int3(to.x, to.y + _FromY, to.z)];
+            if (w.a < 0.5) continue;
+            sum += w.rgb;
+            n += 1.0;
+        }
+        v = n > 0.0 ? float4(sum / n, 1.0) : (_Last != 0 ? float4(1.0, 1.0, 1.0, 0.0) : float4(0.0, 0.0, 0.0, 0.0));
+    }
+    _To[int3(at.x, at.y + _ToY, at.z)] = v;
+}

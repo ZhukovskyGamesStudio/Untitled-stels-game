@@ -296,17 +296,7 @@ namespace Stealth.Dev
                 casters.Dispose();
             }
             // what the worst view draws, by the kind of thing: triangles and renderers in sight of a camera or a shadow map
-            var drawn = new System.Collections.Generic.Dictionary<string, (long tris, int renderers)>();
-            foreach (var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
-            {
-                if (!r.enabled || r.forceRenderingOff || !r.isVisible || !r.TryGetComponent<MeshFilter>(out var filter) || filter.sharedMesh == null) continue;
-                long tris = 0;
-                for (int i = 0; i < filter.sharedMesh.subMeshCount; i++) tris += filter.sharedMesh.GetIndexCount(i) / 3;
-                var top = r.transform;
-                while (top.parent != null && top.parent != ActiveLevel.Root.transform) top = top.parent;
-                string kind = System.Text.RegularExpressions.Regex.Replace(top.name, @"[_\-\d]+$|\(Clone\)", "");
-                drawn[kind] = drawn.TryGetValue(kind, out var was) ? (was.tris + tris, was.renderers + 1) : (tris, 1);
-            }
+            var drawn = GpuScenarios.DrawnByKind().ToDictionary(kv => kv.Key, kv => (tris: kv.Value.tris, renderers: kv.Value.all.Count));
             Log($"perf worst view draws {drawn.Values.Sum(v => v.tris) / 1000} k triangles in {drawn.Values.Sum(v => v.renderers)} renderers (once each; shadows and passes draw them again): " +
                 string.Join(", ", drawn.OrderByDescending(kv => kv.Value.tris).Take(14).Select(kv => $"{kv.Key} {kv.Value.tris / 1000} k in {kv.Value.renderers}")));
             int lights = 0, shadowed = 0;
@@ -359,7 +349,7 @@ namespace Stealth.Dev
         }
 
         /// <summary>The things the perf scenario switches off one at a time (each returns how to switch it back on).</summary>
-        static System.Collections.Generic.IEnumerable<(string, System.Func<System.Action>)> PerfToggles()
+        internal static System.Collections.Generic.IEnumerable<(string, System.Func<System.Action>)> PerfToggles()
         {
             yield return ("nothing", () => null);
             yield return ("room culling (everything drawn)", () => { RoomCulling.Enabled = false; return () => RoomCulling.Enabled = true; });
@@ -377,7 +367,9 @@ namespace Stealth.Dev
                 }
             yield return ("post-processing", () =>
             {
-                var cam = Camera.main != null ? Camera.main.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() : null;
+                // (the player's camera has no MainCamera tag: by Camera.main nothing was switched off)
+                var eye = SceneQuery.ViewCamera();
+                var cam = eye != null ? eye.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() : null;
                 if (cam == null) return null;
                 cam.renderPostProcessing = false;
                 return () => cam.renderPostProcessing = true;
@@ -396,17 +388,10 @@ namespace Stealth.Dev
                 Shader.SetGlobalFloat(name, to);
                 return () => Shader.SetGlobalFloat(name, was);
             };
-            yield return ("surface: the fixtures' rectangles", Global("_StealthRectsOff", 1f));
-            yield return ("surface: the fixtures' rectangles (no highlights)", Global("_StealthRectsOff", 4f));
-            yield return ("surface: furniture's shade of the fixtures", Global("_StealthShadeOff", 1f));
-            yield return ("surface: furniture's shade of the bounce", Global("_StealthSkyOff", 1f));
-            yield return ("surface: the bodies' shade", Global("_StealthBodiesOff", 1f));
-            yield return ("surface: the lamps' soft shadows read as URP reads them", Global("_StealthShadowFull", 1f));
             yield return ("surface: the room's solved light", Global("_RoomGIStrength", 0f));
-            yield return ("surface: panels as rectangles", Global("_StealthArea", 0f));
             yield return ("new pictures of the rooms' probes", () => { DevFlags.NoRoomProbes = true; return () => DevFlags.NoRoomProbes = false; });
-            yield return ("soft shadows of lamps (hard)", Lights(false, LightShadows.Hard));
-            yield return ("shadows of lamps", Lights(false, LightShadows.None));
+            // (not by each Light: the budget puts its shadows back at every sort)
+            yield return ("shadows of lamps", () => { bool was = DevFlags.NoLampShadows; DevFlags.NoLampShadows = true; return () => DevFlags.NoLampShadows = was; });
             yield return ("shadows of the moon", Lights(true, LightShadows.None));
             yield return ("lamps", () =>
             {
@@ -591,7 +576,7 @@ namespace Stealth.Dev
             stairs.GetComponent<StairLook>().Configure(l.Seed);
             VisualStyles.Dress(stairs);
             var lamp = Object.Instantiate(GameManager.Instance.Art.FloorLamp, at + new Vector3(5.5f, 0f, 5.5f), Quaternion.identity);
-            RenderSettings.fog = false;
+            ClearAir();
             var frame = stairs.transform.Find("Looks");
             Vector3 P(float u, float y, float v) => frame != null ? frame.TransformPoint(new Vector3(u, y, v)) : at + new Vector3(u, y, v);
             var mid = P(2f, 1.6f, 2f);
@@ -607,13 +592,14 @@ namespace Stealth.Dev
                 ForceStairs(look);
                 foreach (var (name, from, to) in views)
                 {
-                    RenderSettings.fog = false;
+                    ClearAir();
                     LookAtFrom(new Pose(from, Quaternion.LookRotation(Flat(to - from).sqrMagnitude > 1e-4f ? Flat(to - from) : Vector3.forward)), to);
                     yield return new WaitForSeconds(0.35f);
                     yield return Shot($"{(StairStyle)look}_{name}");
                 }
             }
             ForceStairs(-1);
+            RestoreAir();
             Log($"stairs: {StairStyles.Count} looks × {views.Length} views (style {VisualStyles.Current?.name})");
             Object.Destroy(stairs);
             Object.Destroy(lamp);

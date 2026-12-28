@@ -1,6 +1,6 @@
 // URP's own lit pass with the room's solved bounce light in it (RoomGI.hlsl), for what is not a Stealth/Surface: included
-// after an input file (URP's LitInput.hlsl or one of its stead). Stealth/Lit draws with the game's own lighting
-// (STEALTH_LIT_OWN: SurfaceLighting.hlsl), Stealth/Skin with URP's. The fragment is URP 17.7's LitPassFragment, less what no
+// after an input file (URP's LitInput.hlsl or one of its stead). Stealth/Lit and Stealth/Skin draw with the game's own lighting
+// (STEALTH_LIT_OWN: SurfaceLighting.hlsl). The fragment is URP 17.7's LitPassFragment, less what no
 // material of ours has (parallax, decals, clear coat): on a URP upgrade compare it with the new one.
 #ifndef STEALTH_LIT_ROOM_INCLUDED
 #define STEALTH_LIT_ROOM_INCLUDED
@@ -37,7 +37,11 @@ void LitRoomFragment(
     InputData inputData;
     InitializeInputData(input, s.normalTS, inputData);
     InitializeBakedGIData(input, inputData);
-    inputData.bakedGI += RoomGIAt(inputData.positionWS, inputData.normalWS);
+#ifndef STEALTH_LIT_OWN // (StealthFragmentPBR adds the room's light itself)
+    inputData.bakedGI += RoomGIHiddenAt(inputData.positionWS, inputData.normalWS);
+#endif
+    int standsIn = StealthStandsIn(inputData.positionWS, inputData.normalWS);
+    inputData.bakedGI += StealthOpenSky(standsIn, inputData.normalWS);
 
 #ifdef STEALTH_LIT_OWN
     half4 color = StealthFragmentPBR(inputData, s, 0.0);
@@ -45,8 +49,16 @@ void LitRoomFragment(
     half4 color = UniversalFragmentPBR(inputData, s, IsSpecularSetup(), UseSpecularHighlights(), UseAlphaPremultiply(),
         UseClearCoat() || UseClearCoatMap(), ReceiveShadows(), IsSurfaceTypeTransparent(), UseEnvironmentReflections());
 #endif
-    color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
+    color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS)) * StealthEyeHeld(standsIn, inputData.positionWS);
+#ifdef STEALTH_LIT_OWN
+    // (a see-through layer of ours — a stain on a floor, a web, MaterialGloss.Layer: lit as the surface under it is, then
+    // all of it under its coverage, which is what its blend asks, One and OneMinusSrcAlpha)
+    float cover = 1.0;
+    if (_STEALTH_LAYER) cover = saturate(s.alpha);
+    color = half4(color.rgb * cover, cover);
+#else
     color.a = OutputAlpha(color.a, IsSurfaceTypeTransparent());
+#endif
     outColor = color;
 
 #ifdef _WRITE_RENDERING_LAYERS

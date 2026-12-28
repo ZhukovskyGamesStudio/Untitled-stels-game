@@ -30,6 +30,10 @@ namespace Stealth.Level
         public static float ExposureOffset;
         /// <summary>How long the eye keeps what it wanted where no room answers (a doorway, a wall's cell), seconds.</summary>
         const float AdaptHold = 0.7f;
+        /// <summary>How fast the drawn moon follows the eye from room to room, a second of its whole strength.</summary>
+        const float MoonRate = 1.5f;
+        /// <summary>The style's share of the moon in a lit room (StyleSky.SunInLit), what the eye's room asks for, the share now.</summary>
+        static float s_MoonInLit = 1f, s_MoonWant = 1f, s_Moon = 1f;
         static float s_Exposure, s_Lift, s_Want, s_Unanswered, s_ExposureShown = float.NaN;
 
         /// <summary>The eye's adaptation now, stops (+ brighter): the look tools log it.</summary>
@@ -66,23 +70,99 @@ namespace Stealth.Level
                 // a room lit by its own lamps is lit as designed (pools and the dark between): only a little brighter
                 policy.Up = EyeExposure.UpFor(lampsOn, policy.Up, EyeLiftLit);
                 s_Want = EyeExposure.Target(level * RoomGIField.GIStrength, policy);
+                s_MoonWant = EyeExposure.MoonIn(level * RoomGIField.GIStrength, policy.Pivot, s_MoonInLit);
+                // (and by the lit rooms seen from there: they are not to burn out while the eye is used to the dark)
+                float alone = s_Want;
+                int held = -1;
+                for (int r = RoomGIField.RoomsMetered - 1; r >= 0; r--)
+                {
+                    float share = r == room ? 0f : RoomCulling.ViewShare(r);
+                    if (share <= EyeExposure.GlareFrom) continue;
+                    var other = policy;
+                    float theirs = RoomGIField.RoomLightOf(r, out bool lit);
+                    other.Up = EyeExposure.UpFor(lit, EyeAdapt, EyeLiftLit);
+                    float now = EyeExposure.InSight(alone, EyeExposure.Target(theirs * RoomGIField.GIStrength, other), share, policy);
+                    if (now >= s_Want) continue;
+                    s_Want = now;
+                    held = r;
+                }
                 s_Unanswered = 0f;
                 if (Debug.isDebugBuild && room != s_EyeRoom && Time.unscaledTime >= s_EyeLogAt)
                 {
                     s_EyeRoom = room;
                     s_EyeLogAt = Time.unscaledTime + 1f; // (a doorway between two rooms: not a line every frame)
-                    Debug.Log($"[Eye] room {room}: level {level * RoomGIField.GIStrength:0.000}, lamps {(lampsOn ? "on" : "off")}, target {s_Want:+0.00;-0.00} stops");
+                    Debug.Log($"[Eye] room {room}: level {level * RoomGIField.GIStrength:0.000}, lamps {(lampsOn ? "on" : "off")}, target {alone:+0.00;-0.00} stops{(held < 0 ? "" : $", {s_Want:+0.00;-0.00} with lit room {held} in sight")}");
                 }
             }
-            else if ((s_Unanswered += dt) > AdaptHold || !on) s_Want = 0f;
+            else if ((s_Unanswered += dt) > AdaptHold || !on)
+            {
+                s_Want = 0f;
+                s_MoonWant = 1f;
+            }
+            // (in steps of a hundredth: a settled eye sets nothing)
+            LightSource.MoonShare = Mathf.Round(100f * (s_Moon = Mathf.MoveTowards(s_Moon, s_MoonWant, dt * MoonRate))) * 0.01f;
             float want = Mathf.Clamp(s_Want, -policy.Down, policy.Up);
             s_Lift = EyeExposure.Step(s_Lift, want, dt, policy);
             PublishLift(s_Lift);
+            Hold(on && RoomGIField.GIReady);
             float shown = s_Exposure + ExposureOffset + s_Lift;
             if (s_Profile == null || shown == s_ExposureShown) return;
             s_ExposureShown = shown;
             Get<ColorAdjustments>(s_Profile).postExposure.Override(shown);
         }
+
+        static readonly int EyeHoldId = Shader.PropertyToID("_EyeHold"), EyeHoldRoomsId = Shader.PropertyToID("_EyeHoldRooms"), OpenSkyId = Shader.PropertyToID("_OpenSky");
+        /// <summary>How many rooms the shaders are told of, four a vector (RoomGI.hlsl's _EyeHoldRooms).</summary>
+        public const int HeldRooms = 512;
+        static readonly Vector4[] s_HoldRooms = new Vector4[HeldRooms / 4];
+        static Vector4 s_Hold;
+        static float s_HoldAt, s_HoldLift = float.NaN;
+        static float s_OpenLevel;
+
+        /// <summary>
+        /// The rooms and the open air brighter than what the eye is used to, each drawn with a share of its light
+        /// (<see cref="EyeExposure.Held"/>; the surfaces read it by the room they stand in). When the eye's own state moved,
+        /// and ten times a second for the lamps'.
+        /// </summary>
+        static void Hold(bool on)
+        {
+            if (!on)
+            {
+                if (s_Hold.w == 0f) return;
+                s_Hold = Vector4.zero;
+                s_HoldLift = float.NaN;
+                Shader.SetGlobalVector(EyeHoldId, s_Hold);
+                return;
+            }
+            if (s_Lift == s_HoldLift && Time.unscaledTime < s_HoldAt) return;
+            s_HoldLift = s_Lift;
+            s_HoldAt = Time.unscaledTime + 0.1f;
+            var policy = Eye;
+            int rooms = Mathf.Min(RoomGIField.RoomsMetered, HeldRooms);
+            for (int r = 0; r < HeldRooms; r++)
+            {
+                float held = 1f;
+                if (r < rooms)
+                {
+                    float level = RoomGIField.RoomLightOf(r, out bool lit) * RoomGIField.GIStrength;
+                    policy.Up = EyeExposure.UpFor(lit, EyeAdapt, EyeLiftLit);
+                    held = EyeExposure.Held(s_Lift, EyeExposure.Target(level, policy), policy.GlareFar);
+                }
+                s_HoldRooms[r >> 2][r & 3] = held;
+            }
+            policy.Up = EyeAdapt;
+            s_Hold = new Vector4(EyeExposure.HeldOutdoors(s_Lift, s_OpenLevel, policy.GlareFar, policy), EyeExposure.HeldFrom, EyeExposure.HeldFull, 1f);
+            Shader.SetGlobalVectorArray(EyeHoldRoomsId, s_HoldRooms);
+            Shader.SetGlobalVector(EyeHoldId, s_Hold);
+        }
+
+        /// <summary>For one camera's picture: whether its surfaces are drawn for the eye as it is now (a room's reflection picture is not).</summary>
+        internal static void HoldForEye(bool on)
+        {
+            if (s_Hold.w == 0f) return;
+            Shader.SetGlobalVector(EyeHoldId, on ? s_Hold : Vector4.zero);
+        }
+
         static Volume s_Volume;
         static bool s_Active;
         static Color s_BaseAmbient;
@@ -805,22 +885,19 @@ namespace Stealth.Level
             Reflect(s_Profile, g.Reflections);
             RoomGIField.GIStrength = g.RoomGI;
             RoomGIField.ScreenGlow = new Vector3(g.ScreenGlow.r, g.ScreenGlow.g, g.ScreenGlow.b);
+            RoomGIField.ShaftGlow = new Vector3(g.ShaftGlow.r, g.ShaftGlow.g, g.ShaftGlow.b);
             EyeAdapt = Mathf.Max(0f, g.EyeAdapt);
             EyeLiftLit = Mathf.Max(0f, g.EyeLiftLit);
             Eye = new EyeExposure.Policy
             {
                 Pivot = g.EyePivot, Compression = g.EyeCompression, Up = EyeAdapt, Down = Mathf.Max(0f, g.EyeStopDown),
-                ToBright = g.EyeToBright, ToDark = g.EyeToDark,
+                ToBright = g.EyeToBright, ToDark = g.EyeToDark, Glare = g.EyeGlare, GlareFar = g.EyeGlareFar,
             };
-            Shader.SetGlobalFloat(OwnShadingId, g.PanelLamps ? 1f : 0f);
-            Shader.SetGlobalFloat(PanelLampsId, g.PanelLamps ? 1f : 0f);
             RoomProbeField.Strength = g.Probes;
             ContactShadows.Strength = g.Contact;
 
             s_Volume.sharedProfile = s_Profile;
         }
-
-        static readonly int OwnShadingId = Shader.PropertyToID("_StealthBrdf"), PanelLampsId = Shader.PropertyToID("_StealthArea");
 
         /// <summary>The strength <see cref="Reflect"/> last set (dev tooling puts it back after a comparison).</summary>
         public static float ReflectionsShown { get; private set; }
@@ -924,7 +1001,12 @@ namespace Stealth.Level
         static void ApplySky(StyleSky sky)
         {
             LightSource.MoonShown = sky != null ? Mathf.Max(0f, sky.SunShown) : 1f;
+            s_MoonInLit = sky != null ? Mathf.Clamp(sky.SunInLit, 0.01f, 1f) : 1f;
             RoomGIField.WindowGlow = sky != null ? new Vector3(sky.WindowGlow.r, sky.WindowGlow.g, sky.WindowGlow.b) : Vector3.zero;
+            var open = sky != null ? sky.OpenLight : Color.black;
+            s_OpenLevel = 0.2126f * open.r + 0.7152f * open.g + 0.0722f * open.b;
+            // (w: the street's height — under it is no open air)
+            Shader.SetGlobalVector(OpenSkyId, new Vector4(open.r, open.g, open.b, ActiveLevel.Layout?.GroundY ?? 0f));
             if (sky == null) return;
             foreach (var source in LightSource.All)
             {
@@ -1028,8 +1110,14 @@ namespace Stealth.Level
             s_EyeRoom = -1;
             s_EyeLogAt = default;
             s_Exposure = s_Lift = s_Want = s_Unanswered = default;
+            s_MoonInLit = s_MoonWant = s_Moon = 1f;
             s_LiftPublished = float.NaN;
             PublishLift(0f);
+            s_Hold = Vector4.zero;
+            s_HoldAt = s_OpenLevel = default;
+            s_HoldLift = float.NaN;
+            Shader.SetGlobalVector(EyeHoldId, Vector4.zero);
+            Shader.SetGlobalVector(OpenSkyId, Vector4.zero);
             s_ExposureShown = float.NaN;
             s_TimeOf = default;
             s_Time = default;

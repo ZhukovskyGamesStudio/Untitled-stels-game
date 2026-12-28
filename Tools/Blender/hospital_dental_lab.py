@@ -5,6 +5,10 @@ milling machine standing in its own cabinet (milling_unit). Brief: Logs/designed
 The look (a clean modern dental lab): white laminate cabinetry, a hard light grey worktop, brushed steel, moulded
 off-white plastic equipment with pale grey and satin black details, pale yellow-white plaster casts.
 
+Colours are the game's, not this file's (the part rules in SurfacesBuilder): since 2026-12-22 the casework is off-white
+carcasses with pigeon-blue door and drawer fronts, wood tops on the dry benches and grey tops where it is wet; the
+words below still describe the first, all-white look.
+
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/hospital_dental_lab.py -- Assets/_Game/Art/Models [--only a,b]
       (every file lands in <root>/Props/<name>.fbx; SHAPEBAKE=dental_lab_bench,plaster_unit,milling_unit bakes their maps)
 Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet.png <model.fbx> --floor --shading

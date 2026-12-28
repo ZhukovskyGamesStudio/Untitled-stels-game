@@ -338,6 +338,7 @@ namespace Stealth.Level
             }
             foreach (var (chunk, mesh, twoSided) in shadows)
             {
+                if (RawBuffers) AskRaw(mesh);
                 mesh.UploadMeshData(!KeepReadable);
                 var go = Object.Instantiate(holder, parent);
                 go.name = $"{name}Shadow_{chunk.y}_{chunk.x}_{chunk.z}";
@@ -362,14 +363,30 @@ namespace Stealth.Level
         /// <summary>The merged meshes keep their copy in system memory (development: the scenario "roomexport" reads them back).</summary>
         public static bool KeepReadable;
 
+        /// <summary>
+        /// The merged meshes' buffers can be read by compute shaders (development: the scenario "rtproof" puts them into
+        /// the software ray tracer's structure, which copies the positions on the GPU; so does the house's bake of its lamp
+        /// shadows, <see cref="LampBake"/>, when it is wanted).
+        /// </summary>
+        public static bool RawBuffers { get => s_RawBuffers || LampBake.Wanted; set => s_RawBuffers = value; }
+        static bool s_RawBuffers;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => KeepReadable = default;
+        static void ResetStatics() { KeepReadable = default; s_RawBuffers = default; }
+
+        /// <summary>Asked before the mesh's first upload: its buffers are made once, with this use among theirs.</summary>
+        static void AskRaw(Mesh mesh)
+        {
+            mesh.vertexBufferTarget |= GraphicsBuffer.Target.Raw;
+            mesh.indexBufferTarget |= GraphicsBuffer.Target.Raw;
+        }
 
         /// <summary>Puts the merged meshes on screen: one <paramref name="holder"/> (MeshFilter + MeshRenderer) each, under <paramref name="parent"/>.</summary>
         public static void Spawn(List<BakedBatch> batches, GameObject holder, Transform parent, string name, List<GameObject> objects)
         {
             foreach (var b in batches)
             {
+                if (RawBuffers) AskRaw(b.Mesh);
                 b.Mesh.UploadMeshData(!KeepReadable); // the CPU copy is not needed any more
                 var go = Object.Instantiate(holder, parent);
                 go.name = $"{name}_{b.Chunk.y}_{b.Chunk.x}_{b.Chunk.z}";

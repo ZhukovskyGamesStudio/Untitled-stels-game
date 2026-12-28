@@ -31,13 +31,26 @@ namespace Stealth.Level
         [Tooltip("How far one panel's light reaches (m).")]
         public float Range = 7.5f;
         [Tooltip("A panel with shadows of its own (and the one left on at night) hangs within this of every panel of its room (m); the rest of the grid lights through the room's solved light, without shadow maps.")]
-        public float KeyReach = 6.5f;
-        [Tooltip("Chance that an ordinary room in the living zone is found fully lit (someone left the light on); the others keep one panel on, corridors and lobbies every third.")]
+        [SerializeField] internal float KeyReach = 6.5f;
+        [Tooltip("Chance that an ordinary room in the living zone is found lit (someone left the light on: with Focus over its work places, LitWholeChance of them the whole grid; without Focus the whole grid); the others keep one panel on, corridors and lobbies every third.")]
         [SerializeField] internal float LeftOnChance = 0.15f;
         [Tooltip("The same chance in the workshop zone (the robots at work).")]
         [SerializeField] internal float WorkshopOnChance = 0.35f;
         [Tooltip("The same chance in the core.")]
         [SerializeField] internal float CoreOnChance = 0.6f;
+        [Header("Partly lit rooms (a trial, 2026-12-24)")]
+        [Tooltip("A partly lit room burns the panels over what it is for — its tables, beds, counters, machines (CeilingFocus) — not the one over its middle, and a room found lit burns only those, not its whole grid. Off: as before the trial. It changes what robots see: a lit room has dark edges.")]
+        public bool Focus = true;
+        [Tooltip("With Focus: the most of a room's panels that burn in a room found lit, as a share of its grid.")]
+        [Range(0f, 1f), SerializeField] internal float TaskShare = 0.4f;
+        [Tooltip("With Focus: a room found lit burns at least this many panels (where it has them), the extra ones by its work places too: a room in use reads brighter than one with a single panel left on.")]
+        [Min(1), SerializeField] internal int TaskLeast = 2;
+        [Tooltip("With Focus: the chance that a room found lit burns its whole grid all the same, not only the panels over its work places — for variety: someone lit the room, not their desk.")]
+        [Range(0f, 1f), SerializeField] internal float LitWholeChance = 0.2f;
+        [Tooltip("With Focus: a panel is drawn by what stands within this of the point under it (m, on the plan). Under a 2.75 m ceiling a flat panel still gives there about 40 % of what it gives straight below.")]
+        [Min(0.1f), SerializeField] internal float FocusReach = 2.5f;
+        [Tooltip("With Focus: what stands within this of a burning panel (m, on the plan) is lit and asks for no panel of its own.")]
+        [Min(0f), SerializeField] internal float FocusLit = 2f;
         [Header("An abandoned house (the hospital)")]
         [Tooltip("Share of its panels that are dead: they never light, whatever the room's state and switch.")]
         [SerializeField] internal float BrokenShare = 0.14f;
@@ -69,8 +82,10 @@ namespace Stealth.Level
         Full,
         /// <summary>The panels with shadows of their own (about every third): corridors and lobbies at night.</summary>
         Night,
-        /// <summary>One panel left on.</summary>
+        /// <summary>One panel left on: with <see cref="CeilingGridSettings.Focus"/> the one over what the room is for.</summary>
         Single,
+        /// <summary>The panels over what the room is for (<see cref="CeilingFocus"/>): a room in use, lit where it is worked in.</summary>
+        Task,
     }
 
     /// <summary>
@@ -135,23 +150,43 @@ namespace Stealth.Level
         /// until every panel hangs within <paramref name="reach"/> of one. The first is the one left on in a
         /// <see cref="CeilingState.Single"/> room. The same for every peer: ties go to the lower index.
         /// </summary>
-        public static bool[] Keys(IReadOnlyList<Vector2> spots, float reach, out int first)
+        public static bool[] Keys(IReadOnlyList<Vector2> spots, float reach, out int first) => Keys(spots, reach, out first, null);
+
+        /// <summary>
+        /// The same for a partly lit room: its strongest burning panels (<paramref name="burning"/>, the first of
+        /// <see cref="CeilingFocus.Pick"/>) are the first with shadows of their own — the room's only light cannot be one
+        /// the shadow maps leave out — and the first of them is the one left on; the rest are chosen from them outwards as before.
+        /// </summary>
+        public static bool[] Keys(IReadOnlyList<Vector2> spots, float reach, out int first, IReadOnlyList<int> burning)
         {
             var keys = new bool[spots.Count];
             first = -1;
             if (spots.Count == 0) return keys;
-            var middle = Vector2.zero;
-            foreach (var p in spots) middle += p;
-            middle /= spots.Count;
-            float best = float.MaxValue;
-            for (int i = 0; i < spots.Count; i++)
-            {
-                float d = (spots[i] - middle).sqrMagnitude;
-                if (d < best - 1e-4f) { best = d; first = i; }
-            }
-            keys[first] = true;
             var nearest = new float[spots.Count];
-            for (int i = 0; i < spots.Count; i++) nearest[i] = (spots[i] - spots[first]).sqrMagnitude;
+            if (burning != null && burning.Count > 0)
+            {
+                first = burning[0];
+                for (int i = 0; i < spots.Count; i++) nearest[i] = float.MaxValue;
+                foreach (int b in burning)
+                {
+                    keys[b] = true;
+                    for (int i = 0; i < spots.Count; i++) nearest[i] = Mathf.Min(nearest[i], (spots[i] - spots[b]).sqrMagnitude);
+                }
+            }
+            else
+            {
+                var middle = Vector2.zero;
+                foreach (var p in spots) middle += p;
+                middle /= spots.Count;
+                float best = float.MaxValue;
+                for (int i = 0; i < spots.Count; i++)
+                {
+                    float d = (spots[i] - middle).sqrMagnitude;
+                    if (d < best - 1e-4f) { best = d; first = i; }
+                }
+                keys[first] = true;
+                for (int i = 0; i < spots.Count; i++) nearest[i] = (spots[i] - spots[first]).sqrMagnitude;
+            }
             float reachSq = reach * reach;
             for (int guard = 0; guard < spots.Count; guard++)
             {
@@ -181,8 +216,55 @@ namespace Stealth.Level
             if (AlwaysOn(type)) return CeilingState.Full;
             float chance = zone == DangerZone.Red ? s.CoreOnChance : zone == DangerZone.Yellow ? s.WorkshopOnChance : s.LeftOnChance;
             float roll = (LevelRandom.Mix(seed, Salt.CeilingStates, room) & 0xFFFF) / 65536f;
-            if (roll < chance) return CeilingState.Full;
-            return Circulation(type) ? CeilingState.Night : CeilingState.Single;
+            // (the same rooms are found lit with the trial and without it: only what "lit" burns differs)
+            if (roll >= chance) return Circulation(type) ? CeilingState.Night : CeilingState.Single;
+            if (!s.Focus || Circulation(type)) return CeilingState.Full;
+            // (a roll of its own: which rooms are found lit does not move with this chance)
+            return Roll(seed, Salt.CeilingLitWhole, room) < s.LitWholeChance ? CeilingState.Full : CeilingState.Task;
+        }
+
+        /// <summary>The fewest panels a room found lit burns (pure): <see cref="CeilingGridSettings.TaskLeast"/>, where it has them.</summary>
+        public static int TaskLeast(int panels, CeilingGridSettings s) => Mathf.Clamp(s.TaskLeast, panels > 0 ? 1 : 0, Mathf.Max(0, panels));
+
+        /// <summary>The most panels a room found lit burns over its work places (pure): a share of its grid, never under the fewest.</summary>
+        public static int TaskCount(int panels, CeilingGridSettings s) =>
+            panels <= 0 ? 0 : Mathf.Clamp(Mathf.RoundToInt(panels * s.TaskShare), TaskLeast(panels, s), panels);
+
+        /// <summary>
+        /// Of a partly lit room's burning panels, how many are lights with shadows of their own whatever the reach says:
+        /// the strongest ones. The rest burn as a lit room's other panels do, through the room's solved light — a big
+        /// room lit over many desks would else take every shadow map in sight (LightBudget).
+        /// </summary>
+        public const int FocusKeys = 2;
+
+        /// <summary>
+        /// A room's grid as the house starts (pure; the arrays are per panel of <paramref name="spots"/>): which panels a
+        /// partly lit room burns (<paramref name="picked"/>: over what it is for, <see cref="CeilingFocus.Pick"/>, among
+        /// those that work), which are lights of their own (<paramref name="keys"/>) and the one a
+        /// <see cref="CeilingState.Single"/> room leaves on (<paramref name="first"/>, −1: none works). Without
+        /// <see cref="CeilingGridSettings.Focus"/>, in a corridor and in a fully lit room nothing is picked: the keys by
+        /// reach from the middle, as before.
+        /// </summary>
+        public static void Lay(IReadOnlyList<Vector2> spots, IReadOnlyList<bool> works, RoomType type, CeilingState state,
+            IReadOnlyList<CeilingFocus.Subject> subjects, CeilingGridSettings s, bool[] keys, bool[] picked, out int first)
+        {
+            var live = new List<int>();
+            var liveSpots = new List<Vector2>();
+            for (int k = 0; k < spots.Count; k++)
+            {
+                keys[k] = picked[k] = false;
+                if (works[k]) { live.Add(k); liveSpots.Add(spots[k]); }
+            }
+            int[] burning = null;
+            if (s.Focus && state is CeilingState.Single or CeilingState.Task && !Circulation(type))
+                burning = state == CeilingState.Task
+                    ? CeilingFocus.Pick(liveSpots, subjects, TaskCount(liveSpots.Count, s), TaskLeast(liveSpots.Count, s), s)
+                    : CeilingFocus.Pick(liveSpots, subjects, 1, 1, s);
+            int[] own = burning == null || burning.Length <= FocusKeys ? burning : new[] { burning[0], burning[1] };
+            var liveKeys = Keys(liveSpots, s.KeyReach, out int liveFirst, own);
+            for (int i = 0; i < live.Count; i++) keys[live[i]] = liveKeys[i];
+            if (burning != null) foreach (int i in burning) picked[live[i]] = true;
+            first = liveFirst >= 0 ? live[liveFirst] : -1;
         }
 
         /// <summary>The side of a ceiling tile (m): fixtures lie in the tiles' grid.</summary>
@@ -292,7 +374,16 @@ namespace Stealth.Level
         /// <summary>The panel of a room with a failing tube that flickers (pure): one of its <paramref name="count"/>.</summary>
         public static int Flickerer(int seed, int room, int count) => count <= 0 ? -1 : (int)((uint)LevelRandom.Mix(seed, Salt.CeilingFlicker, room) % (uint)count);
 
-        /// <summary>Whether a panel burns in a state: all of a full room's, the keys of a night one's, the first of the rest.</summary>
-        public static bool Burns(CeilingState state, bool key, bool first) => state == CeilingState.Full || (state == CeilingState.Night ? key : first);
+        /// <summary>
+        /// Whether a panel burns in a state: all of a full room's, the keys of a night one's, the one left on of the rest —
+        /// and of a room lit over its work places the panels <see cref="CeilingFocus.Pick"/> chose.
+        /// </summary>
+        public static bool Burns(CeilingState state, bool key, bool first, bool picked) => state switch
+        {
+            CeilingState.Full => true,
+            CeilingState.Night => key,
+            CeilingState.Task => picked,
+            _ => first,
+        };
     }
 }

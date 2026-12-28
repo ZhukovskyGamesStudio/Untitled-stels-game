@@ -46,6 +46,9 @@ namespace Stealth.Level
         /// <summary>Whether <paramref name="camera"/> films the live mirror's reflection (its lamps light without shadows: <see cref="LightBudget"/>; nothing is drawn through walls: <see cref="XrayPasses"/>).</summary>
         public static bool Films(Camera camera) => camera != null && camera == s_Camera;
 
+        /// <summary>The plan room of the mirror being filmed this frame (the eye's own), −1 while none is.</summary>
+        public static int Room { get; private set; } = -1;
+
         /// <summary>The house's mirrors (dev scenario "mirrors").</summary>
         public static IReadOnlyList<Renderer> Mirrors => s_Glass;
 
@@ -54,6 +57,7 @@ namespace Stealth.Level
         {
             Clear();
             s_Camera = default;
+            Room = -1;
         }
 
         /// <summary>Forgets the last house's mirrors (a new house is built).</summary>
@@ -113,7 +117,9 @@ namespace Stealth.Level
             if (eye == null || Mirror == null || View == null || Target == null || m_ViewRenderer == null) { Show(null, default, null); return; }
             var at = eye.transform.position;
             // (only its own room's: another's is behind a wall)
-            if (s_InRoom.Count == 0 || !s_InRoom.TryGetValue(ActiveLevel.Layout?.RoomAt(at)?.Id ?? -1, out var here)) { Show(null, default, null); return; }
+            int room = ActiveLevel.Layout?.RoomAt(at)?.Id ?? -1;
+            Room = -1;
+            if (s_InRoom.Count == 0 || !s_InRoom.TryGetValue(room, out var here)) { Show(null, default, null); return; }
             m_Faces.Clear();
             m_Live.Clear();
             foreach (var (r, mf, front) in here)
@@ -127,6 +133,7 @@ namespace Stealth.Level
             float halfFov = 0.5f * Camera.VerticalToHorizontalFieldOfView(eye.fieldOfView, eye.aspect);
             int pick = MirrorMath.Pick(m_Faces, at, eye.transform.forward, halfFov, Reach);
             if (pick < 0) { Show(null, default, null); return; }
+            Room = room;
             Show(m_Live[pick], m_Faces[pick], eye);
         }
 

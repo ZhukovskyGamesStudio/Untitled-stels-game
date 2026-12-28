@@ -64,14 +64,23 @@ namespace Stealth.Level
         }
 
         /// <summary>Where the ceiling lights of a room hang (pure): a grid of spots on its floor, at least one.</summary>
-        public static List<Vector2> LightSpots(LevelLayout l, PlanRoom r)
+        public static List<Vector2> LightSpots(LevelLayout l, PlanRoom r) => LightSpots(l, r, null);
+
+        /// <summary>As <see cref="LightSpots(LevelLayout, PlanRoom)"/>, with the way each fixture lies (<paramref name="lies"/>: along x or not).</summary>
+        public static List<Vector2> LightSpots(LevelLayout l, PlanRoom r, List<bool> lies)
         {
             var list = new List<Vector2>();
+            lies ??= new List<bool>();
+            lies.Clear();
             var b = r.Bounds;
             var raw = new List<Vector2>();
             bool panels = CeilingGrid.Hangs(l, r);
             var fixture = panels ? CeilingGrid.FixtureOf(r.Type, l.PlanKind, l.Seed, r.Id) : CeilingFixture.Panel;
-            if (panels) CeilingGrid.Points(b, CeilingGrid.PitchOf(r.Type, fixture, l.Ceiling), raw); // (a suspended ceiling's grid of small fittings, as far apart as each gives)
+            // (a corridor is lit arm by arm, clear of its duct: a grid over the bounds of an L or a cross put rows by the walls and into the duct)
+            bool arms = panels && r.Type is RoomType.Corridor or RoomType.Hall && r.Rects.Count > 0;
+            var ducts = new List<Rect>();
+            if (arms) LightArms(l, r, fixture, list, lies, ducts);
+            else if (panels) CeilingGrid.Points(b, CeilingGrid.PitchOf(r.Type, fixture, l.Ceiling), raw); // (a suspended ceiling's grid of small fittings, as far apart as each gives)
             else
             {
                 int n = Mathf.Max(1, Mathf.RoundToInt(r.Area / RoomLighting.LampArea(r)));
@@ -82,7 +91,7 @@ namespace Stealth.Level
             }
             bool alongX = CeilingGrid.AlongX(b);
             // (clear of the wall's own half thickness: the plan's cells end on the wall's axis)
-            float clear = LevelMetrics.WallThickness / 2f + 0.01f;
+            const float clear = LampOffWall;
             var half = CeilingGrid.HalfOf(fixture, alongX) + new Vector2(clear, clear);
             var taken = new HashSet<Vector2>();
             bool Fits(Vector2 p)
@@ -121,6 +130,7 @@ namespace Stealth.Level
                     break;
                 }
             if (list.Count == 0) list.Add(new Vector2(r.Center.x, r.Center.z));
+            while (lies.Count < list.Count) lies.Add(alongX);
             // a duct grate that found no cell clear of the lamps (a narrow room): the lamp moves aside along the room
             var grates = new List<Vector2Int>();
             foreach (var net in l.Vents)
@@ -136,8 +146,11 @@ namespace Stealth.Level
             float lampHalf = VentPlan.LampHalfOf(l, r);
             for (int i = 0; i < list.Count && (grates.Count > 0 || columns.Count > 0); i++)
             {
+                // (a corridor's fixture as it lies: across a narrow arm its length would never fit)
+                var foot = arms ? CeilingGrid.HalfOf(fixture, lies[i]) : new Vector2(lampHalf, lampHalf);
                 bool Clear(Vector2 p)
                 {
+                    foreach (var d in ducts) if (d.Overlaps(Rect.MinMaxRect(p.x - foot.x, p.y - foot.y, p.x + foot.x, p.y + foot.y))) return false;
                     foreach (var c in grates) if (VentPlan.ClashesLamp(c, new List<Vector2> { p }, lampHalf)) return false;
                     float half = lampHalf + 0.08f;
                     foreach (var c in columns) if (c.Overlaps(Rect.MinMaxRect(p.x - half, p.y - half, p.x + half, p.y + half))) return false;
@@ -154,7 +167,7 @@ namespace Stealth.Level
                         var p3 = new Vector3(p.x, LevelLayout.FloorY(r.Floor), p.y);
                         bool inside = l.Plan.RoomAt(p3) == r;
                         foreach (var (cx, cz) in new[] { (1f, 1f), (1f, -1f), (-1f, 1f), (-1f, -1f) })
-                            inside &= l.Plan.RoomAt(p3 + new Vector3(cx * lampHalf, 0f, cz * lampHalf)) == r;
+                            inside &= l.Plan.RoomAt(p3 + new Vector3(cx * foot.x, 0f, cz * foot.y)) == r;
                         // (clear of the other fixtures too: a grid lamp moved into an L's arm hangs a tile or two from its neighbour)
                         bool apart = true;
                         for (int j = 0; j < list.Count; j++) apart &= j == i || (list[j] - p).sqrMagnitude > 0.8f * 0.8f;
@@ -167,6 +180,101 @@ namespace Stealth.Level
                 }
             }
             return list;
+        }
+
+        /// <summary>A fixture's side keeps this far from the plan's line of a wall (its half thickness and a hair), and this far from a duct.</summary>
+        const float LampOffWall = LevelMetrics.WallThickness / 2f + 0.01f, LampOffDuct = 0.05f;
+
+        /// <summary>
+        /// A corridor's fixtures (pure): in each of its rectangles, the longest first, rows along it — the fixtures lie
+        /// along it too —, spread over the width its duct leaves free (<see cref="UtilityPlan.DuctStrip"/>), in the
+        /// ceiling's tiles where a tile clears both the wall and the duct. A spot by one that hangs already (where two
+        /// arms meet) is left out; one that does not fit moves a tile or two along the arm. <paramref name="ducts"/>: the strips.
+        /// </summary>
+        static void LightArms(LevelLayout l, PlanRoom r, CeilingFixture fixture, List<Vector2> list, List<bool> lies, List<Rect> ducts)
+        {
+            float pitch = CeilingGrid.PitchOf(r.Type, fixture, l.Ceiling), floor = LevelLayout.FloorY(r.Floor);
+            var arms = new List<(Rect rect, bool alongX, float low)>();
+            foreach (var cells in r.Rects)
+            {
+                var rect = new Rect(cells.xMin * HousePlan.Res, cells.yMin * HousePlan.Res, cells.width * HousePlan.Res, cells.height * HousePlan.Res);
+                bool duct = UtilityPlan.DuctStrip(l, r, cells, out var line, out bool alongX);
+                if (duct) ducts.Add(line);
+                arms.Add((rect, alongX, duct ? (alongX ? line.yMax : line.xMax) + LampOffDuct : float.NaN));
+            }
+            // (the order of equals by where they lie: a sort of its own would leave it open)
+            arms.Sort((p, q) =>
+            {
+                int by = Mathf.Max(q.rect.width, q.rect.height).CompareTo(Mathf.Max(p.rect.width, p.rect.height));
+                return by != 0 ? by : p.rect.xMin != q.rect.xMin ? p.rect.xMin.CompareTo(q.rect.xMin) : p.rect.yMin.CompareTo(q.rect.yMin);
+            });
+            foreach (var (rect, alongX, low) in arms)
+            {
+                var half = CeilingGrid.HalfOf(fixture, alongX);
+                float wide = alongX ? half.y : half.x; // (half the fixture across the arm)
+                float from = alongX ? rect.xMin : rect.yMin, length = alongX ? rect.width : rect.height;
+                float edge = alongX ? rect.yMin : rect.xMin, across = alongX ? rect.height : rect.width;
+                float hi = edge + across - LampOffWall, lo = float.IsNaN(low) || hi - low < 2f * wide ? edge + LampOffWall : low;
+                int along = Mathf.Max(1, Mathf.RoundToInt(length / pitch)), rows = Mathf.Max(1, Mathf.RoundToInt((hi - lo) / pitch));
+                Vector2 Place(float u, float v) => alongX ? new Vector2(u, v) : new Vector2(v, u);
+                bool Fits(Vector2 p)
+                {
+                    foreach (var (cx, cz) in new[] { (0f, 0f), (1f, 1f), (1f, -1f), (-1f, 1f), (-1f, -1f) })
+                        if (l.Plan.RoomAt(new Vector3(p.x + cx * (half.x + LampOffWall), floor, p.y + cz * (half.y + LampOffWall))) != r) return false;
+                    if (l.NearStair(r.Floor, new Vector3(p.x, floor, p.y), 0.8f)) return false;
+                    foreach (var d in ducts) if (d.Overlaps(Rect.MinMaxRect(p.x - half.x, p.y - half.y, p.x + half.x, p.y + half.y))) return false;
+                    foreach (var o in list) if ((o - p).sqrMagnitude < pitch * pitch * 0.36f) return false;
+                    return true;
+                }
+                for (int j = 0; j < rows; j++)
+                {
+                    float v = lo + (hi - lo) * (j + 0.5f) / rows;
+                    var tile = CeilingGrid.Snap(Place(from, v), fixture, alongX);
+                    float inTile = alongX ? tile.y : tile.x;
+                    if (inTile - wide >= lo && inTile + wide <= hi) v = inTile;
+                    for (int i = 0; i < along; i++)
+                    {
+                        float u = from + length * (i + 0.5f) / along;
+                        foreach (int step in new[] { 0, 1, -1, 2, -2 })
+                        {
+                            tile = CeilingGrid.Snap(Place(u + step * CeilingGrid.Tile, v), fixture, alongX);
+                            var p = Place(alongX ? tile.x : tile.y, v);
+                            if (!Fits(p)) continue;
+                            list.Add(p);
+                            lies.Add(alongX);
+                            break;
+                        }
+                    }
+                }
+            }
+            if (list.Count > 0) return;
+            // (none fitted — a stub by the stairs, a room of a few cells: the place nearest the middle where one hangs whole)
+            float nearest = float.PositiveInfinity;
+            var best = Vector2.zero;
+            bool lying = false;
+            foreach (var (rect, alongX, _) in arms)
+                foreach (bool lie in new[] { alongX, !alongX })
+                {
+                    var half = CeilingGrid.HalfOf(fixture, lie) + new Vector2(LampOffWall, LampOffWall);
+                    for (float x = rect.xMin + 0.25f; x < rect.xMax; x += 0.25f)
+                        for (float z = rect.yMin + 0.25f; z < rect.yMax; z += 0.25f)
+                        {
+                            float off = (new Vector2(x, z) - new Vector2(r.Center.x, r.Center.z)).sqrMagnitude;
+                            if (off >= nearest - 1e-4f) continue;
+                            bool whole = l.Plan.RoomAt(new Vector3(x, floor, z)) == r;
+                            foreach (var (cx, cz) in new[] { (1f, 1f), (1f, -1f), (-1f, 1f), (-1f, -1f) })
+                                whole = whole && l.Plan.RoomAt(new Vector3(x + cx * half.x, floor, z + cz * half.y)) == r;
+                            var foot = Rect.MinMaxRect(x - half.x, z - half.y, x + half.x, z + half.y);
+                            foreach (var d in ducts) whole = whole && !d.Overlaps(foot);
+                            if (!whole) continue;
+                            nearest = off;
+                            best = new Vector2(x, z);
+                            lying = lie;
+                        }
+                }
+            if (float.IsPositiveInfinity(nearest)) return;
+            list.Add(best);
+            lies.Add(lying);
         }
 
         /// <summary>

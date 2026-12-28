@@ -203,6 +203,8 @@ namespace Stealth.EditorTools
             // (the packages too: a render pipeline upgrade must rebuild the content's shaders)
             foreach (var f in new[] { "Packages/manifest.json", "Packages/packages-lock.json" })
                 if (File.Exists(f)) sb.Append(f).Append('|').Append(File.ReadAllText(f)).Append('|'); // (the text itself: hashed with the rest)
+            // (and which shader variants the build drops: code, but it decides what the content's shaders hold)
+            sb.Append("shader variants|").Append(ShaderVariantFilter.Stamp).Append('|');
             foreach (var root in new[] { "Assets", "ProjectSettings" })
             {
                 if (!Directory.Exists(root)) continue;

@@ -48,10 +48,22 @@ namespace Stealth.Game
         public static bool NoRoomProbes;
         /// <summary>No room lamp casts a shadow (the spikes scenario measures what the lamps' shadow maps cost).</summary>
         public static bool NoLampShadows;
+        /// <summary>
+        /// No baked lamp shadows and no fixtures' list (-lampbake 0): the ceiling fixtures are engine lights with shadow maps, the
+        /// fallback of a device that cannot bake (Stealth.Level.LampBake) — to look at it on one that can.
+        /// </summary>
+        public static bool NoLampBake;
+        /// <summary>Rays a frame for the rooms whose baked lamp shadows are baked anew (-rebakerays n; 0: LampBake.RaysAFrame; -rebakerays all, here −1: no limit, a room at once).</summary>
+        public static int RebakeRays;
+        /// <summary>An alarm bakes the partly lit rooms' lamp shadows anew, as it did until 2026-12-27 (scenario "alarm": to compare).</summary>
+        public static bool AlarmRebakes;
         /// <summary>The standing lamps draw their static shadows themselves instead of leaving them to the cache (StillLamps; perf runs).</summary>
         public static bool LiveStillLamps;
-        /// <summary>The ceiling grids' fixtures without a light of their own have no highlight (PanelLights; -perfoff carried, any run).</summary>
-        public static bool NoCarriedRects;
+        /// <summary>
+        /// The engine's fog has no density: clear air for a scenario's far view. The fog itself is never switched off —
+        /// the build holds no variants of the game's shaders without it (ShaderVariantRules).
+        /// </summary>
+        public static bool ClearAir;
         /// <summary>The local player's flashlight shines as if switched on (perf scenarios: what the beam's shadow map costs).</summary>
         public static bool ForceFlashlight;
         /// <summary>The lamps' shadow budget instead of LightBudget.Budget, 0 = the game's (perf scenarios compare budgets).</summary>
@@ -133,8 +145,11 @@ namespace Stealth.Game
             BlindRobots = default;
             NoRoomProbes = default;
             NoLampShadows = default;
+            NoLampBake = default;
+            RebakeRays = default;
+            AlarmRebakes = default;
             LiveStillLamps = default;
-            NoCarriedRects = default;
+            ClearAir = default;
             ForceFlashlight = default;
             ShadowBudget = default;
             ShapeSkip = -1;

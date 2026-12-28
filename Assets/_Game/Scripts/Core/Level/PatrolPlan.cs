@@ -46,7 +46,7 @@ namespace Stealth.Level
                 return r.Center;
             }
             // (a hospital lab: its island and stools take the middle — a patrol reserved there kept the island out)
-            if (!WalkGuard.MiddleIsFurniture(l, r) && !(r.Type == RoomType.Lab && l.PlanKind == HouseKind.Hospital)) return r.Center;
+            if (!WalkGuard.MiddleIsFurniture(l, r) && !WalkGuard.IslandOnCentre(l, r)) return r.Center;
             foreach (var d in l.Doorways)
             {
                 if (d.Floor != r.Floor || d.Kind is not (EdgeType.Door or EdgeType.Open) || d.Exterior) continue;

@@ -97,10 +97,10 @@ papers, shipped runtime renderers).
 - Fittings give their lumens (`CeilingGridSettings.PanelLumens` 3600, `LouvreLumens` 4500, `DiscLumens` 1400,
   `BattenLumens` 3000 → `CeilingGrid.OutputOf`), and the grid hangs them √(output) farther apart (`PitchOf(type, fixture, s)`):
   louvres ~3.35 m, discs ~1.9 m, battens ~2.75 m; light per m² as the room type asks, so robots see about the same.
-- A grid fixture that is a light of its own lights diffusely from its face (`StealthRectIrradiance`: cosine form factor
+- A grid fixture that is a light of its own lights diffusely from its face (a cosine form factor
   × π / area, under the light's window, shadow and screen AO; Burley at the face's own N·L): wall tops and tall furniture
   next to it no longer get the point form's runaway cosine/d². Far off it equals the point lamp with the cosine cookie.
-  Global `_StealthRectDiffuseOff` 1 = the old point path. Room solve and robots keep the point model. Cloth sheen from
+  (Since 2026-12-27 only through the fixtures' list, not in the fallback without the baked shadows.) Room solve and robots keep the point model. Cloth sheen from
   these fixtures is gone on this path (small).
 - Emitters: monitors' `PropScreen` 0.23 → 0.47 linear (≈ the room glow they give); X-ray film viewer has its own white
   `ViewerLit` front (≈ 1.2, from its light; dead glass in the derelict family); table lamps' in-shade picture light

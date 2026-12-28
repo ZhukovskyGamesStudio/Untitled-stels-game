@@ -544,15 +544,15 @@ namespace Stealth.EditorTools
         /// </summary>
         static readonly (string name, string surface, Color color, float scale)[] CarCab =
         {
-            ("CarDash", "leather", new Color(0.24f, 0.235f, 0.23f), 0.3f),          // the dash, the stack, the shroud: dark grained vinyl
-            ("CarPanel", "leather", new Color(0.5f, 0.45f, 0.37f), 0.35f),          // the door cards and the kick panels: beige vinyl
+            ("CarDash", "leatherette", new Color(0.24f, 0.235f, 0.23f), 0.3f),          // the dash, the stack, the shroud: dark grained vinyl
+            ("CarPanel", "leatherette", new Color(0.5f, 0.45f, 0.37f), 0.35f),          // the door cards and the kick panels: beige vinyl
             ("CarWall", "wallpaint", new Color(0.47f, 0.5f, 0.43f), 0.8f),          // the van's walls: plywood painted with what was left of a grey-green
             ("CarCarpet", "felt", new Color(0.31f, 0.285f, 0.26f), 0.6f),             // the floor pan, the toe board, the tunnel
             ("CarFloor", "rubber", new Color(0.3f, 0.295f, 0.285f), 0.4f),              // the mats, the pedals' pads, the gear lever's boot
             ("CarSteel", "steel", new Color(0.55f, 0.56f, 0.58f), 0.3f),            // the pedals' arms, the levers, the visors' rods
-            ("CarChrome", "steel", new Color(0.82f, 0.82f, 0.84f), 0.2f),           // bezels, knobs, handles, cranks
+            ("CarChrome", "chrome", new Color(0.82f, 0.82f, 0.84f), 0.2f),           // bezels, knobs, handles, cranks
             ("CarLiner", "felt", new Color(0.68f, 0.65f, 0.58f), 0.6f),             // the headliner and the sun visors
-            ("CarSeat", "leather", new Color(0.32f, 0.22f, 0.15f), 0.5f),           // the seats and the door cards' inserts: brown vinyl
+            ("CarSeat", "leatherette", new Color(0.32f, 0.22f, 0.15f), 0.5f),           // the seats and the door cards' inserts: brown vinyl
             ("CarGrip", "plastic", new Color(0.18f, 0.18f, 0.19f), 0.3f),           // the steering wheel
             ("CarWood", "oak", new Color(0.62f, 0.45f, 0.28f), 0.5f),               // the van's worktop and shelf board
             ("CarPaint", "powdercoat", new Color(0.36f, 0.42f, 0.48f), 0.4f),       // the van's workbench cabinet: blue-grey enamel
@@ -579,7 +579,7 @@ namespace Stealth.EditorTools
             ("CarHandle", "wood", new Color(0.56f, 0.29f, 0.13f), 0.3f),            // the tools' grips
             ("CarSpeaker", "wood", new Color(0.42f, 0.27f, 0.15f), 0.4f),           // the loudspeaker's veneered case, the paper cones
             ("CarOrange", "powdercoat_gloss", new Color(0.7f, 0.27f, 0.06f), 0.4f), // the engine's second level: the added motor, its guards, its cabinet
-            ("CarGold", "steel", new Color(0.8f, 0.56f, 0.2f), 0.2f),               // its third level: the coated caps on the drums' teeth
+            ("CarGold", "gold", new Color(0.8f, 0.56f, 0.2f), 0.2f),               // its third level: the coated caps on the drums' teeth
             ("CarRust", "iron", new Color(0.38f, 0.25f, 0.17f), 0.4f),              // angle iron left out in the rain
             ("CarGalv", "galvanized", new Color(0.6f, 0.61f, 0.61f), 0.4f),         // zinc-coated rails and brackets
             ("CarTin", "steel_matt", new Color(0.58f, 0.6f, 0.6f), 0.3f),           // bare sheet: frames, cans, the crew's odd fittings

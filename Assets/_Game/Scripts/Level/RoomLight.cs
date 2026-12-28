@@ -84,9 +84,11 @@ namespace Stealth.Level
         public bool Carried => m_Carried;
         /// <summary>
         /// The room's solved light carries the panel now: one that always is, or one with shadows of its own that the light
-        /// budget has put out for the moment (it would be dark otherwise — or light the next room through the wall).
+        /// budget has put out for the moment (it would be dark otherwise — or light the next room through the wall). With
+        /// the one light path (<see cref="LampBake"/>) any ceiling lamp whose Light is not drawn, the big lamp too:
+        /// what reads the room's light and not the fixtures' list (skin, hair, smoke) has every fixture's light from there.
         /// </summary>
-        public bool CarriedNow => m_Carried || (m_Panel && m_Light != null && m_Light.enabled && m_Light.cullingMask == 0);
+        public bool CarriedNow => m_Carried || ((m_Panel || LampBake.Wanted) && m_Light != null && m_Light.enabled && m_Light.cullingMask == 0);
 
         /// <summary>
         /// Makes the lamp a ceiling grid's panel (before <see cref="Init(Color, float, bool, float, int, bool, Color, float)"/>):
@@ -143,9 +145,18 @@ namespace Stealth.Level
         /// <summary>
         /// Counts the changes of what the house's lamps show their readers: a lamp's <see cref="Output"/>, one coming or going,
         /// its Light put on or out, its <see cref="CarriedNow"/> (a light budget's culling mask). Who walks every lamp a few
-        /// times a second walks them again only when it moved (RoomGIField, PanelLights, ContactShadows, RoomProbeField).
+        /// times a second walks them again only when it moved (RoomGIField, ContactShadows, RoomProbeField).
         /// </summary>
         public static int StateVersion; // survives Play: a change counter, only compared for change
+
+        /// <summary>
+        /// What the lamp shows now (linear colour × intensity), flicker and alarm pulse in it: what its Light is drawn with
+        /// before the look's scale. Black when off.
+        /// </summary>
+        public Color Shown => m_Shown;
+        Color m_Shown;
+        /// <summary>Counts the changes of any lamp's <see cref="Shown"/> (LampFixtures writes its list anew when it moved).</summary>
+        public static int ShownVersion; // survives Play: a change counter, only compared for change
 
         void OnEnable()
         {
@@ -192,7 +203,7 @@ namespace Stealth.Level
             if (m_Light != null) m_Light.shapeRadius = PanelRadius * (m_Panel ? m_RadiusShare : 1f);
             Shape();
             // the static shadows come from the cache (ShadowCache): the lamp draws only what moves into its own
-            if (m_Light != null && ShadowCache.Enabled) m_Light.cullingMask &= ~(1 << ShadowCache.Layer);
+            if (m_Light != null && ShadowCache.Enabled) m_Light.cullingMask &= ~ShadowCache.Layers;
             m_BaseColor = color;
             m_BaseIntensity = intensity;
             m_Room = room;
@@ -290,7 +301,7 @@ namespace Stealth.Level
                 // the prefab's shadow anchor sits above the lamp, outside a spot's cone: with nothing live in the cone the
                 // pipeline makes no shadow slice and the cache has nothing to paste into — the brightened lamp lit through
                 // the gallery slabs. Such a lamp gets an anchor of its own once it has hung still (StillLamps); until then it draws the static casters live.
-                m_Light.cullingMask |= 1 << ShadowCache.Layer;
+                m_Light.cullingMask |= ShadowCache.Layers;
                 StateVersion++; // (its culling mask: what CarriedNow reads)
             }
         }
@@ -346,13 +357,15 @@ namespace Stealth.Level
         bool m_Steady;
         (bool, float, float, float) m_SteadyKey;
 
-        /// <summary>The lamps that change by the clock: the flickering ones and those pulsing on the alarm's floor.</summary>
+        /// <summary>The lamps that change by the clock: the flickering ones and those pulsing with the alarm.</summary>
         static readonly System.Collections.Generic.List<RoomLight> s_Live = new();
         /// <summary>The lamps that have something new to show (<see cref="Due"/>).</summary>
         static readonly System.Collections.Generic.List<RoomLight> s_Due = new();
         bool m_Live, m_Due;
         static (float, float, float) s_Look;
         static bool s_Alarm;
+        /// <summary>Whether an alarm lasts, as the lamps were last stepped: every lamp's <see cref="Output"/> is the alarm's then.</summary>
+        internal static bool Alarmed => s_Alarm;
 
         /// <summary>
         /// The lamps' frame, from one place (the end of <see cref="LightBudget"/>'s Update: wherever a house stands, and every
@@ -419,6 +432,8 @@ namespace Stealth.Level
             // (set only when it differs from what the Light holds: a steady house's hundreds of lamps were told the same
             // colour and state at every look; read off the Light, so a hand that set it meanwhile is still put right)
             if (!m_Light.color.Equals(color)) m_Light.color = color;
+            var shown = color.linear * Mathf.Max(0f, intensity);
+            if (!shown.Equals(m_Shown)) { m_Shown = shown; ShownVersion++; }
             if (m_Source == null) m_Source = m_Light.GetComponent<LightSource>();
             if (m_Source != null) m_Source.Set(intensity); else m_Light.intensity = intensity;
             bool enabled = !m_Carried && intensity > 0.001f; // (a carried panel's Light only holds its numbers)

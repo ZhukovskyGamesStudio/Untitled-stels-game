@@ -24,7 +24,7 @@ namespace Stealth.Level
         /// How bright a lamp's face is for the light it gives (pure; linear, the picture's units): an even flat diffuser of
         /// <paramref name="area"/> m² that gives <paramref name="shown"/> straight down (the light's intensity as the
         /// picture draws it) has the luminance π × shown / area — the same rule the surfaces' highlights of the fixtures
-        /// use (SurfaceLighting.hlsl, StealthRectShare). A 0.6 m panel of a lit ward: about 18, some thirty times the wall
+        /// use (SurfaceLighting.hlsl, StealthLtcRect). A 0.6 m panel of a lit ward: about 18, some thirty times the wall
         /// it lights, as a real one is (3000 cd/m² against 80–100); before 2026-12-12 it showed 2.7 whatever its light.
         /// </summary>
         public static float FaceGlow(float shown, float area) => Mathf.PI * Mathf.Max(0f, shown) / Mathf.Max(area, 1e-3f);

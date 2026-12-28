@@ -55,6 +55,19 @@ namespace Stealth.Level
             foreach (var hole in Layout.ShaftHoles) CityPlan.CutHole(city, hole);
             // over a basement: nothing of the street under the house (its asphalt would close the stairs down)
             if (Layout.Ground > 0) CityPlan.CutHole(city, house);
+            // the roof terraces: paved, with the building's plant on them (drawn with the town; solid to bodies and to the navmesh; after the
+            // holes: these go through all heights)
+            foreach (var t in Plan.Terraces)
+            {
+                var r = TerraceDressing.Floor(t);
+                float y = LevelLayout.FloorY(t.Floor);
+                city.Boxes.Add(new CityBox(new Vector3(r.xMin, y, r.yMin), new Vector3(r.xMax, y + TerraceDressing.Paving, r.yMax), CitySlot.Concrete, CitySlot.Concrete));
+            }
+            foreach (var p in TerraceDressing.Of(Plan, Layout.Seed))
+            {
+                city.Props.Add(p.Prop);
+                Block(Art.RailingBlock, "TerracePlant", p.Solid.center, p.Solid.size);
+            }
             // what players reach (inside the invisible wall and a bit): the pavements to stand on, the buildings, cars, posts to bump into
             var reach = new Bounds(new Vector3(w / 2f, 0f, h / 2f), new Vector3(w + 2f * CityPlan.Yard + 2f, 100f, h + 2f * CityPlan.Yard + 2f));
             if (FrameBudget.Over) yield return true;
@@ -63,15 +76,15 @@ namespace Stealth.Level
             foreach (var b in city.Solids)
                 if (b.Intersects(reach)) Block(Art.Fence, "Fence", b.center + lift, b.size);
             if (FrameBudget.Over) yield return true;
-            // the town in four meshes, a quarter round the house each: one of ~1.5 M vertices was filled, made and sent to
-            // the card in one step of up to 0.14 s on the drive (2026-12-21 play log); a quarter is a step of its own
+            // the town in meshes of a sector round the house each: one of ~1.5 M vertices was filled, made and sent to
+            // the card in one step of up to 0.14 s on the drive (2026-12-21 play log); a sector is a step of its own
             int slots = System.Enum.GetValues(typeof(CitySlot)).Length;
             var centre = new Vector2(w / 2f, h / 2f);
-            var parts = new CityPart[Quarters];
-            for (int q = 0; q < Quarters; q++) parts[q] = new CityPart(slots);
+            var parts = new CityPart[Sectors];
+            for (int q = 0; q < Sectors; q++) parts[q] = new CityPart(slots);
             foreach (var b in city.Boxes)
             {
-                var p = parts[QuarterOf(b.Bounds.center, centre)];
+                var p = parts[SectorOf(b.Bounds.center, centre)];
                 CityPlan.AddFaces(b, p.Verts, p.Normals, p.Uvs, p.Tris);
             }
             if (FrameBudget.Over) yield return true;
@@ -124,7 +137,7 @@ namespace Stealth.Level
                 if (FrameBudget.Over) yield return true;
                 if (!models.TryGetValue(p.Kind, out var model)) continue;
                 var pose = p.Pose;
-                var part = parts[QuarterOf(pose.GetColumn(3), centre)];
+                var part = parts[SectorOf(pose.GetColumn(3), centre)];
                 for (int i = 0; i < model.Meshes.Length; i++)
                 {
                     var mesh = model.Meshes[i];
@@ -138,13 +151,17 @@ namespace Stealth.Level
             }
         }
 
-        /// <summary>How many meshes the town is: a quarter round the house each.</summary>
-        const int Quarters = 4;
+        /// <summary>
+        /// How many meshes the town is: a sector round the house each. (Four, until 2026-12-27: whichever way one looked two
+        /// or three of them were in the view, a million triangles of the town behind one's back with them.)
+        /// </summary>
+        const int Sectors = 16;
 
-        /// <summary>The quarter round the house's middle a point of the town lies in.</summary>
-        static int QuarterOf(Vector3 at, Vector2 centre) => (at.x >= centre.x ? 1 : 0) + (at.z >= centre.y ? 2 : 0);
+        /// <summary>The sector round the house's middle a point of the town lies in.</summary>
+        static int SectorOf(Vector3 at, Vector2 centre) =>
+            Mathf.Clamp(Mathf.FloorToInt((Mathf.Atan2(at.z - centre.y, at.x - centre.x) / (2f * Mathf.PI) + 0.5f) * Sectors), 0, Sectors - 1);
 
-        /// <summary>One quarter's mesh while it is filled: its vertices and a triangle list per slot (material).</summary>
+        /// <summary>One sector's mesh while it is filled: its vertices and a triangle list per slot (material).</summary>
         internal sealed class CityPart
         {
             public readonly List<Vector3> Verts = new(), Normals = new();

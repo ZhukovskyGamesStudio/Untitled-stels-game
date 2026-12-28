@@ -17,6 +17,18 @@ namespace Stealth.Level
         public const int Layer = 20;
 
         /// <summary>
+        /// Another of them, which the moon (the sun) does not see either: the furniture of rooms its light falls into nowhere
+        /// (<see cref="PropBatches.TellSky"/>). What a lamp leaves to the cache or draws itself is always both (<see cref="Layers"/>).
+        /// </summary>
+        public const int NoSkyLayer = 21;
+
+        /// <summary>The static shadow meshes' layers in a light's culling mask.</summary>
+        public const int Layers = 1 << Layer | 1 << NoSkyLayer;
+
+        /// <summary>An object on one of the static shadow meshes' layers.</summary>
+        public static bool IsStatic(GameObject go) => go.layer == Layer || go.layer == NoSkyLayer;
+
+        /// <summary>
         /// Lamps leave the static shadows of the house now standing to the cache: decided once a house, as it starts to be
         /// built (<see cref="Begin"/>) — its shadow meshes' layer and its lamps' masks are set then, so a change of the
         /// player's setting (<see cref="Stealth.Player.GameSettings.ShadowCache"/>) shows from the next house.
@@ -258,7 +270,7 @@ namespace Stealth.Level
             int total = 0;
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
             {
-                if (!r.enabled || r.forceRenderingOff || r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off || r.gameObject.layer == Layer) continue;
+                if (!r.enabled || r.forceRenderingOff || r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off || IsStatic(r.gameObject)) continue;
                 string kind = r.GetComponentInParent<Items.Storage>() != null ? "storage" : r.GetComponentInParent<AutoDoor>() != null ? "door"
                     : r.GetComponentInParent<Interactable>() != null ? "interactable" : r.GetComponentInParent<KeepUnmerged>() != null ? "keep-unmerged" : null;
                 if (kind == null)

@@ -22,6 +22,15 @@ namespace Stealth.Level
             || (r.Type == RoomType.Infirmary && l.PlanKind == HouseKind.Hospital && ClinicRooms.SpecialtyOf(l.Seed) == HospitalSpecialty.Dental); // (a dental surgery's chair)
 
         /// <summary>
+        /// The room's middle is walked to, but an island may stand on its very centre (a hospital lab's benches): the patrol
+        /// stands by the door (<see cref="PatrolPlan.PatrolSpot"/>), and while furnishing "the middle" is what the whole-house
+        /// pass asks for (<see cref="WalkGrid.Reached(bool[], PlanRoom)"/>), taken again for every group: the free floor
+        /// nearest the centre within 1.5 m, and where none is left, half of the room's free floor.
+        /// With the centre's own cell fixed, no island went into a lab under 7 m: its middle stayed bare.
+        /// </summary>
+        public static bool IslandOnCentre(LevelLayout l, PlanRoom r) => r.Type == RoomType.Lab && l.PlanKind == HouseKind.Hospital;
+
+        /// <summary>
         /// An archive's walk spots while its walls are lined (<see cref="WallFurnisher.LineArchive"/>), in from them: past a lining shelf
         /// (0.6 m from the wall's line) and the clutter round it. Taken again then, round the pieces already in: on 0.9 m a shelf
         /// at a wall's middle stood on the spot; on 1.4 m from the start, the sorting table and the compact bank lost theirs.
@@ -38,6 +47,12 @@ namespace Stealth.Level
         bool[] m_WBare, m_WFree, m_WSeen;
 
         readonly List<int> m_WTargets = new();
+
+        /// <summary>The middle's target cell where it may move to the free floor nearest the centre (<see cref="IslandOnCentre"/>); −1: fixed or none.</summary>
+        int m_WMiddle = -1;
+
+        /// <summary>The room's middle is checked the moving way (<see cref="IslandOnCentre"/>; not where the furniture before it had cut the middle off already).</summary>
+        bool m_WIsland;
 
         readonly List<int> m_WStack = new();
 
@@ -79,24 +94,23 @@ namespace Stealth.Level
                         m_WBare[z * m_WNX + x] = false;
             }
             m_WTargets.Clear();
+            m_WMiddle = -1;
+            m_WIsland = false;
             Stamp(null); // the targets are cells a walker can stand on now (with the hatch, the vents' desks, the cage)
-            void Target(Vector3 p, int reach = 4)
+            void Target(Vector3 p, int reach = 4, bool houseOrder = false)
             {
                 // the free cell nearest to the spot, within 1 m (a stair's end and the middle: 1.5 m, as the whole-house pass has them)
-                int best = -1;
-                float bestD = reach * WalkCell;
-                int px = Mathf.FloorToInt(p.x / WalkCell) - m_WX, pz = Mathf.FloorToInt(p.z / WalkCell) - m_WZ;
-                for (int dz = -reach; dz <= reach; dz++)
-                    for (int dx = -reach; dx <= reach; dx++)
-                    {
-                        int x = px + dx, z = pz + dz;
-                        if (x < 0 || z < 0 || x >= m_WNX || z >= m_WNZ || !m_WFree[z * m_WNX + x]) continue;
-                        float d = new Vector2((m_WX + x + 0.5f) * WalkCell - p.x, (m_WZ + z + 0.5f) * WalkCell - p.z).magnitude;
-                        if (d < bestD) { bestD = d; best = z * m_WNX + x; }
-                    }
+                int best = NearestFree(p, reach, houseOrder);
                 if (best >= 0 && !m_WTargets.Contains(best)) m_WTargets.Add(best);
             }
-            if (!MiddleIsFurniture(Layout, room)) Target(room.Center, 6); // as Walk.Reached: the free cell nearest the middle within 1.5 m
+            if (!MiddleIsFurniture(Layout, room))
+            {
+                bool island = IslandOnCentre(Layout, room);
+                Target(room.Center, MiddleReach, island); // as Walk.Reached: the free cell nearest the middle within 1.5 m
+                // (the room walked again, LineBare: an island may cover the centre by now — then there is no target, and
+                // the middle is still asked for the moving way)
+                if (island) { m_WMiddle = NearestFree(room.Center, MiddleReach, true); m_WIsland = true; }
+            }
             else if (room.Type == RoomType.Archive && ClinicRooms.ArchiveLayoutOf(Layout.Seed, room.Id) == ArchiveLayout.Compact)
             {
                 // the compact store: its bank of carriages runs out from a long wall's middle (2.2 m deep, no smaller shape),
@@ -136,6 +150,32 @@ namespace Stealth.Level
                 if (s.Floor + 1 == room.Floor && Inside.InRoom(room.Floor, room.Id, top.x, top.z)) Target(top, 6);
             }
             Baseline();
+        }
+
+        /// <summary>How far from the room's centre its middle's free cell may lie, in walk cells (1.5 m).</summary>
+        const int MiddleReach = 6;
+
+        /// <summary>
+        /// The free cell of m_WFree nearest to the spot within <paramref name="reach"/> cells; −1: none. A room's middle is a
+        /// corner of four cells as near as each other: the first found wins — by rows of z, as the targets always were, or with
+        /// <paramref name="houseOrder"/> by columns of x, as the whole-house pass looks (WalkGrid.Reached): for a middle that
+        /// moves, so that both mean one cell. The targets of every other room keep their order — and so their houses.
+        /// </summary>
+        int NearestFree(Vector3 p, int reach, bool houseOrder)
+        {
+            int best = -1;
+            float bestD = reach * WalkCell;
+            int px = Mathf.FloorToInt(p.x / WalkCell) - m_WX, pz = Mathf.FloorToInt(p.z / WalkCell) - m_WZ;
+            int side = 2 * reach + 1;
+            for (int k = 0; k < side * side; k++)
+            {
+                int outer = k / side - reach, inner = k % side - reach;
+                int x = px + (houseOrder ? outer : inner), z = pz + (houseOrder ? inner : outer);
+                if (x < 0 || z < 0 || x >= m_WNX || z >= m_WNZ || !m_WFree[z * m_WNX + x]) continue;
+                float d = new Vector2((m_WX + x + 0.5f) * WalkCell - p.x, (m_WZ + z + 0.5f) * WalkCell - p.z).magnitude;
+                if (d < bestD) { bestD = d; best = z * m_WNX + x; }
+            }
+            return best;
         }
 
         /// <summary>The room's free cells around the furniture already placed (plus <paramref name="more"/>), into m_WFree.</summary>
@@ -198,6 +238,8 @@ namespace Stealth.Level
             Flood(m_WTargets[best]);
             int first = m_WTargets[best];
             m_WTargets.RemoveAll(t => !m_WSeen[t]);
+            // (the middle cut off before the room's furniture came: it is not asked for at all, as any target dropped here)
+            if (m_WMiddle >= 0 && !m_WTargets.Contains(m_WMiddle)) { m_WMiddle = -1; m_WIsland = false; }
             m_WTargets.Remove(first);
             m_WTargets.Insert(0, first);
         }
@@ -205,11 +247,35 @@ namespace Stealth.Level
         /// <summary>With <paramref name="more"/> footprints added, every target is still reached from the first.</summary>
         bool Linked(List<Rect> more, List<int> keep)
         {
-            if (keep.Count < 2) return true;
+            if (keep.Count < 2 && !m_WIsland) return true;
             Stamp(more);
-            Flood(keep[0]);
-            foreach (int t in keep) if (!m_WSeen[t]) return false;
-            return true;
+            // a middle that may move (IslandOnCentre), where the furniture stands on its cell: what the whole-house pass will
+            // ask of this room (WalkGrid.Reached) — the free floor nearest the centre within 1.5 m, and with none left there
+            // (an island with its stools in a 6.5 m lab), half of the room's free floor
+            bool covered = m_WIsland && (m_WMiddle < 0 || !m_WFree[m_WMiddle]);
+            if (!covered)
+            {
+                if (keep.Count < 2) return true;
+                Flood(keep[0]);
+                foreach (int t in keep) if (!m_WSeen[t]) return false;
+                return true;
+            }
+            int moved = NearestFree(m_WalkRoom.Center, MiddleReach, true);
+            int start = -1;
+            foreach (int t in keep) if (t != m_WMiddle) { start = t; break; }
+            if (start < 0) start = moved;
+            if (start < 0) return true; // (no doorway to walk from and no floor left by the centre: the whole-house pass has the word)
+            Flood(start);
+            foreach (int t in keep) if (t != m_WMiddle && !m_WSeen[t]) return false;
+            if (moved >= 0) return m_WSeen[moved];
+            int free = 0, reached = 0;
+            for (int i = m_WNX * m_WNZ - 1; i >= 0; i--)
+            {
+                if (!m_WFree[i]) continue;
+                free++;
+                if (m_WSeen[i]) reached++;
+            }
+            return reached > 0 && (free < 12 || reached >= free * 0.5f);
         }
 
         /// <summary>

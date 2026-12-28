@@ -39,6 +39,7 @@ namespace Stealth.Tests
             }
             Assert.GreaterOrEqual(children.Count(ch => ch.name == "TerraceDoor"), 2 * plan.Terraces.Count, "a door onto each from its corridor and its stair house");
             Assert.Greater(children.Count(ch => ch.name == "Railing"), 0, "the railings");
+            Assert.AreEqual(TerraceDressing.Of(plan, layout.Seed).Count, children.Count(ch => ch.name == "TerracePlant"), "a solid for every piece of the plant");
             var ladders = children.Where(ch => ch.name.StartsWith("FireLadder_")).Select(ch => ch.GetComponent<ShaftLadder>()).ToList();
             Assert.AreEqual(plan.FireLadders.Count, ladders.Count, "a ladder's climb for every fire ladder");
             foreach (var l in ladders)

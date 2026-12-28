@@ -21,6 +21,12 @@ namespace Stealth.Enemies
         /// <summary>Seconds a patch takes to grow in and to shrink away.</summary>
         public const float Grow = 0.8f;
 
+        static readonly int s_CloudBase = Shader.PropertyToID("_CloudBase");
+        static MaterialPropertyBlock s_Block;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => s_Block = default;
+
         float m_Radius;
         double m_Born, m_Until;
         /// <summary>The share of its radius the body was last scaled to (none yet: NaN).</summary>
@@ -40,6 +46,14 @@ namespace Stealth.Enemies
             {
                 var shape = Cloud.shape;
                 shape.radius = radius * 0.8f;
+                // the floor the cloud lies on: its dome reaches under it, and a puff born there is lit as one over it
+                // (the shader Stealth/Cloud lights a puff at its middle)
+                if (Cloud.TryGetComponent<ParticleSystemRenderer>(out var puffs))
+                {
+                    s_Block ??= new MaterialPropertyBlock();
+                    s_Block.SetFloat(s_CloudBase, transform.position.y);
+                    puffs.SetPropertyBlock(s_Block);
+                }
             }
             Update();
         }

@@ -30,6 +30,9 @@ namespace Stealth.Level
                 list.Add(r.gameObject);
             }
             yield return true;
+            // (development, the scenario "rtproof" and the bake of the lamps' shadows: a batch's mesh is made by the engine on the GPU alone, and a mesh there
+            // cannot be given buffers a compute shader reads — the pieces stay their own readable meshes)
+            if (MeshBatcher.RawBuffers) yield break;
             for (int i = 0; i < list.Count; i += CombinePerStep)
             {
                 StaticBatchingUtility.Combine(list.GetRange(i, Mathf.Min(CombinePerStep, list.Count - i)).ToArray(), root);

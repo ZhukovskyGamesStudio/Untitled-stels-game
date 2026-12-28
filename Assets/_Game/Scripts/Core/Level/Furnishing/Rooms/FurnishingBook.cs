@@ -3,7 +3,7 @@ namespace Stealth.Level
     /// <summary>Which set of furnishings a room takes, by its type (a hospital's offices and labs have their own).</summary>
     internal sealed class FurnishingBook
     {
-        readonly RoomFurnishing m_Home, m_Passage, m_Office, m_Tech, m_Clinic, m_ClinicLab, m_Pharmacy, m_IntensiveCare, m_Archive, m_UtilityRooms, m_Prison, m_Dental, m_Eye, m_SpecialtyLab, m_SpecialtyImaging, m_DaySurgery, m_Staff, m_Leisure, m_Service, m_Landmark;
+        readonly RoomFurnishing m_Home, m_Passage, m_Office, m_Tech, m_Clinic, m_ClinicLab, m_Pharmacy, m_IntensiveCare, m_Archive, m_UtilityRooms, m_Prison, m_Dental, m_Eye, m_Treatment, m_ClinicLounge, m_SpecialtyLab, m_SpecialtyImaging, m_DaySurgery, m_Staff, m_Leisure, m_Service, m_Landmark;
 
         public FurnishingBook(FurnishSite site)
         {
@@ -20,6 +20,8 @@ namespace Stealth.Level
             m_Prison = new PrisonFurnishing(site);
             m_Dental = new DentalFurnishing(site);
             m_Eye = new EyeFurnishing(site);
+            m_Treatment = new TreatmentFurnishing(site);
+            m_ClinicLounge = new ClinicLoungeFurnishing(site);
             m_SpecialtyLab = new SpecialtyLabFurnishing(site);
             m_SpecialtyImaging = new SpecialtyImagingFurnishing(site);
             m_DaySurgery = new DaySurgeryFurnishing(site);
@@ -40,6 +42,9 @@ namespace Stealth.Level
         {
             RoomType.Infirmary or RoomType.Lobby when clinic && specialty == HospitalSpecialty.Dental => m_Dental,
             RoomType.Infirmary or RoomType.Lobby when clinic && specialty == HospitalSpecialty.Eye => m_Eye,
+            RoomType.Infirmary when clinic => m_Treatment, // (a general hospital's: examination, procedure and infusion rooms)
+            RoomType.Lounge when clinic => m_ClinicLounge,
+            RoomType.Utility when clinic => m_UtilityRooms, // (the drain's plant room: the cleaners' store)
             RoomType.Lab when clinic && specialty != HospitalSpecialty.General => m_SpecialtyLab,
             RoomType.Imaging when clinic && specialty != HospitalSpecialty.General => m_SpecialtyImaging,
             RoomType.Operating or RoomType.Ward when clinic && specialty != HospitalSpecialty.General => m_DaySurgery,

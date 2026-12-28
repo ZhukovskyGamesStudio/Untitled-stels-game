@@ -255,6 +255,42 @@ namespace Stealth.Tests
         }
 
         /// <summary>
+        /// A terrace is a roof with the building's plant on it: something stands on every one, on its own floor, clear of the
+        /// doors and the fire ladder's head, nothing through anything else, and every way onto it leads to the others.
+        /// </summary>
+        [Test]
+        public void TheTerracesHavePlantToHideBehindAndAWayRoundIt()
+        {
+            int terraces = 0, kinds = 0;
+            foreach (var (spec, l) in Houses())
+            {
+                var plan = l.Plan;
+                var all = TerraceDressing.Of(plan, l.Seed);
+                Assert.AreEqual(all.Count, TerraceDressing.Of(plan, l.Seed).Count, "the same on every peer");
+                kinds |= all.Aggregate(0, (k, p) => k | 1 << (int)p.Prop.Kind % 31);
+                foreach (var t in plan.Terraces)
+                {
+                    terraces++;
+                    string at = $"hospital {spec.Seed}: terrace {t.Cells}";
+                    var floor = TerraceDressing.Floor(t);
+                    var ways = TerraceDressing.Ways(plan, t);
+                    Assert.GreaterOrEqual(ways.Count, 3, $"{at}: two doors and the ladder");
+                    var here = all.Where(p => floor.Contains(p.Foot.center) && Mathf.Abs(p.Solid.min.y - LevelLayout.FloorY(t.Floor)) < 0.01f).ToList();
+                    Assert.GreaterOrEqual(here.Count, 1, $"{at}: bare");
+                    foreach (var p in here)
+                    {
+                        Assert.IsTrue(p.Foot.xMin >= floor.xMin && p.Foot.xMax <= floor.xMax && p.Foot.yMin >= floor.yMin && p.Foot.yMax <= floor.yMax, $"{at}: {p.Prop.Kind} past its edge");
+                        foreach (var w in ways) Assert.Greater((w - new Vector2(Mathf.Clamp(w.x, p.Foot.xMin, p.Foot.xMax), Mathf.Clamp(w.y, p.Foot.yMin, p.Foot.yMax))).magnitude, TerraceDressing.WayClear - 0.01f, $"{at}: {p.Prop.Kind} in a doorway");
+                        foreach (var q in here) if (q.Foot != p.Foot) Assert.IsFalse(p.Foot.Overlaps(q.Foot), $"{at}: {p.Prop.Kind} in {q.Prop.Kind}");
+                    }
+                    Assert.IsTrue(TerraceDressing.Walkable(floor, ways, here), $"{at}: cut in two");
+                }
+            }
+            Assert.Greater(terraces, 0);
+            Assert.AreNotEqual(0, kinds & (kinds - 1), "more than one kind of thing");
+        }
+
+        /// <summary>
         /// Every storey's crawl void joins the next one's: a sloped duct up from every floor (the wings' rooms are narrow along
         /// the facade, so a slope's strip may run through a row of them: <see cref="PlanContext.RiserRuns"/>), each sealed off
         /// on the upper floor along a facade.

@@ -1,3 +1,4 @@
+// (lighting includes as of 2026-12-28: RoomGI.hlsl - a line to change when only an include did, so that builds see it)
 // Stealth/Hair: hair cards (Tools/Blender/human_pilot/grown.py, hair.py) lit as hair, not as flat strips.
 //  - the card's second UV ("Card"): x across it (-1 … 1) rounds its normal into a lock's, y how light it is: each lock
 //    of a grown hairdo a little lighter or darker than the next, a brow's roots darker;
@@ -303,9 +304,14 @@ Shader "Stealth/Hair"
                 s_Gloss = lerp(0.15h, 1.0h, (half)i.card.z);            // (the felt's faces are the head's own, big and flat: shining like combed hair, each was a pale patch between the locks)
                 n = lock;
 
-                half3 colour = (SampleSH(n) + RoomGIAt(i.positionWS, n)) * albedo * (occ * DeepFrom(0.6h * n, pigment).rgb); // (and the room's solved bounce light)
+                // (the room's solved light, less what stands between its lamps and here, or the open sky's; the shine from the same light
+                // is hidden by the same share: the vertex summed it as if nothing stood in the way)
+                int standsIn = StealthStandsIn(i.positionWS, n);
+                half3 open = RoomGIAt(i.positionWS, n), here = RoomGIHidden(i.positionWS, n, open);
+                half reaches = saturate(Luminance(here) / max(Luminance(open), 1e-4h));
+                half3 colour = (SampleSH(n) + here + StealthOpenSky(standsIn, n)) * albedo * (occ * DeepFrom(0.6h * n, pigment).rgb);
                 half3 way = SafeNormalize(i.roomWay);
-                colour += i.roomLight * (half3)Lobes(way, v, t, pigment, sheen, 0.16, _Through * rim) * (_SpecStrength * _Ambient * occ * DeepFrom(way, pigment).a * saturate(dot(n, way) + 0.6h));
+                colour += i.roomLight * (half3)Lobes(way, v, t, pigment, sheen, 0.16, _Through * rim) * (reaches * _SpecStrength * _Ambient * occ * DeepFrom(way, pigment).a * saturate(dot(n, way) + 0.6h));
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 colour += Shade(GetMainLight(shadowCoord, i.positionWS, half4(1, 1, 1, 1)), n, t, v, albedo, pigment, sheen, rim, occ);
 
@@ -323,7 +329,7 @@ Shader "Stealth/Hair"
                 LIGHT_LOOP_END
                 #endif
 
-                colour = MixFog(colour, i.fog);
+                colour = MixFog(colour, i.fog) * StealthEyeHeld(standsIn, i.positionWS);
                 return half4(colour, alpha);
             }
             ENDHLSL

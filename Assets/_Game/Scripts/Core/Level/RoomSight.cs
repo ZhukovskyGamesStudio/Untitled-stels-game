@@ -226,7 +226,7 @@ namespace Stealth.Level
             // the eye's own room, and the rooms behind the doorways right by the eye
             Mark(seen, m_P.SpaceAt(floor, from));
             if (share != null) { int own = m_P.SpaceAt(floor, from); if (own >= 0 && own < share.Length) share[own] = Mathf.Max(share[own], 1f); }
-            for (int i = 0; i < m_L.Doorways.Count; i++)
+            for (int i = 0; i < m_DoorwayOpening.Length; i++) // (a wall broken since has a doorway more: a new sight comes with it)
             {
                 var d = m_L.Doorways[i];
                 if (d.Floor != floor || (new Vector2(d.Position.x, d.Position.z) - from).sqrMagnitude > NearDoor * NearDoor) continue;

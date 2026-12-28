@@ -61,29 +61,43 @@ namespace Stealth.Tests
         public void ARoomsNightStateIsTheSameForEveryPeerAndFollowsItsUse()
         {
             var s = new CeilingGridSettings();
+            var before = new CeilingGridSettings { Focus = false };
             Assert.AreEqual(CeilingState.Full, CeilingGrid.StateOf(RoomType.NurseStation, DangerZone.Green, 5, 3, s), "a staffed room is lit");
             Assert.AreEqual(CeilingState.Full, CeilingGrid.StateOf(RoomType.Server, DangerZone.Green, 5, 4, s));
-            int full = 0, core = 0, single = 0, night = 0;
+            var never = new CeilingGridSettings { LitWholeChance = 0f };
+            var always = new CeilingGridSettings { LitWholeChance = 1f };
+            int full = 0, core = 0, coreWhole = 0, single = 0, night = 0;
             for (int room = 0; room < 1000; room++)
             {
                 var state = CeilingGrid.StateOf(RoomType.Office, DangerZone.Green, 77, room, s);
                 Assert.AreEqual(state, CeilingGrid.StateOf(RoomType.Office, DangerZone.Green, 77, room, s));
-                if (state == CeilingState.Full) full++;
+                // (found lit: over its work places with the partly-lit trial — one in five its whole grid all the same —,
+                // its whole grid without the trial: the same rooms)
+                bool lit = state is CeilingState.Task or CeilingState.Full;
+                Assert.AreEqual(lit, CeilingGrid.StateOf(RoomType.Office, DangerZone.Green, 77, room, before) == CeilingState.Full, "the same rooms are found lit with the trial and without");
+                if (lit) full++;
                 else { Assert.AreEqual(CeilingState.Single, state, "an office not left lit keeps one panel on"); single++; }
-                if (CeilingGrid.StateOf(RoomType.Office, DangerZone.Red, 77, room, s) == CeilingState.Full) core++;
+                var inCore = CeilingGrid.StateOf(RoomType.Office, DangerZone.Red, 77, room, s);
+                if (inCore is CeilingState.Task or CeilingState.Full) core++;
+                if (inCore == CeilingState.Full) coreWhole++;
+                Assert.AreEqual(inCore != CeilingState.Single, CeilingGrid.StateOf(RoomType.Office, DangerZone.Red, 77, room, never) == CeilingState.Task, "no chance of the whole grid: every lit room is lit over its work places");
+                Assert.AreEqual(inCore != CeilingState.Single, CeilingGrid.StateOf(RoomType.Office, DangerZone.Red, 77, room, always) == CeilingState.Full, "the chance at one: every lit room burns its whole grid");
                 var hall = CeilingGrid.StateOf(RoomType.Corridor, DangerZone.Green, 77, room, s);
                 if (hall == CeilingState.Night) night++;
                 else Assert.AreEqual(CeilingState.Full, hall);
             }
             Assert.That(full / 1000f, Is.InRange(s.LeftOnChance - 0.05f, s.LeftOnChance + 0.05f), "the chance of a room left lit");
             Assert.That(core / 1000f, Is.InRange(s.CoreOnChance - 0.05f, s.CoreOnChance + 0.05f), "more of them where the machines work");
+            Assert.That(coreWhole / (float)core, Is.InRange(s.LitWholeChance - 0.06f, s.LitWholeChance + 0.06f), "a share of the rooms found lit burn their whole grid");
             Assert.Greater(night, 700, "corridors burn a part of their grid");
             // what burns
-            Assert.IsTrue(CeilingGrid.Burns(CeilingState.Full, false, false));
-            Assert.IsTrue(CeilingGrid.Burns(CeilingState.Night, true, false));
-            Assert.IsFalse(CeilingGrid.Burns(CeilingState.Night, false, false));
-            Assert.IsTrue(CeilingGrid.Burns(CeilingState.Single, true, true));
-            Assert.IsFalse(CeilingGrid.Burns(CeilingState.Single, true, false));
+            Assert.IsTrue(CeilingGrid.Burns(CeilingState.Full, false, false, false));
+            Assert.IsTrue(CeilingGrid.Burns(CeilingState.Night, true, false, false));
+            Assert.IsFalse(CeilingGrid.Burns(CeilingState.Night, false, false, true));
+            Assert.IsTrue(CeilingGrid.Burns(CeilingState.Single, true, true, false));
+            Assert.IsFalse(CeilingGrid.Burns(CeilingState.Single, true, false, true));
+            Assert.IsTrue(CeilingGrid.Burns(CeilingState.Task, false, false, true), "lit over its work places: the chosen panels");
+            Assert.IsFalse(CeilingGrid.Burns(CeilingState.Task, true, true, false));
         }
 
         [Test]
@@ -229,6 +243,63 @@ namespace Stealth.Tests
             // without the settings (the -nogrid switch, a hand-made layout): the old lamps
             var plain = new LevelLayout { Plan = l.Plan, Kind = l.Kind, OwnPlan = l.OwnPlan };
             Assert.IsFalse(CeilingGrid.Hangs(plain, l.Plan.Rooms[0]));
+        }
+
+        /// <summary>
+        /// A corridor's fixtures hang in its arms, along them, clear of the walls and of the strip its duct runs in (play of
+        /// 2026-12-26: a row tight by the wall, another in the duct); only where an arm is too narrow for both the duct and
+        /// a fixture is none hung.
+        /// </summary>
+        [Test]
+        public void ACorridorsFixturesHangClearOfItsWallsAndDuct()
+        {
+            int fixtures = 0, turned = 0, arms = 0, unlit = 0;
+            foreach (var (kind, n) in new[] { (HouseKind.Hospital, 1), (HouseKind.Hospital, 2), (HouseKind.Hospital, 3), (HouseKind.Office, 1), (HouseKind.Business, 1), (HouseKind.DataCenter, 1), (HouseKind.Headquarters, 1) })
+            {
+                var l = TestHouses.OfKind(kind, n);
+                if (kind == HouseKind.Hospital && n == 1)
+                {
+                    // (another peer builds the house for itself)
+                    var twin = LevelGenerator.Generate(l.Seed, n);
+                    for (int i = 0; i < l.Plan.Rooms.Count; i++)
+                        CollectionAssert.AreEqual(LevelGeometry.LightSpots(l, l.Plan.Rooms[i]), LevelGeometry.LightSpots(twin, twin.Plan.Rooms[i]), "the same for every peer");
+                }
+                foreach (var r in l.Plan.Rooms)
+                {
+                    if (r.Type is not (RoomType.Corridor or RoomType.Hall) || !CeilingGrid.Hangs(l, r)) continue;
+                    var lies = new List<bool>();
+                    var spots = LevelGeometry.LightSpots(l, r, lies);
+                    Assert.AreEqual(spots.Count, lies.Count);
+                    var fixture = CeilingGrid.FixtureOf(r.Type, l.PlanKind, l.Seed, r.Id);
+                    var ducts = new List<Rect>();
+                    foreach (var cells in r.Rects)
+                        if (UtilityPlan.DuctStrip(l, r, cells, out var line, out _)) ducts.Add(line);
+                    for (int i = 0; i < spots.Count; i++)
+                    {
+                        fixtures++;
+                        var half = CeilingGrid.HalfOf(fixture, lies[i]);
+                        var foot = Rect.MinMaxRect(spots[i].x - half.x, spots[i].y - half.y, spots[i].x + half.x, spots[i].y + half.y);
+                        foreach (var d in ducts) Assert.IsFalse(d.Overlaps(foot), $"{kind} {n}, room {r.Id}: the fixture at {spots[i]} hangs in the duct {d}");
+                        foreach (var (cx, cz) in new[] { (1f, 1f), (1f, -1f), (-1f, 1f), (-1f, -1f) })
+                        {
+                            var corner = spots[i] + new Vector2(cx * half.x, cz * half.y);
+                            Assert.AreSame(r, l.Plan.RoomAt(new Vector3(corner.x, LevelLayout.FloorY(r.Floor), corner.y)), $"{kind} {n}, room {r.Id} {r.Type}, {string.Join(" + ", r.Rects)} cells: the fixture at {spots[i]} (of {spots.Count}, along x {lies[i]}) reaches into a wall");
+                        }
+                        if (lies[i] != CeilingGrid.AlongX(r.Bounds)) turned++;
+                    }
+                    foreach (var cells in r.Rects)
+                    {
+                        float length = Mathf.Max(cells.width, cells.height) * HousePlan.Res;
+                        if (length < 5f || Mathf.Min(cells.width, cells.height) * HousePlan.Res < 1.9f) continue;
+                        arms++;
+                        var rect = new Rect(cells.xMin * HousePlan.Res, cells.yMin * HousePlan.Res, cells.width * HousePlan.Res, cells.height * HousePlan.Res);
+                        if (!spots.Any(p => rect.Contains(p))) unlit++;
+                    }
+                }
+            }
+            Assert.Greater(fixtures, 40);
+            Assert.Greater(turned, 0, "an arm across the corridor's long side has its fixtures along itself");
+            Assert.LessOrEqual(unlit, arms / 20, $"{unlit} of {arms} arms have no fixture");
         }
 
         [Test]

@@ -38,6 +38,92 @@ namespace Stealth.Dev
         internal SpikesScenarios(DevAutomation owner) : base(owner) { }
 
         /// <summary>
+        /// The scenario "alarm": what an alarm costs the frame. In the biggest corridor of the ground floor the eye turns
+        /// slowly through calm, an alarm and what follows it, with the lamps' baked shadows left as they are and baked anew
+        /// for it (<see cref="DevFlags.AlarmRebakes"/>: left, anew, anew, left); every frame sampled, the long ones written
+        /// down. Then a few partly lit rooms in the middle of an alarm, a picture each way. Needs the baked shadows (not with -lampbake 0).
+        /// </summary>
+        internal IEnumerator AlarmScenario()
+        {
+            var l = ActiveLevel.Layout;
+            var r = l.Rooms.Where(x => x.Type == RoomType.Corridor && x.Floor == 0).OrderByDescending(x => x.Area).FirstOrDefault();
+            if (r == null || !Me.IsServer) { Log("alarm: no corridor on the ground floor, or not the server"); yield break; }
+            var (from, to) = FloorsScenarios.ViewAcross(l, r);
+            Application.targetFrameRate = -1;
+            QualitySettings.vSyncCount = 0;
+            Me.Cheats.RequestCheat(Cheat.Invulnerable, true);
+            Me.Cheats.RequestCheat(Cheat.Invisible, true);
+            DevFlags.FreezeRobots = true;
+            LookAtFrom(new Pose(from, Quaternion.LookRotation(Flat(to - from))), to);
+            yield return new WaitForSeconds(12f); // (the entry banner, the first frames of the house, the glass's maps)
+            if (!LampBake.Ready) { Log("alarm: the lamps' shadows are not baked, nothing to compare"); yield break; }
+            using var profile = new PerfProfile(markers: true) { SpikeMs = 18f };
+            IEnumerator Settled()
+            {
+                // (a second with no alarm and no map waiting: the maps are asked back a frame after the alarm is over)
+                for (float t = 0f, calm = 0f; calm < 1f && t < 60f; t += Time.unscaledDeltaTime)
+                {
+                    calm = LampBake.Pending > 0 || GameManager.Instance.AlarmActive ? 0f : calm + Time.unscaledDeltaTime;
+                    yield return null;
+                }
+            }
+            IEnumerator Part(string name, float seconds)
+            {
+                profile.Tag = name;
+                int spikes = profile.Spikes.Count, maps = LampBake.Rebakes;
+                long rays = LampBake.AnewRays;
+                FrameEvents.ClearTotals();
+                profile.Begin();
+                for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+                {
+                    Drive(Vector2.zero, look: new Vector2(300f * Time.unscaledDeltaTime, 0f)); // (as far whatever the frame rate)
+                    profile.Sample();
+                    yield return null;
+                }
+                Release();
+                Log($"alarm: [{name}] {profile.Summary()}; {profile.Spikes.Count - spikes} frames over {profile.SpikeMs:0} ms; "
+                    + $"{LampBake.Rebakes - maps} maps baked anew of {(LampBake.AnewRays - rays) / 1e6:0.0} M rays, {LampBake.Pending} wait; events: {FrameEvents.Totals()}");
+            }
+            bool was = DevFlags.AlarmRebakes;
+            // (one alarm untimed: the first siren and the first red lamps load what they need)
+            DevFlags.AlarmRebakes = false;
+            GameManager.Instance.RaiseAlarmServer(Me.transform.position);
+            yield return new WaitForSeconds(2f);
+            for (int k = 0; k < 4; k++)
+            {
+                yield return Settled();
+                DevFlags.AlarmRebakes = k == 1 || k == 2;
+                string how = $"{k} {(DevFlags.AlarmRebakes ? "baked anew" : "left")}";
+                LookAtFrom(new Pose(from, Quaternion.LookRotation(Flat(to - from))), to);
+                yield return new WaitForSeconds(1f);
+                yield return Part($"{how}: calm", 6f);
+                GameManager.Instance.RaiseAlarmServer(Me.transform.position);
+                yield return Part($"{how}: alarm", 6f);
+                yield return Part($"{how}: after", 8f);
+            }
+            static bool Burns(RoomLight lamp) => lamp.Output.maxColorComponent > 1e-4f;
+            var lamps = RoomLight.All.Where(x => x != null && !x.Dead).ToLookup(x => x.Room);
+            var partly = l.Rooms.Where(x => x.Floor == 0 && x.Area >= 12f && lamps[x.Id].Any(Burns) && lamps[x.Id].Any(y => !Burns(y)))
+                .OrderByDescending(x => x.Id == r.Id).ThenByDescending(x => x.Area).Take(6).ToList();
+            foreach (var room in partly)
+                for (int k = 0; k < 2; k++)
+                {
+                    yield return Settled();
+                    DevFlags.AlarmRebakes = k == 1;
+                    var (a, b) = FloorsScenarios.ViewAcross(l, room);
+                    LookAtFrom(new Pose(a, Quaternion.LookRotation(Flat(b - a))), b);
+                    yield return new WaitForSeconds(2.5f); // (the picture settles)
+                    if (k == 0) yield return Shot($"room{room.Id}_calm");
+                    GameManager.Instance.RaiseAlarmServer(Me.transform.position);
+                    yield return new WaitForSeconds(4f);
+                    Log($"alarm: room {room.Id} {room.Type} {(k == 1 ? "baked anew" : "left")}: alarm {GameManager.Instance.AlarmActive}, {LampBake.Pending} maps wait");
+                    yield return Shot($"room{room.Id}_{(k == 1 ? "anew" : "left")}");
+                }
+            DevFlags.AlarmRebakes = was;
+            foreach (var spike in profile.Spikes) Log("spike " + spike);
+        }
+
+        /// <summary>
         /// What each script's Update and LateUpdate cost (-mainmarkers, after the walk): the profiler has no marker per script
         /// method that a recorder can read (2026-12-18: the scripts' phases took 4.8 ms of a hospital frame, in one piece). So
         /// for some frames every enabled behaviour's method is called once more, type by type, under a stopwatch — from the

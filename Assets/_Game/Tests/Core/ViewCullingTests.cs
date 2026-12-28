@@ -140,21 +140,22 @@ namespace Stealth.Tests
         {
             var shafts = new List<Rect> { new(10f, 10f, 1.5f, 1.5f), new(30f, 4f, 1.5f, 1.5f) };
             // in the house, far from the shafts
-            var v = ViewZones.Of(new Vector3(20f, 1.6f, 20f), true, false, shafts);
+            var v = ViewZones.Of(new Vector3(20f, 1.6f, 20f), true, false, shafts, false);
             Assert.IsFalse(v.City, "an inner room: no city");
             Assert.IsFalse(v.Below, "far from the shafts: no underground");
             Assert.IsFalse(v.Underground);
-            Assert.IsTrue(ViewZones.Of(new Vector3(20f, 1.6f, 20f), true, true, shafts).City, "a window: the city");
-            Assert.IsTrue(ViewZones.Of(new Vector3(-6f, 1.6f, -6f), false, false, shafts).City, "on the street: the city");
-            // at a shaft's mouth on the ground floor, and right over it upstairs
-            Assert.IsTrue(ViewZones.Of(new Vector3(12f, 1.6f, 13f), true, false, shafts).Below, "by the shaft: the basement under it");
-            Assert.IsFalse(ViewZones.Of(new Vector3(12f, 1.6f + LevelMetrics.FloorHeight, 13f), true, false, shafts).Below, "a storey up: no underground");
+            Assert.IsTrue(ViewZones.Of(new Vector3(20f, 1.6f, 20f), true, true, shafts, false).City, "a window: the city");
+            Assert.IsTrue(ViewZones.Of(new Vector3(-6f, 1.6f, -6f), false, false, shafts, false).City, "on the street: the city");
+            // down a shaft: by its lid, not by how far the eye is
+            Assert.IsFalse(ViewZones.Of(new Vector3(12f, 1.6f, 13f), true, false, shafts, false).Below, "by a shut shaft: nothing under it");
+            Assert.IsTrue(ViewZones.Of(new Vector3(20f, 1.6f, 13f), true, false, shafts, true).Below, "an open shaft in sight, metres away: the basement under it");
+            Assert.IsTrue(ViewZones.Of(new Vector3(10.5f, -0.5f, 10.5f), true, false, shafts, false).Below, "in the shaft under its shut lid");
             // underground: the shaft it stands at, never the city
-            var down = ViewZones.Of(new Vector3(31f, -6f, 5f), false, false, shafts);
+            var down = ViewZones.Of(new Vector3(31f, -6f, 5f), false, false, shafts, false);
             Assert.IsTrue(down.Underground && down.Below);
             Assert.IsFalse(down.City, "underground: no city");
             Assert.AreEqual(1, down.Shaft, "the shaft the eye stands at");
-            Assert.AreEqual(-1, ViewZones.Of(new Vector3(60f, -6f, 40f), false, false, shafts).Shaft, "deep in the sewer: no shaft, no house");
+            Assert.AreEqual(-1, ViewZones.Of(new Vector3(60f, -6f, 40f), false, false, shafts, false).Shaft, "deep in the sewer: no shaft, no house");
         }
 
         /// <summary>A cell of the room right by the outside that the eye sees in a straight line, and that outside cell.</summary>

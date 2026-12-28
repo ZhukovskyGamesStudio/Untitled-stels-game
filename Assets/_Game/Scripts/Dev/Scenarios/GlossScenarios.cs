@@ -58,7 +58,6 @@ namespace Stealth.Dev
             {
                 ("a_now", () => { if (!listed) { listed = true; Auto.Gi.LogMaterialsInView("gloss"); } return null; }),
                 ("b_gloss_only", () => GlossOnly()),
-                ("c_gloss_pipeline_shading", () => Both(GlossOnly(), Global("_StealthBrdf", 0f), Global("_StealthArea", 0f))),
                 ("d_gloss_no_probes", () => Both(GlossOnly(), ProbesAt(0f))),
                 ("e_gloss_no_screen_reflections", () => Both(GlossOnly(), ScreenReflections(0f))),
                 ("f_gloss_probes_full", () => Both(GlossOnly(), ProbesAt(1f), MirrorsOnMatte())),

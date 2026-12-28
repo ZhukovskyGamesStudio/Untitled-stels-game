@@ -14,7 +14,9 @@
 #                                PLAYERDIR=Builds/DevPerf: into that folder instead (a measurement build; the variant's
 #                                own player and its marks are not touched)
 #   Tools/dev.sh run <scenario> [clients]   run the build with -autotest <scenario> (SEEDS=7,42,3: one window per seed, at once;
-#                                BUILD=release|devship|ship: that player instead of the development one)
+#                                BUILD=release|devship|ship: that player instead of the development one;
+#                                PLAYERDIR=Builds/DevPerf: the player in that folder; PROFILE=1|all and GLOBAL=_Name=value,…:
+#                                where a frame goes and shader globals held through the run — see the lampbake scenario)
 #   Tools/dev.sh ward             play by hand in the cheat's nurse's ward (one room, a bed, a nurse): the development player
 #                                with -host-local -ward (SEED=<n>: another house, and her other look)
 #   Tools/dev.sh cycle           ONE Unity launch: missing assets + EditMode tests + development player (scripts only when
@@ -233,18 +235,20 @@ EOF
     # and pictures are not this run's (ALONGSIDE=1 runs next to it anyway).
     vdir="$(variant_dir "${BUILD:-dev}")"
     [ -n "$vdir" ] || { echo "run: BUILD=$BUILD is not a build variant (dev, release, devship, ship)"; exit 1; }
-    [ -f "$ROOT/Builds/$vdir/USG.exe" ] || { echo "run: no player in Builds/$vdir (Tools/dev.sh player with BUILD=${BUILD:-dev})"; exit 1; }
-    if [ "$vdir" = Dev ] && [ -z "${STALE:-}" ] && [ -f "$ROOT/Builds/last_cycle.txt" ] && [ "$(cat "$ROOT/Builds/last_cycle.txt")" != "0" ]; then
+    # (PLAYERDIR=Builds/DevPerf: the measurement build in that folder is run — Builds/Dev's mark says nothing of it)
+    pdir="${PLAYERDIR:-Builds/$vdir}"
+    [ -f "$ROOT/$pdir/USG.exe" ] || { echo "run: no player in $pdir (${PLAYERDIR:+PLAYERDIR=$PLAYERDIR }BUILD=${BUILD:-dev} Tools/dev.sh player; the folder is given from the project's root)"; exit 1; }
+    if [ "$vdir" = Dev ] && [ -z "${PLAYERDIR:-}" ] && [ -z "${STALE:-}" ] && [ -f "$ROOT/Builds/last_cycle.txt" ] && [ "$(cat "$ROOT/Builds/last_cycle.txt")" != "0" ]; then
       echo "run: the last cycle failed or is still running - the player is not a good build of the code (STALE=1 to run it anyway)"; exit 1
     fi
     if [ -z "${ALONGSIDE:-}" ] && tasklist 2>/dev/null | grep -qi "USG.exe"; then
       echo "run: another USG.exe is running - close it first (ALONGSIDE=1 to run next to it)"; exit 1
     fi
     # what the house and the render are like: the same for one window or a window per seed
-    house=(${PEACEFUL:+-peaceful} ${LEVEL:+-level $LEVEL} ${HOSTILE:+-hostile} ${KINDS:+-kinds $KINDS} ${HOUSEKIND:+-housekind $HOUSEKIND} ${HOUSES:+-houses $HOUSES} ${SPECIALTY:+-specialty $SPECIALTY} ${TEXSIZE:+-texsize $TEXSIZE} ${PERFOFF:+-perfoff $PERFOFF} ${SHADOWBUDGET:+-shadowbudget $SHADOWBUDGET} ${MYSETTINGS:+-mysettings} ${SMOOTHING:+-smoothing $SMOOTHING} ${SHAPESKIP:+-shapeskip $SHAPESKIP} ${NOSTREAM:+-nostream} ${POINTLAMPS:+-pointlamps} ${NOGRID:+-nogrid} ${TIME:+-time $TIME} ${NOPROXIES:+-noshadowproxies} ${NOSHADOWCACHE:+-noshadowcache} ${MERGEZTEST:+-mergeztest $MERGEZTEST} ${SOFTSHADOWS:+-softshadows $SOFTSHADOWS} ${GFXAPI:+-force-$GFXAPI} ${DEPTHPRIMING:+-depthpriming $DEPTHPRIMING})
+    house=(${PEACEFUL:+-peaceful} ${LEVEL:+-level $LEVEL} ${HOSTILE:+-hostile} ${KINDS:+-kinds $KINDS} ${HOUSEKIND:+-housekind $HOUSEKIND} ${HOUSES:+-houses $HOUSES} ${SPECIALTY:+-specialty $SPECIALTY} ${TEXSIZE:+-texsize $TEXSIZE} ${PERFOFF:+-perfoff $PERFOFF} ${SHADOWBUDGET:+-shadowbudget $SHADOWBUDGET} ${LAMPBAKE:+-lampbake $LAMPBAKE} ${REBAKERAYS:+-rebakerays $REBAKERAYS} ${SHOW:+-show $SHOW} ${DOORS:+-doors $DOORS} ${CRAWLS:+-crawls $CRAWLS} ${CORRIDORS:+-corridors $CORRIDORS} ${MOVERS:+-movers $MOVERS} ${ROOMS:+-rooms $ROOMS} ${ONLY:+-only $ONLY} ${LAMPSTATE:+-lampstate} ${PROFILE:+-profile $PROFILE} ${GLOBAL:+-global $GLOBAL} ${MYSETTINGS:+-mysettings} ${SMOOTHING:+-smoothing $SMOOTHING} ${SHAPESKIP:+-shapeskip $SHAPESKIP} ${NOSTREAM:+-nostream} ${POINTLAMPS:+-pointlamps} ${NOGRID:+-nogrid} ${NOFOCUS:+-nofocus} ${PART:+-part $PART} ${TIME:+-time $TIME} ${NOPROXIES:+-noshadowproxies} ${NOSHADOWCACHE:+-noshadowcache} ${MERGEZTEST:+-mergeztest $MERGEZTEST} ${SOFTSHADOWS:+-softshadows $SOFTSHADOWS} ${GFXAPI:+-force-$GFXAPI} ${DEPTHPRIMING:+-depthpriming $DEPTHPRIMING} ${TRACESHADERS:+-traceshaders $TRACESHADERS})
     if [ -n "${SEEDS:-}" ] && [ "$clients" -eq 0 ]; then
       # one quiet window per seed, all at once: shots in Builds/shots/<scenario>_<seed>, logs in Builds/host_<seed>.log
-      exe="$ROOT/Builds/$vdir/USG.exe"
+      exe="$ROOT/$pdir/USG.exe"
       pids=()
       port=7790
       for seed in ${SEEDS//,/ }; do
@@ -263,7 +267,7 @@ EOF
     fi
     shots="$P/Builds/shots/$scenario"
     rm -rf "$ROOT/Builds/shots/$scenario"; mkdir -p "$ROOT/Builds/shots/$scenario"
-    exe="$ROOT/Builds/$vdir/USG.exe"
+    exe="$ROOT/$pdir/USG.exe"
     rm -f "$ROOT"/Builds/client*.log
     linger=""; [ "$clients" -gt 0 ] && linger="-autotest-linger"
     cscenario="client"; [ "$scenario" != "full" ] && cscenario="$scenario"

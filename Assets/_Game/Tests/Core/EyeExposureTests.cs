@@ -14,7 +14,7 @@ namespace Stealth.Tests
             return new EyeExposure.Policy
             {
                 Pivot = g.EyePivot, Compression = g.EyeCompression, Up = g.EyeAdapt, Down = g.EyeStopDown,
-                ToBright = g.EyeToBright, ToDark = g.EyeToDark,
+                ToBright = g.EyeToBright, ToDark = g.EyeToDark, Glare = g.EyeGlare, GlareFar = g.EyeGlareFar,
             };
         }
 
@@ -25,6 +25,24 @@ namespace Stealth.Tests
         {
             var p = Policy();
             Assert.AreEqual(0f, EyeExposure.Target(p.Pivot, p), 1e-5f);
+        }
+
+        [Test]
+        public void TheMoonFadesBesideBurningLamps()
+        {
+            var p = Policy();
+            Assert.AreEqual(1f, EyeExposure.MoonIn(0f, p.Pivot, 0.15f), 1e-5f, "a dark room has all of it");
+            Assert.AreEqual(1f, EyeExposure.MoonIn(p.Pivot * 0.1f, p.Pivot, 0.15f), 1e-5f);
+            Assert.AreEqual(0.15f, EyeExposure.MoonIn(p.Pivot, p.Pivot, 0.15f), 1e-5f, "a lit one next to nothing");
+            Assert.AreEqual(0.15f, EyeExposure.MoonIn(p.Pivot * 9f, p.Pivot, 0.15f), 1e-5f);
+            Assert.AreEqual(1f, EyeExposure.MoonIn(1f, p.Pivot, 1f), 1e-5f, "the day's sun stays");
+            float last = 1f;
+            for (float level = 0f; level < p.Pivot * 2f; level += p.Pivot * 0.05f)
+            {
+                float now = EyeExposure.MoonIn(level, p.Pivot, 0.15f);
+                Assert.LessOrEqual(now, last + 1e-6f, "never more in a lighter room");
+                last = now;
+            }
         }
 
         [Test]
@@ -78,6 +96,26 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ALitRoomInSightHoldsBackAnEyeUsedToTheDark()
+        {
+            var p = Policy();
+            const float want = 1.8f, theirs = 0.35f;
+            Assert.AreEqual(theirs + p.Glare, EyeExposure.InSight(want, theirs, 1f, p), 1e-5f, "seen from the dark it is brighter than from inside, by so much and no more");
+            Assert.AreEqual(want, EyeExposure.InSight(want, theirs, 0f, p), 1e-5f, "not in sight: the eye is used to the dark");
+            Assert.AreEqual(want, EyeExposure.InSight(want, theirs, EyeExposure.GlareFrom, p), 1e-5f, "a sliver of it changes nothing");
+            float last = want;
+            for (float share = 0f; share <= 0.1f; share += 0.002f)
+            {
+                float now = EyeExposure.InSight(want, theirs, share, p);
+                Assert.LessOrEqual(now, last + 1e-5f, "the more of it is seen the less the picture brightens");
+                Assert.Less(last - now, 0.15f, "with no jump");
+                last = now;
+            }
+            Assert.AreEqual(-0.5f, EyeExposure.InSight(-0.5f, theirs, 1f, p), 1e-5f, "from a brighter room nothing changes");
+            Assert.AreEqual(want, EyeExposure.InSight(want, want, 1f, p), 1e-5f, "another dark room is no glare");
+        }
+
+        [Test]
         public void ARoomLitByItsOwnLampsBrightensOnlyALittle()
         {
             var p = Policy();
@@ -89,6 +127,27 @@ namespace Stealth.Tests
             Assert.AreEqual(0.35f, lit, 1e-5f, "its pools and the dark between them stay as the lamps make them");
             Assert.Greater(dark, 1f, "a room without lamps of its own: the eye gets used to the dark");
             Assert.AreEqual(0.2f, EyeExposure.UpFor(true, 0.2f, 0.35f), 1e-6f, "never more than the dark room's lift");
+        }
+
+        [Test]
+        public void ABrighterRoomFarOffIsHeldAndTheEyesOwnIsNot()
+        {
+            var p = Policy();
+            float own = EyeExposure.Target(p.Pivot / 8f, p), hall = EyeExposure.Target(p.Pivot * 2f, p);
+            Assert.AreEqual(1f, EyeExposure.Held(own, own, p.GlareFar), 1e-5f, "the room the eye is used to");
+            float held = EyeExposure.Held(own, hall, p.GlareFar);
+            Assert.Less(held, 0.7f, "a lit hall from a dark corridor");
+            Assert.AreEqual(hall + p.GlareFar, own + Log2(held), 1e-4f, "shown as from inside, and the glare over it");
+            Assert.AreEqual(1f, EyeExposure.Held(0f, own, p.GlareFar), 1e-5f, "a darker room is not brightened");
+        }
+
+        [Test]
+        public void TheDaylightOutsideIsNotBrightenedWithADimRoom()
+        {
+            var p = Policy();
+            Assert.AreEqual(1f, EyeExposure.HeldOutdoors(0f, 0.4f, p.GlareFar, p), 1e-5f, "out there, or from a room as bright: as the style is exposed");
+            Assert.AreEqual(-1f, Log2(EyeExposure.HeldOutdoors(1f, 0.4f, p.GlareFar, p)), 1e-4f, "from a dim room: the lift taken back");
+            Assert.AreEqual(1f, EyeExposure.HeldOutdoors(1f, 0f, p.GlareFar, p), 1e-5f, "a dark night is seen better by an eye used to the dark");
         }
     }
 }

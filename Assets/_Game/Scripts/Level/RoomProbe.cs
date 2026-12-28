@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>
-    /// A room's reflection probe (prefab Level/RoomProbe, one per room; rules — <see cref="RoomProbes"/>): the engine takes
+    /// A room's reflection probe (prefab Level/RoomProbe, one a room, several in a corridor; rules — <see cref="RoomProbes"/>): the engine takes
     /// its cube picture when <see cref="RoomProbeField"/> asks, a face a frame.
     /// </summary>
     public class RoomProbe : MonoBehaviour
@@ -29,7 +29,7 @@ namespace Stealth.Level
         void OnEnable() => s_All.Add(this);
         void OnDisable() => s_All.Remove(this);
 
-        /// <summary>Stands it in its room (<see cref="RoomProbes.Box"/>).</summary>
+        /// <summary>Stands it in its room (<see cref="RoomProbes.Boxes"/>).</summary>
         public void Setup(int room, Vector3 eye, Vector3 centre, Vector3 size)
         {
             Room = room;

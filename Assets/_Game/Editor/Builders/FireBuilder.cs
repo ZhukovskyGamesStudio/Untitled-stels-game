@@ -151,6 +151,7 @@ namespace Stealth.EditorTools
                 smr.renderMode = ParticleSystemRenderMode.Billboard;
                 smr.sortMode = ParticleSystemSortMode.Distance;
                 smr.sharedMaterial = DangerBuilder.CloudMaterial("SmokeCloud");
+                smr.SetActiveVertexStreams(DangerBuilder.CloudStreams);
                 smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 fire.Smoke = smoke;
 

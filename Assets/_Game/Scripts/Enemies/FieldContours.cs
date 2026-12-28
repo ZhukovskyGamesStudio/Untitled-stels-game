@@ -40,6 +40,8 @@ namespace Stealth.Enemies
 
         /// <summary>A wedge is a light, not a hint: how much of what it falls on it covers, and how bright it is (with <see cref="Dim"/>; past some 0.5 the tonemapper turns red orange).</summary>
         const float WedgeAlpha = 0.7f, WedgeGlow = 0.45f;
+        /// <summary>And its light in the air, looked at square on: a share of the strip's own (along the sheet up to four times as much). Faint: one sees the fan and the room through it, not a wall.</summary>
+        const float AirAlpha = 0.09f;
 
         /// <summary>A floor field's rays run this high over the feet: over the skirting, under a desk's top.</summary>
         const float RayHeight = 0.35f;
@@ -134,7 +136,7 @@ namespace Stealth.Enemies
         static readonly int CountId = Shader.PropertyToID("_FieldCount"), PosId = Shader.PropertyToID("_FieldPos"),
             DirId = Shader.PropertyToID("_FieldDir"), ColorId = Shader.PropertyToID("_FieldColor"),
             MapPosId = Shader.PropertyToID("_FieldMapPos"), MapDirId = Shader.PropertyToID("_FieldMapDir"),
-            LookId = Shader.PropertyToID("_FieldLook"), MapsId = Shader.PropertyToID("_FieldMaps");
+            LookId = Shader.PropertyToID("_FieldLook"), MapsId = Shader.PropertyToID("_FieldMaps"), AirId = Shader.PropertyToID("_FieldAir");
 
         void OnEnable()
         {
@@ -232,6 +234,7 @@ namespace Stealth.Enemies
             // (the same on the screen whatever the eye is used to: a dark room's picture is brightened by up to 1.8 stops, and the
             // zone with it was 3.5 times as bright there as in a lit one)
             Shader.SetGlobalVector(LookId, new Vector4(FillAlpha, Dim * Mathf.Pow(2f, -VisualStyles.EyeLift), WedgeAlpha, Res));
+            Shader.SetGlobalFloat(AirId, AirAlpha);
             int n = 0;
             for (int i = 0; i < m_Near.Count; i++)
             {

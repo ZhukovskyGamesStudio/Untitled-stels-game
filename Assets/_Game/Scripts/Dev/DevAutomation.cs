@@ -44,6 +44,7 @@ namespace Stealth.Dev
         KindRoomsScenarios m_KindRoomsPart;
         LampsScenarios m_LampsPart;
         LeaksScenarios m_LeaksPart;
+        CloseupsScenarios m_CloseupsPart;
         LegsScenarios m_LegsPart;
         LivePerfRunsScenarios m_LivePerfRunsPart;
         LookShotsScenarios m_LookShotsPart;
@@ -67,6 +68,8 @@ namespace Stealth.Dev
         GridScenarios m_GridPart;
         LayoutsScenarios m_LayoutsPart;
         MirrorsScenarios m_MirrorsPart;
+        FaultsScenarios m_FaultsPart;
+        LampBakeScenarios m_LampBakePart;
         RoomExportScenarios m_RoomExportPart;
         SheensScenarios m_SheensPart;
         SkyScenarios m_SkyPart;
@@ -101,6 +104,7 @@ namespace Stealth.Dev
         public KindRoomsScenarios KindRooms => m_KindRoomsPart ??= new KindRoomsScenarios(this);
         public LampsScenarios Lamps => m_LampsPart ??= new LampsScenarios(this);
         public LeaksScenarios Leaks => m_LeaksPart ??= new LeaksScenarios(this);
+        public CloseupsScenarios Closeups => m_CloseupsPart ??= new CloseupsScenarios(this);
         public LegsScenarios Legs => m_LegsPart ??= new LegsScenarios(this);
         public LivePerfRunsScenarios LivePerfRuns => m_LivePerfRunsPart ??= new LivePerfRunsScenarios(this);
         public LookShotsScenarios LookShots => m_LookShotsPart ??= new LookShotsScenarios(this);
@@ -124,6 +128,8 @@ namespace Stealth.Dev
         public GridScenarios Grid => m_GridPart ??= new GridScenarios(this);
         public LayoutsScenarios Layouts => m_LayoutsPart ??= new LayoutsScenarios(this);
         public MirrorsScenarios Mirrors => m_MirrorsPart ??= new MirrorsScenarios(this);
+        public FaultsScenarios Faults => m_FaultsPart ??= new FaultsScenarios(this);
+        public LampBakeScenarios LampBakes => m_LampBakePart ??= new LampBakeScenarios(this);
         public RoomExportScenarios RoomExport => m_RoomExportPart ??= new RoomExportScenarios(this);
         public SheensScenarios Sheens => m_SheensPart ??= new SheensScenarios(this);
         public SkyScenarios Sky => m_SkyPart ??= new SkyScenarios(this);
@@ -235,15 +241,21 @@ namespace Stealth.Dev
             DevFlags.PointLamps = Arg("-pointlamps") != null;
             if (Arg("-nogrid") != null) // (no ceiling grid: every house hangs the old lamps — the picture and the frame against the grid's)
                 foreach (HouseKind kind in System.Enum.GetValues(typeof(HouseKind))) Stealth.Configs.Tuning.LevelOf(kind).Building.Ceiling = null;
+            if (Arg("-nofocus") != null) // (partly lit rooms as before the trial: the middle panel, a room found lit burns its whole grid — the picture to compare with)
+                foreach (HouseKind kind in System.Enum.GetValues(typeof(HouseKind)))
+                    if (Stealth.Configs.Tuning.LevelOf(kind).Building.Ceiling is { } ceiling) ceiling.Focus = false;
             DevFlags.NoShadowProxies = Arg("-noshadowproxies") != null;
             DevFlags.NoShadowCache = Arg("-noshadowcache") != null;
             DevFlags.MergeZTest = int.TryParse(Arg("-mergeztest"), out int zt) ? zt : 0;
-            if ((Arg("-perfoff") ?? "").Contains("carried")) DevFlags.NoCarriedRects = true; // (any run, also a plain play: the grids' carried fixtures without their highlight)
             if ((Arg("-perfoff") ?? "").Contains("shadows")) DevFlags.NoLampShadows = true; // (any scenario: the lamps light without shadow maps — the light's own cost)
+            // (-lampbake 0: the fallback of a device that cannot bake the lamps' shadows; anything else is the game as it is)
+            DevFlags.NoLampBake = Arg("-lampbake") is "0" or "off";
+            // (rays a frame for the rooms baked anew; "all": no limit, a room at once — a value that starts with a dash is not read as one)
+            if (Arg("-rebakerays") is { Length: > 0 } rebake) DevFlags.RebakeRays = rebake == "all" ? -1 : int.TryParse(rebake, out int rays) ? Mathf.Max(0, rays) : 0;
             // (-perfoff normals: without the features that ask for the depth-normals prepass — what drawing the house a
             // second time costs, the most a deferred path could save; -perfoff feature:<Name> switches one off)
             FloorsScenarios.FeaturesOff(Arg("-perfoff") ?? "");
-            // (-global _StealthShadowFull=1,_StealthSkyOff=1: shader globals held through the run — what one part of the picture costs)
+            // (-global _RoomGIStrength=0,_SpecularAAOff=1: shader globals held through the run — what one part of the picture costs)
             var held = new System.Collections.Generic.List<(int id, float value)>();
             foreach (var pair in (Arg("-global") ?? "").Split(',', System.StringSplitOptions.RemoveEmptyEntries))
             {
@@ -649,12 +661,19 @@ namespace Stealth.Dev
             m_Scenarios["stripes"] = Stripes.StripesScenario;
             m_Scenarios["finishes"] = Finishes.FinishesScenario;
             m_Scenarios["spikes"] = Spikes.SpikesScenario;
+            m_Scenarios["alarm"] = Spikes.AlarmScenario;
             m_Scenarios["gallery"] = Robots.GalleryScenario;
             m_Scenarios["lamps"] = Lamps.LampsScenario;
             m_Scenarios["threshold"] = Threshold.ThresholdScenario;
             m_Scenarios["cacheredraw"] = CacheRedraw.CacheRedrawScenario;
             m_Scenarios["props"] = Props.PropsScenario;
             m_Scenarios["gpu"] = Gpu.GpuScenario;
+            m_Scenarios["geometry"] = Gpu.GeometryScenario;
+            m_Scenarios["passes"] = Gpu.PassesScenario;
+            m_Scenarios["seen"] = Gpu.SeenScenario;
+            m_Scenarios["trials"] = Gpu.TrialsScenario;
+            m_Scenarios["steps"] = Gpu.StepsScenario;
+            m_Scenarios["plants"] = Gpu.PlantsScenario;
             m_Scenarios["texmem"] = TexMem.TexMemScenario;
             m_Scenarios["content"] = Content.ContentScenario;
             m_Scenarios["houses"] = Houses.HousesScenario;
@@ -667,6 +686,7 @@ namespace Stealth.Dev
             m_Scenarios["detect"] = Detect.DetectScenario;
             m_Scenarios["darkbox"] = DarkBox.DarkBoxScenario;
             m_Scenarios["leaks"] = Leaks.LeaksScenario;
+            m_Scenarios["closeups"] = Closeups.CloseupsScenario;
             m_Scenarios["bench"] = Bench.BenchScenario;
             m_Scenarios["frame"] = FrameShots.FrameScenario;
             m_Scenarios["isolate"] = Isolate.IsolateScenario;
@@ -685,9 +705,10 @@ namespace Stealth.Dev
             m_Scenarios["stall"] = Camp.StallScenario;
             m_Scenarios["walkrec"] = WalkRecord.WalkRecordScenario;
             m_Scenarios["mirrors"] = Mirrors.MirrorsScenario;
+            m_Scenarios["faults"] = Faults.FaultsScenario;
+            m_Scenarios["lampbake"] = LampBakes.LampBakeScenario;
             m_Scenarios["gi"] = Gi.GiScenario;
             m_Scenarios["grade"] = Gi.GradeScenario;
-            m_Scenarios["panels"] = Gi.PanelsScenario;
             m_Scenarios["albedo"] = Albedo.AlbedoScenario;
             m_Scenarios["ceiling"] = Ceiling.CeilingScenario;
             m_Scenarios["gi2"] = Gi.Gi2Scenario;
@@ -708,9 +729,14 @@ namespace Stealth.Dev
             m_Scenarios["area"] = RoomExport.AreaScenario;
             m_Scenarios["cost"] = RoomExport.CostScenario;
             m_Scenarios["now"] = RoomExport.NowScenario;
+            m_Scenarios["routes"] = RoomExport.RoutesScenario;
+#if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
+            m_Scenarios["rtproof"] = new RtProofScenarios(this).RtProofScenario;
+#endif
             m_Scenarios["finish"] = RoomExport.FinishScenario;
             m_Scenarios["audit"] = RoomExport.AuditScenario;
             m_Scenarios["weather"] = Weather.WeatherScenario;
+            m_Scenarios["terrace"] = Weather.TerraceScenario;
             m_Scenarios["sky"] = Sky.SkyScenario;
             m_Scenarios["tonemap"] = Tonemap.TonemapScenario;
         }

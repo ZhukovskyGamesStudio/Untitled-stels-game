@@ -45,6 +45,15 @@ namespace Stealth.Level
             }
             if (room.Type == RoomType.Infirmary && Dental) { DentalSurgery(room); return; }
             if (room.Type == RoomType.Infirmary && Eye) { EyeRoom(room); return; }
+            if (room.Type == RoomType.Infirmary && General) { TreatmentRoom(room); return; }
+            if (room.Type == RoomType.Lounge && Clinic) { ClinicLoungeRoom(room); return; }
+            if (room.Type == RoomType.DirtyUtility)
+            {   // a sluice is its sink (it came by a roll, and half stood without); then, as before, its trolley parked free
+                // in the middle — the set's island, which the free pass lays where no anchor option is left
+                Anchor(room, AnchorOption.Sluice, 1, false, 0.7f);
+                Anchor(room, AnchorOption.Sluice + 1, 1, true);
+                return;
+            }
             if ((Dental || Eye) && room.Type is RoomType.Lab or RoomType.Imaging or RoomType.Ward) { SpecialtyRoom(room); return; }
             if (room.Type == RoomType.Lobby && Layout.PlanKind == HouseKind.Apartments) { Anchor(room, AnchorOption.Mailboxes, 1, false, 0.6f); return; } // the entrance hall's mailboxes
             if (room.Type < RoomType.Gym && room.Type is not (RoomType.Kitchen or RoomType.Restroom)) return;
@@ -138,6 +147,7 @@ namespace Stealth.Level
         /// </summary>
         internal bool Anchor(PlanRoom room, int first, int count, bool free, float narrowest = 1.0f)
         {
+            WalkReport.BeginAnchor();
             var faces = Inside.FacesOf(room);
             // stalls are deep (1.5 m): at the end wall of a narrow restroom they leave the whole length to walk, along
             // its side they would leave a slot
@@ -175,13 +185,15 @@ namespace Stealth.Level
                             float width = FurnishingOf(room)?.Anchor(room, new GroupSpot(new WallFrame(face, u, n), batch, Rng), option) ?? 0f;
                             if (width < 0f) continue; // (no such group at this spot: the next one)
                             if (width == 0f) break;
-                            if (t + width > end1) { if (middle) continue; break; }
+                            if (t + width > end1) { WalkReport.No("past the wall's end"); if (middle) continue; break; }
                             var shift = u * (width / 2f);
                             for (int i = 0; i < batch.Pieces.Count; i++) { var q = batch.Pieces[i]; q.Pos += shift; batch.Pieces[i] = q; }
                             for (int i = 0; i < batch.Items.Count; i++) batch.Items[i] += shift;
-                            if (WallFill.Deep(room, face + shift, n, batch, walk) && Placer.TryCommit(room, batch, front: n)) return true;
+                            if (!WallFill.Deep(room, face + shift, n, batch, walk)) { WalkReport.No("no depth before it"); continue; }
+                            if (Placer.TryCommit(room, batch, front: n)) return true;
                         }
                     }
+            if (WalkReport.TraceRefusals) WalkReport.RefuseAnchor($"#{room.Id} {room.Type} floor {room.Floor}, options {first}..{first + count - 1}{(free ? " at a wall (free next)" : "")}");
             if (!free) return false;
             // doors everywhere along the walls: the piece stands free in the room, an aisle round it
             var b = room.Bounds;
@@ -457,6 +469,67 @@ namespace Stealth.Level
             chair = chair || Anchor(room, AnchorOption.DentalChair, 1, false, 0.8f) || AnchorFree(room) || Anchor(room, AnchorOption.DentalAlong, 1, false, 0.7f);
             if (!chair) Anchor(room, AnchorOption.DentalBare, 1, false, 0.6f); // (a short wall between doors: the chair without its X-ray arm)
             Anchor(room, AnchorOption.DentalCounter, 1, false, 0.8f);
+        }
+
+        /// <summary>
+        /// A general hospital's treatment room by what it is (<see cref="TreatmentKind"/>). Examination: the couch bay against a
+        /// wall (else the couch alone), the doctor's desk with a chair for the patient (the way up to a grate may have brought the
+        /// desk already), the basin. Procedure: the couch head to a wall with the instrument table, the stool, the drip and the
+        /// monitor round it (else along a wall), the counter with its sink and cupboard. Infusion: recliners in a row, a second
+        /// row in a big room, the counter, the nurse's computer on wheels. The walls take the rest (<see cref="TreatmentFurnishing"/>).
+        /// </summary>
+        void TreatmentRoom(PlanRoom room)
+        {
+            switch (Treatment)
+            {
+                case TreatmentKind.Examination:
+                    if (!Anchor(room, AnchorOption.TreatCouch, 1, false, 0.8f)) Anchor(room, AnchorOption.Signature, 1, false, 0.7f);
+                    if (!Inside.Has(room, PropKind.DoctorDesk)) Anchor(room, AnchorOption.TreatDesk, 2, false, 0.8f);
+                    Anchor(room, AnchorOption.TreatBasin, 1, false, 0.7f);
+                    break;
+                case TreatmentKind.Procedure:
+                    if (!Anchor(room, AnchorOption.TreatCouch, 1, false, 0.8f))
+                    {
+                        // (the bay is 3 m of wall and 2.9 m deep with the way past its foot: a room 4–4.5 m across with its
+                        // patrol's spot in the middle has no place for it — the couch along a wall then, its table at another)
+                        Anchor(room, AnchorOption.Signature, 1, false, 0.7f);
+                        Anchor(room, AnchorOption.TreatInstruments, 2, false, 0.7f);
+                    }
+                    if (!Anchor(room, AnchorOption.TreatCounter, 2, false, 0.7f)) Anchor(room, AnchorOption.TreatCupboard, 1, false, 0.7f);
+                    break;
+                default:
+                    if (Anchor(room, AnchorOption.TreatRecliners, 3, false, 0.8f) && room.Area >= ClinicRooms.InfusionSecondRow)
+                        Anchor(room, AnchorOption.TreatRecliners + 1, 2, false, 0.8f);
+                    Anchor(room, AnchorOption.TreatCounter, 2, false, 0.8f);
+                    Anchor(room, AnchorOption.TreatCart, 1, false, 0.7f);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// A hospital's lounge by what it is (<see cref="ClinicLounge"/>). A ward's day room: the television with armchairs
+        /// before it, a sofa. The staff room: the kitchenette, the lockers, a sofa. A relatives' room: rows of waiting seats on
+        /// two walls. The middle and the walls take the rest (<see cref="ClinicLoungeFurnishing"/>).
+        /// </summary>
+        void ClinicLoungeRoom(PlanRoom room)
+        {
+            switch (Lounge)
+            {
+                case ClinicLounge.DayRoom:
+                    Anchor(room, AnchorOption.LoungeTv, 2, false, 0.8f);
+                    Anchor(room, AnchorOption.LoungeSofa, 1, false, 0.8f);
+                    break;
+                case ClinicLounge.StaffRoom:
+                    Anchor(room, AnchorOption.LoungeKitchen, 2, false, 0.8f);
+                    Anchor(room, AnchorOption.LoungeLockers, 1, false, 0.8f);
+                    Anchor(room, AnchorOption.LoungeSofa, 1, false, 0.8f);
+                    break;
+                default:
+                    Anchor(room, AnchorOption.LoungeSeats, 2, false, 0.8f);
+                    Anchor(room, AnchorOption.LoungeSeats, 2, false, 0.8f);
+                    Anchor(room, AnchorOption.LoungeTvBare, 1, false, 0.8f);
+                    break;
+            }
         }
 
         /// <summary>

@@ -182,7 +182,7 @@ namespace Stealth.Level
                     var vl = visible[vi];
                     var light = vl.light;
                     // (a lamp of the cache leaves its static shadows to it: the layer is out of its mask)
-                    if (light == null || light.cullingMask == 0 || (light.cullingMask & (1 << ShadowCache.Layer)) != 0) continue;
+                    if (light == null || light.cullingMask == 0 || (light.cullingMask & ShadowCache.Layers) != 0) continue;
                     var slice = slices[g];
                     int res = slice.resolution;
                     if (res <= 0) continue;

@@ -37,6 +37,7 @@ namespace Stealth.Tests
             ["Level/ShadowRests.cs"] = (2, "a merge is done: every door and cupboard is followed"),
             ["Level/RoomCulling.cs"] = (1, "a house starts: each door's opening is found"),
             ["Level/StillLamps.cs"] = (1, "a lamp settles: the first house lamp to copy from"),
+            ["Level/LampBake.cs"] = (2, "a house's lamp shadows are baked: every ceiling lamp and, for the light through the doorways, every door, once a house"),
             // a sum or the nearest over the whole house
             ["Game/Manager/GameSewer.cs"] = (1, "the fuel left in the house is a sum over it (only while the team is short)"),
             ["Game/StorageBot.cs"] = (1, "the mule asks, at one point of its way, who watches the room below"),
@@ -47,14 +48,14 @@ namespace Stealth.Tests
             ["Enemies/FieldContours.cs"] = (1, "the zones of sight in view"),
             ["Enemies/Robot/RobotFeud.cs"] = (1, "the nurse looks at the other robots"),
             ["Level/BodyShades.cs"] = (1, "the nearest bodies shade the floor, every frame: they move"),
+            ["Level/MoverShadows.cs"] = (1, "the robots near the eye cast in the fixtures' own maps, every frame: they move"),
             ["Level/HauntedSight.cs"] = (1, "a hallucination shows every robot as a person"),
             ["Level/ContactShadows.cs"] = (1, "the lamps nearest the eye"),
-            ["Level/PanelLights.cs"] = (1, "the lamps that may light a panel, listed again when a lamp changes"),
             ["Level/RoomProbeField.cs"] = (1, "each room's light, a sum over its lamps"),
-            ["Level/RoomGIField.cs"] = (3, "the house's light is solved: every lamp"),
+            ["Level/RoomGIField.cs"] = (4, "the house's light is solved: every lamp (one of the four is the development read-out of a room's lamps, BalanceOf)"),
             ["Level/SecurityTerminal.cs"] = (1, "the list a terminal shows: all of them"),
             ["UI/MapView.cs"] = (4, "the open map shows them all"),
-            ["UI/TerminalScreens.cs"] = (1, "the house's two or three map terminals"),
+            ["UI/TerminalScreens.cs"] = (2, "the house's two or three map terminals: the nearest one, and once a house the one drawn ahead"),
         };
 
         [Test]

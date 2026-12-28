@@ -65,6 +65,9 @@ namespace Stealth.Tests
         [Test]
         public void ChairsAndBinsMayStandInFrontButFurnitureMayNot()
         {
+            // (2026-12-22: the technician's stool was not among them, and a clinic lab's bench groups were refused with it)
+            Assert.IsFalse(PropOpening.BlocksOpening(PropKind.DentalLabBench, PropKind.OperatorStool), "a technician's stool is pushed aside");
+            Assert.IsFalse(PropOpening.BlocksOpening(PropKind.GlazingBench, PropKind.OperatorStool), "a technician's stool is pushed aside");
             Assert.IsFalse(PropOpening.BlocksOpening(PropKind.ExecutiveDesk, PropKind.Chair), "the boss's own chair");
             Assert.IsFalse(PropOpening.BlocksOpening(PropKind.Cabinet, PropKind.TrashBin));
             Assert.IsTrue(PropOpening.BlocksOpening(PropKind.Cabinet, PropKind.Desk));

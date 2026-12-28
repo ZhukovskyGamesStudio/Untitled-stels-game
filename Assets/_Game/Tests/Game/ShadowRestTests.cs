@@ -141,6 +141,25 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void WhereTheSkysLightFallsNowhereAThingAtRestLeavesItsShadowMap()
+        {
+            ShadowRests.TellSky(_ => true);
+            ShadowRests.Track(m_Owner.transform, 0f);
+            Assert.AreEqual(0, m_Part.gameObject.layer, "it may still move: every light draws it");
+            ShadowRests.Step(5f);
+            Assert.AreEqual(ShadowCache.NoSkyLayer, m_Part.gameObject.layer, "told before it settled");
+            CollectionAssert.Contains(ShadowCache.Casters, m_Part, "the lamps have it all the same");
+            ShadowRests.TellSky(_ => false); // (a wall was broken in)
+            Assert.AreEqual(ShadowCache.Layer, m_Part.gameObject.layer);
+            ShadowRests.TellSky(_ => true);
+            Assert.AreEqual(ShadowCache.NoSkyLayer, m_Part.gameObject.layer, "and told while at rest");
+            m_Part.transform.localRotation = Quaternion.Euler(0f, 30f, 0f);
+            ShadowRests.Stir(m_Owner.transform);
+            ShadowRests.Step(5.1f);
+            Assert.AreEqual(0, m_Part.gameObject.layer, "moving: every light draws it again");
+        }
+
+        [Test]
         public void AThingStillLongEnoughCastsFromTheCacheAndItsFirstMoveTakesItBack()
         {
             ShadowRests.Track(m_Owner.GetComponent<Transform>(), 0f);

@@ -99,13 +99,12 @@ namespace Stealth.Dev
                 yield return new WaitForSeconds(0.4f);
                 yield return Shot($"L{level}_03_from_the_bay");
                 // from above (the vaults are one-sided: seen from above they are not drawn)
-                bool fog = RenderSettings.fog;
                 Me.Placement.TeleportOwner(t.TransformPoint(new Vector3((x0 + x1) / 2f + 4f, 30f, 0f)), Quaternion.LookRotation(t.right));
                 Me.Motor.SetPitch(89f);
                 yield return new WaitForSeconds(0.5f);
-                RenderSettings.fog = false;
+                ClearAir();
                 yield return Shot($"L{level}_04_from_above");
-                RenderSettings.fog = fog;
+                RestoreAir();
                 if (level == 0) continue;
                 // every building close, from in front of its stand
                 foreach (var (building, at, yaw) in camp.Buildings)

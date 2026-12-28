@@ -38,7 +38,7 @@ using Object = UnityEngine.Object;
 namespace Stealth.Dev
 {
     /// <summary>
-    /// Autopilot scenarios of the picture's light and surfaces (see <see cref="DevAutomation"/>): GiScenario, Gi2Scenario, GiStrengthScenario, GradeScenario, PanelsScenario.
+    /// Autopilot scenarios of the picture's light and surfaces (see <see cref="DevAutomation"/>): GiScenario, Gi2Scenario, GiStrengthScenario, GradeScenario.
     /// </summary>
     public sealed class GiScenarios : DevScenarioSet
     {
@@ -111,25 +111,6 @@ namespace Stealth.Dev
                 ("c_agx", () => NeutralGrade()),
                 ("d_agx_lamps", () => Both(NeutralGrade(), LampsByKind())),
                 ("e_agx_lamps_gi", () => Both(NeutralGrade(), LampsByKind(), Bounce(1f))),
-            });
-        }
-
-        /// <summary>
-        /// The scenario "panels" (experiment 2026-12-08): does the floor's gloss show once the lamps are panels? Our own
-        /// shading (SurfaceLighting.hlsl, `_StealthBrdf`), the ceiling panels as rectangles (`_StealthArea`; only on or off —
-        /// the shader does not scale by it), the rooms' reflections at full strength and on matte things too, then all of it
-        /// with the lamp colours and the solved bounce. The views of <see cref="PictureVariants"/>.
-        /// </summary>
-        internal IEnumerator PanelsScenario()
-        {
-            bool listed = false;
-            return PictureVariants("panels", null, 2.5f, new List<(string, Func<Action>)>
-            {
-                ("a_now", () => { if (!listed) { listed = true; LogMaterialsInView("panels"); } return null; }),
-                ("b_ours", () => Global("_StealthBrdf", 1f)),
-                ("c_panels", () => Both(Global("_StealthBrdf", 1f), Global("_StealthArea", 1f))),
-                ("d_panels_refl", () => Both(Global("_StealthBrdf", 1f), Global("_StealthArea", 1f), ProbesAt(1f), MirrorsOnMatte())),
-                ("e_all", () => Both(Global("_StealthBrdf", 1f), Global("_StealthArea", 1f), ProbesAt(1f), MirrorsOnMatte(), LampsByKind(), Bounce(1f))),
             });
         }
 

@@ -11,7 +11,7 @@ import json, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "Assets", "_Game", "Data", "WarmShaders.txt")
-SHADERS = {"Stealth/Lit", "Stealth/Surface", "Stealth/Skin", "Stealth/Shade", "Stealth/Hair"}
+SHADERS = {"Stealth/Lit", "Stealth/Surface", "Stealth/Skin", "Stealth/Shade", "Stealth/Hair", "Stealth/Glass"}
 
 lines = set()
 if "--keep" in sys.argv and os.path.exists(OUT):

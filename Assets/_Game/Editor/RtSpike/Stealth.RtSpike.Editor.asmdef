@@ -1,0 +1,22 @@
+{
+    "name": "Stealth.RtSpike.Editor",
+    "rootNamespace": "Stealth.EditorTools",
+    "references": [
+        "Stealth.Core",
+        "Stealth.Game",
+        "Stealth.Editor",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.UnifiedRayTracing.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

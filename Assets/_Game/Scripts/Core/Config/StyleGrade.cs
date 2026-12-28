@@ -37,6 +37,8 @@ namespace Stealth.Configs
         public float RoomGI;
         [Tooltip("What furniture's screens and light panels light in their room (linear RGB: a surface standing at the screen). Picture only.")]
         public Color ScreenGlow = new(0.30f, 0.42f, 0.55f, 1f);
+        [Tooltip("What the light in an open hatch's shaft gives a surface held over the hole, facing down (linear RGB): it goes round the room by the solved bounce, as far as the lid is open. Picture only.")]
+        public Color ShaftGlow = new(2.2f, 1.35f, 0.59f, 1f);
         [Tooltip("Stops added to the exposure in a house (not underground): its rooms have the bounce light to fill them, so the lamps' direct light can be shown lower.")]
         public float HouseExposure = 0f;
         [Range(0, 3), Tooltip("The eye gets used to a dark room: how many stops at most the picture brightens where the room's own light is low (0 = never). A picture only: robots count lamps, the player is no easier to see.")]
@@ -53,8 +55,10 @@ namespace Stealth.Configs
         public float EyeToDark = 0.6f;
         [Range(0f, 3f), Tooltip("How many stops at most the picture brightens in a room whose own lamps burn (EyeAdapt is for rooms without): a hall lit in pools keeps its pools and the dark between them — metered by its mean it read as dark and was lifted flat (play of 2026-12-15, the garage)")]
         public float EyeLiftLit = 0.35f;
-        [Tooltip("Surfaces are lit by the game's own shading and the ceiling panels light as rectangles, not points (SurfaceLighting.hlsl): highlights the shape of the lamp, glancing sheen on matt things. A picture only.")]
-        public bool PanelLamps = true;
+        [Range(0f, 3f), Tooltip("A lit room in sight of a dark one (all round, whichever way one looks: the picture does not change as the head turns): how many stops brighter than from inside it may be shown. The eye used to the dark (EyeAdapt) otherwise showed it as a white hole (play of 2026-12-26, a dark corridor with a lit room at its end). A picture only.")]
+        public float EyeGlare = 0.7f;
+        [Range(0f, 3f), Tooltip("The same for a brighter room seen from 12 m and more: it alone is drawn darker, the eye's own room keeps its brightness. How many stops brighter than from inside it may be shown. A picture only.")]
+        public float EyeGlareFar = 0.25f;
         [Range(0, 2), Tooltip("The rooms' own reflections: every room has a reflection probe, so gloss and metal mirror the room and not only what is on the screen (0 = none). A picture only.")]
         public float Probes;
         [Range(0, 1), Tooltip("Contact shadows: small things on a desk get a shadow where they touch, which the lamps' shadow maps are too coarse for (0 = none). A picture only.")]

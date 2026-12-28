@@ -27,6 +27,7 @@ Shader "Stealth/ContactShadows"
             // (0.12 / 0.06 until 2026-12-12: a chair leg or a cabinet foot shaded a finger's width of floor and furniture floated)
             #define CONTACT_REACH 0.2 // (0.3 drew ragged false shadows on cabinet sides - see the styles skill)
             #define CONTACT_THICK 0.08
+            #define CONTACT_LEAST 0.02 // (of the light on the point: a lamp under it is left out)
             float4 _ContactLamps[CONTACT_LAMPS]; // where a lamp hangs (world), how bright it burns
             int _ContactCount;
             float _ContactStrength;
@@ -34,34 +35,56 @@ Shader "Stealth/ContactShadows"
             // the share of the lamps' light on this point that something close by stands in the way of
             float ContactShade(float3 p, float3 n, float eye)
             {
+                float bias = 0.008 + 0.004 * eye;
+                if (bias >= CONTACT_THICK) return 0; // (18 m off nothing is both past the bias and near enough)
                 float lit = 1e-4, shaded = 0;
                 float3 from = p + n * (0.012 + 0.002 * eye);
-                float bias = 0.008 + 0.004 * eye;
-                for (int i = 0; i < _ContactCount && i < CONTACT_LAMPS; i++)
+                // the walk in clip space, where it is a straight line too, and the eye's depth of a point of the screen as one
+                // quotient (the third row of view x inverse view-projection over the fourth of the inverse): four matrices
+                // a step before, 2026-12-27
+                float4 fromClip = TransformWorldToHClip(from);
+                float4 depthRow = mul(UNITY_MATRIX_V[2], UNITY_MATRIX_I_VP), wRow = UNITY_MATRIX_I_VP[3];
+                // (each lamp's share first: one that gives the point next to nothing is not walked to - whatever stood in
+                // its way would darken the point by less than an eye can tell)
+                int count = min(_ContactCount, CONTACT_LAMPS);
+                float weights[CONTACT_LAMPS];
+                int i;
+                for (i = 0; i < CONTACT_LAMPS; i++)
                 {
                     float3 to = _ContactLamps[i].xyz - p;
-                    if (to.y < 0.05 || to.y > 3.4) continue; // a lamp of another storey
+                    float d2 = dot(to, to), facing = dot(n, to) * rsqrt(max(d2, 1e-6));
+                    // (not a lamp of another storey, nor one behind the surface)
+                    weights[i] = i < count && to.y >= 0.05 && to.y <= 3.4 && facing > 0.05 ? _ContactLamps[i].w * facing / (d2 + 1.0) : 0.0;
+                    lit += weights[i];
+                }
+                [loop] for (i = 0; i < count; i++)
+                {
+                    float weight = weights[i];
+                    if (weight < CONTACT_LEAST * lit) continue;
+                    float3 to = _ContactLamps[i].xyz - p;
                     float dist = length(to);
                     float3 dir = to / dist;
                     float facing = dot(n, dir);
-                    if (facing <= 0.05) continue;
-                    float weight = _ContactLamps[i].w * facing / (dist * dist + 1.0);
-                    lit += weight;
                     // (a lamp that only skims the surface: its ray runs along it and hits the surface itself)
                     if (facing <= 0.3) continue;
                     float reach = min(CONTACT_REACH, dist * 0.8);
+                    float4 dirClip = mul(UNITY_MATRIX_VP, float4(dir, 0.0));
                     float hit = 0;
                     for (int k = 1; k <= CONTACT_STEPS; k++)
                     {
                         float t = (float)k / CONTACT_STEPS;
-                        float3 s = from + dir * (reach * t * t); // (denser near the surface: thin things)
-                        float4 clip = TransformWorldToHClip(s);
+                        float4 clip = fromClip + dirClip * (reach * t * t); // (denser near the surface: thin things)
                         if (clip.w <= 0.05) break;
-                        float2 at = ComputeNormalizedDeviceCoordinates(s, UNITY_MATRIX_VP);
+                        float2 cs = clip.xy / clip.w;
+                        float2 at = cs * 0.5 + 0.5;
+                    #if UNITY_UV_STARTS_AT_TOP
+                        at.y = 1.0 - at.y;
+                    #endif
                         if (any(at < 0.001) || any(at > 0.999)) break;
                         // (the eye's depth of what is there from its own place, not from _ZBufferParams: a mirror's camera
                         // draws through an oblique near plane, whose depth those sums do not read)
-                        float behind = clip.w + TransformWorldToView(ComputeWorldSpacePosition(at, SampleSceneDepth(at), UNITY_MATRIX_I_VP)).z;
+                        float4 there = float4(cs, SampleSceneDepth(at), 1.0);
+                        float behind = clip.w + dot(depthRow, there) / dot(wRow, there);
                         // (only what stands right there: a thing a hand's width in front of the ray is in front of it, not on it)
                         if (behind > bias && behind < CONTACT_THICK) { float f = 1.0 - t; hit = f * f; break; } // (nearer things shade harder, at the reach nothing)
                     }
