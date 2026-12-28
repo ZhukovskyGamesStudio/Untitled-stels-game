@@ -164,6 +164,56 @@ namespace Stealth.Tests
             Assert.AreEqual(0, rest.Count);
         }
 
+        /// <summary>A thing in every slot, and loot in the backpack's and the belt's grids.</summary>
+        static InventoryEntry[] Equipped() => new InventoryEntry[]
+        {
+            new() { Shape = ItemCatalog.Book, Color = 1, X = Backpack.HandX }, // (any loot will do: what counts is the slot)
+            new() { Shape = ItemCatalog.Book, Color = 2, X = Backpack.QuickX0 + 1 },
+            new() { Shape = ItemCatalog.BeltBag, X = Backpack.WornX },
+            new() { Shape = ItemCatalog.GasMask, X = Backpack.HeadX },
+            new() { Shape = ItemCatalog.Boots, X = Backpack.FeetX },
+        };
+
+        static readonly InventoryEntry[] s_InTheGrids =
+        {
+            new() { Shape = ItemCatalog.Cans, Color = 1, X = 2, Y = 1 },
+            new() { Shape = ItemCatalog.Cans, Color = 2, X = Backpack.BeltX0, Y = 0 },
+        };
+
+        [Test]
+        public void PuttingAllAwayLeavesTheHandTheWornAndTheQuickSlots()
+        {
+            var pack = new Backpack();
+            pack.ApplyReplicated(Equipped().Concat(s_InTheGrids));
+            Assert.AreEqual(2, pack.LooseCount);
+            CollectionAssert.AreEquivalent(s_InTheGrids, pack.Loose());
+            int version = pack.Version;
+            pack.KeepEquipped(new[] { s_InTheGrids[0] });
+            CollectionAssert.AreEquivalent(Equipped().Append(s_InTheGrids[0]), pack.Entries, "what had no room is still carried");
+            pack.KeepEquipped();
+            CollectionAssert.AreEquivalent(Equipped(), pack.Entries);
+            Assert.AreEqual(0, pack.LooseCount, "nothing to stash: no key hint");
+            Assert.Greater(pack.Version, version, "the clients hear of it");
+        }
+
+        [Test]
+        public void TheEngineTakesOnlyTheLootInTheGrids()
+        {
+            var inv = new GameObject("inv").AddComponent<PlayerInventory>();
+            try
+            {
+                inv.Backpack.ApplyReplicated(Equipped().Concat(s_InTheGrids).Append(new InventoryEntry { Shape = ItemCatalog.Screwdriver, X = 5, Y = 1 }));
+                int loose = s_InTheGrids.Sum(e => e.Value);
+                Assert.AreEqual(loose, Stealth.Vehicles.CarHopper.LooseFuel(inv), "the prompt promises what goes in");
+                Assert.Greater(Stealth.Vehicles.CarHopper.BackpackFuel(inv), loose, "what is held still counts as fuel the team has");
+                var into = new List<(byte shape, byte color)>();
+                inv.TakeLootServer(into);
+                CollectionAssert.AreEquivalent(s_InTheGrids.Select(e => (e.Shape, e.Color)), into);
+                CollectionAssert.AreEquivalent(Equipped().Select(e => e.Shape).Append(ItemCatalog.Screwdriver), inv.Items.Select(e => e.Shape));
+            }
+            finally { Object.DestroyImmediate(inv.gameObject); }
+        }
+
         [Test]
         public void RandomColorFavoursRareColorsDeeper()
         {

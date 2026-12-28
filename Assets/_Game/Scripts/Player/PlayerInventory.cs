@@ -313,34 +313,21 @@ namespace Stealth.Player
 
         // Team stash: at the hatch of a house, or at the board in the sewer.
 
-        /// <summary>Server, the car's hopper: every piece of loot leaves the backpack into <paramref name="into"/> (tools stay).</summary>
+        /// <summary>
+        /// Server, the car's hopper: every piece of loot in the grids leaves the backpack into <paramref name="into"/> (tools
+        /// stay, and what is in the hand, worn or in a quick slot: <see cref="Backpack.Equipped"/>).
+        /// </summary>
         public void TakeLootServer(List<(byte shape, byte color)> into)
         {
             bool any = false;
             for (int i = Backpack.Entries.Count - 1; i >= 0; i--)
             {
-                if (ItemCatalog.IsTool(Backpack.Entries[i].Shape)) continue;
+                if (ItemCatalog.IsTool(Backpack.Entries[i].Shape) || Backpack.Equipped(Backpack.Entries[i])) continue;
                 into.Add((Backpack.Entries[i].Shape, Backpack.Entries[i].Color));
                 Backpack.Entries.RemoveAt(i);
                 any = true;
             }
             if (any) Backpack.Changed();
-        }
-
-        /// <summary>Server, the car's hopper: every piece of loot in the backpack becomes fuel (tools stay). Returns the fuel.</summary>
-        public int BurnServer()
-        {
-            int fuel = 0;
-            bool any = false;
-            for (int i = Backpack.Entries.Count - 1; i >= 0; i--)
-            {
-                if (ItemCatalog.IsTool(Backpack.Entries[i].Shape)) continue;
-                fuel += Backpack.Entries[i].Value;
-                Backpack.Entries.RemoveAt(i);
-                any = true;
-            }
-            if (any) Backpack.Changed(); // (by what left, not by the fuel: things worth nothing went too, and the clients must hear it)
-            return fuel;
         }
 
         internal bool InReach(WorldItem item) => item != null && ServerReach.Within(transform.position, item.transform.position, ReachDistance);

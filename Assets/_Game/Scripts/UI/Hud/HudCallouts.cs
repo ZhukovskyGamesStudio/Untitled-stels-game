@@ -12,18 +12,22 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// Markers in the world seen through walls: teammates' pings and calls for help, marked robots and things, and the exit
-    /// hatch's diamond once the fuel is enough.
+    /// Markers in the world seen through walls: teammates' pings and calls for help, marked robots and things, Linus on his
+    /// way to a call, and the exit hatch's diamond once the fuel is enough.
     /// </summary>
     public sealed class HudCallouts
     {
         // what it takes from the run (null with no game)
         static PingBoard Pings => Run.Pings;
 
+        // the scene's one-of-a-kind objects it uses (null when there is none)
+        static StorageBot Linus => StorageBot.Active;
+
         readonly GameHUD m_Hud;
 
         UiPool<CalloutMarkerView> m_Callouts;
         readonly WholeTexts m_Metres = new("hud.metres");
+        readonly WholeTexts m_LinusMetres = new("hud.linus_metres");
 
         internal HudCallouts(GameHUD hud)
         {
@@ -74,7 +78,22 @@ namespace Stealth.UI
                     float age = p.Kind == PingKind.Help ? Mathf.Repeat(p.Age(now), 1.2f) : p.Age(now);
                     Callout(cam, size, p.Position, color, m_Metres.Of(Vector3.Distance(me.transform.position, p.Position)), true, age);
                 }
+            ShowLinus(cam, size, me, now);
             m_Callouts.End();
+        }
+
+        /// <summary>How far over his feet Linus's mark hangs, metres (over his backpack).</summary>
+        const float OverLinus = 0.8f;
+
+        /// <summary>Linus called: a ping of his own that goes with him, in the green he is lit in through the walls, by name.</summary>
+        void ShowLinus(Camera cam, Vector2 size, PlayerController me, float now)
+        {
+            var bot = Linus;
+            bool pinged = Pings.LinusCalled(out var call);
+            if (bot == null || cam == null || !StorageBotRules.Marked(bot.Mode, pinged)) return;
+            float alpha = bot.Mode == BotMode.Coming ? 1f : Mathf.Clamp01(call.Until - now);
+            var at = bot.transform.position;
+            Callout(cam, size, at + Vector3.up * OverLinus, UiPalette.MarkGreen.A(alpha), m_LinusMetres.Of(Vector3.Distance(me.transform.position, at)), pinged, call.Age(now));
         }
 
         static readonly List<Vector3> s_ThingMarks = new();

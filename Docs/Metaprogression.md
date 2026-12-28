@@ -76,14 +76,14 @@ the config: the thresholds can be changed without migrating saves.
 
 | Building | Grows from | Thresholds (all time) | What it opens |
 | --- | --- | --- | --- |
-| **HR tent** (the HR department) | houses completed | 1 / 3 / 7 / 15 | a class per level: screwdriver → keyboard → radio → tablet (`ItemCatalog.ClassTools`) |
+| **Tools** (`CampBuilding.Hr`, once the HR tent) | houses completed | 1 / 3 / 7 / 15 | a class per level: screwdriver → keyboard → radio → tablet (`ItemCatalog.ClassTools`) |
 | **Supplies** (was the food store) | items burned in the engine | 50 / 150 / 350 / 750 | starting items: level 1 — flashlight and medkit, then + coffee, + finder, + boots (`ItemCatalog.StartItems`) |
 | **Barracks** (living tents) | people rescued | 1 / 3 / 7 | special stalls in the sewer under the houses: draughtsman → collector → stub |
 | **Reactor** (the story one) | parts brought | 3 parts | not decided yet (game modes or something else cool), a stub at the start |
 
 The store and HR grow in parallel: the team can lose on the third house and come back to two new buildings at once.
 
-**At a building** (by E): the HR tent — choose a class for yourself from the open ones, Supplies — choose a starting item. The choice is per
+**At a building** (by E): Tools — choose a class for yourself from the open ones, Supplies — choose a starting item. The choice is per
 player and is remembered for him (a repeat choice changes it, a click on the chosen one removes it); the items go into the backpack when the car
 leaves the camp, anew every run, so they cannot be stocked up in advance. The closed options are shown as question marks, and an unbuilt
 building's stand with a "?" does not open.

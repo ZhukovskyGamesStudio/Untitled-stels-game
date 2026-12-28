@@ -118,7 +118,9 @@ namespace Stealth.Game
             var l = ActiveLevel.Layout;
             if (command == 0)
             {
-                BotAnswer(Bot.CallServer(player.transform.position, l), "banner.bot_coming", player.Nick); // (to everyone: who called him)
+                var answer = Bot.CallServer(player.transform.position, l);
+                BotAnswer(answer, "banner.bot_coming", player.Nick); // (to everyone: who called him)
+                if (answer == StorageBot.Answer.Coming) m_Game.Link.BroadcastPing(player.ClientId, PingKind.Linus, Bot.transform.position, 0);
                 return;
             }
             BotAnswer(Bot.SendHomeServer(l), "banner.bot_home");
@@ -283,10 +285,10 @@ namespace Stealth.Game
             }
         }
 
-        /// <summary>Server: loot into the engine — the backpack's, or with an empty backpack everything in the bed.</summary>
+        /// <summary>Server: loot into the engine — the backpack's (what is held, worn or in a quick slot stays), or with none there everything in the bed.</summary>
         void FeedServer(PlayerController player)
         {
-            // the backpack's loot (or with an empty backpack the bed's) into the shredder: a pile it chews into fuel
+            // the backpack's loot (or with none in it the bed's) into the shredder: a pile it chews into fuel
             if (TheCar != null && !TheCar.DoorOpen(Vehicles.CarDoors.Bonnet)) return; // (the van's: under its shut bonnet)
             var inventory = player.GetComponent<PlayerInventory>();
             m_Chewed.Clear();

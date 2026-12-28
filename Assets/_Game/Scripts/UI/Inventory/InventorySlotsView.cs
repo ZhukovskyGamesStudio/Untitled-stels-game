@@ -49,7 +49,7 @@ namespace Stealth.UI
         }
 
         /// <summary>Whether a thing is drawn in a slot rather than on a grid.</summary>
-        internal static bool InSlot(InventoryEntry e) => Backpack.InHand(e) || Backpack.InQuick(e) || Backpack.WornIn(e) != WearSlot.None;
+        internal static bool InSlot(InventoryEntry e) => Backpack.Equipped(e);
 
         /// <summary>The slots' things, when they are to be drawn anew (<paramref name="renew"/>), and the tint of the slot something is dragged over.</summary>
         internal void Draw(PlayerController me, PlayerInventory inv, bool renew)

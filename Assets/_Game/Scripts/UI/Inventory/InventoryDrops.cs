@@ -183,10 +183,10 @@ namespace Stealth.UI
             return quick >= 0;
         }
 
-        /// <summary>The whole backpack onto Linus's backpack (the server puts in what fits), or at the car onto its floor.</summary>
+        /// <summary>The backpack's and the belt's grids onto Linus's backpack (the server puts in what fits), or at the car onto its floor.</summary>
         internal void StashAll(PlayerController me, PlayerInventory inv)
         {
-            if (inv.Items.Count == 0 || !InRun) return;
+            if (inv.Backpack.LooseCount == 0 || !InRun) return;
             if (m_Ui.StashActive(me))
             {
                 inv.Stash.RequestStashAll();

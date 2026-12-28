@@ -114,7 +114,7 @@ There is no selling any more: loot is fuel for the car.
 
 **The car and the sewer.** A run begins in the sewer next to the team pickup. The sewer is different every time (length, segments, light,
 rubbish): a brick vault, the road is a steel grate over water. The pickup has 4 seats (driver, passenger, two in the bed). The engine eats
-anything: E at the hood — loot from the backpack (or, with an empty backpack, everything from the bed) becomes **fuel**. Items are simply thrown into the bed:
+anything: E at the hood — loot from the backpack (what is held, worn or in a quick slot stays; with none there, everything from the bed) becomes **fuel**. Items are simply thrown into the bed:
 they lie flat on the cells, as in the backpack, and when the bottom is full — in a second layer on top. The driver drives into one of the open tunnels of the hall (above each is a panel: what house it is,
 floors, guards, cameras, darkness, locked doors) — a 3 s countdown, and while the house is being built you can see the car driving through the tunnel; then
 the screen goes dark, and the team is sitting in the entrance hatch of the new house. The trip burns the house's "quota": if there is not enough fuel, the car will not go;

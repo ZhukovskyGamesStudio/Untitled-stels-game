@@ -7,8 +7,8 @@ using UnityEngine;
 namespace Stealth.Vehicles
 {
     /// <summary>
-    /// The engine's hopper on the car's hood (the van's: under its bonnet, open it first): it eats anything. Hold E: the loot from your backpack becomes fuel (with an
-    /// empty backpack — everything heaped in the bed). The drive to the next house burns the house's "quota" of it.
+    /// The engine's hopper on the car's hood (the van's: under its bonnet, open it first): it eats anything. Hold E: the loot from your backpack becomes fuel — not what is
+    /// in the hand, worn or in a quick slot (with no such loot — everything heaped in the bed). The drive to the next house burns the house's "quota" of it.
     /// </summary>
     public class CarHopper : Interactable
     {
@@ -28,11 +28,19 @@ namespace Stealth.Vehicles
         /// <summary>Under the van's bonnet it takes things only with the bonnet open (the pickup's stands open).</summary>
         public override bool Usable(PlayerController player) => !(GetComponentInParent<Car>() is Car car) || car.DoorOpen(CarDoors.Bonnet);
 
-        /// <summary>Fuel the loot in this backpack gives.</summary>
+        /// <summary>Fuel all the loot on this player gives (the held, the worn and the quick slots' too: by hand it burns as well).</summary>
         public static int BackpackFuel(PlayerInventory inventory)
         {
             int v = 0;
             if (inventory != null) foreach (var e in inventory.Items) if (!ItemCatalog.IsTool(e.Shape)) v += e.Value;
+            return v;
+        }
+
+        /// <summary>Fuel the loot E puts in gives: what lies in the grids (<see cref="PlayerInventory.TakeLootServer"/>).</summary>
+        public static int LooseFuel(PlayerInventory inventory)
+        {
+            int v = 0;
+            if (inventory != null) foreach (var e in inventory.Items) if (!ItemCatalog.IsTool(e.Shape) && !Backpack.Equipped(e)) v += e.Value;
             return v;
         }
 
@@ -45,7 +53,7 @@ namespace Stealth.Vehicles
 
         public override string Prompt(PlayerController player, out bool available)
         {
-            int pack = BackpackFuel(player.Inventory);
+            int pack = LooseFuel(player.Inventory);
             int bed = InRun ? BedFuel(RunCargo) : 0;
             available = pack > 0 || bed > 0;
             // asked every frame while aimed at: the words are put together again only when the fuel or the language changes

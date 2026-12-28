@@ -167,7 +167,7 @@ The user keeps these as working names: the rooms may change in the next design s
 | Now | Proposed (en) | Proposed (ru) |
 | --- | --- | --- |
 | camp | the Bunker | Бункер |
-| HR tent | the crew rig, in the Outfitting room | Снаряжение |
+| HR tent | Tools (user, 2026-12-28): the crew rig, in the Outfitting room | Инструменты |
 | food store | Supplies (user, 2026-12-25): the dispenser, in the Outfitting room | Припасы |
 | barracks | Quarters | Жилой отсек |
 | reactor | Generator room | Генераторная |

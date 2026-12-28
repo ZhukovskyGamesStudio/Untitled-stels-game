@@ -29,6 +29,28 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ACallMarksHimAllTheWayAndForAPingsTime()
+        {
+            Assert.IsTrue(StorageBotRules.Marked(BotMode.Coming, false), "a long way: marked to its end");
+            Assert.IsTrue(StorageBotRules.Marked(BotMode.Waiting, true), "called while sat by the caller, or just come");
+            Assert.IsTrue(StorageBotRules.Marked(BotMode.WaitingAbove, true), "waiting over the caller in the duct");
+            Assert.IsFalse(StorageBotRules.Marked(BotMode.Waiting, false), "not called");
+            foreach (var away in new[] { BotMode.ToGrate, BotMode.Hiding, BotMode.ToExit, BotMode.Gone })
+                Assert.IsFalse(StorageBotRules.Marked(away, true), $"{away}: sent back or scared off");
+
+            var board = new PingBoard();
+            Assert.IsFalse(board.LinusCalled(out _));
+            board.Add(new TeamPing { Owner = 1, Kind = PingKind.Enemy, Target = 0, Born = 0f, Until = 12f });
+            board.Add(new TeamPing { Owner = 1, Kind = PingKind.Linus, Born = 0f, Until = 8f });
+            board.Add(new TeamPing { Owner = 2, Kind = PingKind.Linus, Born = 5f, Until = 13f });
+            Assert.AreEqual(2, board.Active.Count, "one mark of his, whoever calls; the robot's stays");
+            Assert.IsTrue(board.LinusCalled(out var call));
+            Assert.AreEqual(5f, call.Born, "called again: a new ring");
+            board.Expire(13f);
+            Assert.IsFalse(board.LinusCalled(out _));
+        }
+
+        [Test]
         public void ItsStashIsInReachNextToItWhileItIsInTheHouse()
         {
             var bot = new Vector3(0f, 0f, 0f);

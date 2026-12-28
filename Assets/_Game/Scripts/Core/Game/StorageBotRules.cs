@@ -63,6 +63,18 @@ namespace Stealth.Game
             mode is BotMode.Coming or BotMode.ToGrate or BotMode.Hiding or BotMode.ToExit ? XrayLook.MuleCalled : inDuct ? XrayLook.MuleInDuct : XrayLook.None;
 
         /// <summary>
+        /// Whether his mark is up (on the screen and the map, every peer): all the way to a call, and as long as a ping where
+        /// he waits for the next word (<paramref name="pinged"/>: the call's ping still lasts); sent back or scared off by an
+        /// alarm he has none.
+        /// </summary>
+        public static bool Marked(BotMode mode, bool pinged) => mode switch
+        {
+            BotMode.Coming => true,
+            BotMode.Waiting or BotMode.WaitingAbove => pinged,
+            _ => false,
+        };
+
+        /// <summary>
         /// Where it stands and where it is going are one room (or both the basement it arrived in): it walks over. A point
         /// in no room (a doorway, outside) is in none.
         /// </summary>
