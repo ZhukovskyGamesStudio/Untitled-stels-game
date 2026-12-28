@@ -60,8 +60,8 @@ namespace Stealth.UI
         public float UseProgress { get; init; }
         /// <summary>Sitting in the car: at the wheel / as a passenger.</summary>
         public bool Driving, Passenger;
-        /// <summary>On a seat of the bed (no door: E anywhere gets out); the front seats get out through their door (CarDoor).</summary>
-        public bool BedSeat;
+        /// <summary>On a seat one gets up from with E at nothing (the van's seats, into its walkway; the pickup's bed); out of the car a front seat's door leads (CarDoor).</summary>
+        public bool GetsUp;
         /// <summary>What the hand key does now (the item in the hand slot), null if nothing.</summary>
         public string HandUse;
         /// <summary>A world item under the crosshair (it can be taken).</summary>
@@ -300,7 +300,7 @@ namespace Stealth.UI
             Level.UseKind.Crate or Level.UseKind.Mimic => ReticleIcon.Crate, // (a mimic passes for a crate)
             Level.UseKind.MedTable => ReticleIcon.Heal,
             Level.UseKind.Workbench => ReticleIcon.Craft,
-            Level.UseKind.CampStand => ReticleIcon.Hand, // (the camp's HR tent, its storehouse: pick a class, a start item)
+            Level.UseKind.CampStand => ReticleIcon.Hand, // (the crew rig, its storehouse: pick a class, a start item)
             Level.UseKind.Stall => ReticleIcon.Hand,     // (a sewer stall: a blueprint, a trade)
             Level.UseKind.Courier => ReticleIcon.Hand,   // (the reactor's courier: hand it the part)
             Level.UseKind.Chief => ReticleIcon.Hand,     // (the camp's chief: talk, take his errand)
@@ -310,11 +310,11 @@ namespace Stealth.UI
             Level.UseKind.GateLever => ReticleIcon.Lever,
             Level.UseKind.CarSeat => ReticleIcon.Seat,
             Level.UseKind.CarPanic => ReticleIcon.Hand,
-            Level.UseKind.CarDoor => ReticleIcon.Door,
+            Level.UseKind.CarDoor or Level.UseKind.CarOut => ReticleIcon.Door,
             Level.UseKind.NameSign => ReticleIcon.Hand, // (a showroom sign: E copies its name)
             Level.UseKind.CarHopper => ReticleIcon.Fuel,
             Level.UseKind.CarCargo => ReticleIcon.Hand,
-            Level.UseKind.VaultConsole => ReticleIcon.Terminal,
+            Level.UseKind.VaultConsole or Level.UseKind.CarTerminal => ReticleIcon.Terminal,
             Level.UseKind.Overload => ReticleIcon.Terminal, // (a charging room's overload terminal: used at a terminal like the others)
             Level.UseKind.Cage => ReticleIcon.Key,
             Level.UseKind.HandDryer => ReticleIcon.Hand,

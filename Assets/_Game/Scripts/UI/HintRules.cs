@@ -73,10 +73,10 @@ namespace Stealth.UI
             if (c.Driving || c.Passenger)
             {
                 if (c.Driving) into.Add(new Hint(K(GameAction.Horn), Loc.T("hint.horn")));
-                // getting out: only on the bed's seats (E at nothing else) or looking at one's door — a front seat gets out
-                // through its door, and the hint shown all the time said E got out anywhere (play of P46, 2026-12-05)
+                // what E does with what one looks at (one's door: out of the car), else getting up where one does: the pickup's
+                // front seats are left through their doors only, and a hint shown all the time said E got out anywhere (play of P46, 2026-12-05)
                 if (c.HasUse && !string.IsNullOrEmpty(c.UseText)) into.Add(new Hint(K(GameAction.Interact), c.UseText, !c.UseAvailable));
-                else if (c.BedSeat) into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.car.exit")));
+                else if (c.GetsUp) into.Add(new Hint(K(GameAction.Interact), Loc.T("hint.car.up")));
                 return into;
             }
             if (c.BigMap) into.Add(new Hint(Wheel, Loc.T("hint.map.floor")));

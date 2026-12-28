@@ -49,7 +49,7 @@ namespace Stealth.Tests
             sb.AppendLine($"backpack {pack} cells, belt bag {belt} cells, {ItemCatalog.PointsPerCell} points a grey cell; team of {players}; " +
                           $"quotas {string.Join(", ", Enumerable.Range(0, 5).Select(h => Stealth.Game.RunState.QuotaFor(h, 0, run, players)))}; loot guaranteed × {run.LootPerQuota}");
             sb.AppendLine($"loot settings: BaseItems {config.Loot.BaseItems}, ItemsPerHouse {config.Loot.ItemsPerHouse}, one more per {config.Loot.RoomsPerExtraItem} hundred m2 of rooms, " +
-                          $"in storage {config.Loot.InStorageChance:0.00}, on the floor {config.Loot.FloorShare:0.00}, items per old item {ItemCatalog.ItemsPerOldItem():0.00}");
+                          $"in storage {config.Loot.InStorageShare:0.00}, on the floor {config.Loot.FloorShare:0.00}, items per old item {ItemCatalog.ItemsPerOldItem():0.00}");
             foreach (var kind in Kinds)
             {
                 if (!string.IsNullOrEmpty(only) && !only.Split(',').Contains(kind.ToString())) continue;

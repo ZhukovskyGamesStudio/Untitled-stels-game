@@ -168,6 +168,7 @@ namespace Stealth.Player
                 if (m_Player.Switches != null)
                 {
                     Audio.Sfx.At(Audio.Sfx.Bank?.TerminalKey, at, 0.8f, Audio.Sfx.Group.Items, 0.9f + 0.05f * press);
+                    m_Player.Noise.WorkNoise(Tuning.Player.Noise.KeysRadius);
                     PanelEventNow(press);
                     if (m_Player.Switches.Press(press)) { SolveConsole(c); LeaveConsole(); return; }
                 }
@@ -184,6 +185,7 @@ namespace Stealth.Player
                             break;
                         case Items.SequenceLock.Result.Step:
                             Audio.Sfx.At(Audio.Sfx.Bank?.TerminalKey, at, 0.9f, Audio.Sfx.Group.Items, 0.9f + 0.08f * press);
+                            m_Player.Noise.WorkNoise(Tuning.Player.Noise.KeysRadius);
                             PanelEventNow(key);
                             break;
                         case Items.SequenceLock.Result.Opened:
@@ -247,7 +249,7 @@ namespace Stealth.Player
         {
             if (c == null) return;
             Audio.Sfx.At(Audio.Sfx.Bank?.UnlockUnit, c.transform.position, 1f, Audio.Sfx.Group.Items);
-            m_Player.Link.SendUse(UseKind.VaultConsole, c.Index);
+            m_Player.UseActions.Use(UseKind.VaultConsole, c.Index);
         }
     }
 }

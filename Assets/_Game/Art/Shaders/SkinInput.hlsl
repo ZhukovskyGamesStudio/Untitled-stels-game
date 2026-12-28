@@ -143,10 +143,11 @@ UNITY_TEXTURE_STREAMING_DEBUG_VARS_FOR_TEX(_BaseMap);
 // ---- the skin's paint (Stealth/Skin): masks baked over the one model's skin (Tools/Blender/human.py paint_head_masks)
 // and how much of each a player's person has (HumanRig.ApplyLook: per renderer, a material property block — outside
 // the material's buffer, the skin is a handful of renderers)
-TEXTURE2D(_SkinPaint1);         SAMPLER(sampler_SkinPaint1);    // stubble, freckles, lips
+TEXTURE2D(_SkinSoftMap);                                        // the albedo of a woman's face (skin.py: little of the sculpt's shade, the bags, the creases)
+TEXTURE2D(_SkinPaint1);         SAMPLER(sampler_SkinPaint1);    // freckles (green), lips (blue)
 TEXTURE2D(_SkinPaint2);                                         // the shadow round the eyes (red)
 TEXTURE2D(_SkinPaint3);                                         // the iris (blue)
-half4 _SkinAmounts;     // stubble, freckles, lips, eye shadow: 0 … 1
+half4 _SkinAmounts;     // the face's form (a man's … a woman's), freckles, lips, eye shadow: 0 … 1
 half4 _IrisColor;       // an eyeball's iris (painted neutral grey, 0.62: Paint3 blue marks it)
 
 half3 SkinPaint(float2 uv, half3 albedo)
@@ -201,6 +202,8 @@ inline void InitializeStandardLitSurfaceData(float2 uv, out SurfaceData outSurfa
 
     half4 specGloss = SampleMetallicSpecGloss(uv, albedoAlpha.a);
 
+    // a woman's face: a colour of its own, the relief calmer (the lines and pores baked are a man's of forty)
+    albedoAlpha.rgb = lerp(albedoAlpha.rgb, SAMPLE_TEXTURE2D(_SkinSoftMap, sampler_BaseMap, uv).rgb, _SkinAmounts.x);
     outSurfaceData.albedo = albedoAlpha.rgb * GetBaseColor().rgb;
     if (UseAlphaModulate())
         outSurfaceData.albedo = ApplyAlphaModulate(outSurfaceData.albedo, outSurfaceData.alpha);
@@ -219,6 +222,7 @@ inline void InitializeStandardLitSurfaceData(float2 uv, out SurfaceData outSurfa
 
     outSurfaceData.smoothness = specGloss.a;
     outSurfaceData.normalTS = SampleNormal(uv);
+    outSurfaceData.normalTS = normalize(half3(outSurfaceData.normalTS.xy * (1 - 0.5 * _SkinAmounts.x), outSurfaceData.normalTS.z));
     outSurfaceData.occlusion = SampleOcclusion(uv);
     outSurfaceData.emission = SampleEmission(uv);
 

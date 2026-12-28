@@ -19,13 +19,17 @@ namespace Stealth.Level
         [SerializeField] internal GameObject Removed;
         [Tooltip("The middle of the hole (where the hands go).")]
         [SerializeField] internal Transform Hole;
-
+        [Tooltip("Its four screws, each turning about its own middle: the pivot is in the cross of its head.")]
+        [SerializeField] internal Transform[] Screws = System.Array.Empty<Transform>();
 
         public override UseKind Kind => UseKind.VentGrille;
         public override float HoldTime => Configs.Tuning.Player.Interaction.VentGrilleTime;
         public override Vector3 Point => Hole != null ? Hole.position : transform.position + Vector3.up * 0.9f;
         public override float AimRadius => 0.6f;
         public override float Reach => 1.6f;
+        /// <summary>All of the grille, not only its middle: whoever takes a screw out looks at its corner.</summary>
+        protected override (Vector3 from, Vector3 to, float radius) Span => (Point - transform.up * AimHalf, Point + transform.up * AimHalf, AimRadius);
+        const float AimHalf = 0.35f;
 
         public bool Open => Index >= 0 && World.IsOpened(Key);
 
@@ -36,6 +40,103 @@ namespace Stealth.Level
         internal bool Moves(Transform part) => (Mounted != null && part.IsChildOf(Mounted.transform)) || (Removed != null && part.IsChildOf(Removed.transform));
 
         int m_Shown = -1;
+
+        public override HandJob HandFor(Vector3 from, bool hurry, out int side)
+        {
+            side = Vector3.Dot(from - transform.position, transform.forward) >= 0f ? 0 : 1;
+            return Screws.Length == UnscrewPlan.Screws ? HandJob.Screws : HandJob.None;
+        }
+
+        /// <summary>The grille's middle, and out of the face the person works at (<paramref name="side"/> 1: from inside the wall).</summary>
+        public override HandPlace HandOn(HandJob job, int side) => new() { Job = job, Point = Point, Normal = side == 0 ? transform.forward : -transform.forward };
+
+        /// <summary>
+        /// Where the plan's <paramref name="n"/>-th screw is (<see cref="UnscrewPlan"/>: up left, up right, down right, down
+        /// left — as the person at this side sees them).
+        /// </summary>
+        internal Vector3 Screw(int n, int side) => Screws[Which(n, side)].position - (side == 0 ? Vector3.zero : transform.forward * ScrewLength);
+
+        /// <summary>From the cross in a screw's head to the one in its end, on the frame's back, metres (vent.py screw).</summary>
+        internal const float ScrewLength = 0.031f;
+
+        /// <summary>How far before the wall's middle the screws are for the person at this side, metres (from the back: less than nothing).</summary>
+        internal float ScrewsBefore(int side)
+        {
+            float front = Vector3.Dot(Corner(0, side) - transform.position, transform.forward);
+            return side == 0 ? front : ScrewLength - front;
+        }
+
+        /// <summary>The frame's face at that screw (the screw itself comes out of it).</summary>
+        internal Vector3 Corner(int n, int side)
+        {
+            int i = Which(n, side); // (first: it is what learns the screws' places)
+            return transform.TransformPoint(m_Home[i]);
+        }
+
+        /// <summary>
+        /// The near edge of the louvre closest to <paramref name="height"/> (world), <paramref name="right"/> metres to the
+        /// right of the grille's middle as the person at this side sees it: what a hand holds the grille by.
+        /// </summary>
+        internal Vector3 Slat(float height, float right, int side)
+        {
+            KnowScrews();
+            Vector3 low = m_Home[0], high = m_Home[0];
+            foreach (var h in m_Home) { low = Vector3.Min(low, h); high = Vector3.Max(high, h); }
+            // (the model's measures, vent.py grille: the screws' rows 1.41 m apart, eight gaps in its 1.46 m, a louvre's edge
+            // 24.6 mm out of the frame's middle and 17 mm lower on the front, higher on the back; a screw's head 18 mm out)
+            float size = (high.y - low.y) / 1.41f, step = 1.46f / 8f * size;
+            float middle = (low.y + high.y) / 2f, at = transform.InverseTransformPoint(new Vector3(0f, height, 0f)).y;
+            float n = Mathf.Clamp(Mathf.Round((at - middle) / step), -3f, 3f);
+            return transform.TransformPoint(new Vector3((low.x + high.x) / 2f + (side == 0 ? -right : right), middle + n * step + (side == 0 ? -0.017f : 0.017f) * size,
+                low.z + (side == 0 ? 0.0246f - 0.018f : -0.0246f - 0.018f) * size));
+        }
+
+        int Which(int n, int side)
+        {
+            KnowScrews();
+            var right = side == 0 ? -transform.right : transform.right;
+            var way = right * (n is 1 or 2 ? 1f : -1f) + transform.up * (n < 2 ? 1f : -1f);
+            int best = 0;
+            for (int i = 1; i < Screws.Length; i++)
+                if (Vector3.Dot(m_Home[i] - m_Home[best], transform.InverseTransformDirection(way)) > 0f) best = i;
+            return best;
+        }
+
+        Vector3[] m_Home;       // the screws' places when tight, in the frame's space
+        Quaternion[] m_Turned;
+        float[] m_Loose;        // how far out each is, 0…1
+
+        /// <summary>Once, before any is turned: where they sit.</summary>
+        void KnowScrews()
+        {
+            if (m_Home != null) return;
+            m_Home = System.Array.ConvertAll(Screws, s => transform.InverseTransformPoint(s.position));
+            m_Turned = System.Array.ConvertAll(Screws, s => s.localRotation);
+            m_Loose = new float[Screws.Length];
+        }
+
+        /// <summary>
+        /// The screws with <paramref name="share"/> of the work done: turned out one after another, a loose one gone (into a
+        /// pocket). What is out stays out when the work is begun anew, or by somebody else — until the grille is screwed on again.
+        /// </summary>
+        internal void ShowScrews(float share, int side)
+        {
+            if (Screws.Length != UnscrewPlan.Screws) return;
+            KnowScrews();
+            for (int n = 0; n < Screws.Length; n++)
+            {
+                int i = Which(n, side);
+                float loose = m_Loose[i] = Mathf.Max(m_Loose[i], UnscrewPlan.Out(n, share));
+                var t = Screws[i];
+                if (t.gameObject.activeSelf != loose < 1f) t.gameObject.SetActive(loose < 1f);
+                var home = transform.TransformPoint(m_Home[i]);
+                // (to who turns it, against the clock as they see it)
+                var towards = side == 0 ? transform.forward : -transform.forward;
+                t.position = home + towards * (UnscrewPlan.ComesOut * loose);
+                t.localRotation = m_Turned[i];
+                t.Rotate(towards, -UnscrewPlan.ScrewTurn(loose), Space.World);
+            }
+        }
 
         public override string Prompt(PlayerController player, out bool available)
         {
@@ -69,7 +170,12 @@ namespace Stealth.Level
                 (m_Waits ??= new WhileMoving(this, Shown)).Wake();
                 return true;
             }
-            if (open == 0) m_Placed = false;
+            if (open == 0)
+            {
+                m_Placed = false;
+                if (m_Loose != null) System.Array.Clear(m_Loose, 0, m_Loose.Length);
+                ShowScrews(0f, 0); // (screwed on again)
+            }
             if (m_Shown == 0 && open == 1) Audio.Sfx.At(Audio.Sfx.Bank != null ? Audio.Sfx.Bank.GrilleOff : null, Point, 0.8f, Audio.Sfx.Group.Items);
             m_Shown = open;
             if (Mounted != null) Mounted.SetActive(open == 0);

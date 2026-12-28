@@ -82,6 +82,22 @@ namespace Stealth.Game
             return Mathf.Clamp(raw * share, Mathf.Max(1f, s.MinSeconds), Mathf.Max(s.MinSeconds, s.MaxSeconds));
         }
 
+        /// <summary>
+        /// The house's clock runs: it <paramref name="startedAt"/> some server time, 0 — nobody has come up yet. What the team does
+        /// moves the start back (<see cref="Jump"/>), before the session's own beginning too: a negative start is a clock like any other.
+        /// </summary>
+        public static bool Runs(double startedAt) => startedAt != 0;
+
+        /// <summary>Seconds on the house's clock (0 while it does not run).</summary>
+        public static float Clock(double startedAt, double now) => Runs(startedAt) ? Mathf.Max(0f, (float)(now - startedAt)) : 0f;
+
+        /// <summary>The start of a clock that jumps <paramref name="seconds"/> forward (never the 0 of one that does not run).</summary>
+        public static double Jump(double startedAt, float seconds)
+        {
+            double to = startedAt - seconds;
+            return Runs(to) ? to : -0.001;
+        }
+
         /// <summary>The meter, 0..100, after <paramref name="clock"/> seconds on the house's clock (events move the clock forward).</summary>
         public static float Percent(float clock, float houseTime) => houseTime <= 0f ? 0f : Mathf.Clamp(100f * clock / houseTime, 0f, 100f);
 

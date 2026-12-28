@@ -81,6 +81,12 @@ namespace Stealth.UI
         [SerializeField] internal Button LookDelete;
         [Tooltip("One per HumanLookRules.WearSlots, in its order: cycles that slot's items (any with any: the class has no say)")]
         [SerializeField] internal Button[] LookWear = new Button[0];
+        [Tooltip("Make the person a man / a woman (HumanFaces.Make); the one they are is lit")]
+        [SerializeField] internal Button LookMan;
+        [SerializeField] internal Button LookWoman;
+        [Tooltip("The ready faces of the person's form (HumanFaces): the one before, the next; which of them it is")]
+        [SerializeField] internal Button LookFacePrev;
+        [SerializeField] internal Button LookFace;
         [Tooltip("Cycles the hairstyles (HumanLookRules.HairStyles)")]
         [SerializeField] internal Button LookHair;
         [Tooltip("The hairstyle before")]
@@ -298,6 +304,10 @@ namespace Stealth.UI
                 int slot = i;
                 LookWear[i].onClick.AddListener(() => { m_Look = HumanLookRules.NextWear(Own(), slot, m_Stage != null ? m_Stage.Template : null, ClothesUnlocks.Wearable); ShowLook(true); });
             }
+            if (LookMan != null) LookMan.onClick.AddListener(() => MakeLook(HumanFaces.Make(Own(), false)));
+            if (LookWoman != null) LookWoman.onClick.AddListener(() => MakeLook(HumanFaces.Make(Own(), true)));
+            if (LookFacePrev != null) LookFacePrev.onClick.AddListener(() => MakeFace(-1));
+            if (LookFace != null) LookFace.onClick.AddListener(() => MakeFace(1));
             if (LookHairPrev != null) LookHairPrev.onClick.AddListener(() => { m_Look = HumanLookRules.NextHair(Own(), -1); ShowLook(true); });
             if (LookHair != null) LookHair.onClick.AddListener(() => { m_Look = HumanLookRules.NextHair(Own()); ShowLook(true); });
             if (LookEyes != null) LookEyes.onClick.AddListener(() => { m_Look = HumanLookRules.NextEyeTone(Own()); ShowLook(true); });
@@ -319,6 +329,20 @@ namespace Stealth.UI
                 });
             }
             if (LookDrag != null) LookDrag.Dragged += d => { if (m_Stage != null) m_Stage.Turn(d.x); };
+        }
+
+        /// <summary>The look made anew by a button: every slider and label follows it.</summary>
+        void MakeLook(HumanLook look)
+        {
+            m_Look = look;
+            ShowLook(true);
+        }
+
+        /// <summary>The next ready face, or the one before; the camera comes to the face.</summary>
+        void MakeFace(int step)
+        {
+            if (m_Stage != null && !m_Stage.Close) m_Stage.Frame(true);
+            MakeLook(HumanFaces.Step(Own(), step));
         }
 
         /// <summary>A random person (the dice), made on the person on the stage.</summary>
@@ -400,8 +424,13 @@ namespace Stealth.UI
             m_ConfirmDelete = false;
             if (LookDelete != null) SetLabel(LookDelete, Loc.T("look.delete"));
             if (m_Stage != null) m_Stage.Show(m_LookDepartment, m_Look);
-            if (!sliders) return;
+            // (the sliders too can make a man a woman: which of them it is, and the nearest ready face, always say the truth)
             var shown = HumanLookRules.Resolve(m_Look, m_Stage != null ? m_Stage.Preset : default);
+            bool woman = HumanFaces.IsWoman(shown);
+            if (LookMan != null) LabelOf(LookMan).color = woman ? UiPalette.Etch : UiPalette.Amber;
+            if (LookWoman != null) LabelOf(LookWoman).color = woman ? UiPalette.Amber : UiPalette.Etch;
+            if (LookFace != null) SetLabel(LookFace, Loc.F("look.ready_face", HumanFaces.Nearest(shown) + 1, HumanFaces.Of(woman).Count));
+            if (!sliders) return;
             for (int i = 0; i < LookSliders.Length && i < HumanLookRules.EditorSliders.Length; i++)
                 LookSliders[i].SetValueWithoutNotify(HumanLookRules.Get(shown, HumanLookRules.EditorSliders[i]));
             static string Pick(string[] keys, byte chosen) => Loc.T(keys[System.Math.Clamp(chosen - 1, 0, keys.Length - 1)]);

@@ -160,19 +160,29 @@ namespace Stealth.EditorTools
             return b;
         }
 
-        /// <summary>The way a flat screen faces in <paramref name="root"/>'s space: the mean of its normals that look to the operator's side (+Z).</summary>
+        /// <summary>The way a flat screen faces in <paramref name="root"/>'s space: its biggest face that looks to the operator's side (+Z), with the triangles that lie as it does.</summary>
         static Vector3 ScreenNormal(Transform root, MeshRenderer screen)
         {
             var mesh = screen.GetComponent<MeshFilter>().sharedMesh;
             var m = root.worldToLocalMatrix * screen.transform.localToWorldMatrix;
-            // (the slab's two big faces would cancel out: only the one towards the operator, with the bevels round it)
-            var facing = Vector3.zero;
-            foreach (var nn in mesh.normals)
+            // (the slab's two big faces would cancel out: only the one towards the operator. Its bevels and sides left out: the
+            // mean with them had the kiosk's frame 45 degrees off its screen, a hand before it)
+            var points = System.Array.ConvertAll(mesh.vertices, m.MultiplyPoint3x4);
+            var corners = mesh.triangles;
+            float side = Mathf.Sign(m.determinant);
+            var areas = new Vector3[corners.Length / 3];
+            var face = Vector3.zero;
+            for (int i = 0; i < areas.Length; i++)
             {
-                var w = m.MultiplyVector(nn).normalized;
-                if (w.z > 0.3f) facing += w;
+                Vector3 a = points[corners[i * 3]], b = points[corners[i * 3 + 1]], c = points[corners[i * 3 + 2]];
+                areas[i] = Vector3.Cross(b - a, c - a) * side;
+                if (areas[i].normalized.z > 0.3f && areas[i].sqrMagnitude > face.sqrMagnitude) face = areas[i];
             }
-            return facing.sqrMagnitude > 1e-6f ? facing.normalized : Vector3.forward;
+            if (face == Vector3.zero) return Vector3.forward;
+            var facing = Vector3.zero;
+            foreach (var area in areas)
+                if (Vector3.Angle(area, face) < 5f) facing += area;
+            return facing.normalized;
         }
 
         static Vector3 Flat(Vector3 v) => new(v.x, 0f, v.z);
@@ -233,11 +243,10 @@ namespace Stealth.EditorTools
             terminal.MonitorScreens = new Renderer[MonitorRules.MaxMonitors];
             terminal.ScreenFrames = new Transform[MonitorRules.MaxMonitors];
             terminal.ScreenSizes = new Vector2[MonitorRules.MaxMonitors];
-            // where the seated operator's eyes are (SecurityTerminal.ViewPose looks from there): every screen turns to them
+            // where the seated operator's eyes are: every screen turns to them
             var lowScreens = screens.Where(s => s != null).ToArray();
             float screenZ = lowScreens.Length > 0 ? lowScreens.Average(s => BoundsIn(root, s).center.z) : -0.2f;
             var eye = new Vector3(0f, SeatEyeHeight, screenZ + SeatEyeDistance);
-            terminal.SeatEye = Child(root, "SeatEye", eye).transform;
             for (int slot = 0; slot < MonitorRules.MaxMonitors; slot++)
             {
                 var monitor = Child(holder.transform, $"Monitor{slot}");

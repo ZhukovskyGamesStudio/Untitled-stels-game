@@ -487,16 +487,7 @@ namespace Stealth.UI
         {
             var car = TheCar;
             if (car == null || (car.transform.position - me.transform.position).magnitude > InventoryCarBed.CarReach) return null;
-            Vehicles.CargoPiece best = null;
-            float bestMiss = float.MaxValue;
-            var look = new Aim(ray.origin, ray.direction);
-            foreach (var zone in ReachSearch.Under(look))
-            {
-                if (zone.Of is not Vehicles.CargoPiece piece || (piece.Point - ray.origin).sqrMagnitude > Mathf.Pow(piece.Reach + 0.8f, 2f)) continue;
-                float miss = look.Miss(piece.Point, piece.Point);
-                if (miss < bestMiss) { best = piece; bestMiss = miss; }
-            }
-            return best;
+            return Vehicles.CargoPiece.LookedAt(new Aim(ray.origin, ray.direction));
         }
 
         void CancelDrag()

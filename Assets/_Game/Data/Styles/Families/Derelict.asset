@@ -1319,7 +1319,7 @@ MonoBehaviour:
       m_LoadableObjectId: {fileID: 9098475097598080335, loadable: 1, guid: 926cb7b2ea365ff40abedf2fbf065969, type: 3}
     Kinds: 8b000000i
     Position: {x: -0.010548351, y: 0, z: 0.0067518894}
-    Scale: {x: 1.046413, y: 1.0444592, z: 1.0071368}
+    Scale: {x: 1.046413, y: 1.0467026, z: 1.0071368}
     HideGlow: 0
   - Family: 6
     Key: {fileID: 2959467708922500008, guid: 9e26ea3223a4c644ea3d484a54f06d65, type: 3}

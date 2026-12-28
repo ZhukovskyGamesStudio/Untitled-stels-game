@@ -12,6 +12,8 @@ namespace Stealth.Level
     public struct PropPrefab
     {
         public PropKind Kind;
+        /// <summary>Another model of the kind (<see cref="PropLooks"/>), 0: the kind's own.</summary>
+        public byte Look;
         public Loadable<GameObject> Prefab;
     }
 }

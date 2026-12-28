@@ -11,7 +11,7 @@ using UnityEngine.InputSystem;
 namespace Stealth.Player
 {
     /// <summary>
-    /// The camp's stands, the owner's side (Docs/Metaprogression.md, M4): E at a built HR tent or food storehouse opens its
+    /// The camp's stands, the owner's side (Docs/Metaprogression.md, M4): E at a built crew room's rig or Supplies (the dispenser) opens its
     /// sheet here (UI.CampPickScreen) — the classes or the start items, the closed ones as question marks; a pick goes to
     /// the server (<see cref="IPlayerLink.SendLoadout"/>), which checks it (<see cref="GameManager.CampPickAllowed"/>). The
     /// picks stay with the player; the server puts them into the backpack when the car leaves the camp.
@@ -56,7 +56,7 @@ namespace Stealth.Player
             m_CampOpenedNow = false;
         }
 
-        /// <summary>The pick of <paramref name="building"/>'s kind this player has (a class at the HR tent, a start item at the storehouse).</summary>
+        /// <summary>The pick of <paramref name="building"/>'s kind this player has (a class at the crew room's rig, a start item at the storehouse).</summary>
         public int PickOf(CampBuilding building) => building == CampBuilding.Hr ? m_Player.LoadoutClass : building == CampBuilding.Storehouse ? m_Player.LoadoutItem : MetaRules.NoPick;
 
         /// <summary>Owner: pick <paramref name="pick"/> at the open stand (<see cref="MetaRules.NoPick"/>, or the one picked again: take nothing).</summary>

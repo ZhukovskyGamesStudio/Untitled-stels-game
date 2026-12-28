@@ -51,7 +51,7 @@ namespace Stealth.Tests
             Assert.AreSame(body.Point, rc.Point);
             Assert.AreSame(body.StatusLight, rc.Status.Light);
             Assert.IsNotNull(rc.CargoSlot, "the cage key's slot at its belt");
-            Assert.AreEqual(2, go.GetComponentInChildren<ProceduralLegs>(true).Legs.Length, "it walks on its two legs");
+            Assert.AreEqual(2, go.GetComponentInChildren<RobotTakes>(true).Legs.Length, "it walks on its two legs");
 
             var capsule = go.GetComponent<CapsuleCollider>();
             Assert.AreEqual(body.Radius, capsule.radius, 1e-5f);
@@ -154,21 +154,20 @@ namespace Stealth.Tests
                 Assert.AreEqual(bodyName, body.name, $"{shellName}: her own body");
                 Assert.IsNotNull(body.DragUpper, $"{bodyName}: the arm she drags a body with");
                 Assert.IsNotNull(body.DragFore, bodyName);
-                Assert.IsNotNull(body.ToolUpper, $"{bodyName}: the arm with the syringe");
-                Assert.IsNotNull(body.ToolFore, bodyName);
-                Assert.IsTrue(body.ToolFore.GetComponentsInChildren<Renderer>(true).Any(r => r.name.StartsWith("Serum")), $"{bodyName}: the syringe moves with her forearm");
+                var takes = body.GetComponent<RobotTakes>();
+                Assert.IsTrue(takes != null && takes.Nurse, $"{bodyName}: she moves by takes of her own (NurseTests)");
                 Assert.IsNotNull(body.WeaponStowed, $"{bodyName}: the hammer on her belt");
                 Assert.IsNotNull(body.WeaponDrawn, $"{bodyName}: the hammer in her hand");
                 Assert.IsTrue(body.WeaponStowed.activeSelf, $"{bodyName}: on the belt until she is after a robot");
                 Assert.IsFalse(body.WeaponDrawn.activeSelf, $"{bodyName}: not in her hand until then");
-                Assert.IsTrue(body.WeaponDrawn.transform.IsChildOf(body.DragFore), $"{bodyName}: the drawn hammer moves with the hand that swings it");
+                Assert.IsTrue(body.WeaponDrawn.transform.IsChildOf(takes.Hand), $"{bodyName}: the drawn hammer moves with the hand that swings it");
                 Assert.AreEqual(1, body.Lens.Length, $"{bodyName}: she sees with a lens of her own");
                 Assert.IsNull(body.GetComponentInChildren<ProceduralLegs>(true), $"{bodyName}: no legs");
-                Assert.AreEqual(1, body.GetComponentsInChildren<Transform>(true).Count(t => t.name.StartsWith("AccentWheel") && t.name.EndsWith(RobotAnimator.PivotSuffix)), $"{bodyName}: one wheel");
+                Assert.IsNotNull(takes.Wheel, $"{bodyName}: one wheel");
 
                 using var robot = new AssembledRobot(shell);
                 var anim = robot.Go.GetComponent<RobotAnimator>();
-                Assert.IsTrue(anim.HasDragArm && anim.HasToolArm, $"{shellName}: both arms reach the animator");
+                Assert.IsTrue(anim.HasDragArm, $"{shellName}: the arm she drags with reaches the animator");
                 Assert.IsNotNull(anim.WeaponDrawn, shellName);
                 Assert.IsNotNull(anim.WeaponStowed, shellName);
             }

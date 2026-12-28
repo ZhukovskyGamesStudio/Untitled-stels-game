@@ -34,6 +34,10 @@ namespace Stealth.UI
         public static readonly Color EtchFaint = Hex(0x8C877C);
         /// <summary>Amber: the fuel, the timers' icons, what to mind (a tick, a selected tab, a healing cross).</summary>
         public static readonly Color Amber = Hex(0xF0B232);
+        /// <summary>A lit screen's dark glass in the car (its report, the terminal's tube): nearly black, a little warm.</summary>
+        public static readonly Color ScreenDark = Hex(0x0D0B08);
+        /// <summary>Amber not lit through: a bar's empty part, a rule on a dark screen.</summary>
+        public static readonly Color AmberDim = Hex(0x4A3510);
         /// <summary>The blueprint's lines: the body on the diagram, the gauges' segments.</summary>
         public static readonly Color Glow = Hex(0x66CFEF);
         /// <summary>The blueprint's dark blue under its lines.</summary>

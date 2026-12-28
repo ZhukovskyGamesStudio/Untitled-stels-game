@@ -7,8 +7,6 @@ namespace Stealth.Configs
     public abstract class DeviceProfile : DetectorProfile
     {
         [Header("Alarm")]
-        [Tooltip("Robots within this radius come running when it raises an alarm.")]
-        [SerializeField] internal float AlarmRadius = 30f;
         [Tooltip("After an alarm it stays red this long before it can raise another one.")]
         [SerializeField] internal float AlarmCooldown = 6f;
         [Tooltip("Suspicion drained per second while it sees nobody.")]

@@ -462,15 +462,13 @@ namespace Stealth.Items
             if (shape == Battery) return new HeldPose(0.07f, 0f, 0f, 0f);
             if (shape == Stun) return new HeldPose(0.13f, 0f, 0f, 0f);
             if (shape == Radio) return new HeldPose(0.19f, -1f, 0.3f, 0f, 78f);  // the antenna at −X: up, the display (+Y) to the eyes
-            if (shape == Keyboard) return new HeldPose(0.3f, 0f, 0f, 0f, 0f, 0f); // carried flat across the palm, keys up
-            if (shape == Tablet) return new HeldPose(0.22f, 0f, 0f, 0f, -55f, 0f); // across the hand, the screen tilted up to the eyes
+            if (shape is Keyboard or GameKeyboard or ProKeyboard) return new HeldPose(0.3f, 0f, 0f, 0f, 0f, 0f); // clamped by its near edge, keys up
+            if (shape is Tablet or ProTablet) return new HeldPose(0.22f, 0f, 0f, 0f, -55f, 0f); // across the hand, the screen tilted up to the eyes
             if (shape == Medkit) return new HeldPose(0.2f, 0f, 0f, 0f, 0f, 90f);  // the latches (model +Z) out to the right
             if (shape == Coffee) return new HeldPose(0.11f, 0f, 0f, -90f);   // the jar lies along X, lid at −X: stood up, lid up
             if (shape == Finder) return new HeldPose(0.2f, -1f, 0.22f, 0f, 8f);  // the grip at +X in the fist, lamp and antenna (−X) ahead
             // the workbench's things (items_more.py): like what they are made from
             if (shape == ProScrewdriver) return new HeldPose(0.25f, -1f, 0.25f, 0f); // the bit at −X ahead, as the screwdriver's blade
-            if (shape == ProKeyboard) return new HeldPose(0.3f, 0f, 0f, 0f, 0f, 0f);
-            if (shape == ProTablet) return new HeldPose(0.22f, 0f, 0f, 0f, -55f, 0f);
             if (shape == Espresso) return new HeldPose(0.1f, 0f, 0f, -90f);           // lying along X, lid at −X: stood up, lid up
             if (shape == Hammer) return new HeldPose(0.4f, -1f, 0.22f, 0f, 76f);    // a hand's breadth up its handle, the head (−X) up
             if (shape == ChessDetector) return new HeldPose(0.2f, -1f, 0.3f, 0f, 5f); // the dish (−X) ahead

@@ -153,7 +153,7 @@ namespace Stealth.Enemies
         protected void RaiseAlarm(Vector3 at)
         {
             if (Faction == Stealth.Level.Faction.Renegade) return; // on its own: it calls nobody
-            if (InRun) Alarm.RaiseAlarmServer(at, Device.AlarmRadius, transform.position, NetId);
+            if (InRun) Alarm.RaiseAlarmServer(at);
         }
     }
 }

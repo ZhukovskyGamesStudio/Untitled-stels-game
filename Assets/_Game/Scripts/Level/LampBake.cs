@@ -690,9 +690,9 @@ namespace Stealth.Level
         /// Each room's fixtures weighed by what they give now (what a square metre of the face sends; one that is out, 0).
         /// A room with none burning keeps the weights it was baked with — at first all alike, so that its switch finds
         /// the map right. True when a room's burning fixtures or their weights against each other changed: that room
-        /// waits to be baked anew (not at <paramref name="first"/>: the whole house is about to be). A room on the alarm's
-        /// floor keeps its maps while the alarm lasts: every partly lit room of the floor was baked anew as its unlit lamps
-        /// came up red, and once more when the alarm, about as short as that baking, was over; it is weighed again then.
+        /// waits to be baked anew (not at <paramref name="first"/>: the whole house is about to be). While an
+        /// alarm lasts (every floor's lamps burn red) the rooms keep their maps: every partly lit room was baked anew as its
+        /// unlit lamps came up red, and once more when the alarm, about as short as that baking, was over; they are weighed again then.
         /// </summary>
         static bool Weigh(bool first)
         {
@@ -701,7 +701,7 @@ namespace Stealth.Level
             foreach (var kv in s_Runs)
             {
                 int from = kv.Value.x, to = from + kv.Value.y;
-                if (!first && !Stealth.Game.DevFlags.AlarmRebakes && Alarmed(from, to)) continue;
+                if (!first && !Stealth.Game.DevFlags.AlarmRebakes && RoomLight.Alarmed) continue;
                 float most = 0f;
                 if (s_Weights == null || s_Weights.Length < kv.Value.y) s_Weights = new float[Mathf.Max(64, kv.Value.y)];
                 var weights = s_Weights;
@@ -742,14 +742,6 @@ namespace Stealth.Level
                     foreach (int other in lit) Ask(other, 1, kv.Key);
             }
             return changed;
-        }
-
-        /// <summary>Whether any fixture of a room's run burns in the alarm's colour now.</summary>
-        static bool Alarmed(int from, int to)
-        {
-            for (int i = from; i < to; i++)
-                if (s_Lamps[i] != null && s_Lamps[i].Alarmed) return true;
-            return false;
         }
 
         /// <summary>

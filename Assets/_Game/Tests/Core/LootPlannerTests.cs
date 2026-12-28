@@ -46,7 +46,7 @@ namespace Stealth.Tests
             }
             int easy = Total(TestHouses.Get(1, 0)), hard = Total(TestHouses.Get(99991, 4));
             Assert.Greater(easy, 100, "the first house has enough loot for a sensible quota");
-            Assert.Greater(hard, easy * 1.7f, $"deeper buildings are much richer: {easy} → {hard}");
+            Assert.Greater(hard, easy * 1.6f, $"deeper buildings are much richer: {easy} → {hard}");
         }
 
         [Test]

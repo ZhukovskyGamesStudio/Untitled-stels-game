@@ -35,6 +35,11 @@ namespace Stealth.Enemies
         [Tooltip("A noise is not a click: for this many seconds after it the robot still hears its source — it follows where " +
                  "the source is now and that noise's suspicion goes on adding up, spread over this time (0: only the instant of the noise).")]
         [SerializeField] internal float HearingLinger;
+        [Tooltip("Enough noise makes it sure of who made it (it warns and chases). Off: what it hears only shows it a place — it turns, " +
+                 "it comes to check — and it must see someone to go after them.")]
+        [SerializeField] internal bool SureByEar = true;
+        [Tooltip("For this many seconds after a noise its suspicion does not fade: quiet noises one after another add up.")]
+        [SerializeField] internal float HeardHold;
 
         [Header("Other")]
         [Tooltip("Seismic: stomps the floor and a wave runs out to this range along its floor, through walls (0 = no seismic sensor). " +
@@ -90,8 +95,6 @@ namespace Stealth.Enemies
         [Range(0f, 1f)] public float CargoChance;
         [Tooltip("Raise the house's alarm when it starts chasing a player (guards, drones; not when it fights back against a robot).")]
         [SerializeField] internal bool AlarmOnDetect;
-        [Tooltip("Radius of its alarms (alarm robots, snitches).")]
-        public float AlarmRadius = 30f;
         [Tooltip("A snitch reports again only after this many seconds.")]
         [SerializeField] internal float SnitchCooldown = 12f;
         public float AttackRange = 1.7f;
@@ -116,6 +119,9 @@ namespace Stealth.Enemies
         [Tooltip("Seconds it shows the attack before it lands (it draws back, aims, breathes in): the stronger what the attack does, " +
                  "the longer. A player who steps out of reach — or off the spot a shot or a net was aimed at — in that time is missed. 0: at once.")]
         public float Windup = 0.55f;
+        [Tooltip("A robot with a staff: the blows it strikes, a different one each time, each with its own windup, reach and way out " +
+                 "(empty: the one common blow with Windup and AttackRange). It starts any of them within AttackRange.")]
+        public BlowSettings[] Blows = Array.Empty<BlowSettings>();
 
         /// <summary>The windup a robot gets with its kind of attack unless its config says otherwise: by what the attack does to a player.</summary>
         public static float WindupOf(AttackKind kind) => kind switch
@@ -133,6 +139,9 @@ namespace Stealth.Enemies
         [SerializeField] internal int AttacksPerCharge;
         [Tooltip("Seconds it stays at the charging dock to make its attacks again (a new net).")]
         [SerializeField] internal float RechargeTime = 10f;
+        [Tooltip("Its battery flat, it keeps its senses on the way to the dock and has this many seconds of reserve to go after whoever it " +
+                 "notices; spent, it walks on deaf and blind. 0 — deaf and blind from the start.")]
+        [SerializeField] internal float ReserveTime;
         [Tooltip("A shooting robot's burst (the gunner's rotary gun, MinigunRules), seconds of fire into the point its aim stopped on; 0 — one shot.")]
         public float BurstTime;
         [Tooltip("Rounds a second in a burst.")]
@@ -197,7 +206,7 @@ namespace Stealth.Enemies
         [Tooltip("Pause at a patrol point, seconds (random between min and max).")]
         [SerializeField] internal float PatrolWaitMin = 2.5f;
         [SerializeField] internal float PatrolWaitMax = 5f;
-        [Tooltip("Pausing it looks around: turns this far to each side of where it came from, degrees.")]
+        [Tooltip("Pausing it looks around, where its view is free (LookRules): at least this far between two looks, degrees.")]
         [SerializeField] internal float PauseScanAngle = 55f;
         [Tooltip("The end of a pause: it turns to where it goes next this many seconds before it walks (a player sees it is about to move).")]
         [SerializeField] internal float PauseReadyTime = 1.1f;
@@ -221,7 +230,7 @@ namespace Stealth.Enemies
     /// <summary>
     /// A robot off to recharge (<see cref="RobotBrain.GoCharge"/>): its battery ran flat, its attacks ran out
     /// (<see cref="RobotTraits.AttacksPerCharge"/>: a drone's net thrown) or a warden's locks — going to a charging dock
-    /// (deaf and blind on the way, but a warden), charging there for <see cref="RobotTraits.RechargeTime"/> and until its
+    /// (deaf and blind on the way, but a warden and a guard with some reserve left: <see cref="RobotTraits.ReserveTime"/>), charging there for <see cref="RobotTraits.RechargeTime"/> and until its
     /// battery is full; or neither.
     /// </summary>
     public enum RechargeStep : byte { None, Going, Charging }
@@ -259,10 +268,13 @@ namespace Stealth.Enemies
         /// <summary>Where the last thing it noticed was (a seen player, a heard noise): it looks and walks there.</summary>
         public Vector3 LookPoint { get; private set; }
 
-        float m_LastSense;
+        float m_LastSense; // it last knew where its target was: by its own senses or told by another after them
+        float m_OwnSense;  // … by its own senses
         float m_WaitUntil = -1f;
         float m_PauseStart;
-        Vector3 m_PauseForward, m_PauseNext;
+        Vector3 m_PauseNext, m_LooksFrom;
+        readonly System.Collections.Generic.List<Vector3> m_Looks = new();
+        readonly Func<Vector3, float> m_FreeView;
         bool m_PauseReady;
         float m_NextAttack;
         float m_StateTime;
@@ -273,12 +285,19 @@ namespace Stealth.Enemies
         /// <summary>It is off to recharge (<see cref="RechargeStep"/>).</summary>
         public RechargeStep Recharge { get; private set; }
         public bool Recharging => Recharge != RechargeStep.None;
-        /// <summary>Off to recharge with its senses off: it notices nothing on the way and at the dock (all but a warden's trip).</summary>
+        /// <summary>Off to recharge with its senses off: it notices nothing on the way and at the dock (all but a warden's trip and a guard's on its reserve).</summary>
         bool Blind => Recharging && !m_ChargeSees;
         Vector3 m_ChargeSpot;
         float m_ChargeAt;
         bool m_ChargeSees, m_ChargeBound;
+        bool m_OnReserve; // its battery is flat and it is off to charge with its senses on (RobotTraits.ReserveTime)
+        float m_Reserve;  // … the seconds it may still spend on whoever it notices
         int m_Spent;
+
+        /// <summary>Off to charge its flat battery, with a reserve on the way (<see cref="RobotTraits.ReserveTime"/>) — left or spent: no strength to drag a body.</summary>
+        public bool OnReserve => Recharging && m_OnReserve;
+        /// <summary>That reserve is spent: it lets everything go, a blow it had drawn back too.</summary>
+        public bool ReserveSpent => OnReserve && !m_ChargeSees;
 
         /// <summary>The dock it is off to recharge at (where no other robot should be sent), while <see cref="Recharging"/>.</summary>
         public Vector3 ChargeSpot => m_ChargeSpot;
@@ -294,25 +313,29 @@ namespace Stealth.Enemies
         {
             if (m_Traits.AttacksPerCharge <= 0 || Recharging || ++m_Spent < m_Traits.AttacksPerCharge) return;
             m_Spent = 0;
-            m_Body.RaiseAlarm(Target != null ? Target.Position : LastKnown, m_Traits.AlarmRadius);
+            m_Body.RaiseAlarm(Target != null ? Target.Position : LastKnown);
             GoCharge(dock, now, sees: false);
         }
 
         /// <summary>
         /// Off to recharge at <paramref name="dock"/> now: it forgets whom it was after (a chase ends here) and walks to the
         /// dock. <paramref name="sees"/>: it keeps its senses on the way (a warden out of locks can still report someone, and
-        /// walks on to the dock after); otherwise deaf and blind until charged. A docked robot going to its own dock rests there.
+        /// walks on to the dock after); otherwise deaf and blind until charged — but one gone flat that has a reserve
+        /// (<see cref="RobotTraits.ReserveTime"/>) notices players until it is spent or the dock is reached. A docked robot going to its own dock rests there.
         /// </summary>
         public void GoCharge(Vector3 dock, float now, bool sees)
         {
             Target = null;
             Suspect = null;
             Suspicion = 0f;
+            EndFloorSearch();
             SetState(RobotState.Patrol, now);
             Recharge = RechargeStep.Going;
             m_ChargeSpot = dock;
             m_ChargeAt = now;
-            m_ChargeSees = sees;
+            m_OnReserve = !sees && m_BatteryLife > 0f && m_Battery <= 0f && m_Traits.ReserveTime > 0f;
+            m_Reserve = m_Traits.ReserveTime;
+            m_ChargeSees = sees || m_OnReserve;
             m_ChargeBound = true;
             m_HomeBound = false;
             m_Body.MoveTo(dock, m_Traits.InvestigateSpeed);
@@ -321,9 +344,18 @@ namespace Stealth.Enemies
         /// <summary>The recharge's part of a tick; true while it drives the body (flying to the dock, charging there).</summary>
         bool TickRecharge(float now, float dt)
         {
+            if (m_OnReserve && m_ChargeSees && State != RobotState.Patrol && (m_Reserve -= dt) <= 0f)
+            {
+                // the last of its battery is gone: it lets them go and walks on, deaf and blind
+                m_ChargeSees = m_ChargeBound = false;
+                Target = null;
+                Suspect = null;
+                Suspicion = 0f;
+                SetState(RobotState.Patrol, now);
+            }
             if (Recharging && m_ChargeSees && State != RobotState.Patrol)
             {
-                // a warden noticed someone on its way: that first, then on to the dock
+                // it noticed someone on its way: that first, then on to the dock
                 if (Recharge == RechargeStep.Charging) Recharge = RechargeStep.Going;
                 m_ChargeBound = false;
                 return false;
@@ -350,6 +382,7 @@ namespace Stealth.Enemies
                             return true;
                         }
                         Recharge = RechargeStep.Charging;
+                        if (m_OnReserve) m_ChargeSees = false; // (asleep at the dock, as at its own)
                         m_ChargeAt = now;
                         m_Body.Stop();
                     }
@@ -411,7 +444,34 @@ namespace Stealth.Enemies
 
         /// <summary>Searching actively (the house's awareness): its rounds go at the speed of a check, with shorter pauses.</summary>
         public bool Searching { get; private set; }
-        float m_SearchPause = 1f;
+        float m_SearchPause = 0.5f;
+
+        /// <summary>
+        /// An alarm called it to a floor: it goes there and searches that floor (its rounds are there, brisk as in an active
+        /// search) for the time it was given, counted from when it has looked round where it was sent. Which floor, the body knows.
+        /// </summary>
+        public bool SearchingFloor { get; private set; }
+        float m_SearchFor, m_SearchUntil;
+
+        void TickFloorSearch(float now)
+        {
+            if (!SearchingFloor) return;
+            if (m_SearchFor > 0f)
+            {
+                if (State != RobotState.Patrol) return; // still on its way, or after someone: the search comes then
+                m_SearchUntil = now + m_SearchFor;
+                m_SearchFor = 0f;
+            }
+            else if (now >= m_SearchUntil) SearchingFloor = false;
+        }
+
+        void EndFloorSearch()
+        {
+            SearchingFloor = false;
+            m_SearchFor = 0f;
+        }
+
+        bool Brisk => Searching || SearchingFloor;
 
         /// <summary>Starts or ends the active search; <paramref name="pauseShare"/> — its pauses as a share of a patrol's.</summary>
         public void SetSearching(bool on, float pauseShare)
@@ -420,7 +480,7 @@ namespace Stealth.Enemies
             m_SearchPause = Mathf.Clamp(pauseShare, 0.05f, 1f);
         }
 
-        float RoundSpeed => Searching ? m_Traits.InvestigateSpeed : m_Traits.PatrolSpeed;
+        float RoundSpeed => Brisk ? m_Traits.InvestigateSpeed : m_Traits.PatrolSpeed;
 
         /// <summary>
         /// Woken by hand (a mimic a player tried to search): it goes for <paramref name="who"/> at once, and when the hunt
@@ -439,19 +499,29 @@ namespace Stealth.Enemies
         public bool Resting => Docked && Shift == GuardShift.Resting;
 
         /// <summary>
-        /// An alarm anywhere in the house: a resting (or returning) docked robot wakes and runs to it; one already hunting
-        /// hunts longer (and goes to check, unless it is busy with someone).
+        /// An alarm calls it to <paramref name="position"/>: it runs there and then searches that floor for
+        /// <paramref name="search"/> seconds (<see cref="SearchingFloor"/>). A docked robot resting or walking home wakes; one
+        /// already hunting hunts longer. One busy with someone searches after that (a snitch goes back to its work).
         /// </summary>
-        public void Alarm(Vector3 position, float now)
+        public void Alarm(Vector3 position, float now, float search = 0f)
         {
-            if (!Docked) { Investigate(position, true, now); return; }
-            if (Recharging) return;
-            // woken on its dock it hunts as long as its battery lasts (one starved by a dialled-down dock barely gets up);
-            // already up, a new alarm tops it up as before
-            m_HuntUntil = now + m_Traits.AlarmHuntTime * (Shift == GuardShift.Resting ? Charge(now) : 1f);
-            Shift = GuardShift.Hunting;
-            if (State == RobotState.Chase || State == RobotState.Alerted) return;
-            BeginInvestigation(position, true, now);
+            if (Recharging || EarsOnly) return;
+            if (Docked)
+            {
+                // woken on its dock it hunts as long as its battery lasts (one starved by a dialled-down dock barely gets up);
+                // already up, a new alarm tops it up as before
+                float charge = Shift == GuardShift.Resting ? Charge(now) : 1f;
+                m_HuntUntil = now + m_Traits.AlarmHuntTime * charge;
+                search *= charge;
+                Shift = GuardShift.Hunting;
+            }
+            bool busy = State == RobotState.Chase || State == RobotState.Alerted;
+            if (search > 0f && (!busy || m_Traits.CanAttack))
+            {
+                SearchingFloor = true;
+                m_SearchFor = search;
+            }
+            if (!busy) BeginInvestigation(position, true, now);
         }
 
         float m_RestSince, m_RestFrom;
@@ -491,7 +561,7 @@ namespace Stealth.Enemies
         }
 
         /// <summary>Its battery is flat and it is not on its way to charge yet: it must go now (<see cref="GoCharge"/>, by the body).</summary>
-        public bool Flat => m_BatteryLife > 0f && m_Battery <= 0f && (!Recharging || m_ChargeSees) && !Resting;
+        public bool Flat => m_BatteryLife > 0f && m_Battery <= 0f && (!Recharging || m_ChargeSees && !m_OnReserve) && !Resting;
 
         float m_ChargeRate = 1f;
 
@@ -519,6 +589,7 @@ namespace Stealth.Enemies
             m_RestFrom = Docked && Shift != GuardShift.Resting ? Charge(now) : m_RestFrom; // it fills from what it came home with
             m_RestSince = now;
             Shift = GuardShift.Resting;
+            EndFloorSearch();
             Target = null;
             Suspect = null;
             Suspicion = 0f;
@@ -538,7 +609,7 @@ namespace Stealth.Enemies
                     return true;
                 case GuardShift.Hunting:
                     // the hunt is over once it has nobody in sight and no spot to check: it heads home
-                    if (now >= m_HuntUntil && State == RobotState.Patrol)
+                    if (now >= m_HuntUntil && State == RobotState.Patrol && !SearchingFloor)
                     {
                         Shift = GuardShift.Returning;
                         m_Body.MoveTo(m_Dock, m_Traits.PatrolSpeed);
@@ -564,6 +635,7 @@ namespace Stealth.Enemies
             m_Traits = traits;
             m_Body = body;
             m_Rng = rng;
+            m_FreeView = body.FreeView;
         }
 
         bool Detected => State == RobotState.Alerted || State == RobotState.Chase && Target != null;
@@ -581,14 +653,14 @@ namespace Stealth.Enemies
             if (Resting) return; // asleep on its dock
             if (s.Target == null || Blind) // (off to recharge: nothing else matters)
             {
-                if (State != RobotState.Alerted) Suspicion = Mathf.Max(0f, Suspicion - m_Traits.SuspicionDecay * dt);
+                if (State != RobotState.Alerted && (Blind || now - m_LastHeard > m_Senses.HeardHold)) Suspicion = Mathf.Max(0f, Suspicion - m_Traits.SuspicionDecay * dt);
                 return;
             }
             if (State == RobotState.Chase)
             {
                 if (s.Target != Target) return; // busy with someone else
                 LastKnown = s.ChasePoint;
-                m_LastSense = now;
+                m_LastSense = m_OwnSense = now;
                 return;
             }
             if (State == RobotState.Alerted)
@@ -602,6 +674,20 @@ namespace Stealth.Enemies
             if (Suspicion >= 1f) Detect(s.Target, now);
             // Only a patrolling robot stops to stare; one already walking over to check keeps walking.
             else if (Suspicion > m_Traits.SuspiciousAt && State == RobotState.Patrol) SetState(RobotState.Suspicious, now);
+        }
+
+        /// <summary>It is after <paramref name="who"/> and has them in its own senses now: it can tell another where they are (<see cref="Told"/>).</summary>
+        public bool Follows(IIntruder who, float now) => State == RobotState.Chase && who != null && Target == who && now - m_OwnSense < 0.5f;
+
+        /// <summary>
+        /// Another robot after the same one has them in sight at <paramref name="at"/>: it does not lose them while that lasts
+        /// (two guards in one corridor: the one behind stopped, the other ran on). A robot without eyes goes by its own senses.
+        /// </summary>
+        public void Told(Vector3 at, float now)
+        {
+            if (State != RobotState.Chase || BlindChase) return;
+            if (now - m_OwnSense >= 0.5f) LastKnown = at;
+            m_LastSense = now;
         }
 
         /// <summary>
@@ -621,21 +707,7 @@ namespace Stealth.Enemies
                     m_HeardSuspicion = suspicion;
                 }
             }
-            OnStimulus(position, suspicion * Mathf.Max(0f, m_Senses.HearingSpeed), source, now);
-        }
-
-        /// <summary>
-        /// An alarm's siren or speaker heard at <paramref name="position"/>: a noise of nobody, and only a patrolling robot turns
-        /// to it or goes to check — one staring at someone, checking a spot (the alarm's own, say) or chasing keeps at it.
-        /// It rings no earlier noise on (<see cref="TickLinger"/>: whom it heard before is forgotten); a robot of ears only
-        /// moves to it like to any noise.
-        /// </summary>
-        public void OnSiren(Vector3 position, float suspicion, float now)
-        {
-            if (m_Senses.HearingMultiplier <= 0f || suspicion <= 0f || State != RobotState.Patrol || Resting || Recharging) return;
-            m_HeardSource = null;
-            m_LastHeard = now;
-            OnStimulus(position, suspicion * Mathf.Max(0f, m_Senses.HearingSpeed), null, now);
+            OnStimulus(position, suspicion * Mathf.Max(0f, m_Senses.HearingSpeed), source, now, m_Senses.SureByEar);
         }
 
         float m_LastHeard = float.NegativeInfinity;
@@ -652,7 +724,7 @@ namespace Stealth.Enemies
             float linger = m_Senses.HearingLinger;
             if (linger <= 0f || m_HeardSource == null || now - m_LastHeard > linger || Resting || Blind) return;
             if (m_HeardSource.IsDown) { m_HeardSource = null; return; }
-            OnStimulus(m_HeardSource.Position, m_HeardSuspicion * Mathf.Max(0f, m_Senses.HearingSpeed) * dt / linger, m_HeardSource, now);
+            OnStimulus(m_HeardSource.Position, m_HeardSuspicion * Mathf.Max(0f, m_Senses.HearingSpeed) * dt / linger, m_HeardSource, now, m_Senses.SureByEar);
         }
 
         /// <summary>
@@ -667,7 +739,10 @@ namespace Stealth.Enemies
         /// <summary>A floor wave caught a moving player (seismic): like a noise, but felt through walls.</summary>
         public void OnFelt(Vector3 position, float suspicion, IIntruder source, float now) => OnStimulus(position, suspicion, source, now);
 
-        void OnStimulus(Vector3 position, float suspicion, IIntruder source, float now)
+        /// <summary>The most suspicion noises alone give a robot that is not <see cref="RobotSenses.SureByEar"/>.</summary>
+        public const float HeardMost = 0.6f;
+
+        void OnStimulus(Vector3 position, float suspicion, IIntruder source, float now, bool sure = true)
         {
             if (suspicion <= 0f || Resting || Blind) return;
             if (State == RobotState.Chase)
@@ -675,7 +750,7 @@ namespace Stealth.Enemies
                 if (source != null && source == Target)
                 {
                     LastKnown = position;
-                    m_LastSense = now;
+                    if (sure) m_LastSense = m_OwnSense = now; // (else it goes where it heard them, but gives up unless it sees them)
                 }
                 return;
             }
@@ -683,8 +758,8 @@ namespace Stealth.Enemies
             bool person = source != null && !source.IsDown;
             if (person) Suspect = source;
             LookPoint = position;
-            Suspicion = Mathf.Min(1f, Suspicion + suspicion);
-            if (Suspicion >= 1f && person) Detect(source, now);
+            Suspicion = Mathf.Max(Suspicion, Mathf.Min(sure ? 1f : HeardMost, Suspicion + suspicion));
+            if (sure && Suspicion >= 1f && person) Detect(source, now);
             else if (Suspicion > m_Traits.SuspiciousAt) BeginInvestigation(position, false, now);
             else if (State == RobotState.Patrol) SetState(RobotState.Suspicious, now); // turns to the sound
         }
@@ -710,6 +785,7 @@ namespace Stealth.Enemies
             Suspect = null;
             Suspicion = 0f;
             SetState(RobotState.Patrol, now);
+            EndFloorSearch();
             if (Docked && Shift == GuardShift.Hunting) m_HuntUntil = now; // its hunt is over: home when it wakes
         }
 
@@ -776,7 +852,7 @@ namespace Stealth.Enemies
                     else
                     {
                         LastKnown = attacker.Position;
-                        m_LastSense = now;
+                        m_LastSense = m_OwnSense = now;
                     }
                     return;
                 case RobotState.Alerted:
@@ -800,24 +876,25 @@ namespace Stealth.Enemies
                 // Snitch: cannot fight, so it reports the intruder to everyone and goes back to work.
                 m_SnitchUntil = now + m_Traits.SnitchCooldown;
                 Suspicion = 0f;
-                m_Body.RaiseAlarm(LookPoint, m_Traits.AlarmRadius);
+                m_Body.RaiseAlarm(LookPoint);
                 SetState(RobotState.Suspicious, now);
                 m_Body.Stop();
                 return;
             }
-            if (m_Traits.AlarmOnDetect && p != m_Foe) m_Body.RaiseAlarm(LookPoint, m_Traits.AlarmRadius); // (a fight with a robot: the radio only)
+            if (m_Traits.AlarmOnDetect && p != m_Foe) m_Body.RaiseAlarm(LookPoint); // (a fight with a robot: the radio only)
             m_Body.CallForBackup(LookPoint, p.GroundVelocity);
             Target = p;
             Suspicion = 1f;
             // Runs to where it last noticed them: hiding during the warning pays off.
             LastKnown = LookPoint;
-            m_LastSense = now;
+            m_LastSense = m_OwnSense = now;
             SetState(RobotState.Chase, now);
             m_Body.MoveTo(LastKnown, m_Traits.ChaseSpeed);
         }
 
         public void Tick(float now, float dt)
         {
+            TickFloorSearch(now);
             if (TickRecharge(now, dt)) return;
             if (TickShift(now, dt)) return;
             TickLinger(now, dt);
@@ -845,22 +922,18 @@ namespace Stealth.Enemies
                     }
                     if (m_WaitUntil < 0f)
                     {
-                        m_WaitUntil = now + Range(m_Traits.PatrolWaitMin, m_Traits.PatrolWaitMax) * (Searching ? m_SearchPause : 1f);
+                        m_WaitUntil = now + Range(m_Traits.PatrolWaitMin, m_Traits.PatrolWaitMax) * (Brisk ? m_SearchPause : 1f);
                         m_PauseStart = now;
-                        m_PauseForward = m_Body.Forward;
+                        PickLooks();
                         m_PauseReady = false;
                     }
                     m_Body.Stop();
                     switch (PausePhase(now - m_PauseStart, m_WaitUntil - m_PauseStart, m_Traits.PauseReadyTime))
                     {
                         case PatrolPause.Scan:
-                        {
-                            // slowly to one side, then the other: a robot that has stood a while
-                            float side = PauseScanSide(now - m_PauseStart);
-                            var look = Quaternion.Euler(0f, side * m_Traits.PauseScanAngle, 0f) * m_PauseForward;
-                            m_Body.Face(m_Body.Position + look, dt * 0.3f);
+                            // slowly from one open view to the next: a robot that has stood a while
+                            m_Body.Face(m_Body.Position + LookRules.At(m_Looks, now - m_PauseStart - SettleTime, m_WaitUntil - m_PauseStart - SettleTime - m_Traits.PauseReadyTime), dt * 0.45f);
                             break;
-                        }
                         case PatrolPause.Ready:
                             // about to go: it picks the next point and turns to it first
                             if (!m_PauseReady) { m_PauseNext = m_Body.PlanNextPatrolPoint(); m_PauseReady = true; }
@@ -884,9 +957,14 @@ namespace Stealth.Enemies
                 case RobotState.Investigate:
                     if (m_Body.Arrived)
                     {
-                        if (m_WaitUntil < 0f) m_WaitUntil = now + m_Traits.InvestigateLookTime;
-                        // Look around: sweep left and right instead of spinning on the spot.
-                        m_Body.Turn(Mathf.Sin((now - m_StateTime) * 1.8f) * 120f * dt);
+                        if (m_WaitUntil < 0f)
+                        {
+                            m_WaitUntil = now + m_Traits.InvestigateLookTime;
+                            if (m_Looks.Count == 0 || (m_Body.Position - m_LooksFrom).sqrMagnitude > 0.1f) // (noise after noise begins the look-round anew)
+                                PickLooks();
+                        }
+                        // looks around: wherever its view is free from here
+                        m_Body.Face(m_Body.Position + LookRules.At(m_Looks, m_Traits.InvestigateLookTime - (m_WaitUntil - now), m_Traits.InvestigateLookTime), dt * 0.7f);
                         if (now > m_WaitUntil) BackToPatrol(now);
                     }
                     // on its way: walking on after it stood for a doorway or a door (which stops the body) — else it stood
@@ -935,7 +1013,7 @@ namespace Stealth.Enemies
                                    && (!BlindChase || now - m_LastSense <= BlindStrikeFresh)
                                    && (RoleRules.Ranged(m_Traits.Attack) || m_Traits.HoverHeight > 0f || TelegraphRules.ReachesHeight(above));
                     // an attack made from afar (a shot, a net, a shriek): it stands while it has them in reach and in its senses
-                    if (inReach && RoleRules.Ranged(m_Traits.Attack) && now - m_LastSense < 1f) m_Body.Stop();
+                    if (inReach && RoleRules.Ranged(m_Traits.Attack) && now - m_OwnSense < 1f) m_Body.Stop();
                     else m_Body.MoveTo(LastKnown, m_Traits.ChaseSpeed);
                     if (inReach)
                     {
@@ -990,11 +1068,16 @@ namespace Stealth.Enemies
         public static PatrolPause PausePhase(float t, float length, float ready)
         {
             if (t >= length - ready) return PatrolPause.Ready;
-            return t < 0.6f ? PatrolPause.Settle : PatrolPause.Scan;
+            return t < SettleTime ? PatrolPause.Settle : PatrolPause.Scan;
         }
 
-        /// <summary>Where the look-around is: −1 (left) … 1 (right), a slow swing starting to the left (pure).</summary>
-        public static float PauseScanSide(float t) => -Mathf.Sin((t - 0.6f) * 1.1f);
+        const float SettleTime = 0.6f;
+
+        void PickLooks()
+        {
+            m_LooksFrom = m_Body.Position;
+            LookRules.Pick(m_Body.Forward, m_FreeView, m_Traits.PauseScanAngle, m_Looks);
+        }
 
         void NextPatrolPoint()
         {

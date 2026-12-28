@@ -19,9 +19,15 @@ namespace Stealth.EditorTools
     {
         static readonly string[] Robots =
         {
-            "Guard", "Gunner", "Maniac", "Nurse", "Thumper", "Sweeper", "Driller", "Mimic", "Drone", "Banshee",
+            "Guard", "Gunner", "Maniac", "Nurse", "NurseCorset", "NurseMicro", "Thumper", "Sweeper", "Driller", "Mimic", "Drone", "Banshee",
             "Exterminator", "Salesman", "Spider",
         };
+        static readonly StaffBlow[] Staff = { StaffBlow.Thrust, StaffBlow.Chop, StaffBlow.Sweep, StaffBlow.Rise };
+        /// <summary>The nurse's: with the needle at a player, with the mallet at another robot.</summary>
+        static readonly StaffBlow[] Needle = { StaffBlow.Jab, StaffBlow.Plunge, StaffBlow.Hook }, Mallet = { StaffBlow.Smash, StaffBlow.Swing, StaffBlow.Scoop };
+        /// <summary>Seconds: the nurse turns on a robot at 0 and is done with it at <see cref="Done"/> — the moments of her drawing the mallet and of her putting it back.</summary>
+        static readonly float[] MalletMoments = { -1f, 0.2f, 0.4f, 0.55f, 0.75f, 0.95f, 1.3f, Done + 0.25f, Done + 0.45f, Done + 0.75f, Done + 0.95f, Done + 1.2f };
+        const float Done = 1.6f;
         const float Step = 1f / 60f;
 
         [MenuItem("Stealth/Attack Pictures")]
@@ -66,9 +72,12 @@ namespace Stealth.EditorTools
 
             string dir = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "attacks");
             Directory.CreateDirectory(dir);
-            foreach (string name in Robots)
+            // a robot with takes: each of its blows on its own (guard_thrust.png, nurse_jab.png…); the nurse also draws her
+            // mallet from her belt and puts it back (nurse_mallet.png: MalletMoments)
+            var shows = Robots.Where(name => only.Length == 0 || only.Contains(name.ToLowerInvariant()))
+                .SelectMany(name => name.StartsWith("Guard") ? Staff.Select(b => (name, b)) : name.StartsWith("Nurse") ? Needle.Concat(Mallet).Append(StaffBlow.None).Select(b => (name, b)) : new[] { (name, StaffBlow.None) }).ToArray();
+            foreach (var (name, blow) in shows)
             {
-                if (only.Length > 0 && !only.Contains(name.ToLowerInvariant())) continue;
                 var go = PlaceRobot(name);
                 SurfaceSheet.Dress(go, styles, style, null, true);
                 foreach (var line in go.GetComponentsInChildren<LineRenderer>(true)) line.enabled = false;
@@ -76,11 +85,13 @@ namespace Stealth.EditorTools
                 var spider = go.GetComponent<SpiderBot>();
                 var anim = go.GetComponent<RobotAnimator>();
                 var legs = go.GetComponentInChildren<ProceduralLegs>(true);
+                var takes = go.GetComponentInChildren<RobotTakes>(true);
                 var model = anim != null && anim.Model != null ? anim.Model : go.transform.Find("Model");
                 float hover = robot != null ? robot.Traits.HoverHeight : 0f;
                 go.transform.SetPositionAndRotation(Vector3.up * hover, Quaternion.identity);
-                var kind = robot != null ? robot.Traits.Attack : AttackKind.Hit;
-                float windup = robot != null ? robot.Traits.Windup : spider.Profile.CoilTime;
+                bool atRobot = Mallet.Contains(blow), draws = blow == StaffBlow.None && name.StartsWith("Nurse");
+                var kind = robot == null || atRobot ? AttackKind.Hit : robot.Traits.Attack;
+                float windup = robot != null ? BlowRules.Of(robot.Traits.Blows, blow)?.Windup ?? (atRobot ? robot.Traits.FoeWindup : robot.Traits.Windup) : spider.Profile.CoilTime;
                 float reach = robot != null ? Mathf.Min(robot.Traits.AttackRange * 0.85f, 3.2f) : 2.4f;
                 post.transform.position = new Vector3(0f, 0.88f, reach);
                 Physics.SyncTransforms();
@@ -91,11 +102,12 @@ namespace Stealth.EditorTools
                 for (int i = 0; i < 30; i++)
                 {
                     if (anim != null) anim.Tick(Step);
+                    if (takes != null) takes.Step(Step);
                     if (legs != null) legs.Step(Step);
                 }
 
                 float act = TelegraphRules.ActTime;
-                float[] moments = { -1f, windup * 0.5f, windup - 0.01f, windup + act, windup + act + TelegraphRules.RecoverTime * 0.45f };
+                float[] moments = draws ? MalletMoments : new[] { -1f, windup * 0.5f, windup - 0.01f, windup + act, windup + act + TelegraphRules.RecoverTime * 0.45f };
                 var strip = new Texture2D(tile * moments.Length, tile * 2, TextureFormat.RGB24, false);
                 float clock = 0f;
                 bool started = false;
@@ -103,13 +115,15 @@ namespace Stealth.EditorTools
                 {
                     while (moments[shot] >= 0f && clock < moments[shot])
                     {
-                        if (!started)
+                        if (draws) robot.SetMode((byte)(clock < Done ? (int)RobotState.Alerted | 0x20 : (int)RobotState.Patrol));
+                        else if (!started)
                         {
                             started = true;
-                            if (anim != null && robot != null) anim.Telegraph(kind, windup);
+                            if (anim != null && robot != null) anim.Telegraph(kind, windup, atRobot, blow);
                         }
                         clock += Step;
                         if (anim != null) anim.Tick(Step);
+                        if (takes != null) takes.Step(Step);
                         if (spider != null)
                         {
                             // (SpiderBot.TickLocal: drawn in through the windup, flung out with the leap)
@@ -144,9 +158,9 @@ namespace Stealth.EditorTools
                         strip.SetPixels(shot * tile, (1 - view) * tile, tile, tile, tex.GetPixels());
                     }
                 }
-                Debug.Log($"[Attack] {name}: {kind}, windup {windup:0.00} s, post at {reach:0.0} m");
+                Debug.Log($"[Attack] {name}: {kind} {blow}, windup {windup:0.00} s, post at {reach:0.0} m");
                 strip.Apply();
-                File.WriteAllBytes(Path.Combine(dir, name.ToLowerInvariant() + ".png"), strip.EncodeToPNG());
+                File.WriteAllBytes(Path.Combine(dir, name.ToLowerInvariant() + (draws ? "_mallet" : blow == StaffBlow.None ? "" : "_" + blow.ToString().ToLowerInvariant()) + ".png"), strip.EncodeToPNG());
                 Object.DestroyImmediate(strip);
                 Object.DestroyImmediate(go);
             }
@@ -154,13 +168,13 @@ namespace Stealth.EditorTools
 
         static readonly string[] Mobile =
         {
-            "Guard", "Gunner", "Warden", "Maniac", "Nurse", "Drone", "Worker", "Repairman", "Driller", "Mimic",
+            "Guard", "GuardB", "GuardC", "Gunner", "Warden", "Maniac", "Nurse", "NurseCorset", "NurseMicro", "Drone", "Worker", "Repairman", "Driller", "Mimic",
             "Exterminator", "Salesman", "Listener", "Banshee", "Thumper", "Sweeper", "Smoker", "Polluter",
         };
 
         /// <summary>
         /// How every mobile robot looks at rest, framed by its own size: from the front quarter and from the front, five
-        /// robots a sheet → Logs/attacks/looks0..3.png (what it senses with is modelled into the body: its lens shows here).
+        /// robots a sheet → Logs/attacks/looks0..4.png (what it senses with is modelled into the body: its lens shows here).
         /// Menu Stealth → Robot Looks, or LOOKS=1 Tools/attack_shots.sh.
         /// </summary>
         [MenuItem("Stealth/Robot Looks")]
@@ -195,7 +209,7 @@ namespace Stealth.EditorTools
             string pick = (System.Environment.GetEnvironmentVariable("ONLY") ?? "").ToLowerInvariant();
             var robots = pick.Length > 0 ? Mobile.Where(m => pick.Split(',').Contains(m.ToLowerInvariant())).ToArray() : Mobile;
             float low = string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("LOW")) ? 0f : -0.5f;
-            // HACKED=1 — switched off, settled into its switched-off pose (→ looks_hacked0..3.png)
+            // HACKED=1 — switched off, settled into its switched-off pose (→ looks_hacked0..4.png)
             bool hacked = !string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("HACKED"));
             for (int i = 0; i < robots.Length; i++)
             {
@@ -206,7 +220,7 @@ namespace Stealth.EditorTools
                 if (hacked) SwitchOff(go);
                 var bounds = new Bounds();
                 bool any = false;
-                foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+                foreach (var r in go.GetComponentsInChildren<Renderer>().Where(r => r is MeshRenderer or SkinnedMeshRenderer))
                 {
                     if (!any) bounds = r.bounds; else bounds.Encapsulate(r.bounds);
                     any = true;
@@ -245,7 +259,12 @@ namespace Stealth.EditorTools
             var state = DetectorSnapshot.Initial;
             state.Hacked = true;
             detector.ApplyReplicated(state);
-            for (int i = 0; i < 120; i++) anim.Tick(Step);
+            var takes = go.GetComponentInChildren<RobotTakes>(true);
+            for (int i = 0; i < 120; i++)
+            {
+                anim.Tick(Step);
+                if (takes != null) takes.Step(Step);
+            }
         }
 
         /// <summary>
@@ -261,6 +280,8 @@ namespace Stealth.EditorTools
             var go = Object.Instantiate(prefab);
             go.name = prefab.name;
             MadeOfParts.Assemble(go);
+            // (a skinned body is drawn as it is posed now, not as at the first picture)
+            foreach (var skin in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) skin.forceMatrixRecalculationPerRender = true;
             return go;
         }
 

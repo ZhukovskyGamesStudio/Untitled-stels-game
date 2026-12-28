@@ -165,8 +165,8 @@ namespace Stealth.Game
         public const float DropHang = 0.3f;
         /// <summary>The drop from the duct to the floor, seconds.</summary>
         public const float DropTime = 0.45f;
-        /// <summary>Out of the car's trunk and back into it: the drop (<see cref="DropLower"/>) and the leap (<see cref="LeapLift"/>) carried sideways to the floor beside the tailgate, metres behind it.</summary>
-        public const float TailgateStep = 1.0f;
+        /// <summary>Out of the car's trunk and back into it: the drop (<see cref="DropLower"/>) and the leap (<see cref="LeapLift"/>) carried sideways to the floor behind it: this far behind the pickup's bed's edge, or behind the van's rear doors, metres.</summary>
+        public const float TailgateStep = 1.0f, RearDoorsStep = 0.55f;
 
         /// <summary>A shut rear door of the car he runs out through (or back in) is opened for him first; he leaps once it stands this far open (0…1).</summary>
         public const float DoorAjar = 0.75f;

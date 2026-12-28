@@ -1,5 +1,7 @@
 {
  "who": "base",
  "item": "fade",
- "slot": "hair"
+ "slot": "hair",
+ "sheen": 1.5,
+ "strands": "locks"
 }

@@ -97,21 +97,27 @@ SensorMotion.prefab  (shell: network object, MotionSensor, RobotAnimator, Detect
 
 - `RobotPartsTests` (Game): the motion sensor's shell holds no model, assembling gives it body, config, heads, necks, eyes,
   sounds and faction, every device definition is complete and its faction the roster's, its lines come from its sound set;
-  the guard's shell holds no model; assembling gives it its body, legs, drag arm, lamps,
+  the guard's shell holds no model; assembling gives it its body, takes, drag arm, lamps,
   capsule, sounds; a definition's faction matches the roster; every part a definition names exists.
 - The old prefab checks run on the assembled robot (`LegTests`, `RobotTests`, `PrefabIntegrityTests`, `LightLeakTests`,
   `NetworkBoundaryTests`).
 
-## The nurse: the second robot on parts, in two looks (2026-12-14)
+## The guard's three looks (2026-12-24)
 
-`RobotNurse.prefab` is a shell like the guard's. She comes in two looks — the uniform and the corset, both on one wheel —
-and each look is a shell with a definition of its own: `RobotNurse.asset` (body `RobotNurseBody`) and
-`RobotNurseCorset.asset` (body `RobotNurseCorsetBody`), the second made by `ActorsBuilder.RobotLookAsset`: only the body
-differs, the behaviour, the animation set and the sound set are the same assets. The extra shell is listed in
+The guard is a skinned model with takes: its body prefab carries `RobotTakes` (animator, legs, the free arm) instead of
+`ProceduralLegs`, and it comes in three looks — `RobotGuard`, `RobotGuardB`, `RobotGuardC` — built by
+`GuardBuilder` from one file. The looks work as the nurse's below. Details — `stealth-robots`, "The guards".
+
+## The nurse: the second robot on parts, in three looks (2026-12-14)
+
+`RobotNurse.prefab` is a shell like the guard's. She comes in three looks — the uniform, the corset and the short dress, one machine on one wheel —
+and each look is a shell with a definition of its own: `RobotNurse.asset` (body `RobotNurseBody`),
+`RobotNurseCorset.asset` and `RobotNurseMicro.asset`, the last two made by `ActorsBuilder.RobotLookAsset`: only the body
+differs, the behaviour, the animation set and the sound set are the same assets. The extra shells are listed in
 `GameManager.RobotLooks`; the server spawns one of a kind's looks by the house's seed (`RobotRoster.LookOf`), so the look
 needs no replication of its own. This is phase 4's question answered the other way for now: a look is a prefab, not a
 value sent with the spawn — the parts are put together in `Awake`, before any replicated value arrives.
 
-New on `RobotBody` for her: a second arm that holds a tool (`ToolUpper`, `ToolFore`, `ToolShoulder/Elbow/Hand`;
-`ActorsBuilder.ToolArm`) and a weapon shown in one of two places (`WeaponStowed`, `WeaponDrawn`; `ActorsBuilder.Weapon`).
+New on `RobotBody` for her: a weapon shown in one of two places (`WeaponStowed`, `WeaponDrawn`). Like the guard she is a skinned model
+with takes (`NurseBuilder`, `RobotTakes`).
 Her behaviour — `stealth-robots`, "The nurse".

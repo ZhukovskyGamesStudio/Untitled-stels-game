@@ -55,10 +55,12 @@ namespace Stealth.Tests
             "RobotAnimator.ArmFore",
             "RobotAnimator.ArmHand",
             "RobotController.Tripod",        // only the listener is a tripod
-            "Resident.Pack",                 // only the camp's people carry a rucksack (not the courier, the chief)
+            "Resident.Pack",                 // only the camp's people carry a rucksack (not the courier)
             "Car.Grinder2",                  // the pickup's shredder has one drum, the minibus's two
             "CarDash.Gas.Pad", "CarDash.Brake.Pad", "CarDash.Clutch.Pad", // the pickup's pedals are part of its cab
             "Car.Shell",                     // only the minibus is walked into
+            "Car.Terminal",                  // only the minibus has the Bunker's terminal
+            "CarDash.Tank", "CarDash.Need",  // only the minibus has the big fuel dial over the windscreen
             "Car.Den",                       // only the minibus gives Linus a den (the pickup: the bed)
             "Blob.m_Material",               // a UI graphic: empty is Unity's default UI material
             "AutoDoor.Swing",                // sliding doors have panels, the vault's round door a hinge instead
@@ -77,17 +79,18 @@ namespace Stealth.Tests
             "VoicePlayback.Owner",           // the relay's loudspeaker plays a voice that is nobody's own
             "RobotBody.DragUpper",           // a body: only the robots that drag bodies away have that arm
             "RobotBody.DragFore",
-            "RobotBody.ToolUpper",           // a body: only the nurse has a second arm that holds a tool, and a weapon
-            "RobotBody.ToolFore",
-            "RobotBody.WeaponStowed",
+            "RobotBody.WeaponStowed",        // a body: only the nurse has a weapon beside what she holds
             "RobotBody.WeaponDrawn",
-            "RobotAnimator.ToolUpper",
-            "RobotAnimator.ToolFore",
             "RobotAnimator.WeaponStowed",
             "RobotAnimator.WeaponDrawn",
             "GuardSounds.Charging",          // a shell's voice loops are its sound set's: a robot with none (the nurse) keeps quiet
             "GuardSounds.Patrolling",
             "GuardSounds.Chasing",
+            "RobotTakes.Hips",               // a body with takes: the guards have feet and a staff in the other hand, the nurse a wheel
+            "RobotTakes.StaffUpperArm",
+            "RobotTakes.StaffForearm",
+            "RobotTakes.StaffHand",
+            "RobotTakes.Wheel",
             "RobotBody.CargoSlot",           // a body: only the robots that carry something show it
             "BatteryGauge.Robot",            // on a body, given its robot as the robot is put together (RobotParts; checked assembled)
         };
@@ -96,6 +99,18 @@ namespace Stealth.Tests
             AssetDatabase.FindAssets("t:Prefab", new[] { Prefabs }).Select(AssetDatabase.GUIDToAssetPath);
 
         static GameObject Load(string path) => AssetDatabase.LoadAssetAtPath<GameObject>(path);
+
+        [Test]
+        public void TheSewersBunkerKitHasAPrefabForEveryRoomPieceAndTheStandItsNotice()
+        {
+            // a kit built before a kind was added skips it silently in the camp (no floors: the hall's are dropped there)
+            var sewer = Load("Assets/_Game/Prefabs/Level/Sewer.prefab").GetComponent<SewerLocation>();
+            Assert.AreEqual((int)CampPieceKind.RigBare, sewer.Camp.Pieces.Length, "a prefab per room piece kind: rebuild with REBUILD=Sewer");
+            for (int k = 0; k < sewer.Camp.Pieces.Length; k++) Assert.IsNotNull(sewer.Camp.Pieces[k], ((CampPieceKind)k).ToString());
+            Assert.IsNotNull(sewer.CampStandPrefab, "the stand");
+            Assert.IsNotNull(sewer.CampStandPrefab.Notice, "the stand's notice: rebuild with REBUILD=CampStand");
+            Assert.IsEmpty(sewer.CampStandPrefab.GetComponentsInChildren<Collider>(true).Where(c => !c.isTrigger), "the stand blocks nothing");
+        }
 
         [Test]
         public void TheScreensAreDrawnOverTheViewNotInTheWorld()

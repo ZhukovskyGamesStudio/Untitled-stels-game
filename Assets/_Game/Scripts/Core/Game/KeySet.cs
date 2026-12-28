@@ -33,6 +33,9 @@ namespace Stealth
 
         public event Action<int> Changed;
 
+        /// <summary>Counts the changes of every kind's keys: the same number — nothing was opened or shut.</summary>
+        public int Version { get; private set; }
+
         public int Count => m_Keys.Count;
         public bool Contains(int key) => m_Keys.Contains(key);
         public IReadOnlyCollection<int> Of(OpenKind kind) => KindOf(kind).Keys;
@@ -66,6 +69,7 @@ namespace Stealth
             var k = KindOf(OpenKeys.KindOf(key));
             if (open) k.Keys.Add(key); else k.Keys.Remove(key);
             k.Version++;
+            Version++;
             Changed?.Invoke(key);
             return true;
         }

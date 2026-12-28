@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Stealth.Vehicles
 {
-    /// <summary>How the team's pickup drives (RunConfig → Car).</summary>
+    /// <summary>How the team's car drives (RunConfig → Car).</summary>
     [System.Serializable]
     public class CarSettings
     {
@@ -20,14 +20,16 @@ namespace Stealth.Vehicles
 
         [Header("Steering")]
         [Tooltip("Front wheels turn at most this far at low speed, degrees.")]
-        public float MaxSteer = 34f;
+        public float MaxSteer = 40f;
+        [Tooltip("They turn all the way up to this speed, m/s (the sewer's turns are taken at about it); less and less over it.")]
+        [SerializeField] internal float FullLockSpeed = 4f;
         [Tooltip("…and this far at top speed (steadier when fast).")]
-        [SerializeField] internal float MaxSteerAtSpeed = 14f;
+        [SerializeField] internal float MaxSteerAtSpeed = 17f;
         [Tooltip("How fast the wheels turn to the wanted angle, degrees per second.")]
         [SerializeField] internal float SteerSpeed = 140f;
         [Tooltip("Distance between the axles, m (with the steering angle it gives the turning circle).")]
-        public float Wheelbase = 3.0f;
-        [Tooltip("The steering wheel turns this many times further than the front wheels (34° of the wheels × 4 = 136° of the steering wheel).")]
+        public float Wheelbase = 3.7f;
+        [Tooltip("The steering wheel turns this many times further than the front wheels (40° of the wheels × 4 = 160° of the steering wheel).")]
         public float SteeringRatio = 4f;
 
         [Header("Feel")]
@@ -44,7 +46,7 @@ namespace Stealth.Vehicles
         [Header("Layout")]
         [Tooltip("Steering wheel on the left (driver's seat on the left, passenger on the right). Off — a right-hand car.")]
         [SerializeField] internal bool LeftHandDrive = true;
-        [Tooltip("The team rides the minibus (Vehicles/Van: eight seats, doors that open, a saloon one walks into crouched, the shredder under the bonnet). Off — the pickup.")]
+        [Tooltip("The team rides the minibus (Vehicles/Van: six seats, doors that open, room to stand and walk inside, the shredder under the bonnet). Off — the pickup.")]
         public bool Van = true;
 
         [Header("Lights")]
@@ -85,9 +87,9 @@ namespace Stealth.Vehicles
         /// <summary>Change of speed this step, m/s² (for the body's pitch).</summary>
         public float Accel { get; private set; }
 
-        /// <summary>How far the wheels may turn at this speed.</summary>
+        /// <summary>How far the wheels may turn at this speed: all the way up to <see cref="CarSettings.FullLockSpeed"/>, then less and less.</summary>
         public float SteerLimit(float speed) =>
-            Mathf.Lerp(m_S.MaxSteer, m_S.MaxSteerAtSpeed, Mathf.Clamp01(Mathf.Abs(speed) / Mathf.Max(0.1f, m_S.MaxSpeed)));
+            Mathf.Lerp(m_S.MaxSteer, m_S.MaxSteerAtSpeed, Mathf.InverseLerp(m_S.FullLockSpeed, Mathf.Max(m_S.MaxSpeed, m_S.FullLockSpeed + 0.01f), Mathf.Abs(speed)));
 
         /// <summary>One step: returns how far the car moves along its forward (metres) and how much it turns (degrees).</summary>
         public (float forward, float yaw) Step(CarInput input, float dt)

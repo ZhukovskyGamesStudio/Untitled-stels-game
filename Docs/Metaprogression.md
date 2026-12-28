@@ -12,7 +12,7 @@ Now: the choice screen (`StartScreen`, `GameChoosing`): everyone stands in a sem
 "Ready", then runs to the car (`Boarding`). **This goes away.**
 
 Target:
-- A player (host or client) enters, sits on his own barrel by the campfire, chooses **only the look** (the character editor,
+- A player (host or client) enters, sits on the edge of his own bed in the bunkroom, chooses **only the look** (the character editor,
   `HumanLookPrefs`, `HumanLookStage`) and stands up already in the camp. Nobody waits for anybody, everyone walks where they like.
 - Class and starting item are chosen **in the camp, at the buildings** (section 3). While there is no building, there is nothing to choose: the first run
   goes with empty hands.
@@ -25,52 +25,49 @@ Target:
 
 ## 2. The camp
 
-The empty first sewer (`RunMap.StartDepth`, the start fork) turns into the **survivors' camp**: a big hall in the sewer
-where people put up tents after the end of the world and live (as in "Metro"). In the hall:
-- the team's car and the tunnel entrances (the route fork, as now);
-- four places for buildings (section 3): before it is built — an empty site with a sign and markings;
-- the **progress board** (section 4);
-- living tents, a campfire in a barrel, ropes with laundry, crates, light from string lights;
-- NPC residents: they stand, sit, warm themselves at the fire; each building has its own keeper.
+The empty first sewer (`RunMap.StartDepth`, the start fork) is the team's **bunker** ([BunkerCamp.md](BunkerCamp.md)): a research
+facility the team rebuilt for itself under the city, run by a captured and reprogrammed AI that has no body. No living people but the team
+and the personnel it rescues. In the hall:
+- the team's car in its bay behind the blast gates, and the tunnel entrances (the route fork, as now);
+- four stations for the buildings (section 3), each used by it, its paper notice on the wall beside it; before it is built — bare or broken;
+- the **progress board** (section 4) in the operations room;
+- the traces of the team living there: a kitchen, a stove, beds, shelves, crates, string lights; the AI's cameras and screens.
 
-**Layout (M14, from the user's sketch of 2026-12-04).** The hall is a room of 3 × 3 cells (`SewerHall.MakeCamp`: four free columns
-around the middle cell); behind the middle of its far wall is the **car bay**, two cells deep: the car stands in it, and from its far
-cell three tunnels leave — left, straight and right, **to three different locations** (`RunMap`: the first column always has three houses of different
-kinds). The camp has no tunnel that the car drives in by. The bay is fenced off from the room by a **cordon of crates** with a gap in the middle
-(1.3 m: a person passes, the 1.9 m car does not; `CampPieceKind.Cordon`). In the room, looking at the bay:
-- on the left by the bay — the **board** at the far wall, with crates and chairs around it (the future "planning centre");
-- on the right by the bay — the **barracks**, sleeping tents (they grow as you rescue prisoners);
-- in the middle on the left — the **campfire**, the spawn area for new players: each player has his own low barrel around the fire with his
-  Steam nickname (`CampSeat`, `CampPlan.Seat`, up to 8, the place is by connection order `CampPlan.SeatOf`). A new player sits on it
-  while he chooses a look, the camera stands by the fire and looks straight at him (`PickingRules.Camera`); the next one sees the barrels and those
-  who are still choosing. When he has chosen, he stands up behind his barrel (`GameManager.StandUpServer`), the barrel stays while he is in the session;
-- in the middle among the columns — the **reactor**, facing the bay;
-- at the back right — the **food store**, with tables, chairs and racks around: more with every level (`CampPiece.OfBuilding`);
-- at the back left — the **HR department** (the research post), the chief beside it.
+**Layout (`CampPlan`, BunkerCamp.md section 3).** On the hall's 3 × 3 cells (`SewerHall.MakeCamp`) stands an old facility's building —
+each room's floor slab and ceiling, outer walls round the rooms, its front over the blast gates; behind the middle of its far wall is the
+**car bay**, the sewer, two cells deep: the car stands in it, and from its far cell three
+tunnels leave — left, straight and right, **to three different locations** (`RunMap`: the first column always has three houses of different
+kinds). Partitions on the cell lines make nine small rooms that open into one another through wide doorless openings; only the washroom
+has a door. Looking at the bay: the **outfitting room** (the crew rig — the class — and the dispenser — the start item — side by side, the
+last room before the gates), the **airlock** (the blast gates into the bay and
+a cordon of crates before the car, a 1.2 m gap: a person passes, the 1.9 m car does not), the **quarters** (the barracks); the
+**common room** (the newcomers' seats, the stove, the kitchen), the **generator room** (the reactor), the washroom; the **operations
+room** (the AI's terminal and the board), the **server room** (the AI's core), the **bunkroom** (the team's beds). Each
+player has their own bed there (`CampSeat` at `CampPlan.Beds`, up to 8, the bed by connection order `CampPlan.SeatOf`): they come into the
+bunker standing in front of it (`CampPlan.StandBy`); a new player sits on its edge while choosing a look (`CampPlan.Seat`), the camera
+across the room looking straight at them (`PickingRules.Camera`); when they have chosen, they stand up in front of it
+(`GameManager.StandUpServer`). While they are in the session the bed is made up with their Steam nickname on a strip of tape, otherwise its
+blanket lies folded.
 
-The dark rectangles on the sketch's walls are pilasters: they are half-columns at the joints of the cells, every wall already has them.
+**The bunker grows with progress.** A station grows a part per level of its building (`CampPlan.StationParts`); the rest of the bunker comes
+by stages of settledness (the sum of the levels of all buildings, `MetaRules.CampStage`): the AI's core grows into its glazed cabinet, racks
+and screens fill the server and operations rooms, its cameras appear in every room but the washroom; the kitchen and the long table come, the washroom opens.
 
-**The camp grows with progress.** At the start — a few tents, tarpaulin, a campfire and few people. With every new level of any
-building the camp becomes more lived-in, until it turns into a community: more tents and residents, string lights, decks,
-partitions, a common table, a vegetable bed under lamps appear. The stages of settledness depend on the sum of the levels of all buildings and are chosen the same way as
-the stages of the buildings themselves. The detailed layout of the hall will be tuned later, at this stage it is not the main thing: first we need a rough hall
-in which everything works.
-
-**The camp chief** (M13) stands by the HR tent (`CampPlan.Chief`, `CampChief`). While he has a task — the team is in the
-camp, there is no task, something is not yet built — a big yellow "!" hangs over him (the icon `exclaim`, without a backing), and every 11 seconds he
+**The AI's errands** (M13; the chief's, now the AI's terminal in the operations room: `CampPlan.Chief`, `CampChief`). While it has a task — the team is in the
+camp, there is no task, something is not yet built — a big yellow "!" hangs over the console (the icon `exclaim`, without a backing), and every 11 seconds it
 calls the players aloud, without text on the screen: to one — "IT guy, you…", to several — "IT guys, you…" (`CampChiefRules`; the voice is the
 Windows system speech synthesis, `Tools/Audio/generate_voices.py`: Russian — the male voice Pavel, English — Zira, lower and slower,
 `SoundBank.ChiefVoice`, one clip per phrase and language; "ready for the first sortie?" — only while no
 house has been completed). E is a talk: the server gives the team a **task — the nearest undiscovered camp goal** (`MetaRules.ChiefErrand`:
 the building that has the least left to its next level out of its step; on a tie — in the order HR, store, barracks, reactor),
-and the chief says what to do. The task is visible to everybody on a separate blue sticky note under the tasks at the top left ("Explore the district
+and the AI says what to do. The task is visible to everybody on a separate blue sticky note under the tasks at the top left ("Explore the district
 0/1": the building's counter out of its threshold, `ObjectiveRules.Errand`), replicated by `GameManagerNet`; when the counter has reached it, the line
-is crossed out and disappears, and in the camp the chief gives the next one. When one is given or done, the cards at the top left slide out by themselves for
+is crossed out and disappears, and in the camp the AI gives the next one. When one is given or done, the cards at the top left slide out by themselves for
 4.5 s (`TabPanelRules.NewsSeconds`); in the camp they are open all the time, the heading is "Camp". On the stand of an unbuilt building —
 a "?" and under it the goal of the first level ("Explore 1 house", `CampStand.GoalLine`). The task lives as long as the session lasts (it is not written to the camp file).
 
 The camp hall is brighter than the sewer: a lamp on every blank wall and every free column, 3 times brighter and farther (`SewerPlan.CampLampBoost/CampLampRange`),
-the camp's own lights — campfires, string lights, stands — are 1.8 times brighter than the prefabs (`CampLightBoost`; the stands in the sewer under the houses keep theirs).
+the bunker's own lights — the stove, string lights, bulbs, the AI's amber glow — are 1.8 times brighter than the prefabs (`CampLightBoost`; the stands in the sewer under the houses keep theirs).
 
 ## 3. Buildings
 
@@ -80,13 +77,13 @@ the config: the thresholds can be changed without migrating saves.
 | Building | Grows from | Thresholds (all time) | What it opens |
 | --- | --- | --- | --- |
 | **HR tent** (the HR department) | houses completed | 1 / 3 / 7 / 15 | a class per level: screwdriver → keyboard → radio → tablet (`ItemCatalog.ClassTools`) |
-| **Food store** | items burned in the engine | 50 / 150 / 350 / 750 | starting items: level 1 — flashlight and medkit, then + coffee, + finder, + boots (`ItemCatalog.StartItems`) |
+| **Supplies** (was the food store) | items burned in the engine | 50 / 150 / 350 / 750 | starting items: level 1 — flashlight and medkit, then + coffee, + finder, + boots (`ItemCatalog.StartItems`) |
 | **Barracks** (living tents) | people rescued | 1 / 3 / 7 | special stalls in the sewer under the houses: draughtsman → collector → stub |
 | **Reactor** (the story one) | parts brought | 3 parts | not decided yet (game modes or something else cool), a stub at the start |
 
 The store and HR grow in parallel: the team can lose on the third house and come back to two new buildings at once.
 
-**At a building** (by E): the HR tent — choose a class for yourself from the open ones, the food store — choose a starting item. The choice is per
+**At a building** (by E): the HR tent — choose a class for yourself from the open ones, Supplies — choose a starting item. The choice is per
 player and is remembered for him (a repeat choice changes it, a click on the chosen one removes it); the items go into the backpack when the car
 leaves the camp, anew every run, so they cannot be stocked up in advance. The closed options are shown as question marks, and an unbuilt
 building's stand with a "?" does not open.
@@ -151,7 +148,7 @@ the camp — otherwise one could choose, put it into the body and choose again.
 
 Open (default for now):
 1. **Distance for the parts — per run or all time?** By default — **per run**: "distance" is how far the team
-   has driven in this run. At the current drive prices (240, 320, 420… +160 per house) 900 fuel is the 4th house, 2200 the 6th, 4000 the 8th (for one player; for a team — earlier). If all time, the first
+   has driven in this run. At the current drive prices (335, 450, 590… +225 per house) 1260 fuel is the 4th house, 3080 the 6th, 5600 the 8th (for one player; for a team — earlier). If all time, the first
    part would appear already in the second run, and the reactor would become a matter of time, not skill.
 2. What the reactor gives — a stub, until it is thought up.
 
@@ -181,9 +178,10 @@ After stage A — a build and the user's play: check whether the goal is clear f
 | M9 | ✅ 2026-12-04 (partly). **Residents.** The camp's people are characters of the look editor (`CampResidentRules.LookOf`: its own stream `Salt.CampPeople`, the same in every run and for every peer), assembled like the hostage and the players (`People.Make`: the template skeleton, the style's wardrobe, the slot's paints); they stand at rest or squat by the campfires (`CampResident.Crouch`), the head turns to the nearest player within 6 m in front (`CampResidentRules.HeadTurn`, up to 75° sideways and 30° up-down); at the stand of every built building is its keeper (`CampResident.Keeper`, to the side of the stand at 1.3 m); each has a body capsule (`Level/Sewer/Camp/CampPerson`) — you cannot walk through the people. Beanies, caps, backpacks and those seated at the table are in M13; **not done:** capes, scarves, home-made vests, patches | Humans, Art | L |
 | M10 | ✅ 2026-12-04. **Barracks stalls.** In every sewer under a house `SewerPlan` chooses the stall's place (its own stream `Salt.Stalls`): the middle of a blank cell wall without openings and not by the entrance, first the cells with more walls (niches and corners — off to the side of the driveways), back to the wall, face to the hall; whether it stands and which one — by the host's camp (`MetaRules.StallHere`: the chance by barracks level `MetaSettings.StallChance` = 35/45/55 %, the kind — any of the open ones). The stall (`Level/Sewer/Stall`, `SewerStallView`): an awning on four poles over a counter of crates, behind it the keeper — each kind has its own person, the same everywhere (`SewerStallRules.KeeperLook`), head to the player; the **draughtsman** puts two different blueprints of this run on the counter (`SewerStallRules.Offers`, drawn as in a house) — E takes one into the backpack (if it is full — onto the counter), the other goes away; the **collector** for a coloured item in the hand puts two random items one colour lower on the counter (`Trade`); the **stranger** (level 3) — a stub "nothing to offer yet". One deal per stall (`OpenKeys.Stall`), the server rechecks (`GameManager.CampSite.StallServer`); the camp's people and the keepers are a shared component `Resident` | Sewer, Items, UI | M |
 | M11 | ✅ 2026-12-04. **Reactor parts.** A new item `ItemCatalog.Reactor` (a 4 × 4 square, the colour byte is the part number, golden): a canister with a glowing core in a brass cage (`camp.py reactor_item` → `item_reactor_model.fbx`, the icon `item_icons.py`); with it in the backpack you move slower (`MetaSettings.PartCarrySpeed` = 0.75); it burns for almost nothing (`ReactorFuelCells` = 2 grey cells) — and since it is gone, it will appear again. At the start of every house the server (`SpawnReactorPartServer`) puts a part in a place free of loot, if the run's distance earned it and there is no part in the house, in the backpacks, in the body, on the shelves, racks or workbench (`MetaRules.PartToSpawn`, its own stream `Salt.ReactorPart`); the house where it lay is `GameManager.PartHouse` (replicated). Under every next house by a blank wall of the hall (not by a stall) a **courier** waits — always the same person (`ReactorCourier`, `MetaRules.CourierHere`); E with the part in the backpack — the part goes to the camp (`Camp.PartDelivered`), the reactor has one more part (the reactor stages — `CampBuildingView`, M5/M8). A failed run — the part is lost, later it appears again | Items, Level, Sewer, Player | M–L |
-| M12 | ✅ 2026-12-04 (by calculation, not by play). **Balance.** The part distances were calculated from the drive prices (`RunSettings.Quotas` 240/320/420/540/680, then +160): it was 1000/3000/7000 — parts in the 5th, 7th and 11th house, the third almost unreachable; now **900/2200/4000** — the 4th, 6th, 8th house for one player (for a team the prices are higher — earlier; `Data/Config/Meta`). Stalls slightly more often: **40/50/60 %** by barracks level (a stall in every second or third sewer). The building thresholds (houses 1/3/7/15, store 50/150/350/750, barracks 1/3/7) and the camp stages (2/5/9) are kept — the user approved them, check by play. The step with a part is 0.75, a part in the fire is 2 grey cells. A cheat to check: a part from F4 → "Items" — the courier waits for it from the next house. What the reactor gives — `Docs/Backlog.md` MP1 | Config | S |
+| M12 | ✅ 2026-12-04 (by calculation, not by play). **Balance.** The part distances were calculated from the drive prices (`RunSettings.Quotas` 240/320/420/540/680, then +160): it was 1000/3000/7000 — parts in the 5th, 7th and 11th house, the third almost unreachable; then **900/2200/4000** — the 4th, 6th, 8th house for one player (for a team the prices are higher — earlier; `Data/Config/Meta`); since 2026-12-24, with the prices up by 40 % (335/450/590/755/950, then +225), **1260/3080/5600** — the same houses. Stalls slightly more often: **40/50/60 %** by barracks level (a stall in every second or third sewer). The building thresholds (houses 1/3/7/15, store 50/150/350/750, barracks 1/3/7) and the camp stages (2/5/9) are kept — the user approved them, check by play. The step with a part is 0.75, a part in the fire is 2 grey cells. A cheat to check: a part from F4 → "Items" — the courier waits for it from the next house. What the reactor gives — `Docs/Backlog.md` MP1 | Config | S |
 | M13 | ✅ 2026-12-04. **The chief and his tasks, light, clothes.** The chief at the HR tent with a "!" and calling phrases, by E — a task to the nearest goal on a sticky note visible to all (section 2); the camp hall is brighter; residents in knitted beanies and caps (`human.py` `beanie`, `cap`, hairstyles under them `<hairstyle>@beanie/@cap`), some with backpacks (`camp_backpack`, on the chest bone), three sit on the benches of the common table (`CampResident.Seated`, the sitting pose of `HumanRig`) | Level, Humans, UI | M |
 | M14 | ✅ 2026-12-04. **The new camp layout from the sketch.** A 3 × 3 room and the car bay behind a cordon of crates, three tunnels from the bay to three different locations, the zones: a board with chairs, barracks, a campfire with the newcomers' seat barrels (nickname on the barrel, they sit while choosing a look, the camera from the fire), the reactor in the middle, the food store with tables and racks by level, HR with the chief; models `camp_campfire`, `camp_chair`, `camp_seat` | Level, Game, Art | M |
+| M15 | 2026-12-25 (built, not played). **The bunker.** The camp becomes the team's bunker ([BunkerCamp.md](BunkerCamp.md)): nine rooms behind partitions with wide openings, the washroom's door, the blast gates and the cordon in the airlock; each building a station in its room with a part per level (`CampPlan.StationParts`, `BunkerBuilder`), the room pieces by stage; the AI's terminal instead of the chief, eight scavenged seats round the common room's rug, the rescued personnel in the quarters by the barracks' level; models `Tools/Blender/bunker_*.py`; doors posed open, not used; **not done:** the courier and the stalls under the houses as machines, the AI's sounds | Level, Game, Art | L |
 
 ### Order and dependencies
 

@@ -74,6 +74,10 @@ namespace Stealth.Player
         public PlayerCraftedGear CraftedGear => m_CraftedGearPart ??= new PlayerCraftedGear(this);
         public PlayerLoadout Loadout => m_LoadoutPart ??= new PlayerLoadout(this);
         public PlayerHand Hand => m_HandPart ??= new PlayerHand(this);
+        PlayerHandWork m_HandWorkPart;
+        public PlayerHandWork HandWork => m_HandWorkPart ??= new PlayerHandWork(this);
+        PlayerDeskSeat m_DeskSeatPart;
+        public PlayerDeskSeat DeskSeat => m_DeskSeatPart ??= new PlayerDeskSeat(this);
         public PlayerPlacement Placement => m_PlacementPart ??= new PlayerPlacement(this);
         public PlayerSafeCracking SafeCracking => m_SafeCrackingPart ??= new PlayerSafeCracking(this);
         public PlayerTerminals Terminals => m_TerminalsPart ??= new PlayerTerminals(this);
@@ -258,6 +262,12 @@ namespace Stealth.Player
             Captivity.CaptiveTuning = tuning.Captive;
             Ailments.AilmentTuning = tuning.Ailments;
             Motor.Landed += OnLanded;
+            Motor.Jumped += OnJumped;
+        }
+
+        void OnJumped()
+        {
+            if (IsOwner && IsSpawned) Noise.EmitNoise(Tuning.Player.Noise.JumpRadius);
         }
 
         void OnLanded(float impactSpeed)
@@ -418,11 +428,14 @@ namespace Stealth.Player
             var input = DevFlags.Autopilot ?? PlayerInputState.FromDevices(!freeCursor && !cracking);
             if (InHatch) input = new PlayerInputState { Look = input.Look };
             input = Ailments.AilInput(input);
+            DeskSeat.UpdateOwner(input.Move != Vector2.zero, Time.deltaTime);
+            var own = input; // (the step up to a thing is not one onto a ladder)
+            input = HandWork.StepUp(input, Time.deltaTime);
             EnterHatchIfNeeded();
             Motor.InHatch = InHatch;
-            Placement.UpdateLadder(input, Time.deltaTime);
+            Placement.UpdateLadder(own, Time.deltaTime);
             Placement.UpdatePassThrough();
-            Motor.Seated = SeatIndex >= 0 || Climbing || Choosing; // on the ladder: the view turns, the ladder moves the body; picking the look: on the seat by the fire
+            Motor.Seated = SeatIndex >= 0 || Climbing || Choosing || DeskSeat.Holds; // on the ladder: the view turns, the ladder moves the body; picking the look: on the edge of their bed; a console's chair moves it itself
             var pcGearCraftedMark = s_PcGearCrafted.Auto();
             UseActions.HoldLook();
             Loadout.UpdateGearMotion();
@@ -430,8 +443,10 @@ namespace Stealth.Player
             pcGearCraftedMark.Dispose();
             // carried by a robot or held in a place: the body stays there (the view still turns)
             if (Captivity.HoldCaptive()) input = new PlayerInputState { Look = input.Look };
-            else if (CrackingSafe != null && !menu && !Downed) // at a safe's dial: crouched before it, still (the mouse turns the dial)
-                Motor.Tick(new PlayerInputState { CrouchHeld = true }, true, false, Head, Camera, Time.deltaTime);
+            else if (CrackingSafe != null && !menu && !Downed) // at a safe's dial: crouched before it, still (the mouse turns the dial) but for the step up to it
+                Motor.Tick(new PlayerInputState { CrouchHeld = true, Move = HandWork.Walks ? input.Move : Vector2.zero }, true, false, Head, Camera, Time.deltaTime);
+            else if (UsingTerminal != null && (HandWork.Walks || UsingTerminal.HasDial) && !menu && !Downed) // the last steps up to a terminal; before a power dial crouched, once they are there (and not up again for a last step)
+                Motor.Tick(new PlayerInputState { Move = HandWork.Walks ? input.Move : Vector2.zero, CrouchHeld = input.CrouchHeld || (UsingTerminal.HasDial && (Motor.IsCrouching || !HandWork.SteppingUp)) }, true, false, Head, Camera, Time.deltaTime);
             else
             Motor.Tick(input, !menu && !Downed && !cracking, Downed, Head, Camera, Time.deltaTime);
             var pcDuctSeatMark = s_PcDuctSeat.Auto();
@@ -455,6 +470,7 @@ namespace Stealth.Player
             var pcInteractionsMark = s_PcInteractions.Auto();
             UpdateInteractions();
             pcInteractionsMark.Dispose();
+            HandWork.UpdateOwner(Time.deltaTime);
             var pcSoundsCalloutsFogMark = s_PcSoundsCalloutsFog.Auto();
             UseActions.WorkSounds();
             Callouts.UpdateCallouts();
@@ -559,11 +575,12 @@ namespace Stealth.Player
             if (Camera == null) return;
             if (!ReferenceEquals(UsingTerminal, null) && UsingTerminal == null) Terminals.StopTerminal(); // the house went away
             bool choosing = Choosing, carried = false;
-            if (UsingTerminal != null) Terminals.ShowTerminalView();
+            if (UsingTerminal != null) Terminals.ShowTerminalView(Time.unscaledDeltaTime);
             else if (choosing) Loadout.ShowChoosingView();
             else
             {
                 if (Loadout.ChoosingView) { Loadout.ChoosingView = false; Camera.transform.localPosition = Vector3.zero; Camera.transform.localRotation = Quaternion.identity; }
+                Terminals.LookBack(Time.unscaledDeltaTime);
                 Terminals.UpdateWatching();
                 carried = Watching == null && Captive == CaptiveKind.Carried && Captor != null;
                 if (carried) CarriedView.ShowCarriedView();
@@ -646,6 +663,9 @@ namespace Stealth.Player
         public bool InGoo { get; internal set; }
 
         public bool InSmoke { get; internal set; }
+
+        /// <summary>On its own feet, with nobody and nothing holding it: its hands and its place are its own.</summary>
+        internal bool Free => !Downed && !Netted && !InHatch && !Climbing && Captive == CaptiveKind.None;
 
         /// <summary>Owner: holding E in the net this frame - the body struggles (<see cref="BodyPose.Struggle"/>, seen by all).</summary>
         public bool Tearing { get; internal set; }
@@ -760,10 +780,10 @@ namespace Stealth.Player
             CraftedGear.TiredReplicated = (flags & 1) != 0;
         }
 
-        /// <summary>The class picked at the camp's HR tent (index in <see cref="ItemCatalog.ClassTools"/>; <see cref="MetaRules.NoPick"/>: none), server-decided, replicated.</summary>
+        /// <summary>The class picked at the crew rig (index in <see cref="ItemCatalog.ClassTools"/>; <see cref="MetaRules.NoPick"/>: none), server-decided, replicated.</summary>
         public int LoadoutClass { get; internal set; } = MetaRules.NoPick;
 
-        /// <summary>The start item picked at the camp's food storehouse (index in <see cref="ItemCatalog.StartItems"/>; <see cref="MetaRules.NoPick"/>: none), replicated.</summary>
+        /// <summary>The start item picked at the camp's Supplies (the dispenser) (index in <see cref="ItemCatalog.StartItems"/>; <see cref="MetaRules.NoPick"/>: none), replicated.</summary>
         public int LoadoutItem { get; internal set; } = MetaRules.NoPick;
 
         /// <summary>
@@ -921,13 +941,13 @@ namespace Stealth.Player
         /// </summary>
         public bool AtUpgrades { get; internal set; }
 
-        /// <summary>The seat of the car this player sits on (0 the driver's … 3), −1 = on foot (from the car's replicated seats).</summary>
+        /// <summary>The seat of the car this player sits on (0 the driver's), −1 = on foot (from the car's replicated seats).</summary>
         public int SeatIndex => TheCar != null ? TheCar.SeatOf(ClientId) : -1;
 
         public bool Driving => SeatIndex == 0;
 
         /// <summary>
-        /// Walking about in the car's saloon (the van's, <see cref="Vehicles.CarShell"/>): the owner's feet in the car's space,
+        /// Walking about inside the car (the van, <see cref="Vehicles.CarShell"/>): the owner's feet in the car's space,
         /// to the centimetre, replicated — every peer shows the body there, in the car as it sees it (the world place comes
         /// late behind a moving car); zero — not in it.
         /// </summary>

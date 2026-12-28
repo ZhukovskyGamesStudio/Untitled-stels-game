@@ -13,8 +13,8 @@ namespace Stealth.Configs
         public bool LevelMusic = true;
         [Tooltip("Office hum inside, gas wind outside.")]
         public float Ambience = 0.22f;
-        [Tooltip("The alarm's siren (on what raised it) and its speakers, up close: they are in the world now, heard from where they are.")]
-        public float Alarm = 0.45f;
+        [Tooltip("The voice that announces an alarm, up close to a loudspeaker.")]
+        public float Alarm = 0.8f;
         [Tooltip("The player's own steps (and own breath and cough) against a teammate's: you know you are walking, the steps you must hear are the others' (Tools/Audio/mix_report.py: at 0.8 your walk hid a guard's steps 6 m off).")]
         public float OwnSteps = 0.55f;
         public float Ui = 0.5f;
@@ -33,7 +33,7 @@ namespace Stealth.Configs
         public float MaxDistance = 24f;
         [Tooltip("Silent further than this (robot motors, laser hum).")]
         public float LoopMaxDistance = 11f;
-        [Tooltip("Silent further than this (the alarm's siren and speakers).")]
+        [Tooltip("Silent further than this (the loudspeakers that announce an alarm).")]
         public float AlarmMaxDistance = 30f;
         [Tooltip("Share of a sound that gets through one floor slab (robots upstairs / downstairs are muffled, not loud).")]
         public float ThroughFloor = 0.12f;
@@ -47,12 +47,10 @@ namespace Stealth.Configs
         public float LadderDown = 0.75f;
 
         [Header("Alarm and robots' lines")]
-        [Tooltip("The siren under a robot's line: this share of its volume while the line lasts.")]
-        [SerializeField] internal float AlarmUnderSpeech = 0.35f;
-        [Tooltip("Seconds the siren takes to pass from one speaker to another nearer the player (one is heard at a time).")]
-        public float SirenCrossfade = 0.6f;
-        [Tooltip("Another speaker takes the siren over only when it is this many times louder where the player stands.")]
-        [SerializeField] internal float SirenTakesOver = 1.2f;
+        [Tooltip("Seconds the announcement takes to pass from one loudspeaker to another nearer the player (one is heard at a time).")]
+        public float SpeakerCrossfade = 0.6f;
+        [Tooltip("Another loudspeaker takes the announcement over only when it is this many times louder where the player stands.")]
+        [SerializeField] internal float SpeakerTakesOver = 1.2f;
         [Tooltip("A robot's line goes over another's only when it is this many times louder for the player.")]
         public float LineLouder = 1.5f;
         [Tooltip("Seconds in which no other robot repeats a phrase one has just said.")]

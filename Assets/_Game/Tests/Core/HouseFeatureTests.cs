@@ -117,45 +117,81 @@ namespace Stealth.Tests
         [Test]
         public void TheCarsFloorTakesAnyNumberOfThingsLoose()
         {
-            var floor = new[] { Rect.MinMaxRect(-50f, 0f, 50f, 100f), Rect.MinMaxRect(60f, 0f, 90f, 30f) };
+            var floor = new[] { new CargoArea(Rect.MinMaxRect(-50f, 0f, 50f, 100f)), new CargoArea(Rect.MinMaxRect(60f, 0f, 90f, 30f)) };
+            bool OnFloor(CargoItem e) => floor.Any(a => a.Up == e.Up && a.Spot.Contains(new Vector2(e.X, e.Z)));
             byte one = (byte)Enumerable.Range(0, ItemCatalog.Shapes.Length).First(s => ItemCatalog.Cells(s) == 1);
             var bed = new Cargo();
 
             // let go on a clear floor: it lies where it was let go, turned as it was put
-            var first = bed.Put(one, 2, new Vector2(10f, 40f), Cargo.YawOf(90f), floor);
-            Assert.AreEqual(new Vector2(10f, 40f), first.Spot, "where it was let go (on the floor's grid)");
+            var first = bed.Put(one, 2, new Vector3(10f, 0f, 40f), Cargo.YawOf(90f), floor);
+            Assert.AreEqual(new Vector3(10f, 0f, 40f), first.Spot, "where it was let go (on the floor's grid)");
             var (position, rotation) = Cargo.Place(first);
             Assert.AreEqual(new Vector3(0.1f, 0f, 0.4f), position);
             Assert.AreEqual(90f, rotation.eulerAngles.y, 1.5f, "turned as it was put");
 
             // let go on it: the next one slides off to the nearest clear spot
-            var second = bed.Put(one, 2, new Vector2(10f, 40f), 0, floor);
-            Assert.GreaterOrEqual(Vector2.Distance(first.Spot, second.Spot), Cargo.Radius(one) * 2f - 1f, "clear of the first (to the whole centimetre it keeps)");
-            Assert.Less(Vector2.Distance(first.Spot, second.Spot), Cargo.Radius(one) * 2f + 7f, "but beside it");
+            var second = bed.Put(one, 2, new Vector3(10f, 0f, 40f), 0, floor);
+            Assert.GreaterOrEqual(Vector3.Distance(first.Spot, second.Spot), Cargo.Radius(one) * 2f - 1f, "clear of the first (to the whole centimetre it keeps)");
+            Assert.Less(Vector3.Distance(first.Spot, second.Spot), Cargo.Radius(one) * 2f + 7f, "but beside it");
 
             // let go off the floor (on a seat, on the cushion): onto the floor's nearest spot
-            var off = bed.Put(one, 0, new Vector2(55f, 80f), 0, floor);
-            Assert.IsTrue(floor.Any(r => r.Contains(off.Spot)), "on the floor");
+            var off = bed.Put(one, 0, new Vector3(55f, 0f, 80f), 0, floor);
+            Assert.IsTrue(OnFloor(off), "on the floor");
 
             // no end: a hundred things, every one on the floor, piled once there is no clear spot
-            for (int i = 0; i < 100; i++) bed.Put((byte)(i % 8), 1, new Vector2(0f, 50f), 0, floor);
+            for (int i = 0; i < 100; i++) bed.Put((byte)(i % 8), 1, new Vector3(0f, 0f, 50f), 0, floor);
             Assert.AreEqual(103, bed.Count);
-            foreach (var e in bed.Items) Assert.IsTrue(floor.Any(r => r.Contains(e.Spot)), $"{e.Spot} on the floor");
+            foreach (var e in bed.Items) Assert.IsTrue(OnFloor(e), $"{e.Spot} on the floor");
 
             // the biggest first, all of them
             var all = new Cargo();
-            all.PutAll(Enumerable.Range(0, 12).Select(i => ((byte)(i % 8), (byte)1)), new Vector2(0f, 50f), floor);
+            all.PutAll(Enumerable.Range(0, 12).Select(i => ((byte)(i % 8), (byte)1)), new Vector3(0f, 0f, 50f), floor);
             Assert.AreEqual(12, all.Count);
             Assert.GreaterOrEqual(ItemCatalog.Cells(all.Items[0].Shape), ItemCatalog.Cells(all.Items[11].Shape));
 
             // packed for the network, negative spots too; taken off
-            var item = new CargoItem { Shape = 5, Color = 3, X = -87, Z = 260, Yaw = 200 };
+            var item = new CargoItem { Shape = 5, Color = 3, X = -87, Z = 260, Yaw = 200, Up = 132 };
             Assert.AreEqual(item, CargoItem.Unpack(item.Pack()));
             int version = bed.Version;
             Assert.IsTrue(bed.Remove(first));
             Assert.AreEqual(-1, bed.IndexOf(first));
             Assert.Greater(bed.Version, version);
-            Assert.AreEqual(new Vector2(3f, 4f), Cargo.Settle(one, new Vector2(3f, 4f), null, bed.Items), "a car with no floor: where it was let go");
+            Assert.AreEqual(new Vector3(3f, 0f, 4f), Cargo.Settle(one, new Vector3(3f, 7f, 4f), null, bed.Items, out int on), "a car with no floor: where it was let go");
+            Assert.AreEqual(-1, on);
+        }
+
+        /// <summary>
+        /// Shelves over the floor: a thing let go over a board lands on it, one let go under it — on the floor there, one let go
+        /// elsewhere in the car — on the floor before the shelves are used; what is too tall for a shelf or longer than it goes to
+        /// the floor; a long thing lies along its shelf; things on one board do not push those on another aside.
+        /// </summary>
+        [Test]
+        public void AThingLetGoOverAShelfLandsOnIt()
+        {
+            var places = new[]
+            {
+                new CargoArea(Rect.MinMaxRect(0f, 0f, 60f, 150f), 0, 50f),
+                new CargoArea(Rect.MinMaxRect(0f, 0f, 45f, 150f), 60, 40f),
+                new CargoArea(Rect.MinMaxRect(0f, 0f, 40f, 150f), 110, 60f),
+            };
+            byte one = (byte)Enumerable.Range(0, ItemCatalog.Shapes.Length).First(s => ItemCatalog.Cells(s) == 1);
+            var bed = new Cargo();
+            Assert.AreEqual(60, bed.Put(one, 1, new Vector3(20f, 75f, 60f), 0, places).Up, "over the lower board");
+            Assert.AreEqual(110, bed.Put(one, 1, new Vector3(20f, 130f, 60f), 0, places).Up, "over the upper one");
+            Assert.AreEqual(0, bed.Put(one, 1, new Vector3(20f, 30f, 60f), 0, places).Up, "under the boards: the floor");
+            Assert.AreEqual(0, bed.Put(one, 1, new Vector3(200f, 100f, 60f), 0, places).Up, "aside of them: the floor first");
+            foreach (var e in bed.Items) Assert.IsTrue(places.First(a => a.Up == e.Up).Spot.Contains(new Vector2(e.X, e.Z)));
+            var again = bed.Put(one, 1, new Vector3(20f, 75f, 60f), 0, places);
+            Assert.IsTrue(again.Up == 60 && Vector3.Distance(again.Spot, bed.Items[0].Spot) >= Cargo.Radius(one) * 2f - 1f, "beside the one on the same board");
+
+            for (byte shape = 0; shape < ItemCatalog.Shapes.Length; shape++)
+            {
+                var size = ItemCatalog.ModelSize(shape) * 100f;
+                var item = new Cargo().Put(shape, 1, new Vector3(20f, 75f, 60f), 0, places);
+                var area = places.First(a => a.Up == item.Up);
+                if (places.Any(a => a.Takes(shape))) Assert.IsTrue(area.Takes(shape), $"{shape}: where it fits (its height {size.y:0} cm)");
+                if (size.x > 45f && item.Up == 60) Assert.AreEqual(90f, Mathf.Abs(Mathf.DeltaAngle(0f, item.Yaw * 360f / 256f)), 1.5f, $"{shape}, {size.x:0} cm long: along the shelf");
+            }
         }
 
         [Test]
@@ -174,7 +210,8 @@ namespace Stealth.Tests
             float yaw = 0f;
             for (int i = 0; i < 100; i++) yaw += turn.Step(new CarInput { Throttle = 0.5f, Steer = 1f }, 0.02f).yaw;
             Assert.Greater(yaw, 10f, "right turns right");
-            Assert.Less(turn.SteerLimit(10f), turn.SteerLimit(0f), "less lock at speed");
+            Assert.AreEqual(turn.SteerLimit(0f), turn.SteerLimit(turn.Settings.FullLockSpeed), 1e-3f, "all the lock at the speed a tunnel is turned into");
+            Assert.Less(turn.SteerLimit(10f), turn.SteerLimit(turn.Settings.FullLockSpeed), "less lock at speed");
             Assert.Less(turn.TurningRadius, 6f, "it turns round in the sewer's hall");
         }
 

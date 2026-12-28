@@ -69,14 +69,33 @@ namespace Stealth.Tests
                 float canLean = UnityEngine.Vector3.Angle(Shredder.FeedTurn(can, seed) * UnityEngine.Vector3.up, up);
                 Assert.That(UnityEngine.Mathf.Min(canLean, 180f - canLean), Is.LessThanOrEqualTo(Shredder.MaxTilt + 0.01f), $"seed {seed}: the can standing");
                 // standing on its end: half its height is about half its length (a little less as it leans)
-                float half = Shredder.HalfHeight(a, shovel);
+                float half = Shredder.HalfReach(a, shovel).y;
                 Assert.That(half, Is.InRange(0.5f * shovel.z * 0.97f, 0.5f * shovel.z + 0.5f * (shovel.x + shovel.y) * 0.25f), $"seed {seed}: its height in the mouth");
             }
             Assert.IsTrue(down && upEnd, "either end goes in first");
             Assert.AreEqual(Shredder.FeedTurn(shovel, 7), Shredder.FeedTurn(shovel, 7), "the same on every peer");
             Assert.AreNotEqual(Shredder.FeedTurn(shovel, 7), Shredder.FeedTurn(shovel, 8), "each its own way");
-            Assert.AreEqual(0.5f, Shredder.HalfHeight(UnityEngine.Quaternion.identity, new UnityEngine.Vector3(3f, 1f, 2f)), 1e-5f);
+            Assert.Less(UnityEngine.Vector3.Distance(new UnityEngine.Vector3(1.5f, 0.5f, 1f), Shredder.HalfReach(UnityEngine.Quaternion.identity, new UnityEngine.Vector3(3f, 1f, 2f))), 1e-5f);
         }
+
+        /// <summary>A thing over the mouth keeps off the funnel's cheeks and the press behind it; one too long for the room lies out over the open front.</summary>
+        [Test]
+        public void TheHeapKeepsOffTheFunnelsWalls()
+        {
+            foreach (var half in new[] { new UnityEngine.Vector3(0.05f, 0.01f, 0.05f), new UnityEngine.Vector3(0.12f, 0.1f, 0.16f), new UnityEngine.Vector3(0.1f, 0.03f, 0.6f), new UnityEngine.Vector3(0.45f, 0.1f, 0.1f) })
+                foreach (float x in new[] { -0.3f, 0f, 0.16f })
+                    foreach (float z in new[] { -0.2f, 0f, 0.16f })
+                    {
+                        var at = Shredder.InTheMouth(new UnityEngine.Vector3(x, 0.3f, z), half);
+                        Assert.GreaterOrEqual(at.z - half.z, -Shredder.RoomBack - 1e-4f, "clear of the press and the board behind the mouth");
+                        Assert.GreaterOrEqual(at.z, z, "only towards the open front");
+                        Assert.LessOrEqual(UnityEngine.Mathf.Abs(at.x) + half.x, UnityEngine.Mathf.Max(half.x, Shredder.RoomSide) + 1e-4f, "between the cheeks, or in the middle when too wide");
+                        Assert.AreEqual(0.3f, at.y, "its height is the heap's");
+                    }
+            var free = new UnityEngine.Vector3(0.1f, 0.02f, 0.05f);
+            Assert.AreEqual(free, Shredder.InTheMouth(free, new UnityEngine.Vector3(0.05f, 0.05f, 0.05f)), "what has room stays where it is");
+        }
+
         /// <summary>The van's bonnet shut over the heap: everything on it is done by the next tick, the lanes free for new things.</summary>
         [Test]
         public void FinishNowHandsOverTheWholeHeapOnTheNextTick()

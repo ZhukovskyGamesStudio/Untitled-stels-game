@@ -23,7 +23,7 @@ namespace Stealth.Tests
             {
                 var team = PlayerLooks.TeamColor(slot);
                 Assert.IsTrue(PlayerLooks.PartColor("Accent", slot, out var accent));
-                Assert.AreEqual(team, accent, "backpack, armband, lanyard or scarf");
+                Assert.AreEqual(team, accent, "the lanyard, the cable, the headphones' tape");
                 foreach (var part in new[] { "Body", "AccentHead", "EyeGlasses" })
                 {
                     Assert.IsTrue(PlayerLooks.PartColor(part, slot, out var c), part);

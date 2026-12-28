@@ -371,6 +371,7 @@ namespace Stealth.EditorTools
                     var go = LevelPrefabBuilder.PropObject(kind.ToString(), file, body, accent, eye, collider: !NoCollider.Contains(kind));
                     PaintTrim(go, trim);
                     if (kind == PropKind.HandDryer) DressDryer(go);
+                    if (kind == PropKind.OperatorChair) LevelPrefabBuilder.Rolling(go, 0.475f); // (the foam at 0.505 gives: office_seating2.py)
                     if (PropOpening.Opens.Contains(kind)) LevelPrefabBuilder.Opening(go, kind); // (one list of what opens: the furnisher's — two lists had drifted apart)
                     if (EmptyInside.Contains(kind)) go.GetComponent<Stealth.Items.Storage>().NoLoot = true;
                     if (kind == PropKind.DrugDispenser) LockLikeASafe(go);
@@ -384,7 +385,7 @@ namespace Stealth.EditorTools
                     if (kind == PropKind.MagazineRack) FillerBuilder.SpotStandIns(go, "magazine"); // a muted magazine in every slot the real one is not in
                     if (kind == PropKind.ShoeRack) FillerBuilder.ShoeRackSpots(go);             // the real boots on top (nothing grey on the tiers)
                     // (no garments on the hall's hooks: they looked like things to take)
-                    if (FurnitureLamps.TryGetValue(kind, out var lamp)) FurnitureLamp(go, lamp);
+                    OwnLamp(go, kind);
                     if (kind == PropKind.SideTable) SwitchedLamp(go);
                     if (WorkLights.TryGetValue(kind, out var work)) WorkLightOn(go, work);
                     return go;
@@ -480,6 +481,12 @@ namespace Stealth.EditorTools
         // (the eye's light in the shade: 0.5 until 2026-12-15 put ~8700 lx on the table top under it, 5–10× a bedside lamp's
         // 470–800 lm; at 0.15 the top under it gets ~2600 lx and the wall a metre off ~70 lx, as a real one)
         const float PictureShare = 0.15f, PictureAngle = 150f;
+
+        /// <summary>The light of the lamp that is part of this kind of furniture, if it has one.</summary>
+        internal static void OwnLamp(GameObject go, PropKind kind)
+        {
+            if (FurnitureLamps.TryGetValue(kind, out var lamp)) FurnitureLamp(go, lamp);
+        }
 
         /// <summary>Hangs a small light over the glowing parts (Eye*) of a piece of furniture: a pool under its lamp, seen by robots.</summary>
         static void FurnitureLamp(GameObject go, LampLook look)

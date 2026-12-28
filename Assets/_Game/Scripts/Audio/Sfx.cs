@@ -24,7 +24,7 @@ namespace Stealth.Audio
             if (clip != null && TheAudioDirector != null) TheAudioDirector.PlayAt(clip, position, volume, group, pitch);
         }
 
-        /// <summary>A device's spoken line (its earlier one is cut; the robots wait for it and the siren drops under it).</summary>
+        /// <summary>A device's spoken line (its earlier one is cut; the robots wait for it).</summary>
         public static void Line(RobotMouth mouth, AudioClip clip)
         {
             if (clip != null && mouth != null && TheAudioDirector != null) TheAudioDirector.SayLine(mouth, clip);

@@ -100,7 +100,7 @@ namespace Stealth.Game
             if (upgrade == CarUpgrade.Teleport) m_Game.CarExtras.FillTeleport(); // (it comes charged)
             m_Game.Stats.NoteServer(player, StatKind.Pickups);
             m_Game.Banner(Loc.Pack("banner.car_upgraded", player.Nick, "@" + GameManager.UpgradeKey(upgrade), next));
-            m_Game.Features.SoundServer(Audio.GameSound.Craft, player.transform.position + Vector3.up); // (every peer hears it)
+            m_Game.Features.SoundServer(Audio.GameSound.Craft, player.transform.position + Vector3.up, player); // (every peer hears it)
         }
 
         /// <summary>Server: a new run — no upgrades, the storage robot's box back to its own size.</summary>

@@ -37,6 +37,8 @@ namespace Stealth.Game
             public List<InventoryEntry> Items { get; init; }
             public Vector3 Position { get; init; }
             public float Yaw { get; init; }
+            /// <summary>They sat in a console's chair, drawn up under the desk, or were on their way into it: nobody can stand there.</summary>
+            public bool Sat { get; init; }
             public int House { get; init; }
             /// <summary>Hurt legs and lungs carry over a reconnect: leaving and joining again heals nothing.</summary>
             public Trauma Traumas { get; init; }
@@ -54,6 +56,7 @@ namespace Stealth.Game
                 Items = inventory.SnapshotServer(),
                 Position = player.transform.position,
                 Yaw = player.transform.eulerAngles.y,
+                Sat = player.Pose == BodyPose.Sit || player.HandWork.KeysAt >= 0,
                 House = ActiveLevel.Layout != null ? ActiveLevel.Layout.Seed : 0,
                 Phase = m_Game.Phase,
                 Traumas = player.Traumas,
@@ -70,7 +73,9 @@ namespace Stealth.Game
             bool sameHouse = m_Game.Phase == RunPhase.Playing && left.Phase == RunPhase.Playing && ActiveLevel.Layout != null && ActiveLevel.Layout.Seed == left.House;
             if (sameHouse)
             {
-                player.Placement.PlaceServer(left.Position + Vector3.up * 0.05f, left.Yaw);
+                var at = left.Position;
+                if (left.Sat && Unstuck.FindSpot(at, PlayerController.BodyRadius, PlayerController.StandHeight, null, out var beside)) at = beside;
+                player.Placement.PlaceServer(at + Vector3.up * 0.05f, left.Yaw);
                 return;
             }
             var host = LocalPlayer;

@@ -37,6 +37,24 @@ namespace Stealth.Level
             return list;
         }
 
+        /// <summary>Every broken model and look-alike of the containers (<see cref="PropLooks"/>).</summary>
+        public static List<(PropKind kind, byte look)> Looks()
+        {
+            var list = new List<(PropKind, byte)>();
+            foreach (var kind in PropLooks.Kinds())
+                foreach (byte look in PropLooks.Of(kind)) list.Add((kind, look));
+            return list;
+        }
+
+        /// <summary>What stands on the platform: every kind, then the containers' other models, a kind's together.</summary>
+        public static List<(PropKind kind, byte look)> Pieces()
+        {
+            var list = new List<(PropKind, byte)>();
+            foreach (var kind in Kinds()) list.Add((kind, PropLooks.Works));
+            list.AddRange(Looks());
+            return list;
+        }
+
         /// <summary>Pieces in a row of a grid of <paramref name="count"/>: as square as it gets.</summary>
         public static int Columns(int count) => Mathf.Max(1, Mathf.CeilToInt(Mathf.Sqrt(Mathf.Max(count, 1))));
 

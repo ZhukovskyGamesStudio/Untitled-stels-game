@@ -107,7 +107,7 @@ namespace Stealth.Game
         /// </summary>
         public static readonly Vector3 InDen = new(-0.152f, 0.006f, -0.080f);
 
-        /// <summary>Where it sleeps in the car (its den: the van's cushion in the back corner; else the bed by the tailgate), or null without a car.</summary>
+        /// <summary>Where it sleeps in the car (its den: the van's bed under the crates; else the bed by the tailgate), or null without a car.</summary>
         public static Vector3? TrunkSpot()
         {
             var car = TheCar;
@@ -115,15 +115,16 @@ namespace Stealth.Game
             return car != null && car.Bed != null ? car.Bed.TransformPoint(new Vector3(0.45f, 0.02f, 0.4f)) : null;
         }
 
-        /// <summary>The car's place it sleeps by: +Z into the car, it hops out along −Z (the den, or the bed), or null.</summary>
+        /// <summary>The car's place it sleeps in, facing its −Z (the den, or the bed by the tailgate), or null.</summary>
         public static Transform Berth => TheCar == null ? null : TheCar.Den != null ? TheCar.Den : TheCar.Bed;
 
-        /// <summary>The floor behind the tailgate it hops down to (and up from), on the navmesh, or null.</summary>
+        /// <summary>The floor behind the tailgate or the van's rear doors it hops down to (and up from), on the navmesh, or null.</summary>
         static Vector3? Tailgate()
         {
             var berth = Berth;
             if (berth == null) return null;
-            var p = berth.position - berth.forward * StorageBotRules.TailgateStep;
+            var car = TheCar;
+            var p = car.Den != null ? car.BehindDoors(berth.position, StorageBotRules.RearDoorsStep) : berth.position - berth.forward * StorageBotRules.TailgateStep;
             return NavMesh.SamplePosition(p, out var hit, 1.5f, NavMesh.AllAreas) ? hit.position : null;
         }
 

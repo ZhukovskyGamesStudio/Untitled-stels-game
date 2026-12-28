@@ -18,7 +18,6 @@ MonoBehaviour:
     LegSwing: 25
     Lean: 0
     Bob: 0
-  AlarmRadius: 30
   AlarmCooldown: 6
   ForgetRate: 0.6
   BeamHeight: 0.38

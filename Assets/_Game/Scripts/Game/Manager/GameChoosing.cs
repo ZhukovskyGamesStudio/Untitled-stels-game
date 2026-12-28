@@ -17,11 +17,11 @@ namespace Stealth.Game
 {
     /// <summary>
     /// The camp of survivors (the run's first sewer, before the first drive) and its start screen: nobody waits for anybody.
-    /// A player who joins while the team is in the camp sits down on their seat by the campfire (<see cref="CampPlan.Seat"/>,
-    /// a keg with their name) and picks their look, the camera looking at them from the fire (<see cref="PlayerController.Choosing"/>,
+    /// A player who joins while the team is in the camp sits down on the edge of their bed in the bunkroom (<see cref="CampPlan.Seat"/>,
+    /// their name taped on it) and picks their look, the camera looking at them from across the room (<see cref="PlayerController.Choosing"/>,
     /// <see cref="PickingRules"/>); then they get up and walk off, others walk about meanwhile. The run begins when everyone
     /// sits in the car and it drives into a tunnel (<see cref="AllAboard"/>: one still picking is not sitting). A new run
-    /// after a failed one brings everyone back to the campfire, standing by their seats.
+    /// after a failed one brings everyone back to the bunkroom, standing by their beds.
     /// </summary>
     public sealed class GameChoosing
     {
@@ -38,14 +38,14 @@ namespace Stealth.Game
         /// <summary>Players the server has seen join (the ones in the camp picked their look on joining).</summary>
         readonly HashSet<PlayerController> m_Greeted = new();
 
-        /// <summary>A new run began: the team goes to the campfire once the camp is there.</summary>
+        /// <summary>A new run began: the team goes to the bunkroom once the camp is there.</summary>
         bool m_PlaceTeam;
 
         /// <summary>The camp's sewer, built (null anywhere else).</summary>
         internal static SewerLocation CampSewer => TheSewer is { } s && s.Plan?.Camp != null && s.Built ? s : null;
 
         /// <summary>
-        /// Server, every frame: a new run's team to the campfire; a player new to the session — in the camp, they sit down
+        /// Server, every frame: a new run's team to the bunkroom; a player new to the session — in the camp, they sit down
         /// on their seat and pick their look first; anywhere else (a house, a drive) they come in as they are.
         /// </summary>
         internal void UpdateChoosingServer()
@@ -68,10 +68,10 @@ namespace Stealth.Game
             }
         }
 
-        /// <summary>Server, a new run: the team stands by its seats at the campfire.</summary>
+        /// <summary>Server, a new run: the team stands by its beds in the bunkroom.</summary>
         internal void PlaceTeamInCampServer() => m_PlaceTeam = true;
 
-        /// <summary>Every peer: where the start screen's camera stands for <paramref name="p"/> — at the fire, looking at their seat (false: no camp).</summary>
+        /// <summary>Every peer: where the start screen's camera stands for <paramref name="p"/> — out in the bunkroom, looking at them on their bed (false: no camp).</summary>
         public bool ChoosingCamera(PlayerController p, out Vector3 position, out Quaternion rotation)
         {
             var sewer = CampSewer;
@@ -79,7 +79,8 @@ namespace Stealth.Game
             rotation = Quaternion.identity;
             if (sewer == null || p == null) return false;
             var camp = sewer.Plan.Camp;
-            var (at, look) = PickingRules.Camera(camp.Fire, CampPlan.SeatWay(CampPlan.SeatOf(p.ClientId)));
+            int seat = CampPlan.SeatOf(p.ClientId);
+            var (at, look) = PickingRules.Camera(camp.Seat(seat).at, camp.BedFront(seat));
             position = sewer.transform.TransformPoint(at);
             rotation = sewer.transform.rotation * look;
             return true;

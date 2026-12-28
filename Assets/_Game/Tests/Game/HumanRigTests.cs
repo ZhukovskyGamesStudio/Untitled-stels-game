@@ -1,15 +1,124 @@
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Stealth.Configs;
 using Stealth.Player;
 using UnityEngine;
 using UnityEngine.Rendering;
+using ChargePower = Stealth.Level.ChargePower;
+using ConsoleSeats = Stealth.Level.ConsoleSeats;
+using DeskChair = Stealth.Level.DeskChair;
+using PropKind = Stealth.Level.PropKind;
+using PropPlacement = Stealth.Level.PropPlacement;
+using SecurityTerminal = Stealth.Level.SecurityTerminal;
+using TerminalKind = Stealth.Level.TerminalKind;
 
 namespace Stealth.Tests
 {
     /// <summary>The rigged humans shown instead of the player model: real-size people of four departments that can move.</summary>
     public class HumanRigTests
     {
+        /// <summary>
+        /// The strands' picture is imported as hair needs it (HumansBuilder.ConfigureHumanTextures; its own settings were once written for a
+        /// name the search never found): a card seen along its length stays sharp, and the three numbers in its colours apart.
+        /// </summary>
+        [Test]
+        public void TheStrandsPictureIsImportedForHair()
+        {
+            foreach (var picture in new[] { "hair_strands", "hair_locks" })
+            {
+                var strands = (UnityEditor.TextureImporter)UnityEditor.AssetImporter.GetAtPath($"Assets/_Game/Art/Textures/Humans/{picture}.png");
+                Assert.IsTrue(strands.mipmapEnabled && strands.sRGBTexture, picture);
+                Assert.GreaterOrEqual(strands.anisoLevel, 8, $"{picture}: cards seen along their length are what a head of hair is made of");
+                Assert.AreEqual(TextureWrapMode.Clamp, strands.wrapMode, picture);
+                Assert.AreEqual(UnityEditor.TextureImporterCompression.CompressedHQ, strands.textureCompression, $"{picture}: three numbers a texel, not a colour");
+            }
+        }
+
+        /// <summary>
+        /// A hairstyle grown strand by strand (cut out of hair_locks) has its hairs counted — the shade inside it, in the third and fourth
+        /// UV (Stealth/Hair, Deep); lost on the way through the model file, the hair is lit through and through. By the light's way they are
+        /// counted in the card's own axes: the import must read the same ones off the picture, or the shade falls on the wrong side.
+        /// </summary>
+        [Test]
+        public void HairGrownStrandByStrandKnowsItsOwnShade()
+        {
+            int seen = 0;
+            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/_Game/Prefabs/Player" }))
+                foreach (var r in UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid)).GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    if (r.sharedMaterial == null || !r.sharedMaterial.HasProperty("_Absorb")) continue;
+                    bool grown = r.sharedMaterial.GetTexture("_BaseMap")?.name == "hair_locks";
+                    Assert.AreEqual(r.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord2), grown,
+                        $"{r.name} of {r.sharedMesh.name}: its cards are cut out of the other hair picture (the material is older than the model: Tools/dev.sh humans)");
+                    if (!grown) continue;
+                    seen++;
+                    var count = new List<Vector2>();
+                    var way = new List<Vector2>();
+                    r.sharedMesh.GetUVs(2, count);
+                    r.sharedMesh.GetUVs(3, way);
+                    Assert.AreEqual(r.sharedMesh.vertexCount, count.Count, $"{r.name} of {r.sharedMesh.name}: its hairs are not counted");
+                    Assert.AreEqual(r.sharedMesh.vertexCount, way.Count, $"{r.name} of {r.sharedMesh.name}: … by the light's way");
+                    Assert.Greater(count.Max(c => c.x), 5f, $"{r.name}: nothing lies deep in it");
+                    Assert.Greater(r.sharedMaterial.GetFloat("_Absorb"), 0f, r.sharedMaterial.name);
+                    Assert.Greater(DeeperInwardsShare(r.sharedMesh, count, way), 0.7f, $"{r.sharedMesh.name}: more hairs lie towards the head than away from it");
+                    Assert.Less(MirroredShare(r.sharedMesh), 0.15f, $"{r.sharedMesh.name}: cards whose hairs the shader takes to run the other way");
+                }
+            Assert.Greater(seen, 90, "every hairstyle, each with its hat versions, and the beard are grown (Tools/Blender/human_pilot/build.sh)");
+        }
+
+        /// <summary>
+        /// Every hair material has the hair's own highlight: started as URP's Lit, they kept Lit's <c>_SpecColor</c>, a dark grey, under the
+        /// same name, and no hair shone.
+        /// </summary>
+        [Test]
+        public void EveryHairMaterialShines()
+        {
+            int seen = 0;
+            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("t:Material", new[] { "Assets/_Game/Data/Styles/Humans" }))
+            {
+                var m = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                if (m.shader.name != "Stealth/Hair") continue;
+                seen++;
+                Assert.Greater(m.GetColor("_SpecColor").maxColorComponent, 0.9f, m.name);
+                Assert.Greater(m.GetFloat("_SpecStrength"), 0f, m.name);
+            }
+            Assert.Greater(seen, 50, "the hair materials are looked for where they are");
+        }
+
+        /// <summary>The share of hair's points at which the hairs, counted by the light's way in the shader's own axes, grow in number towards the head.</summary>
+        static float DeeperInwardsShare(Mesh mesh, List<Vector2> count, List<Vector2> way)
+        {
+            var (v, n, t) = (mesh.vertices, mesh.normals, mesh.tangents);
+            Vector3 middle = mesh.bounds.center;
+            int inwards = 0, all = 0;
+            for (int i = 0; i < v.Length; i++)
+            {
+                if (count[i].y == 0f && way[i] == Vector2.zero) continue;       // (the felt on the scalp: as dark from every side)
+                Vector3 more = (Vector3)t[i] * count[i].y + Vector3.Cross(n[i], t[i]) * (t[i].w * way[i].x) + n[i] * way[i].y;
+                all++;
+                if (Vector3.Dot(more, n[i] + (v[i] - middle).normalized) < 0f) inwards++;
+            }
+            return inwards / Mathf.Max(1f, all);
+        }
+
+        /// <summary>The share of a mesh's triangles on which "along the picture" as a shader makes it — cross(normal, tangent) · w — is not where the picture's v runs.
+        /// (Never none: a card that twists shows its back for a stretch, while its normals go on looking out of the hair.)</summary>
+        static float MirroredShare(Mesh mesh)
+        {
+            var (v, n, t, uv, tri) = (mesh.vertices, mesh.normals, mesh.tangents, mesh.uv, mesh.triangles);
+            int bad = 0;
+            for (int i = 0; i < tri.Length; i += 3)
+            {
+                int a = tri[i], b = tri[i + 1], c = tri[i + 2];
+                Vector2 d1 = uv[b] - uv[a], d2 = uv[c] - uv[a];
+                float det = d1.x * d2.y - d2.x * d1.y;
+                Vector3 up = ((v[c] - v[a]) * d1.x - (v[b] - v[a]) * d2.x) * Mathf.Sign(det);
+                if (Vector3.Dot(Vector3.Cross(n[a], t[a]) * t[a].w, up) < 0f) bad++;
+            }
+            return bad / (tri.Length / 3f);
+        }
+
         [Test]
         public void HeadFollowsThePitchWithinLimits()
         {
@@ -67,7 +176,7 @@ namespace Stealth.Tests
             Assert.IsFalse(HumanMath.Carries(false, false, false, BodyPose.None), "nothing in the hand");
             Assert.IsFalse(HumanMath.Carries(true, true, false, BodyPose.None), "lying");
             Assert.IsFalse(HumanMath.Carries(true, false, true, BodyPose.None), "driving (the hands on the wheel)");
-            Assert.IsTrue(HumanMath.Carries(true, false, false, HumanMath.Shown(BodyPose.None, false, true)), "seated, not driving (a passenger, the barrel by the fire): the hand holds its thing");
+            Assert.IsTrue(HumanMath.Carries(true, false, false, HumanMath.Shown(BodyPose.None, false, true)), "seated, not driving (a passenger, a newcomer's seat): the hand holds its thing");
             Assert.IsTrue(HumanMath.Carries(true, false, false, BodyPose.Work), "at work the right hand keeps its tool (the left one works)");
             Assert.IsFalse(HumanMath.Carries(true, false, false, BodyPose.Terminal), "both hands on the keys");
             Assert.IsFalse(HumanMath.Carries(true, false, false, BodyPose.Ladder), "on the rungs");
@@ -108,7 +217,8 @@ namespace Stealth.Tests
             Assert.AreEqual(2f, HumanMath.StrideRate(50f, false), "not a blur");
             Assert.AreEqual(1.6f, HumanMath.StrideRate(HumanMath.CrouchTakeSpeed * 1.6f, true), 1e-4f, "crouched: by the crouched walk's speed");
             Assert.Less(HumanMath.WalkTakeSpeed, HumanMath.RunTakeSpeed);
-            Assert.Less(HumanMath.CrouchTakeSpeed, HumanMath.WalkTakeSpeed);
+            Assert.Less(HumanMath.StrideRate(new MovementSettings().CrouchSpeed, true), 1.3f,
+                "sneaking is long slow steps, not a scurry (the user, 2026-12-24: it ran the take at nearly twice its rate)");
             Assert.IsTrue(HumanMath.Planted(false, false, BodyPose.None));
             Assert.IsTrue(HumanMath.Planted(false, false, BodyPose.Work));
             Assert.IsFalse(HumanMath.Planted(false, true, BodyPose.None), "seated");
@@ -295,6 +405,375 @@ namespace Stealth.Tests
             }
         }
 
+        /// <summary>
+        /// Up off the knees after low work the hips only rise: a hand let go by the floor asked the body down again after
+        /// the place it came from, and the legs sank through the floor for a moment.
+        /// </summary>
+        [Test]
+        public void GettingUpFromTheKneesTheHipsOnlyRise()
+        {
+            const float dt = 1f / 30f;
+            var go = Object.Instantiate(GameConfig.Load().Styles.PlayerHumans[0]);
+            try
+            {
+                go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var rig = go.GetComponent<HumanRig>();
+                var animator = rig.Animator;
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                animator.Rebind();
+                void Step(BodyPose pose, bool works)
+                {
+                    rig.Pose(0f, false, false, 60f, pose: pose);
+                    if (works)
+                    {
+                        rig.Reach.Touch(true, new Vector3(-0.15f, 0.3f, 0.3f), Vector3.up, HandShape.Flat, true);
+                        rig.Reach.Want(false, new Vector3(0.05f, 0.25f, 0.4f), null);
+                    }
+                    animator.Update(dt);
+                    rig.AfterAnimation(dt);
+                }
+                for (int i = 0; i < 15; i++) Step(BodyPose.None, false);
+                float standing = rig.Hips.position.y;
+                for (int i = 0; i < 60; i++) Step(BodyPose.Kneel, true);
+                float last = rig.Hips.position.y;
+                Assert.Less(last, 0.6f * standing, "down on the knees");
+                for (int i = 0; i < 45; i++)
+                {
+                    Step(BodyPose.None, false);
+                    float now = rig.Hips.position.y;
+                    Assert.Greater(now, last - 0.015f, $"the hips go down again {i * dt:0.00} s after the work");
+                    last = now;
+                }
+                Assert.AreEqual(standing, last, 0.03f, "up again");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        /// <summary>
+        /// A hand held ready at a low keypad, then its first key: the body goes down to it, but the owner's view with it only
+        /// as fast as a person stoops — it was thrown down half a metre in one frame — and up again the same way.
+        /// </summary>
+        [Test]
+        public void TheOwnersViewNeverJumpsWhenTheBodyStoops()
+        {
+            const float dt = 1f / 30f;
+            var go = Object.Instantiate(GameConfig.Load().Styles.PlayerHumans[0]);
+            var head = new GameObject("View").transform;
+            try
+            {
+                go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var rig = go.GetComponent<HumanRig>();
+                var animator = rig.Animator;
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                animator.Rebind();
+                rig.Eyes = head;
+                var key = new Vector3(0.05f, 0.45f, 0.55f);
+                float worst = 0f, lowest = float.MaxValue;
+                float Step(ReachPace? pace, bool counts)
+                {
+                    float was = head.position.y;
+                    head.SetPositionAndRotation(new Vector3(0f, 1.6f, 0f) + rig.ViewLean, Quaternion.Euler(50f, 0f, 0f));
+                    if (counts) worst = Mathf.Max(worst, Mathf.Abs(head.position.y - was));
+                    lowest = Mathf.Min(lowest, head.position.y);
+                    rig.Pose(0f, false, false, 50f);
+                    if (pace.HasValue) rig.Reach.Touch(false, key, Vector3.back, HandShape.Point, pace: pace.Value);
+                    animator.Update(dt);
+                    rig.AfterAnimation(dt);
+                    return head.position.y;
+                }
+                for (int i = 0; i < 10; i++) Step(null, false);
+                for (int i = 0; i < 30; i++) Step(new ReachPace { Time = 0.2f, Mark = 1, Steady = true }, true);
+                Assert.Greater(lowest, 1.5f, "it goes down for a look already");
+                for (int i = 0; i < 45; i++) Step(new ReachPace { Time = 0.2f, Mark = 2, Steady = true, Stoops = true, Lean = HandWorkRules.PressLean }, true);
+                Assert.Less(lowest, 1.3f, "it does not go down to the key");
+                float up = 0f;
+                for (int i = 0; i < 60; i++) up = Step(null, true);
+                Assert.Greater(up, 1.57f, "it stays down after the hand is back");
+                Assert.Less(worst, 0.13f, $"the view jumps {worst * 100f:0} cm in one frame");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(head.gameObject);
+            }
+        }
+
+        /// <summary>
+        /// At a console its owner sees their own hands on the keys, from its chair and on their feet, whoever they are — with the
+        /// chair a little farther off the hands stayed in the lap — and the view does not rock as they type. On their feet they walk up
+        /// crouched: the view gets up with the head, the arms do not trail behind the body, the wrists are not flung over.
+        /// </summary>
+        [Test]
+        public void TheTypistsHandsAreOnTheKeys([Values(0, 1, 2, 3)] int department, [Values(false, true)] bool seated)
+        {
+            const float dt = 1f / 30f;
+            GameObject Make(string name) => Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{name}.prefab"));
+            GameObject desk = Make("Terminal"), chair = Make("OperatorChair"), go = Object.Instantiate(GameConfig.Load().Styles.PlayerHumans[department]);
+            var head = new GameObject("View").transform;
+            try
+            {
+                var terminal = desk.GetComponent<SecurityTerminal>();
+                terminal.Configure(0, TerminalKind.Hacking);
+                var at = seated ? ConsoleSeats.UpTo(new PropPlacement { Kind = PropKind.Terminal }) : terminal.Keyboard.position + Vector3.forward * HandWorkRules.BeforeKeys;
+                at.y = 0f;
+                var place = at;
+                float sink = seated ? PlayerUseActions.ModelUnderSeat - chair.GetComponent<DeskChair>().SeatTop : 0f;
+                go.transform.SetPositionAndRotation(at + Vector3.down * sink, Quaternion.Euler(0f, 180f, 0f));
+                var rig = go.GetComponent<HumanRig>();
+                rig.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                rig.Animator.Rebind();
+                rig.Eyes = head;
+                rig.AtDesk = rig.Passenger = seated;
+                rig.SeatFloor = sink;
+                float low = float.MaxValue, high = float.MinValue, walks = seated ? 0f : 0.6f;
+                var elbows = new[] { -1f, -1f };
+                for (int i = -20; i < 180; i++)
+                {
+                    bool types = i >= 0;
+                    if (types) walks = Mathf.Max(0f, walks - 1.1f * dt);
+                    at.z = place.z + walks;
+                    go.transform.position = at + Vector3.down * sink;
+                    head.SetPositionAndRotation(new Vector3(at.x, rig.EyeHeight > 0f ? rig.EyeHeight - sink : 1.6f, at.z) + rig.ViewLean, Quaternion.Euler(35f, 180f, 0f));
+                    rig.Work.Play(types ? new HandAct(HandJob.Keys, false, default, 0, 1) : default, terminal);
+                    rig.Work.Step(dt, float.NaN, 4f, false, default, default);
+                    rig.Pose(0f, !types && !seated, false, 35f, seated, seated ? BodyPose.Sit : walks > 0.25f ? BodyPose.None : BodyPose.Terminal);
+                    rig.Animator.Update(dt);
+                    rig.AfterAnimation(dt);
+                    if (!seated && types)
+                    {
+                        foreach (bool left in new[] { true, false })
+                        {
+                            Transform hand = left ? rig.m_HandL : rig.HandR, fore = left ? rig.m_ForearmL : rig.m_ForearmR;
+                            float ahead = Vector3.Dot(hand.position - rig.Hips.position, go.transform.forward);
+                            Assert.Greater(ahead, -0.2f, $"the {(left ? "left" : "right")} hand is {-ahead * 100f:0} cm behind the body {i * dt:0.00} s after E");
+                            float bent = Quaternion.Angle(fore.rotation * rig.Forearms.First(f => f.Bone == fore).HandRest, hand.rotation);
+                            Assert.Less(bent, 75f, $"the {(left ? "left" : "right")} wrist is bent {bent:0} degrees {i * dt:0.00} s after E");
+                            float elbow = Vector3.Angle(fore.position - fore.parent.position, hand.position - fore.position), was = elbows[left ? 0 : 1];
+                            if (was >= 0f) Assert.Less(Mathf.Abs(elbow - was), 35f, $"the {(left ? "left" : "right")} elbow jumped from {was:0} to {elbow:0} degrees in a frame {i * dt:0.00} s after E");
+                            elbows[left ? 0 : 1] = elbow;
+                        }
+                        float under = rig.EyesNow().y - head.position.y;
+                        if (i >= 25) Assert.Less(Mathf.Abs(under), 0.12f, $"the view is {under * 100f:0} cm under the eyes {i * dt:0.00} s after E");
+                    }
+                    if (i < 90) continue;
+                    low = Mathf.Min(low, head.position.y);
+                    high = Mathf.Max(high, head.position.y);
+                    foreach (bool left in new[] { true, false })
+                    {
+                        Assert.IsTrue(rig.Reach.Reaching(left), $"the {(left ? "left" : "right")} hand is not at the keys after {i * dt:0.0} s");
+                        float off = ((left ? rig.m_HandL : rig.HandR).position - rig.Reach.Goal(left, out _)).magnitude;
+                        Assert.Less(off, 0.02f, $"the {(left ? "left" : "right")} hand is {off * 100f:0} cm short of the keys");
+                    }
+                }
+                Assert.Less(high - low, 0.045f, $"the view rocks {(high - low) * 100f:0} cm up and down");
+            }
+            finally
+            {
+                foreach (var o in new[] { desk, chair, go, head.gameObject }) Object.DestroyImmediate(o);
+            }
+        }
+
+        /// <summary>
+        /// Crouched before a charging room's power dial: the right hand takes the knob, turns with it to a new setting — the knob does not
+        /// stir before the hand is on it —, then waits beside it, the pointer to be read; whoever is short or tall, before their own eyes
+        /// and (<paramref name="seen"/>) before a teammate's.
+        /// </summary>
+        [Test]
+        public void AHandTurnsThePowerDial([Values(0.93f, 1f, 1.07f)] float size, [Values(false, true)] bool seen)
+        {
+            const float dt = 1f / 30f;
+            GameObject stand = Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Props/Terminal.prefab")), go = Object.Instantiate(GameConfig.Load().Styles.PlayerHumans[0]);
+            go.transform.localScale *= size;
+            var (head, mesh) = (new GameObject("View").transform, new Mesh());
+            try
+            {
+                var terminal = stand.GetComponent<SecurityTerminal>();
+                terminal.Configure(0, TerminalKind.Overload);
+                terminal.PoseDial(dt);
+                var at = terminal.KnobPoint + terminal.KnobOutward * (HandWorkRules.BeforeKnob + PlayerHandWork.Near);
+                at.y = 0f;
+                go.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, 180f, 0f));
+                var rig = go.GetComponent<HumanRig>();
+                rig.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                rig.Animator.Rebind();
+                rig.Eyes = seen ? null : head;
+                var act = new HandAct(HandJob.Keys, false, default, 0, 0);
+                var hand = Vector3.zero;
+                float before = terminal.KnobTurn, onAt = -1f, turnedAt = -1f;
+                int held = 0, after = 0;
+                const int touched = 30, beside = 140, turns = 150, again = 260; // (frames: it crouches from the start, E, the hand gone from the knob, the setting changed, gone again)
+                void Frame(HandAct now)
+                {
+                    head.SetPositionAndRotation(new Vector3(at.x, rig.EyeHeight > 0f ? rig.EyeHeight : 0.95f, at.z) + rig.ViewLean, Quaternion.Euler(10f, 180f, 0f));
+                    rig.Work.Play(now, terminal);
+                    rig.Work.Step(dt, float.NaN, 4f, false, default, default);
+                    rig.Pose(0f, true, false, 10f, false, BodyPose.None);
+                    rig.Animator.Update(dt);
+                    rig.AfterAnimation(dt);
+                    terminal.PoseDial(dt);
+                }
+                for (int i = -20; i < again; i++)
+                {
+                    float t = (i - turns) * dt;
+                    if (i == turns) terminal.PreviewLevel(ChargePower.Default + 4); // (more than one hold turns it: HumanMath.PowerRollSpan)
+                    Frame(i >= 0 ? act : default);
+                    if (i > 1) Assert.Less((rig.HandR.position - hand).magnitude / dt, 3f, $"the hand is flung {i * dt:0.00} s after E");
+                    hand = rig.HandR.position;
+                    if (i >= 0) TheSkinIsOnTheKnob(rig, terminal, mesh, $"{i * dt:0.00} s after E", holds: false); // (on its way there, off it, back and at a new hold: never through it)
+                    if (i < touched) continue;
+                    // (the thumb's side and the fingers': the index fingertip is on the knob's rim)
+                    float off = (rig.HandR.TransformPoint(rig.Fingers.Tip(false, KnobHold.Power.On)) - terminal.KnobPoint).magnitude;
+                    if (i == touched) Assert.Less(off, 0.07f, $"the hand is {off * 100f:0} cm off the knob a second after E, the knob {rig.Work.StretchTo(false, terminal.KnobPoint):0.00} arm's lengths from the shoulder");
+                    // (a moment on it — the fingers closed —, and at its new setting)
+                    if (rig.Reach.There(false) && off < 0.07f && ++held == 6) TheSkinIsOnTheKnob(rig, terminal, mesh, $"{i * dt:0.00} s after E", holds: true);
+                    if (turnedAt >= 0f && !terminal.KnobTurns && off < 0.07f && ++after == 6) TheSkinIsOnTheKnob(rig, terminal, mesh, $"{t:0.00} s after the wheel, at the new setting", holds: true);
+                    if (i == beside) Assert.Greater(off, 0.13f, "it does not hide the pointer while one reads");
+                    if (i >= turns && onAt < 0f && off < 0.07f) onAt = t;
+                    if (i >= turns && turnedAt < 0f && Mathf.Abs(terminal.KnobTurn - before) > 0.001f) turnedAt = t;
+                    if (onAt >= 0f && terminal.KnobTurns)
+                    {
+                        Assert.Less(off, 0.09f, $"the knob turns without the hand {t:0.00} s after the wheel");
+                        Assert.Less(rig.Reach.WristBend(false), 80f, $"the wrist is broken {t:0.00} s after the wheel");
+                    }
+                    Assert.IsFalse(rig.Reach.Reaching(true), "the left hand has nothing to do");
+                }
+                Assert.GreaterOrEqual(held, 6, "the hand stays on the knob");
+                Assert.GreaterOrEqual(after, 6, "...and a moment at its new setting");
+                Assert.That(onAt, Is.InRange(0.05f, 0.5f), "the hand is at the knob soon after the wheel");
+                Assert.GreaterOrEqual(turnedAt, onAt - dt * 1.5f, "the knob waits for the hand");
+                Assert.IsFalse(terminal.KnobTurns, "and gets to its setting");
+                Assert.AreEqual(before - ChargePower.Angle(ChargePower.Default + 4) / 360f, terminal.KnobTurn, 1e-4f);
+                Assert.Greater(ChargePower.Angle(ChargePower.Default + 4), HumanMath.PowerRollSpan / 2f, "the turn needs a new hold");
+                Assert.Greater((rig.HandR.TransformPoint(rig.Fingers.Tip(false, KnobHold.Power.On)) - terminal.KnobPoint).magnitude, 0.13f, "it waits beside it again");
+
+                // let go with the hand on the knob: it comes off it before the arm goes back
+                const int leaves = 18;
+                terminal.PreviewLevel(ChargePower.Default + 2);
+                for (int i = 0; i < 50; i++)
+                {
+                    Frame(i < leaves ? act : default);
+                    if (i == leaves - 1) Assert.IsTrue(rig.Reach.There(false) && (rig.HandR.TransformPoint(rig.Fingers.Tip(false, KnobHold.Power.On)) - terminal.KnobPoint).magnitude < 0.07f, "on the knob as it is let go");
+                    TheSkinIsOnTheKnob(rig, terminal, mesh, $"{(i + 1 - leaves) * dt:0.00} s after it is let go", holds: false);
+                }
+            }
+            finally
+            {
+                foreach (var o in new Object[] { stand, go, head.gameObject, mesh }) Object.DestroyImmediate(o);
+            }
+        }
+
+        /// <summary>
+        /// The right hand's skin itself against the power dial's knob: none of it goes in deeper than flesh gives; while it
+        /// <paramref name="holds"/> the knob, the thumb and three fingers touch it and the little one hangs by it. (The bones' ends will not do: a finger's flesh is up to a centimetre round them.)
+        /// </summary>
+        static void TheSkinIsOnTheKnob(HumanRig rig, SecurityTerminal terminal, Mesh mesh, string when, bool holds)
+        {
+            // the knob as Tools/Blender/terminals.py makes it (terminal_overload): its edge rounded, a wide flat skirt behind it
+            const float give = 0.004f, edge = 0.009f, skirt = 0.068f, skirtBehind = 0.041f, little = 0.012f;
+            var of = new System.Collections.Generic.Dictionary<Transform, int> { [rig.HandR] = 5 };
+            for (int i = 0; i < HeldGrip.FingerBones; i++) of[rig.Animator.GetBoneTransform(HeldGrip.Bone(i))] = i / 3;
+            var deepest = new[] { float.MinValue, float.MinValue, float.MinValue, float.MinValue, float.MinValue, float.MinValue };
+            rig.Skin.BakeMesh(mesh, true);
+            var (weights, bones) = (rig.Skin.sharedMesh.boneWeights, rig.Skin.bones);
+            var points = mesh.vertices;
+            for (int v = 0; v < points.Length; v++)
+            {
+                if (!of.TryGetValue(bones[weights[v].boneIndex0], out int finger)) continue;
+                var p = rig.Skin.transform.TransformPoint(points[v]) - terminal.KnobPoint;
+                float ahead = Vector3.Dot(p, terminal.KnobOutward), round = Vector3.ProjectOnPlane(p, terminal.KnobOutward).magnitude;
+                float a = round - SecurityTerminal.KnobRadius + edge, b = ahead + edge;
+                float off = Mathf.Min(Mathf.Max(a, b), 0f) + new Vector2(Mathf.Max(a, 0f), Mathf.Max(b, 0f)).magnitude - edge;
+                deepest[finger] = Mathf.Max(deepest[finger], -Mathf.Min(off, Mathf.Max(round - skirt, ahead + skirtBehind)));
+            }
+            var said = "thumb, index, middle, ring, little finger, palm in the knob by, mm (below 0: clear of it): " + string.Join(" ", deepest.Select(d => (d * 1000f).ToString("0.0")));
+            for (int f = 0; f < 6; f++)
+            {
+                Assert.Less(deepest[f], give, $"{when}: the skin goes into the knob — {said}");
+                if (holds && f < 5) Assert.Greater(deepest[f], f == 4 ? -little : -give, $"{when}: a finger is off the knob — {said}");
+            }
+        }
+
+        /// <summary>
+        /// At a map one reads: from the chair the hands lie on the keys and an index finger presses one as a floor is flipped — the
+        /// left one for the floor before; at a kiosk a finger comes up and touches the screen for it, and the arm hangs again —
+        /// whoever is short or tall, before their own eyes and (<paramref name="seen"/>) before a teammate's.
+        /// </summary>
+        [TestCase(false, 1f, false), TestCase(true, 0.93f, false), TestCase(true, 1f, false), TestCase(true, 1.07f, false)]
+        [TestCase(true, 0.93f, true), TestCase(true, 1f, true), TestCase(true, 1.07f, true)]
+        public void AtAMapAFingerFlipsTheFloors(bool kiosk, float size, bool seen)
+        {
+            const float dt = 1f / 30f;
+            GameObject Make(string name) => Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/Props/{name}.prefab"));
+            GameObject desk = Make("Terminal"), chair = Make("OperatorChair"), go = Object.Instantiate(GameConfig.Load().Styles.PlayerHumans[0]);
+            go.transform.localScale *= size;
+            var head = new GameObject("View").transform;
+            try
+            {
+                var terminal = desk.GetComponent<SecurityTerminal>();
+                terminal.Configure(0, TerminalKind.Map, kiosk);
+                var at = kiosk ? terminal.WorkedAt.position + Vector3.forward * (HandWorkRules.BeforeScreen + PlayerHandWork.Near) : ConsoleSeats.UpTo(new PropPlacement { Kind = PropKind.Terminal });
+                at.y = 0f;
+                float sink = kiosk ? 0f : PlayerUseActions.ModelUnderSeat - chair.GetComponent<DeskChair>().SeatTop;
+                go.transform.SetPositionAndRotation(at + Vector3.down * sink, Quaternion.Euler(0f, 180f, 0f));
+                var rig = go.GetComponent<HumanRig>();
+                rig.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                rig.Animator.Rebind();
+                rig.Eyes = seen ? null : head;
+                rig.AtDesk = rig.Passenger = !kiosk;
+                rig.SeatFloor = sink;
+                // (the first touch wakes it; then the next floor, and back to the one before)
+                var act = new HandAct(HandJob.Keys, false, default, 0, 3);
+                var touched = new float[3];
+                float restLeft = 0f, restRight = 0f;
+                var wrist = Vector3.zero;
+                for (int i = -20; i < 300; i++)
+                {
+                    if (i == 120) act = new HandAct(HandJob.Keys, false, default, 0, 4);
+                    if (i == 210) act = new HandAct(HandJob.Keys, true, default, 0, 5);
+                    head.SetPositionAndRotation(new Vector3(at.x, rig.EyeHeight > 0f ? rig.EyeHeight - sink : 1.6f, at.z) + rig.ViewLean, Quaternion.Euler(35f, 180f, 0f));
+                    rig.Work.Play(i >= 0 ? act : default, terminal);
+                    rig.Work.Step(dt, float.NaN, 4f, false, default, default);
+                    rig.Pose(0f, false, false, 35f, !kiosk, kiosk ? BodyPose.None : BodyPose.Sit);
+                    rig.Animator.Update(dt);
+                    rig.AfterAnimation(dt);
+                    if (i > 0) Assert.Less((rig.HandR.position - wrist).magnitude / dt, 3f, $"the hand is flung {i * dt:0.00} s after E");
+                    wrist = rig.HandR.position;
+                    if (i < 0) continue;
+                    int flip = i < 120 ? 0 : i < 210 ? 1 : 2;
+                    if (!kiosk)
+                    {
+                        if (i == 119 || i == 209) (restLeft, restRight) = (rig.m_HandL.position.y, rig.HandR.position.y);
+                        if (i > 60) Assert.IsTrue(rig.Reach.There(true) && rig.Reach.There(false), $"the hands lie on the keys at {i * dt:0.00} s");
+                        if (flip > 0) touched[flip] = Mathf.Max(touched[flip], flip == 1 ? restRight - rig.HandR.position.y : restLeft - rig.m_HandL.position.y);
+                        continue;
+                    }
+                    float bent = rig.Reach.WristBend(false);
+                    Assert.Less(bent, 75f, $"the wrist is bent {bent:0} degrees at {i * dt:0.00} s");
+                    if (rig.Reach.Pressed(false) > 0.9f)
+                    {
+                        touched[flip] = 1f;
+                        var place = terminal.TouchOn(act.Left).Point;
+                        float off = (rig.HandR.TransformPoint(rig.Fingers.Tip(false, HandShape.Point)) - place).magnitude;
+                        Assert.Less(off, 0.015f, $"the fingertip is {off * 100f:0.0} cm off the screen's place");
+                    }
+                    if (i is 119 or 209 or 299)
+                    {
+                        Assert.IsFalse(rig.Reach.Reaching(false), $"the hand is still up {i * dt:0.0} s after E: one reads with the arms down");
+                        Assert.Less(rig.HandR.position.y, rig.Chest.position.y - 0.2f, "the arm hangs");
+                    }
+                    Assert.IsFalse(rig.Reach.Reaching(true), "the left hand has nothing to do");
+                }
+                for (int flip = kiosk ? 0 : 1; flip < 3; flip++) Assert.Greater(touched[flip], kiosk ? 0.5f : 0.0015f, $"nothing pressed for flip {flip}");
+            }
+            finally
+            {
+                foreach (var o in new[] { desk, chair, go, head.gameObject }) Object.DestroyImmediate(o);
+            }
+        }
+
         /// <summary>The wrist behind the rim it holds (towards the driver) and a little out from the hub: the rim in the palm.</summary>
         [Test]
         public void TheWristIsBehindTheRimItHolds()
@@ -331,7 +810,7 @@ namespace Stealth.Tests
             var controller = rig.Animator.runtimeAnimatorController;
             Assert.IsNotNull(controller, "no animator controller");
             var clips = controller.animationClips.Select(c => c.name).ToArray();
-            foreach (var n in new[] { "Idle", "Walk", "Run", "CrouchIdle", "CrouchWalk", "Down", "Sit", "Climb", "Terminal", "Work" })
+            foreach (var n in new[] { "Idle", "Walk", "Run", "CrouchIdle", "CrouchWalk", "Down", "Sit", "Climb", "Terminal", "Work", "Kneel" })
                 Assert.Contains(n, clips, $"the controller has no {n} clip");
             Assert.IsFalse(rig.Animator.applyRootMotion, "the player controller moves the body, not the animation");
             // a humanoid on the common skeleton, the takes shared by everybody, a layer each for the legs, the upper body, the
@@ -363,7 +842,8 @@ namespace Stealth.Tests
             // (EyeDetails — headphones, glasses, a belt — is worn by some and not by others)
             // (a part of the person's own outfit is "<part>.<slot>": the wardrobe swaps it by its slot)
             // (no AccentBand on everyone: the team's armband and the scarf are gone, a lanyard and a cable coil remain)
-            foreach (var part in new[] { "BodyClothes", "AccentHead", "Sclera", "Outfit" })
+            // (the clothes are painted in their own colours — Outfit —, none is tinted with a department's: no BodyClothes)
+            foreach (var part in new[] { "AccentHead", "Sclera", "Outfit" })
                 Assert.IsTrue(renderers.Any(r => WardrobeRules.PartOf(r.name) == part), $"no part {part} (PlayerLooks paints by part name)");
             var wardrobe = prefab.GetComponent<HumanWardrobe>();
             Assert.IsNotNull(wardrobe, "the wardrobe on the rig");
@@ -402,8 +882,8 @@ namespace Stealth.Tests
             }
             // (~21.5 thousand and the hair cards: the head 6500 with the eyes, nose and lips held, each hand 3000 — fingers were
             // octagons, a lip six segments —, a hairstyle's cards up to ~9 thousand)
-            // (the hair is cards alone now — layers of locks over the scalp, up to ~18 thousand for a bob — and the four brows
-            // of hairs lie in the model, one shown)
+            // (the hair is cards alone now — layers of locks over the scalp, ~21 thousand for this one, up to ~29 thousand for others — and
+            // the four brows of hairs lie in the model, one shown)
             Assert.That(triangles, Is.InRange(9000, 60000), "the triangle budget of a player");
             // the four are different people on the one model: their presets differ — in height too —, the mesh is shared
             var presets = GameConfig.Load().Styles.PlayerHumans.Select(h => h.GetComponent<HumanRig>().PresetLook).ToArray();

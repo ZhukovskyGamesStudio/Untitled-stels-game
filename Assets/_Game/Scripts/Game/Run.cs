@@ -32,29 +32,28 @@ namespace Stealth.Game
         void RouteCosts(List<int> output);
         bool GateOpen { get; }
         double AlarmUntil { get; }
-        /// <summary>Where the last alarm sounds (what raised it stood there), who raised it (a detector's network id, 0: none) and its floor.</summary>
-        Vector3 AlarmAt { get; }
-        ulong AlarmBy { get; }
+        /// <summary>The floor the last alarm reported an intruder on.</summary>
         int AlarmFloor { get; }
-        /// <summary>The alarm is on and sounds on <paramref name="floor"/> (its red lamps, its speakers).</summary>
-        bool AlarmOnFloor(int floor);
-        /// <summary>The alarm is on and <paramref name="position"/> is in a room of its floor (the red lamps are around it).</summary>
+        /// <summary>An alarm was raised this moment and <paramref name="position"/> is in a room of the house (red lamps are around it).</summary>
         bool AlarmAround(Vector3 position);
         /// <summary>The house's alarm speakers (<see cref="Stealth.Game.AlarmSpeakers.Plan"/>), the same on every peer.</summary>
         IReadOnlyList<AlarmSpeaker> AlarmSpeakers { get; }
         double LeaveAt { get; }
         /// <summary>When the house's clock started (server time), and how long it has run.</summary>
         double HouseClockAt { get; }
+        bool HouseClockRuns { get; }
         float HouseClock { get; }
         /// <summary>The house's awareness of the team, 0..100 % (<see cref="Awareness"/>), and the seconds it takes to fill by itself.</summary>
         float HouseAwareness { get; }
         float AwarenessTime { get; }
         int ErrandTarget { get; }
+        /// <summary>The errand was asked of the car's terminal, not of the camp's chief.</summary>
+        bool ErrandFromCar { get; }
         /// <summary>How many robots a player may keep hacked at once.</summary>
         int MaxHacked { get; }
-        /// <summary>The last house's titles (shown on the drive's report) and when, for which house.</summary>
+        /// <summary>The last house's titles, for which house, and whether they are fresh enough for the drive's report.</summary>
         IReadOnlyList<HouseTitle> LastTitles { get; }
-        float LastTitlesAt { get; }
+        bool ResultsFresh { get; }
         int LastTitlesHouse { get; }
         /// <summary>When the car leaves for the chosen way (server time).</summary>
         double GoAt { get; }
@@ -83,15 +82,11 @@ namespace Stealth.Game
         GameObject ItemPrefab { get; }
     }
 
-    /// <summary>Raises the house's alarm around a point (server).</summary>
+    /// <summary>Raises the house's alarm (server).</summary>
     public interface IAlarm
     {
-        /// <summary>
-        /// An alarm about an intruder at <paramref name="position"/> (robots within <paramref name="radius"/> come); it
-        /// sounds at <paramref name="soundAt"/> — from <paramref name="raiser"/> (a detector's network id, 0: none), and
-        /// from the speakers of that floor.
-        /// </summary>
-        void RaiseAlarmServer(Vector3 position, float radius, Vector3 soundAt, ulong raiser);
+        /// <summary>An intruder is at <paramref name="position"/>: every floor is told, the robots go to that floor and search it.</summary>
+        void RaiseAlarmServer(Vector3 position);
     }
 
     /// <summary>The run's commands a screen or a player gives: callouts, banners, restart, the cheats' jumps.</summary>

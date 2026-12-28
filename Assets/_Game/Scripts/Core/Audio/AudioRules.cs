@@ -226,13 +226,10 @@ namespace Stealth.Audio
         }
 
         /// <summary>
-        /// The alarm is one siren, not a choir: of what raised it and its floor's speakers only the loudest where the player
-        /// stands sounds. Another takes it over when clearly louder, so it does not flutter halfway between two.
+        /// The announcement is one voice, not a choir: only the loudspeaker heard best where the player stands sounds.
+        /// Another takes it over when clearly louder, so it does not flutter halfway between two.
         /// </summary>
-        public static bool SirenPasses(float sounding, float other, AudioMix mix) => other > 0f && other >= sounding * mix.SirenTakesOver;
-
-        /// <summary>The siren's share of its volume while a line this loud at the player's ears is being said (1: nobody speaks).</summary>
-        public static float SirenUnder(float speech, AudioMix mix) => Mathf.Lerp(1f, mix.AlarmUnderSpeech, Mathf.InverseLerp(VoiceTurns.Audible, 0.2f, speech));
+        public static bool SpeakerPasses(float sounding, float other, AudioMix mix) => other > 0f && other >= sounding * mix.SpeakerTakesOver;
 
         /// <summary>
         /// How sure a device sounds for its beeping: a motion sensor that scans has made up its mind to look — its spoken
@@ -321,7 +318,9 @@ namespace Stealth.Audio
     /// Jumps and landings from a body's height alone (pure; every peer sees only the replicated position): a jump is a
     /// climb that lasts, a fall is a drop that lasts, a landing ends a flight that lasted. A step up onto a desk or a
     /// stair (the controller lifts the body in one frame) and the jitter on a piece of furniture's edge are none of them —
-    /// they sounded as a jump and a thud every time a player climbed on furniture or stepped off it.
+    /// they sounded as a jump and a thud every time a player climbed on furniture or stepped off it. Nor is a run up or
+    /// down a staircase: as steep as a jump, but the floor stays under the feet. Taken for a flight, it silenced the steps,
+    /// and one that ended at the top, never coming down, silenced them until the next drop.
     /// </summary>
     public sealed class AirState
     {
@@ -330,18 +329,30 @@ namespace Stealth.Audio
         /// <summary>A flight shorter than this lands without a sound.</summary>
         public const float MinFlight = 0.18f;
         const float Rise = 1.8f, Drop = -2.5f, Still = 0.6f;
+        /// <summary>A flight ends on a floor this long under the feet (a jump up onto a desk passes over its edge quicker), or this long level with none found.</summary>
+        const float Stood = 0.55f, Level = 0.3f;
+        /// <summary>The floor must be gone from under the feet this long too (a gap between two stairs is not a flight).</summary>
+        const float Gone = 0.05f;
+        /// <summary>Feet no higher than this over a floor stand on it: a stair's step (a jump is past it before <see cref="Hold"/>).</summary>
+        public const float NearFloor = Stealth.Level.LevelMetrics.FloorHeight / 2f / Stealth.Level.LevelMetrics.StepsPerFlight + 0.04f;
 
         public bool Airborne { get; private set; }
-        float m_Rising, m_Dropping, m_FlightStart, m_Still;
+        float m_Rising, m_Dropping, m_FlightStart, m_Still, m_Stood, m_Off;
         bool m_Fell; // came down during this flight (the top of a jump is still too, but not a landing)
 
-        /// <summary>One frame: <paramref name="vy"/> the vertical speed this frame (m/s), <paramref name="now"/> the time.</summary>
-        public AirEvent Step(float vy, float dt, float now)
+        /// <summary>
+        /// One frame: <paramref name="vy"/> the vertical speed this frame (m/s), <paramref name="now"/> the time,
+        /// <paramref name="onFloor"/> — a floor within <see cref="NearFloor"/> under the feet.
+        /// </summary>
+        public AirEvent Step(float vy, float dt, float now, bool onFloor = false)
         {
+            m_Stood = onFloor ? m_Stood + dt : 0f;
+            m_Off = onFloor ? 0f : m_Off + dt;
             m_Rising = vy > Rise ? m_Rising + dt : 0f;
             m_Dropping = vy < Drop ? m_Dropping + dt : 0f;
             if (!Airborne)
             {
+                if (m_Off < Gone) return AirEvent.None;
                 if (m_Rising >= Hold) { Airborne = true; m_Fell = false; m_FlightStart = now - m_Rising; m_Still = 0f; return AirEvent.Jump; }
                 if (m_Dropping >= Hold) { Airborne = true; m_Fell = true; m_FlightStart = now - m_Dropping; m_Still = 0f; }
                 return AirEvent.None;
@@ -349,7 +360,7 @@ namespace Stealth.Audio
             if (vy < -1f) m_Fell = true;
             // down again: the height has stopped changing for a couple of frames after coming down
             m_Still = Mathf.Abs(vy) < Still ? m_Still + dt : 0f;
-            if (!m_Fell || m_Still < 0.03f) return AirEvent.None;
+            if (!(m_Fell && m_Still >= 0.03f) && m_Stood < Stood && m_Still < Level) return AirEvent.None;
             Airborne = false;
             m_Rising = m_Dropping = 0f;
             return now - m_FlightStart >= MinFlight ? AirEvent.Land : AirEvent.None;

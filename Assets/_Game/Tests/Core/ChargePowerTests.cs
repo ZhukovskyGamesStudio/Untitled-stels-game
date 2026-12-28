@@ -38,6 +38,40 @@ namespace Stealth.Tests
             Assert.AreEqual((3, ChargePower.Steps), ChargePower.Unpack(ChargePower.Pack(3, 99)), "clamped");
         }
 
+        /// <summary>The wrist on the knob does not let go for a new hold where the knob stops, at either end of its scale.</summary>
+        [Test]
+        public void TheHandKeepsItsHoldAtTheDialsStops()
+        {
+            foreach (int stop in new[] { 0, ChargePower.Steps })
+            {
+                float Roll(float level) => Player.HumanMath.DialRoll(-ChargePower.Angle(level) / 360f, Player.HumanMath.PowerRollSpan);
+                float before = Mathf.Lerp(stop, ChargePower.Default, 0.02f);
+                Assert.AreEqual(Mathf.Abs(ChargePower.Angle(stop) - ChargePower.Angle(before)), Mathf.Abs(Roll(stop) - Roll(before)), 0.01f, $"at {stop}");
+                Assert.LessOrEqual(Mathf.Abs(Roll(stop)), Player.HumanMath.PowerRollSpan / 2f);
+            }
+        }
+
+        /// <summary>The knob goes to its setting as a hand turns it: a step in a moment, the whole way round at an even pace, never past it.</summary>
+        [Test]
+        public void TheKnobTurnsAsAHandTurnsIt()
+        {
+            float Takes(int from, int to)
+            {
+                float shown = from, was = from, t = 0f;
+                for (; shown != to && t < 10f; t += 0.01f)
+                {
+                    shown = ChargePower.Turned(shown, to, 0.01f);
+                    Assert.That(shown, Is.InRange(Mathf.Min(from, to), Mathf.Max(from, to)));
+                    Assert.Less(Mathf.Abs(shown - was) / 0.01f, 15f, "no wrist turns faster");
+                    was = shown;
+                }
+                return t;
+            }
+            Assert.That(Takes(10, 11), Is.InRange(0.15f, 0.4f), "a step of the wheel");
+            Assert.That(Takes(20, 0), Is.InRange(1.2f, 2f), "from one end to the other");
+            Assert.AreEqual(7f, ChargePower.Turned(7f, 7, 0.01f), "it stands");
+        }
+
         [Test]
         public void TheSettingIsReadFromTheHousesState()
         {

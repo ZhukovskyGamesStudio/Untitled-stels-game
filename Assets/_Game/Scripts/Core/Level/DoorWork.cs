@@ -15,6 +15,9 @@ namespace Stealth.Level
         [SerializeField] internal float RobotOpenTime = 1.1f;
         [Tooltip("Seconds after the last robot has gone before a door a robot opened shuts again. A door a player opened stays open.")]
         [SerializeField] internal float RobotShutDelay = 0.8f;
+        [Tooltip("A door shut by a player with somebody in the doorway (often themselves: they step out of it) shuts as soon as it is " +
+                 "clear, if that is no longer than this after, seconds (a crouched player's step out takes the most of it).")]
+        [SerializeField] internal float WaitToShut = 3f;
 
         [Header("Robots in doorways")]
         [Tooltip("A doorway is claimed by the robot coming through this far before it, metres: one coming the other way waits.")]
@@ -62,11 +65,23 @@ namespace Stealth.Level
         /// <summary>How far a robot has got with opening it, 0..1 of <see cref="DoorSettings.RobotOpenTime"/>.</summary>
         public float Work { get; private set; }
         float m_Clear;
+        float m_Waited;
 
-        /// <summary>A player pressed E at it: opens or shuts it. False: it does not shut on somebody in the doorway.</summary>
+        /// <summary>
+        /// A player shut it on somebody in the doorway (themselves, more often than not): it shuts as soon as they are out of it,
+        /// if that is soon (<see cref="DoorSettings.WaitToShut"/>).
+        /// </summary>
+        public bool WaitsToShut { get; private set; }
+
+        /// <summary>
+        /// A player pressed E at it: opens or shuts it. False: it does not shut on somebody in the doorway — it waits for them to
+        /// be out of it (<see cref="WaitsToShut"/>).
+        /// </summary>
         public bool Toggle(bool occupied)
         {
-            if (Open && occupied) return false;
+            WaitsToShut = Open && occupied;
+            m_Waited = 0f;
+            if (WaitsToShut) return false;
             Open = !Open;
             ByRobot = false;
             Work = 0f;
@@ -86,6 +101,14 @@ namespace Stealth.Level
                 Work = 0f;
                 return true;
             }
+            if (WaitsToShut && !at.Occupied)
+            {
+                Open = ByRobot = WaitsToShut = false;
+                m_Clear = 0f;
+                return true;
+            }
+            m_Waited += dt;
+            WaitsToShut &= m_Waited < s.WaitToShut;
             if ((!ByRobot && !at.Locked) || at.RobotNear || at.RobotWaits || at.Occupied) { m_Clear = 0f; return false; }
             m_Clear += dt;
             if (m_Clear < s.RobotShutDelay) return false;

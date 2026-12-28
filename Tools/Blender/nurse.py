@@ -1,4 +1,5 @@
-"""The nurse (медсестра) — a ward android gone renegade in the abandoned hospital. She rides one wheel (a
+"""The nurse (медсестра) as she was before 2026-12-25 — kept for comparison, never written into Assets: the game's nurse is
+Tools/Blender/nurses/. A ward android gone renegade in the abandoned hospital. She rides one wheel (a
 self-balancing unicycle), and she comes in three looks built by this one script:
 
     robot_nurse.fbx         look "uniform": the first pass — a fitted bodice and a short bell of a dress, the thighs
@@ -11,10 +12,9 @@ self-balancing unicycle), and she comes in three looks built by this one script:
                             flared skirt in two tiers of scallops ending high on the hips, white lace stocking tops
                             and graphite garters under the hem, a graphite sash and a bow at the small of the back
 
-Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/nurse.py -- [<models_root>]
+Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/nurse.py -- <models_root>
           [--only robot_nurse,robot_nurse_corset,robot_nurse_micro] [--no-hand-hammer] [--heels]
-Writes <models_root>/Robots/<name>.fbx (<models_root> is Assets/_Game/Art/Models when omitted, a scratch folder while
-iterating) and prints the joints the game needs (JOINT lines, Blender axes). --no-hand-hammer leaves AccentHammerHand
+Writes <models_root>/Robots/<name>.fbx (<models_root> is a scratch folder) and prints the joints the game needs (JOINT lines, Blender axes). --no-hand-hammer leaves AccentHammerHand
 out (a preview of how she looks most of the time: the game shows one hammer of the two).
 Then: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet.png <A.fbx> <B.fbx> --shading
 
@@ -58,7 +58,7 @@ Part contract (the game drives the model by object names; RobotAnimator, the ass
   Grey*                    grey composite: the fork's blades
   MetalToolFore            the needle (gunmetal; the hammers AccentHammer* are painted gunmetal too)
   SerumVials               three glass vials of serum strapped to the belt at her front left (the serum's material)
-  The builder paints by these prefixes: DangerBuilder.NurseSurface.
+  The builder painted by these prefixes then.
   BodyArmUpper / AccentArmUpper, BodyArmFore / AccentArmFore
                            her LEFT arm (+X), hanging: SHOULDER_L -> ELBOW_L -> the hand, a loose hook round HAND_L
                            (it drags a body by the ankle and swings the hammer). Body*Upper is the white upper arm
@@ -1159,12 +1159,12 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     assets = os.path.join(os.getcwd(), "Assets", "_Game", "Art", "Models")
     root = argv[0] if argv and not argv[0].startswith("--") else assets
+    if os.path.normcase(os.path.abspath(root)) == os.path.normcase(os.path.abspath(assets)):
+        sys.exit("nurse.py: the game's nurse is Tools/Blender/nurses/build.py; give this one a scratch <models_root>")
     only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else list(HEELS_MODELS if "--heels" in argv else GAME_MODELS)
     for name in only:
         if name not in MODELS:
             sys.exit(f"nurse.py: no model {name!r}; there are {', '.join(MODELS)}")
-        if MODELS[name][1] == "heels" and os.path.normcase(os.path.abspath(root)) == os.path.normcase(os.path.abspath(assets)):
-            sys.exit(f"nurse.py: {name} is a heels prototype — the game uses the wheel versions; give a scratch <models_root>")
     for name in only:
         objs = build(name, hand_hammer="--no-hand-hammer" not in argv)
         s.export_fbx(os.path.join(root, "Robots", name + ".fbx"), objs)

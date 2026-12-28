@@ -84,6 +84,34 @@ namespace Stealth.Player
 
         public void Bind(IInventoryLink link) => m_Link = link;
 
+        /// <summary>Owner: a thing picked up, dropped or stowed shows on the HUD's speaker.</summary>
+        internal void ShowItemNoise()
+        {
+            if (m_Player != null) m_Player.Noise.ShowNoise(Configs.Tuning.Player.Noise.ItemRadius);
+        }
+
+        /// <summary>Server: the same, for the robots with ears.</summary>
+        internal void ItemNoiseServer()
+        {
+            if (m_Player != null) m_Player.Noise.MadeServer(Configs.Tuning.Player.Noise.ItemRadius);
+        }
+
+        /// <summary>How far a thing made fuel here is heard: the car's shredder, or the burn zone at a hatch.</summary>
+        float FeedNoise => InRun && Sewer.AtCar(transform.position)
+            ? UseNoise.Radius(UseKind.CarHopper, Configs.Tuning.Player.Noise) : Configs.Tuning.Player.Noise.ItemRadius;
+
+        /// <summary>Owner: a thing made fuel shows on the HUD's speaker.</summary>
+        internal void ShowFeedNoise()
+        {
+            if (m_Player != null) m_Player.Noise.ShowNoise(FeedNoise);
+        }
+
+        /// <summary>Server: the same, for the robots with ears.</summary>
+        internal void FeedNoiseServer()
+        {
+            if (m_Player != null) m_Player.Noise.MadeServer(FeedNoise);
+        }
+
         // ------------------------------------------------------------------ requests (owner → server)
 
         public void RequestSwapHand(int index) => Link.RequestSwapHand(index);
@@ -94,6 +122,7 @@ namespace Stealth.Player
         public void RequestPickup(WorldItem item, byte x, byte y, byte rot)
         {
             Link.RequestPickup(item, x, y, rot);
+            ShowItemNoise();
         }
 
         public void RequestMove(int index, byte x, byte y, byte rot)
@@ -104,17 +133,20 @@ namespace Stealth.Player
         public void RequestDrop(int index, Vector3 position, float yaw)
         {
             Link.RequestDrop(index, position, yaw);
+            ShowItemNoise();
         }
 
         public void RequestDeposit(int index)
         {
             Link.RequestDeposit(index);
+            ShowFeedNoise();
         }
 
         /// <summary>Owner: a cassette dragged onto the car's radio.</summary>
         public void RequestCassette(int index)
         {
             Link.RequestCassette(index);
+            ShowItemNoise();
         }
 
         /// <summary>Server: the radio takes a cassette of this backpack (GameManager.InsertCassetteServer checks the radio and the car).</summary>
@@ -156,6 +188,7 @@ namespace Stealth.Player
             var at = item.transform.position;
             float yaw = item.transform.eulerAngles.y;
             Session.Despawn(item.gameObject);
+            ItemNoiseServer();
             if (evicted is { } held) RunItems?.SpawnItemServer(held.Shape, held.Color, at, yaw);
             Stats?.NoteServer(GetComponent<PlayerController>(), StatKind.Pickups);
         }
@@ -197,6 +230,7 @@ namespace Stealth.Player
             if (!ServerReach.Within(transform.position, position, ReachDistance))
                 position = transform.position + transform.forward * 0.8f;
             var e = Backpack.Entries[index];
+            ItemNoiseServer();
             if (InRun && Sewer.DropOnCarServer(e.Shape, e.Color, position, yaw))
             {
                 // onto the car's floor where it was let go (it rides along there)
@@ -229,6 +263,7 @@ namespace Stealth.Player
             Backpack.Entries.RemoveAt(index);
             Backpack.Changed();
             // at the car it goes into the shredder (fuel once chewed); in the entry hatch it burns at once
+            FeedNoiseServer();
             if (Sewer.AtCar(transform.position)) Sewer.GrindServer(GetComponent<PlayerController>(), e.Shape, e.Color);
             else Sewer.BurnServer(GetComponent<PlayerController>(), e.Value);
         }

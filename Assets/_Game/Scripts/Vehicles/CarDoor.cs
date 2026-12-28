@@ -6,8 +6,8 @@ namespace Stealth.Vehicles
 {
     /// <summary>
     /// A front door of the car seen from inside (child of the Car prefab, <see cref="Interactable.Index"/> = its seat): the
-    /// one who sits on that seat looks at the door and presses E to get out — E anywhere else no longer drops them out of
-    /// the car (the panic button on the glovebox is pressed the same way). The bed's seats have no door: E gets out there.
+    /// one who sits on that seat looks at the door and presses E to get out through it, beside the car (E at nothing gets them
+    /// up inside the van; in the pickup's cab, where nobody stands, it does nothing). The other seats have no door of their own.
     /// </summary>
     public class CarDoor : Interactable
     {
@@ -15,7 +15,7 @@ namespace Stealth.Vehicles
         [Tooltip("Whose door: 0 the driver's, 1 the passenger's.")]
         [SerializeField] internal int Seat;
 
-        public override UseKind Kind => UseKind.CarSeat;   // (the server's seat toggle: pressed on one's own seat, one gets out)
+        public override UseKind Kind => UseKind.CarOut;
         public override bool WorksFrom(bool seat) => seat;
         public override float Reach => 1.6f;
         public override float AimRadius => 0.32f;
@@ -40,7 +40,8 @@ namespace Stealth.Vehicles
 
         void Start() => FitAim(); // (the car has taken its side by now: the handle is beside the seat where it is)
 
-        public override bool Usable(PlayerController player) => Car != null && player != null && Car.SeatOf(player.ClientId) == Seat;
+        // (on the drive nobody gets out: GameSewer.UseSewerServer)
+        public override bool Usable(PlayerController player) => Car != null && player != null && Car.SeatOf(player.ClientId) == Seat && !Car.Scripted;
 
         public override string Prompt(PlayerController player, out bool available)
         {

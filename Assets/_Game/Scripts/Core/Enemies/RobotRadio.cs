@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Stealth.Enemies
 {
-    /// <summary>Robots share sightings over the radio (pure rules, unit tested). The visual is <see cref="RadioRipple"/>.</summary>
+    /// <summary>Robots share sightings over the radio (pure rules, unit tested). Heard as a beep, nothing is drawn.</summary>
     public static class RobotRadio
     {
         public const float Range = 15f;

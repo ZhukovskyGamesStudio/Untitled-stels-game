@@ -82,7 +82,7 @@ namespace Stealth.Player
             pcIDoorTargetMark.Dispose();
             if (m_Player.DoorTarget != null && holdE && m_DoorHeld.Hold(m_Player.DoorTarget, m_Player.Loadout.WorkDt, m_Player.Interaction.DoorHackTime))
             {
-                m_Player.Link.SendUse(UseKind.DoorLock, m_Player.DoorTarget.Index);
+                m_Player.UseActions.Use(UseKind.DoorLock, m_Player.DoorTarget.Index);
             }
             m_Player.DoorProgress = m_DoorHeld.Of(m_Player.DoorTarget);
         }

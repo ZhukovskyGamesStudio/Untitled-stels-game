@@ -38,10 +38,11 @@ namespace Stealth.Tests
         public Vector3? Destination;
         public float Speed;
         public bool Stopped;
-        public float Turned;
+        /// <summary>How far it sees in a direction (null: everywhere).</summary>
+        public System.Func<Vector3, float> View;
         public int PatrolRequests;
         public int BackupCalls;
-        public readonly List<(Vector3 at, float radius)> Alarms = new();
+        public readonly List<Vector3> Alarms = new();
         public readonly List<IIntruder> Attacks = new();
 
         public void MoveTo(Vector3 destination, float speed)
@@ -60,14 +61,14 @@ namespace Stealth.Tests
         public void Stop() => Stopped = true;
         public readonly List<Vector3> Faced = new();
         public void Face(Vector3 point, float dt) => Faced.Add(point);
-        public void Turn(float degrees) => Turned += degrees;
+        public float FreeView(Vector3 direction) => View != null ? View(direction) : 100f;
         public void PatrolToNextPoint() => PatrolRequests++;
         public Vector3 Forward { get; set; } = Vector3.forward;
         public Vector3 NextPoint = new(5f, 0f, 0f);
         public int Plans;
         public Vector3 PlanNextPatrolPoint() { Plans++; return NextPoint; }
         public void Attack(IIntruder target) => Attacks.Add(target);
-        public void RaiseAlarm(Vector3 at, float radius) => Alarms.Add((at, radius));
+        public void RaiseAlarm(Vector3 at) => Alarms.Add(at);
         public Vector3 BackupHeading;
         public void CallForBackup(Vector3 at, Vector3 heading) { BackupCalls++; BackupHeading = heading; }
     }

@@ -64,7 +64,7 @@ namespace Stealth.Tests
             {
                 ActiveLevel.Load(layout, art);
                 int props = layout.Props.Count;
-                foreach (var _ in art.LoadSteps(NurseWard.Furniture, false)) { }
+                foreach (var _ in art.LoadSteps(NurseWard.Furniture, new (PropKind, byte)[0], false)) { }
                 CheatPlatforms.AddWard(art, layout, ActiveLevel.Root);
                 var root = ActiveLevel.Root.transform;
                 var pieces = Enumerable.Range(0, root.childCount).Select(i => root.GetChild(i)).ToList();

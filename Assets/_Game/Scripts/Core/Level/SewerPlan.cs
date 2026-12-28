@@ -138,9 +138,8 @@ namespace Stealth.Level
         /// <summary>How far from its wall the courier stands.</summary>
         public const float CourierOff = 0.9f;
 
-        /// <summary>The camp's stands, one in front of each building's plot (sewer-local, facing the hall's middle); empty with no camp.</summary>
-        public IReadOnlyList<(Stealth.Game.CampBuilding building, Vector3 at, float yaw)> CampStands =>
-            Camp != null ? Camp.Stands : System.Array.Empty<(Stealth.Game.CampBuilding, Vector3, float)>();
+        /// <summary>The camp's stands, one at each building's station (sewer-local: where it is used and its notice); empty with no camp.</summary>
+        public IReadOnlyList<CampStandSpot> CampStands => Camp != null ? Camp.Stands : System.Array.Empty<CampStandSpot>();
 
         static readonly Color[] Palette =
         {
@@ -240,8 +239,8 @@ namespace Stealth.Level
         /// exit's stretch runs on past the hatch and a passage leads from a doorway in it to the shaft under the hatch: the
         /// team climbs down and up there (<see cref="Passage"/>); no ladder in the tunnel itself then.
         /// </summary>
-        /// <summary>Where the car stands in the camp's bay: this far past its first cell's middle (the turn into the side tunnels needs the rest).</summary>
-        public const float CampCarAhead = -0.4f;
+        /// <summary>Where the car stands in the camp's bay: this far past its first cell's middle: its tail and its open rear doors clear of the bunker's blast gates (<see cref="CampPlan.GateX"/>), one walks out between them; the turn into the side tunnels has the rest (CampPlanTests: not past 1.6).</summary>
+        public const float CampCarAhead = 1.5f;
 
         public static SewerPlan Make(int runSeed, int depth, Vector2? exitHatch = null)
         {
@@ -313,7 +312,7 @@ namespace Stealth.Level
             // is the camp's hall, the same shape every run, and the camp in it a stream of its own again
             var hallRng = new System.Random(LevelRandom.Mix(runSeed, Salt.SewerHall, depth + 7));
             p.Hall = afterHouse ? SewerHall.Make(hallRng) : SewerHall.MakeCamp(hallRng);
-            if (!afterHouse) p.Camp = CampPlan.Make(p.HubX, new System.Random(LevelRandom.Mix(runSeed, Salt.Camp, 0)));
+            if (!afterHouse) p.Camp = CampPlan.Make(p.HubX);
             p.RunSeed = runSeed;
             p.Depth = depth;
             if (afterHouse) PlaceStall(p, new System.Random(LevelRandom.Mix(runSeed, Salt.Stalls, depth)));

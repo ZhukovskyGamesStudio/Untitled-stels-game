@@ -73,7 +73,8 @@ namespace Stealth.EditorTools
             Shot("hud_terminal", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", HudTerminal);
             Shot("hud_map", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", HudMap);
             Shot("hud_moments", "Builds/shots/tour_5_5/tour_06_f1_Library_40_36m.png", HudMoments);
-            Shot("hud_stats", "Builds/shots/tour_5_5/tour_06_f1_Library_40_36m.png", HudStats);
+            Shot("hud_stats", "Builds/shots/tour_5_5/tour_06_f1_Library_40_36m.png", () => HudStats("DriveReport"));
+            Shot("car_screen", null, () => HudStats("DriveScreen"));
             Shot("safe", "Builds/shots/tour_5_5/tour_04_f0_Kitchen_27_16m.png", Safe);
             Shot("start", "Builds/shots/tour_5_5/tour_03_f0_Restroom_24_20m.png", Start);
             Shot("upgrades", "Builds/shots/tour_5_5/tour_03_f0_Restroom_24_20m.png", Upgrades);
@@ -300,7 +301,7 @@ namespace Stealth.EditorTools
             hud.Banner.alpha = 1f;
             hud.BannerLabel.text = "Сейф открыт: +60 топлива";
             On(hud.AlarmFrame);
-            hud.AlarmLabel.text = "ТРЕВОГА · 12";
+            hud.AlarmLabel.text = "НАРУШИТЕЛЬ · ЭТАЖ 2";
             foreach (var e in hud.AlarmEdges) e.color = UiPalette.Danger.A(0.5f);
             var marker = Add(hud.SuspicionPrefab, hud.IconLayer);
             marker.Show(new Vector2(820, 420), 1f, true, 0.6f, UiMath.SuspicionColor(0.6f, false, 0f), "?", UiPalette.Caution);
@@ -453,10 +454,10 @@ namespace Stealth.EditorTools
             return new List<GameObject> { go };
         }
 
-        static List<GameObject> HudStats()
+        static List<GameObject> HudStats(string prefab)
         {
-            // the report stands in the world before the car's windscreen; for the sheet it is put on the screen
-            var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"{Ui}/DriveReport.prefab"));
+            // the report stands in the world (before the car's windscreen, on the van's own screens); for the sheet it is put on the screen
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>($"{Ui}/{prefab}.prefab"));
             var report = go.GetComponent<DriveReportView>();
             var canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;

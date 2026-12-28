@@ -34,7 +34,7 @@ namespace Stealth.Tests
         [Test]
         public void EveryButtonOfTheUiPrefabsHasSomethingToClick()
         {
-            foreach (var name in new[] { "HUD", "Inventory", "Menu", "StashBoard", "DriveReport" })
+            foreach (var name in new[] { "HUD", "Inventory", "Menu", "StashBoard", "DriveReport", "DriveScreen" })
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Prefabs/UI/{name}.prefab");
                 if (prefab == null) continue;

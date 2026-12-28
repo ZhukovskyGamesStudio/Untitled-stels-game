@@ -28,7 +28,9 @@ MonoBehaviour:
     PeripheralDistance: 2.5
     DetectionSpeed: 0.6
     EyePitch: 0
-    HearingMultiplier: 0.6
+    HearingMultiplier: 1
+    SureByEar: 0
+    HeardHold: 1.2
     SeismicRange: 0
     SeismicSpeed: 0.8
     SeismicPeriod: 2.6
@@ -48,7 +50,6 @@ MonoBehaviour:
     CanAttack: 1
     CargoChance: 0
     AlarmOnDetect: 0
-    AlarmRadius: 30
     SnitchCooldown: 12
     AttackRange: 1.7
     AttackCooldown: 1.7

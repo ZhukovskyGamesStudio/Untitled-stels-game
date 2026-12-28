@@ -35,7 +35,7 @@ def main():
     side = json.load(open(models + "/human_base.json", encoding="utf-8"))
     people = {"neutral": {}}
     for p in side["presets"]:
-        people[p["who"]] = {n if n == "sex" else n + ("+" if v > 0 else "-"): abs(v) for n, v in zip(["sex", "height"] + side["params"], p["values"]) if v}
+        people[p["who"]] = {n if n in ("sex", "sex_face") else n + ("+" if v > 0 else "-"): abs(v) for n, v in zip(["sex", "height"] + side["params"], p["values"]) if v}
     for top in args.get("tops", ",".join(TOPS)).split(","):
         rig, parts, *_ = look.dress("base", models, [top, "cargo", "boots", "buzz"])
         rig.animation_data_create()

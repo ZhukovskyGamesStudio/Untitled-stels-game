@@ -73,6 +73,14 @@ namespace Stealth.Tests
                     Assert.AreEqual(mesh.vertexCount, mesh.uv2.Length, $"{mesh.name}: no UV set of the maps");
                     continue;
                 }
+                if (file.Contains("/Props/Looks/"))
+                {
+                    // a broken piece (PropLooks): what it kept of its kind's own model shows that model's maps
+                    Assert.AreEqual(model, PropLooks.BaseName(Path.GetFileNameWithoutExtension(file)), $"{file} {mesh.name}: another model's maps");
+                    Assert.AreEqual(library.Slices[i], library.SliceOf(mesh));
+                    CheckMapUvs(library, i, mesh, model);
+                    continue;
+                }
                 StringAssert.EndsWith($"/{model}.fbx", file, $"{mesh.name}: another model's maps");
                 // (a style's own furniture has the base model's file name and is another model: the base model's maps
                 // must not land on its UVs)
@@ -81,12 +89,37 @@ namespace Stealth.Tests
                 else fileOf[library.Slices[i]] = file;
                 Assert.AreEqual(library.Slices[i], library.SliceOf(mesh));
                 seen.Add(library.Slices[i]);
-                if (!ShapeMaps.Takes(mesh.name)) continue;      // (a screen, a print: never read with the maps)
-                var uv = library.Channels[i] == 2 ? mesh.uv3 : mesh.uv2;
-                Assert.AreEqual(mesh.vertexCount, uv.Length, $"{model}/{mesh.name}: no UV set of the maps — they would lie on it at random");
-                Assert.IsTrue(uv.All(t => t.x > -0.001f && t.x < 1.001f && t.y > -0.001f && t.y < 1.001f), $"{model}/{mesh.name}: its second UV set leaves the picture");
+                CheckMapUvs(library, i, mesh, model);
             }
             Assert.AreEqual(library.Models.Length, seen.Count, "maps baked for a model whose file is not there");
+        }
+
+        [Test, Category("Assets")]
+        public void WhatABrokenPieceKeptOfItsKindShowsTheKindsMaps()
+        {
+            if (!Directory.Exists(Textures)) Assert.Ignore("no model has baked maps");
+            var library = Library;
+            int found = 0;
+            foreach (string file in Directory.GetFiles("Assets/_Game/Art/Models/Props/Looks", "*.fbx"))
+            {
+                int slice = System.Array.IndexOf(library.Models, PropLooks.BaseName(Path.GetFileNameWithoutExtension(file)));
+                if (slice < 0) continue;
+                foreach (var mesh in AssetDatabase.LoadAllAssetsAtPath(file.Replace('\\', '/')).OfType<Mesh>())
+                {
+                    bool kept = mesh.uv2.Length == mesh.vertexCount;
+                    Assert.AreEqual(kept ? slice : -1, library.SliceOf(mesh), $"{file} {mesh.name}: {(kept ? "without its kind's maps" : "maps on what was made anew")}");
+                    if (kept) found++;
+                }
+            }
+            Assert.Greater(found, 100, "parts with maps");
+        }
+
+        static void CheckMapUvs(ShapeLibrary library, int i, Mesh mesh, string model)
+        {
+            if (!ShapeMaps.Takes(mesh.name)) return;      // (a screen, a print: never read with the maps)
+            var uv = library.Channels[i] == 2 ? mesh.uv3 : mesh.uv2;
+            Assert.AreEqual(mesh.vertexCount, uv.Length, $"{model}/{mesh.name}: no UV set of the maps — they would lie on it at random");
+            Assert.IsTrue(uv.All(t => t.x > -0.001f && t.x < 1.001f && t.y > -0.001f && t.y < 1.001f), $"{model}/{mesh.name}: its second UV set leaves the picture");
         }
 
         [Test]

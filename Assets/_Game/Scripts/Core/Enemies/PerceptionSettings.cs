@@ -26,6 +26,13 @@ namespace Stealth.Enemies
         [Tooltip("Rate multiplier for players outside the cone but close by (robots sense them within PeripheralDistance): " +
                  "sneaking up behind a robot to hack it should be possible.")]
         [SerializeField] internal float BehindFactor = 0.12f;
+        [Tooltip("Outside the cone but close by, the rate falls from EdgeOfViewFactor at the cone's edge to BehindFactor this many " +
+                 "degrees round from the robot's front (90 is its shoulder); past it is its back, which its own body hides.")]
+        [SerializeField] internal float SideAngle = 130f;
+        [Tooltip("In front of a robot and nearer to its eye than this (metres over the floor), crouching, standing still and the dark no longer hide a player.")]
+        [SerializeField] internal float CloseAt = 0.8f;
+        [Tooltip("Farther from its eye than this they hide as much as anywhere; between the two they hide less and less.")]
+        [SerializeField] internal float CloseFrom = 2f;
         [Tooltip("Rate multiplier for a crouching player (robots and cameras; turrets and spiders have their own).")]
         public float CrouchFactor = 0.6f;
         [Tooltip("Robots see a crouching player only this share of their view distance.")]
@@ -118,6 +125,10 @@ namespace Stealth.Enemies
         public float OffCentre;
         public bool Crouching { get; init; }
         public bool Moving { get; init; }
+        /// <summary>Outside the cone (<see cref="OffCentre"/> above 1): 1 at its edge .. 0 behind the robot (<see cref="SensorMath.Beside"/>).</summary>
+        public float Beside { get; init; }
+        /// <summary>1 right before a robot's face .. 0: crouching, stillness and the dark hide that much less (<see cref="SensorMath.Closeness"/>).</summary>
+        public float Close { get; init; }
         /// <summary>Light multiplier at the player (<see cref="Perception.LightFactor"/>): 1 fully lit, down to DarkFactor in darkness.</summary>
         public float Light { get; init; }
     }

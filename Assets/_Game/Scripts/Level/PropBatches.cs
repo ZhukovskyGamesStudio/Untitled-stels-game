@@ -137,6 +137,7 @@ namespace Stealth.Level
         static bool Mergeable(MeshRenderer r) =>
             r.GetComponentInParent<KeepUnmerged>() == null && r.GetComponentInParent<Interactable>() == null
             && r.GetComponentInParent<Items.SafeBox>() == null && r.GetComponentInParent<SecurityTerminal>() == null
+            && r.GetComponentInParent<DeskChair>() is not { Console: >= 0 } // (a chair at a console rolls)
             && MeshBatcher.CanMerge(r, out _);
 
         /// <summary>The same a piece of the frame at a time (<see cref="FrameBudget"/>): the house put up on the drive.</summary>

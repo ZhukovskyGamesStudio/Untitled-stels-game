@@ -481,9 +481,9 @@ CapsuleCollider:
   m_Enabled: 1
   serializedVersion: 2
   m_Radius: 0.32
-  m_Height: 1.8487438
+  m_Height: 1.85
   m_Direction: 1
-  m_Center: {x: 0, y: 0.9243719, z: 0}
+  m_Center: {x: 0, y: 0.925, z: 0}
 --- !u!195 &6356350361460378046
 NavMeshAgent:
   m_ObjectHideFlags: 0
@@ -502,7 +502,7 @@ NavMeshAgent:
   m_AutoTraverseOffMeshLink: 1
   m_AutoBraking: 1
   m_AutoRepath: 1
-  m_Height: 1.8487438
+  m_Height: 1.85
   m_BaseOffset: 0
   m_WalkableMask: 4294967295
   m_ObstacleAvoidanceType: 4
@@ -528,11 +528,6 @@ MonoBehaviour:
   DragShoulder: {x: 0, y: 0, z: 0}
   DragElbow: {x: 0, y: 0, z: 0}
   DragHand: {x: 0, y: 0, z: 0}
-  ToolUpper: {fileID: 0}
-  ToolFore: {fileID: 0}
-  ToolShoulder: {x: 0, y: 0, z: 0}
-  ToolElbow: {x: 0, y: 0, z: 0}
-  ToolHand: {x: 0, y: 0, z: 0}
   WeaponStowed: {fileID: 0}
   WeaponDrawn: {fileID: 0}
 --- !u!114 &839915303959857719

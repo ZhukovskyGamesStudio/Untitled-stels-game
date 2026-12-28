@@ -126,6 +126,9 @@ namespace Stealth.EditorTools
                             rig.Animator.Update(1f / 30f);
                             rig.AfterAnimation(1f / 30f);
                         }
+                        // (an arm too short for its place on the sheet comes nearer to the body, the fingers through the paper)
+                        float Off(HeldGrip g, HumanBodyBones hand) => (rig.Grip.position + rig.Grip.rotation * g.Wrist - rig.Animator.GetBoneTransform(hand).position).magnitude * 1000f;
+                        Debug.Log($"[Held] {id}: the right wrist {Off(rig.Hold, HumanBodyBones.RightHand):0.0} mm off its place, the left {Off(rig.HoldLeft, HumanBodyBones.LeftHand):0.0} mm");
                     }
                     else
                     {

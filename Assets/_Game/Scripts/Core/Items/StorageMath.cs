@@ -242,16 +242,37 @@ namespace Stealth.Items
         /// <summary>
         /// Should this loot item hide in furniture, and behind which part: with <paramref name="chance"/>, a random free part
         /// (one item per part) is taken out of <paramref name="free"/> and returned; otherwise (or with none free) −1.
+        /// With <paramref name="pieceOf"/> (the piece of furniture a part belongs to) a piece is drawn first, those with
+        /// nothing in them yet (<paramref name="holding"/>) before the others: the loot is spread over as many pieces as it
+        /// can be, and a cart of six drawers draws no more of it than a cupboard of one door.
         /// </summary>
-        public static int Hide(List<int> free, System.Random rng, float chance, System.Func<int, bool> fits = null)
+        public static int Hide(List<int> free, System.Random rng, float chance, System.Func<int, bool> fits = null,
+            System.Func<int, int> pieceOf = null, HashSet<int> holding = null)
         {
             if (free.Count == 0 || rng.NextDouble() >= chance) return -1;
             var ok = fits == null ? free : free.FindAll(k => fits(k));
             if (ok.Count == 0) return -1;
+            if (pieceOf != null)
+            {
+                var pieces = new List<int>(); // (in the order of the parts: the same draw on every run)
+                foreach (int k in ok) if (pieces.Count == 0 || pieces[pieces.Count - 1] != pieceOf(k)) pieces.Add(pieceOf(k));
+                var bare = holding == null ? pieces : pieces.FindAll(p => !holding.Contains(p));
+                if (bare.Count == 0) bare = pieces;
+                int piece = bare[rng.Next(bare.Count)];
+                holding?.Add(piece);
+                ok = ok.FindAll(k => pieceOf(k) == piece);
+            }
             int key = ok[rng.Next(ok.Count)];
             free.Remove(key);
             return key;
         }
+
+        /// <summary>
+        /// The chance for the next of <paramref name="left"/> things not placed yet to hide, so that <paramref name="want"/> of
+        /// all of them end up hidden, <paramref name="hidden"/> being so already: a house's share is the same every time, and
+        /// things too big for any part are made up for by the ones after them.
+        /// </summary>
+        public static float HideChance(int want, int hidden, int left) => left <= 0 ? 0f : Mathf.Clamp01((want - hidden) / (float)left);
 
         static Vector3 Abs(Vector3 v) => new(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
 

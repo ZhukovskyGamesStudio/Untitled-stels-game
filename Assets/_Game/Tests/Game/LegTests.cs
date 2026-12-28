@@ -53,7 +53,6 @@ namespace Stealth.Tests
             Assert.Less(Vector3.Distance(Vector3.forward, LegMath.Swing(Vector3.zero, Vector3.forward, 1f, Vector3.up, 0.2f)), 1e-4f, "lands on its spot");
         }
 
-        [TestCase("RobotGuard", 2)]
         [TestCase("RobotSpider", 8)]
         public void WalkersHaveALegRig(string prefab, int count)
         {

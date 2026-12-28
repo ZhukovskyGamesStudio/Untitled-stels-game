@@ -87,8 +87,7 @@ namespace Stealth.Game
         public void ReceiveHouseStats(string packed)
         {
             if (!HouseStats.Unpack(packed, out int house, m_Game.LastTitles)) return;
-            m_Game.LastTitlesHouse = house;
-            m_Game.LastTitlesAt = Time.time;
+            m_Game.NoteTitles(house);
         }
     }
 }

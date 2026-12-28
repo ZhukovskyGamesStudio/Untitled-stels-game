@@ -46,7 +46,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 0
+  GlobalObjectIdHash: 1433996951
   InScenePlacedSourceGlobalObjectIdHash: 0
   GhostObject: {fileID: 0}
   HasGhost: 0
@@ -111,6 +111,8 @@ MonoBehaviour:
   - {fileID: 9161004900256162564, guid: 25e8a2b5745525e43bb2b3c94f4a1af0, type: 3}
   - {fileID: 5524028967321864333, guid: 52f60c1fcaaedd647861d86e9965159b, type: 3}
   RobotLooks:
+  - {fileID: 2255477669871735281, guid: 30d18e187d8cd214982d7ac2e189f87a, type: 3}
+  - {fileID: 2741343514371371983, guid: e8a8f2051937b0f4bbc4e19d0c200e57, type: 3}
   - {fileID: 5398560981596290744, guid: 6ac0c0e08aeec5b48a45e0bd39eb1721, type: 3}
   - {fileID: 7146762098151797255, guid: f5df5809ffbcc4f499a9abf743d6d2d2, type: 3}
   LaserPrefab: {fileID: 7204987408700866655, guid: 279d4dce660342840a28b7a080598665, type: 3}

@@ -68,14 +68,6 @@ namespace Stealth.Audio
             }
         }
 
-        /// <summary>How loud the loudest line being said now is (0: nobody speaks).</summary>
-        public float Loudest(float now)
-        {
-            float loudest = 0f;
-            foreach (var t in m_Turns) if (now < t.Until) loudest = Mathf.Max(loudest, t.Loudness);
-            return loudest;
-        }
-
         public void Clear() => m_Turns.Clear();
     }
 }

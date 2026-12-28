@@ -44,6 +44,7 @@ def _bones(chains=None):
 
 
 GRIP_ALONG, GRIP_DEEP = 0.100, 0.030     # a bar in the closed fist: this far from the wrist along the hand and into the palm, metres
+KNEEL_AHEAD, KNEE_ON = 0.235, 0.066     # on the knees: how far they are ahead of the hips, and a knee joint's height over the floor it rests on, metres
 HEEL_BACK = 0.06                        # the heel's end of the sole lies this far behind the ankle, metres
 # three bones a finger (1 from the knuckle … 3 the tip); a take bends "fingers" / "thumb" as a whole (Poser.bend)
 FINGERS = ("thumb", "index", "middle", "ring", "little")
@@ -485,8 +486,8 @@ def _ease(t):
 
 RUN_AHEAD, RUN_BEHIND = 0.38, 0.55      # a run's planted foot: from this far ahead of the hips to this far behind, metres
 RUN_PLANTED = 0.29                      # the share of the run's cycle a foot is planted (under a half: a flight)
-CROUCH_STEP = 0.56                      # a crouched step's length on the floor, metres
-CROUCH_PLANTED = 0.58                   # the share of the crouched walk's cycle a foot is planted
+CROUCH_STEP = 0.90                      # a crouched step's length on the floor, metres (long and slow: the crouch goes 1.8 m/s, short steps were a scurry)
+CROUCH_PLANTED = 0.60                   # the share of the crouched walk's cycle a foot is planted
 IDLE_STANCE = 0.135                     # standing: the balls of the feet this far either side of the middle, metres
 IDLE_SWAY = 0.028                       # standing: the pelvis drifts this far over the leg that carries it, metres
 IDLE_SOFT = 0.009                       # standing: the pelvis this much under the rest pose's height (soft knees: a centimetre and a half bent them by 25°), metres
@@ -881,9 +882,45 @@ def animate(rig):
         P.bend("fingers.R", fwd=58)
         P.bend("thumb.R", fwd=22)
 
+    def kneel(t):
+        """On both knees before low work (a grille's lower screws, a lock by the floor): half sat back, the shins on the
+        floor behind, the toes tucked under, the trunk a little ahead over the knees — nothing far out in front: the
+        wall is an arm's bend away. The arms as at work; in the game they go to their places by IK."""
+        breathe(t, 0.6, 2.0)
+        ph = t * two_pi
+        P.lean("hips", fwd=9, side_=1.5 * math.sin(ph))
+        P.lean("spine", fwd=6, turn=2 * math.sin(ph))
+        P.lean("chest", fwd=4, turn=-3)
+        P.lean("neck", fwd=4)
+        P.lean("head", fwd=4 + 1.5 * math.sin(2 * ph), turn=3)
+        for s, ahead, out in (("L", KNEEL_AHEAD, 8), ("R", KNEEL_AHEAD - 0.03, 10)):
+            def thigh(fwd):
+                P.rebend(f"thigh.{s}", fwd=fwd, out=out)
+                return (P.world(f"thigh.{s}")[1].y - P.world(f"shin.{s}")[1].y) - ahead
+            P.solve(thigh, 5, 85)
+        P.move(dz=KNEE_ON - min(P.world(f"shin.{s}")[1].z for s in "LR"))
+        for s in "LR":
+            def shin(knee):
+                P.rebend(f"shin.{s}", fwd=-knee)
+                P.sole(s, heel=68, out=4)
+                return P.low(s)
+            P.solve(shin, 60, 150)
+        P.reach("L", fwd=52, spread=6, twist=-22)
+        P.bend("forearm.L", fwd=50)
+        P.bend("hand.L", fwd=-8)
+        P.bend("fingers.L", fwd=40)
+        P.bend("thumb.L", fwd=16)
+        turn = math.sin(ph * 4)
+        P.reach("R", fwd=54, spread=2, twist=-22)
+        P.bend("forearm.R", fwd=48 + 2 * turn, twist=22 * turn)
+        P.bend("hand.R", fwd=-6 + 8 * turn)
+        P.bend("fingers.R", fwd=58)
+        P.bend("thumb.R", fwd=22)
+
     acts = [key("Idle", 240, idle), key("Walk", 32, walk), key("Run", 22, run), key("CrouchIdle", 90, crouch_idle),
             key("CrouchWalk", 30, crouch_walk), key("Down", 120, down), key("Sit", 90, sit),
-            key("Climb", 48, climb), key("Terminal", 120, terminal), key("Work", 90, work)]
+            key("Climb", 48, climb), key("Terminal", 120, terminal), key("Work", 90, work),
+            key("Kneel", 90, kneel)]
     rig.animation_data.action = None
     P.clear()
     P.apply()

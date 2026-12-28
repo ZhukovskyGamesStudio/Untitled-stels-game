@@ -31,9 +31,9 @@ namespace Stealth.Game
         /// <summary>Server: the team did something the house notices — its awareness jumps (every peer sees the clock jump).</summary>
         public void RaiseDangerServer(DangerEvent what)
         {
-            if (!m_Game.IsServerSide || m_Game.Phase != RunPhase.Playing || m_Game.HouseClockAt <= 0) return;
+            if (!m_Game.IsServerSide || m_Game.Phase != RunPhase.Playing || !m_Game.HouseClockRuns) return;
             float seconds = Awareness.Seconds(what, m_Game.AwarenessTime, Tuning.Run.Rules.Awareness);
-            if (seconds > 0f) m_Game.HouseClockAt -= seconds;
+            if (seconds > 0f) m_Game.HouseClockAt = Awareness.Jump(m_Game.HouseClockAt, seconds);
         }
 
         /// <summary>
@@ -42,7 +42,7 @@ namespace Stealth.Game
         /// </summary>
         public void ComputerUsedServer(int key)
         {
-            if (!m_Game.IsServerSide || m_Game.Phase != RunPhase.Playing || m_Game.HouseClockAt <= 0) return;
+            if (!m_Game.IsServerSide || m_Game.Phase != RunPhase.Playing || !m_Game.HouseClockRuns) return;
             float last = m_ComputerAt.TryGetValue(key, out var at) ? at : float.NegativeInfinity;
             if (!Awareness.ComputerCounts(last, Time.time, Tuning.Run.Rules.Awareness)) return;
             m_ComputerAt[key] = Time.time;
@@ -56,7 +56,7 @@ namespace Stealth.Game
         public void SpottedServer(ulong robot, Faction faction)
         {
             var s = Tuning.Run.Rules.Awareness;
-            if (!Awareness.TellsTheHouse(faction) || !m_Game.IsServerSide || m_Game.Phase != RunPhase.Playing || m_Game.HouseClockAt <= 0) return;
+            if (!Awareness.TellsTheHouse(faction) || !m_Game.IsServerSide || m_Game.Phase != RunPhase.Playing || !m_Game.HouseClockRuns) return;
             float last = m_SpottedAt.TryGetValue(robot, out var at) ? at : float.NegativeInfinity;
             if (!Awareness.SpottingCounts(last, Time.time, s)) return;
             m_SpottedAt[robot] = Time.time;

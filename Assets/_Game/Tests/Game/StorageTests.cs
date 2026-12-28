@@ -218,6 +218,42 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheHouseHidesItsShareOfTheLootHoweverTheRollsFall()
+        {
+            for (int seed = 0; seed < 20; seed++)
+            {
+                var rng = new System.Random(seed);
+                var free = Enumerable.Range(0, 300).ToList();
+                const int Things = 74, Want = 37;
+                int hidden = 0;
+                for (int i = 0; i < Things; i++)
+                {
+                    bool big = i % 9 == 0; // (fits nowhere: made up for by the others)
+                    if (StorageMath.Hide(free, rng, StorageMath.HideChance(Want, hidden, Things - i), _ => !big) >= 0) hidden++;
+                }
+                Assert.That(hidden, Is.InRange(Want - 2, Want), $"seed {seed}");
+            }
+            Assert.AreEqual(0f, StorageMath.HideChance(5, 5, 10), "enough of them hidden");
+            Assert.AreEqual(1f, StorageMath.HideChance(5, 1, 4), "all that are left");
+            Assert.AreEqual(0f, StorageMath.HideChance(5, 1, 0));
+        }
+
+        [Test]
+        public void HiddenThingsAreSpreadOverTheFurnitureNotOverItsDrawers()
+        {
+            // ten carts of six drawers and ten cupboards of one door
+            var free = new List<int>();
+            for (int piece = 0; piece < 20; piece++)
+                for (int part = 0; part < (piece < 10 ? 6 : 1); part++) free.Add(piece * 16 + part);
+            var rng = new System.Random(3);
+            var holding = new HashSet<int>();
+            for (int i = 0; i < 20; i++) Assert.GreaterOrEqual(StorageMath.Hide(free, rng, 1f, null, k => k / 16, holding), 0);
+            Assert.AreEqual(20, holding.Count, "every piece holds one before any holds two");
+            Assert.AreEqual(50, free.Count, "one part of each is taken");
+            Assert.GreaterOrEqual(StorageMath.Hide(free, rng, 1f, null, k => k / 16, holding), 0, "then a second in one with room");
+        }
+
+        [Test]
         public void MusicCanBeOffInTheHouses()
         {
             Assert.AreEqual(MusicTrack.Menu, AudioRules.ChooseMusic(false, 99f, 5f, levelMusic: false), "the menu keeps its music");

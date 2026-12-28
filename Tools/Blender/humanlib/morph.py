@@ -61,9 +61,10 @@ def paints_of(person):
     return [max(person.stubble, 0.5 if person.beard else 0.0), person.freckles, person.lip_colour, min(1.0, person.eye_shadow / 0.45)]
 
 
-def presets(base_b, base_f, people, builds, heights, height_range):
+def presets(base_b, base_f, people, builds, heights, height_range, faces=None):
     """The four people as the editor's sliders over the base: each parameter's offset from the base in its change,
-    -1 … 1 (a woman's over the base made a woman: her own traits on top of the "sex" shape's), the height, the hair."""
+    -1 … 1 (a woman's over the base made a woman: her own traits on top of the "sex" shape's), the height, the hair.
+    `faces`: {who: {slider: value}} of those whose face is given by the sliders themselves (shape.FACES)."""
     import copy
     out = []
     for who, person in people.items():
@@ -78,9 +79,11 @@ def presets(base_b, base_f, people, builds, heights, height_range):
             mine = getattr(builds[who] if part == "b" else person.face, name)
             base = getattr(b0 if part == "b" else f0, name)
             values[name] = round(float(np.clip((mine - base) / step, -1, 1)), 3)
+            if part == "f" and who in (faces or {}):
+                values[name] = faces[who].get(name, 0.0)
         # (a list in the game's order — the form, the height, then PARAMS —: JsonUtility reads lists, not maps)
         out.append(dict(who=who, hair=person.hair, hair_colour=list(person.hair_colour), iris=list(person.iris),
-                        values=[values["sex"], values["height"]] + [values[p[0]] for p in PARAMS] + [round(float(v), 3) for v in paints_of(person)],
+                        values=[values["sex"], values["height"]] + [values[p[0]] for p in PARAMS] + [round(float(v), 3) for v in paints_of(person)] + [values["sex"]],
                         brow=who))
     return out
 

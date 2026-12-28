@@ -51,8 +51,8 @@ namespace Stealth.Level
         public const float ColumnHalf = 0.38f;
         /// <summary>Half the shaft of a column (lamps hang on it).</summary>
         public const float ShaftHalf = 0.34f;
-        /// <summary>Half the width of a branch tunnel with its ribs (sewer_branch: 2.3 + 0.1), with a margin.</summary>
-        public const float TunnelHalf = 2.7f;
+        /// <summary>Half the width kept free for a branch tunnel (sewer_branch: 3.0 to its walls): up to the walls of the cells on either side.</summary>
+        public const float TunnelHalf = Cell / 2f - Wall;
         /// <summary>Half the width of the incoming tunnel with its vault (the kit's segment: 3.6 + 0.35).</summary>
         public const float IncomingHalf = 4f;
         public const int TunnelCount = 3;
@@ -163,7 +163,7 @@ namespace Stealth.Level
         /// room <see cref="CampLength"/> × <see cref="CampWidth"/> cells (four columns stand free round its middle cell, the
         /// reactor's), and beyond the middle of its far wall the car's bay, <see cref="CampBay"/> cells deep: the three tunnels
         /// leave its last cell to the left, ahead and to the right, to three different places. No tunnel comes in: the room's
-        /// way in is a plain wall, the team starts at the campfire and the car in its bay (a cordon keeps it out of the
+        /// way in is a plain wall, the team starts in the common room and the car in its bay (a cordon keeps it out of the
         /// room: <see cref="CampPlan"/>). The lamps still roll.
         /// </summary>
         public static SewerHall MakeCamp(System.Random rng)

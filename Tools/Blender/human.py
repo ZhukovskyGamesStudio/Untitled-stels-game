@@ -1873,10 +1873,10 @@ def tuck_under(pieces):
 def clear_bodies():
     """The bodies the cloth is cleared on, {shape: weight} each: his own, a woman's, the departments', and either end of what
     moves the skin under a collar most."""
-    out = [{}, {"sex": 1.0}]
-    for one in morph.presets(BUILDS["base"], face.PEOPLE["base"].face, face.PEOPLE, BUILDS, HEIGHTS, HEIGHT_RANGE):
+    out = [{}, {"sex": 1.0, "sex_face": 1.0}]
+    for one in morph.presets(BUILDS["base"], face.PEOPLE["base"].face, face.PEOPLE, BUILDS, HEIGHTS, HEIGHT_RANGE, shape.FACES):
         v = dict(zip([q[0] for q in morph.PARAMS], one["values"][2:]))
-        out.append({"sex": one["values"][0], **{n + ("+" if k > 0 else "-"): abs(k) for n, k in v.items() if k}})
+        out.append({"sex": one["values"][0], "sex_face": one["values"][-1], **{n + ("+" if k > 0 else "-"): abs(k) for n, k in v.items() if k}})
     return out + [{"sex": f, n + end: 1.0} for f in (0.0, 1.0) for n in ("shoulders", "chest", "neck") for end in "+-"]
 
 
@@ -2396,7 +2396,7 @@ def sidecar(path, **data):
         json.dump(data, f, indent=1)
 
 
-def export_item(rig, parts, who, item):
+def export_item(rig, parts, who, item, **more):
     """An item's file: the skeleton (no takes: it is worn on a person's) and its meshes, and its sidecar."""
     os.makedirs(OUT, exist_ok=True)
     for o in parts:
@@ -2416,7 +2416,7 @@ def export_item(rig, parts, who, item):
             if attempt == 4:
                 raise
             time.sleep(1)
-    sidecar(path, who=who, item=item, slot=ITEMS[item.split("@")[0]][0])
+    sidecar(path, who=who, item=item, slot=ITEMS[item.split("@")[0]][0], **more)
 
 
 def make_item(who, item):
@@ -2475,8 +2475,8 @@ def export(rig, parts, who):
             hair_colour=list(face.PEOPLE[who].hair_colour) if who in face.PEOPLE else [0.1, 0.08, 0.06],
             female=float(face.PEOPLE[who].face.female) if who in face.PEOPLE else 0.0,     # (where the editor's "sex" shape starts from)
             **({} if who != "base" else dict(
-                params=[p[0] for p in morph.PARAMS] + morph.PAINTS,
-                presets=morph.presets(BUILDS["base"], face.PEOPLE["base"].face, face.PEOPLE, BUILDS, HEIGHTS, HEIGHT_RANGE))))
+                params=[p[0] for p in morph.PARAMS] + morph.PAINTS + ["sex_face"],
+                presets=morph.presets(BUILDS["base"], face.PEOPLE["base"].face, face.PEOPLE, BUILDS, HEIGHTS, HEIGHT_RANGE, shape.FACES))))
 
 
 def write_report(stem):

@@ -94,6 +94,9 @@ namespace Stealth.Enemies
             m_Since = now;
         }
 
+        /// <summary>It goes another way now, this long: progress is measured on that one, and the time it has stood goes on.</summary>
+        public void Reroute(float distance) => m_Best = distance;
+
         /// <summary>One frame <paramref name="distance"/> from the goal; true once it has got no nearer for <paramref name="after"/> seconds (0: never).</summary>
         public bool Stalled(float distance, float now, float after)
         {

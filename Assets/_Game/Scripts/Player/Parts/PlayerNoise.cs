@@ -41,9 +41,11 @@ namespace Stealth.Player
             if (TraumaRules.Coughs(m_Player.CoughSeed, from, now, m_Player.TraumaTuning)) EmitNoise(m_Player.TraumaTuning.CoughNoise);
         }
 
-        /// <summary>Last noise m_Player player made (owner side, for the HUD meter).</summary>
-        /// <summary>This player's own voice was sent with m_Player noise radius: the HUD's speaker shows it like a step (the server makes the robots' noise, VoiceHub).</summary>
-        public void HearOwnVoice(float radius)
+        /// <summary>
+        /// Owner: a noise the server makes for the robots (the voice: VoiceHub; a thing used or moved: <see cref="MadeServer"/>)
+        /// — the HUD's speaker shows it like a step.
+        /// </summary>
+        public void ShowNoise(float radius)
         {
             if (radius <= 0f) return;
             if (Time.time - LastNoiseTime > 0.3f || radius >= LastNoiseRadius) LastNoiseRadius = radius;
@@ -61,12 +63,31 @@ namespace Stealth.Player
             m_Player.Link.SendNoise(m_Player.transform.position, radius);
         }
 
+        /// <summary>Seconds between two noises of the same work: its sounds come faster than the robots need to hear them.</summary>
+        const float WorkEvery = 0.5f;
+
+        float m_NextWork;
+
+        /// <summary>Owner: its hands are at work (a dial, keys, a screw): robots hear it now and then while it goes on.</summary>
+        internal void WorkNoise(float radius)
+        {
+            if (radius <= 0f || Time.time < m_NextWork) return;
+            m_NextWork = Time.time + WorkEvery;
+            EmitNoise(radius);
+        }
+
+        /// <summary>Server: what this player just did was heard this far (0: not at all).</summary>
+        internal void MadeServer(float radius)
+        {
+            if (radius > 0f) OnNoiseRequest(m_Player.transform.position, radius);
+        }
+
         /// <summary>Server: the owner made a noise.</summary>
         public void OnNoiseRequest(Vector3 position, float radius)
         {
             if (m_Player.Downed || m_Player.Invisible) return; // the invisibility cheat: robots ignore m_Player player completely
             NoiseSystem.EmitServer(position, Mathf.Min(radius, 20f), m_Player.ClientId);
-            if (radius >= 6f) Stats?.NoteServer(m_Player, StatKind.Noise); // (a loud one: a run, a landing, not every step)
+            if (radius > Tuning.Player.Noise.ScrewRadius) Stats?.NoteServer(m_Player, StatKind.Noise); // (louder than any work: a run, a hard landing, not a step)
         }
     }
 }

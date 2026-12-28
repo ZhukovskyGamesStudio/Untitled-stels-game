@@ -129,7 +129,7 @@ def situations(mix, r):
         ]),
         ("alarm and a chase", 8.0, [
             ("chase music", "Music/music_chase", mix["Music"] * mix["ChaseMusic"], 0, 0, False),
-            ("siren, 10 m", "Environment/alarm", mix["Alarm"] * fade(10, mix, "AlarmMaxDistance"), 0, 0, False),
+            ("alarm announced, 10 m", "Alarm/alarm_floor_2_en", mix["Alarm"] * fade(10, mix, "AlarmMaxDistance"), 0, 0, False),
             ("own steps, running", "Player/step_concrete_1", own_run, 0.1, 0.33, False),
             ("heavy robot steps, 5 m", "Robots/heavy_step_0", R * 0.75 * d(5), 0.2, 0.4, True),
             ("motion sensor: «motion detected», 8 m", "Robots/sensor_motion_scan_en", R * 1.0 * d(8), 2.0, 0, True),

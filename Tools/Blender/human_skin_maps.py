@@ -1,8 +1,8 @@
-"""The skin's maps for the game, made from the figure's own (human_body/figure_*.png) on the atlas human_skin.py packed.
+"""The figure's own maps (human_body/figure_*.png) on the atlas human_skin.py packed: what human_pilot/skin.py paints the game's over.
 
-Run:  python Tools/Blender/human_skin_maps.py [folder]      (numpy, scipy, Pillow; a minute)
+Run:  python Tools/Blender/human_skin_maps.py <folder>      (by human_pilot/skin.py; numpy, scipy, Pillow; a minute)
 
-Writes human_base_skin_{base,normal,mask,paint1,paint2,paint3}.png into Assets/_Game/Art/Textures/Humans.
+Writes human_base_skin_{base,normal,mask,paint1,paint2,paint3}.png into the folder: a step's files, not the game's.
 
 The figure came with hair painted on: the scalp, locks over the forehead, sideburns, brows, stubble. The game's hair is cards
 only, of any colour or none at all, so all of it goes: there the skin gets the tone of the bare skin round it (a smooth field
@@ -25,7 +25,7 @@ from scipy.spatial import cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BODY = os.path.join(HERE, "human_body")
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "..", "Assets", "_Game", "Art", "Textures", "Humans")
+OUT = sys.argv[1]
 SIZE, EYE_PX = 2048, 320
 EYE = np.array((0.0304, -0.0800, 1.6676))        # (figure.FACE)
 MOUTH_Z = 1.5990

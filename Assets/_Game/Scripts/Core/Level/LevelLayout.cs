@@ -188,6 +188,8 @@ namespace Stealth.Level
         public PropKind Kind;
         public Vector3 Position;
         public float RotationY { get; init; }
+        /// <summary>Which model of its kind stands here: the one that opens (0), a broken one or a look-alike with nothing to open (<see cref="PropLooks"/>).</summary>
+        public byte Look;
     }
 
     public struct RobotSpawn

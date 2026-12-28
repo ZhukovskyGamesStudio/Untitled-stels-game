@@ -213,6 +213,12 @@ namespace Stealth.Level
         }
         [Tooltip("The furniture of the themed rooms (gym, library, kitchen run, restrooms…), by kind.")]
         [SerializeField] internal PropPrefab[] RoomProps = new PropPrefab[0];
+        [Tooltip("The containers' other models, broken ones and look-alikes, by kind and look (PropLooks).")]
+        [SerializeField] internal PropPrefab[] LookProps = new PropPrefab[0];
+
+        /// <summary>The model that stands there: the kind's own, or its broken one or look-alike.</summary>
+        public GameObject Prop(PropKind kind, byte look) =>
+            look != PropLooks.Works && RoomProp(kind, look) is { } other ? other : Prop(kind);
 
         public GameObject Prop(PropKind kind) => kind switch
         {
@@ -259,27 +265,27 @@ namespace Stealth.Level
             PropKind.Workbench => Workbench,
             PropKind.Programmer => Programmer,
             PropKind.Cage => Cage,
-            _ => RoomProp(kind),
+            _ => RoomProp(kind, PropLooks.Works),
         };
 
-        Loadable<GameObject> RoomLoadable(PropKind kind)
+        Loadable<GameObject> RoomLoadable((PropKind kind, byte look) piece)
         {
-            if (RoomProps == null) return null;
-            if (m_ByKind == null || m_ByKindOf != RoomProps)
+            if (m_ByKind == null || m_ByKindOf != RoomProps || m_ByLookOf != LookProps)
             {
-                (m_ByKind, m_ByKindOf) = (new Dictionary<PropKind, Loadable<GameObject>>(), RoomProps);
-                foreach (var p in RoomProps) m_ByKind.TryAdd(p.Kind, p.Prefab);
+                (m_ByKind, m_ByKindOf, m_ByLookOf) = (new Dictionary<(PropKind, byte), Loadable<GameObject>>(), RoomProps, LookProps);
+                if (RoomProps != null) foreach (var p in RoomProps) m_ByKind.TryAdd((p.Kind, PropLooks.Works), p.Prefab);
+                if (LookProps != null) foreach (var p in LookProps) m_ByKind.TryAdd((p.Kind, p.Look), p.Prefab);
             }
-            return m_ByKind.TryGetValue(kind, out var l) ? l : null;
+            return m_ByKind.TryGetValue(piece, out var l) ? l : null;
         }
 
-        [System.NonSerialized] Dictionary<PropKind, Loadable<GameObject>> m_ByKind;
-        [System.NonSerialized] PropPrefab[] m_ByKindOf; // (the builder puts another list in: then it is gone through again)
+        [System.NonSerialized] Dictionary<(PropKind kind, byte look), Loadable<GameObject>> m_ByKind;
+        [System.NonSerialized] PropPrefab[] m_ByKindOf, m_ByLookOf; // (the builder puts another list in: then it is gone through again)
 
         /// <summary>The themed pieces this art holds loaded now (playing): what <see cref="LoadSteps"/> loaded, until released.</summary>
-        [System.NonSerialized] readonly HashSet<PropKind> m_Held = new();
-        [System.NonSerialized] readonly HashSet<PropKind> m_Wanted = new();
-        [System.NonSerialized] readonly HashSet<PropKind> m_Warned = new();
+        [System.NonSerialized] readonly HashSet<(PropKind kind, byte look)> m_Held = new();
+        [System.NonSerialized] readonly HashSet<(PropKind kind, byte look)> m_Wanted = new();
+        [System.NonSerialized] readonly HashSet<(PropKind kind, byte look)> m_Warned = new();
 
         /// <summary>A play starts: nothing is held yet (the asset outlives a play in the editor, its loadables do not).</summary>
         public void ForgetHeld()
@@ -289,37 +295,41 @@ namespace Stealth.Level
             m_Warned.Clear();
         }
 
-        GameObject RoomProp(PropKind kind)
+        GameObject RoomProp(PropKind kind, byte look)
         {
-            var l = RoomLoadable(kind);
+            var piece = (kind, look);
+            var l = RoomLoadable(piece);
             if (l == null) return null;
             if (l.Status == LoadableStatus.Loaded && l.Target != null) return l.Target;
             // (outside play mode — tools, tests — on demand; playing, a piece the house's list missed: loaded now, all
             // the same — never a hole in the room — and said, so the list can be put right)
             if (Application.isPlaying)
             {
-                if (m_Warned.Add(kind)) Debug.LogWarning($"[Content] {kind} was not loaded with the house ({l.Status}; HouseManifest missed it?): loaded now");
-                m_Held.Add(kind);
-                m_Wanted.Add(kind);
+                if (m_Warned.Add(piece)) Debug.LogWarning($"[Content] {kind}{PropLooks.Suffix(look)} was not loaded with the house ({l.Status}; HouseManifest missed it?): loaded now");
+                m_Held.Add(piece);
+                m_Wanted.Add(piece);
             }
             return l.Load();
         }
 
         /// <summary>
-        /// Loads the themed pieces of these kinds (the house's list: <see cref="HouseManifest.PropKinds"/>) before the
-        /// house is built. <paramref name="canWait"/>: the steps run over frames (the drive) — loaded asynchronously,
+        /// Loads the themed pieces of these kinds and the containers' other models (the house's lists:
+        /// <see cref="HouseManifest.PropKinds"/>, <see cref="HouseManifest.Looks"/>) before the house is built. <paramref name="canWait"/>: the steps run over frames (the drive) — loaded asynchronously,
         /// waiting a frame at a time; else in this frame (a house built at once: an async load could never finish).
         /// </summary>
-        public IEnumerable<bool> LoadSteps(IEnumerable<PropKind> kinds, bool canWait)
+        public IEnumerable<bool> LoadSteps(IEnumerable<PropKind> kinds, IEnumerable<(PropKind kind, byte look)> looks, bool canWait)
         {
             if (!Application.isPlaying) yield break; // (outside play mode they load on demand)
             m_Wanted.Clear();
-            foreach (var kind in kinds)
+            s_Asked.Clear();
+            foreach (var kind in kinds) s_Asked.Add((kind, PropLooks.Works));
+            s_Asked.AddRange(looks);
+            foreach (var piece in s_Asked)
             {
-                var l = RoomLoadable(kind);
+                var l = RoomLoadable(piece);
                 if (l == null) continue; // (a common piece: always in, linked from here)
-                m_Wanted.Add(kind);
-                m_Held.Add(kind);
+                m_Wanted.Add(piece);
+                m_Held.Add(piece);
                 if (l.Status == LoadableStatus.Loaded || l.Status == LoadableStatus.Loading) continue; // (held from the house before)
                 if (canWait) _ = l.LoadAsync();
                 else l.Load();
@@ -328,8 +338,8 @@ namespace Stealth.Level
             while (true)
             {
                 bool loading = false;
-                foreach (var kind in m_Wanted)
-                    if (RoomLoadable(kind)?.Status == LoadableStatus.Loading) { loading = true; break; }
+                foreach (var piece in m_Wanted)
+                    if (RoomLoadable(piece)?.Status == LoadableStatus.Loading) { loading = true; break; }
                 if (!loading) yield break;
                 yield return true;
             }
@@ -340,17 +350,17 @@ namespace Stealth.Level
         {
             int released = 0;
             s_Drop.Clear();
-            foreach (var kind in m_Held) if (!m_Wanted.Contains(kind)) s_Drop.Add(kind);
-            foreach (var kind in s_Drop)
+            foreach (var piece in m_Held) if (!m_Wanted.Contains(piece)) s_Drop.Add(piece);
+            foreach (var piece in s_Drop)
             {
-                RoomLoadable(kind)?.Release();
-                m_Held.Remove(kind);
+                RoomLoadable(piece)?.Release();
+                m_Held.Remove(piece);
                 released++;
             }
             return released;
         }
 
-        static readonly List<PropKind> s_Drop = new();
+        static readonly List<(PropKind kind, byte look)> s_Drop = new(), s_Asked = new();
 
         /// <summary>How many themed pieces are held loaded now (the scenario "texmem").</summary>
         public int HeldCount => m_Held.Count;
@@ -360,6 +370,7 @@ namespace Stealth.Level
         static void ResetStatics()
         {
             s_Drop.Clear();
+            s_Asked.Clear();
         }
     }
 }

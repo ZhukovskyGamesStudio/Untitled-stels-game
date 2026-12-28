@@ -11,7 +11,9 @@ namespace Stealth.Level
     /// and its part). <see cref="CarBench"/> — the car's workbench — opens
     /// its grid on this peer, the server is not asked. <see cref="SafeKey"/> — a key of a code safe's keypad (index: <see cref="Items.CodeLock.KeyIndex"/>).
     /// <see cref="CarDoor"/> — a door of the van opened or shut from outside (index: the door part's place in the car's doors).
+    /// <see cref="CarOut"/> — a front seat's own door from inside: one gets out through it (index: the seat).
+    /// <see cref="CarTerminal"/> — the van's terminal: the AI answers on this peer, only an errand is asked of the server.
     /// <see cref="Lamp"/> — a lamp standing on a piece of furniture (index: the prop).
     /// </summary>
-    public enum UseKind : byte { Crate, MedTable, Workbench, KeyDoor, GateLever, CarSeat, CarHopper, CarCargo, VaultConsole, Cage, HandDryer, VaultDoor, LightSwitch, VentGrate, ShaftHatch, LiftCall, LiftFloor, VentGrille, DoorLock, Safe, StoragePart, CarBench, Door, ExitButton, PetBot, CarPanic, Mimic, NameSign, SafeKey, CampStand, Stall, Courier, Chief, Overload, Clothes, CarDoor, CarCrates, Lamp }
+    public enum UseKind : byte { Crate, MedTable, Workbench, KeyDoor, GateLever, CarSeat, CarHopper, CarCargo, VaultConsole, Cage, HandDryer, VaultDoor, LightSwitch, VentGrate, ShaftHatch, LiftCall, LiftFloor, VentGrille, DoorLock, Safe, StoragePart, CarBench, Door, ExitButton, PetBot, CarPanic, Mimic, NameSign, SafeKey, CampStand, Stall, Courier, Chief, Overload, Clothes, CarDoor, CarCrates, Lamp, CarOut, CarTerminal }
 }

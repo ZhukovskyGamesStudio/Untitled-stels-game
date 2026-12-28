@@ -32,12 +32,41 @@ namespace Stealth.Enemies
             return exposure < v.MinExposure ? 0f : Mathf.Pow(Mathf.Clamp01(exposure), v.ExposurePower);
         }
 
-        /// <summary>Full speed in the middle of the view, slower towards its edge, much slower outside it (close behind).</summary>
-        public static float ViewFactor(float offCentre, VisionSettings v = null)
+        /// <summary>Full speed in the middle of the view, slower towards its edge, slower still at the sides and least of all behind (outside the cone only close by).</summary>
+        public static float ViewFactor(float offCentre, float beside, VisionSettings v = null)
         {
             v ??= s_Vision;
-            if (offCentre > 1.001f) return v.BehindFactor;
+            if (offCentre > 1f) return Mathf.Lerp(v.BehindFactor, v.EdgeOfViewFactor, beside);
             return Mathf.Lerp(1f, v.EdgeOfViewFactor, Mathf.InverseLerp(v.FullViewShare, 1f, offCentre));
+        }
+
+        /// <summary>
+        /// How far off the centre of a robot's view something lies, in half view angles (<see cref="Glimpse.OffCentre"/>).
+        /// A cone from the lens; but a level eye tips down to what is close by (<paramref name="near"/>): only the turn to it
+        /// counts then. A tall guard's cone passed over the head of whoever crouched at its feet, and it noticed them no
+        /// better than someone behind its back (the user, 2026-12-24).
+        /// </summary>
+        public static float OffCentre(Vector3 forward, Vector3 to, float halfAngle, bool near)
+        {
+            if (near) forward.y = to.y = 0f;
+            return to.sqrMagnitude < 1e-4f ? 0f : Vector3.Angle(forward, to) / Mathf.Max(halfAngle, 1f);
+        }
+
+        /// <summary>1 up to the edge of the view, 0 from <see cref="VisionSettings.SideAngle"/> degrees off: how far a robot still has a player at its side.</summary>
+        public static float Beside(float offCentre, float halfAngle, VisionSettings v = null)
+        {
+            v ??= s_Vision;
+            return Mathf.InverseLerp(Mathf.Max(v.SideAngle, halfAngle + 1f), halfAngle, offCentre * halfAngle);
+        }
+
+        /// <summary>
+        /// 1 for a player right before a robot's face, 0 from <see cref="VisionSettings.CloseFrom"/> metres on and behind it:
+        /// how much less crouching, standing still and the dark hide them (<see cref="Glimpse.Close"/>).
+        /// </summary>
+        public static float Closeness(float flatDistance, float beside, VisionSettings v = null)
+        {
+            v ??= s_Vision;
+            return Mathf.InverseLerp(v.CloseFrom, v.CloseAt, flatDistance) * beside;
         }
 
         /// <summary>
@@ -48,8 +77,8 @@ namespace Stealth.Enemies
         {
             v ??= s_Vision;
             float crouch = g.Crouching ? (crouchFactor >= 0f ? crouchFactor : v.CrouchFactor) : 1f;
-            return DistanceFactor(g.Distance, g.Range, v) * ExposureFactor(g.Exposure, v) * ViewFactor(g.OffCentre, v)
-                   * crouch * (g.Moving ? 1f : v.StillFactor) * g.Light;
+            return DistanceFactor(g.Distance, g.Range, v) * ExposureFactor(g.Exposure, v) * ViewFactor(g.OffCentre, g.Beside, v)
+                   * Mathf.Lerp(crouch * (g.Moving ? 1f : v.StillFactor) * g.Light, 1f, g.Close);
         }
 
         /// <summary>

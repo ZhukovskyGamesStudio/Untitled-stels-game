@@ -113,12 +113,23 @@ GAME = {  # prefix -> (srgb, roughness, metallic, emission)
     "Accent": ((0.2, 0.21, 0.22), 0.5, 0, 0), "EyeTell": ((0.3, 0.5, 1.0), 0.3, 0, 3), "EyeDome": ((1, 0.9, 0.7), 0.3, 0, 4),
     "EyeHead": ((1, 0.96, 0.85), 0.3, 0, 2), "EyeTail": ((1, 0.15, 0.1), 0.3, 0, 2), "Eye": ((1, 0.85, 0.5), 0.3, 0, 2),
     "Glass": ((0.04, 0.05, 0.06), 0.1, 0, 0), "Seat": ((0.32, 0.22, 0.15), 0.6, 0, 0), "Dark": ((0.06, 0.06, 0.065), 0.8, 0, 0),
-    "CabDash": ((0.2, 0.2, 0.21), 0.7, 0, 0), "CabPanel": ((0.52, 0.48, 0.42), 0.7, 0, 0),
+    "CabDash": ((0.2, 0.2, 0.21), 0.7, 0, 0), "CabPanel": ((0.5, 0.45, 0.37), 0.7, 0, 0),
+    "CabWall": ((0.47, 0.5, 0.43), 0.8, 0, 0), "CabMirror": ((0.34, 0.37, 0.4), 0.1, 0, 0),
     "CabCarpet": ((0.24, 0.22, 0.2), 0.95, 0, 0), "CabFloor": ((0.2, 0.2, 0.2), 0.8, 0, 0),
     "CabSteel": ((0.55, 0.56, 0.58), 0.45, 1, 0), "CabChrome": ((0.82, 0.82, 0.84), 0.2, 1, 0),
     "CabLiner": ((0.68, 0.65, 0.58), 0.95, 0, 0), "CabWood": ((0.62, 0.45, 0.28), 0.7, 0, 0),
-    "CabPaint": ((0.36, 0.42, 0.48), 0.5, 0, 0), "CabCushion": ((0.42, 0.47, 0.55), 0.95, 0, 0),
-    "CabRim": ((0.60, 0.60, 0.57), 0.5, 0, 0), "CabHazard": ((0.9, 0.7, 0.12), 0.5, 0, 0), "CabAmber": ((0.95, 0.55, 0.1), 0.3, 0, 0), "CabPlate": ((0.85, 0.85, 0.82), 0.6, 0, 0),
+    "CabPaint": ((0.36, 0.42, 0.48), 0.5, 0, 0),
+    "CabRim": ((0.60, 0.60, 0.57), 0.5, 0, 0), "CabHazard": ((0.66, 0.52, 0.15), 0.5, 0, 0), "CabAmber": ((0.95, 0.55, 0.1), 0.3, 0, 0), "CabPlate": ((0.85, 0.85, 0.82), 0.6, 0, 0),
+    # what stands in the minibus (van_interior.py)
+    "EyeAmber": ((1.0, 0.55, 0.12), 0.3, 0, 5), "EyeGreen": ((0.25, 1.0, 0.45), 0.3, 0, 4), "CabCouch": ((0.47, 0.395, 0.265), 0.97, 0, 0), "CabCouchTrim": ((0.36, 0.28, 0.17), 0.95, 0, 0),
+    "CabPatch": ((0.23, 0.33, 0.40), 0.97, 0, 0), "CabFoam": ((0.80, 0.70, 0.42), 0.97, 0, 0), "CabTape": ((0.52, 0.53, 0.53), 0.45, 0, 0), "CabKnit": ((0.52, 0.20, 0.15), 0.98, 0, 0),
+    "CabKnitPale": ((0.74, 0.66, 0.50), 0.98, 0, 0), "CabPly": ((0.62, 0.47, 0.30), 0.75, 0, 0), "CabRust": ((0.38, 0.25, 0.17), 0.8, 0, 0), "CabComposite": ((0.70, 0.68, 0.61), 0.45, 0, 0),
+    "CabGraphite": ((0.13, 0.135, 0.14), 0.5, 0, 0), "CabScreen": ((0.03, 0.035, 0.035), 0.12, 0, 0), "CabHole": ((0.05, 0.05, 0.05), 0.9, 0, 0), "CabPaper": ((0.82, 0.78, 0.66), 0.85, 0, 0),
+    "CabTin": ((0.58, 0.60, 0.60), 0.35, 1, 0), "CabSpeaker": ((0.42, 0.27, 0.15), 0.6, 0, 0), "CabStrap": ((0.55, 0.30, 0.12), 0.8, 0, 0), "CabCanvas": ((0.40, 0.39, 0.27), 0.95, 0, 0),
+    "CabBlanket": ((0.45, 0.17, 0.14), 0.97, 0, 0), "CabBlue": ((0.18, 0.28, 0.45), 0.8, 0, 0), "CabRed": ((0.66, 0.10, 0.07), 0.4, 0, 0), "CabHandle": ((0.56, 0.29, 0.13), 0.5, 0, 0),
+    "CabVice": ((0.17, 0.215, 0.235), 0.42, 0, 0), "CabBoard": ((0.42, 0.46, 0.44), 0.55, 0, 0), "CabBinRed": ((0.42, 0.15, 0.11), 0.6, 0, 0), "CabBinBlue": ((0.19, 0.25, 0.33), 0.6, 0, 0),
+    "CabBinOchre": ((0.50, 0.33, 0.16), 0.6, 0, 0), "CabChequer": ((0.44, 0.45, 0.47), 0.42, 1, 0), "CabGalv": ((0.60, 0.61, 0.61), 0.5, 1, 0), "CabGrey": ((0.36, 0.365, 0.35), 0.55, 0, 0), "CabCopper": ((0.55, 0.30, 0.18), 0.45, 1, 0),
+    "CabCircuit": ((0.10, 0.24, 0.15), 0.5, 0, 0), "CabEnamel": ((0.80, 0.78, 0.70), 0.4, 0, 0), "CabDial": ((0.07, 0.07, 0.072), 0.6, 0, 0),
     "Occ_": ((0.85, 0.6, 0.5), 0.6, 0, 0), "Shelf": ((0.55, 0.45, 0.3), 0.7, 0, 0), "Engine": ((0.4, 0.42, 0.45), 0.4, 1, 0),
     "Body": ((0.36, 0.47, 0.32), 0.45, 0, 0), "Door": ((0.36, 0.47, 0.32), 0.45, 0, 0),
 }
@@ -148,12 +159,12 @@ PAINT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "As
 
 
 def body_paint():
-    """The van's painted sheet (generate_van_paint.py) over the body's UVs, as SewerBuilder's VanBody tiles it: 8 metres."""
+    """The van's painted sheet (generate_van_paint.py) over the body's UVs, as SewerBuilder's VanBody tiles it: 9 metres."""
     m = material("VanPaint", (1, 1, 1), 0.5)
     nodes, links = m.node_tree.nodes, m.node_tree.links
     bsdf = nodes["Principled BSDF"]
     uv, scale = nodes.new("ShaderNodeTexCoord"), nodes.new("ShaderNodeMapping")
-    scale.inputs["Scale"].default_value = (1 / 8, 1 / 8, 1)
+    scale.inputs["Scale"].default_value = (1 / 9, 1 / 9, 1)
     links.new(uv.outputs["UV"], scale.inputs["Vector"])
 
     def sheet(name, data):
@@ -334,7 +345,7 @@ sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
 sun.data.energy = 2.5
 sun.rotation_euler = (math.radians(50), math.radians(15), math.radians(-35))
 sc.collection.objects.link(sun)
-for loc in ((0, -0.4, 2.0), (0, 1.6, 2.0)):
+for loc in ((0, -0.4, 2.0), (0, 1.6, 2.0), (0, 2.9, 2.0)):
     lamp = bpy.data.objects.new("lamp", bpy.data.lights.new("lamp", "POINT"))
     lamp.data.energy = 60
     lamp.data.shadow_soft_size = 0.3
@@ -345,20 +356,22 @@ sc.collection.objects.link(cam)
 sc.camera = cam
 CAB_SIDE = 1 if any(o.name.startswith("PrintGauges") and (o.matrix_world @ Vector(o.bound_box[0])).x > 0 for o in car_objs) else -1
 
+LO, HI = bounds([o for o in car_objs if o.name == "Body"] or car_objs)
+MID, LONG, HIGH = (LO.y + HI.y) / 2, HI.y - LO.y + 0.9, HI.z      # the body's middle along, the frame it fits, its height
 VIEWS = {  # name: (eye, target, lens or ortho scale, ortho, clip start)
-    "front34": ((-5.5, -7.0, 3.2), (0, -0.3, 1.0), 40, False, 0.1),
-    "rear34": ((5.0, 7.0, 3.2), (0, 0.3, 1.0), 40, False, 0.1),
-    "left": ((9.0, 0, 1.1), (0, 0, 1.1), 6.4, True, 0.1),
-    "right": ((-9.0, 0, 1.1), (0, 0, 1.1), 6.4, True, 0.1),
-    "front": ((0, -9, 1.1), (0, 0, 1.1), 2.6, True, 0.1),
-    "rear": ((0, 9, 1.1), (0, 0, 1.1), 2.6, True, 0.1),
-    "top": ((0, 0, 2.07), (0, 0, 0), 6.2, True, 0.001),
-    "plan_low": ((0, 0, 1.30), (0, 0, 0), 6.2, True, 0.001),
-    "section_left": ((-0.02, 0, 1.3), (5, 0, 1.3), 6.0, True, 0.001),
-    "section_right": ((0.02, 0, 1.3), (-5, 0, 1.3), 6.0, True, 0.001),
+    "front34": ((-5.5, -7.0, 3.2), (0, MID - 0.3, 1.0), 36, False, 0.1),
+    "rear34": ((5.5, MID + 7.4, 3.4), (0, MID + 0.3, 1.1), 36, False, 0.1),
+    "left": ((9.0, MID, 1.3), (0, MID, 1.3), LONG, True, 0.1),
+    "right": ((-9.0, MID, 1.3), (0, MID, 1.3), LONG, True, 0.1),
+    "front": ((0, -9, HIGH / 2), (0, 0, HIGH / 2), 1.75 * HIGH, True, 0.1),
+    "rear": ((0, 9, HIGH / 2), (0, 0, HIGH / 2), 1.75 * HIGH, True, 0.1),
+    "top": ((0, MID, HIGH - 0.14), (0, MID, 0), LONG, True, 0.001),
+    "plan_low": ((0, MID, 1.30), (0, MID, 0), LONG, True, 0.001),
+    "section_left": ((-0.02, MID, 1.3), (5, MID, 1.3), LONG, True, 0.001),
+    "section_right": ((0.02, MID, 1.3), (-5, MID, 1.3), LONG, True, 0.001),
     "cab": ((0.0, 0.6, 1.75), (0, -1.6, 1.15), 22, False, 0.05),
     "dash": ((CAB_SIDE * 0.45, -0.85, 1.80), (CAB_SIDE * 0.35, -1.65, 1.25), 24, False, 0.05),
-    "saloon": ((0.0, 2.65, 1.75), (0, -0.4, 1.0), 20, False, 0.05),
+    "saloon": ((0.0, MID + 2.65, 1.95), (0, MID - 0.4, 1.2), 18, False, 0.05),
     "bonnet": ((0.0, -4.2, 2.2), (0, -2.35, 0.85), 35, False, 0.1),
     "bay": ((0.0, -2.35, 1.6), (0, -2.40, 0.6), 18, False, 0.05),
     "bay34": ((-CAB_SIDE * 0.9, -3.2, 1.5), (0, -2.40, 0.75), 24, False, 0.05),

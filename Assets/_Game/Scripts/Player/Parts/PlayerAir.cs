@@ -21,7 +21,7 @@ namespace Stealth.Player
         }
 
         /// <summary>Underground: the haze's least density, and how much of the style's ambient light is left.</summary>
-        const float UndergroundFog = 0.085f, UndergroundAmbient = 0.15f;
+        internal const float UndergroundFog = 0.085f, UndergroundAmbient = 0.15f;
         bool m_AmbientDimmed;
         static readonly Color SmokeColor = new(0.32f, 0.33f, 0.35f);
 

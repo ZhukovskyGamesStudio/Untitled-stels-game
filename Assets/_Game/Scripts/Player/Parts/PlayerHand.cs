@@ -153,7 +153,7 @@ namespace Stealth.Player
         internal void AnchorNow(out Vector3 at, out Quaternion turn)
         {
             HeldGripRules.Anchor(m_Lowered, out at, out turn);
-            bool screws = m_Player.Pose == BodyPose.Work && m_Lowered <= 0f && HeldShape is Items.ItemCatalog.Screwdriver or Items.ItemCatalog.ProScrewdriver && WorksAScrew();
+            bool screws = m_Player.Pose == BodyPose.Work && !m_Player.HandWork.AtScrews && m_Lowered <= 0f && HeldShape is Items.ItemCatalog.Screwdriver or Items.ItemCatalog.ProScrewdriver && WorksAScrew();
             if (Time.frameCount != m_UnscrewFrame)
             {
                 m_UnscrewFrame = Time.frameCount;
@@ -166,6 +166,28 @@ namespace Stealth.Player
             float end = Items.ItemCatalog.HeldPoseOf(HeldShape).Forward < 0f ? -1f : 1f;
             var pivot = grip.Thing + grip.ThingTurn * (new Vector3(0f, size.y * 0.5f, 0f) * m_Player.HeldThing.localScale.x);
             HeldGripRules.Unscrew(ref at, ref turn, pivot, grip.ThingTurn * (Vector3.right * end), m_Unscrew, Time.time);
+        }
+
+        /// <summary>
+        /// The held tool's working end, and the way it points, in its grip's frame (<see cref="ToolAtWork"/>); false — the
+        /// thing in the hand has no grip or is not up.
+        /// </summary>
+        internal bool WorkingEnd(out Vector3 end, out Vector3 tip)
+        {
+            end = tip = default;
+            var grip = m_Player.Grips != null && HeldShape >= 0 && m_Lowered <= 0f ? m_Player.Grips.Of(HeldShape) : null;
+            if (grip == null || m_Player.HeldThing == null) return false;
+            WorkingEnd(grip, HeldShape, m_Player.HeldThing.localScale.x, out end, out tip);
+            return true;
+        }
+
+        /// <summary>The same for a grip and a thing <paramref name="scale"/> times its model's size: a model lies along X, its working end by its held pose.</summary>
+        internal static void WorkingEnd(HeldGrip grip, int shape, float scale, out Vector3 end, out Vector3 tip)
+        {
+            float way = Items.ItemCatalog.HeldPoseOf(shape).Forward < 0f ? -1f : 1f;
+            var box = ModelBounds(shape);
+            tip = grip.ThingTurn * (Vector3.right * way);
+            end = grip.Thing + grip.ThingTurn * (new Vector3(way * box.extents.x, box.center.y, box.center.z) * scale);
         }
 
         float m_Unscrew;
@@ -205,7 +227,7 @@ namespace Stealth.Player
         internal const float FistTop = 0.035f;
 
         /// <summary>The hands hold the hand slot's thing now (<see cref="PlayerRules.HandsHold"/>): the map and any thing alike.</summary>
-        bool HandsHold => PlayerRules.HandsHold(m_Player.Downed, m_Player.InHatch, m_Player.UsingTerminal != null, m_Player.Driving, m_Player.Pose, m_Player.Netted);
+        bool HandsHold => PlayerRules.HandsHold(m_Player.Downed, m_Player.InHatch, m_Player.UsingTerminal != null || m_Player.HandWork.AtKeys, m_Player.Driving, m_Player.Pose, m_Player.Netted);
 
         /// <summary>
         /// Every peer: what the hand slot holds is in the hand — its model, sized to the hand. The map has its own way
@@ -370,7 +392,8 @@ namespace Stealth.Player
             m_HeldMapRot ??= t.localRotation;
             m_MapRaise = shown ? Mathf.MoveTowards(m_MapRaise, m_MapUp ? 1f : 0f, Time.deltaTime * 4f) : 0f;
             float k = m_MapRaise * m_MapRaise * (3f - 2f * m_MapRaise);
-            t.SetLocalPositionAndRotation(Vector3.Lerp(HeldGripRules.MapFromEyes, MapRaisedAt, k), m_HeldMapRot.Value * Quaternion.Euler(MapRaisedTilt * k, 0f, 0f));
+            var low = HeldGripRules.MapTurn(m_Player.Motor.Pitch);
+            t.SetLocalPositionAndRotation(Vector3.Lerp(low * HeldGripRules.MapFromEyes, MapRaisedAt, k), Quaternion.Slerp(low, Quaternion.identity, k) * m_HeldMapRot.Value * Quaternion.Euler(MapRaisedTilt * k, 0f, 0f));
         }
 
         const float FlashNear = 1.6f;          // closer than this the flashlight dims (metres)

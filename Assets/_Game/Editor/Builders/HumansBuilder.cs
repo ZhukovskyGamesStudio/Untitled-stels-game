@@ -54,18 +54,21 @@ namespace Stealth.EditorTools
                 .OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview")).ToArray();
             AnimationClip Clip(string n) => clips.FirstOrDefault(c => c.name == n);
             var controller = BuildHumanController(Clip("Idle"), Clip("Walk"), Clip("Run"), Clip("CrouchIdle"), Clip("CrouchWalk"), Clip("Down"), Clip("Sit"),
-                Clip("Climb"), Clip("Terminal"), Clip("Work"));
+                Clip("Climb"), Clip("Terminal"), Clip("Work"), Clip("Kneel"));
 
-            // the person's own maps (human_<who>_skin_* / _outfit_*): the skin and the eyes on one atlas, everything else on the other
+            // the person's own maps: the skin and the eyes on one atlas (human_<who>_skin_*), each item of the own outfit on its
+            // own as the wardrobe's are (human_<who>__<item>_outfit_*); an older person's outfit all on one (human_<who>_outfit_*)
             string who = System.IO.Path.GetFileNameWithoutExtension(fbx).Substring("human_".Length);
             ConfigureHumanTextures();
             var skin = HumanMaps($"Human_{who}_Skin", who, "skin");
-            var outfit = HumanMaps($"Human_{who}_Outfit", who, "outfit");
             var eyes = HumanMaps($"Human_{who}_Eyes", who, "skin", normal: false);
-            var mats = new System.Collections.Generic.Dictionary<string, Material>
+            var own = SidecarOf(fbx).Items;
+            Material OutfitOf(string slot)
             {
-                ["BodyClothes"] = outfit, ["AccentHead"] = skin, ["AccentBand"] = outfit, ["EyeDetails"] = outfit, ["Sclera"] = eyes, ["Outfit"] = outfit,
-            };
+                if (slot == null || !own.TryGetValue(slot, out var item)) return HumanMaps($"Human_{who}_Outfit", who, "outfit");
+                if (!HasMaps($"{who}__{item}")) Debug.LogError($"human_{who}: its {item} has no maps (human_{who}__{item}_outfit_*)");
+                return HumanMaps($"Human_{who}__{item}", $"{who}__{item}", "outfit");
+            }
             return Prefab(HumanPrefabPath, () =>
             {
                 // the model under a root: the import turns Blender's front (-Y) to -Z, the root faces +Z like the player
@@ -84,8 +87,9 @@ namespace Stealth.EditorTools
                     string part = WardrobeRules.PartOf(r.gameObject.name);
                     // (hair cards — the hair, the brows of hairs: the strand material, tinted per player by HumanRig.ApplyLook)
                     bool brows = part.StartsWith("Brows");                 // (fine hairs on the skin: blended, no shadow of their own)
-                    r.sharedMaterial = brows ? HairCardMaterial($"Human_{who}_Brows", HairColourOf(who), true)
-                        : part == "Hair" ? HairCardMaterial($"Human_{who}_Hair", HairColourOf(who)) : mats.TryGetValue(part, out var m) ? m : PartMaterial(mats, part);
+                    r.sharedMaterial = brows ? HairCardMaterial($"Human_{who}_Brows", HairColourOf(who), true, 0.45f)
+                        : part == "Hair" ? HairCardMaterial($"Human_{who}_Hair", HairColourOf(who), false, SidecarOf(fbx).Sheen, SidecarOf(fbx).Strands)
+                        : part.StartsWith("AccentHead") ? skin : part.StartsWith("Sclera") ? eyes : OutfitOf(WardrobeRules.SlotOfPart(r.gameObject.name));
                     r.shadowCastingMode = brows ? ShadowCastingMode.Off : ShadowCastingMode.On;
                     r.updateWhenOffscreen = false;
                 }
@@ -118,11 +122,10 @@ namespace Stealth.EditorTools
                 var wardrobe = go.AddComponent<HumanWardrobe>();
                 wardrobe.Who = who;
                 wardrobe.Model = model.transform;
-                var ownItems = SidecarOf(fbx).Items;
                 wardrobe.Own = model.GetComponentsInChildren<SkinnedMeshRenderer>(true)
                     .Select(r => (slot: WardrobeRules.SlotOfPart(r.gameObject.name), r)).Where(x => x.slot != null)
                     .GroupBy(x => x.slot)
-                    .Select(g => new HumanWardrobe.Worn { Slot = g.Key, Item = ownItems.TryGetValue(g.Key, out var it) ? it : null, Renderers = g.Select(x => (Renderer)x.r).ToArray() })
+                    .Select(g => new HumanWardrobe.Worn { Slot = g.Key, Item = own.TryGetValue(g.Key, out var it) ? it : null, Renderers = g.Select(x => (Renderer)x.r).ToArray() })
                     .ToArray();
                 // the ankle over the sole: the Idle take stands on the floor (HumanRigTests), its lower foot bone's height
                 var idle = controller.animationClips.FirstOrDefault(c => c.name == "Idle");
@@ -191,13 +194,13 @@ namespace Stealth.EditorTools
         /// <summary>What human.py writes beside a person's or an item's file (human_&lt;who&gt;.json, human_&lt;who&gt;__&lt;item&gt;.json).</summary>
         internal sealed class HumanSidecar
         {
-            public string Slot, Item;
+            public string Slot, Item, Strands = "strands";
             public System.Collections.Generic.Dictionary<string, string> Items = new();
             public Color HairColour = new(0.1f, 0.08f, 0.06f);
-            public float Female;
+            public float Female, Sheen = 1f;
         }
 
-        /// <summary>The sidecar of a human's file (json: "slot", "item", "items" {slot: item}, "hair_colour" [r, g, b] linear); empty when missing.</summary>
+        /// <summary>The sidecar of a human's file (json: "slot", "item", "items" {slot: item}, "hair_colour" [r, g, b] linear, "sheen" — how much of hair's shine, "strands" — which picture its cards are cut out of: hair_&lt;strands&gt;.png); empty when missing.</summary>
         internal static HumanSidecar SidecarOf(string fbx)
         {
             var car = new HumanSidecar();
@@ -212,12 +215,15 @@ namespace Stealth.EditorTools
             }
             car.Slot = Str("slot");
             car.Item = Str("item");
+            car.Strands = Str("strands") ?? car.Strands;
             var items = System.Text.RegularExpressions.Regex.Match(json, "\"items\"\\s*:\\s*\\{([^}]*)\\}", S);
             if (items.Success)
                 foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(items.Groups[1].Value, "\"([^\"]+)\"\\s*:\\s*\"([^\"]+)\""))
                     car.Items[m.Groups[1].Value] = m.Groups[2].Value;
             var female = System.Text.RegularExpressions.Regex.Match(json, "\"female\"\\s*:\\s*([0-9.]+)");
             if (female.Success) car.Female = float.Parse(female.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            var sheen = System.Text.RegularExpressions.Regex.Match(json, "\"sheen\"\\s*:\\s*([0-9.]+)");
+            if (sheen.Success) car.Sheen = float.Parse(sheen.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
             var hair = System.Text.RegularExpressions.Regex.Match(json, "\"hair_colour\"\\s*:\\s*\\[([^\\]]*)\\]", S);
             if (hair.Success)
             {
@@ -274,13 +280,13 @@ namespace Stealth.EditorTools
                 string who = file.Substring("human_".Length, cut - "human_".Length), item = file.Substring(cut + 2);
                 var car = SidecarOf(fbx);
                 if (AssetImporter.GetAtPath(fbx) is ModelImporter imp) ConfigureWearImport(imp);
-                // (a sculpted hairstyle's cut for the hats is the same hair on the same maps)
-                string maps = item.EndsWith(HumanWardrobe.AnyHat) ? item.Substring(0, item.Length - HumanWardrobe.AnyHat.Length) : item;
-                var mat = HumanMaps($"Human_{who}__{maps}", $"{who}__{maps}", "outfit");
+                var mat = HasMaps($"{who}__{item}") ? HumanMaps($"Human_{who}__{item}", $"{who}__{item}", "outfit") : null;
                 bool soft = item == "stubble";                            // (hairs finer than a pixel: blended, see Stealth/Hair)
                 var model = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
-                bool cards = model.GetComponentsInChildren<SkinnedMeshRenderer>(true).Any(r => WardrobeRules.PartOf(r.gameObject.name) == "Hair");
-                var hairMat = cards ? HairCardMaterial($"Human_{who}__{item}_Hair", HairColourOf(who), soft) : null;
+                var hair = model.GetComponentsInChildren<SkinnedMeshRenderer>(true).ToLookup(r => WardrobeRules.PartOf(r.gameObject.name) == "Hair");
+                bool cards = hair[true].Any();
+                if (mat == null && hair[false].Any()) Debug.LogError($"[Builder] {item} has no maps: {HumanTextures}/human_{who}__{item}_outfit_base.png");
+                var hairMat = cards ? HairCardMaterial($"Human_{who}__{item}_Hair", HairColourOf(who), soft, car.Sheen, car.Strands) : null;
                 var piece = Prefab($"{WearDir}/{who}/{item}.prefab", () =>
                 {
                     var go = new GameObject(item);
@@ -341,19 +347,31 @@ namespace Stealth.EditorTools
             .Select(who => new Stealth.Configs.HumanOutfit { Items = SidecarOf($"{ModelsDir}/Humans/human_{who}.fbx").Items.Values.ToArray() }).ToArray();
 
         /// <summary>
-        /// Hair cards: strips of the strand texture (Art/Textures/Humans/hair_strands.png, white strands — the colour is the
-        /// person's hair) cut out by alpha (coverage kept in the mips: strands do not melt away in the distance), seen from
-        /// both sides, lit as hair by Stealth/Hair (round locks, a sheen along the hairs, shade deep in the hair).
+        /// Hair cards: strips of a strand texture (Art/Textures/Humans/hair_strands.png, or hair_locks.png for the hairstyles grown
+        /// strand by strand — grown.py; white strands: the colour is the person's hair) cut out by alpha (plain mips: a lock keeps its coverage by itself), seen from
+        /// both sides, lit as hair by Stealth/Hair (round locks, a sheen along the hairs, light through them, shade deep in the hair).
         /// </summary>
-        static Material HairCardMaterial(string name, Color colour, bool soft = false)
+        static Material HairCardMaterial(string name, Color colour, bool soft = false, float sheen = 1f, string strands = "strands")
         {
             var m = FamiliesBuilder.LitAsset($"{HumansDataDir}/{name}.mat");
             var hair = Shader.Find("Stealth/Hair");
             if (hair != null && m.shader != hair) m.shader = hair;
             m.SetColor("_BaseColor", colour);
-            m.SetTexture("_BaseMap", FamiliesBuilder.Tex(HumanTextures + "/hair_strands.png"));
+            m.SetTexture("_BaseMap", FamiliesBuilder.Tex($"{HumanTextures}/hair_{strands}.png"));
             m.SetFloat("_Cutoff", 0.45f);
+            // (named like one of URP's Lit, which LitAsset starts every material from: left at Lit's grey, 0.2, no hair ever shone)
+            m.SetColor("_SpecColor", new Color(1f, 0.95f, 0.88f));
+            m.SetFloat("_SpecTint", 0.45f);
+            m.SetFloat("_SpecStrength", 0.9f * sheen);   // (frizz: hairs that run every way have no shine together)
+            m.SetFloat("_Roughness", 0.42f);               // (sharper, each card had a highlight of its own: shining tips on dark ones)
+            m.SetFloat("_Through", 1.2f);
+            m.SetFloat("_Ambient", 2f);
+            m.SetFloat("_Jitter", 0.30f);
+            m.SetFloat("_Vary", 0.35f);
+            m.SetFloat("_Depth", 0.7f);
+            m.SetFloat("_Absorb", 0.22f);                  // (the shade inside the hair, where its hairs were counted: grown.py)
             m.SetFloat("_Round", 0.55f);                 // (rounder, every lock was a tube: noodles)
+            m.SetFloat("_AlphaToMask", soft ? 0f : 1f);  // (several samples a pixel: the cut's edge shared among them)
             // soft: blended by the alpha, after the opaque things, no depth written (stubble, brows — hairs finer than a pixel)
             m.SetFloat("_Soft", soft ? 1f : 0f);
             m.SetFloat("_Opacity", 0.85f);
@@ -369,36 +387,37 @@ namespace Stealth.EditorTools
         /// <summary>How tall a person is, as a share of the sculpt's 1.80 m (the lanky developer, the short tester, the stocky sysadmin, the designer).</summary>
         static float HumanHeight(string who) => who switch { "backend" => 1.015f, "qa" => 0.93f, "sysadmin" => 0.985f, "designer" => 0.955f, _ => 1f };
 
-        /// <summary>A part of a human by its name's role (AccentHead the skin, Sclera the eyes, everything else the outfit's atlas).</summary>
-        static Material PartMaterial(System.Collections.Generic.Dictionary<string, Material> mats, string part) =>
-            part.StartsWith("AccentHead") ? mats["AccentHead"] : part.StartsWith("Sclera") ? mats["Sclera"] : mats["Outfit"];
-
         const string HumanTextures = Root + "/Art/Textures/Humans";
+
+        /// <summary>Whether an outfit's or an item's maps are there (human_&lt;who&gt;_outfit_*: hair cards alone have none of their own).</summary>
+        static bool HasMaps(string who) => System.IO.File.Exists($"{HumanTextures}/human_{who}_outfit_base.png");
 
         /// <summary>The baked maps' import: normal maps as normal maps, masks linear, everything trilinear with mips.</summary>
         static void ConfigureHumanTextures()
         {
             if (!AssetDatabase.IsValidFolder(HumanTextures)) return;
-            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D human_", new[] { HumanTextures }))
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { HumanTextures }))
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 var imp = (TextureImporter)AssetImporter.GetAtPath(path);
                 var file = System.IO.Path.GetFileNameWithoutExtension(path);
                 var type = file.EndsWith("_normal") ? TextureImporterType.NormalMap : TextureImporterType.Default;
                 bool srgb = file.EndsWith("_base");
-                if (file == "hair_strands")
+                if (file is "hair_strands" or "hair_locks")
                 {
-                    // the strand texture: coverage kept in the mips (a box filter thins strands to nothing in the distance), alpha as transparency
-                    if (imp.mipMapsPreserveCoverage && imp.alphaIsTransparency && imp.wrapMode == TextureWrapMode.Clamp && imp.sRGBTexture) continue;
+                    // the strand textures: alpha as transparency; no coverage-keeping mips — a lock keeps its own (40 % of it hair at the first level, 42 % at the sixth)
+                    if (imp.alphaIsTransparency && !imp.mipMapsPreserveCoverage && imp.wrapMode == TextureWrapMode.Clamp && imp.sRGBTexture
+                        && imp.textureCompression == TextureImporterCompression.CompressedHQ && imp.anisoLevel == 8) continue;
                     imp.textureType = TextureImporterType.Default;
                     imp.sRGBTexture = true;
                     imp.alphaIsTransparency = true;
                     imp.mipmapEnabled = true;
-                    imp.mipMapsPreserveCoverage = true;
-                    imp.alphaTestReferenceValue = 0.45f;
+                    imp.mipMapsPreserveCoverage = false;
                     imp.wrapMode = TextureWrapMode.Clamp;
                     imp.filterMode = FilterMode.Trilinear;
-                    imp.anisoLevel = 4;
+                    imp.anisoLevel = 8;                          // (cards seen along their length are what a head of hair is made of)
+                    // (its colours are three separate numbers — strands.py —, which the plain compression mixes into one another)
+                    imp.textureCompression = TextureImporterCompression.CompressedHQ;
                     imp.SaveAndReimport();
                     continue;
                 }
@@ -426,7 +445,10 @@ namespace Stealth.EditorTools
             var skin = paint != null ? Shader.Find("Stealth/Skin") : null;
             if (skin != null && m.shader != skin) m.shader = skin;
             if (skin != null)
+            {
+                m.SetTexture("_SkinSoftMap", FamiliesBuilder.Tex($"{HumanTextures}/human_{who}_{atlas}_soft_base.png"));
                 for (int i = 1; i <= 3; i++) m.SetTexture($"_SkinPaint{i}", FamiliesBuilder.Tex($"{HumanTextures}/human_{who}_{atlas}_paint{i}.png"));
+            }
             m.SetColor("_BaseColor", Color.white);
             m.SetTexture("_BaseMap", FamiliesBuilder.Tex($"{HumanTextures}/human_{who}_{atlas}_base.png"));
             var bump = normal ? FamiliesBuilder.Tex($"{HumanTextures}/human_{who}_{atlas}_normal.png") : null;
@@ -570,22 +592,25 @@ namespace Stealth.EditorTools
         /// </summary>
         static AnimatorController BuildHumanController(AnimationClip idle, AnimationClip walk, AnimationClip run,
                                                        AnimationClip crouchIdle, AnimationClip crouchWalk, AnimationClip down, AnimationClip sit,
-                                                       AnimationClip climb, AnimationClip terminal, AnimationClip work)
+                                                       AnimationClip climb, AnimationClip terminal, AnimationClip work, AnimationClip kneel)
         {
             // (rewritten every time: their muscles are tuned in HumanSkeleton.Grip / Cup)
             var grip = HandClip(HumanGripPath, "Grip", HumanSkeleton.Grip);
             var cup = HandClip(HumanCupPath, "Cup", HumanSkeleton.Cup);
             var existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(HumanControllerPath);
-            // the prefab references it: keep its GUID — unless it is older than its layers or takes (no Pose, not layered, other
-            // clips) or its clips are gone (the takes were exported anew)
+            // left as it is unless it is older than its layers or takes (no Pose, not layered, a take it does not have) or its
+            // clips are gone (the takes were exported anew)
             if (existing != null && !s_Force && existing.layers.Length == HumanLayers.Count && !existing.layers[HumanLayers.Head].iKPass
                 && existing.parameters.Any(p => p.name == "Pose") && existing.parameters.Any(p => p.name == "Cup")
                 && existing.parameters.Any(p => p.name == "Stride") && existing.parameters.Any(p => p.name == "ClimbPhase")
                 && existing.layers[HumanLayers.Legs].avatarMask == null
                 && existing.layers[HumanLayers.Legs].stateMachine.states.All(s => s.state.iKOnFeet)
-                && existing.animationClips.All(c => c != null) && (idle == null || existing.animationClips.Contains(idle))) return existing;
-            AssetDatabase.DeleteAsset(HumanControllerPath);      // generated, never tuned by hand
-            var c = AnimatorController.CreateAnimatorControllerAtPath(HumanControllerPath);
+                && existing.layers[HumanLayers.Legs].stateMachine.states.Any(s => s.state.motion is BlendTree tree
+                    && tree.children.Any(m => m.motion == crouchWalk && Mathf.Approximately(m.threshold, HumanMath.CrouchTakeSpeed))) // (the take's own speed)
+                && existing.animationClips.All(c => c != null)
+                && new[] { idle, walk, run, crouchIdle, crouchWalk, down, sit, climb, terminal, work, kneel }.All(t => t == null || existing.animationClips.Contains(t))) return existing;
+            // (generated, never tuned by hand: emptied and built anew in the same file — every person's prefab refers to it, also one not built now)
+            var c = existing != null ? Emptied(existing) : AnimatorController.CreateAnimatorControllerAtPath(HumanControllerPath);
             c.AddParameter("Speed", AnimatorControllerParameterType.Float);
             c.AddParameter("Crouch", AnimatorControllerParameterType.Bool);
             c.AddParameter("Down", AnimatorControllerParameterType.Bool);
@@ -622,7 +647,7 @@ namespace Stealth.EditorTools
             Layer("Head", HumanMask("HumanHead", AvatarMaskBodyPart.Head), false, 1f);
             Layer("RightHand", HumanMask("HumanRightHand", AvatarMaskBodyPart.RightFingers), false, 0f);
             for (int i = 0; i < HumanLayers.RightHand; i++)
-                BodyStates(c, i, idle, walk, run, crouchIdle, crouchWalk, down, sit, climb, terminal, work);
+                BodyStates(c, i, idle, walk, run, crouchIdle, crouchWalk, down, sit, climb, terminal, work, kneel);
             var hand = c.layers[HumanLayers.RightHand].stateMachine;
             // one state: the fist round a handle blending into the palm cupped under a compact thing (Cup 0 … 1)
             var held = hand.AddState("Grip");
@@ -636,10 +661,21 @@ namespace Stealth.EditorTools
             return c;
         }
 
+        /// <summary>A controller as a new one is: one empty layer, no parameters, nothing else in its file.</summary>
+        static AnimatorController Emptied(AnimatorController c)
+        {
+            c.layers = System.Array.Empty<AnimatorControllerLayer>();
+            c.parameters = System.Array.Empty<AnimatorControllerParameter>();
+            foreach (var part in AssetDatabase.LoadAllAssetsAtPath(HumanControllerPath))
+                if (part != null && part != c) Object.DestroyImmediate(part, true);
+            c.AddLayer("Base Layer");
+            return c;
+        }
+
         /// <summary>The same states in a layer of the controller (the legs, the upper body and the head each play them).</summary>
         static void BodyStates(AnimatorController c, int layer, AnimationClip idle, AnimationClip walk, AnimationClip run,
                                AnimationClip crouchIdle, AnimationClip crouchWalk, AnimationClip down, AnimationClip sit,
-                               AnimationClip climb, AnimationClip terminal, AnimationClip work)
+                               AnimationClip climb, AnimationClip terminal, AnimationClip work, AnimationClip kneel)
         {
             var sm = c.layers[layer].stateMachine;
             var move = c.CreateBlendTreeInController("Move", out var moveTree, layer);
@@ -717,6 +753,7 @@ namespace Stealth.EditorTools
             Busy("Climb", climb, BodyPose.Ladder, 0.2f, byClimbPhase: true);
             Busy("Terminal", terminal, BodyPose.Terminal, 0.3f);
             Busy("Work", work, BodyPose.Work, 0.22f);
+            Busy("Kneel", kneel, BodyPose.Kneel, 0.4f); // (down on the knees and up again: a body's weight takes its time)
             // the legs' layer puts the feet where the take put them (Foot IK): the humanoid retargeting alone rebuilds the
             // legs from their muscles and the standing feet slid 2-3 cm under a swaying body (HumanRigTests.TheFeetStayPutStandingStill)
             if (layer == HumanLayers.Legs)

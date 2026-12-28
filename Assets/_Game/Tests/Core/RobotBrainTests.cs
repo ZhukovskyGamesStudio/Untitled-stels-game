@@ -33,7 +33,6 @@ namespace Stealth.Tests
             Assert.AreEqual(RobotBrain.PatrolPause.Settle, RobotBrain.PausePhase(0.2f, 4f, 1f), "just stopped");
             Assert.AreEqual(RobotBrain.PatrolPause.Scan, RobotBrain.PausePhase(1.5f, 4f, 1f), "standing a while: looking around");
             Assert.AreEqual(RobotBrain.PatrolPause.Ready, RobotBrain.PausePhase(3.3f, 4f, 1f), "about to go: turned to the way");
-            Assert.Less(RobotBrain.PauseScanSide(1.6f), 0f, "first to the left");
 
             m_Traits.PatrolWaitMin = m_Traits.PatrolWaitMax = 4f;
             m_Traits.PauseReadyTime = 1f;
@@ -217,7 +216,7 @@ namespace Stealth.Tests
             Assert.AreEqual(0, m_Body.Alarms.Count, "not during the warning");
             Spot();
             Assert.AreEqual(1, m_Body.Alarms.Count);
-            Assert.AreEqual(m_Traits.AlarmRadius, m_Body.Alarms[0].radius);
+            Assert.AreEqual(m_Player.Position, m_Body.Alarms[0], "where the intruder is");
         }
 
         [Test]
@@ -380,6 +379,63 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ARobotNotSureByEarChecksTheNoiseButMustSeeWhomItGoesAfter()
+        {
+            m_Senses.SureByEar = false;
+            m_Senses.HeardHold = 1f;
+            var spot = new Vector3(0, 0, 3);
+            for (int i = 0; i < 12; i++) m_Brain.OnNoise(spot, 0.4f, m_Player, m_Now);
+            Assert.AreEqual(RobotState.Investigate, m_Brain.State, "comes to look");
+            Assert.AreEqual(spot, m_Body.Destination);
+            Assert.LessOrEqual(m_Brain.Suspicion, RobotBrain.HeardMost);
+            Spot();
+            Assert.AreEqual(RobotState.Chase, m_Brain.State, "seen: after them");
+        }
+
+        [Test]
+        public void ARobotNotSureByEarLosesWhomItOnlyHears()
+        {
+            m_Senses.SureByEar = false;
+            Spot();
+            Assert.AreEqual(RobotState.Chase, m_Brain.State);
+            for (float t = 0f; t < m_Traits.LoseTargetAfter + 1f; t += 0.3f)
+            {
+                m_Brain.OnNoise(m_Player.Position, 0.4f, m_Player, m_Now); // (running behind a wall)
+                Wait(0.3f);
+            }
+            Assert.AreNotEqual(RobotState.Chase, m_Brain.State);
+        }
+
+        [Test]
+        public void QuietNoisesOneAfterAnotherAddUp()
+        {
+            m_Senses.SureByEar = false;
+            m_Senses.HeardHold = 1f;
+            for (int i = 0; i < 3; i++)
+            {
+                m_Brain.OnNoise(new Vector3(0, 0, 3), 0.1f, m_Player, m_Now); // (a dial being turned far off)
+                for (float t = 0f; t < 0.5f; t += Dt)
+                {
+                    m_Now += Dt;
+                    m_Brain.OnSensed(Sighting.None, m_Now, Dt);
+                }
+            }
+            Assert.AreEqual(RobotState.Investigate, m_Brain.State);
+        }
+
+        [Test]
+        public void APausingRobotNeverTurnsToTheWallBesideIt()
+        {
+            m_Traits.PatrolWaitMin = m_Traits.PatrolWaitMax = 5f;
+            m_Traits.PauseReadyTime = 1f;
+            m_Body.View = way => way.x > 0.3f ? 9f : 0.6f; // (walls all round but on its right)
+            m_Body.Arrived = true;
+            for (float t = 0f; t < 3.9f; t += 0.1f) m_Brain.Tick(t, 0.1f);
+            Assert.IsNotEmpty(m_Body.Faced);
+            foreach (var p in m_Body.Faced) Assert.Greater((p - m_Body.Position).normalized.x, 0.29f, "looks where there is something to see");
+        }
+
+        [Test]
         public void NoisesWithoutASourceAreOnlyChecked()
         {
             for (int i = 0; i < 6; i++) m_Brain.OnNoise(new Vector3(0, 0, 3), 0.3f, null, m_Now);
@@ -414,12 +470,76 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void AnAlarmMakesARobotSearchItsFloorForItsTimeOnceItIsThere()
+        {
+            m_Brain.Alarm(new Vector3(5, 0, 5), m_Now, 60f);
+            Assert.IsTrue(m_Brain.SearchingFloor);
+            Wait(30f);
+            Assert.IsTrue(m_Brain.SearchingFloor, "a long way there");
+            m_Body.Arrived = true;
+            Wait(m_Traits.InvestigateLookTime + 0.5f);
+            Assert.AreEqual(RobotState.Patrol, m_Brain.State, "looked round the spot");
+            Wait(55f);
+            Assert.IsTrue(m_Brain.SearchingFloor, "the time counts from there");
+            Wait(6f);
+            Assert.IsFalse(m_Brain.SearchingFloor, "back to its own rounds");
+        }
+
+        [Test]
+        public void ARobotAfterSomeoneSearchesTheFloorOnlyOnceItHasLostThem()
+        {
+            Spot();
+            m_Brain.Alarm(new Vector3(5, 0, 5), m_Now, 10f);
+            Assert.AreEqual(RobotState.Chase, m_Brain.State, "the alarm does not call it off");
+            m_Body.Arrived = true;
+            for (int i = 0; i < 200 && m_Brain.State != RobotState.Patrol; i++) Wait(0.2f);
+            Assert.AreEqual(RobotState.Patrol, m_Brain.State);
+            Assert.IsTrue(m_Brain.SearchingFloor);
+            Wait(9f);
+            Assert.IsTrue(m_Brain.SearchingFloor);
+            m_Brain.GoCharge(Vector3.zero, m_Now, sees: false);
+            Assert.IsFalse(m_Brain.SearchingFloor, "a flat battery ends it");
+        }
+
+        [Test]
+        public void ADockedGuardSearchesToTheEndBeforeItGoesHome()
+        {
+            m_Traits.AlarmHuntTime = 20f;
+            m_Brain.SetDock(new Vector3(-9f, 0f, 0f), Vector3.forward, m_Now);
+            m_Brain.Alarm(new Vector3(5, 0, 5), m_Now, 60f);
+            m_Body.Arrived = true;
+            Wait(40f);
+            Assert.AreEqual(GuardShift.Hunting, m_Brain.Shift);
+            Wait(30f);
+            Assert.AreNotEqual(GuardShift.Hunting, m_Brain.Shift);
+        }
+
+        [Test]
+        public void AChaserIsNotLostWhileAnotherStillSeesThePlayer()
+        {
+            Spot();
+            Assert.IsTrue(m_Brain.Follows(m_Player, m_Now));
+            var seen = new Vector3(0f, 0f, 30f);
+            for (float t = 0f; t < 3f * m_Traits.LoseTargetAfter; t += Dt)
+            {
+                m_Brain.Told(seen, m_Now);
+                Wait(Dt);
+            }
+            Assert.AreEqual(RobotState.Chase, m_Brain.State);
+            Assert.AreEqual(seen, m_Brain.LastKnown);
+            Assert.IsFalse(m_Brain.Follows(m_Player, m_Now), "what it was told it does not tell on: two blind ones do not keep each other going");
+            m_Body.Arrived = true;
+            Wait(m_Traits.LoseTargetAfter + 1f);
+            Assert.AreNotEqual(RobotState.Chase, m_Brain.State, "nobody sees them any more");
+        }
+
+        [Test]
         public void InvestigatingRobotsLookAroundAndReturnToPatrol()
         {
             m_Brain.Investigate(new Vector3(5, 0, 5), false, m_Now);
             m_Body.Arrived = true;
             Wait(1f);
-            Assert.AreNotEqual(0f, m_Body.Turned, "looks around");
+            Assert.IsNotEmpty(m_Body.Faced, "looks around");
             Wait(2.5f);
             Assert.AreEqual(RobotState.Patrol, m_Brain.State);
         }
@@ -494,6 +614,40 @@ namespace Stealth.Tests
             }
             Assert.IsFalse(m_Brain.Recharging, "charged: its rounds again");
             Assert.AreEqual(1f, m_Brain.Charge(m_Now), 0.02f, "RechargeTime fills an empty battery (and it is a second on its way)");
+        }
+
+        [Test]
+        public void AFlatGuardNoticesPlayersOnItsWayUntilItsReserveIsSpent()
+        {
+            // the user, 2026-12-24: guards on their way to recharge walked past a player
+            m_Traits.ReserveTime = 10f;
+            m_Brain.SetBattery(120f);
+            Drain(121f);
+            var dock = new Vector3(20f, 0f, 0f);
+            m_Brain.GoCharge(dock, m_Now, sees: false);
+            Assert.IsFalse(m_Brain.Flat, "on its way: not sent off anew every frame");
+            Spot();
+            Assert.AreEqual(RobotState.Chase, m_Brain.State, "it goes after whom it notices");
+            Assert.IsTrue(m_Brain.Recharging);
+            Assert.IsFalse(m_Brain.Flat, "nor in the middle of its chase");
+            Assert.IsTrue(m_Brain.OnReserve);
+            Assert.IsFalse(m_Brain.ReserveSpent);
+            Sense(5f, 10f);
+            Assert.AreEqual(RobotState.Patrol, m_Brain.State, "the reserve is spent: it lets them go");
+            Assert.IsTrue(m_Brain.ReserveSpent);
+            Assert.IsNull(m_Brain.Target);
+            Assert.AreEqual(0f, m_Brain.Suspicion, "and notices nobody now");
+            Assert.AreEqual(dock, m_Body.Destination, "on to the dock");
+
+            Drain(1f);
+            m_Brain.GoCharge(dock, m_Now, sees: false);
+            m_Body.Position = dock;
+            m_Body.Arrived = true;
+            m_Now += 2f;
+            m_Brain.Tick(m_Now, Dt);
+            Assert.AreEqual(RechargeStep.Charging, m_Brain.Recharge);
+            Sense(5f, 3f);
+            Assert.AreEqual(RobotState.Patrol, m_Brain.State, "charging it sleeps");
         }
 
         [Test]

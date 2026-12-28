@@ -46,9 +46,9 @@ namespace Stealth.Game
     {
         [Header("Quota")]
         [Tooltip("The fuel the drive on from each house asks for (the first house first): fixed numbers, whatever lies in the house.")]
-        [SerializeField] internal int[] Quotas = { 240, 320, 420, 540, 680 };
+        [SerializeField] internal int[] Quotas = { 335, 450, 590, 755, 950 };
         [Tooltip("Every house after the last of those asks for this much more than the one before it.")]
-        [SerializeField] internal int QuotaGrowth = 160;
+        [SerializeField] internal int QuotaGrowth = 225;
         [Tooltip("Every player after the first adds this share of the quota (0.5: two players × 1.5, four × 2.5).")]
         [SerializeField] internal float QuotaPerExtraPlayer = 0.5f;
         [Tooltip("A house always holds loot worth at least this many times its quota.")]
@@ -91,14 +91,18 @@ namespace Stealth.Game
         public AwarenessSettings Awareness = new();
 
         [Header("Alarm sound")]
-        [Tooltip("Where an alarm is heard: the siren of what raised it and the speakers of its floor, and how loud they are to the robots.")]
+        [Tooltip("The loudspeakers that announce an alarm on every floor.")]
         public AlarmSoundSettings AlarmSound = new();
 
         [Header("Alarms")]
-        [Tooltip("Seconds an alarm lasts (red lights, robots come running).")]
-        [SerializeField] internal float AlarmDuration = 6f;
-        [Tooltip("Alarms closer together than this count once.")]
-        [SerializeField] internal float AlarmCountSpacing = 4f;
+        [Tooltip("Seconds the lamps of every floor burn red when an alarm is raised.")]
+        [SerializeField] internal float AlarmDuration = 5f;
+        [Tooltip("An alarm raised again on the same floor within this many seconds is the same alarm: robots are sent, but nothing is announced and the awareness does not jump.")]
+        [SerializeField] internal float AlarmCountSpacing = 20f;
+        [Tooltip("The robots an alarm calls search its floor for this many seconds once they are there.")]
+        public float AlarmSearchTime = 60f;
+        [Tooltip("The nearest so many of them go to the spot itself, the others straight to other places of the floor.")]
+        public int AlarmSpotCrew = 4;
         [Tooltip("Sensors are off for this long after a house starts.")]
         public float GracePeriod = 8f;
     }
@@ -231,15 +235,21 @@ namespace Stealth.Game
 
         public bool AlarmActive(double now) => now < AlarmUntil;
 
-        /// <summary>An alarm goes off. Alarms within a few seconds of each other count once.</summary>
-        public void RaiseAlarm(double now)
+        int m_AlarmFloor;
+
+        /// <summary>
+        /// An intruder is reported on <paramref name="floor"/>. True — it is news (the first, another floor, or some time after
+        /// the last): it is announced and counts; false — the same alarm raised again.
+        /// </summary>
+        public bool RaiseAlarm(double now, int floor)
         {
-            if (now - m_LastAlarmCounted > m_S.AlarmCountSpacing)
-            {
-                Alarms++;
-                m_LastAlarmCounted = now;
-            }
+            double since = now - m_LastAlarmCounted;
+            if (since <= (floor == m_AlarmFloor ? m_S.AlarmCountSpacing : m_S.AlarmDuration)) return false;
+            Alarms++;
+            m_LastAlarmCounted = now;
+            m_AlarmFloor = floor;
             AlarmUntil = now + m_S.AlarmDuration;
+            return true;
         }
 
         /// <summary>End the current alarm at once (the red lights go off).</summary>

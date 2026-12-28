@@ -1,12 +1,12 @@
 ---
 name: blender-modeling
-description: How to model 3D assets for USG (untitled stels game) in Blender from Python so they look made by an artist, not stacked from boxes — the shapes.py vocabulary (rounded boxes, lofts, lathes, tubes, seams, subdivision, booleans, skin), the review.py contact sheet and mesh check, the look→fix loop with an independent critic, form rules, budgets and Blender 5.2 pitfalls. Use before writing or changing any model in Tools/Blender, and when asked to make, improve, compare or review a model — with the designed-model skill (the method).
+description: How to model 3D assets for USG (untitled stels game) in Blender from Python so they look made by an artist, not stacked from boxes — the shapes.py vocabulary (rounded boxes, lofts, lathes, tubes, seams, subdivision, booleans, skin), the review.py contact sheet and mesh check, the look→fix loop with an independent critic, form rules, budgets and Blender 5.2 pitfalls. Use before writing or changing any model in Tools/Blender but people (their bodies, clothes and hair are made by human-models), and when asked to make, improve, compare or review a model — with the designed-model skill (the method).
 ---
 
 # How to model (Blender from Python)
 
 A model is not code but a picture. Code is written blind, so **every iteration ends with a look**:
-a render sheet + a mesh check. Without a look the model is not done.
+a render sheet + a mesh check. Without a look the model is not done. A robot or enemy with a skeleton — the skill `enemy-models` first.
 
 Blender 5.2: `C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe` (not on PATH). Run:
 `-b --factory-startup --python-exit-code 1 --python <script> -- <arguments>` (without `--python-exit-code 1` a failed script
@@ -22,6 +22,7 @@ returns 0).
 | `Tools/Blender/guard_mk2.py` | an example of a whole model on `shapes.py` (the guard, the game's part contract) |
 | `Tools/Blender/meshfix.py` | repair at export (`fix_objects`, called by the `export` of all model scripts): pull hanging pieces in, separate coincident faces, remove double walls and junk, turn inside-out parts outward |
 | `Tools/Blender/audit_models.py` | batch check of FBX folders: a Markdown table, the worst on top, the gate messages |
+| `Tools/Blender/broken_furniture.py`, `plain_furniture.py` | the containers' other models: broken ones made out of the kind's own FBX, whole look-alikes with nothing to open (`stealth-level`, "Containers that do not open") |
 
 ```bash
 B="C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe"
@@ -162,9 +163,12 @@ Lessons:
 - a "face to face" junction breaks with any rounding of a style — details go into each other by 5 mm and more;
 - an independent critic over the rows (only the PNG + a neutral row for comparison) finds "too much like the base" better than the author.
 
-## Humans: distance fields and baking (`Tools/Blender/human.py`, `humanlib/`)
+## Organic things: distance fields and baking (`Tools/Blender/human.py`, `humanlib/`)
 
-Organics (body, face, clothes, hair) cannot be assembled from lofts and tubes: seams in the shoulders, a mannequin. Human players are sculpted with **distance
+(People are made another way — `Tools/Blender/human_pilot`, the skill `human-models` and its parts: clothes cut and hung as cloth, maps
+painted texel by texel instead of baked. Take it for anything worn or sewn.)
+
+Organics (body, face, clothes, hair) cannot be assembled from lofts and tubes: seams in the shoulders, a mannequin. The mannequin the people's weights are read on, and the raccoon, are sculpted with **distance
 fields** in numpy and baked onto the game mesh — the same path suits any organic character:
 
 - `humanlib/sdf.py`: volumes (`ell`, `cone`, `chain`, `box`), smooth unions and cuts (`smin`, `smax`), folds (`ridge`),

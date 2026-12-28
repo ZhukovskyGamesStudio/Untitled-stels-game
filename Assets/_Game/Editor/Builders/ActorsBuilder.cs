@@ -112,46 +112,27 @@ namespace Stealth.EditorTools
 
             // The guard is made of parts (Docs/RobotComposition.md): a body prefab from its model, a definition listing the
             // body, the animation set, the behaviour (its config), the faction and the sound set, and a shell without a model.
-            var guardBody = Prefab(RobotBodies + "/RobotGuardBody.prefab", () => RobotBodyRoot("RobotGuardBody", "robot_guard", "RobotBody", 0.4f, new Vector3(0, 1.84f, 0.3f), body =>
-            {
-                // it drags a body with its right forelimb: the femur blade from its joint on the coxa, the tibia blade and the hook
-                // (creatures/walkers.py guard: el, wr, tip of the limb at Blender -x)
-                DragArm(body, new Vector3(0.3f, 1.24f, 0.33f), new Vector3(0.23f, 1.64f, 0.55f), new Vector3(0.21f, 0.98f, 0.5f));
-                // what a guard may carry (the hostage's cage key) hangs at its belt behind, off to one side — the lower edge of
-                // the torso (it starts at 1.5 m over the legs), where a player sneaking up sees it
-                var cargo = Child(body.transform, "Cargo", new Vector3(0.17f, 1.47f, -0.13f));
-                cargo.transform.localRotation = Quaternion.Euler(0f, 0f, 12f);
-                body.CargoSlot = cargo.transform;
-                // The battery on its back (Tools/Blender/guard_battery.py): a flat pack half the back's size with a tall
-                // window; the bar in it shows the charge left before it goes to its dock (BatteryGauge, its robot given by
-                // RobotParts). No writing.
-                if (RoomsBuilder.HasModel("guard_battery"))
-                {
-                    var pack = Model("guard_battery");
-                    pack.name = "Battery";
-                    pack.transform.SetParent(body.Model, false);
-                    pack.transform.localPosition = GuardBatteryAt;
-                    Paint(pack, "RobotBody", "RobotAccent", "SensorGlow");
-                    foreach (var c in pack.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
-                    var bar = Find(pack, "EyeBatteryFill");
-                    var bb = bar.GetComponent<Renderer>().bounds;
-                    // the bar on a pivot at its lower edge: scaled up from there
-                    var fill = Child(pack.transform, "Fill", pack.transform.InverseTransformPoint(new Vector3(bb.center.x, bb.min.y, bb.center.z)));
-                    bar.SetParent(fill.transform, true);
-                    var gauge = body.gameObject.AddComponent<BatteryGauge>();
-                    gauge.Fill = fill.transform;
-                    gauge.Bar = bar.GetComponent<Renderer>();
-                    bar.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                }
-            })).GetComponent<RobotBody>();
-            var guard = RobotDefinitionAsset("RobotGuard", guardBody, RobotKind.Guard, (s, t, anim) =>
+            // It has three looks (GuardBuilder), each a shell
+            // with a body of its own; the behaviour, the animation and the sounds are the same assets.
+            var guardBodies = GuardBuilder.Bodies();
+            var guard = RobotDefinitionAsset("RobotGuard", guardBodies[0], RobotKind.Guard, (s, t, anim) =>
             {
                 anim.Bob = 0.06f;
-                s.ViewDistance = 13f; s.ViewAngle = 100f; // deaf: the first houses are full of guards
+                s.ViewDistance = 13f; s.ViewAngle = 100f;
+                // it hears where a noise was and comes to look; whom it goes after it must see (the user, 2026-12-24)
+                s.HearingMultiplier = 1f; s.SureByEar = false; s.HeardHold = 1.2f;
                 t.PatrolSpeed = 1.8f; t.InvestigateSpeed = 2.8f; t.ChaseSpeed = 4f;
                 t.PatrolWaitMin = 6.25f; t.PatrolWaitMax = 12.5f; // stands at a point long enough to be read and slipped past
-                t.DragGrip = new Vector3(0.38f, 0.6f, -0.35f);
+                t.DragGrip = new Vector3(0.34f, 0.9f, -0.12f);
+                t.Blows = new[]
+                {
+                    new BlowSettings { Blow = StaffBlow.Thrust, Windup = 0.55f, Reach = 2.2f, HalfWidth = 0.5f },
+                    new BlowSettings { Blow = StaffBlow.Chop, Windup = 0.7f, Reach = 2.05f, HalfWidth = 0.55f },
+                    new BlowSettings { Blow = StaffBlow.Sweep, Windup = 0.8f, Reach = 2.1f, Arc = 150f, DuckUnder = true },
+                    new BlowSettings { Blow = StaffBlow.Rise, Windup = 0.5f, Reach = 1.95f, HalfWidth = 0.6f },
+                };
                 t.AlarmOnDetect = true; // a chase sounds the house's alarm (the user, 2026-12-17)
+                t.ReserveTime = 12f; // flat, it still notices players on its way to the dock (the user, 2026-12-24)
             }, sounds =>
             {
                 // no motor hum and no hum at rest or on its rounds (the play of 2026-12-17: static noise): its steps are
@@ -165,6 +146,11 @@ namespace Stealth.EditorTools
                 // no windup or strike of its own: they follow the attack its behaviour has (a blow: a servo, a whoosh)
             });
             Robot(RobotKind.Guard, RobotPrefabs + "/RobotGuard.prefab", () => RobotShell("RobotGuard", guard, ripple, visuals));
+            foreach (var (look, body) in new[] { ("RobotGuardB", guardBodies[1]), ("RobotGuardC", guardBodies[2]) })
+            {
+                var definition = RobotLookAsset(look, guard, body);
+                Look(RobotKind.Guard, $"{RobotPrefabs}/{look}.prefab", () => RobotShell(look, definition, ripple, visuals));
+            }
             Robot(RobotKind.Listener, RobotPrefabs + "/RobotListener.prefab", () =>
             {
                 // a studio microphone on a tripod (Tools/Blender/listener_tripod.py); until its model is exported the old
@@ -247,7 +233,7 @@ namespace Stealth.EditorTools
                 {
                     s.ViewDistance = 10f; s.ViewAngle = 90f; s.DetectionSpeed = 0.5f; s.HearingMultiplier = 0f; // eyes only: no sound sensors
                     t.CanAttack = false;    // harmless, but a snitch
-                    t.AlarmRadius = 40f;
+                   
                     t.CanUseStairs = false; // wheels
                     t.PatrolSpeed = 1.6f; t.InvestigateSpeed = 1.8f; t.ChaseSpeed = 1.8f;
                     t.CargoChance = 0.6f;   // carries loot in its bed: walk up and take it — it finds out at the storage
@@ -549,7 +535,7 @@ namespace Stealth.EditorTools
         /// Status light of a robot / device: a small spot with shadows (pitched <paramref name="pitch"/>° down from the robot's
         /// forward) — walls and slabs keep it in the room, it never glows through a floor.
         /// </summary>
-        static Light StatusLight(Transform parent, Vector3 position, float range, float intensity, float pitch)
+        internal static Light StatusLight(Transform parent, Vector3 position, float range, float intensity, float pitch)
         {
             var go = Child(parent, "StatusLight", position);
             go.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
@@ -601,60 +587,6 @@ namespace Stealth.EditorTools
             return root;
         }
 
-        /// <summary>The same arm on a robot's body (<see cref="RobotBody"/>; <see cref="RobotParts"/> hands it to the animator).</summary>
-        internal static void DragArm(RobotBody body, Vector3 shoulder, Vector3 elbow, Vector3 hand)
-        {
-            (body.DragUpper, body.DragFore) = CutArm(body.Model, body.name, shoulder, elbow);
-            body.DragShoulder = shoulder;
-            body.DragElbow = elbow;
-            body.DragHand = hand;
-        }
-
-        /// <summary>
-        /// A second arm on a robot's body, the one that holds its tool (the nurse's syringe; RobotAnimator.AnimateToolArm):
-        /// every part of the model named …ToolUpper… goes onto a pivot at the shoulder, every part named …ToolFore… (the
-        /// hand, the tool, what is in it) onto one at the elbow. The joints as the model has them, in its space.
-        /// </summary>
-        internal static void ToolArm(RobotBody body, Vector3 shoulder, Vector3 elbow, Vector3 hand)
-        {
-            var upper = Child(body.Model, "ToolUpperPivot", shoulder).transform;
-            var fore = Child(body.Model, "ToolForePivot", elbow).transform;
-            int moved = 0;
-            foreach (var t in body.Model.GetComponentsInChildren<Transform>(true))
-            {
-                if (t == upper || t == fore) continue;
-                if (t.name.Contains("ToolUpper")) { t.SetParent(upper, true); moved++; }
-                else if (t.name.Contains("ToolFore")) { t.SetParent(fore, true); moved++; }
-            }
-            if (moved == 0) Debug.LogError($"[Builder] {body.name}: the model has no *ToolUpper / *ToolFore parts for the arm that holds its tool");
-            body.ToolUpper = upper;
-            body.ToolFore = fore;
-            body.ToolShoulder = shoulder;
-            body.ToolElbow = elbow;
-            body.ToolHand = hand;
-        }
-
-        /// <summary>
-        /// A robot's weapon against other robots (the nurse's hammer; RobotAnimator.ShowWeapon): the model has it twice —
-        /// <paramref name="stowed"/> where it hangs and <paramref name="drawn"/> in the hand of the dragging arm. The drawn
-        /// one moves with that arm's fore link and is switched off in the prefab: the animator shows one of the two.
-        /// Call after <see cref="DragArm(RobotBody, Vector3, Vector3, Vector3)"/>.
-        /// </summary>
-        internal static void Weapon(RobotBody body, string stowed, string drawn)
-        {
-            var onBelt = Find(body.Model.gameObject, stowed);
-            var inHand = Find(body.Model.gameObject, drawn);
-            if (onBelt == null || inHand == null)
-            {
-                Debug.LogError($"[Builder] {body.name}: the model has no {stowed} / {drawn} parts for its weapon");
-                return;
-            }
-            if (body.DragFore != null) inHand.SetParent(body.DragFore, true);
-            inHand.gameObject.SetActive(false);
-            body.WeaponStowed = onBelt.gameObject;
-            body.WeaponDrawn = inHand.gameObject;
-        }
-
         /// <summary>Hangs the model's parts *ArmUpper and *ArmFore on pivots at the shoulder and the elbow (model space).</summary>
         static (Transform upper, Transform fore) CutArm(Transform model, string owner, Vector3 shoulder, Vector3 elbow)
         {
@@ -663,7 +595,7 @@ namespace Stealth.EditorTools
             int moved = 0;
             foreach (var t in model.GetComponentsInChildren<Transform>(true))
             {
-                // (any finish: BodyArmUpper, AccentArmUpper, the nurse's BronzeArmUpper rings…)
+                // (any finish: BodyArmUpper, AccentArmUpper…)
                 if (t.name.EndsWith("ArmUpper")) { t.SetParent(upper, true); moved++; }
                 else if (t.name.EndsWith("ArmFore")) { t.SetParent(fore, true); moved++; }
             }
@@ -1125,7 +1057,7 @@ namespace Stealth.EditorTools
             sc.Point = spotGo.transform;
             sc.Pivot = pivot.transform;
             sc.Spot = spot;
-            sc.Profile = ConfigBuilder.Profile<CameraProfile>("SecurityCamera", p => p.AlarmRadius = 35f);
+            sc.Profile = ConfigBuilder.Profile<CameraProfile>("SecurityCamera");
             sc.Status.Renderers = Parts(root, "Eye"); // (the lens has moved from the model to the pivot by now)
             return root;
         }
@@ -1168,9 +1100,6 @@ namespace Stealth.EditorTools
                 }
             return root;
         }
-
-        /// <summary>Where the battery sits on the guard's body: the middle of its back (the pack's origin is its mounting face's centre).</summary>
-        static readonly Vector3 GuardBatteryAt = new(0f, 1.33f, -0.215f);
 
         static RadioRipple s_StompRipple;
 

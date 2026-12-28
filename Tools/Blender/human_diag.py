@@ -572,6 +572,9 @@ WORST = {
 }
 
 
+FORMS = ["sex", "sex_face"]                                             # (the body's and the face's: 0 a man … 1 a woman)
+
+
 def cases_of(mode, side):
     """{name: {slider: value}} of a shapes run."""
     part = {n: w for n, w, *_ in morph.PARAMS}
@@ -579,16 +582,16 @@ def cases_of(mode, side):
     if mode == "worst":
         return WORST
     if mode == "single":                                                # (the ends, the quarters and the middle of every slider)
-        return {f"{n}{v:+.2f}": {n: v} for n in params + ["sex"] for v in ((0.0, 0.25, 0.5, 0.75, 1.0) if n == "sex" else (-1.0, -0.5, 0.0, 0.5, 1.0))}
+        return {f"{n}{v:+.2f}": {n: v} for n in params + FORMS for v in ((0.0, 0.25, 0.5, 0.75, 1.0) if n in FORMS else (-1.0, -0.5, 0.0, 0.5, 1.0))}
     if mode == "pairs":                                                 # (of sliders that move the same: the body's with each other, the face's)
-        groups = [[n for n in params if part[n] == "b"] + ["sex"], [n for n in params if part[n] == "f"]]
-        return {f"{a}{sa:+d}{b}{sb:+d}": {a: sa, b: sb} for g in groups for i, a in enumerate(g) for b in g[i + 1:] for sa in (-1, 1) for sb in (-1, 1) if not (b == "sex" and sb < 0)}
+        groups = [[n for n in params if part[n] == "b"] + ["sex"], [n for n in params if part[n] == "f"] + ["sex_face"]]
+        return {f"{a}{sa:+d}{b}{sb:+d}": {a: sa, b: sb} for g in groups for i, a in enumerate(g) for b in g[i + 1:] for sa in (-1, 1) for sb in (-1, 1) if not (b in FORMS and sb < 0)}
     if mode.startswith("random:"):
         rng = np.random.default_rng(SEED)
         out = {}
         for k in range(int(mode[7:])):
-            pick = rng.choice(params + ["sex"], int(rng.integers(3, 9)), replace=False)
-            out[f"random_{SEED}_{k:03d}"] = {str(n): round(float(rng.uniform(0 if n == "sex" else -1, 1)), 3) for n in pick}
+            pick = rng.choice(params + FORMS, int(rng.integers(3, 9)), replace=False)
+            out[f"random_{SEED}_{k:03d}"] = {str(n): round(float(rng.uniform(0 if n in FORMS else -1, 1)), 3) for n in pick}
         return out
     return {"custom": {kv.split(":")[0]: float(kv.split(":")[1]) for kv in mode.split(";")}}
 

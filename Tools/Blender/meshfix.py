@@ -275,9 +275,12 @@ def drop_double_faces(bm):
 
 
 def _signed_volume(faces):
+    """What the faces enclose, measured from a corner of their own: from the world's origin a rivet a few metres away is
+    smaller than the rounding of its corners' products (single precision), and its sign is a coin's toss."""
     vol = 0.0
+    origin = faces[0].verts[0].co.copy() if faces else None
     for f in faces:
-        vs = [v.co for v in f.verts]
+        vs = [v.co - origin for v in f.verts]
         for i in range(1, len(vs) - 1):
             vol += vs[0].dot(vs[i].cross(vs[i + 1])) / 6.0
     return vol

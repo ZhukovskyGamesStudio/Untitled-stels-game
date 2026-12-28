@@ -100,7 +100,8 @@ namespace Stealth.EditorTools
             };
             string senses = Loc.Has(RobotInfo.Key(kind) + ".senses") ? Loc.T(RobotInfo.Key(kind) + ".senses", Language.En) : "";
             var legs = go.GetComponentInChildren<ProceduralLegs>(true);
-            int legCount = legs != null ? legs.Legs.Length : 0;
+            var takes = go.GetComponentInChildren<RobotTakes>(true);
+            int legCount = legs != null ? legs.Legs.Length : takes != null ? takes.Legs.Length : 0;
             string appears = Appears(kind, roster);
             if (d is RobotController rc)
             {
@@ -140,7 +141,7 @@ namespace Stealth.EditorTools
                 Type = "trap", Pipeline = "one prefab",
                 Does = Join("beams across a doorway, on and off", p != null ? $"{p.OnTime:0.#} s on / {p.OffTime:0.#} s off" : null, "touching a beam is an alarm"),
                 Sees = "its beams only", Hears = "deaf", Steps = Join("no steps", Loops(go)),
-                Zone = "—", Danger = Join("no attack: an alarm", p != null ? $"robots within {p.AlarmRadius:0} m come" : null),
+                Zone = "—", Danger = Join("no attack: an alarm", "the house's robots search that floor"),
                 Faction = "—",
             };
         }

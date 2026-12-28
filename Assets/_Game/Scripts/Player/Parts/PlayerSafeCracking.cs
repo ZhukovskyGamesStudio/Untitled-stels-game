@@ -61,7 +61,7 @@ namespace Stealth.Player
             m_Player.DialTurn = (packed & 0x3FFF) / 16383f;
         }
 
-        /// <summary>Every peer: the dial this player turns shows where it stands, the right hand on its knob.</summary>
+        /// <summary>Every peer: the dial this player turns shows where it stands, a hand on its knob.</summary>
         internal void ShowDial()
         {
             var safe = m_Player.Downed ? null : Items.SafeBox.ByIndex(m_Player.DialSafe);
@@ -71,8 +71,7 @@ namespace Stealth.Player
                 safe.ShowFound(m_Player.DialFound);
             }
             if (m_Player.BodyView.Rig == null) return;
-            if (safe == null) m_Player.BodyView.Rig.Controls.LetGoOfDial();
-            else m_Player.BodyView.Rig.Controls.HoldDial(safe.KnobPoint, safe.Outward, safe.DialRadius, m_Player.DialTurn);
+            if (safe != null && !m_Player.HandWork.BothHold) m_Player.BodyView.Rig.Controls.HoldDial(safe.KnobPoint, safe.Outward, safe.DialRadius, m_Player.DialTurn, m_Player.HandWork.RightHolds);
         }
 
         /// <summary>Owner, cracking a safe or at a vault panel: the eyes go to its dial or face (the mouse works it, not the view).</summary>
@@ -125,8 +124,11 @@ namespace Stealth.Player
             {
                 int ticks = m_Player.Cracking.Turn(Controls.PointerDelta.x);
                 if (ticks > 0)
+                {
                     Audio.Sfx.At(Audio.Sfx.Bank?.SafeTick, host.position + Vector3.up, 0.15f + 0.85f * m_Player.Cracking.Closeness(), Audio.Sfx.Group.Items,
                         0.8f + 0.5f * m_Player.Cracking.Closeness());
+                    m_Player.Noise.WorkNoise(Tuning.Player.Noise.DialRadius);
+                }
             }
             if (safe != null)
             {
@@ -168,7 +170,7 @@ namespace Stealth.Player
                     Audio.Sfx.At(Audio.Sfx.Bank?.Unlock, host.position + Vector3.up, 1f, Audio.Sfx.Group.Items);
                     if (safe != null)
                     {
-                        m_Player.Link.SendUse(UseKind.Safe, safe.Index);
+                        m_Player.UseActions.Use(UseKind.Safe, safe.Index);
                     }
                     else m_Player.VaultPanels.SolveConsole(m_Player.CrackingConsole);
                     StopCracking();

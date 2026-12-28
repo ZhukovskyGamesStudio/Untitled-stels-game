@@ -42,12 +42,7 @@ namespace Stealth.Enemies
         [Tooltip("The arm's shoulder, elbow and the middle of its hand as modelled, in the model's space.")]
         [SerializeField] internal Vector3 DragShoulder, DragElbow, DragHand;
 
-        [Header("A second arm and a weapon")]
-        [Tooltip("The upper link of the arm that holds its tool (the nurse's syringe), a pivot at the shoulder; empty for a robot with no such arm.")]
-        [SerializeField] internal Transform ToolUpper;
-        [SerializeField] internal Transform ToolFore;
-        [Tooltip("The tool arm's shoulder, elbow and the middle of its hand as modelled, in the model's space.")]
-        [SerializeField] internal Vector3 ToolShoulder, ToolElbow, ToolHand;
+        [Header("A weapon")]
         [Tooltip("Its weapon against robots where it hangs (the hammer on the nurse's belt); empty for a robot with none.")]
         [SerializeField] internal GameObject WeaponStowed;
         [Tooltip("The same weapon in the hand of the dragging arm, switched off in the prefab: the animator shows one of the two.")]

@@ -1,6 +1,6 @@
 # Recorded sounds
 
-Everything else here is generated (Tools/Audio/generate_sounds.py, generate_voices.py; the haunted ears' whispers — Haunt/haunt_whisper_* — are spoken by CC0 Piper voices, Tools/Audio/haunt_voices.py). The renegade nurse's lines — Robots/Nurse/nurse_* — are spoken by the Kokoro-82M voice af_bella (hexgrad, Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M), Tools/Audio/nurse_voices.py. These are recordings, licence [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain, no attribution required — listed for reference) unless the author's cell names another licence: those are credited here as their licence asks; cut by Tools/Audio/import_cc0_sounds.py.
+Everything else here is generated (Tools/Audio/generate_sounds.py, generate_voices.py; the haunted ears' whispers — Haunt/haunt_whisper_* — are spoken by CC0 Piper voices, Tools/Audio/haunt_voices.py). The renegade nurse's lines — Robots/Nurse/nurse_* — are spoken by the Kokoro-82M voice af_bella (hexgrad, Apache-2.0, https://huggingface.co/hexgrad/Kokoro-82M), Tools/Audio/nurse_voices.py. A crouched player's steps — Player/crouch_* — are made of the walked ones listed below, Tools/Audio/crouch_steps.py. These are recordings, licence [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain, no attribution required — listed for reference) unless the author's cell names another licence: those are credited here as their licence asks; cut by Tools/Audio/import_cc0_sounds.py.
 
 | Clip | Source | Author | Page |
 | --- | --- | --- | --- |

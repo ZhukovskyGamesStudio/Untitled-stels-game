@@ -62,8 +62,8 @@ namespace Stealth.Tests
             Assert.That(hue, Is.InRange(0.72f, 0.85f), "a calm motion sensor glows purple, not a camera's blue");
         }
 
-        static Glimpse Look(float distance = 5f, float exposure = 1f, float offCentre = 0f, bool crouching = false, bool moving = true, float light = 1f) =>
-            new() { Distance = distance, Range = 13f, Exposure = exposure, OffCentre = offCentre, Crouching = crouching, Moving = moving, Light = light };
+        static Glimpse Look(float distance = 5f, float exposure = 1f, float offCentre = 0f, bool crouching = false, bool moving = true, float light = 1f, float beside = 0f) =>
+            new() { Beside = beside, Distance = distance, Range = 13f, Exposure = exposure, OffCentre = offCentre, Crouching = crouching, Moving = moving, Light = light };
 
         /// <summary>Seconds a guard (DetectionSpeed 0.6) needs to fill its suspicion with this look.</summary>
         static float SecondsToDetect(in Glimpse g) => 1f / (0.6f * SensorMath.VisionFactor(g));
@@ -101,6 +101,25 @@ namespace Stealth.Tests
             float behind = SensorMath.VisionFactor(Look(2f, offCentre: 1.7f, moving: false));
             Assert.Less(behind * 0.6f * 2.5f, 0.5f, "standing close behind a guard for a 2.5 s hack fills less than half of its suspicion");
             Assert.Less(SensorMath.VisionFactor(Look(crouching: true, moving: false, light: 0.5f)), baseRate * 0.2f, "all together: sneaking works");
+        }
+
+        [Test]
+        public void CloseByTheSidesFadeIntoTheBackAndAnEyeLooksDownAtWhoeverIsAtItsFeet()
+        {
+            float edge = SensorMath.VisionFactor(Look(1f, offCentre: 1f)), justOutside = SensorMath.VisionFactor(Look(1f, offCentre: 1.05f, beside: SensorMath.Beside(1.05f, 50f)));
+            Assert.Greater(justOutside, edge * 0.9f, "no jump at the cone's edge");
+            Assert.That(SensorMath.Beside(90f / 50f, 50f), Is.InRange(0.3f, 0.7f), "at its shoulder");
+            Assert.AreEqual(0f, SensorMath.Beside(135f / 50f, 50f), 1e-5f, "behind is behind");
+            Assert.AreEqual(0f, SensorMath.Beside(180f / 60f, 60f), 1e-5f);
+
+            var down = new Vector3(0f, -0.9f, 0.4f); // a crouched player at the feet of a tall guard
+            Assert.Greater(SensorMath.OffCentre(Vector3.forward, down, 50f, near: false), 1f, "under the cone");
+            Assert.AreEqual(0f, SensorMath.OffCentre(Vector3.forward, down, 50f, near: true), 1e-4f, "straight ahead of it");
+            Assert.AreEqual(90f / 50f, SensorMath.OffCentre(Vector3.forward, Vector3.right, 50f, near: true), 1e-3f, "at its side");
+
+            Assert.AreEqual(1f, SensorMath.Closeness(0.5f, 1f), 1e-4f);
+            Assert.AreEqual(0f, SensorMath.Closeness(2.5f, 1f), 1e-4f, "farther off, sneaking works as before");
+            Assert.AreEqual(0f, SensorMath.Closeness(0.5f, 0f), 1e-4f, "and so it does behind its back");
         }
 
         [Test]

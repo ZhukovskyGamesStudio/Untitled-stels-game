@@ -9,14 +9,6 @@ namespace Stealth.Tests
         static readonly int[] SeatDoors = { CarDoors.Driver, CarDoors.Passenger, CarDoors.Slide };
 
         [Test]
-        public void OneMovesOverWithinTheCabOrWithinTheSaloon()
-        {
-            Assert.IsTrue(CarDoors.CanMove(CarDoors.Driver, CarDoors.Passenger) && CarDoors.CanMove(CarDoors.Passenger, CarDoors.Driver), "the cab's three seats");
-            Assert.IsTrue(CarDoors.CanMove(CarDoors.Passenger, CarDoors.Passenger) && CarDoors.CanMove(CarDoors.Slide, CarDoors.Slide));
-            Assert.IsFalse(CarDoors.CanMove(CarDoors.Driver, CarDoors.Slide) || CarDoors.CanMove(CarDoors.Slide, CarDoors.Passenger), "a wall between the cab and the saloon");
-        }
-
-        [Test]
         public void ASeatIsTakenThroughItsOpenDoorAndTheCabDoorShutsBehind()
         {
             byte doors = 0;
@@ -33,11 +25,11 @@ namespace Stealth.Tests
                 "the passenger's door shuts behind too");
 
             doors = CarDoors.Toggle(0, CarDoors.Slide);
-            Assert.IsTrue(CarDoors.CanSit(doors, CarDoors.Slide), "the sliding door lets into the saloon");
+            Assert.IsTrue(CarDoors.CanSit(doors, CarDoors.Slide), "the sliding door lets into the back");
             Assert.AreEqual(doors, CarDoors.AfterSitting(doors, CarDoors.Slide), "the sliding door stays as it was");
             doors = CarDoors.Toggle(doors, CarDoors.Slide);
             Assert.IsFalse(CarDoors.IsOpen(doors, CarDoors.Slide), "E again shuts it");
-            Assert.IsTrue(CarDoors.IsOpen(CarDoors.AfterLeaving(doors, CarDoors.Slide), CarDoors.Slide), "getting out of the saloon opens it");
+            Assert.IsTrue(CarDoors.IsOpen(CarDoors.AfterLeaving(doors, CarDoors.Slide), CarDoors.Slide), "getting out through it opens it");
             Assert.AreEqual(doors, CarDoors.AfterLeaving(doors, -1), "no door: nothing to open");
 
             doors = CarDoors.Toggle(0, CarDoors.Rear);

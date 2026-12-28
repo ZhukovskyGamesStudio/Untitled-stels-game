@@ -31,6 +31,24 @@ namespace Stealth.Vehicles
             if (index >= 0) Settle();
         }
 
+        /// <summary>
+        /// The thing in the car the look passes nearest to, within the hands' reach,
+        /// or null: they lie close together, on the van's shelves one over the other, and the one looked at is meant, not the
+        /// one nearest to the player.
+        /// </summary>
+        public static CargoPiece LookedAt(Aim look)
+        {
+            CargoPiece best = null;
+            float bestMiss = float.MaxValue;
+            foreach (var zone in ReachSearch.Under(look))
+            {
+                if (zone.Of is not CargoPiece piece || piece.Index < 0 || (piece.Point - look.Eye).sqrMagnitude > Mathf.Pow(piece.Reach + 0.8f, 2f)) continue;
+                float miss = look.Miss(piece.Point, piece.Point);
+                if (miss < bestMiss) (best, bestMiss) = (piece, miss);
+            }
+            return best;
+        }
+
         /// <summary>How far over the floor the piece's origin stands so the shown model's lowest point is on it, metres.</summary>
         public float Lift { get; private set; }
 

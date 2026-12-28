@@ -119,7 +119,9 @@ def limbs(w, k):
     """Arms and legs thicker about their bones; the wrists and the ankles half as much, the hands and the feet not."""
     arm = w.arm * _step(w.arm_t, 0.05, 0.40) * (1 - 0.55 * _step(w.arm_t, 1.2, 1.85)) * (1 - _step(w.arm_t, 1.88, 2.12))
     leg = w.leg * _step(w.leg_t, 0.05, 0.40) * (1 - 0.60 * _step(w.leg_t, 1.3, 1.9))
-    return w.mirrored(w.arm_out * (k * arm)[:, None] + w.leg_out * (k * leg)[:, None])
+    off = w.leg_out * (k * leg)[:, None]
+    off[:, 0] *= _step(w.q[:, 0], 0.0, 0.06)                              # (none across the middle: from both sides at once it folded a coat's skirts there)
+    return w.mirrored(w.arm_out * (k * arm)[:, None] + off)
 
 
 def neck(w, k):
@@ -347,15 +349,72 @@ PARAMS = [
 
 
 def sex(w):
-    """This man's forms to a woman's: narrower shoulders and rib cage, a waist over broader hips, finer limbs and neck, a
-    bust; a finer jaw and chin, next to no brow ridge, fuller lips, a slighter nose, larger eyes, an upright forehead."""
-    return (shoulders(w, -0.13) + chest(w, -0.09) + waist(w, -0.15) + hips(w, 0.07) + limbs(w, -0.11) + neck(w, -0.17) + bust(w, 0.030)
-            + jaw_w(w, -0.17) + jaw_sq(w, -0.45) + chin_w(w, -0.26) + brow(w, -0.85) + lips(w, 0.22) + nose_w(w, -0.16) + nose_len(w, -0.08)
-            + nose_out(w, -0.08) + eye_size(w, 0.07) + face_len(w, -0.07) + cheekbone(w, 0.10) + cheek(w, 0.10) + forehead(w, 0.0025) + face_w(w, -0.03))
+    """This man's body to a woman's: narrower shoulders and rib cage, a waist over broader hips, finer limbs and neck, a bust (the face is `sex_face`)."""
+    return shoulders(w, -0.13) + chest(w, -0.09) + waist(w, -0.15) + hips(w, 0.07) + limbs(w, -0.11) + neck(w, -0.17) + bust(w, 0.030)
+
+
+def head_size(w, k):
+    """The whole head about its joint with the neck."""
+    return (w.p - _v(0, 0.010, 1.560)) * (k * w.head)[:, None]
+
+
+def taper(w, k):
+    """The lower face drawn in towards the chin (an oval; the other way: a box)."""
+    share = (1 - _step(w.z, 1.560, 1.640)) * _step(w.z, 1.490, 1.555) * (1 - _step(w.q[:, 1], 0.010, 0.060))
+    return _scale_x(w, k, share)
+
+
+def socket(w, k):
+    """What lies between the brow and the upper lid fuller, and the brow with it further from the eye — its inner end most (low, it frowns)."""
+    over = _bump(w.q, _v(0.031, -0.094, 1.6850), (0.021, 0.022, 0.0095))
+    head = _bump(w.q, _v(0.0130, -0.106, 1.6800), (0.0120, 0.022, 0.0085))
+    return _push(w, (0, -0.0030 * k, 0.0026 * k), over * (1 - _eye_zone(w, 0.80))) + _push(w, (0.0010 * k, -0.0004 * k, 0.0028 * k), head * (1 - _eye_zone(w, 0.80)))
+
+
+def inner_corner(w, k):
+    """The hollow between the nose's root and the inner corner of the eye, under the brow's head: filled."""
+    return _push(w, (0, -0.0026 * k, 0), _bump(w.q, _v(0.0165, -0.0930, 1.6790), (0.0110, 0.0200, 0.0150)) * (1 - _eye_zone(w, 0.80)))
+
+
+def nose_ball(w, k, r=0.0088):
+    """The nose's end rounded: its planes and corners drawn towards one small ball."""
+    d = w.q - _v(0, -0.1205, 1.6275)
+    far = np.linalg.norm(d, axis=1)
+    share = np.exp(-(far / 0.0165) ** 4) * _step(-d[:, 1], -0.007, 0.002)
+    return w.mirrored(d * (k * share * (r / np.maximum(far, 0.004) - 1))[:, None])
+
+
+def chin_round(w, k):
+    """The dimple of the chin filled and its two corners taken off: one small round."""
+    return (_push(w, (0, -0.0016 * k, 0), _bump(w.q, _v(0, -0.1060, 1.5720), (0.0050, 0.016, 0.0100)))
+            + _push(w, (-0.0024 * k, 0.0022 * k, 0.0012 * k), _bump(w.q, _v(0.0165, -0.1000, 1.5670), (0.0085, 0.016, 0.0110))))
+
+
+def lip_up(w, k):
+    """The mouth nearer to the nose: a shorter upper lip."""
+    return _push(w, (0, 0, k), _win(w.z, 1.562, 1.588, 1.603, 1.6135) * np.exp(-(w.q[:, 0] / 0.036) ** 4) * (1 - _step(w.q[:, 1], -0.092, -0.070)))
+
+
+def sex_face(w):
+    """This man's face to a woman's (the body's own form is `sex`): the brow ridge gone, the brow higher over a fuller lid, a round upright
+    forehead; larger eyes; a short narrow nose with a small round end; full lips near it; full cheeks over an oval that ends in a small round chin."""
+    return (head_size(w, -0.030) + brow(w, -1.6) + socket(w, 1.05) + inner_corner(w, 1.2) + forehead(w, 0.0050)
+            + eye_size(w, 0.18) + eye_open(w, 0.15) + eye_tilt(w, 0.08)
+            + nose_len(w, -0.17) + nose_w(w, -0.30) + nose_out(w, -0.30) + nose_ball(w, 0.60) + nose_up(w, 0.0012) + nose_hump(w, -0.0018)
+            + lip_up(w, 0.0012) + lips(w, 0.50) + mouth_w(w, -0.05) + smile(w, 0.0016)
+            + face_len(w, -0.14) + face_w(w, -0.03) + taper(w, -0.045) + jaw_w(w, -0.23) + jaw_sq(w, -0.95) + chin_w(w, -0.26) + chin_round(w, 1.0)
+            + cheekbone(w, 0.20) + cheek(w, 0.40) + folds(w, -0.55) + ear(w, -0.14))
+
+
+# The two women of the four template people, by the face's sliders on top of `sex_face` (the men's are read off the mannequin's: morph.presets)
+FACES = {
+    "qa": dict(face_w=0.2, face_len=-0.25, cheek=0.25, nose_len=-0.3, nose_w=0.1, nose_up=0.3, lips=0.2, eye_size=0.2, eye_gap=0.1, smile=0.4, ear=-0.3),
+    "designer": dict(face_w=-0.1, face_len=0.25, cheekbone=0.6, cheek=-0.3, chin_fwd=0.2, brow=-0.2, eye_deep=-0.3, eye_tilt=0.6, eye_open=-0.1, lid=0.2, nose_out=0.1, lips=0.25),
+}
 
 
 def names():
-    out = ["sex"]
+    out = ["sex", "sex_face"]
     for fn, up, down in PARAMS:
         out += [fn.__name__ + "+"] + ([fn.__name__ + "-"] if down is not None else [])
     return out
@@ -364,7 +423,7 @@ def names():
 def offsets(points):
     """{shape name: (n, 3) offsets} of points of the figure's rest pose."""
     w = Where(points)
-    out = {"sex": sex(w)}
+    out = {"sex": sex(w), "sex_face": sex_face(w)}
     for fn, up, down in PARAMS:
         out[fn.__name__ + "+"] = fn(w, up)
         if down is not None:

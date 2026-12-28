@@ -40,6 +40,9 @@ needed or many systems.
 | R1 | Sound-reacting robots hear every sound: drawers, safe dial and lock-picking, doors | M |
 | R2 | Hacking revamp: the keyboard gets a range, remote hacking by line of sight, target picked with the crosshair (to design) | L |
 | R3 | Mimic redesign (2026-12-04 play): it looks exactly like an ordinary container and takes one's place in the furniture plan; it turns into its monster model only when a player uses it (today a glowing-eyed chest standing on its own gives it away) | M |
+| R4 | **The nurses' next steps** (three looks since 2026-12-25), in this order: see her in the running game (`Tools/dev.sh ward`: the wheel at doors, the skirt at the bed, whether the needle seems to touch); her fight with a guard; two players, one of them joining mid-fight; the cost of several of them in one room; sounds of her own for drawing, catching and putting back the hammer | M |
+| R5 | Small plates of the guards' model are inside out and not drawn (37 on the common body, mostly the backs of the free hand's fingers; one of `KitA`): `stuff.outward` in `Tools/Blender/guards/build.py`, a new bake of both, the bodies rebuilt; check — `Tools/Blender/enemy_checks.py` | S |
+| R6 | **The other enemies at the guards' quality** (the user, 2026-12-25: «so we can repeat this process later for other enemies»): one at a time by the skill `enemy-models`. In code first: `RobotTakes` does without a staff, legs or a dragging arm, and shows takes picked by rules other than the nurse's | L |
 
 ## Linus (mule)
 
@@ -123,6 +126,7 @@ needed or many systems.
 | M9 | ~~Blotchy wear over whole faces of baked furniture~~ — fixed 2026-11-29: the edge channel (G) of all 288 shape masks re-baked from the bevel's bend (`Tools/Blender/edgebake.py`; whole faces of thin or overlapped parts were "edge" and wore through in blotches), pale kept furniture with less clouds and floor dirt, powder coat clouds halved, the medicine cabinet's floating door plate, mirrors metal | M |
 | M8 | Walls, floors and ceilings read flat (user, 2026-11-29): painted plaster has little relief and wall corners are sharp box edges; carpet, vinyl and acoustic ceilings react to the lamps alike (most light is the rooms' soft bounced light; only surfaces above smoothness 0.6 mirror the room) — more relief and sheen difference per finish, corner beads / rounded plaster corners, check floor highlights under lamps | M |
 | M7 | Baked shape maps for items (0 of 137) and level pieces — 2026-11-29: 15 door leaves and the lift baked (screw heads, sheet wave); steel door louvre plate and storage door chevrons now dark (`BodyDark` → DoorShadow). Left: items, hardware (hinges, levers), flat door frame on plain Metal (no surface variant) | M |
+| M10 | **The new people's next steps** (merged 2026-12-26; the skills `human-models`, `human-body`, `human-clothes`, `human-hair`), in this order: the skin — its tone a player's choice (now it goes by the order of joining), a soft reddish edge of the shadow on it (`human-body`, section 4); distance versions of the hair (10–30 thousand triangles a head at any distance; what a head costs near and far: `Tools/human_look.sh close`); known small faults — the head torch's strap hidden under long hair, wide trousers coming a little through the trench coat's back hem at the end of a step, the tracksuit's stiff collar, the long coat still named "work jacket" (`look.i_trench`); the old tools the new ones replace taken out (`human_hairdo.py`, `human_clothes.py`, `human_headwear.py`, `human_shoe.py`, `human_head.py`, `human_hairpack*.py` with the sculpts in `human_hair/` (all but `_collars.npz`) and the building half of `human.py`, which still writes an old person over `human_base.fbx` when run by itself; and the drawings of `strands.py` that no hair uses any more — all but the brows', the lashes' and the stubble's: its 2048² picture could be a quarter as big, the lashes' UVs are in `head.blend`); cloth and hair that move, on small spring bones (a proposal, the user has not decided) | M |
 
 ## Metaprogression
 
@@ -131,6 +135,9 @@ needed or many systems.
 | MP1 | **What the reactor gives** (Docs/Metaprogression.md, open question 2): three parts handed to the courier finish it, and now nothing happens. Ideas to choose from: (a) a new mode — a «night run» with the lights out and richer houses, or an endless run; (b) the camp gets power: lit garlands everywhere, the stalls stand in every sewer, a fourth stall kind; (c) the car: a third shredder lane or a bigger tank for the rest of the game; (d) a story ending — the survivors leave the sewers (credits, then the camp starts over with a bonus). Decide with the user, then build | L |
 | MP2 | More clothes for the camp's people: capes, scarves, home-made vests, patches (beanies, caps, backpacks and residents seated at the common table — done in M13, 2026-12-04) | M |
 | MP3 | Play-test the camp's numbers (M12 set them by reckoning, not by play): building thresholds, stall chances, part distances, the walk with a part | S |
+| MP4 | **The bunker's next steps** (Docs/BunkerCamp.md, section 8; the user, 2026-12-25: «it will do as a first step»), in this order: the user's remarks on the bunkroom from a longer play; the courier and the stalls under the houses as the AI's machines (modelled in `Tools/Blender/bunker_courier.py`, no prefabs yet); the AI's own voice and the bunker's sounds, with the chief's lines that still say «the store» made anew for Supplies; doors that open (washroom, cubicles, blast gates); poster, cable runs, bunk curtain; one set of AI camera, screen and speaker for the bunker and the car | L |
+| MP5 | **Rescued people as characters** (the user's idea, 2026-12-25): each is a person of the plot found in a house, who then gets a place of their own in the bunker — a rescued bartender serves drinks behind a bar counter. Who they are, where they are found, what each does and how it meets the barracks' levels: design with the user first | L |
+| MP6 | **The bigger van's next steps** (Docs/CarRefactoring.md; the user, 2026-12-25), in this order: their word on the last build's lamps, standing up and turns, and on the shelves over the couch; one voice for the AI in the bunker and in the car, with Russian clips (`generate_voices.py --ai` needs the Windows voice «Microsoft Pavel»); a glancing touch of a wall slides the van along instead of stopping it (`CarPhysics.Bump`); two players in the van over the network, never checked; ideas: the route map on the wide screen, crates that show what is in them | M |
 
 ## Audio and text
 
@@ -145,7 +152,7 @@ What an agent reads is what it copies: one way to do each thing, docs that descr
 
 | Item | Difficulty |
 | --- | --- |
-| Trim the largest skills further: `stealth-humans`, `-styles`, `-robots` | M |
+| Trim the largest skills further: `stealth-styles`, `-robots` | M |
 | Docs: `LevelRefinementPlan` — drop each section once it is built (code and tests still cite it) | S |
 | `static Instance` holders: each is reached through one named holder (`Run`, `Sfx`, `OfflineLinks`, `The…` properties); sound already checked by `ConventionTests` — check the rest the same way when one leaks | S |
 | Files of 700–1000 lines (`PlayerController`, `GameManager`, `VisualStyles`, `HouseFeatures`, builders): split by job | L |

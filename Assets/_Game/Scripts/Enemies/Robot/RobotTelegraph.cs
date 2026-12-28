@@ -38,6 +38,11 @@ namespace Stealth.Enemies
 
         float m_AttackWindup;
 
+        /// <summary>Server: the blow of its staff it strikes now (null: the common one of its kind).</summary>
+        internal BlowSettings Blow { get; private set; }
+
+        System.Random m_BlowRng;
+
         /// <summary>What it strikes <paramref name="target"/> with and how long it shows it first.</summary>
         internal (AttackKind kind, float windup) AttackFor(IIntruder target)
         {
@@ -55,6 +60,9 @@ namespace Stealth.Enemies
             // nothing to start: a wall between them, a player already in a net
             if (RoleRules.NeedsLine(kind) && Perception.WallBetween(from, at)) return;
             if (kind == AttackKind.Net && (target is not PlayerController player || player.Netted)) return;
+            Blow = kind == AttackKind.Hit
+                ? BlowRules.Pick(m_Robot.Traits.Blows, Blow?.Blow ?? StaffBlow.None, m_BlowRng ??= new System.Random(LevelRandom.Mix(LevelRandom.Seed, Salt.StaffBlows, (int)m_Robot.NetId))) : null;
+            if (Blow != null) windup = Blow.Windup;
             if (windup <= 0f)
             {
                 m_Robot.Roles.AttackServer(target, at);
@@ -67,7 +75,8 @@ namespace Stealth.Enemies
             m_AttackAim = at;
             m_AimStopped = false;
             if (TelegraphRules.Aimed(kind)) m_Robot.SetAnchor(Detector.NoAnchor);
-            m_Robot.Pulse(target is RobotTarget ? RobotController.PulseReadyFoe : RobotController.PulseReady);
+            bool atRobot = target is RobotTarget;
+            m_Robot.Pulse(Blow != null ? BlowRules.Pulse(Blow.Blow, atRobot) : atRobot ? RobotController.PulseReadyFoe : RobotController.PulseReady);
         }
 
         /// <summary>Server, every frame after the brain: the windup runs — it stands, follows its target until the aim stops, then acts.</summary>
@@ -98,7 +107,7 @@ namespace Stealth.Enemies
             }
             if (t < m_AttackWindup) return;
             AttackTarget = null;
-            AttackStandUntil = now + TelegraphRules.StandAfter;
+            AttackStandUntil = now + (Blow != null ? BlowRules.After : TelegraphRules.StandAfter); // (a staff's blow is seen through: the player's moment)
             if (m_AttackKind == AttackKind.Shoot && m_Robot.Traits.BurstTime > 0f && target is PlayerController) BeginBurstServer(now);
             else m_Robot.Roles.AttackServer(target, m_AttackAim);
         }
@@ -204,17 +213,19 @@ namespace Stealth.Enemies
                 m_ShownAt = -1f;
                 return true;
             }
-            if (effect != RobotController.PulseReady && effect != RobotController.PulseReadyFoe) return false;
-            bool atRobot = effect == RobotController.PulseReadyFoe;
+            bool staff = BlowRules.OfPulse(effect, out var blow, out bool atRobot);
+            if (!staff && effect != RobotController.PulseReady && effect != RobotController.PulseReadyFoe) return false;
+            atRobot |= effect == RobotController.PulseReadyFoe;
             var kind = RescueRules.Blow(atRobot, m_Robot.Traits.Attack);
-            float windup = Mathf.Max(atRobot ? m_Robot.Traits.FoeWindup : m_Robot.Traits.Windup, 0.05f);
+            var settings = BlowRules.Of(m_Robot.Traits.Blows, blow);
+            float windup = Mathf.Max(settings != null ? settings.Windup : atRobot ? m_Robot.Traits.FoeWindup : m_Robot.Traits.Windup, 0.05f);
             m_ShownKind = kind;
             m_ShownWindup = windup;
             m_ShownAt = Time.time;
             m_ShownAct = false;
             m_ShownAim = m_Robot.Muzzle != null ? m_Robot.Muzzle.position + m_Robot.Muzzle.forward * m_Robot.Traits.AttackRange : m_Robot.Position;
             var anim = m_Robot.GetComponent<RobotAnimator>();
-            if (anim != null) anim.Telegraph(kind, windup, atRobot);
+            if (anim != null) anim.Telegraph(kind, windup, atRobot, blow);
             if (kind == AttackKind.Shoot && m_Robot.Gun != null) m_Robot.Gun.Ready(windup); // (its laser sight comes on, the barrels spin up)
             if (m_Robot.Tripod != null) m_Robot.Tripod.Strike(windup / TripodGait.StrikeHit); // (the boom comes down as the windup ends)
             var bank = Audio.Sfx.Bank;
@@ -265,7 +276,7 @@ namespace Stealth.Enemies
             float windup = m_ShownWindup;
             float t = Time.time - m_ShownAt;
             var kind = m_ShownKind;
-            if (m_Robot.IsHacked) t = float.MaxValue; // switched off: the show is over
+            if (m_Robot.IsHacked || m_Robot.ArmedShown && kind != AttackKind.Hit) t = float.MaxValue; // switched off, or turned on a robot in the middle of an attack on a player (NurseTakes.Drops): the show is over
             if (!m_ShownAct && t >= windup && t < windup + 1f)
             {
                 m_ShownAct = true;

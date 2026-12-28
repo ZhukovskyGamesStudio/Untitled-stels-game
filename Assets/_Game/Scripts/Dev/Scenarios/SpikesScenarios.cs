@@ -87,7 +87,7 @@ namespace Stealth.Dev
             bool was = DevFlags.AlarmRebakes;
             // (one alarm untimed: the first siren and the first red lamps load what they need)
             DevFlags.AlarmRebakes = false;
-            GameManager.Instance.RaiseAlarmServer(Me.transform.position, 0f);
+            GameManager.Instance.RaiseAlarmServer(Me.transform.position);
             yield return new WaitForSeconds(2f);
             for (int k = 0; k < 4; k++)
             {
@@ -97,7 +97,7 @@ namespace Stealth.Dev
                 LookAtFrom(new Pose(from, Quaternion.LookRotation(Flat(to - from))), to);
                 yield return new WaitForSeconds(1f);
                 yield return Part($"{how}: calm", 6f);
-                GameManager.Instance.RaiseAlarmServer(Me.transform.position, 0f);
+                GameManager.Instance.RaiseAlarmServer(Me.transform.position);
                 yield return Part($"{how}: alarm", 6f);
                 yield return Part($"{how}: after", 8f);
             }
@@ -114,7 +114,7 @@ namespace Stealth.Dev
                     LookAtFrom(new Pose(a, Quaternion.LookRotation(Flat(b - a))), b);
                     yield return new WaitForSeconds(2.5f); // (the picture settles)
                     if (k == 0) yield return Shot($"room{room.Id}_calm");
-                    GameManager.Instance.RaiseAlarmServer(Me.transform.position, 0f);
+                    GameManager.Instance.RaiseAlarmServer(Me.transform.position);
                     yield return new WaitForSeconds(4f);
                     Log($"alarm: room {room.Id} {room.Type} {(k == 1 ? "baked anew" : "left")}: alarm {GameManager.Instance.AlarmActive}, {LampBake.Pending} maps wait");
                     yield return Shot($"room{room.Id}_{(k == 1 ? "anew" : "left")}");

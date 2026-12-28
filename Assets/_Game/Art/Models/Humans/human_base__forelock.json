@@ -1,5 +1,7 @@
 {
  "who": "base",
  "item": "forelock",
- "slot": "hair"
+ "slot": "hair",
+ "sheen": 1.7,
+ "strands": "locks"
 }

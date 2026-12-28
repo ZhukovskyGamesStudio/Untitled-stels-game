@@ -146,6 +146,28 @@ namespace Stealth.Tests
             Assert.AreEqual(0f, HandContact.Lift(high, hinge, Vector3.zero, Vector3.up, 0.008f));
         }
 
+        /// <summary>A power dial is taken from below and from the hand's own side, the back of the hand to the eyes; the other hand is its mirror; it all goes round with the knob.</summary>
+        [Test]
+        public void ABigKnobIsTakenFromOnesOwnSide()
+        {
+            var outward = Vector3.forward;               // (who turns it looks along −z: their right is −x)
+            KnobHold.Power.Place(outward, 0f, false, out var rim, out var finger, out var palm);
+            Assert.AreEqual(1f, rim.magnitude, 1e-4f);
+            Assert.AreEqual(0f, Vector3.Dot(finger, palm), 1e-4f);
+            Assert.Greater(rim.y, 0f, "the index fingertip over the knob");
+            Assert.Greater(rim.x, 0f, "...towards the left");
+            Assert.Greater(finger.y, 0.5f, "the hand comes from below");
+            Assert.Greater(finger.x, 0f, "...and from the right");
+            Assert.Less(palm.z, -0.5f, "the palm to the panel");
+            KnobHold.Power.Place(outward, 0f, true, out var rimLeft, out var fingerLeft, out _);
+            Assert.AreEqual(0f, (new Vector3(-rim.x, rim.y, rim.z) - rimLeft).magnitude, 1e-4f);
+            Assert.AreEqual(0f, (new Vector3(-finger.x, finger.y, finger.z) - fingerLeft).magnitude, 1e-4f);
+            KnobHold.Power.Place(outward, 30f, false, out var turned, out _, out _);
+            Assert.AreEqual(30f, Vector3.Angle(rim, turned), 1e-2f);
+            Assert.AreEqual(KnobHold.Power.On.Curl(0), KnobHold.Power.OnFor(1f).Curl(0), 1e-5f);
+            Assert.Greater(KnobHold.Power.OnFor(0.93f).Curl(0), KnobHold.Power.OnFor(1.07f).Curl(0), "a small hand's thumb folds more round the same knob");
+        }
+
         /// <summary>A pinch lays the thumb on the index's pad, a pointing hand and a fist over the middle finger; a flat hand nowhere.</summary>
         [Test]
         public void TheThumbIsLaidWhereTheShapeWantsIt()

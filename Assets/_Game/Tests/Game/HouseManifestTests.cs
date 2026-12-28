@@ -24,8 +24,13 @@ namespace Stealth.Tests
                 CollectionAssert.AllItemsAreUnique(kinds);
                 foreach (var p in layout.Props) CollectionAssert.Contains(kinds, p.Kind, $"house {layout.Seed}: {p.Kind} is placed but not loaded");
                 CollectionAssert.AreEqual(kinds, HouseManifest.PropKinds(layout), "the list is a function of the plan");
+                var looks = HouseManifest.Looks(layout);
+                CollectionAssert.AllItemsAreUnique(looks);
+                foreach (var p in layout.Props)
+                    if (p.Look != PropLooks.Works) CollectionAssert.Contains(looks, (p.Kind, p.Look), $"house {layout.Seed}: {p.Kind}{PropLooks.Suffix(p.Look)} is placed but not loaded");
             }
             Assert.IsEmpty(HouseManifest.PropKinds(null));
+            Assert.IsEmpty(HouseManifest.Looks(null));
         }
 
         [Test]

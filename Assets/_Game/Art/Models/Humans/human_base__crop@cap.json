@@ -1,5 +1,7 @@
 {
  "who": "base",
  "item": "crop@cap",
- "slot": "hair"
+ "slot": "hair",
+ "sheen": 1.4,
+ "strands": "locks"
 }

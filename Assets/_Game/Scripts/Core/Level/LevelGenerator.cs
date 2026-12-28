@@ -79,6 +79,7 @@ namespace Stealth.Level
             Furnish,         // patrol points kept free, every room furnished, then walkable
             Guards,          // guards, devices, lasers, terminals (or the quiet house's own doors)
             Extras,          // key doors, crates, the point of interest, the main job's finish, the shelter map, the code safes' notes
+            Looks,           // which containers open, which are broken, which are look-alikes with nothing to open
             DoorKinds,       // every door's kind, its way and hinges, round the furniture now there
             Finish,          // the building's bounds, windows, dimming
         };
@@ -349,6 +350,12 @@ namespace Stealth.Level
             HouseFeatures.PlanShelterMap(l);
             SafeCodes.Plan(l, f); // (last: the safes stand where they will, the notes take spots the others left)
             DropFailedClimbs(l); // (and anything since that changed their pieces)
+        }
+
+        /// <summary>Which containers open and which only look like it (<see cref="ContainerLooks"/>); the rooms test keeps them all.</summary>
+        static void Looks(House h)
+        {
+            if (!h.Building.EveryRoomType) ContainerLooks.Plan(h.L, h.Building.Containers);
         }
 
         /// <summary>Every door's kind, the way it opens and its hinges, round the furniture now there.</summary>

@@ -49,6 +49,10 @@ namespace Stealth.Player
         public static readonly HandShape Flat = new(0f, 0f, 0f, 0.02f, 0f, 0f, 0.3f);
         /// <summary>The index finger's pad to the thumb's, the rest loosely in: a small knob, a dial, a key turned.</summary>
         public static readonly HandShape Pinch = new(0.42f, 0.56f, 0.62f, 0.66f, 0.5f, 0.3f, 0f, 1f);
+        /// <summary>All the fingertips round a knob the size of a jar's lid, the thumb across from them: a safe's dial; and the same hand opened for a new hold.</summary>
+        public static readonly HandShape Knob = new(0.36f, 0.38f, 0.42f, 0.48f, 0.5f, 0.4f, 0.5f), KnobOpen = new(0.22f, 0.24f, 0.28f, 0.34f, 0.3f, 0.3f, 0.7f);
+        /// <summary>The same round a knob as big as the hand opens, the fingers nearly straight and coming along its panel from below (<see cref="KnobHold.Power"/>): a charging room's power dial.</summary>
+        public static readonly HandShape BigKnob = new(0.2f, 0.205f, 0.205f, 0.385f, 0.473f, 0.44f, 0.03f), BigKnobOpen = new(0.06f, 0.08f, 0.09f, 0.3f, 0.58f, 0.4f, 0.3f);
         /// <summary>The knuckles straight, the fingers bent in a hook: a drawer's handle, a bag's strap, a rung pulled.</summary>
         public static readonly HandShape Hooked = new(0.55f, 0.58f, 0.6f, 0.62f, 0.3f, 1f);
         /// <summary>A whole fist, the thumb over the fingers.</summary>

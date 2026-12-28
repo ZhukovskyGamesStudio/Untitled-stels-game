@@ -76,6 +76,8 @@ namespace Stealth.EditorTools
                 foreach (var line in robotGo.GetComponentsInChildren<LineRenderer>(true)) line.enabled = false;
                 var robot = robotGo.GetComponent<RobotController>();
                 var arm = robotGo.GetComponent<RobotAnimator>();
+                var takes = robotGo.GetComponentInChildren<RobotTakes>(true);
+                arm.Setup();
 
                 var go = Object.Instantiate(person);
                 var rig = go.GetComponent<HumanRig>();
@@ -117,7 +119,13 @@ namespace Stealth.EditorTools
                     robotGo.transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
                     Physics.SyncTransforms();
                     var grip = arm.HoldAnkle(robot.Traits.DragGrip);
-                    arm.AnimateDragArm(Step);
+                    if (takes == null) arm.AnimateDragArm(Step);
+                    else
+                    {
+                        // (its arm goes over its walk, a frame at a time)
+                        arm.Tick(Step);
+                        takes.Step(Step);
+                    }
                     rig.Captive.DragBy(grip, robotGo.transform);
                     rig.Pose(0f, false, true, 0f);
                     rig.Animator.Update(Step);

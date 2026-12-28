@@ -44,17 +44,20 @@ namespace Stealth.Game
             HideShelterMap(layout, free, parts, hideRng);
             int total = 0;
             var lootSettings = GameManager.HouseLevel.Loot;
-            float inStorage = lootSettings.InStorageChance;
             var planned = LootPlanner.Plan(layout, rng, lootSettings, m_Game.Run.LootFor(layout.LevelIndex, GameManager.TeamSize), GameManager.HouseLevel.Security.Danger);
+            int toHide = Mathf.RoundToInt(planned.Count * lootSettings.InStorageShare), hidden = 0, left = planned.Count;
+            var holding = new HashSet<int>(); // the pieces with something in them (the others first)
             foreach (var loot in planned)
             {
                 float yaw = rng.Next(4) * 90f + (float)rng.NextDouble() * 20f;
                 // a part it fits in: a shovel only stands in a tall compartment, small things go in drawers and cupboards too
-                int key = Items.StorageMath.Hide(free, hideRng, inStorage, k => parts[k].storage.Fits(parts[k].part, loot.Shape));
+                int key = Items.StorageMath.Hide(free, hideRng, Items.StorageMath.HideChance(toHide, hidden, left--),
+                    k => parts[k].storage.Fits(parts[k].part, loot.Shape), k => parts[k].storage.Index, holding);
                 if (key >= 0)
                 {
                     // hidden in a drawer or a locker: it appears when that part is first opened (it still counts)
                     m_Game.Hidden[key] = ((byte)loot.Shape, (byte)loot.Color);
+                    hidden++;
                     total += ItemCatalog.Value(loot.Shape, loot.Color);
                     continue;
                 }

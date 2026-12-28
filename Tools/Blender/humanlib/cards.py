@@ -281,7 +281,7 @@ def settle(spine, count, widths, skin, volume, iters=24, gap=0.00055, floor=0.00
     return x, normals
 
 
-COLUMNS = 16         # the strand texture's columns (Tools/Art/generate_hair_strands.py)
+COLUMNS = 16         # the strand texture's columns that human_hairdo.py was drawn with (the game's own is human_pilot/strands.py)
 KINDS = {"dense": (0, 1), "clump": (2, 3, 4), "loose": (5, 6), "fine": (7,), "fuzz": (8, 9, 10, 15), "stub": (11, 12), "brow": (13, 14)}
 
 

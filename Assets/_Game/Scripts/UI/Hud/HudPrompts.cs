@@ -144,7 +144,7 @@ namespace Stealth.UI
                 UseProgress = me.UseProgress,
                 Driving = me.SeatIndex == 0,
                 Passenger = me.SeatIndex > 0,
-                BedSeat = me.SeatIndex >= 2,
+                GetsUp = me.UseActions.GetsUpHere,
                 HandUse = HandUse(me, inventory),
                 HoverItem = hover != null,
                 BigMap = m_Hud.Maps.MapOpen(gm, me),

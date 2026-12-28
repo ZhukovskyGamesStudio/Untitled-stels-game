@@ -69,6 +69,25 @@ namespace Stealth.Tests
         }
 
         /// <summary>A hand before the eyes trails a turning head, closes the gap fast, and never falls far behind.</summary>
+        /// <summary>A hand on its way through the owner's eyes goes round them, with no jump, and one farther off as it goes.</summary>
+        [Test]
+        public void AHandGoesRoundItsOwnersEyes()
+        {
+            var eyes = new Vector3(0f, 1.6f, 0f);
+            Vector3 Along(float t) => new(0.04f, 1.55f, Mathf.Lerp(-1f, 1f, t));
+            var was = HandMotion.RoundEyes(Along(0f), Along(1f), eyes, 1f);
+            Assert.AreEqual(Along(0f), was, "far off: where it goes");
+            for (float t = 0.002f; t <= 1f; t += 0.002f)
+            {
+                var now = HandMotion.RoundEyes(Along(t), Along(1f), eyes, 1f);
+                Assert.GreaterOrEqual((now - eyes).magnitude, HandMotion.EyesClear - 1e-4f);
+                Assert.Less((now - was).magnitude, 0.03f, "round them, not over to the other side in a frame");
+                was = now;
+            }
+            var near = eyes + new Vector3(0f, -0.1f, 0.25f);
+            Assert.Less((HandMotion.RoundEyes(near, near, eyes, 1f) - near).magnitude, 1e-5f, "a place nearer than that is still got to");
+        }
+
         [Test]
         public void TheHandTrailsTheHead()
         {

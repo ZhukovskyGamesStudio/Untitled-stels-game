@@ -224,15 +224,18 @@ namespace Stealth.Game
         }
 
         /// <summary>Client: the host's errand.</summary>
-        public void ApplyErrand(int building, int target) => (m_Game.Errand, m_Game.ErrandTarget) = (building, target);
+        public void ApplyErrand(int building, int target, bool fromCar) => (m_Game.Errand, m_Game.ErrandTarget, m_Game.ErrandFromCar) = (building, target, fromCar);
 
-        /// <summary>Server: a player talked to the chief — in the camp with none taken, the team gets the camp's nearest goal.</summary>
-        internal void ChiefServer()
+        /// <summary>
+        /// Server: a player talked to the chief, or to the AI over the car's terminal (<paramref name="fromCar"/>) — in the camp
+        /// with no errand taken, the team gets the camp's nearest goal.
+        /// </summary>
+        internal void ChiefServer(bool fromCar)
         {
             if (!m_Game.InCamp || m_Game.Errand >= 0) return;
             var (building, target) = MetaRules.ChiefErrand(m_Game.Camp, GameManager.CampRules);
             if (building < 0) return;
-            (m_Game.Errand, m_Game.ErrandTarget) = (building, target);
+            (m_Game.Errand, m_Game.ErrandTarget, m_Game.ErrandFromCar) = (building, target, fromCar);
             Debug.Log($"[Camp] the chief's errand: {(CampBuilding)building} {m_Game.Camp.Count((CampBuilding)building)}/{target}");
         }
 

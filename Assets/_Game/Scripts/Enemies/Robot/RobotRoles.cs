@@ -66,7 +66,7 @@ namespace Stealth.Enemies
             var kind = m_Robot.Traits.Attack;
             var from = m_Robot.Muzzle != null ? m_Robot.Muzzle.position : m_Robot.Feet + Vector3.up * 1.1f;
             var at = Perception.AimPoint(target, 0.6f);
-            bool lands = !target.IsDown && TelegraphRules.Lands(kind, m_Robot.transform.position, at, aim, m_Robot.Traits.AttackRange, m_Robot.Traits.HoverHeight)
+            bool lands = !target.IsDown && Reaches(kind, target, at, aim)
                 && !(RoleRules.NeedsLine(kind) && Perception.WallBetween(from, TelegraphRules.Aimed(kind) ? aim : at))
                 && (m_Robot.Traits.HeardOnly <= 0f || m_Robot.Brain.Hears(Time.time)); // (the listener strikes only what it still hears)
             var player = target as PlayerController;
@@ -103,8 +103,17 @@ namespace Stealth.Enemies
                     break;
             }
             m_Robot.Brain.Spend(ChargeSpotServer(), Time.time);
-            // down at once: it takes the body away itself
-            if (lands && m_Robot.Traits.CarriesPlayers && player != null && player.CanBeCarried) m_Robot.FetchServer(player);
+            // down at once: it takes the body away itself (one on the last of its battery leaves it to another)
+            if (lands && !m_Robot.Brain.OnReserve && m_Robot.Traits.CarriesPlayers && player != null && player.CanBeCarried) m_Robot.FetchServer(player);
+        }
+
+        /// <summary>The attack reaches where the target is now: a blow of a staff by its own reach and way out, any other by its kind.</summary>
+        bool Reaches(AttackKind kind, IIntruder target, Vector3 at, Vector3 aim)
+        {
+            var body = m_Robot.transform;
+            return m_Robot.Telegraph.Blow is { } blow
+                ? BlowRules.Lands(blow, body.position, body.forward, at, target.IsCrouching)
+                : TelegraphRules.Lands(kind, body.position, at, aim, m_Robot.Traits.AttackRange, m_Robot.Traits.HoverHeight);
         }
 
         /// <summary>
@@ -121,7 +130,7 @@ namespace Stealth.Enemies
             if (shot) m_Robot.Pulse(RobotController.PulseGun);
             var from = shot && m_Robot.Muzzle != null ? m_Robot.Muzzle.position : m_Robot.Feet + Vector3.up * 1.1f;
             var at = Perception.AimPoint(foe, 0.6f);
-            bool lands = TelegraphRules.Lands(kind, m_Robot.transform.position, at, aim, m_Robot.Traits.AttackRange, m_Robot.Traits.HoverHeight)
+            bool lands = Reaches(kind, foe, at, aim)
                 && !Perception.WallBetween(from, shot ? aim : at);
             if (!lands) return;
             var body = victim.Carrier.Prey; // (taken before the blow: switched off, it lets the body go)

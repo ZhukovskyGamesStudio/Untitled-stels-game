@@ -5,9 +5,9 @@ namespace Stealth.Game
     /// <summary>The camp's buildings (Docs/Metaprogression.md): each grows from its own all-time counter.</summary>
     public enum CampBuilding : byte
     {
-        /// <summary>The HR tent: grows from houses cleared, opens the classes.</summary>
+        /// <summary>The crew room's rig: grows from houses cleared, opens the classes.</summary>
         Hr,
-        /// <summary>The food storehouse: grows from items burned in the engine, opens the start items.</summary>
+        /// <summary>The Supplies (the dispenser): grows from items burned in the engine, opens the start items.</summary>
         Storehouse,
         /// <summary>The barracks: grow from people rescued, open the stalls in the sewers under the houses.</summary>
         Barracks,

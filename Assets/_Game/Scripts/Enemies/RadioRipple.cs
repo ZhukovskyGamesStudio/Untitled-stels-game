@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Stealth.Enemies
 {
     /// <summary>
-    /// Expanding ring over a robot that radios for backup (prefab FX/RadioRipple: a looped LineRenderer).
+    /// Expanding ring round a robot: a shriek's reach, a thumper's waves (prefab FX/RadioRipple: a looped LineRenderer).
     /// Spawned on every peer, destroys itself when done.
     /// </summary>
     [RequireComponent(typeof(LineRenderer))]

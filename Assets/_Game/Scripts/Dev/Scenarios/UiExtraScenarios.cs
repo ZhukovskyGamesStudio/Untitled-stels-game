@@ -168,7 +168,7 @@ namespace Stealth.Dev
         {
             UI.GameHUD.Instance.ShowBanner("Первое сообщение");
             UI.GameHUD.Instance.ShowBanner("Второе сообщение ждёт своей очереди");
-            if (Me.IsServer) GameManager.Instance.RaiseAlarmServer(Me.transform.position + Vector3.forward * 50f, 1f);
+            if (Me.IsServer) GameManager.Instance.RaiseAlarmServer(Me.transform.position + Vector3.forward * 50f);
             yield return new WaitForSeconds(1f);
             yield return Shot("banner_alarm");
             yield return new WaitForSeconds(3.2f);

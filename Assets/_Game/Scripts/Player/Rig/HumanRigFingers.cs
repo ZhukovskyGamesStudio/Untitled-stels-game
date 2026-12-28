@@ -136,6 +136,14 @@ namespace Stealth.Player
             return p + Pad * Vector3.ProjectOnPlane(h.Palm, lastDir).normalized;
         }
 
+        /// <summary>Where a finger's tip is now (0 the thumb … 4 the little one), in the world: the end of its bones' line, every joint's bend counted.</summary>
+        internal Vector3 TipNow(bool left, int finger)
+        {
+            if (!Know()) return Vector3.zero;
+            JointsOf(left ? m_Left : m_Right, finger);
+            return m_Chain[3];
+        }
+
         /// <summary>Where the palm's middle is (on its skin), in the hand bone's frame.</summary>
         public Vector3 PalmMiddle(bool left) => Know() ? (left ? m_Left : m_Right).PalmMiddle : Vector3.zero;
 

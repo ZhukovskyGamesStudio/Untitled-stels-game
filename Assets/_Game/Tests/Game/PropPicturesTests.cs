@@ -52,6 +52,8 @@ namespace Stealth.Tests
                 var left = Cells(kind, HouseKind.Abandoned);
                 CollectionAssert.AreEquivalent(new[] { 0, 1, 2 }, kept.Distinct());
                 Assert.Greater(left.Count(c => c > 0), kept.Count(c => c > 0), "worse where nobody cleans");
+                for (int seed = 0; seed < 50; seed++)
+                    Assert.IsTrue(PropPictures.TryPick(kind, HouseKind.Office, seed, out var pick, broken: true) && pick.Faces.Cell == 2, "a broken basin's mirror is cracked");
             }
             var screens = Cells(PropKind.ProjectorScreen, HouseKind.Office);
             CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3, 4 }, screens.Distinct());

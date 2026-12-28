@@ -143,6 +143,8 @@ namespace Stealth.UI
         [Header("The drive: the last house's titles")]
         [Tooltip("The last house's report on the drive: a world-space sheet outside the car, before its windscreen (prefab UI/DriveReport)")]
         [SerializeField] internal DriveReportView DriveReportPrefab;
+        [Tooltip("The same report as a car's own screens show it (prefab UI/DriveScreen, one on each screen of the van)")]
+        [SerializeField] internal DriveReportView DriveScreenPrefab;
         [Tooltip("A free hack slot: the bolt.")]
         [SerializeField] internal Sprite HackFree;
         [Tooltip("A taken hack slot: the picture of what is switched off (indexed by RobotKind).")]

@@ -16,7 +16,7 @@ namespace Stealth.Level
         public const float Band = 1.7f;
         /// <summary>A standing player's middle over the feet.</summary>
         public const float Middle = 0.9f;
-        /// <summary>How far the look goes, metres: past the longest reach (the saloon's far seats, 2.7) to the top of <see cref="Band"/>.</summary>
+        /// <summary>How far the look goes, metres: past the longest reach (the van's seats from inside, 3) to the top of <see cref="Band"/>.</summary>
         const float Look = 4.5f;
         /// <summary>The look's own thickness, metres: a cast of no thickness does not meet a zone the eyes are already inside of.</summary>
         const float Thin = 0.001f;

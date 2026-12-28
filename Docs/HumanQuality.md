@@ -248,7 +248,7 @@ takes an A/B on this stand.
 ```bash
 cp Assets/_Game/Art/Models/Humans/*.fbx Assets/_Game/Art/Models/Humans/*.json Logs/human_quality/<before>_models/   # before a change
 Tools/human_quality.sh before models=Logs/human_quality/<before>_models                  # the baseline
-Tools/human_rebuild.sh base shirt vest jumper parka tracksuit trench headphones          # the change
+FROM=tailor Tools/human_rebuild.sh base shirt vest jumper parka tracksuit trench headphones          # the change
 Tools/human_quality.sh after                                                             # the models as they are
 python Tools/Blender/human_diag_summary.py compare before=Logs/human_quality/before after=Logs/human_quality/after repeats=<run>,<run>,<run>,<run>,<run>
 ```

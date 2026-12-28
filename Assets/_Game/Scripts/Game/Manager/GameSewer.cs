@@ -195,12 +195,7 @@ namespace Stealth.Game
         public void PutOnCarServer(IEnumerable<(byte shape, byte color)> things, Vector3 near)
         {
             var car = TheCar;
-            var spot = Vector2.zero;
-            if (car != null && car.Bed != null)
-            {
-                var local = car.Bed.InverseTransformPoint(near);
-                spot = new Vector2(local.x * 100f, local.z * 100f);
-            }
+            var spot = car != null && car.Bed != null ? car.Bed.InverseTransformPoint(near) * 100f : Vector3.zero;
             m_Game.Cargo.PutAll(things, spot, car != null ? car.Floor : null);
         }
 
@@ -236,7 +231,7 @@ namespace Stealth.Game
             TeamCar = null;
         }
 
-        /// <summary>Server: E at a seat, the hopper, a thing in the bed or the gate's lever.</summary>
+        /// <summary>Server: E at a seat, a door, the hopper, a thing lying in the car or the gate's lever.</summary>
         internal void UseSewerServer(PlayerController player, UseKind kind, int index)
         {
             var car = TheCar;
@@ -247,13 +242,23 @@ namespace Stealth.Game
                     break;
                 case UseKind.CarSeat:
                     // (on the drive nobody gets out, but may move over: the car goes by the clock, whoever sits at the wheel)
-                    if (car != null && (m_Game.DriveUntil <= 0 || car.SeatOf(player.ClientId) is >= 0 and var now && now != index)) car.SitServer(player, index);
+                    if (car != null && (m_Game.DriveUntil <= 0 || car.SeatOf(player.ClientId) is >= 0 and var now && now != index)) SitServer(player, car, index);
+                    break;
+                case UseKind.CarOut:
+                    // (a front seat's door from inside; not on the drive: nobody gets out)
+                    if (car != null && m_Game.DriveUntil <= 0)
+                    {
+                        int was = car.SeatOf(player.ClientId);
+                        car.LeaveByDoorServer(player, index);
+                        if (car.SeatOf(player.ClientId) != was) player.Noise.MadeServer(UseNoise.Radius(kind, Tuning.Player.Noise));
+                    }
                     break;
                 case UseKind.CarDoor:
                     if (car != null && m_Game.DriveUntil <= 0)
                     {
                         bool bonnet = car.DoorOpen(Vehicles.CarDoors.Bonnet);
                         car.ToggleDoorServer(index);
+                        player.Noise.MadeServer(UseNoise.Radius(kind, Tuning.Player.Noise));
                         // the bonnet shut over the shredder: it finishes what it holds at once (the fuel comes on the next tick)
                         if (bonnet && !car.DoorOpen(Vehicles.CarDoors.Bonnet)) m_Game.Shredder.FinishNow(Session.ServerTime);
                     }
@@ -268,7 +273,11 @@ namespace Stealth.Game
                     if (index >= 0 && index < m_Game.Cargo.Count)
                     {
                         var item = m_Game.Cargo.Items[index];
-                        if (player.GetComponent<PlayerInventory>().GiveServer(item.Shape, item.Color)) m_Game.Cargo.Remove(item);
+                        if (player.GetComponent<PlayerInventory>().GiveServer(item.Shape, item.Color))
+                        {
+                            m_Game.Cargo.Remove(item);
+                            player.Noise.MadeServer(UseNoise.Radius(kind, Tuning.Player.Noise));
+                        }
                     }
                     break;
             }
@@ -290,11 +299,20 @@ namespace Stealth.Game
                     m_Game.Cargo.Remove(item);
                 }
             foreach (var (shape, color) in m_Chewed) GrindServer(player, shape, color);
+            if (m_Chewed.Count > 0) player.Noise.MadeServer(UseNoise.Radius(UseKind.CarHopper, Tuning.Player.Noise));
             m_Chewed.Clear();
         }
 
-        /// <summary>Whether a point is over the car's floor (where a thing dropped would lie on it), and the spot there (the floor's frame, cm).</summary>
-        public bool OverCarBed(Vector3 at, out Vector2 spot)
+        /// <summary>Server: into a seat, or out of one — heard when it was done.</summary>
+        static void SitServer(PlayerController player, Vehicles.Car car, int seat)
+        {
+            int was = car.SeatOf(player.ClientId);
+            car.SitServer(player, seat);
+            if (car.SeatOf(player.ClientId) != was) player.Noise.MadeServer(UseNoise.Radius(UseKind.CarSeat, Tuning.Player.Noise));
+        }
+
+        /// <summary>Whether a point is in the car, over its floor (where a thing dropped would lie in it), and the spot there (the floor's frame, cm).</summary>
+        public bool OverCarBed(Vector3 at, out Vector3 spot)
         {
             spot = default;
             var car = TheCar;

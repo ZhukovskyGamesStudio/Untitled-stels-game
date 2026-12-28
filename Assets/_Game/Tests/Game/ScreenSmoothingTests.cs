@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using Stealth.Configs;
 using Stealth.Game;
@@ -82,6 +83,21 @@ namespace Stealth.Tests
                 for (int i = 0; i < shader.passCount; i++)
                     depth |= shader.FindPassTagValue(i, new UnityEngine.Rendering.ShaderTagId("LightMode")).name is "DepthNormals" or "DepthNormalsOnly";
                 Assert.IsTrue(depth, $"{name}: no depth-normals pass — with depth priming it would not be drawn");
+            }
+        }
+
+        /// <summary>What moves tells the temporal filter where it was: a person's hair had no motion pass and smeared behind every turning head.</summary>
+        [Test]
+        public void WhatAPersonIsMadeOfWritesItsMotion()
+        {
+            // (the tags compared, not their names: Unity gives the name of a pass it knows itself in a spelling of its own)
+            var motion = new UnityEngine.Rendering.ShaderTagId("MotionVectors");
+            foreach (var name in new[] { "Stealth/Lit", "Stealth/Skin", "Stealth/Hair", "Stealth/Shade" })
+            {
+                var shader = Shader.Find(name);
+                Assert.IsNotNull(shader, name);
+                var modes = Enumerable.Range(0, shader.passCount).Select(i => shader.FindPassTagValue(i, new UnityEngine.Rendering.ShaderTagId("LightMode"))).ToArray();
+                Assert.IsTrue(modes.Contains(motion), $"{name}: no motion vectors pass, only {string.Join(", ", modes.Select(m => m.name))}");
             }
         }
 

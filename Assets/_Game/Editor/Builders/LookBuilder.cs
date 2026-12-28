@@ -103,11 +103,22 @@ namespace Stealth.EditorTools
             Img(page, UiPalette.SteelDeep).raycastTarget = true;
             Img(Stretch(page, "Vignette", -80f), Color.black.A(0.8f), S("Vignette"));
 
-            // the form: the title, hair / hair colour / brows / eyes, the outfit, the sliders in three columns, then the camera, dice,
+            // the form: the title with man / woman / the ready faces, hair / hair colour / brows / eyes, the outfit, the sliders in three columns, then the camera, dice,
             // as made, done
             MetalBuilder.Sheet(page, "Sheet", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(-230, -30), new Vector2(720, 664));
             var head = Column(page, "Head", new Vector2(-230, -52), 660);
-            ColumnTitle(head, L("look.title"), 30);
+            var who = FreeRow(head, "Who", 36);
+            var title = MetalBuilder.Etched(R(who, "Title", UIBuilder.Center, UIBuilder.Center, Vector2.zero, Vector2.zero), L("look.title"), 26, TextAnchor.MiddleLeft, Face.Caps);
+            title.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
+            menu.LookMan = ButtonIn(e, who, "Man", L("look.man"), 36);
+            menu.LookWoman = ButtonIn(e, who, "Woman", L("look.woman"), 36);
+            menu.LookFacePrev = ButtonIn(e, who, "FacePrev", L("look.prev"), 36);
+            menu.LookFace = ButtonIn(e, who, "Face", "", 36); // the label is set by GameMenu
+            foreach (var (button, width) in new[] { (menu.LookMan, 104), (menu.LookWoman, 104), (menu.LookFacePrev, 34), (menu.LookFace, 140) })
+                button.GetComponent<LayoutElement>().preferredWidth = width;
+            var rule = R(head, "TitleRule", UIBuilder.Center, UIBuilder.Center, Vector2.zero, Vector2.zero);
+            Img(rule, UiPalette.Amber.A(0.8f));
+            Fixed(rule, 2);
             Spacer(head, 4);
             var picks = FreeRow(head, "Picks", 32);
             menu.LookHairPrev = ButtonIn(e, picks, "HairPrev", L("look.prev"), 32);   // (there are too many to go round them all)

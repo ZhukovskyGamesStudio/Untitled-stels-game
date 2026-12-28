@@ -15,5 +15,4 @@ MonoBehaviour:
   OnTime: 2.4
   OffTime: 1.6
   MovePeriod: 3.2
-  AlarmRadius: 30
   HitCooldown: 1.5

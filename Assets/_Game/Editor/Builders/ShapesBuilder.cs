@@ -58,7 +58,7 @@ namespace Stealth.EditorTools
             // A style's own furniture (StyleProps: the derelict set) is another model under the base model's file name and
             // was never baked: it must never be given the base model's maps
             var files = Directory.GetFiles(ModelsDir, "*.fbx", SearchOption.AllDirectories).Select(f => f.Replace('\\', '/'))
-                .Where(f => !f.StartsWith(StylePropsDir + "/")).ToLookup(f => Path.GetFileNameWithoutExtension(f));
+                .Where(f => !f.StartsWith(StylePropsDir + "/")).ToLookup(f => Stealth.Level.PropLooks.BaseName(Path.GetFileNameWithoutExtension(f))); // (a broken piece's kept parts show its kind's own maps)
             var meshes = new System.Collections.Generic.List<Mesh>();
             var slices = new System.Collections.Generic.List<int>();
             var channels = new System.Collections.Generic.List<int>();

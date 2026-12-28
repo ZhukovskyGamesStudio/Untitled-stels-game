@@ -53,16 +53,16 @@ namespace Stealth.Enemies
         void Stop();
         /// <summary>Turn towards a point (limited turn rate).</summary>
         void Face(Vector3 point, float dt);
-        /// <summary>Turn on the spot by <paramref name="degrees"/> (look around).</summary>
-        void Turn(float degrees);
+        /// <summary>How far its view goes from where it stands in a flat <paramref name="direction"/> before a wall, a shut door or furniture, metres.</summary>
+        float FreeView(Vector3 direction);
         /// <summary>Where it faces (flat).</summary>
         Vector3 Forward { get; }
-        /// <summary>Choose the next patrol point now (it turns to it before walking); <see cref="PatrolToNextPoint"/> goes there.</summary>
+        /// <summary>Choose the next patrol point now, <see cref="PatrolToNextPoint"/> goes there; returns what to turn to before walking: the first bend of the way there.</summary>
         Vector3 PlanNextPatrolPoint();
         /// <summary>Walk to the planned patrol point (or choose one and walk there).</summary>
         void PatrolToNextPoint();
         void Attack(IIntruder target);
-        void RaiseAlarm(Vector3 at, float radius);
+        void RaiseAlarm(Vector3 at);
         /// <summary>Radio nearby robots to come and check <paramref name="at"/>; the intruder was heading <paramref name="heading"/> (m/s).</summary>
         void CallForBackup(Vector3 at, Vector3 heading);
     }

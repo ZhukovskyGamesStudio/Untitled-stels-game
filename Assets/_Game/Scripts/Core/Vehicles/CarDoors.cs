@@ -2,11 +2,12 @@ namespace Stealth.Vehicles
 {
     /// <summary>
     /// The van's doors (pure, unit tested): which stand open, as the bits of one byte the server keeps and replicates
-    /// (<c>Car.DoorsOpen</c>). Each seat is reached through a door of its own (<c>CarSeat.Door</c>: the driver's door,
-    /// the passenger's for the cab's double seat, the sliding door for the saloon); the rear doors and the bonnet (over the
-    /// shredder: it takes things only open, and finishes what it holds the moment it shuts) lead to no seat. One sits
-    /// down only through an open door; a cab door shuts behind the one who sat down (the sliding door and the rear doors
-    /// stay as they are: E opens, E shuts); getting out opens one's way out. A car with no doors (the pickup) keeps none of this.
+    /// (<c>Car.DoorsOpen</c>). From outside each seat is reached through a door of its own (<c>CarSeat.Door</c>: the driver's
+    /// and the passenger's through theirs, the couch through the sliding door); the rear doors and the bonnet (over the
+    /// shredder: it takes things only open, and finishes what it holds the moment it shuts) lead to no seat. From outside
+    /// one sits down only through an open door — whoever is inside sits where they like; a cab door shuts behind the one
+    /// who sat down (the sliding door and the rear doors stay as they are: E opens, E shuts); getting out by a cab door
+    /// opens it. A car with no doors (the pickup) keeps none of this.
     /// </summary>
     public static class CarDoors
     {
@@ -25,9 +26,6 @@ namespace Stealth.Vehicles
 
         /// <summary>A cab door (the driver's, the passenger's): it shuts behind the one who sat down.</summary>
         public static bool IsCab(int door) => door == Driver || door == Passenger;
-
-        /// <summary>Whether one sitting behind the first door can move over to a seat behind the second without getting out: within the cab or within the saloon (a wall stands between them), whatever the doors do.</summary>
-        public static bool CanMove(int from, int to) => IsCab(from) == IsCab(to);
 
         /// <summary>Whether one can sit down on a seat behind this door now: the door is open (a seat with no door: always).</summary>
         public static bool CanSit(byte open, int door) => door < 0 || IsOpen(open, door);

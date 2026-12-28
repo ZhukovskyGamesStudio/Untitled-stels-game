@@ -59,8 +59,8 @@ namespace Stealth.Player
             var muddle = m_Player.ActiveMuddle;
             input.Move = AilmentRules.Move(input.Move, muddle);
             input.Look = AilmentRules.Look(input.Look, muddle);
-            // the room swims round: the motor turns and leans the view (not a player lying down, not one at a safe's dial)
-            float dizzy = m_Player.Downed || m_Player.CrackingSafe != null ? 0f : AilmentRules.Dizziness(now, m_Player.DizzyUntil, AilmentTuning);
+            // the room swims round: the motor turns and leans the view (not a player lying down, not one at a safe's dial or a terminal: their look is held to it)
+            float dizzy = m_Player.Downed || m_Player.CrackingSafe != null || m_Player.UsingTerminal != null ? 0f : AilmentRules.Dizziness(now, m_Player.DizzyUntil, AilmentTuning);
             m_Player.Motor.Spin = dizzy * AilmentRules.Spin(now, m_Player.DizzyUntil, AilmentTuning);
             m_Player.Motor.Tilt = dizzy * AilmentRules.Tilt(now, AilmentTuning);
             if (m_Player.Netted)

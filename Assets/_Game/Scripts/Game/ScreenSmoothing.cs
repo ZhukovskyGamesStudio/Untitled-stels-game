@@ -15,7 +15,11 @@ namespace Stealth.Game
     /// </summary>
     public static class ScreenSmoothing
     {
-        static readonly int FinalPassOffId = Shader.PropertyToID("_FxaaOff"), ShapesOffId = Shader.PropertyToID("_ShapesOff");
+        static readonly int FinalPassOffId = Shader.PropertyToID("_FxaaOff"), ShapesOffId = Shader.PropertyToID("_ShapesOff"),
+            HairDitherId = Shader.PropertyToID("_HairDither");
+
+        /// <summary>How far the level at which a hair's edge is cut spreads from pixel to pixel, where the frames are blended (Hair.shader).</summary>
+        const float HairSpread = 0.5f;
 
         static int s_Sync = -1;
         static RenderObjects s_WorldText;
@@ -49,6 +53,20 @@ namespace Stealth.Game
             s_Fxaa = null;
             RenderPipelineManager.beginContextRendering -= Apply;
             RenderPipelineManager.beginContextRendering += Apply;
+            RenderPipelineManager.beginCameraRendering -= SoftenHair;
+            RenderPipelineManager.beginCameraRendering += SoftenHair;
+        }
+
+        /// <summary>
+        /// The edges of hair are cut at a level of its own in every pixel, every frame another, where the temporal filter or an
+        /// upscaler blends the frames: together they are a soft edge. A camera with nothing to blend its frames would show the grain.
+        /// </summary>
+        static void SoftenHair(ScriptableRenderContext context, Camera cam)
+        {
+            bool blended = Application.isPlaying && cam.cameraType == CameraType.Game && cam.targetTexture == null
+                           && cam.TryGetComponent<UniversalAdditionalCameraData>(out var data)
+                           && data.antialiasing == AntialiasingMode.TemporalAntiAliasing;
+            Shader.SetGlobalVector(HairDitherId, blended ? new Vector4(HairSpread, Time.frameCount % 64, 0f, 0f) : Vector4.zero);
         }
 
         /// <summary>

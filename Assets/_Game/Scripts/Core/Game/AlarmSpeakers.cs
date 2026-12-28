@@ -6,20 +6,13 @@ using UnityEngine;
 namespace Stealth.Game
 {
     /// <summary>
-    /// How an alarm sounds and spreads (RunConfig → Alarm sound): the siren of whatever raised it and the house's speakers on
-    /// that floor; both are real noises the robots with ears hear.
+    /// The house's loudspeakers (RunConfig → Alarm sound): a voice from them tells every floor where an intruder was detected.
     /// </summary>
     [Serializable]
     public class AlarmSoundSettings
     {
         [Tooltip("Share of the rooms that are not corridors, halls or lobbies with a speaker under the ceiling (those always have one).")]
         [Range(0f, 1f)] [SerializeField] internal float SpeakerShare = 0.35f;
-        [Tooltip("The siren of what raised the alarm is a noise this loud for the robots, metres (as a step's radius).")]
-        public float SirenNoise = 14f;
-        [Tooltip("Each speaker of the alarm's floor is a noise this loud, metres.")]
-        public float SpeakerNoise = 10f;
-        [Tooltip("Seconds between two of those noises while the alarm lasts.")]
-        public float NoiseEvery = 1f;
     }
 
     /// <summary>A speaker of the house's alarm: its floor and where it hangs.</summary>
@@ -30,7 +23,7 @@ namespace Stealth.Game
         public AlarmSpeaker(int floor, Vector3 position) { Floor = floor; Position = position; }
     }
 
-    /// <summary>Where the house's alarm speakers hang and which floor an alarm sounds on (pure, unit tested).</summary>
+    /// <summary>Where the house's alarm speakers hang and which floor an alarm is on (pure, unit tested).</summary>
     public static class AlarmSpeakers
     {
         /// <summary>How far under the ceiling a speaker hangs, metres.</summary>
@@ -62,11 +55,15 @@ namespace Stealth.Game
             return list;
         }
 
+        /// <summary>The announcement's clip for a floor by its number for the player (<see cref="LevelLayout.FloorNumber"/>; below the ground: the basement): <c>alarm_floor_2_en</c>.</summary>
+        public static string ClipName(int number, Language language) =>
+            "alarm_floor_" + (number < 0 ? "basement" : number.ToString()) + (language == Language.Ru ? "_ru" : "_en");
+
         static AlarmSpeaker At(PlanRoom r) =>
             new(r.Floor, new Vector3(r.Center.x, LevelLayout.FloorY(r.Floor) + LevelMetrics.WallHeight - BelowCeiling, r.Center.z));
 
         /// <summary>
-        /// The floor an alarm raised at <paramref name="at"/> sounds on: its own — one between two floors (on the stairs)
+        /// The floor of an alarm raised at <paramref name="at"/>: its own — one between two floors (on the stairs)
         /// takes the lower until 0.75 m short of the upper's level (<see cref="LevelLayout.FloorOf"/>) — within the house's floors.
         /// </summary>
         public static int FloorOf(Vector3 at, int floors) => Mathf.Clamp(LevelLayout.FloorOf(at.y), 0, Mathf.Max(0, floors - 1));
