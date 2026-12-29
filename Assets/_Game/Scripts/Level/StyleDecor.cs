@@ -85,7 +85,7 @@ namespace Stealth.Level
                     if (r != null) r.forceRenderingOff = false; // the bare wall's look until the finish takes over
             bool vault = ActiveLevel.Layout != null && ActiveLevel.Layout.VaultRoom >= 0; // dressed in steel in every style
             var look = VisualStyles.Look;
-            if (look != null) g = look.Dress(g); // the kind of house dresses over the style (Data/Styles/Houses)
+            if (look != null) g = look.Dress(g, ActiveLevel.Layout); // the kind of house dresses over the style (Data/Styles/Houses)
             s_Look = g;
             s_LookKit = kit;
             if (g == null || kit == null || holder == null || !(g.HasArchitecture || vault) || ActiveLevel.Root == null || ActiveLevel.Shell == null) yield break;
@@ -240,7 +240,7 @@ namespace Stealth.Level
         static readonly Dictionary<GameObject, bool> s_Mergeable = new();
         /// <summary>The kit of the last rebuild (its vault finishes).</summary>
         static StyleKit s_Kit;
-        /// <summary>Metres one repeat of a department band's paint covers.</summary>
+        /// <summary>Metres one repeat of a department stripe's paint covers.</summary>
         const float UnitBandTile = 2f;
         static MaterialPropertyBlock s_Block;
         static readonly int BaseMapSt = Shader.PropertyToID("_BaseMap_ST");
@@ -386,9 +386,10 @@ namespace Stealth.Level
                 DecorKind.Tray or DecorKind.TrayHanger => accent ? g.Trim : g.Pipe,
                 DecorKind.CeilingEdge => s_Kit == null ? null : accent ? s_Kit.CeilingGap : s_Kit.CeilingEdge,
                 DecorKind.CoveBase => g.Cove,
+                DecorKind.Rail or DecorKind.Handrail or DecorKind.HandrailEnd => accent ? g.Trim : g.Rail,
                 _ => g.Trim,
             };
-            return m ?? g.Trim;
+            return m != null ? m : g.Trim; // (an empty field of a saved asset is not a plain null in the editor)
         }
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

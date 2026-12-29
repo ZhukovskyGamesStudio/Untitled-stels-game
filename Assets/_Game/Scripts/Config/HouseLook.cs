@@ -24,6 +24,7 @@ namespace Stealth.Configs
         [SerializeField] internal bool Baseboard = true, Crown;
         [Tooltip("Height of the wall panels, metres (0 = none)")] [SerializeField] internal float WainscotHeight;
         [Tooltip("Height of a chair rail, metres (0 = none)")] [SerializeField] internal float RailHeight;
+        [Tooltip("A handrail along the corridors' walls instead of the rail that caps their lower band")] [SerializeField] internal bool Handrail;
         [Tooltip("Pipes along the walls under the ceiling")] [SerializeField] internal bool Pipes;
         [SerializeField] internal CeilingKind Ceiling;
         [Tooltip("Glowing slits in the walls every this many metres (0 = none)")] [SerializeField] internal float StripSpacing;
@@ -39,6 +40,10 @@ namespace Stealth.Configs
         [Tooltip("Skirting, cornices, rails, door casings")] [SerializeField] internal Material Trim;
         [Tooltip("A coved sheet skirting of this material instead of the baseboard (none: the style's)")] public Material Cove;
         [SerializeField] internal Material Panel, Column, Beam, Pipe;
+
+        [Header("One accent a house")]
+        [Tooltip("The accents such a house may have, one by its seed (DecorLooks.AccentOf); none: the finishes as they are listed")]
+        [SerializeField] internal HouseAccent[] Accents = new HouseAccent[0];
 
         [Header("Rooms of their own")]
         [Tooltip("Rooms not listed below keep what the style gives them; off: they take the finishes above")]
@@ -98,6 +103,7 @@ namespace Stealth.Configs
                 s.Crown = Crown;
                 s.WainscotHeight = WainscotHeight;
                 s.RailHeight = RailHeight;
+                s.Handrail = Handrail;
                 s.Pipes = Pipes;
                 s.Ceiling = Ceiling;
                 s.StripSpacing = StripSpacing;
@@ -119,6 +125,23 @@ namespace Stealth.Configs
             s.Posters = Posters ?? new Material[0];
             s.DecayDensity = DecayDensity;
             s.PosterChance = PosterChance;
+            return s;
+        }
+
+        /// <summary>
+        /// The same with the accent this house has (<see cref="Accents"/>, <see cref="Level.DecorLooks.AccentOf"/>): its
+        /// rails, and its guard band wherever a room's look has the first accent's.
+        /// </summary>
+        public StyleGeometry Dress(StyleGeometry g, Level.LevelLayout layout)
+        {
+            var s = Dress(g);
+            if (s == null || ReferenceEquals(s, g) || Count(Accents) == 0) return s;
+            var accent = Accents[Level.DecorLooks.AccentOf(layout) % Accents.Length];
+            if (accent.Rail != null) s.Rail = accent.Rail;
+            if (accent.Band == null || accent.Band == Accents[0].Band) return s;
+            s.RoomLooks = (RoomLook[])s.RoomLooks.Clone(); // (Merge may have given the look's own list)
+            for (int i = 0; i < s.RoomLooks.Length; i++)
+                if (s.RoomLooks[i].Lower != null && s.RoomLooks[i].Lower == Accents[0].Band) { s.RoomLooks[i].Lower = accent.Band; s.RoomLooks[i].LowerTile = accent.BandTile; }
             return s;
         }
 

@@ -30,7 +30,7 @@ namespace Stealth.Configs
         [SerializeField] internal Material Flood;
         [Tooltip("What hangs on walls for the look of it, indexed by Level.WallThing (framed prints, signs, a thermostat, a grille)")]
         [SerializeField] internal GameObject[] Things = new GameObject[0];
-        [Tooltip("A hospital corridor's band in each department's colour, indexed by Level.HospitalUnit (None: unused)")]
+        [Tooltip("A hospital corridor's stripe in each department's colour, indexed by Level.HospitalUnit (None: unused)")]
         [SerializeField] internal Material[] UnitBands = new Material[0];
     }
 

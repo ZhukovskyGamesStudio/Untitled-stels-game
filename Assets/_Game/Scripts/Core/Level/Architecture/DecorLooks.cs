@@ -46,6 +46,9 @@ namespace Stealth.Level
         public static RoomType LookType(PlanRoom room, LevelLayout layout) =>
             layout != null && room != null && room.Floor < layout.Ground ? RoomType.Utility : room != null ? room.Type : default;
 
+        /// <summary>Which of its accents a house has (<see cref="HouseLook.Accents"/>): a hospital's goes with its finish, listed in the same order.</summary>
+        public static int AccentOf(LevelLayout layout) => layout != null && layout.PlanKind == HouseKind.Hospital ? HospitalProfile.FinishOf(layout.Seed) : 0;
+
         public static int LookPick(PlanRoom room, LevelLayout layout)
         {
             if (layout == null || room == null) return 0;

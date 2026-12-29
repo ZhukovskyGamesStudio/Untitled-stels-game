@@ -68,7 +68,7 @@ namespace Stealth.Level
         internal readonly List<WayFork> Forks = new();
         internal int NX, NZ;
 
-        /// <summary>The department a corridor's spot runs past (its band's colour), None off the corridors.</summary>
+        /// <summary>The department a corridor's spot runs past (its stripe's colour), None off the corridors.</summary>
         public HospitalUnit UnitAt(int floor, Vector2 p)
         {
             if (Field == null || floor < 0 || floor >= Field.Length || Field[floor] == null) return HospitalUnit.None;
@@ -77,10 +77,10 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// The department along a corridor's wall face, at a distance along it (its band takes that colour); null when the
+        /// The department along a corridor's wall face, at a distance along it (its stripe takes that colour); null when the
         /// face is not a corridor's.
         /// </summary>
-        public Func<float, HospitalUnit> BandOf(WallFace f, PlanRoom room)
+        public Func<float, HospitalUnit> StripeOf(WallFace f, PlanRoom room)
         {
             if (room == null || room.Type != RoomType.Corridor || f.Floor < 0 || Field == null || f.Floor >= Field.Length || Field[f.Floor] == null) return null;
             int floor = f.Floor;
@@ -93,7 +93,7 @@ namespace Stealth.Level
     }
 
     /// <summary>
-    /// A hospital shows the way (Docs/HospitalWayfinding.md, C): the band along a corridor's walls takes the colour of the
+    /// A hospital shows the way (Docs/HospitalWayfinding.md, C): the stripe along a corridor's walls takes the colour of the
     /// department its rooms belong to (<see cref="HospitalUnit"/>, step B), a sign hangs at the mouth of every arm of a
     /// corridor fork naming the departments of the floor, the stairs and, on the ground floor, the way out, each with its
     /// arrow along the shortest way by the corridors; every stairwell shows the floor's number by its door. Pure: from
@@ -107,9 +107,9 @@ namespace Stealth.Level
         public const float PostTop = 2.55f, PostHalfWidth = 0.5f;
         /// <summary>A floor number's middle over its floor, its half width and half height.</summary>
         public const float PlateY = 1.6f, PlateHalfWidth = 0.21f, PlateHalfHeight = 0.2f;
-        /// <summary>How far into the corridor a wall's band looks for its department.</summary>
+        /// <summary>How far into the corridor a wall's stripe looks for its department.</summary>
         public const float BandProbe = 0.3f;
-        /// <summary>A department's stretch of band shorter than this goes to its neighbour's colour (no flicker of colours).</summary>
+        /// <summary>A department's stretch of stripe shorter than this goes to its neighbour's colour (no flicker of colours).</summary>
         const float ShortestBand = 1.0f;
         /// <summary>A corridor no wider than this many cells (4 m) one way is a lane; wider both ways, lanes meet there.</summary>
         const int LaneWidth = 8;

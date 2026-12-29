@@ -227,7 +227,7 @@ namespace Stealth.EditorTools
             SurfacesBuilder.WallPaint("Real_Plaster2", "D6CEBF", 0.05f);
             SurfacesBuilder.WallPaint("Paint_White", "DEE0DD", 0.1f);
             SurfacesBuilder.WallPaint("Paint_Band", "9A9582", 0.8f);
-            WayfindingBuilder.BuildPaints(); // (a hospital's departments' bands)
+            WayfindingBuilder.BuildPaints(); // (a hospital's departments' stripes)
             // (rooms of one kind are not all one beige: a sage and a slate-blue wall among them, RealisticRoomLooks)
             SurfacesBuilder.WallPaint("Paint_Sage", "ABB7A1", 0.1f);
             SurfacesBuilder.WallPaint("Paint_Slate", "9DABB9", 0.1f);
@@ -248,9 +248,19 @@ namespace Stealth.EditorTools
             // satin to semi-gloss floor finish, as it was at the texture's 0.52 × 1.5) — at 1.2 the floor read as matt and nothing of the lamps showed in it (rendering report,
             // step 7). The streak is all but even: with the relief's slow waves at 0.25 and the texture's sheen swinging
             // 0.46–0.58 the floor read as wet with dark patches (play of 2026-12-10)
-            SurfacesBuilder.Finish("Clinic_Floor", "vinyl", "8A9195", StyleKitBuilder.KitPart.Floor, gloss: 0.6f);
+            SurfacesBuilder.Finish("Clinic_Floor", "vinyl", "8A9195", StyleKitBuilder.KitPart.Floor, gloss: 0.75f);
             SurfacesBuilder.Finish("Theatre_Floor", "vinyl", "8AA39B", StyleKitBuilder.KitPart.Floor, gloss: 0.6f); // (greyer than its 8CB3A6: that mint tinted the whole room through its bounce, white walls and ceiling too)
-            foreach (var n in new[] { "Clinic_Floor", "Theatre_Floor" })
+            // (the hospital's other floors as polished as its first: the shared Fin_ ones are an office's satin, and no lamp lay in them)
+            SurfacesBuilder.Finish("Clinic_VinylGrey", "vinyl", "88928F", StyleKitBuilder.KitPart.Floor, gloss: 0.75f);
+            SurfacesBuilder.Finish("Clinic_VinylBeige", "vinyl", "918A79", StyleKitBuilder.KitPart.Floor, gloss: 0.75f);
+            SurfacesBuilder.Finish("Clinic_Terrazzo", "terrazzo", "9C9991", StyleKitBuilder.KitPart.Floor, gloss: 0.85f);
+            SurfacesBuilder.Finish("Clinic_TerrazzoWarm", "terrazzo", "A39681", StyleKitBuilder.KitPart.Floor, gloss: 0.85f);
+            // the bands of the houses whose accent is not the blue guard (HouseLook.Accents)
+            SurfacesBuilder.Finish("Clinic_GuardSand", "vinyl", "B5A88F", StyleKitBuilder.KitPart.Wall, gloss: 0.1f);
+            SurfacesBuilder.Finish("Clinic_GuardSage", "vinyl", "A3B196", StyleKitBuilder.KitPart.Wall, gloss: 0.1f);
+            SurfacesBuilder.Finish("Clinic_GuardStone", "vinyl", "B0ADA7", StyleKitBuilder.KitPart.Wall, gloss: 0.1f);
+            SurfacesBuilder.Finish("Clinic_GuardTeal", "vinyl", "8FB0AA", StyleKitBuilder.KitPart.Wall, gloss: 0.1f);
+            foreach (var n in new[] { "Clinic_Floor", "Theatre_Floor", "Clinic_VinylGrey", "Clinic_VinylBeige", "Clinic_Terrazzo", "Clinic_TerrazzoWarm" })
                 {
                 var polished = AssetDatabase.LoadAssetAtPath<Material>($"{StyleKitBuilder.KitMaterialsDir}/{n}.mat");
                 polished.SetFloat("_Relief", 0.08f);
@@ -276,6 +286,12 @@ namespace Stealth.EditorTools
             }
             Made("Real_DarkWood", "wood", "6D472C");
             Made("Trim_Metal", "powdercoat", "62666B");
+            // a hospital's pressed-steel door frames, and its handrails: rigid vinyl in the house's accent, or satin steel
+            Made("Clinic_Frame", "powdercoat", "8D9394");
+            Made("Clinic_RailBlue", "plastic_satin", "4A6E8C");
+            Made("Clinic_RailSage", "plastic_satin", "66805F");
+            Made("Clinic_RailClaret", "plastic_satin", "7E4245");
+            Made("Clinic_RailSteel", "steel_matt", "B8BBBC");
             // (the trims the style kit puts everywhere — ceiling edges and gaps, lamp housings, door sills — were flat colours)
             Made("Trim_White", "powdercoat", "EDEDE5");
             Made("Trim_Black", "powdercoat", "121214");

@@ -25,6 +25,12 @@ namespace Stealth.Level
                     case DoorTrim.Casing:
                         list.Add(new DecorPiece { Kind = DecorKind.Casing, Position = at, Rotation = rot, Scale = scale });
                         break;
+                    case DoorTrim.SteelFrame:
+                        // (jambs of one width whatever the doorway's: only the head is stretched)
+                        foreach (float s in new[] { -1f, 1f })
+                            list.Add(new DecorPiece { Kind = DecorKind.FrameJamb, Position = at + o.Along * (s * (o.Width / 2f + FrameFace / 2f)), Rotation = rot, Scale = Vector3.one });
+                        list.Add(new DecorPiece { Kind = DecorKind.FrameHead, Position = at, Rotation = rot, Scale = new Vector3(o.Width + 2f * FrameFace, 1f, 1f) });
+                        break;
                     case DoorTrim.Arch:
                         // its spandrels are wall: the finish of the room on this side (two rooms, two papers, each its own half)
                         list.Add(new DecorPiece { Kind = DecorKind.Arch, Position = at, Rotation = rot, Scale = scale, Variant = Mathf.Max(0, WallFaceDecor.SideFinish(o, side, g, layout).upper) });

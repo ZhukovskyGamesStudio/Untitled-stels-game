@@ -19,6 +19,10 @@ namespace Stealth.Level
         CeilingEdge,
         /// <summary>A coved sheet skirting in place of the baseboard (<see cref="StyleGeometry.Cove"/>).</summary>
         CoveBase,
+        /// <summary>A corridor's handrail, a metre stretched along the wall (<see cref="StyleGeometry.Handrail"/>), and the piece that turns its end back to the wall.</summary>
+        Handrail, HandrailEnd,
+        /// <summary>A slim pressed-steel door frame (<see cref="DoorTrim.SteelFrame"/>): a jamb, one each side, and its head, a metre stretched over both.</summary>
+        FrameJamb, FrameHead,
     }
 
     /// <summary>One piece to place: a kit prefab (or a finish quad) and its transform; finishes carry their size in metres.</summary>
@@ -40,7 +44,7 @@ namespace Stealth.Level
         public bool Ruin { get; init; }
         /// <summary>A floor finish that is standing water over a flooded dead room (<see cref="StyleKit.Flood"/>).</summary>
         public bool Flood { get; init; }
-        /// <summary>A wall finish that is a hospital corridor's band in its department's colour (<see cref="StyleKit.UnitBands"/>, <see cref="Wayfinding"/>).</summary>
+        /// <summary>A wall finish that is a hospital corridor's stripe in its department's colour (<see cref="StyleKit.UnitBands"/>, <see cref="Wayfinding"/>).</summary>
         public HospitalUnit Unit { get; init; }
         // (Variant of a wall finish: 0 the style's wall, 1 + 2k the k-th room look's wall, 2 + 2k its lower band; of a ceiling
         // finish: 0 the style's, k + 1 the k-th room look's ceiling)

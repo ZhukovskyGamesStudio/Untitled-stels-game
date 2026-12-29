@@ -39,6 +39,10 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 1522601854761939028, guid: 90d239ee7bfb1cd4b874581d2b5b51b8, type: 3}
   - {fileID: 4599226774046330478, guid: 26e481adfcbad0142b480631be5d0cd4, type: 3}
+  - {fileID: 3334446260457497554, guid: 80aea2322efce2e4a81e137c5c261fef, type: 3}
+  - {fileID: 5964058068409339382, guid: b90baf9a724dc1d4a88a098af97f4f7c, type: 3}
+  - {fileID: 6412834441074119492, guid: 80d96a6ac47e740458338dc743d62d16, type: 3}
+  - {fileID: 1121390296690326641, guid: 164030d6e08174741803b8a306e1a2bd, type: 3}
   Finish: {fileID: 7135979958451930327, guid: d5af53d0aea0be046ac8c91ef853326e, type: 3}
   VaultWall: {fileID: 2100000, guid: b8e2e7d05d6acfe4aa7cb3b2c7dfe6ef, type: 2}
   VaultFloor: {fileID: 2100000, guid: 8a6e44af146366e4788149fd1d6cce91, type: 2}

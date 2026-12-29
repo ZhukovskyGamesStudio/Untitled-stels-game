@@ -280,6 +280,8 @@ namespace Stealth.EditorTools
                 [DecorKind.Arch] = "kit_arch", [DecorKind.Beam] = "kit_beam", [DecorKind.IBeam] = "kit_ibeam",
                 [DecorKind.Coffer] = "kit_coffer", [DecorKind.Tray] = "kit_tray", [DecorKind.TrayHanger] = "kit_tray_hanger",
                 [DecorKind.PipeBend] = "kit_pipe_bend", [DecorKind.CeilingEdge] = "kit_ceiling_edge", [DecorKind.CoveBase] = "kit_cove",
+                [DecorKind.Handrail] = "kit_handrail", [DecorKind.HandrailEnd] = "kit_handrail_end",
+                [DecorKind.FrameJamb] = "kit_frame_jamb", [DecorKind.FrameHead] = "kit_frame_head",
             };
             var kit = AssetDatabase.LoadAssetAtPath<StyleKit>(asset);
             if (kit == null)
@@ -322,7 +324,7 @@ namespace Stealth.EditorTools
                 });
             }
             kit.Things = BuildWallThings();
-            kit.UnitBands = WayfindingBuilder.Bands(); // (a hospital corridor's band in its department's colour)
+            kit.UnitBands = WayfindingBuilder.Bands(); // (a hospital corridor's stripe in its department's colour)
             kit.Finish = Prefab($"{KitPrefabsDir}/Finish.prefab", () =>
             {
                 var go = new GameObject("Finish");

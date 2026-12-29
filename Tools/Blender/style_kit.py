@@ -236,6 +236,48 @@ def rail():
     export("kit_rail")
 
 
+def _rail_profile():
+    """A handrail's section (depth out of the wall, height): a flat board of rigid vinyl, its front edges rounded, 22 mm
+    off the wall for the fingers - and no deeper than the furniture's gap behind it (6 cm), so nothing stands in it."""
+    d0, d1, h, r, b = 0.022, 0.058, 0.06, 0.016, 0.005
+    pts = []
+    for cx, cz, rr, a0 in ((d1 - r, h - r, r, 90), (d1 - r, -h + r, r, 0), (d0 + b, -h + b, b, -90), (d0 + b, h - b, b, -180)):
+        pts += [(cx + rr * math.cos(math.radians(a0 - 90 * k / 4)), cz + rr * math.sin(math.radians(a0 - 90 * k / 4))) for k in range(5)]
+    return pts
+
+
+def handrail():
+    """A corridor's handrail and wall guard, the origin its centre line: the vinyl board (Body) on the aluminium
+    retainer it clips to (Accent), and the end that turns back to the wall (a run finishes towards +x)."""
+    merge("Body", [extrude(_rail_profile())])
+    merge("Accent", [box(-0.5, 0.5, 0, 0.026, -0.022, 0.022)])
+    export("kit_handrail")
+    bm = bmesh.new()
+    steps, rings = 6, []
+    for k in range(steps + 1):
+        a = math.pi / 2 * k / steps
+        rings.append([bm.verts.new((d * math.sin(a), -d * math.cos(a), z)) for d, z in _rail_profile()])
+    n = len(rings[0])
+    for p, q in zip(rings, rings[1:]):
+        for i in range(n):
+            bm.faces.new((p[i], p[(i + 1) % n], q[(i + 1) % n], q[i]))
+    bm.faces.new(rings[0])
+    bm.faces.new(list(reversed(rings[-1])))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    merge("Body", [bm])
+    export("kit_handrail_end")
+
+
+def frame():
+    """A pressed-steel door frame: a 5 cm face 14 mm proud of the wall, plain - the jamb of a 2.3 m doorway (origin: its
+    middle at the floor) and the head, 1 m, stretched over both jambs (origin: the opening's bottom centre)."""
+    h = 2.3
+    merge("Body", [box(-0.025, 0.025, 0, 0.014, 0, h)])
+    export("kit_frame_jamb")
+    merge("Body", [box(-0.5, 0.5, 0, 0.014, h, h + 0.05)])
+    export("kit_frame_head")
+
+
 def wainscot():
     """One 1 m wide, 1 m high panel: a board with a raised frame (Accent) and a cap (Body)."""
     w, h = 1.0, 1.0
@@ -372,7 +414,7 @@ if __name__ == "__main__":
     for family in FAMILIES:
         out_dir = base_dir if family is None else os.path.join(base_dir, family.capitalize())
         clear()
-        for fn in (baseboard, ceiling_edge, cove, crown, rail, wainscot, pipes, strip, pilaster, casing, arch, beam, ibeam, coffer, tray):
+        for fn in (baseboard, ceiling_edge, cove, crown, rail, handrail, frame, wainscot, pipes, strip, pilaster, casing, arch, beam, ibeam, coffer, tray):
             if not ONLY or fn.__name__ in ONLY:
                 fn()
     print("DONE")

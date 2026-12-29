@@ -29,4 +29,13 @@ namespace Stealth.Configs
         [Tooltip("A ceiling of its own (null = the style's); the style's beams or coffers are left out there")] public Material Ceiling;
         public float CeilingTile;
     }
+
+    /// <summary>One of the accents a house may have (<see cref="HouseLook.Accents"/>): its guard band and its rails.</summary>
+    [Serializable]
+    public struct HouseAccent
+    {
+        [Tooltip("In place of the first accent's band, wherever a room's look has it")] public Material Band;
+        [Tooltip("Metres covered by one repeat of its texture")] public float BandTile;
+        [Tooltip("The rails on the bands and the corridors' handrail")] public Material Rail;
+    }
 }

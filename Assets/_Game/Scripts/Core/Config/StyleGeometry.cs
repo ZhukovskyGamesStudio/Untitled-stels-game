@@ -4,7 +4,8 @@ using UnityEngine;
 namespace Stealth.Configs
 {
     /// <summary>What frames the doorways.</summary>
-    public enum DoorTrim { None, Casing, Pilasters, Arch }
+    // (append only: saved in the styles and the house looks)
+    public enum DoorTrim { None, Casing, Pilasters, Arch, SteelFrame }
 
     /// <summary>Which staircase look a style uses (<see cref="Stealth.Level.StairStyle"/> + 1); Auto — by the model family and the house seed.</summary>
     public enum StairChoice { Auto, Concrete, Wood, Steel, Glass }
@@ -30,6 +31,7 @@ namespace Stealth.Configs
         [Tooltip("Height of a chair rail (0 = none)")] public float RailHeight;
         [Tooltip("Pipes along the walls under the ceiling")] public bool Pipes;
         [Tooltip("Glowing slits in the walls every this many metres (0 = none)")] public float StripSpacing;
+        [Tooltip("A handrail along the corridors' walls instead of the rail that caps their lower band (a hospital's)")] public bool Handrail;
         public DoorTrim Doors;
         [Tooltip("The look of the staircases and gallery railings (Auto = by the model family and the house seed). Whatever the look, " +
                  "its treads take the floor finish, its solid body the wall finish and its rails and balusters the trim of the style.")]
@@ -62,6 +64,7 @@ namespace Stealth.Configs
         [Tooltip("Walls and ceilings of their own in some kinds of rooms (tiles in restrooms and kitchens, padding in the gym…)")]
         public RoomLook[] RoomLooks = new RoomLook[0];
         [Tooltip("Baseboards, cornices, rails, casings")] public Material Trim;
+        [Tooltip("The rails that cap a room's lower band, and the corridors' handrail (null = Trim)")] public Material Rail;
         [Tooltip("A coved sheet skirting of this material instead of the baseboard (a hospital's vinyl turned up the wall); none: the baseboard")] public Material Cove;
         [Tooltip("The boards of the wall panels")] public Material Panel;
         public Material Column;

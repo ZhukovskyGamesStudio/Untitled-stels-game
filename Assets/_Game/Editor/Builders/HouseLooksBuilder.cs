@@ -52,24 +52,27 @@ namespace Stealth.EditorTools
 
         static RoomFloor Under(RoomType room, string material, float tile) => new() { Room = room, Material = StyleKitBuilder.K(material), Tile = tile };
 
+        /// <summary>The height of a hospital corridor's handrail, and of the band under it, metres.</summary>
+        const float HandrailHeight = 0.92f;
+
         /// <summary>
-        /// A hospital's finishes after the first (mint paint over the blue guard band), one a house (<see cref="HospitalProfile.FinishOf"/>):
-        /// warm cream over a brown band and beige vinyl; white over sage and warm terrazzo; white over slate blue and blue vinyl
-        /// (the rooms: sage over blue vinyl, white over grey: a wall and its floor are two colours, FinishContrastTests);
-        /// an old building's white over green tiles and grey floor tiles. The wards and the staff rooms the same, softer.
+        /// A hospital's finishes after the first (off-white over the blue guard band), one a house (<see cref="HospitalProfile.FinishOf"/>):
+        /// calm walls — white or cream — over a guard band in the house's one accent (<see cref="HouseLook.Accents"/>, the same
+        /// order) and a polished floor: warm cream over sand and beige vinyl; white over sage and warm terrazzo; white over
+        /// stone, its rails claret, and grey terrazzo; an old building's white over green tiles and grey floor tiles.
         /// </summary>
         static void ClinicFinishes(RoomType t, List<RoomLook> looks, List<RoomFloor> floors)
         {
+            bool way = t is RoomType.Corridor or RoomType.Lobby or RoomType.NurseStation;
             void Add(string wall, string lower, float height, float lowerTile, string floor, float tile)
             {
-                looks.Add(Room(t, wall, 2.5f, lower, height, "Clinic_Ceiling", 1.2f, lowerTile));
+                looks.Add(Room(t, wall, 2.5f, lower, way ? HandrailHeight : height, "Clinic_Ceiling", 1.2f, lowerTile));
                 floors.Add(Under(t, floor, tile));
             }
-            bool way = t is RoomType.Corridor or RoomType.Lobby or RoomType.NurseStation;
-            Add("Clinic_WardWall", "Paint_Band", 1f, 1f, "Fin_VinylBeige", 1.5f);
-            if (way) Add("Paint_White", "Paint_Sage", 1.2f, 2.5f, "Fin_TerrazzoWarm", 2f); else Add("Paint_Sage", "Clinic_Guard", 1f, 2f, "Fin_VinylBlue", 1.5f);
-            if (way) Add("Paint_White", "Paint_Slate", 1.2f, 2.5f, "Fin_VinylBlue", 1.5f); else Add("Paint_White", "Clinic_Guard", 1f, 2f, "Fin_Vinyl", 1.5f);
-            if (way) Add("Paint_White", "Fin_TileGreen", 1.4f, 0.6f, "Fin_FloorTileGrey", 1.2f); else Add("Clinic_Wall", "Fin_TileWhite", 1.2f, 0.6f, "Fin_FloorTileBeige", 1.2f);
+            Add("Clinic_WardWall", "Clinic_GuardSand", 1f, 2f, "Clinic_VinylBeige", 1.5f);
+            if (way) Add("Paint_White", "Clinic_GuardSage", 1f, 2f, "Clinic_TerrazzoWarm", 2f); else Add("Paint_White", "Clinic_GuardSage", 1f, 2f, "Clinic_VinylGrey", 1.5f);
+            if (way) Add("Paint_White", "Clinic_GuardStone", 1f, 2f, "Clinic_Terrazzo", 2f); else Add("Paint_White", "Clinic_GuardStone", 1f, 2f, "Clinic_VinylGrey", 1.5f);
+            if (way) Add("Paint_White", "Fin_TileGreen", 1f, 0.6f, "Fin_FloorTileGrey", 1.2f); else Add("Clinic_Wall", "Fin_TileWhite", 1.2f, 0.6f, "Fin_FloorTileBeige", 1.2f);
         }
 
         /// <summary>Plain trim: door casings and skirting, no cornices, panels, rails or light slits.</summary>
@@ -162,7 +165,19 @@ namespace Stealth.EditorTools
                     // washable paint over a wall-protection band to 1 m, acoustic tiles, sheet vinyl; the wards warmer; the
                     // theatres and imaging rooms in white panels over a seamless floor; the plant room and the stairs: the style's plain wall and floor (none of its room looks: KeepStyleRooms is off)
                     PlainTrim(h, pipes: false, CeilingKind.None);
-                    h.Cove = StyleKitBuilder.K("Fin_Vinyl"); // (the floor's sheet turned up the wall: no wooden skirting in a hospital)
+                    // slim steel door frames and a handrail along the corridors (they wore the style's carved brown wood)
+                    h.Doors = DoorTrim.SteelFrame;
+                    h.Trim = StyleKitBuilder.K("Clinic_Frame");
+                    h.Handrail = true;
+                    // one accent a house, in the order of its finishes (HospitalProfile.FinishOf): blue, sand, sage, claret over
+                    // stone, the old building's teal; every guard band and rail of the house wears it
+                    HouseAccent Accent(string band, string rail) => new() { Band = StyleKitBuilder.K(band), BandTile = 2f, Rail = StyleKitBuilder.K(rail) };
+                    h.Accents = new[]
+                    {
+                        Accent("Clinic_Guard", "Clinic_RailBlue"), Accent("Clinic_GuardSand", "Clinic_RailSteel"), Accent("Clinic_GuardSage", "Clinic_RailSage"),
+                        Accent("Clinic_GuardStone", "Clinic_RailClaret"), Accent("Clinic_GuardTeal", "Clinic_RailSteel"),
+                    };
+                    h.Cove = StyleKitBuilder.K("Clinic_VinylGrey"); // (the floor's sheet turned up the wall: no wooden skirting in a hospital)
                     h.KeepStyleRooms = false;
                     foreach (var t in types)
                     {
@@ -199,7 +214,7 @@ namespace Stealth.EditorTools
                             // by what the pharmacy is (ClinicRooms.PharmacyLayoutOf, in its order: DecorLooks.LookPick):
                             // the dispensary's clean white paint over the guard band and light vinyl; the stock room's plain paint
                             // over grey floor tiles; the automated pharmacy's white panels over its glossy seamless floor
-                            looks.Add(Room(t, "Clinic_Wall", 2f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f)); floors.Add(Under(t, "Fin_VinylBeige", 1.5f));
+                            looks.Add(Room(t, "Clinic_Wall", 2f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f)); floors.Add(Under(t, "Clinic_VinylBeige", 1.5f));
                             looks.Add(Room(t, "Clinic_Wall", 2f, null, 0f, "Clinic_Ceiling", 1.2f)); floors.Add(Under(t, "Fin_FloorTileGrey", 1.2f));
                             looks.Add(Room(t, "Theatre_Wall", 2f, null, 0f, "Clinic_Ceiling")); floors.Add(Under(t, "Theatre_Floor", 2f));
                             continue;
@@ -207,20 +222,20 @@ namespace Stealth.EditorTools
                         if (t == RoomType.IntensiveCare)
                         {
                             // by what the intensive care is (ClinicRooms.IcuLayoutOf, in its order: DecorLooks.LookPick):
-                            // the single room's white paint over the guard band and grey vinyl; the open bay's sage green over the
+                            // the single room's white paint over the guard band and grey vinyl; the open bay's warm cream over the
                             // guard band and the clinic floor; the glass cubicles' white paint over terrazzo
-                            looks.Add(Room(t, "Clinic_Wall", 2f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f)); floors.Add(Under(t, "Fin_Vinyl", 1.5f));
-                            looks.Add(Room(t, "Paint_Sage", 2.5f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f)); floors.Add(Under(t, "Clinic_Floor", 2f));
-                            looks.Add(Room(t, "Paint_White", 2.5f, null, 0f, "Clinic_Ceiling", 1.2f)); floors.Add(Under(t, "Fin_Terrazzo", 2f));
+                            looks.Add(Room(t, "Clinic_Wall", 2f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f)); floors.Add(Under(t, "Clinic_VinylGrey", 1.5f));
+                            looks.Add(Room(t, "Clinic_WardWall", 2.5f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f)); floors.Add(Under(t, "Clinic_Floor", 2f));
+                            looks.Add(Room(t, "Paint_White", 2.5f, null, 0f, "Clinic_Ceiling", 1.2f)); floors.Add(Under(t, "Clinic_Terrazzo", 2f));
                             continue;
                         }
                         if (t == RoomType.Archive)
                         {
                             // by what the archive is (ClinicRooms.ArchiveLayoutOf, in its order: DecorLooks.LookPick): the
-                            // chart room's clinic paint over the guard band and blue vinyl; the compact store's slate paint over
+                            // chart room's clinic paint over the guard band and blue vinyl; the compact store's plain paint over
                             // dark floor tiles; the box store's painted block under a bare concrete ceiling over grey epoxy
                             looks.Add(Room(t, "Clinic_Wall", 2f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f)); floors.Add(Under(t, "Fin_VinylBlue", 1.5f));
-                            looks.Add(Room(t, "Paint_Slate", 2.5f, null, 0f, "Clinic_Ceiling", 1.2f)); floors.Add(Under(t, "Fin_FloorTileDark", 1.2f));
+                            looks.Add(Room(t, "Clinic_Wall", 2.5f, null, 0f, "Clinic_Ceiling", 1.2f)); floors.Add(Under(t, "Fin_FloorTileDark", 1.2f));
                             looks.Add(Room(t, "Fin_BlockPainted", 1.2f, "Fin_BlockGrey", 1.2f, "Ceiling_Concrete", 3f, 1.2f)); floors.Add(Under(t, "Shop_Floor", 2f));
                             continue;
                         }
@@ -239,7 +254,7 @@ namespace Stealth.EditorTools
                         string over = t is RoomType.Corridor or RoomType.Lobby ? "Clinic_CeilingMetal" : t is RoomType.Storage or RoomType.ChargingStation ? "Fin_PlasterCeiling" : "Clinic_Ceiling";
                         float overTile = over == "Fin_PlasterCeiling" ? 2.5f : 1.2f;
                         looks.Add(theatre ? Room(t, "Theatre_Wall", 2f, null, 0f, "Clinic_CeilingMetal")
-                            : Room(t, t == RoomType.Ward ? "Clinic_WardWall" : "Clinic_Wall", 2f, "Clinic_Guard", 1f, over, overTile, 2f));
+                            : Room(t, t == RoomType.Ward ? "Clinic_WardWall" : "Clinic_Wall", 2f, "Clinic_Guard", t is RoomType.Corridor or RoomType.NurseStation or RoomType.Lobby ? HandrailHeight : 1f, over, overTile, 2f));
                         floors.Add(Under(t, theatre ? "Theatre_Floor" : "Clinic_Floor", 2f));
                         if (HospitalProfile.WearsFinish(t)) ClinicFinishes(t, looks, floors);
                         // a dental clinic's (ClinicRooms.SpecialtyOf, second: DecorLooks.LookPick): the surgeries in white
@@ -248,7 +263,7 @@ namespace Stealth.EditorTools
                         if (t == RoomType.Infirmary)
                         {
                             looks.Add(Room(t, "Paint_White", 2.5f, "Fin_SubwayGreen", 1.2f, "Clinic_Ceiling", 1.2f, 0.6f));
-                            floors.Add(Under(t, "Fin_Vinyl", 1.5f));
+                            floors.Add(Under(t, "Clinic_VinylGrey", 1.5f));
                         }
                         if (t == RoomType.Lobby)
                         {
@@ -260,7 +275,7 @@ namespace Stealth.EditorTools
                         if (t == RoomType.Infirmary)
                         {
                             looks.Add(Room(t, "Paint_Slate", 2.5f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));
-                            floors.Add(Under(t, "Fin_TerrazzoWarm", 2f));
+                            floors.Add(Under(t, "Clinic_TerrazzoWarm", 2f));
                         }
                         if (t == RoomType.Lobby)
                         {
@@ -273,9 +288,9 @@ namespace Stealth.EditorTools
                         if (t == RoomType.Imaging)
                         {
                             looks.Add(Room(t, "Paint_White", 2.5f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));
-                            floors.Add(Under(t, "Fin_Vinyl", 1.5f));
+                            floors.Add(Under(t, "Clinic_VinylGrey", 1.5f));
                             looks.Add(Room(t, "Paint_Slate", 2.5f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));
-                            floors.Add(Under(t, "Fin_TerrazzoWarm", 2f));
+                            floors.Add(Under(t, "Clinic_TerrazzoWarm", 2f));
                         }
                     }
                     h.Grade.Temperature = 0f; // (the lamps carry the colour now: HouseLight)

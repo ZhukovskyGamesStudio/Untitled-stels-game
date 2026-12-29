@@ -19,7 +19,7 @@ namespace Stealth.Level
         [SerializeField] internal Text[] Names = new Text[0];
         [SerializeField] internal Image[] Swatches = new Image[0];
         [SerializeField] internal Image[] Arrows = new Image[0];
-        [Tooltip("Each department's colour, indexed by HospitalUnit: the same as its corridor band (StyleKit.UnitBands)")]
+        [Tooltip("Each department's colour, indexed by HospitalUnit: the same as its corridor stripe (StyleKit.UnitBands)")]
         [SerializeField] internal Color[] UnitColours = new Color[0];
         [Tooltip("The swatch of the stairs' row and of the way out's")]
         [SerializeField] internal Color StairsColour = Color.white, ExitColour = Color.green;

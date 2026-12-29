@@ -477,6 +477,7 @@ namespace Stealth.Tests
         [TestCase(DoorTrim.Casing)]
         [TestCase(DoorTrim.Arch)]
         [TestCase(DoorTrim.Pilasters)]
+        [TestCase(DoorTrim.SteelFrame)]
         public void LowTrimsStopWhereTheDoorTrimStarts(DoorTrim trim)
         {
             var shell = Shell(out var layout);
@@ -501,10 +502,10 @@ namespace Stealth.Tests
             Assert.Greater(checkedRuns, 0, "runs next to doorways were checked");
             // vents and squeeze slots have frames of their own: no door trim on them
             foreach (var o in shell.Openings.Where(o => o.Vent || o.Squeeze))
-                Assert.IsFalse(pieces.Any(p => p.Kind is DecorKind.Arch or DecorKind.Casing or DecorKind.Pilaster &&
+                Assert.IsFalse(pieces.Any(p => p.Kind is DecorKind.Arch or DecorKind.Casing or DecorKind.FrameHead or DecorKind.FrameJamb or DecorKind.Pilaster &&
                                                Vector3.Distance(p.Position, o.Center) < o.Width / 2f + 0.6f),
                     $"a {trim} on the {(o.Vent ? "vent" : "slot")} at {o.Center}");
-            if (trim == DoorTrim.Casing) return;
+            if (trim is DoorTrim.Casing or DoorTrim.SteelFrame) return;
             foreach (var p in pieces.Where(p => p.Kind == DecorKind.Pilaster))
                 Assert.AreEqual(LevelMetrics.WallHeight - DecorGeometry.CrownDrop, p.Scale.y * 3f, 1e-3f,
                     "a pilaster stops under the cornice, which runs on over its capital");

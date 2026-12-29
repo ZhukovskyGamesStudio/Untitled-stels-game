@@ -35,6 +35,8 @@ namespace Stealth.Level
                 if (n == 0) continue;
                 int k = g.RoomLooks != null && g.RoomLooks.Length > 0 ? g.RoomLookOf(DecorLooks.LookType(room, layout), DecorLooks.LookPick(room, layout)) : -1;
                 float band = k >= 0 && g.RoomLooks[k].Lower != null ? g.RoomLooks[k].LowerHeight : 0f;
+                // (a hospital corridor's band has its department's stripe over it: nothing hangs across that either)
+                float clear = room.Type == RoomType.Corridor && layout.PlanKind == HouseKind.Hospital ? StripeTo + 0.02f : 0.08f;
                 var holes = WindowHoles(f, shell);
                 var taken = new List<(float a, float b)>();
                 for (int i = 0; i < n; i++)
@@ -47,7 +49,7 @@ namespace Stealth.Level
                     float u = rng.Range(margin, f.Length - margin);
                     bool floorLevel = yc < 1f;
                     // on the band or above it, never across its top edge (a rail runs there)
-                    if (band > 0f && yc - size.y / 2f < band + 0.08f && yc + size.y / 2f > band - 0.08f) continue;
+                    if (band > 0f && yc - size.y / 2f < band + clear && yc + size.y / 2f > band - 0.08f) continue;
                     if (Inside(holes, u, half + 0.1f) || Inside(taken, u, half + 0.25f)) continue;
                     var piece = new DecorPiece
                     {

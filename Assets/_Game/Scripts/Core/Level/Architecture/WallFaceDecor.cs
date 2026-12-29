@@ -94,7 +94,7 @@ namespace Stealth.Level
         }
 
         internal static void PlanFace(List<DecorPiece> list, WallFace f, LevelShell shell, StyleGeometry g, int lookIndex = -1, List<SwitchSpot> switches = null, Material ceiling = null, int cove = 0, bool bare = false,
-            System.Func<float, HospitalUnit> band = null)
+            System.Func<float, HospitalUnit> stripe = null, List<(int floor, Rect area)> hung = null, List<RailRun> rails = null, LevelLayout layout = null)
         {
             var look = lookIndex >= 0 ? g.RoomLooks[lookIndex] : default;
             bool plain = lookIndex >= 0 && look.Plain, tiled = lookIndex >= 0 && look.Lower != null;
@@ -137,7 +137,11 @@ namespace Stealth.Level
             else if (toTop && FloorDecor.HangsInAGrid(ceiling)) Run(DecorKind.CeilingEdge, LevelMetrics.WallHeight, u0, u1);
             if (!plain && fullHeight && g.RailHeight > 0f && f.Y1 >= g.RailHeight + 0.1f) Rail(g.RailHeight);
             // tiles (padding) up to some height: a cap rail along their top edge
-            if (tiled && fullHeight && f.Y1 >= look.LowerHeight + 0.1f) Rail(look.LowerHeight);
+            if (tiled && fullHeight && f.Y1 >= look.LowerHeight + 0.1f)
+            {
+                if (rails != null) HandrailRuns(rails, f, u0, u1, low, look.LowerHeight, hung, layout); // (hung when the whole wall is known: PlanHandrails)
+                else Rail(look.LowerHeight);
+            }
             if (wainscot)
                 foreach (var (a, b) in low)
                 {
@@ -188,15 +192,109 @@ namespace Stealth.Level
             // the room's own walls: the lower band, then the wall above it (the room's finish, or the style's)
             int upper = look.Wall != null ? 1 + 2 * lookIndex : g.Wall != null ? 0 : -1;
             float split = tiled ? look.LowerHeight : f.Y0;
-            if (tiled && f.Y0 < split)
+            if (tiled && f.Y0 < split) PlanWallFinish(list, f, u0, u1, holes, false, f.Y0, Mathf.Min(f.Y1, split), 2 + 2 * lookIndex);
+            if (upper < 0 || f.Y1 <= split) return;
+            float from = split + StripeFrom, to = split + StripeTo;
+            if (stripe == null || !tiled || f.Y0 > split || f.Y1 < to)
             {
-                // a hospital corridor's band: stretch by stretch the colour of the department its rooms belong to (Wayfinding)
-                if (band != null)
-                    foreach (var (a, b, unit) in Wayfinding.Runs(band, u0, u1))
-                        PlanWallFinish(list, f, a, b, holes, false, f.Y0, Mathf.Min(f.Y1, split), 2 + 2 * lookIndex, unit);
-                else PlanWallFinish(list, f, u0, u1, holes, false, f.Y0, Mathf.Min(f.Y1, split), 2 + 2 * lookIndex);
+                PlanWallFinish(list, f, u0, u1, holes, false, Mathf.Max(f.Y0, split), f.Y1, upper);
+                return;
             }
-            if (upper >= 0 && f.Y1 > split) PlanWallFinish(list, f, u0, u1, holes, false, Mathf.Max(f.Y0, split), f.Y1, upper);
+            // a hospital corridor: a stripe over its handrail, stretch by stretch the colour of the department its rooms
+            // belong to (Wayfinding); the walls themselves are the house's (they were painted by the department to the rail,
+            // and a corridor went green, violet and orange: user, 2026-12-29)
+            PlanWallFinish(list, f, u0, u1, holes, false, split, from, upper);
+            foreach (var (a, b, unit) in Wayfinding.Runs(stripe, u0, u1)) PlanWallFinish(list, f, a, b, holes, false, from, to, upper, unit);
+            PlanWallFinish(list, f, u0, u1, holes, false, to, f.Y1, upper);
+        }
+
+        /// <summary>A stretch of a corridor's wall a handrail can hang on: along the way it is modelled (its +X), from A to B; how far its rail keeps off each end (0: it runs on there).</summary>
+        internal struct RailRun
+        {
+            public int Floor { get; init; }
+            public Vector3 Normal { get; init; }
+            /// <summary>A point of the wall's face at the rail's height, and the wall's plane.</summary>
+            public Vector3 On { get; init; }
+            public float A, B, OffA, OffB;
+        }
+
+        /// <summary>Where a handrail can hang on a face: between its doorways and whatever hangs on it, and not inside a wall that meets it.</summary>
+        static void HandrailRuns(List<RailRun> runs, WallFace f, float u0, float u1, List<(float a, float b)> low, float y, List<(int floor, Rect area)> hung, LevelLayout layout)
+        {
+            var right = Quaternion.LookRotation(f.Normal) * Vector3.right;
+            // at an inner corner the other wall's face stands at the end of this one (the post of either is behind it):
+            // the room does not go on past the post there
+            bool GoesOn(float u)
+            {
+                if (layout == null || layout.Plan == null) return true;
+                var p = f.At(u) + f.Normal * 0.4f;
+                return layout.Plan.SpaceAt(f.Floor, new Vector2(p.x, p.z)) == f.Room;
+            }
+            float lo = f.CornerA && !GoesOn(-T / 2f - 0.1f) ? 0f : u0, hi = f.CornerB && !GoesOn(f.Length + T / 2f + 0.1f) ? f.Length : u1;
+            float OffFace(bool joint, bool corner) => joint ? 0f : corner ? HandrailOffCorner : HandrailOffDoor;
+            var things = HungSpans(f, hung);
+            foreach (var (s, e) in low)
+                foreach (var (from, to) in Around(s, e, things))
+                {
+                    float a = Mathf.Max(from, lo), b = Mathf.Min(to, hi);
+                    if (b - a < 0.02f) continue;
+                    float offA = from <= u0 + 0.001f || a > from ? OffFace(f.JointA, f.CornerA) : HandrailOff;
+                    float offB = to >= u1 - 0.001f || b < to ? OffFace(f.JointB, f.CornerB) : HandrailOff;
+                    float ra = Vector3.Dot(f.At(a), right), rb = Vector3.Dot(f.At(b), right);
+                    if (ra > rb) (ra, rb, offA, offB) = (rb, ra, offB, offA);
+                    runs.Add(new RailRun { Floor = f.Floor, Normal = f.Normal, On = f.At(a) + Vector3.up * y, A = ra, B = rb, OffA = offA, OffB = offB });
+                }
+        }
+
+        /// <summary>
+        /// The corridors' handrails: the runs of one wall joined where it goes on (its pieces at a window or at another wall's
+        /// post behind it, and at the entrance of a hidden room: a break in the rail there gave the false wall away), each end
+        /// turned back to the wall.
+        /// </summary>
+        internal static void PlanHandrails(List<DecorPiece> list, List<RailRun> runs)
+        {
+            runs.Sort((x, y) => x.A.CompareTo(y.A));
+            var done = new bool[runs.Count];
+            for (int i = 0; i < runs.Count; i++)
+            {
+                if (done[i]) continue;
+                var run = runs[i];
+                for (int k = i + 1; k < runs.Count; k++)
+                {
+                    var next = runs[k];
+                    if (next.A > run.B + 0.02f) break;
+                    if (done[k] || next.Floor != run.Floor || Vector3.Dot(next.Normal, run.Normal) < 0.9999f || Mathf.Abs(Vector3.Dot(next.On - run.On, run.Normal)) > 0.01f
+                        || Mathf.Abs(next.On.y - run.On.y) > 0.01f) continue;
+                    done[k] = true;
+                    if (next.B > run.B) (run.B, run.OffB) = (next.B, next.OffB);
+                }
+                var rot = Quaternion.LookRotation(run.Normal);
+                var right = rot * Vector3.right;
+                float from = run.A + (run.OffA > 0f ? run.OffA + HandrailTurn : 0f), to = run.B - (run.OffB > 0f ? run.OffB + HandrailTurn : 0f);
+                if (to - from < (run.OffA > 0f && run.OffB > 0f ? HandrailLeast : 0.02f)) continue;
+                Vector3 At(float s) => run.On + right * (s - Vector3.Dot(run.On, right));
+                list.Add(new DecorPiece { Kind = DecorKind.Handrail, Position = At((from + to) / 2f), Rotation = rot, Scale = new Vector3(to - from, 1f, 1f) });
+                // (the kit's end finishes a run towards its +X; mirrored for the other)
+                if (run.OffA > 0f) list.Add(new DecorPiece { Kind = DecorKind.HandrailEnd, Position = At(from), Rotation = rot, Scale = new Vector3(-1f, 1f, 1f) });
+                if (run.OffB > 0f) list.Add(new DecorPiece { Kind = DecorKind.HandrailEnd, Position = At(to), Rotation = rot, Scale = Vector3.one });
+            }
+        }
+
+        /// <summary>
+        /// What hangs on the walls low enough for a corridor's handrail to run into: cabinets and boards (a hand gel dispenser
+        /// hangs over it), the electric panels, the vault's consoles, the live floor's boxes.
+        /// </summary>
+        internal static List<(int floor, Rect area)> HandrailBreaks(LevelShell shell, LevelLayout layout)
+        {
+            var list = new List<(int, Rect)>();
+            foreach (var p in shell.Props)
+                if (PropFootprints.OnWall.Contains(p.Kind) && p.Kind != PropKind.HandSanitizer) list.Add((p.Floor, p.Area));
+            if (layout == null) return list;
+            void Spot(Vector3 at, float half) => list.Add((LevelLayout.FloorOf(at.y), new Rect(at.x - half, at.z - half, 2f * half, 2f * half)));
+            foreach (var (at, _) in UtilityPlan.PanelSpots(layout, shell)) Spot(at, 0.36f);
+            foreach (var c in layout.VaultConsoles) Spot(c.position, 0.6f);
+            foreach (var spawn in layout.RobotSpawns) if (spawn.Kind == RobotKind.LiveFloor) Spot(spawn.Position, LiveFloorPlan.BoxHalf + 0.06f);
+            return list;
         }
 
         internal static void PlanWallFinish(List<DecorPiece> list, WallFace f, float u0, float u1, List<(float a, float b)> holes, bool vault = false,

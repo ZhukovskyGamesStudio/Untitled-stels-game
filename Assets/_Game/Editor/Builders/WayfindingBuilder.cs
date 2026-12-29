@@ -9,9 +9,9 @@ using static Stealth.EditorTools.UIBuilder;
 namespace Stealth.EditorTools
 {
     /// <summary>
-    /// A hospital's wayfinding (<see cref="Wayfinding"/>): each department's band paint (<see cref="Configs.StyleKit.UnitBands"/>),
+    /// A hospital's wayfinding (<see cref="Wayfinding"/>): each department's stripe paint (<see cref="Configs.StyleKit.UnitBands"/>),
     /// the sign hung at a corridor fork (<see cref="WaySign"/>) and the floor number in a stairwell (<see cref="FloorSign"/>).
-    /// The colours are here once: the band on the wall and the swatch on the signs are the same department's.
+    /// The colours are here once: the stripe on the wall and the swatch on the signs are the same department's.
     /// </summary>
     internal static class WayfindingBuilder
     {
@@ -29,13 +29,13 @@ namespace Stealth.EditorTools
 
         static Color ColourOf(int unit) => ColorUtility.TryParseHtmlString("#" + UnitHex[unit], out var c) ? c : Color.grey;
 
-        /// <summary>The departments' band paints (with the style kit's other paints).</summary>
+        /// <summary>The departments' stripe paints (with the style kit's other paints).</summary>
         internal static void BuildPaints()
         {
             for (int u = 1; u < UnitHex.Length; u++) SurfacesBuilder.WallPaint(PaintOf(u), UnitHex[u], 0.6f);
         }
 
-        /// <summary>The band paints for a style kit, indexed by <see cref="HospitalUnit"/>.</summary>
+        /// <summary>The stripe paints for a style kit, indexed by <see cref="HospitalUnit"/>.</summary>
         internal static Material[] Bands()
         {
             var bands = new Material[UnitHex.Length];

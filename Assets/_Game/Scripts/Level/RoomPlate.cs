@@ -11,7 +11,7 @@ namespace Stealth.Level
     {
         [SerializeField] internal Text Number, Title;
         [SerializeField] internal Image Strip;
-        [Tooltip("Each department's colour, indexed by HospitalUnit: the same as its corridor band (StyleKit.UnitBands)")]
+        [Tooltip("Each department's colour, indexed by HospitalUnit: the same as its corridor stripe (StyleKit.UnitBands)")]
         [SerializeField] internal Color[] UnitColours = new Color[0];
 
         /// <summary>What is written on it.</summary>

@@ -814,12 +814,103 @@ namespace Stealth.Tests
                 Assert.AreEqual(1, l.Rooms.Where(r => r.Type == RoomType.Corridor).Select(r => DecorLooks.LookPick(r, l)).Distinct().Count(), $"{l.Seed}: one finish through the house");
         }
 
+        /// <summary>
+        /// 2026-12-29: a corridor went green, violet and orange by its departments, under brown carved wood. The walls are the
+        /// house's now, in one accent; the department's colour is a stripe over the handrail.
+        /// </summary>
+        [Test]
+        public void AHospitalHasOneAccentAndTheDepartmentsColourIsAStripe()
+        {
+            var house = VisualStyles.LookOf(Hospitals()[0]);
+            Assert.AreEqual(HospitalProfile.Finishes, house.Accents.Length, "an accent for every finish");
+            Assert.AreEqual(house.Accents.Length, house.Accents.Select(a => a.Band).Distinct().Count());
+            foreach (var a in house.Accents) { Assert.IsNotNull(a.Band); Assert.IsNotNull(a.Rail); }
+            var bands = house.Accents.Select(a => a.Band).ToList();
+            var byFinish = TestHouses.First(HouseKind.Hospital, 30, seed => 1 + seed % 4).GroupBy(l => HospitalProfile.FinishOf(l.Seed)).ToList();
+            Assert.Greater(byFinish.Count, 3, "finishes among the test hospitals");
+            foreach (var l in byFinish.Select(s => s.First()))
+            {
+                int finish = HospitalProfile.FinishOf(l.Seed);
+                var g = house.Dress(new StyleGeometry(), l);
+                Assert.AreSame(house.Accents[finish].Rail, g.Rail);
+                foreach (var type in new[] { RoomType.Corridor, RoomType.Ward, RoomType.Office, RoomType.Lab, RoomType.IntensiveCare, RoomType.Pharmacy })
+                {
+                    int looks = g.RoomLooks.Count(r => r.Room == type);
+                    foreach (int pick in HospitalProfile.WearsFinish(type) ? new[] { finish } : Enumerable.Range(0, looks))
+                    {
+                        var lower = g.RoomLooks[g.RoomLookOf(type, pick)].Lower;
+                        if (bands.Contains(lower)) Assert.AreSame(house.Accents[finish].Band, lower, $"finish {finish}, {type}: the band is another house's accent");
+                    }
+                }
+            }
+            Assert.AreEqual("Clinic_Guard", house.RoomLooks.First(r => r.Room == RoomType.Lab).Lower.name, "the house look itself is as it was");
+
+            var layout = GeneralHospitals()[0];
+            ActiveLevel.Load(layout, TestAssets.LevelArt);
+            var shell = ActiveLevel.Shell;
+            var dressed = house.Dress(new StyleGeometry(), layout);
+            var pieces = ArchitecturePlanner.Plan(shell, layout, dressed);
+            var stripes = pieces.Where(p => p.Unit != HospitalUnit.None).ToList();
+            Assert.Greater(stripes.Select(p => p.Unit).Distinct().Count(), 2, "departments along the corridors");
+            foreach (var p in stripes) Assert.LessOrEqual(p.Scale.y, 0.07f, "a stripe, not a painted wall");
+
+            var rails = pieces.Where(p => p.Kind == DecorKind.Handrail).ToList();
+            Assert.Greater(rails.Count, 20, "handrails along the corridors");
+            Assert.Greater(pieces.Count(p => p.Kind == DecorKind.HandrailEnd), rails.Count, "turned back to the wall at their ends");
+            foreach (var p in rails)
+            {
+                var room = layout.Plan.RoomAt(p.Position + p.Rotation * Vector3.forward * 0.4f);
+                if (room != null) Assert.AreEqual(RoomType.Corridor, room.Type, $"a handrail at {p.Position}");
+                foreach (var o in shell.Openings.Where(o => !o.Exterior))
+                {
+                    var d = p.Position - o.Center;
+                    if (Mathf.Abs(Vector3.Dot(d, Vector3.Cross(Vector3.up, o.Along))) > 0.2f || Mathf.Abs(d.y) > 1.5f || Mathf.Abs(Vector3.Dot(p.Rotation * Vector3.right, o.Along)) < 0.9f) continue;
+                    Assert.Greater(Mathf.Abs(Vector3.Dot(d, o.Along)) - p.Scale.x / 2f, o.Width / 2f + DecorGeometry.HandrailTurn, $"a handrail at {p.Position} runs into the doorway at {o.Center}");
+                }
+            }
+            // no rail in a wall that meets its own: its whole length has the corridor before it
+            foreach (var p in rails)
+                foreach (float end in new[] { -0.5f, 0f, 0.5f })
+                {
+                    var at = p.Position + p.Rotation * new Vector3(end * (p.Scale.x + 0.1f), 0f, 0.2f);
+                    Assert.IsFalse(shell.Walls.Any(f => f.Y0 < 0.5f && Mathf.Abs(Vector3.Dot(f.Along, p.Rotation * Vector3.right)) < 0.1f && f.Floor == LevelLayout.FloorOf(at.y) && InWall(f, at)),
+                        $"a handrail at {p.Position} runs into a wall");
+                }
+            static bool InWall(WallFace f, Vector3 at)
+            {
+                var d = at - f.A;
+                float u = Vector3.Dot(d, f.Along);
+                return u > 0f && u < f.Length && Mathf.Abs(Vector3.Dot(d, f.Normal)) < LevelMetrics.WallThickness / 2f - 0.01f;
+            }
+            Assert.AreEqual(2 * pieces.Count(p => p.Kind == DecorKind.FrameHead), pieces.Count(p => p.Kind == DecorKind.FrameJamb));
+        }
+
+        /// <summary>A false wall (a hidden room's entrance) is a piece of its own: the handrail and the skirting run over it as over the rest.</summary>
+        [Test]
+        public void AHandrailRunsOnOverAFalseWall()
+        {
+            WallFace Piece(float a, float b) => new() { A = new Vector3(a, 0f, 0f), B = new Vector3(b, 0f, 0f), Y0 = 0f, Y1 = LevelMetrics.WallHeight, Normal = Vector3.forward, RoomTag = 1 };
+            var shell = new LevelShell();
+            shell.Walls.AddRange(new[] { Piece(2f, 3f), Piece(0f, 2f), Piece(3f, 6f), Piece(8f, 9f) });
+            var runs = new List<WallFaceDecor.RailRun>();
+            var g = new StyleGeometry { RoomLooks = new[] { new RoomLook { Lower = VisualStyles.LookOf(Hospitals()[0]).Accents[0].Band, LowerTile = 1f, LowerHeight = 0.92f, Plain = true } } };
+            var pieces = new List<DecorPiece>();
+            foreach (var f in shell.Walls) WallFaceDecor.PlanFace(pieces, f, shell, g, 0, rails: runs);
+            Assert.IsFalse(pieces.Any(p => p.Kind == DecorKind.Rail), "a handrail, not a rail besides");
+            WallFaceDecor.PlanHandrails(pieces, runs);
+            var rails = pieces.Where(p => p.Kind == DecorKind.Handrail).OrderBy(p => p.Position.x).ToList();
+            Assert.AreEqual(2, rails.Count, "one over the three pieces of a wall, one on the wall further on");
+            Assert.AreEqual(3f, rails[0].Position.x, 1e-3f);
+            Assert.AreEqual(6f - 2f * (DecorGeometry.HandrailOffDoor + DecorGeometry.HandrailTurn), rails[0].Scale.x, 1e-3f);
+            Assert.AreEqual(4, pieces.Count(p => p.Kind == DecorKind.HandrailEnd));
+        }
+
         [Test]
         public void TheHospitalIsDressedAsOneInEveryStyle()
         {
             var style = new StyleGeometry { Doors = DoorTrim.Arch, Crown = true, WainscotHeight = 1f };
             var clinic = VisualStyles.LookOf(Hospitals()[0]).Dress(style);
-            Assert.AreEqual(DoorTrim.Casing, clinic.Doors, "plain frames");
+            Assert.AreEqual(DoorTrim.SteelFrame, clinic.Doors, "slim steel frames");
             Assert.IsFalse(clinic.Crown);
             var ward = clinic.RoomLooks[clinic.RoomLookOf(RoomType.Ward)];
             Assert.AreEqual("Clinic_WardWall", ward.Wall.name, "warm paint in the wards");

@@ -20,7 +20,7 @@ too many rooms shuffled around. The user's decisions: build all five parts below
 | A1 | **Stairs stack**: a hospital's stair core is two halls side by side, the same two on every floor — floors 0→1, 2→3 in one, 1→2 in the other; the extra stairs the same | `LobbyPlanner.ReserveHalls`, `ExtraHalls` |
 | A2 | **The spine**: one main corridor (3 m) drawn once per house — from the lobby to every stair hall, every lift landing and down every wing of the mass, long straights, few turns, kept off the facade — and laid on every floor; each floor cuts its blocks on either side of it (no block across it) and grows its own side corridors from it, with fewer loops | `HospitalSpine` (new), `BlockPlanner.PlanFloor` |
 | B | **Departments**: the floor's parts between the spine's branches are its departments (admissions, imaging, a ward, labs, theatres…); a department's rooms are typed together in its part | `BlockRoomTypes.TypeHospital` |
-| C | **Wayfinding marks**: a colour per department on the corridor's lower band, hanging signs with arrows where corridors meet (departments, stairs, exit; ru + en), a floor number beside every stairwell door; the corridors and the lobby joined straight | `Wayfinding`, `WaySign`, `FloorSign`, `WaySignPlacer`, `FloorDoorways.JoinCirculation` |
+| C | **Wayfinding marks**: a colour per department on a stripe along the corridor's walls, hanging signs with arrows where corridors meet (departments, stairs, exit; ru + en), a floor number beside every stairwell door; the corridors and the lobby joined straight | `Wayfinding`, `WaySign`, `FloorSign`, `WaySignPlacer`, `FloorDoorways.JoinCirculation` |
 | D | **A landmark per floor** on the main corridor, open to it: a café or a waiting hall by turns up the floors (D1); a light court through the floors (D2) | `BlockRoomTypes.PickLandmark`, `LandmarkFurnishing`, `FloorDoorways` |
 | E | **"You are here" boards** at the lift lobbies and stairs: the floor's department plan; reading one marks it on the map | prop + `ExplorationMap` |
 
@@ -37,8 +37,8 @@ Order: A1, A2, then B, C, D, E. Every part is gated on the hospital and draws no
   rooms that belong to a department stand in its part. `PlanRoom.Unit` is what C colours and signs.
 - C — built (2026-12-20), not yet played:
   - `Wayfinding.Of(layout)` (Core, hospitals only) colours every corridor cell with its department: a cell beside a
-    department's room takes it, the rest by the nearest. The lower band of a corridor wall (`WallFaceDecor`) is cut
-    into runs of one colour, none under 1 m, and `StyleKit.UnitBands` paints each run (`Paint_Unit_*`).
+    department's room takes it, the rest by the nearest. A stripe over a corridor's handrail (`WallFaceDecor`; to the rail itself
+    before 2026-12-29, three loud colours to a corridor) is cut into runs of one colour, none under 1 m, and `StyleKit.UnitBands` paints each run (`Paint_Unit_*`).
   - Signs: where lanes meet (corridor wider than 4 m both ways), every lane leaving it (3 m or longer) gets a hanging
     sign at its mouth, read by whoever comes along it. Rows: each department, the stairs and (ground floor) the exit,
     with the arrow along the shortest walk (corridors, lobby, stair halls; between rooms only through doorways), at most

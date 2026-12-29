@@ -71,12 +71,47 @@ namespace Stealth.Level
         public static float TrimReach(DoorTrim t) => t switch
         {
             DoorTrim.Casing => 0.17f,                         // jamb 12 cm + the head's cornice
+            DoorTrim.SteelFrame => FrameFace + 0.005f,
             DoorTrim.Arch or DoorTrim.Pilasters => PilasterOffset + PilasterHalfWidth + 0.01f,
             _ => 0f,
         };
 
         /// <summary>How far the frame of a vent (its flanges) or of a squeeze slot reaches onto the wall past the opening's edge.</summary>
         public const float FrameReach = 0.08f;
+
+        /// <summary>How wide a steel door frame's face is on the wall (kit_frame_jamb, kit_frame_head).</summary>
+        internal const float FrameFace = 0.05f;
+
+        /// <summary>
+        /// A handrail's half height, how far its turned end reaches along the wall (kit_handrail, kit_handrail_end), how far it
+        /// stays off a corner, off a door frame or a thing on the wall and off a street door (its own casing is wider), and the
+        /// shortest one worth hanging.
+        /// </summary>
+        internal const float HandrailHalf = 0.06f, HandrailTurn = 0.058f, HandrailOffCorner = 0.1f, HandrailOff = 0.05f, HandrailOffDoor = 0.16f, HandrailLeast = 0.4f;
+
+        /// <summary>The department's stripe along a hospital corridor: from here to here over the top of its lower band.</summary>
+        internal const float StripeFrom = 0.18f, StripeTo = 0.24f;
+
+        /// <summary>Along-wall spans of this face where something hangs on it (floor plan rectangles) and a rail must stop.</summary>
+        internal static List<(float, float)> HungSpans(WallFace f, List<(int floor, Rect area)> hung)
+        {
+            var spans = new List<(float, float)>();
+            if (hung == null) return spans;
+            var a = new Vector2(f.A.x, f.A.z);
+            var along = new Vector2(f.Along.x, f.Along.z);
+            var n = new Vector2(f.Normal.x, f.Normal.z);
+            foreach (var (floor, area) in hung)
+            {
+                if (floor != f.Floor) continue;
+                var d = area.center - a;
+                var half = area.size / 2f;
+                float u = Vector2.Dot(d, along), hu = Mathf.Abs(along.x) * half.x + Mathf.Abs(along.y) * half.y;
+                float out_ = Vector2.Dot(d, n), hn = Mathf.Abs(n.x) * half.x + Mathf.Abs(n.y) * half.y;
+                if (out_ + hn < T / 2f || out_ - hn > T / 2f + HandrailTurn || u + hu < -T || u - hu > f.Length + T) continue;
+                spans.Add((u - hu, u + hu));
+            }
+            return spans;
+        }
 
         /// <summary>How far the wall finish quads stand off the wall (no z-fighting with it).</summary>
         public const float FinishLift = 0.006f;
