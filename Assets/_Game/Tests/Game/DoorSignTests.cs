@@ -113,19 +113,77 @@ namespace Stealth.Tests
         public void ARoomsPlateSaysItsNumberAndNameInBothLanguages()
         {
             foreach (string name in RoomTitles.All) Assert.IsTrue(Loc.Has(RoomTitles.KeyOf(name)), $"no text for {name}");
-            var prefab = Prefab("RoomPlate");
-            Assert.AreEqual(prefab, TestAssets.LevelArt.RoomPlate, "LevelArt's plate");
-            var go = Object.Instantiate(prefab);
-            try
+            foreach (SignDesign design in System.Enum.GetValues(typeof(SignDesign)))
             {
-                var plate = go.GetComponent<RoomPlate>();
-                plate.Show(new RoomPlateSpot { Number = 214, Title = "xray", Unit = HospitalUnit.Diagnostics });
-                Assert.AreEqual("214", plate.Number.text);
-                Assert.AreEqual(Loc.T("room.xray"), plate.Title.text);
-                Assert.IsTrue(plate.Strip.enabled, "its department's colour");
-                Assert.AreEqual(prefab.GetComponent<RoomPlate>().UnitColours.Length, (int)HospitalUnit.Admin + 1);
+                var prefab = TestAssets.LevelArt.RoomPlates[(int)design];
+                var go = Object.Instantiate(prefab);
+                try
+                {
+                    var plate = go.GetComponent<RoomPlate>();
+                    plate.Show(new RoomPlateSpot { Number = 214, Title = "xray", Unit = HospitalUnit.Diagnostics });
+                    Assert.AreEqual("214", plate.Number.text);
+                    Assert.AreEqual(Loc.T("room.xray"), plate.Title.text);
+                    Assert.IsTrue(plate.Strip.enabled, "its department's colour");
+                    Assert.AreEqual(prefab.GetComponent<RoomPlate>().UnitColours.Length, (int)HospitalUnit.Admin + 1);
+                }
+                finally { Object.DestroyImmediate(go); }
             }
-            finally { Object.DestroyImmediate(go); }
+        }
+
+        /// <summary>User's references, 2026-12-29: one design of signs a hospital, and a direction sign says which rooms are that way.</summary>
+        [Test]
+        public void AHospitalsSignsAreOfOneDesignAndNameTheRooms()
+        {
+            Assert.AreEqual(HospitalProfile.SignDesigns, Enumerable.Range(1, 60).Select(HospitalProfile.SignsOf).Distinct().Count(), "every design is met");
+            var art = TestAssets.LevelArt;
+            foreach (var signs in new[] { art.WaySigns, art.FloorSigns, art.RoomPlates })
+            {
+                Assert.AreEqual(HospitalProfile.SignDesigns, signs.Length);
+                Assert.AreEqual(signs.Length, signs.Distinct().Count());
+                foreach (var sign in signs)
+                {
+                    Assert.IsNotNull(sign.GetComponent<WorldTextShade>().Face, $"{sign.name}: its letters take the light");
+                    foreach (var mf in sign.GetComponentsInChildren<MeshFilter>(true)) FacesOutwards(mf.sharedMesh);
+                }
+            }
+
+            var l = TestHouses.First(HouseKind.Hospital, 1, seed => 1 + seed % 4)[0];
+            var ways = Wayfinding.Of(l);
+            int named = 0;
+            foreach (var prefab in art.WaySigns)
+            {
+                var go = Object.Instantiate(prefab);
+                try
+                {
+                    var sign = go.GetComponent<WaySign>();
+                    foreach (var post in ways.Posts)
+                    {
+                        sign.Show(post, l);
+                        for (int i = 0; i < post.Rows.Count; i++)
+                        {
+                            var row = post.Rows[i];
+                            var numbers = RoomPlates.Of(l).Where(p => p.Floor == post.Floor && p.Unit == row.Unit).Select(p => p.Number).ToList();
+                            string expected = row.Target != WayTarget.Unit || numbers.Count == 0 ? "" : numbers.Min() == numbers.Max() ? $"{numbers.Min()}" : $"{numbers.Min()}–{numbers.Max()}";
+                            Assert.AreEqual(expected, sign.Numbers[i].text);
+                            if (expected != "") named++;
+                        }
+                        if (sign.Foot != null) Assert.AreEqual(-sign.Plate.localScale.y, sign.Foot.localPosition.y, 1e-4f, "the lower rail at the plate's edge");
+                    }
+                }
+                finally { Object.DestroyImmediate(go); }
+            }
+            Assert.Greater(named, 0, "rooms on the signs");
+        }
+
+        static void FacesOutwards(Mesh mesh)
+        {
+            var (v, n, t) = (mesh.vertices, mesh.normals, mesh.triangles);
+            for (int i = 0; i < t.Length; i += 3)
+            {
+                var way = Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]);
+                if (way.sqrMagnitude < 1e-16f) continue; // (normalized gives zero for a chamfer's 2 mm corners)
+                Assert.Greater(Vector3.Dot(way / way.magnitude, n[t[i]]), 0.5f, $"{mesh.name}: a face looks inwards");
+            }
         }
     }
 }

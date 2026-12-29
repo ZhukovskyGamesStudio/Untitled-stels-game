@@ -34,6 +34,7 @@ namespace Stealth.Tests
             "RobotBody.StatusLight",
             "TripodRig.Robot",              // the listener's body on its own: RobotParts.Wire gives it its robot
             "SafeKey.Safe",                 // only a safe's keys: the conspiracy hatch's locks are not safes (SafeKey.Pad is set by its keypad)
+            "WaySign.Foot",                 // a steel sign has no lower rail
             "GlowLamp.Picture",             // only a lamp with one shade has the eye's light in it
             "RoomLight.Halo",               // a ceiling grid's panel has no glow on the ceiling round it
             "RoomLight.ShadowAnchor",       // only the panel's is put away (the big lamp is always a light)

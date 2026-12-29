@@ -66,6 +66,7 @@ namespace Stealth.Configs
         [Tooltip("Baseboards, cornices, rails, casings")] public Material Trim;
         [Tooltip("The rails that cap a room's lower band, and the corridors' handrail (null = Trim)")] public Material Rail;
         [Tooltip("A coved sheet skirting of this material instead of the baseboard (a hospital's vinyl turned up the wall); none: the baseboard")] public Material Cove;
+        [Tooltip("The strip in a doorway between two floors (null = the kit's)")] public Material Threshold;
         [Tooltip("The boards of the wall panels")] public Material Panel;
         public Material Column;
         public Material Beam;

@@ -168,6 +168,7 @@ namespace Stealth.EditorTools
                     // slim steel door frames and a handrail along the corridors (they wore the style's carved brown wood)
                     h.Doors = DoorTrim.SteelFrame;
                     h.Trim = StyleKitBuilder.K("Clinic_Frame");
+                    h.Threshold = StyleKitBuilder.K("Clinic_Threshold");
                     h.Handrail = true;
                     // one accent a house, in the order of its finishes (HospitalProfile.FinishOf): blue, sand, sage, claret over
                     // stone, the old building's teal; every guard band and rail of the house wears it

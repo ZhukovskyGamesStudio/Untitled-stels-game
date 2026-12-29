@@ -44,6 +44,10 @@ Order: A1, A2, then B, C, D, E. Every part is gated on the hospital and draws no
     with the arrow along the shortest walk (corridors, lobby, stair halls; between rooms only through doorways), at most
     five, none for what is already in sight. `Wayfinding.Follow` walks the arrows; 30 hospitals: 95% of the
     department rows lead there.
+  - One design of signs a house (2026-12-29, the user's references; `HospitalProfile.SignsOf`, `SignDesign`): navy in an
+    aluminium frame, brushed steel between black ends, charcoal — room plates, hanging signs and floor numbers alike, a
+    prefab each (`LevelArt.WaySigns/FloorSigns/RoomPlates`, `WayfindingBuilder`). A department's row on a hanging sign
+    also says which rooms are there (`RoomPlates.RangeOf`: 201–212). Doorway strips are pale grey rubber (`HouseLook.Threshold`).
   - A floor number (`FloorSign`, "1 этаж" / "Floor 1": the ground floor is the first) beside each stairwell door: 80–90%
     of them; a stairwell whose opening takes its whole short wall has none. The ducts leave a gap where a sign hangs.
   - `FloorDoorways.JoinCirculation`: a hospital's corridors, lobby and stair halls are joined directly wherever they

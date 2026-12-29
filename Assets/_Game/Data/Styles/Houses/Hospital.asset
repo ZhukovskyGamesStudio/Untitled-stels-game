@@ -37,6 +37,7 @@ MonoBehaviour:
   Column: {fileID: 0}
   Beam: {fileID: 0}
   Pipe: {fileID: 0}
+  Threshold: {fileID: 2100000, guid: f47a849e66fd1f64ca5bf4e83b130109, type: 2}
   Accents:
   - Band: {fileID: 2100000, guid: 28ad80b0a0ffc9d4b9fec8d08a6edece, type: 2}
     BandTile: 2

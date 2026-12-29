@@ -97,9 +97,13 @@ namespace Stealth.EditorTools
             var window = Prefab($"{LevelPrefabs}/Window.prefab", () => BuildWindow("Window", "window", LevelMetrics.WindowWidth));
             var windowNarrow = Prefab($"{LevelPrefabs}/WindowNarrow.prefab", () => BuildWindow("WindowNarrow", "window_narrow", LevelMetrics.NarrowWindowWidth)); // (Tools/Blender/window_narrow.py)
             var exitSign = Prefab($"{LevelPrefabs}/ExitSign.prefab", BuildExitSign);
-            var waySign = Prefab($"{LevelPrefabs}/WaySign.prefab", WayfindingBuilder.BuildWaySign);
-            var floorSign = Prefab($"{LevelPrefabs}/FloorSign.prefab", WayfindingBuilder.BuildFloorSign);
-            var roomPlate = Prefab($"{LevelPrefabs}/RoomPlate.prefab", WayfindingBuilder.BuildRoomPlate);
+            // a hospital's signs, one prefab a design: WaySign (navy), WaySignSteel, WaySignCharcoal…
+            GameObject[] Signs(string name, System.Func<Stealth.Level.SignDesign, GameObject> build) =>
+                System.Array.ConvertAll((Stealth.Level.SignDesign[])System.Enum.GetValues(typeof(Stealth.Level.SignDesign)),
+                    d => Prefab($"{LevelPrefabs}/{name}{(d == Stealth.Level.SignDesign.Navy ? "" : d.ToString())}.prefab", () => build(d)));
+            var waySigns = Signs("WaySign", WayfindingBuilder.BuildWaySign);
+            var floorSigns = Signs("FloorSign", WayfindingBuilder.BuildFloorSign);
+            var roomPlates = Signs("RoomPlate", WayfindingBuilder.BuildRoomPlate);
 
             string p = PropPrefabs + "/";
             var desk = Prefab(p + "Desk.prefab", () => Opening(PropObject("Desk", "desk", "PropBody", "PropAccent", "PropScreen"))); // the pedestal's drawers open (office_desks.py)
@@ -377,9 +381,9 @@ namespace Stealth.EditorTools
             Link(levelArt, ref levelArt.FloorHole, Prefab($"{LevelPrefabs}/FloorHole.prefab", BuildFloorHole));
             Link(levelArt, ref levelArt.Displays, M("Displays"));
             Link(levelArt, ref levelArt.Mirror, M("Mirror"));
-            Link(levelArt, ref levelArt.WaySign, waySign);
-            Link(levelArt, ref levelArt.FloorSign, floorSign);
-            Link(levelArt, ref levelArt.RoomPlate, roomPlate);
+            LinkAll(levelArt, ref levelArt.WaySigns, waySigns);
+            LinkAll(levelArt, ref levelArt.FloorSigns, floorSigns);
+            LinkAll(levelArt, ref levelArt.RoomPlates, roomPlates);
             LinkAll(levelArt, ref levelArt.Pictures, new[] { M("BoardSheet"), M("MirrorGlass"), M("ProjectorCloth") });
             LinkAll(levelArt, ref levelArt.Screens, new[] { M("PropScreen"), M("ScreenOff"), M("ScreenStatic"), M("ScreenCracked"), M("ScreenNoSignal"), M("ScreenBoot") });
             FeaturesBuilder.BuildFeatureArt(levelArt);

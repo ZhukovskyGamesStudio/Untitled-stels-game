@@ -23,7 +23,6 @@ namespace Stealth.EditorTools
 
         /// <summary>The swatch of the stairs' row (the exit signs' green is the way out's).</summary>
         static readonly Color StairsColour = new(0.93f, 0.93f, 0.9f), ExitColour = new(0.25f, 0.78f, 0.38f);
-        static readonly Color PlateColour = new(0.13f, 0.17f, 0.23f), Lettering = new(0.93f, 0.94f, 0.92f), Faint = new(0.7f, 0.74f, 0.78f);
 
         static string PaintOf(int unit) => $"Paint_Unit_{(HospitalUnit)unit}";
 
@@ -43,102 +42,279 @@ namespace Stealth.EditorTools
             return bands;
         }
 
+        // ---------------------------------------------------------------- the three designs
+
+        /// <summary>A design's letters: their colour, the paler one of the lesser words, and the shadow that lifts them off the plate.</summary>
+        readonly struct Letters
+        {
+            public readonly Color Ink, Faint, Under;
+            public Letters(Color ink, Color faint, float under) { Ink = ink; Faint = faint; Under = new Color(0f, 0f, 0f, under); }
+        }
+
+        static Letters LettersOf(SignDesign d) => d == SignDesign.Steel
+            ? new Letters(new Color(0.09f, 0.1f, 0.11f), new Color(0.24f, 0.25f, 0.27f), 0.3f)
+            : new Letters(new Color(0.93f, 0.94f, 0.92f), new Color(0.72f, 0.75f, 0.79f), 0.6f);
+
+        static Material Navy => Mat("Props", "SignNavy", new Color(0.075f, 0.13f, 0.25f), smoothness: 0.5f);
+        static Material Charcoal => Mat("Props", "SignCharcoal", new Color(0.31f, 0.32f, 0.33f), smoothness: 0.55f);
+        static Material Black => Mat("Props", "SignBlack", new Color(0.09f, 0.09f, 0.1f), smoothness: 0.55f);
+        static Material Aluminium => Mat("Props", "SignAluminium", new Color(0.74f, 0.75f, 0.76f), smoothness: 0.55f);
+        static Material Steel => Mat("Props", "SignSteel", new Color(0.68f, 0.68f, 0.67f), smoothness: 0.5f);
+
+        /// <summary>The signs' materials, made before the surface sets and the families that dress them.</summary>
+        internal static void BuildMaterials() => _ = (Navy, Charcoal, Black, Aluminium, Steel);
+
+        /// <summary>The aluminium frame's rail, and a steel plate's black end, across (metres).</summary>
+        const float Rail = 0.012f, End = 0.026f;
+
         /// <summary>
-        /// A sign hung from the ceiling across a corridor: two rods, a dark enamel plate 1 m wide (its frame scaled to its
-        /// rows, the pivot at its top edge) and on its +Z face a world canvas — the floor, then rows of a colour swatch, a name
-        /// and an arrow. No collider, no shadow.
+        /// A plate on a wall (+Z), <paramref name="w"/> × <paramref name="h"/> metres: a navy panel sunk in a frame of rails
+        /// with a screw in each corner; a steel sheet over a black panel that shows at its two ends; a charcoal panel with
+        /// round corners. Returns how far off the wall its letters are.
         /// </summary>
-        internal static GameObject BuildWaySign()
+        static float WallPlate(Transform root, SignDesign design, float w, float h)
+        {
+            switch (design)
+            {
+                case SignDesign.Navy:
+                    const float deep = 0.014f, panel = 0.008f;
+                    ChamferBox(root, "Board", new Vector3(0f, 0f, panel / 2f), new Vector3(w - Rail, h - Rail, panel), Navy, 0.001f);
+                    foreach (float s in new[] { -1f, 1f })
+                    {
+                        ChamferBox(root, "FrameRail", new Vector3(0f, s * (h - Rail) / 2f, deep / 2f), new Vector3(w, Rail, deep), Aluminium, 0.002f);
+                        ChamferBox(root, "FrameSide", new Vector3(s * (w - Rail) / 2f, 0f, deep / 2f), new Vector3(Rail, h - 2f * Rail, deep), Aluminium, 0.002f);
+                        foreach (float t in new[] { -1f, 1f })
+                            Rounded(root, "Screw", new Vector3(s * (w / 2f - 0.026f), t * (h / 2f - 0.026f), panel), 0.011f, 0.011f, 0.003f, 0.0055f, Aluminium);
+                    }
+                    return panel + 0.0015f;
+                case SignDesign.Steel:
+                    const float back = 0.006f, sheet = 0.01f;
+                    Rounded(root, "Board", Vector3.zero, w, h, back, 0.016f, Black);
+                    ChamferBox(root, "Sheet", new Vector3(0f, 0f, sheet / 2f), new Vector3(w - 2f * End, h + 0.004f, sheet), Steel, 0.0015f);
+                    return sheet + 0.0015f;
+                default:
+                    Rounded(root, "Board", Vector3.zero, w, h, 0.01f, 0.014f, Charcoal);
+                    return 0.0115f;
+            }
+        }
+
+        /// <summary>A plate <paramref name="deep"/> thick standing on z = 0 (its face at +Z) with round corners and a bevelled edge.</summary>
+        static void Rounded(Transform root, string name, Vector3 at, float w, float h, float deep, float radius, Material mat)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(root, false);
+            go.transform.localPosition = at;
+            go.AddComponent<MeshFilter>().sharedMesh = RoundedMesh(w, h, deep, radius);
+            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+        }
+
+        static Mesh RoundedMesh(float w, float h, float deep, float radius)
+        {
+            const int Arc = 6;
+            float bevel = Mathf.Min(0.0015f, deep * 0.4f);
+            // round the plate from +x towards +y: each point's way out and its corner's middle
+            var middles = new System.Collections.Generic.List<Vector2>();
+            var outs = new System.Collections.Generic.List<Vector2>();
+            for (int k = 0; k < 4; k++)
+                for (int i = 0; i <= Arc; i++)
+                {
+                    float a = (k + (float)i / Arc) * Mathf.PI / 2f;
+                    outs.Add(new Vector2(Mathf.Cos(a), Mathf.Sin(a)));
+                    middles.Add(new Vector2((k is 0 or 3 ? 1f : -1f) * (w / 2f - radius), (k is 0 or 1 ? 1f : -1f) * (h / 2f - radius)));
+                }
+            int n = outs.Count;
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var normals = new System.Collections.Generic.List<Vector3>();
+            var uvs = new System.Collections.Generic.List<Vector2>();
+            var tris = new System.Collections.Generic.List<int>();
+            void Ring(float r, float z, System.Func<Vector2, Vector3> normal)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    var p = middles[i] + outs[i] * r;
+                    verts.Add(new Vector3(p.x, p.y, z));
+                    normals.Add(normal(outs[i]));
+                    uvs.Add(new Vector2(p.x + w / 2f, p.y + h / 2f + (deep - z)));
+                }
+            }
+            void Band(int a, int b) // (ring a behind ring b, facing outwards)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    int j = (i + 1) % n;
+                    tris.AddRange(new[] { a + i, a + j, b + i, a + j, b + j, b + i });
+                }
+            }
+            Ring(radius - bevel, deep, _ => Vector3.forward); // the face
+            for (int i = 1; i + 1 < n; i++) tris.AddRange(new[] { 0, i, i + 1 });
+            Ring(radius - bevel, deep, o => new Vector3(o.x, o.y, 1f).normalized); // its bevel
+            Ring(radius, deep - bevel, o => new Vector3(o.x, o.y, 1f).normalized);
+            Band(2 * n, n);
+            Ring(radius, deep - bevel, o => new Vector3(o.x, o.y, 0f)); // the edge
+            Ring(radius, 0f, o => new Vector3(o.x, o.y, 0f));
+            Band(4 * n, 3 * n);
+            var mesh = new Mesh { name = $"plate_{w:0.###}x{h:0.###}x{deep:0.####}_{radius:0.####}".Replace(',', '.') };
+            mesh.SetVertices(verts);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+            mesh.RecalculateTangents();
+            EnsureFolder(GeneratedDir);
+            return FeaturesBuilder.SaveMesh(mesh, $"{GeneratedDir}/{mesh.name}.asset");
+        }
+
+        /// <summary>A text of a sign: its letters stand off the plate (a shadow under them).</summary>
+        static Text Lettering(RectTransform rt, int size, TextAnchor anchor, PaperBuilder.Face face, Letters letters, bool faint = false)
+        {
+            var t = Ink(rt, "", size, anchor, face, faint ? letters.Faint : letters.Ink);
+            var under = t.gameObject.AddComponent<Shadow>();
+            under.effectColor = letters.Under;
+            under.effectDistance = new Vector2(1.4f, -1.8f);
+            under.useGraphicAlpha = false;
+            return t;
+        }
+
+        // ---------------------------------------------------------------- the signs
+
+        /// <summary>
+        /// A sign hung from the ceiling across a corridor: two rods, a plate 1 m wide of the house's design (its panel scaled to
+        /// its rows, the pivot at its top edge) and on its +Z face a world canvas — the floor, then rows of a colour swatch,
+        /// an arrow, a name and the numbers of its rooms. No collider, no shadow.
+        /// </summary>
+        internal static GameObject BuildWaySign(SignDesign design)
         {
             var go = new GameObject("WaySign");
             var sign = go.AddComponent<WaySign>();
+            var letters = LettersOf(design);
             float w = Wayfinding.PostHalfWidth * 2f, rod = LevelMetrics.WallHeight - Wayfinding.PostTop;
-            const float thick = 0.025f;
-            var plateMat = Mat("Props", "WaySignPlate", PlateColour, smoothness: 0.45f);
-            var steel = Mat("Props", "WaySignRod", new Color(0.62f, 0.63f, 0.64f), smoothness: 0.5f);
+            float full = WaySign.HeadHeight + Wayfinding.MaxRows * WaySign.RowHeight;
+            const float thick = 0.018f, proud = 0.026f;
             foreach (float s in new[] { -1f, 1f })
-                ChamferBox(go.transform, "Rod", new Vector3(s * (w / 2f - 0.12f), rod / 2f, 0f), new Vector3(0.012f, rod, 0.012f), steel, 0.002f);
+                ChamferBox(go.transform, "Rod", new Vector3(s * (w / 2f - 0.12f), rod / 2f, 0f), new Vector3(0.012f, rod, 0.012f), Mat("Props", "WaySignRod", new Color(0.62f, 0.63f, 0.64f), smoothness: 0.5f), 0.002f);
             var plate = new GameObject("Plate").transform;
             plate.SetParent(go.transform, false);
-            ChamferBox(plate, "Board", new Vector3(0f, -0.5f, 0f), new Vector3(w, 1f, thick), plateMat, 0.004f);
-            plate.localScale = new Vector3(1f, WaySign.HeadHeight + Wayfinding.MaxRows * WaySign.RowHeight, 1f);
             sign.Plate = plate;
+            float side = design switch { SignDesign.Navy => Rail, SignDesign.Steel => End, _ => 0f };
+            ChamferBox(plate, "Board", new Vector3(0f, -0.5f, 0f), new Vector3(w - 2f * side, 1f, thick), design switch { SignDesign.Navy => Navy, SignDesign.Steel => Steel, _ => Charcoal }, 0.002f);
+            if (side > 0f)
+                foreach (float s in new[] { -1f, 1f })
+                    ChamferBox(plate, "Side", new Vector3(s * (w - side) / 2f, -0.5f, 0f), new Vector3(side, 1f, proud), design == SignDesign.Navy ? Aluminium : Black, 0.002f);
+            plate.localScale = new Vector3(1f, full, 1f);
+            if (design != SignDesign.Steel)
+            {
+                // the frame's rails above and below; a charcoal sign has a satin bar under it alone
+                sign.Foot = new GameObject("Foot").transform;
+                sign.Foot.SetParent(go.transform, false);
+                sign.Foot.localPosition = new Vector3(0f, -full, 0f);
+                float bar = design == SignDesign.Navy ? Rail : 0.016f;
+                ChamferBox(sign.Foot, "Rail", new Vector3(0f, -bar / 2f, 0f), new Vector3(w, bar, proud), Aluminium, 0.002f);
+                if (design == SignDesign.Navy) ChamferBox(go.transform, "Head", new Vector3(0f, bar / 2f, 0f), new Vector3(w, bar, proud), Aluminium, 0.002f);
+            }
             LevelLightBuilder.NoShadows(go);
 
-            float mm = 1000f;
-            var face = WorldFace(go.transform, "Face", new Vector2(w * mm, (WaySign.HeadHeight + Wayfinding.MaxRows * WaySign.RowHeight) * mm), new Vector3(0f, 0f, thick / 2f + 0.001f), TopCenter);
-            sign.Floor = Ink(R(face, "Floor", TopLeft, TopLeft, new Vector2(34f, -10f), new Vector2(600f, 58f)), "1", 40, TextAnchor.MiddleLeft, PaperBuilder.Face.Caps, Faint);
+            const float mm = 1000f;
+            float edge = side * mm;
+            var face = WorldFace(go.transform, "Face", new Vector2(w * mm, full * mm), new Vector3(0f, 0f, thick / 2f + 0.0015f), TopCenter);
+            sign.Floor = Lettering(R(face, "Floor", TopLeft, TopLeft, new Vector2(edge + 40f, -10f), new Vector2(600f, 58f)), 40, TextAnchor.MiddleLeft, PaperBuilder.Face.Caps, letters, faint: true);
             int n = Wayfinding.MaxRows;
             sign.Names = new Text[n];
+            sign.Numbers = new Text[n];
             sign.Swatches = new Image[n];
             sign.Arrows = new Image[n];
             for (int i = 0; i < n; i++)
             {
-                float y = -(WaySign.HeadHeight + i * WaySign.RowHeight) * mm, h = WaySign.RowHeight * mm;
-                sign.Swatches[i] = Img(R(face, $"Swatch{i}", TopLeft, TopLeft, new Vector2(34f, y - 10f), new Vector2(42f, h - 20f)), Color.white);
-                sign.Names[i] = Ink(R(face, $"Name{i}", TopLeft, TopLeft, new Vector2(96f, y), new Vector2(760f, h)), "", 44, TextAnchor.MiddleLeft, PaperBuilder.Face.Bold, Lettering);
-                sign.Names[i].horizontalOverflow = HorizontalWrapMode.Overflow;
-                sign.Arrows[i] = Img(R(face, $"Arrow{i}", TopRight, Center, new Vector2(-62f, y - h / 2f), new Vector2(48f, 48f)), Lettering, S("WayArrow"));
+                float y = -(WaySign.HeadHeight + i * WaySign.RowHeight) * mm, high = WaySign.RowHeight * mm;
+                sign.Swatches[i] = Img(R(face, $"Swatch{i}", TopLeft, TopLeft, new Vector2(edge + 12f, y - 6f), new Vector2(14f, high - 12f)), Color.white);
+                sign.Arrows[i] = Img(R(face, $"Arrow{i}", TopLeft, Center, new Vector2(edge + 66f, y - high / 2f), new Vector2(46f, 46f)), letters.Ink, S("WayArrow"));
+                sign.Names[i] = Lettering(R(face, $"Name{i}", TopLeft, TopLeft, new Vector2(edge + 108f, y), new Vector2(590f - 2f * edge, high)), 44, TextAnchor.MiddleLeft, PaperBuilder.Face.Bold, letters);
+                Fit(sign.Names[i], 30, 44);
+                sign.Numbers[i] = Lettering(R(face, $"Numbers{i}", TopRight, TopRight, new Vector2(-edge - 26f, y), new Vector2(250f, high)), 44, TextAnchor.MiddleRight, PaperBuilder.Face.Bold, letters);
+                sign.Numbers[i].horizontalOverflow = HorizontalWrapMode.Overflow;
             }
-            var colours = new Color[UnitHex.Length];
-            for (int u = 1; u < UnitHex.Length; u++) colours[u] = ColourOf(u);
-            sign.UnitColours = colours;
-            sign.StairsColour = StairsColour;
+            sign.UnitColours = UnitColours();
+            sign.StairsColour = design == SignDesign.Steel ? letters.Faint : StairsColour;
             sign.ExitColour = ExitColour;
             Shade(go, face);
             return go;
         }
 
         /// <summary>
-        /// A floor's number on a stairwell's wall: a dark enamel plate 42 × 40 cm standing 12 mm off the wall (+Z), a big
-        /// number and the word «floor» under it on a world canvas. No collider, no shadow.
+        /// A floor's number on a stairwell's wall: a plate 42 × 40 cm of the house's design (+Z), a big number and the word
+        /// «floor» under it on a world canvas. No collider, no shadow.
         /// </summary>
-        internal static GameObject BuildFloorSign()
+        internal static GameObject BuildFloorSign(SignDesign design)
         {
             var go = new GameObject("FloorSign");
             var sign = go.AddComponent<FloorSign>();
+            var letters = LettersOf(design);
             float w = Wayfinding.PlateHalfWidth * 2f, h = Wayfinding.PlateHalfHeight * 2f;
-            const float thick = 0.012f;
-            ChamferBox(go.transform, "Board", new Vector3(0f, 0f, thick / 2f), new Vector3(w, h, thick), Mat("Props", "WaySignPlate", PlateColour, smoothness: 0.45f), 0.003f);
+            float off = WallPlate(go.transform, design, w, h);
             LevelLightBuilder.NoShadows(go);
             const float mm = 1000f;
-            var face = WorldFace(go.transform, "Face", new Vector2(w * mm, h * mm), new Vector3(0f, 0f, thick + 0.001f), Center);
-            sign.Number = Ink(R(face, "Number", Center, Center, new Vector2(0f, 40f), new Vector2(w * mm, 280f)), "1", 240, TextAnchor.MiddleCenter, PaperBuilder.Face.Bold, Lettering);
+            var face = WorldFace(go.transform, "Face", new Vector2(w * mm, h * mm), new Vector3(0f, 0f, off), Center);
+            sign.Number = Lettering(R(face, "Number", Center, Center, new Vector2(0f, 40f), new Vector2(w * mm, 280f)), 240, TextAnchor.MiddleCenter, PaperBuilder.Face.Bold, letters);
             sign.Number.horizontalOverflow = HorizontalWrapMode.Overflow;
             sign.Number.verticalOverflow = VerticalWrapMode.Overflow;
-            sign.Word = Ink(R(face, "Word", Center, Center, new Vector2(0f, -140f), new Vector2(w * mm, 70f)), "", 52, TextAnchor.MiddleCenter, PaperBuilder.Face.Caps, Faint);
+            sign.Word = Lettering(R(face, "Word", Center, Center, new Vector2(0f, -132f), new Vector2(w * mm, 70f)), 52, TextAnchor.MiddleCenter, PaperBuilder.Face.Caps, letters, faint: true);
             Shade(go, face);
             return go;
         }
 
         /// <summary>
-        /// The plate by a room's door: enamel 40 × 26 cm, 10 mm off the wall (+Z), a strip of its department's colour down its
-        /// left edge, a big number and the room's name under it (two lines at most, smaller where it is long). No collider, no shadow.
+        /// The plate by a room's door, 40 × 26 cm of the house's design (+Z): a big number, the room's name under it (two lines at
+        /// most, smaller where it is long) and its department's colour — a line under the name on navy, down the left end on steel,
+        /// across the foot on charcoal. No collider, no shadow.
         /// </summary>
-        internal static GameObject BuildRoomPlate()
+        internal static GameObject BuildRoomPlate(SignDesign design)
         {
             var go = new GameObject("RoomPlate");
             var plate = go.AddComponent<RoomPlate>();
-            const float w = RoomPlates.HalfWidth * 2f, h = RoomPlates.HalfHeight * 2f, thick = 0.01f, mm = 1000f;
-            ChamferBox(go.transform, "Board", new Vector3(0f, 0f, thick / 2f), new Vector3(w, h, thick), Mat("Props", "WaySignPlate", PlateColour, smoothness: 0.45f), 0.003f);
+            var letters = LettersOf(design);
+            const float w = RoomPlates.HalfWidth * 2f, h = RoomPlates.HalfHeight * 2f, mm = 1000f;
+            float off = WallPlate(go.transform, design, w, h);
             LevelLightBuilder.NoShadows(go);
-            var face = WorldFace(go.transform, "Face", new Vector2(w * mm, h * mm), new Vector3(0f, 0f, thick + 0.001f), Center);
-            plate.Strip = Img(R(face, "Strip", Center, Center, new Vector2(-w * mm / 2f + 13f, 0f), new Vector2(18f, h * mm - 14f)), Color.grey);
-            plate.Number = Ink(R(face, "Number", Center, Center, new Vector2(12f, 52f), new Vector2(340f, 120f)), "", 112, TextAnchor.MiddleLeft, PaperBuilder.Face.Bold, Lettering);
+            var face = WorldFace(go.transform, "Face", new Vector2(w * mm, h * mm), new Vector3(0f, 0f, off), Center);
+            var (strip, stripSize) = design switch
+            {
+                SignDesign.Navy => (new Vector2(0f, -102f), new Vector2(290f, 10f)),
+                SignDesign.Steel => (new Vector2(-w * mm / 2f + End * mm + 14f, 0f), new Vector2(12f, h * mm - 28f)),
+                _ => (new Vector2(0f, -h * mm / 2f + 28f), new Vector2(w * mm - 2f, 20f)),
+            };
+            var (middle, wide, row) = design switch
+            {
+                SignDesign.Navy => (0f, 340f, TextAnchor.MiddleCenter),
+                SignDesign.Steel => (3f, 294f, TextAnchor.MiddleRight),
+                _ => (4f, 344f, TextAnchor.MiddleLeft),
+            };
+            plate.Strip = Img(R(face, "Strip", Center, Center, strip, stripSize), Color.grey);
+            plate.Number = Lettering(R(face, "Number", Center, Center, new Vector2(middle, 58f), new Vector2(wide, 120f)), 108, row, PaperBuilder.Face.Bold, letters);
             plate.Number.horizontalOverflow = HorizontalWrapMode.Overflow;
             plate.Number.verticalOverflow = VerticalWrapMode.Overflow;
-            plate.Title = Ink(R(face, "Title", Center, Center, new Vector2(12f, -58f), new Vector2(340f, 104f)), "", 46, TextAnchor.UpperLeft, PaperBuilder.Face.Bold, Lettering);
-            plate.Title.horizontalOverflow = HorizontalWrapMode.Wrap;
-            plate.Title.verticalOverflow = VerticalWrapMode.Truncate;
-            plate.Title.resizeTextForBestFit = true;
-            plate.Title.resizeTextMinSize = 30;
-            plate.Title.resizeTextMaxSize = 46;
-            var colours = new Color[UnitHex.Length];
-            for (int u = 1; u < UnitHex.Length; u++) colours[u] = ColourOf(u);
-            plate.UnitColours = colours;
+            var under = row switch { TextAnchor.MiddleCenter => TextAnchor.UpperCenter, TextAnchor.MiddleRight => TextAnchor.UpperRight, _ => TextAnchor.UpperLeft };
+            plate.Title = Lettering(R(face, "Title", Center, Center, new Vector2(middle, -44f), new Vector2(wide, 92f)), 44, under, PaperBuilder.Face.Bold, letters);
+            Fit(plate.Title, 28, 44);
+            plate.UnitColours = UnitColours();
             Shade(go, face);
             go.GetComponent<WorldTextShade>().HideBeyond = 18f;
             return go;
+        }
+
+        /// <summary>A name that stays in its box: wrapped, smaller where it is long.</summary>
+        static void Fit(Text t, int least, int most)
+        {
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.verticalOverflow = VerticalWrapMode.Truncate;
+            t.resizeTextForBestFit = true;
+            t.resizeTextMinSize = least;
+            t.resizeTextMaxSize = most;
+        }
+
+        static Color[] UnitColours()
+        {
+            var colours = new Color[UnitHex.Length];
+            for (int u = 1; u < UnitHex.Length; u++) colours[u] = ColourOf(u);
+            return colours;
         }
 
         /// <summary>A world canvas facing +Z (a canvas faces its −Z: turned round) in millimetres, on the world-text layer.</summary>
@@ -159,14 +335,7 @@ namespace Stealth.EditorTools
             return rt;
         }
 
-        /// <summary>The dark sheet over the canvas that takes the light of the spot (<see cref="WorldTextShade"/>).</summary>
-        static void Shade(GameObject go, RectTransform face)
-        {
-            var sheet = Stretch(face, "Shade");
-            sheet.gameObject.layer = LevelMetrics.WorldTextLayer;
-            var shade = go.AddComponent<WorldTextShade>();
-            shade.Shade = Img(sheet, new Color(0f, 0f, 0f, 0f));
-            shade.Face = face.GetComponent<Canvas>();
-        }
+        /// <summary>The canvas darkened with the light of the spot (<see cref="WorldTextShade"/>).</summary>
+        static void Shade(GameObject go, RectTransform face) => go.AddComponent<WorldTextShade>().Face = face.GetComponent<Canvas>();
     }
 }

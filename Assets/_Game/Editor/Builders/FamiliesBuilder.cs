@@ -288,6 +288,7 @@ namespace Stealth.EditorTools
             Made("Trim_Metal", "powdercoat", "62666B");
             // a hospital's pressed-steel door frames, and its handrails: rigid vinyl in the house's accent, or satin steel
             Made("Clinic_Frame", "powdercoat", "8D9394");
+            Made("Clinic_Threshold", "rubber", "8B8D8A"); // (the kit's dark strip read as a wooden sill under them)
             Made("Clinic_RailBlue", "plastic_satin", "4A6E8C");
             Made("Clinic_RailSage", "plastic_satin", "66805F");
             Made("Clinic_RailClaret", "plastic_satin", "7E4245");

@@ -198,6 +198,9 @@ namespace Stealth.EditorTools
             ["UtilWarning"] = ("gloss", "C9961C"),
             ["VaseGreen"] = ("ceramic", null), ["VaseCream"] = ("ceramic", null), ["VaseBlue"] = ("ceramic", null), ["Wicker"] = ("timber", null),
             ["ClothRed"] = ("cloth", null), ["ClothOlive"] = ("cloth", null), ["ClothBrown"] = ("cloth", null), ["ClothDenim"] = ("cloth", null),
+            // a hospital's signs (WayfindingBuilder)
+            ["SignNavy"] = ("powdercoat_matt", null), ["SignCharcoal"] = ("plastic_satin", null), ["SignBlack"] = ("plastic_satin", null),
+            ["SignAluminium"] = ("aluminium", null), ["SignSteel"] = ("steel_matt", null),
         };
 
         /// <summary>"Prefab/Part" (a part's name begins with it) → surface, colour: where the material's own rule says the wrong thing.</summary>

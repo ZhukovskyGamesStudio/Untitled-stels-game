@@ -6,17 +6,22 @@ namespace Stealth.Level
     /// <summary>
     /// A hospital's sign hung from the ceiling at a corridor fork (prefab Level/WaySign, placed by <see cref="WaySignPlacer"/>
     /// from <see cref="Wayfinding"/>): the floor over its rows, each row a department's colour (the same as its corridor
-    /// band), its name and an arrow — left, ahead or right — or the stairs or the way out. The plate is as tall as its rows.
+    /// stripe), an arrow — left, ahead or right —, its name and the numbers of its rooms, or the stairs or the way out. The
+    /// plate is as tall as its rows. One prefab a design (<see cref="SignDesign"/>).
     /// Its prefab's +Z is its face.
     /// </summary>
     public class WaySign : MonoBehaviour
     {
         [Tooltip("The plate's frame, its pivot at its top edge: scaled in Y to the rows shown (metres)")]
         [SerializeField] internal Transform Plate;
+        [Tooltip("What closes the plate below (a frame's lower rail): moved to the plate's lower edge")]
+        [SerializeField] internal Transform Foot;
         [Tooltip("The floor's line over the rows")]
         [SerializeField] internal Text Floor;
         [Tooltip("One per row, top down (as many as Wayfinding.MaxRows)")]
         [SerializeField] internal Text[] Names = new Text[0];
+        [Tooltip("The numbers of a department's rooms, at the row's right end")]
+        [SerializeField] internal Text[] Numbers = new Text[0];
         [SerializeField] internal Image[] Swatches = new Image[0];
         [SerializeField] internal Image[] Arrows = new Image[0];
         [Tooltip("Each department's colour, indexed by HospitalUnit: the same as its corridor stripe (StyleKit.UnitBands)")]
@@ -29,12 +34,16 @@ namespace Stealth.Level
 
         WayPost m_Post;
         int m_Ground;
+        string[] m_Ranges;
 
-        /// <summary>Writes the sign of <paramref name="post"/> (the ground floor: <paramref name="ground"/>).</summary>
-        public void Show(WayPost post, int ground)
+        /// <summary>Writes the sign of <paramref name="post"/> in the house of <paramref name="layout"/>.</summary>
+        public void Show(WayPost post, LevelLayout layout)
         {
             m_Post = post;
-            m_Ground = ground;
+            m_Ground = layout.Ground;
+            m_Ranges = new string[post.Rows.Count];
+            for (int i = 0; i < m_Ranges.Length; i++)
+                m_Ranges[i] = post.Rows[i].Target == WayTarget.Unit ? RoomPlates.RangeOf(layout, post.Floor, post.Rows[i].Unit) : "";
             Write();
         }
 
@@ -50,17 +59,20 @@ namespace Stealth.Level
             {
                 bool on = i < n;
                 if (Names[i] != null) Names[i].gameObject.SetActive(on);
+                if (i < Numbers.Length && Numbers[i] != null) Numbers[i].gameObject.SetActive(on);
                 if (i < Swatches.Length && Swatches[i] != null) Swatches[i].gameObject.SetActive(on);
                 if (i < Arrows.Length && Arrows[i] != null) Arrows[i].gameObject.SetActive(on);
                 if (!on) continue;
                 var row = m_Post.Rows[i];
                 if (Names[i] != null) Names[i].text = Loc.T(KeyOf(row));
+                if (i < Numbers.Length && Numbers[i] != null) Numbers[i].text = m_Ranges[i];
                 if (i < Swatches.Length && Swatches[i] != null) Swatches[i].color = ColourOf(row);
                 if (i < Arrows.Length && Arrows[i] != null) Arrows[i].rectTransform.localEulerAngles = new Vector3(0f, 0f, AngleOf(row.Turn));
             }
             float h = HeadHeight + n * RowHeight;
             if (Plate != null) Plate.localScale = new Vector3(1f, h, 1f);
-            // the face (and the dark sheet over it) as tall as the board: hung from its top, in mm
+            if (Foot != null) Foot.localPosition = new Vector3(0f, -h, 0f);
+            // the face as tall as the board: hung from its top, in mm
             var face = GetComponentInChildren<Canvas>(true)?.transform as RectTransform;
             if (face != null) face.sizeDelta = new Vector2(face.sizeDelta.x, h * 1000f);
         }

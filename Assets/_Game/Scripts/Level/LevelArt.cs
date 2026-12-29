@@ -136,12 +136,12 @@ namespace Stealth.Level
         [SerializeField] internal GameObject WindowNarrow;
         [Tooltip("Green exit sign over every door, with a small light: the only light in a dark room besides the lamps.")]
         [SerializeField] internal GameObject ExitSign;
-        [Tooltip("A hospital's sign hung at a corridor fork: departments, stairs, the way out, with arrows (WaySign)")]
-        [SerializeField] internal GameObject WaySign;
-        [Tooltip("A hospital stairwell's floor number beside its door (FloorSign)")]
-        [SerializeField] internal GameObject FloorSign;
-        [Tooltip("The plate by a hospital room's door: its number and what it is (RoomPlate)")]
-        [SerializeField] internal GameObject RoomPlate;
+        [Tooltip("A hospital's sign hung at a corridor fork: departments, stairs, the way out, with arrows (WaySign); one a design, in the order of SignDesign")]
+        [SerializeField] internal GameObject[] WaySigns = new GameObject[0];
+        [Tooltip("A hospital stairwell's floor number beside its door (FloorSign); one a design")]
+        [SerializeField] internal GameObject[] FloorSigns = new GameObject[0];
+        [Tooltip("The plate by a hospital room's door: its number and what it is (RoomPlate); one a design")]
+        [SerializeField] internal GameObject[] RoomPlates = new GameObject[0];
         [Tooltip("The sewer between houses: the team sells, pays the quota and votes for the next house there.")]
         [SerializeField] internal GameObject Sewer;
 

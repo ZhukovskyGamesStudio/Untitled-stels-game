@@ -5,7 +5,7 @@ namespace Stealth.Level
 {
     /// <summary>
     /// The plate by a hospital room's door (prefab Level/RoomPlate, placed by <see cref="WaySignPlacer"/> from
-    /// <see cref="RoomPlates"/>): the room's number, what it is, a strip of its department's colour. Its prefab's +Z is its face.
+    /// <see cref="RoomPlates"/>): the room's number, what it is, a strip of its department's colour. One prefab a design (<see cref="SignDesign"/>). Its prefab's +Z is its face.
     /// </summary>
     public class RoomPlate : MonoBehaviour
     {

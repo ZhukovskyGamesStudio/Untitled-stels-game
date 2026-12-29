@@ -36,7 +36,7 @@ namespace Stealth.Dev
         /// <summary>
         /// The scenario "kindrooms": one room type seen in several houses — a new house of a kind (`-housekind`, the hospital
         /// by default; `-specialty` for one kind of hospital) one after another (`-houses`, 4), and in each every room of the wanted types (`-kinds`, KINDS) shot
-        /// from up to three of its corners, robots frozen; the kind «Plates» is the plates by the doors. For a new room: does it read, and does it differ house to house.
+        /// from up to three of its corners, robots frozen; the kind «Plates» is the plates by the doors, «Signs» the hanging signs and the floor numbers. For a new room: does it read, and does it differ house to house.
         /// </summary>
         internal IEnumerator KindRoomsScenario()
         {
@@ -99,6 +99,24 @@ namespace Stealth.Dev
                         yield return Shot($"h{h}_seed{l.Seed}_Plate_{p.Number}_{p.Title}_{(p.Over ? "over" : "beside")}_{far:0}m");
                         shots++;
                     }
+                // (KINDS=Signs: up to six hanging signs from three metres before them, two floor numbers)
+                if (wanted != null && wanted.Contains("Signs") && Wayfinding.Of(l) is { } ways)
+                {
+                    var spots = new List<(string name, Vector3 at, Vector3 facing, float far)>();
+                    int step = Mathf.Max(1, ways.Posts.Count / 6);
+                    for (int i = 0; i < ways.Posts.Count && spots.Count < 6; i += step) spots.Add(($"WaySign_{i}", ways.Posts[i].Position + Vector3.down * 0.3f, ways.Posts[i].Facing, 2.4f));
+                    for (int i = 0; i < ways.Plates.Count && i < 2; i++) spots.Add(($"FloorSign_{ways.Plates[i].Number}", ways.Plates[i].Position, ways.Plates[i].Facing, 1.3f));
+                    foreach (var (name, at, facing, far) in spots)
+                    {
+                        var stand = at + facing * far;
+                        stand.y = LevelLayout.FloorY(LevelLayout.FloorOf(at.y));
+                        LookAtFrom(new Pose(stand, Quaternion.LookRotation(Flat(-facing))), at);
+                        yield return new WaitForSeconds(entered ? 1.6f : 6f);
+                        entered = true;
+                        yield return Shot($"h{h}_seed{l.Seed}_{HospitalProfile.SignsOf(l.Seed)}_{name}");
+                        shots++;
+                    }
+                }
                 // (KINDS=Entrance: the main door from the street, straight on and from either side)
                 if (wanted != null && wanted.Contains("Entrance") && l.Doorways.Find(d => d.Street == StreetDoor.Main) is { Street: StreetDoor.Main } main)
                 {

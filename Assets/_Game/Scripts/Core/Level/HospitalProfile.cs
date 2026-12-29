@@ -2,6 +2,9 @@ using UnityEngine;
 
 namespace Stealth.Level
 {
+    /// <summary>What a hospital's signs are made of (one design a house): navy enamel in an aluminium frame, brushed steel between black ends, a charcoal panel.</summary>
+    public enum SignDesign { Navy, Steel, Charcoal }
+
     /// <summary>What a hospital is for: its departments' sizes, its entrances, how many theatres (<see cref="HospitalProfile"/>).</summary>
     public enum HospitalCharacter { General, Acute, Surgical, Teaching, LongStay, Clinic }
 
@@ -36,6 +39,11 @@ namespace Stealth.Level
 
         /// <summary>Which finish the hospital of a house seed wears throughout (<see cref="WearsFinish"/>).</summary>
         public static int FinishOf(int seed) => new System.Random(LevelRandom.Mix(seed, Salt.HospitalFinish, 0)).Next(Finishes);
+
+        /// <summary>Which design all the signs of a house's hospital are of: its room plates, its hanging signs, its floor numbers.</summary>
+        public static SignDesign SignsOf(int seed) => (SignDesign)new System.Random(LevelRandom.Mix(seed, Salt.HospitalSigns, 0)).Next(SignDesigns);
+
+        public const int SignDesigns = (int)SignDesign.Charcoal + 1;
 
         /// <summary>The rooms painted in the house's finish; a general hospital's treatment rooms and reception are too (<see cref="DecorLooks.LookPick"/>).</summary>
         public static bool WearsFinish(RoomType type) =>

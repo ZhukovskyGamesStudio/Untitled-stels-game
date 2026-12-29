@@ -40,6 +40,7 @@ namespace Stealth.Configs
         [Tooltip("Skirting, cornices, rails, door casings")] [SerializeField] internal Material Trim;
         [Tooltip("A coved sheet skirting of this material instead of the baseboard (none: the style's)")] public Material Cove;
         [SerializeField] internal Material Panel, Column, Beam, Pipe;
+        [Tooltip("The strip in a doorway between two floors (none: the style kit's dark one)")] [SerializeField] internal Material Threshold;
 
         [Header("One accent a house")]
         [Tooltip("The accents such a house may have, one by its seed (DecorLooks.AccentOf); none: the finishes as they are listed")]
@@ -118,6 +119,7 @@ namespace Stealth.Configs
             if (Column != null) s.Column = Column;
             if (Beam != null) s.Beam = Beam;
             if (Pipe != null) s.Pipe = Pipe;
+            if (Threshold != null) s.Threshold = Threshold;
             s.RoomLooks = Merge(KeepStyleRooms ? g.RoomLooks : null, RoomLooks, r => r.Room);
             s.RoomFloors = Merge(KeepStyleRooms ? g.RoomFloors : null, RoomFloors, r => r.Room);
             s.FloorDecay = FloorDecay ?? new Material[0];

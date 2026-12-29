@@ -2204,9 +2204,18 @@ MonoBehaviour:
   Window: {fileID: 4495771386970161459, guid: 967f1d0b7a2b1c94a83916401c9e616b, type: 3}
   WindowNarrow: {fileID: 3171584282581650970, guid: 02ae62e97037a4e48a9cbd847f695d0e, type: 3}
   ExitSign: {fileID: 2646149919273994552, guid: d1da7179ff9da3546ba2242ecb0387f1, type: 3}
-  WaySign: {fileID: 5330788499500974889, guid: 57515115ccb73b54e935dd1f2672d216, type: 3}
-  FloorSign: {fileID: 5574906210694915867, guid: addcdc4ff928b844dbac9d0223dcaa55, type: 3}
-  RoomPlate: {fileID: 928215566103970339, guid: 7234f39cb2b36a34f8b0a86158cc928f, type: 3}
+  WaySigns:
+  - {fileID: 5330788499500974889, guid: 57515115ccb73b54e935dd1f2672d216, type: 3}
+  - {fileID: 2606770965922811768, guid: 9dba5795ebc76d34ba40107b2213045a, type: 3}
+  - {fileID: 8494837150720575000, guid: e68f68930885e674b91f62f785727328, type: 3}
+  FloorSigns:
+  - {fileID: 5574906210694915867, guid: addcdc4ff928b844dbac9d0223dcaa55, type: 3}
+  - {fileID: 5758829862398790176, guid: d8fdbaf65e7ec004eb4a7d1f591463fd, type: 3}
+  - {fileID: 570307864931836294, guid: 72c51907bd2b93749a2dc2b17866703a, type: 3}
+  RoomPlates:
+  - {fileID: 928215566103970339, guid: 7234f39cb2b36a34f8b0a86158cc928f, type: 3}
+  - {fileID: 4979607873949046818, guid: 49d82d25a3433c840adef490b8a8a985, type: 3}
+  - {fileID: 1344859831306960364, guid: 79cade3f9db60b641ba3eba329be4254, type: 3}
   Sewer: {fileID: 4469693803175683064, guid: e36693b2723d52c419f9938675cad691, type: 3}
   Desk: {fileID: 7789335388280679964, guid: a76557ddeaba5244692596793aaaeb0f, type: 3}
   Chair: {fileID: 5625417435751476966, guid: aa6cac0fd562453499c88d7ba64cc021, type: 3}

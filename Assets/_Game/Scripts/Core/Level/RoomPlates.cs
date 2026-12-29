@@ -67,6 +67,19 @@ namespace Stealth.Level
             return list;
         }
 
+        /// <summary>The first and the last number of a department's rooms on a floor (they run one after another), as a sign writes them: 201–212; empty: it has none there.</summary>
+        public static string RangeOf(LevelLayout l, int floor, HospitalUnit unit)
+        {
+            int first = int.MaxValue, last = 0;
+            foreach (var p in Of(l))
+            {
+                if (p.Floor != floor || p.Unit != unit) continue;
+                first = Mathf.Min(first, p.Number);
+                last = Mathf.Max(last, p.Number);
+            }
+            return last == 0 ? "" : first == last ? first.ToString() : $"{first}–{last}";
+        }
+
         /// <summary>Where people walk past the doors: no plate of its own.</summary>
         internal static bool Public(PlanRoom r) => r.Type is RoomType.Corridor or RoomType.Hall or RoomType.Lobby || r.Landmark != Landmark.None;
 

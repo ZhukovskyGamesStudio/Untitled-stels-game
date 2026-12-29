@@ -7,7 +7,7 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: WaySignPlate
+  m_Name: SignSteel
   m_Shader: {fileID: 4800000, guid: dbb158a7915eb684a930b883d61b81b6, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
@@ -125,14 +125,14 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.23261935, g: 0.25061932, b: 0.27761933, a: 1}
-    - _Color: {r: 0.12999997, g: 0.16999996, b: 0.22999996, a: 1}
+    - _BaseColor: {r: 1.0192419, g: 1.0192419, b: 1.0147419, a: 1}
+    - _Color: {r: 0.68, g: 0.68, b: 0.67, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _EmissionColorLDR: {r: 1, g: 1, b: 1, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
---- !u!114 &2651534631349560838
+--- !u!114 &1150303642817209281
 MonoBehaviour:
   m_ObjectHideFlags: 11
   m_CorrespondingSourceObject: {fileID: 0}

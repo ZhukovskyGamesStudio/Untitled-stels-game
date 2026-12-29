@@ -191,6 +191,7 @@ namespace Stealth.EditorTools
         {
             const string env = "Environment", props = "Props", robots = "Robots", fx = "FX";
             Mat(env, "Wall", new Color(0.78f, 0.77f, 0.72f));
+            WayfindingBuilder.BuildMaterials();
             Mat(env, "Floor", new Color(0.30f, 0.32f, 0.35f), smoothness: 0.45f);
             Mat(env, "Ceiling", new Color(0.86f, 0.86f, 0.84f));
             Mat(env, "OutsideGround", new Color(0.24f, 0.29f, 0.22f));
