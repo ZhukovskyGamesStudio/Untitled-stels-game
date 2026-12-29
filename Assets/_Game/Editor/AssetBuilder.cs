@@ -126,9 +126,9 @@ namespace Stealth.EditorTools
                 RoomsTestBuilder.BuildRoomsTest(); Step("rooms test");
                 PrintsBuilder.SharpPrints(); Step("sharp prints");
                 ShapesBuilder.Shapes(); Step("shapes");
-                MirrorsBuilder.OnlyGlossMirrors(); Step("gloss mirrors");
                 AimZonesBuilder.AddMissing(); Step("aim zones");
                 RoomLitBuilder.MoveMaterials(); Step("lit materials onto our shader");
+                MirrorsBuilder.OnlyGlossMirrors(); Step("gloss mirrors"); // (after the shaders: the rule asks which one a material wears)
                 AssetDatabase.SaveAssets(); Step("save");
                 Debug.Log($"[Builder] Assets built ({(force ? "overwrite" : "missing only")}) in {total.Elapsed.TotalSeconds:F1} s");
             }

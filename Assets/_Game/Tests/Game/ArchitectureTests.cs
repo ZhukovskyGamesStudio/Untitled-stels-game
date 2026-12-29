@@ -333,6 +333,19 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void GooLiesOverEverythingLaidOnTheFloor()
+        {
+            var shell = Shell(out var layout);
+            Material Lit() => new(Shader.Find("Universal Render Pipeline/Lit"));
+            var g = new StyleGeometry { Floor = Lit(), FloorDecay = new[] { Lit(), Lit() }, DecayDensity = 0.1f };
+            var laid = ArchitecturePlanner.Plan(shell, layout, g).Where(p => p.Kind is DecorKind.FloorFinish or DecorKind.FloorDecal && !p.Flood).ToList();
+            Assert.IsTrue(laid.Any(p => p.Kind == DecorKind.FloorFinish) && laid.Any(p => p.Kind == DecorKind.FloorDecal));
+            foreach (var p in laid)
+                Assert.Less(p.Position.y - LevelLayout.FloorY(LevelLayout.FloorOf(p.Position.y)), Stealth.Enemies.GooMesh.Lift - 0.002f,
+                    $"a puddle would lie under the {p.Kind} at {p.Position}");
+        }
+
+        [Test]
         public void DeadRoomsGetTheirRuinWhateverTheStyle()
         {
             var shell = Shell(out var layout);

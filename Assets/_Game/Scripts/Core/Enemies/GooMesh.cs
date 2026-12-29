@@ -11,8 +11,13 @@ namespace Stealth.Enemies
     /// </summary>
     public sealed class GooMesh
     {
-        /// <summary>Over the floor, so the two do not flicker; and how far a sheet reaches over the edge of a step, metres.</summary>
-        const float Lift = 0.003f, Nose = 0.006f;
+        /// <summary>
+        /// Over a storey's slab, metres (a bare step: <see cref="Out"/>): over the room's floor finish, its thresholds and its stains, all of which lie on the slab
+        /// (under them the goo is not seen at all), and under the live floor's glow.
+        /// </summary>
+        internal const float Lift = 0.027f;
+        /// <summary>Off a step's face and its tread, so the two do not flicker; and how far a sheet reaches over the edge of a step, metres.</summary>
+        const float Out = 0.003f, Nose = 0.006f;
 
         public readonly List<Vector3> Places = new();
         public readonly List<Vector3> Normals = new();
@@ -53,6 +58,8 @@ namespace Stealth.Enemies
             foreach (int s in m_Shown) Lay(flow, s);
         }
 
+        static float LiftOf(GooGround ground, int s) => ground.OnStair(s) ? Out : Lift;
+
         static bool Level(GooGround ground, int a, int b) => Mathf.Abs(ground[a].Y - ground[b].Y) < GooGround.Level;
 
         /// <summary>The level spot beside this one, −1 none.</summary>
@@ -88,7 +95,7 @@ namespace Stealth.Enemies
                 for (int i = 0; i < 3; i++)
                 {
                     float x = Mathf.Lerp(area.xMin, area.xMax, i * 0.5f), z = Mathf.Lerp(area.yMin, area.yMax, j * 0.5f);
-                    Put(new Vector3(x, spot.Y + Lift, z), Vector3.up, new Vector4(1f, 0f, 0f, -1f), new Vector2(x, z));
+                    Put(new Vector3(x, spot.Y + LiftOf(ground, s), z), Vector3.up, new Vector4(1f, 0f, 0f, -1f), new Vector2(x, z));
                 }
             for (int time = 0; time < 2; time++)
             {
@@ -168,7 +175,7 @@ namespace Stealth.Enemies
             float sign = way.Side % 2 == 0 ? 1f : -1f;
             float from = alongZ ? Mathf.Max(a.yMin, b.yMin) : Mathf.Max(a.xMin, b.xMin), to = alongZ ? Mathf.Min(a.yMax, b.yMax) : Mathf.Min(a.xMax, b.xMax);
             if (to - from < 0.01f) return;
-            float edge = way.Side switch { 0 => a.xMax, 1 => a.xMin, 2 => a.yMax, _ => a.yMin } + sign * Lift;
+            float edge = way.Side switch { 0 => a.xMax, 1 => a.xMin, 2 => a.yMax, _ => a.yMin } + sign * Out;
             var normal = alongZ ? new Vector3(sign, 0f, 0f) : new Vector3(0f, 0f, sign);
             // (its second axis runs up, whichever way it looks)
             var along = Vector3.Cross(Vector3.up, normal);
@@ -179,7 +186,7 @@ namespace Stealth.Enemies
                     int at = Vector3.Dot(along, alongZ ? Vector3.forward : Vector3.right) > 0f ? i : 2 - i;
                     float t = Mathf.Lerp(from, to, at * 0.5f);
                     var deep = at == 0 ? least : at == 1 ? mine : most;
-                    float y = j == 0 ? ground[way.To].Y : ground[s].Y + Nose;
+                    float y = j == 0 ? ground[way.To].Y : ground[s].Y + LiftOf(ground, s) + Out;
                     Put(alongZ ? new Vector3(edge, y, t) : new Vector3(t, y, edge), normal, new Vector4(along.x, along.y, along.z, 1f), new Vector2(Vector3.Dot(along, new Vector3(t, 0f, t)), y));
                     Now.Add(new Vector4(j == 0 ? deep.y : deep.x, 0f, 0f, 1f));
                     Before.Add(new Vector4(j == 0 ? deep.w : deep.z, 0f, 0f, 1f));

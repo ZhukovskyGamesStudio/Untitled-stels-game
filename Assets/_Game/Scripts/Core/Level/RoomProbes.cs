@@ -188,6 +188,13 @@ namespace Stealth.Level
         public static bool Mirrors(float smoothness, float metal) => smoothness >= MirrorFrom || metal >= MirrorMetal;
 
         /// <summary>
+        /// From this share of its map being gloss or metal a material of many parts in one map (a robot, a guard) mirrors its
+        /// room, though it is matt on the whole: Stealth/Lit lets only those pixels do it (SurfaceLighting.hlsl,
+        /// STEALTH_MIRROR_BY_PIXEL). By the average alone a robot's bare steel was black wherever the screen had nothing for it.
+        /// </summary>
+        public const float MirrorPart = 0.05f;
+
+        /// <summary>
         /// Whether a lamp lights what a probe's picture shows (pure): its light reaches within the probe's sight of its eye.
         /// The lamps the shadow budget hides are lit for such a picture (<see cref="LightBudget"/>).
         /// </summary>

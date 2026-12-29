@@ -1,4 +1,4 @@
-// (lighting includes as of 2026-12-28 d: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl — a line to change when only an include did, so that builds see it)
+// (lighting includes as of 2026-12-29 a: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl — a line to change when only an include did, so that builds see it)
 // URP's Lit for opaque things that are not a Stealth/Surface — robots, players' clothes, items, scans, lamps' bodies — with
 // the room's solved bounce light read per pixel and the game's own lighting (SurfaceLighting.hlsl). On URP's shader they got
 // that light as one sample an object in a property block of their own (out of the SRP Batcher, late after a switch) and
@@ -139,6 +139,8 @@ Shader "Stealth/Lit"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #pragma multi_compile_instancing
             #define STEALTH_LIT_OWN 1
+            // (one map holds a robot's paint, rubber and steel: only its gloss and metal mirror the room)
+            #define STEALTH_MIRROR_BY_PIXEL
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "LitRoom.hlsl"
             ENDHLSL

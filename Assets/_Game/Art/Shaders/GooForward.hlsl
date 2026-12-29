@@ -64,9 +64,12 @@ void GooFragment(
     float rough = (1.0 - s.smoothness) * (1.0 - s.smoothness);
     s.smoothness = 1.0 - sqrt(sqrt(saturate(rough * rough + min(0.318 * (dot(du, du) + dot(dv, dv)), 0.09))));
     InitializeBakedGIData(input, inputData);
-    inputData.bakedGI += RoomGIAt(inputData.positionWS, inputData.normalWS);
+    // (the room's own light StealthFragmentPBR adds itself; what stands in the open has the sky's, and a brighter room far off
+    // is held down with all that is in it: as LitRoom.hlsl)
+    int standsIn = StealthStandsIn(inputData.positionWS, inputData.normalWS);
+    inputData.bakedGI += StealthOpenSky(standsIn, inputData.normalWS);
     half4 color = StealthFragmentPBR(inputData, s, 0.0);
-    color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
+    color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS)) * StealthEyeHeld(standsIn, inputData.positionWS);
     outColor = half4(color.rgb, 1.0);
 
 #ifdef _WRITE_RENDERING_LAYERS

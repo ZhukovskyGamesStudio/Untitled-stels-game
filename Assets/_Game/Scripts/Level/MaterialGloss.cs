@@ -59,6 +59,37 @@ namespace Stealth.Level
 
 #if UNITY_EDITOR
         static readonly System.Collections.Generic.Dictionary<string, Color> s_Means = new();
+        static readonly System.Collections.Generic.Dictionary<(string, float), float> s_Parts = new();
+
+        /// <summary>
+        /// Whether a material mirrors its room: gloss or metal on the whole, or — on <see cref="RoomLitShader"/>, which
+        /// tells pixel from pixel — in a good part of its mask (<see cref="RoomProbes.MirrorPart"/>).
+        /// </summary>
+        public static bool Mirrors(Material m)
+        {
+            var (smoothness, metal) = Of(m);
+            return RoomProbes.Mirrors(smoothness, metal) || Part(m) >= RoomProbes.MirrorPart;
+        }
+
+        /// <summary>The share of a <see cref="RoomLitShader"/> material's mask that is gloss or metal, 0..1 (0: no mask, another shader).</summary>
+        public static float Part(Material m)
+        {
+            if (m.shader.name != RoomLitShader || !m.IsKeywordEnabled("_METALLICSPECGLOSSMAP") || !m.HasProperty("_MetallicGlossMap")) return 0f;
+            string path = UnityEditor.AssetDatabase.GetAssetPath(m.GetTexture("_MetallicGlossMap"));
+            if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path)) return 0f;
+            float smooth = m.GetFloat("_Smoothness");
+            if (s_Parts.TryGetValue((path, smooth), out float known)) return known;
+            var file = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            int mirrors = 0, count = 0;
+            if (file.LoadImage(System.IO.File.ReadAllBytes(path)))
+            {
+                var pixels = file.GetPixels32();
+                for (int k = 0; k < pixels.Length; k += 7, count++) // (as in Mean)
+                    if (RoomProbes.Mirrors(pixels[k].a / 255f * smooth, pixels[k].r / 255f)) mirrors++;
+            }
+            Object.DestroyImmediate(file);
+            return s_Parts[(path, smooth)] = mirrors / (float)Mathf.Max(1, count);
+        }
 #endif
 
         /// <summary>

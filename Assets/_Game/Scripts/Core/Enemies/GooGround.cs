@@ -118,6 +118,9 @@ namespace Stealth.Enemies
             return CellAt(f, Mathf.FloorToInt(p.x / Cell), Mathf.FloorToInt(p.z / Cell));
         }
 
+        /// <summary>A step or a landing of a staircase (bare), not a storey's floor (its finish lies on the slab).</summary>
+        internal bool OnStair(int spot) => m_Keys[spot].floor < 0;
+
         /// <summary>The spot at a point if goo ever came near it, −1 if not.</summary>
         public int Known(Vector3 p)
         {

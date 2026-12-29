@@ -23,6 +23,30 @@ namespace Stealth.Tests
             Assert.IsTrue(AudioRules.CampChime(false, true, 3, 2), "out and back in: new is new again");
         }
 
+        /// <summary>
+        /// The radio everybody starts with is the first of its kinds: a voice that took "nothing changed" for it had no shifter
+        /// and threw every frame.
+        /// </summary>
+        [Test]
+        public void EveryRadioPlaysFromTheFirstFrame()
+        {
+            if (!VoiceNative.Available) Assert.Ignore("StealthVoice plugin not available on this platform");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Prefabs/Sensors/SensorRelay.prefab");
+            const System.Reflection.BindingFlags own = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            foreach (RadioKind kind in System.Enum.GetValues(typeof(RadioKind)))
+            {
+                var relay = Object.Instantiate(prefab);
+                try
+                {
+                    var voice = relay.GetComponentInChildren<VoicePlayback>(true);
+                    voice.FakedRadio = kind;
+                    typeof(VoicePlayback).GetMethod("Awake", own).Invoke(voice, null);
+                    Assert.DoesNotThrow(() => typeof(VoicePlayback).GetMethod("Update", own).Invoke(voice, null), $"{kind}");
+                }
+                finally { Object.DestroyImmediate(relay); }
+            }
+        }
+
         /// <summary>Feeds a height track (one value per 60 fps frame) and counts the events.</summary>
         static (int jumps, int lands) Fly(params float[] heights)
         {

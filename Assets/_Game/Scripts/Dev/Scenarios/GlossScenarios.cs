@@ -15,6 +15,7 @@ using System;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine;
+using UnityEngine.AI;
 using static Stealth.Dev.DevAutomation;
 using static Stealth.Dev.GpuScenarios;
 using static Stealth.Dev.ThemedScenarios;
@@ -93,6 +94,74 @@ namespace Stealth.Dev
                 ("g_no_screen_full_s60", () => Both(ScreenReflections(0f), ProbesAt(1f), Polished(0.6f))),
                 ("h_no_screen_full_s90", () => Both(ScreenReflections(0f), ProbesAt(1f), Polished(0.9f))),
             });
+        }
+
+        static readonly RobotKind[] s_Looked =
+        {
+            RobotKind.Worker, RobotKind.Drone, RobotKind.Spider, RobotKind.Listener, RobotKind.Salesman, RobotKind.Repairman,
+            RobotKind.Exterminator, RobotKind.Driller, RobotKind.Banshee, RobotKind.Thumper, RobotKind.Guard, RobotKind.Nurse, RobotKind.Polluter, // (last: its puddle stays)
+        };
+        GameObject m_Bot;
+
+        /// <summary>
+        /// The scenario "botlooks" (2026-12-29): each robot (-bots Guard,Drone: only these) stands in a lit room (as in "steel":
+        /// -kinds, -housekind), seen from near by: as it is, without the screen's reflections, that with its own materials taking
+        /// nothing from the room's picture. The polluter stands in a puddle of its goo.
+        /// </summary>
+        internal IEnumerator BotLooksScenario()
+        {
+            var only = Opt("bots");
+            var variants = new List<(string, Func<Action>)>();
+            foreach (var kind in s_Looked)
+            {
+                if (!string.IsNullOrEmpty(only) && Array.IndexOf(only.Split(','), kind.ToString()) < 0) continue;
+                variants.Add(($"{kind}_a_now", () => { StandBot(kind); return null; }));
+                variants.Add(($"{kind}_b_no_screen", () => ScreenReflections(0f)));
+                variants.Add(($"{kind}_c_no_screen_no_room", () => Both(ScreenReflections(0f), BotMirrors(false))));
+            }
+            return Auto.RoomExport.RoomShots("botlooks", false, variants.ToArray());
+        }
+
+        /// <summary>The robot looked at, in place of the one before, on the shown room's widest free floor, the player before it.</summary>
+        void StandBot(RobotKind kind)
+        {
+            if (m_Bot != null) Session.Despawn(m_Bot);
+            else foreach (var d in Detector.All.ToArray()) Session.Despawn(d.gameObject); // (the house's own would walk into the picture)
+            var b = s_ShotRoom.Bounds;
+            float floor = s_ShotRoom.Center.y, best = -1f;
+            Vector3 stage = s_ShotRoom.Center, eye = stage;
+            for (float x = b.xMin + 0.8f; x < b.xMax - 0.8f; x += 0.4f)
+                for (float z = b.yMin + 0.8f; z < b.yMax - 0.8f; z += 0.4f)
+                {
+                    if (!NavMesh.SamplePosition(new Vector3(x, floor, z), out var at, 0.3f, NavMesh.AllAreas) || !NavMesh.FindClosestEdge(at.position, out var edge, NavMesh.AllAreas)) continue;
+                    float free = Mathf.Min(edge.distance, 1.5f);
+                    if (free <= best) continue;
+                    for (int k = 0; k < 16; k++)
+                    {
+                        var from = at.position + Quaternion.Euler(0f, k * 45f, 0f) * Vector3.forward * (k < 8 ? 2.3f : 1.7f);
+                        if (!b.Contains(new Vector2(from.x, from.z)) || NavMesh.Raycast(at.position, from, out _, NavMesh.AllAreas)) continue;
+                        (best, stage, eye) = (free, at.position, from);
+                        break;
+                    }
+                }
+            if (best < 0f) { m_Bot = null; Log($"botlooks: no free floor for {kind} in {s_ShotRoom.Type} {s_ShotRoom.Id}"); return; }
+            m_Bot = GameManager.Instance.SpawnRobotServer(kind, stage, Quaternion.LookRotation(Flat(eye - stage)) * Quaternion.Euler(0f, 25f, 0f));
+            Log($"botlooks: {kind} at {stage}, free {best:0.0} m, {(m_Bot == null ? "no prefab" : $"{m_Bot.GetComponentsInChildren<Renderer>().Count(r => r.enabled)} renderers")}");
+            if (m_Bot == null) return;
+            if (m_Bot.GetComponentInChildren<WasherBody>(true) is { } washer && washer.FloorPrefab != null)
+                GooSheet.Pour(washer.FloorPrefab, stage, stage + Flat(eye - stage).normalized * 0.7f, GooFlow.Volume(1f), 120f);
+            LookFrom(eye, stage + Vector3.up * 0.75f);
+        }
+
+        /// <summary>Whether the robot looked at takes anything from the room's picture (its shared materials: put back after).</summary>
+        Action BotMirrors(bool on)
+        {
+            if (m_Bot == null) return null;
+            var was = m_Bot.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials).Where(m => m != null && MaterialGloss.Lit(m)).Distinct()
+                .Select(m => (m, on: !m.IsKeywordEnabled(MaterialGloss.NoMirrorKeyword))).ToList();
+            Log($"botlooks: {string.Join(", ", was.Select(w => $"{w.m.name} {(w.on ? "mirrors" : "matt")}"))}");
+            foreach (var (m, _) in was) SheensScenarios.SetMirror(m, on);
+            return () => { foreach (var (m, mirrored) in was) SheensScenarios.SetMirror(m, mirrored); };
         }
 
         /// <summary>The shown room's picture taken anew, all of it in this frame, its lamps as they were.</summary>
@@ -302,6 +371,7 @@ namespace Stealth.Dev
                 foreach (var m in materials)
                 {
                     if (!MaterialGloss.Lit(m) || m.name.StartsWith("CarGlass") || m.name.StartsWith("ClinicDoorBaked")) continue;
+                    if (m.shader.name == MaterialGloss.RoomLitShader && m.IsKeywordEnabled("_METALLICSPECGLOSSMAP")) continue; // (told pixel from pixel by the shader)
                     var (smoothness, metal) = MaterialGloss.Of(m);
                     bool mirrors = smoothness >= from || metal >= RoomProbes.MirrorMetal;
                     if (mirrors) { m.DisableKeyword(MaterialGloss.NoMirrorKeyword); on++; } else { m.EnableKeyword(MaterialGloss.NoMirrorKeyword); off++; }

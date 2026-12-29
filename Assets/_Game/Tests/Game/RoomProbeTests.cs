@@ -147,14 +147,24 @@ namespace Stealth.Tests
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                 if (!MaterialGloss.Lit(m) || m.name is "CarGlass" or "ClinicDoorBaked") continue; // (their own: AssetBuilder.s_OwnMirror)
                 var (smoothness, metal) = MaterialGloss.Of(m);
-                bool should = RoomProbes.Mirrors(smoothness, metal);
+                bool should = MaterialGloss.Mirrors(m);
                 // (a material right at the line may read a hair differently on another graphics card)
                 if (Mathf.Abs(smoothness - RoomProbes.MirrorFrom) < 0.02f || Mathf.Abs(metal - RoomProbes.MirrorMetal) < 0.02f) continue;
-                Assert.AreEqual(!should, m.IsKeywordEnabled(MaterialGloss.NoMirrorKeyword), $"{path}: smoothness {smoothness:0.00}, metal {metal:0.00} — run the asset build (AssetBuilder.OnlyGlossMirrors)");
+                Assert.AreEqual(!should, m.IsKeywordEnabled(MaterialGloss.NoMirrorKeyword), $"{path}: smoothness {smoothness:0.00}, metal {metal:0.00}, gloss or metal in {MaterialGloss.Part(m):0.00} of it — run the asset build (AssetBuilder.OnlyGlossMirrors)");
                 if (should) mirrors++; else matt++;
             }
             Assert.Greater(mirrors, 10, "nothing mirrors its room");
             Assert.Greater(matt, 10, "everything mirrors its room");
+        }
+
+        [Test, Category("Assets")]
+        public void AGuardsSteelMirrorsItsRoomThoughItsPaintIsMatt()
+        {
+            var m = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(AssetDatabase.FindAssets("GuardBody t:Material", new[] { "Assets/_Game" })[0]));
+            var (smoothness, metal) = MaterialGloss.Of(m);
+            Assert.IsFalse(RoomProbes.Mirrors(smoothness, metal), "matt on the whole");
+            Assert.Greater(MaterialGloss.Part(m), RoomProbes.MirrorPart);
+            Assert.IsFalse(m.IsKeywordEnabled(MaterialGloss.NoMirrorKeyword), "run the asset build (MirrorsBuilder.OnlyGlossMirrors)");
         }
 
         [Test]

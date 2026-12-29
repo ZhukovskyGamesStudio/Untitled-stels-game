@@ -715,6 +715,7 @@ namespace Stealth.Dev
             m_Scenarios["roomexport"] = RoomExport.RoomExportScenario;
             m_Scenarios["tasklight"] = RoomExport.TaskLightScenario;
             m_Scenarios["gloss"] = Gloss.GlossScenario;
+            m_Scenarios["botlooks"] = Gloss.BotLooksScenario;
             m_Scenarios["steel"] = Gloss.SteelScenario;
             m_Scenarios["fixture"] = Fixture.FixtureScenario;
             m_Scenarios["layouts"] = Layouts.LayoutsScenario;

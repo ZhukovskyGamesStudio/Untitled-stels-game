@@ -1,3 +1,4 @@
+// (lighting includes as of 2026-12-29 a: GooForward.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl — a line to change when only an include did, so that builds see it)
 // The polluter's goo: a thick green liquid with a round edge, a wet shine and a little washing-powder froth. One shader for the
 // puddle that spreads over the house (GooSheet: the mesh says how deep it is) and for what runs down the machine itself — the
 // film from its tub, the stream out of its drum, the pool in the tub (WasherBody says how far each has run). Where there is no

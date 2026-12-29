@@ -48,7 +48,7 @@ namespace Stealth.Audio
         VoiceShifter m_Shifter;
         PitchFinder m_Finder;
         readonly RadioTune m_Tune = new();
-        RadioKind m_Radio;
+        RadioKind? m_Radio; // (none yet: the first frame sets its way up, whichever radio it is)
         float m_BentPaced;
         readonly float[] m_Bent = new float[VoiceNative.Frame];
         readonly float[] m_Pcm = new float[VoiceNative.Frame];

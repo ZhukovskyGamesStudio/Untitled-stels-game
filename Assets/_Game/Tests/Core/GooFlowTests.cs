@@ -275,6 +275,8 @@ namespace Stealth.Tests
             at.y = LevelLayout.FloorY(stair.Floor) + LevelMetrics.FloorHeight / 2f;
             var mesh = new GooMesh();
             mesh.Build(Poured(house, at, 12f));
+            // the steps are bare: the goo lies close on them, not as high as over a floor's finish
+            Assert.IsTrue(Enumerable.Range(0, mesh.Places.Count).Any(i => mesh.Normals[i].y > 0.5f && Mathf.Abs(mesh.Places[i].y - at.y) < 0.005f), "on the landing itself");
             int hung = 0;
             for (int t = 0; t < mesh.Triangles.Count; t += 3)
             {

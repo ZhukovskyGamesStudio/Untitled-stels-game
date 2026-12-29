@@ -123,8 +123,7 @@ namespace Stealth.EditorTools
         /// </summary>
         internal static bool GlossMirror(Material m, out bool mirrors)
         {
-            var (smoothness, metal) = MaterialGloss.Of(m);
-            mirrors = RoomProbes.Mirrors(smoothness, metal);
+            mirrors = MaterialGloss.Mirrors(m);
             if (m.IsKeywordEnabled(MaterialGloss.NoMirrorKeyword) == !mirrors &&
                 (!m.HasProperty(MaterialGloss.MirrorProperty) || Mathf.Approximately(m.GetFloat(MaterialGloss.MirrorProperty), mirrors ? 1f : 0f))) return true;
             if (m.HasProperty(MaterialGloss.MirrorProperty)) m.SetFloat(MaterialGloss.MirrorProperty, mirrors ? 1f : 0f);

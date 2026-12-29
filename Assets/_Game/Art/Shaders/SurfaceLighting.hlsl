@@ -541,11 +541,22 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     // (a reflected ray that a bevel or a normal map turns into the surface itself sees the surface, not the room)
     float horizon = saturate(1.0 + dot(dominant, normalize(inputData.geometricNormalWS)));
     specOcclusion *= horizon * horizon;
+#ifdef STEALTH_MIRROR_BY_PIXEL
+    // (RoomProbes.MirrorFrom, MirrorMetal, pixel by pixel: on matt ones the room's picture is a veil and grain; what the
+    // screen has to mirror stays on all)
+    float mirrors = UseEnvironmentReflections() ? max(smoothstep(0.45, 0.6, surfaceData.smoothness), smoothstep(0.3, 0.5, surfaceData.metallic)) : 0.0;
+    float3 reflection = GlossyEnvironmentReflection(dominant, P, b.perceptualRoughness, 1.0, inputData.normalizedScreenSpaceUV, mirrors > 0.0);
+    UNITY_BRANCH
+    if (mirrors > 0.0 && mirrors < 1.0)
+        reflection = lerp(GlossyEnvironmentReflection(dominant, P, b.perceptualRoughness, 1.0, inputData.normalizedScreenSpaceUV, false), reflection, mirrors);
+#else
+    float mirrors = UseEnvironmentReflections() ? 1.0 : 0.0;
     float3 reflection = GlossyEnvironmentReflection(dominant, P, b.perceptualRoughness, 1.0, inputData.normalizedScreenSpaceUV);
+#endif
     // (a lift's steel walls mirror each other: no room's picture is taken in the cab, and it was black)
     int cab = StealthLiftCab(P, N);
     UNITY_BRANCH
-    if (cab >= 0 && UseEnvironmentReflections()) reflection = max(reflection, StealthLiftCabSeen(cab, dominant, b.perceptualRoughness));
+    if (cab >= 0 && mirrors > 0.0) reflection = max(reflection, mirrors * StealthLiftCabSeen(cab, dominant, b.perceptualRoughness));
 
     float3x3 basis = 0, invM = 0;
     UNITY_BRANCH
