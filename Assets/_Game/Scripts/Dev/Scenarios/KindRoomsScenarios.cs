@@ -99,6 +99,23 @@ namespace Stealth.Dev
                         yield return Shot($"h{h}_seed{l.Seed}_Plate_{p.Number}_{p.Title}_{(p.Over ? "over" : "beside")}_{far:0}m");
                         shots++;
                     }
+                // (KINDS=Entrance: the main door from the street, straight on and from either side)
+                if (wanted != null && wanted.Contains("Entrance") && l.Doorways.Find(d => d.Street == StreetDoor.Main) is { Street: StreetDoor.Main } main)
+                {
+                    var way = Flat(main.Position - l.Lobby.Center);
+                    var axis = main.Rotation * Vector3.forward;
+                    var outward = Vector3.Dot(axis, way) < 0f ? -axis : axis;
+                    foreach (float aside in new[] { 0f, -7f, 7f })
+                    {
+                        var stand = main.Position + outward * 9f + Vector3.Cross(Vector3.up, outward) * aside;
+                        stand.y = l.GroundY + 0.15f; // (over a lawn, solid 10 cm up)
+                        LookAtFrom(new Pose(stand, Quaternion.LookRotation(Flat(main.Position - stand))), main.Position + Vector3.up * 2f);
+                        yield return new WaitForSeconds(entered ? 1.6f : 6f);
+                        entered = true;
+                        yield return Shot($"h{h}_seed{l.Seed}_Entrance_{aside:0}");
+                        shots++;
+                    }
+                }
                 Log($"kindrooms: house {h} (seed {l.Seed}): {found} rooms of {only}");
             }
             Log($"kindrooms: {shots} shots");

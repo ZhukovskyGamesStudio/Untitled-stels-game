@@ -5,11 +5,11 @@ namespace Stealth.Level
     {
         /// <summary>A room of the brief.</summary>
         Room,
-        /// <summary>The ground floor's lobby, on the street at the street wing's start.</summary>
+        /// <summary>The ground floor's lobby, on the street wing's front (<see cref="HospitalEntrance"/>).</summary>
         Lobby,
         /// <summary>A stair core: at the street wing's start on the back side (two stairs side by side), across each wing's far end.</summary>
         Stairs,
-        /// <summary>A lift core: the visitors' beside the lobby's stairs, the beds' at the start of the first wing off the street wing.</summary>
+        /// <summary>A lift core: the visitors' beside the start's stairs or across from the lobby, the beds' at the start of the first wing off the street wing.</summary>
         Lift,
         /// <summary>A corridor: each wing's along it (a loop's two and what crosses its core), and the links through a side of the street wing to the wings off it.</summary>
         Corridor,

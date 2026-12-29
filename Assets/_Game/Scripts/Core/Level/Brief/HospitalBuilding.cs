@@ -40,13 +40,16 @@ namespace Stealth.Level
             for (int f = 0; f < brief.Floors; f++) floors.Add(brief.Departments.FindAll(d => d.Floor == f));
             int lobby = Mathf.CeilToInt(brief.Profile.LobbyFront * brief.Profile.LobbyDepth / (s.Cells(DepthClass.Standard) * Cell) - 0.001f);
 
-            // 1, 2. the shape: every one built; the seed picks among those that fit
+            // 1, 2. the shape: every one of the house's kind built; the seed picks among those that fit
+            bool clinic = brief.Profile.Character == HospitalCharacter.Clinic;
+            var entrance = Entrance(s, new System.Random(LevelRandom.Mix(brief.Seed, Salt.BriefEntrance, 0)));
             var built = new List<(HospitalMass mass, BuildingPlan plan, int over, float area, float fill, int bare)>();
             foreach (var m in HospitalMass.All)
             {
+                if (m.Weight(clinic) == 0) continue;
                 if (m.Backs >= 2 && !brief.Court) continue; // (the ground between two wings back is the court, closed by the corridor between them)
                 var court = m.Backs >= 2 ? FindCourt(brief, out _) : null; // (else the court is a room on a wing)
-                var plan = Build(brief, floors, lobby, Deal(floors, m, lobby, court, k), k, new System.Random(LevelRandom.Mix(brief.Seed, Salt.BriefMass, 1 + built.Count)));
+                var plan = Build(brief, floors, lobby, entrance, Deal(floors, m, lobby, court, k), k, new System.Random(LevelRandom.Mix(brief.Seed, Salt.BriefMass, 1 + built.Count)));
                 int longer = 0;
                 foreach (var w in plan.Wings) longer = Mathf.Max(longer, w.Length - k.Longest(m, w.Index));
                 float area = 0f, fill = 0f;
@@ -55,9 +58,9 @@ namespace Stealth.Level
                     area += plan.FloorArea(f);
                     fill = Mathf.Max(fill, plan.FillShare(f));
                 }
-                built.Add((m, plan, longer, area, fill, Bare(plan)));
+                built.Add((m, plan, longer, area, fill, Bare(plan) + (BackDoorElsewhere(plan) ? 1 : 0)));
             }
-            return Pick(built, k, new System.Random(LevelRandom.Mix(brief.Seed, Salt.BriefMass, 0)));
+            return Pick(built, clinic, k, new System.Random(LevelRandom.Mix(brief.Seed, Salt.BriefMass, 0)));
         }
 
         /// <summary>The wings no room of the brief lies in, counted on every floor they are built over (a corridor to a far stair and nothing else).</summary>
@@ -71,17 +74,21 @@ namespace Stealth.Level
             return bare;
         }
 
+        /// <summary>Is the back door another department's: none of the services' rooms left on a facade (all of them in a loop's core)?</summary>
+        static bool BackDoorElsewhere(BuildingPlan plan) =>
+            plan.Doors.Exists(d => d.Kind == StreetDoor.Plain && d.Space.Department.Unit != HospitalUnit.Services);
+
         /// <summary>How much longer than its longest a wing may come out once its rooms are laid, cells (4 m).</summary>
         const int LengthSlack = 8;
 
         /// <summary>
         /// The house's shape out of all built: those whose wings keep to their longest (<see cref="LengthSlack"/>; none: the one
         /// least too long), with no floor left more than <see cref="StreetWingSettings.MostFill"/> to fillers (none: the one with
-        /// the least), the fewest wings without a room (<see cref="Bare"/>) and whose floors together are within <see cref="StreetWingSettings.ShapeWaste"/> of the smallest of
+        /// the least), the fewest wings without a room (<see cref="Bare"/>; a back door that is not the services' counts as one, <see cref="BackDoorElsewhere"/>) and whose floors together are within <see cref="StreetWingSettings.ShapeWaste"/> of the smallest of
         /// them; one of their names picked (by <see cref="HospitalMass.Weight"/>), then one of its layouts, one with corridors
         /// that go round where any fits.
         /// </summary>
-        static BuildingPlan Pick(List<(HospitalMass mass, BuildingPlan plan, int over, float area, float fill, int bare)> built, Kit k, System.Random rng)
+        static BuildingPlan Pick(List<(HospitalMass mass, BuildingPlan plan, int over, float area, float fill, int bare)> built, bool clinic, Kit k, System.Random rng)
         {
             int over = int.MaxValue;
             foreach (var b in built) over = Mathf.Min(over, b.over);
@@ -97,7 +104,7 @@ namespace Stealth.Level
             var names = new List<string>(); // (each as many times as it weighs)
             foreach (var b in fit)
                 if (!names.Contains(b.mass.Name))
-                    for (int i = 0; i < b.mass.Weight; i++) names.Add(b.mass.Name);
+                    for (int i = 0; i < b.mass.Weight(clinic); i++) names.Add(b.mass.Name);
             string name = names[rng.Next(names.Count)];
             var layouts = fit.FindAll(b => b.mass.Name == name);
             var round = layouts.FindAll(b => b.mass.Round);
@@ -106,7 +113,7 @@ namespace Stealth.Level
         }
 
         /// <summary>The house in one shape: steps 3 to 5.</summary>
-        static BuildingPlan Build(HouseBrief brief, List<List<BriefDepartment>> floors, int lobby, Dealt dealt, Kit k, System.Random rng)
+        static BuildingPlan Build(HouseBrief brief, List<List<BriefDepartment>> floors, int lobby, HospitalEntrance entrance, Dealt dealt, Kit k, System.Random rng)
         {
             var s = k.S;
             var (mass, groups, lengths) = (dealt.Mass, dealt.Groups, dealt.Lengths);
@@ -136,7 +143,7 @@ namespace Stealth.Level
                     Across = w == 0 ? Vector2Int.up : Vector2Int.right,
                 });
             }
-            Place(plan, mass, lengths[0], lobby, k, dealt.Court != null, rng);
+            Place(plan, mass, lengths, lobby, entrance, k, dealt.Court != null, rng);
 
             // 4. the rooms, floor by floor; each wing as long as its longest floor
             var laid = new List<Side[][]>();
@@ -160,7 +167,8 @@ namespace Stealth.Level
                 foreach (var sides in laid)
                     foreach (var side in sides[w]) end = Mathf.Max(end, side.End);
                 var wing = plan.Wings[w];
-                int least = w == 0 ? End(plan) : k.Shortest(mass, w) - k.Stairs;
+                int least = w == 0 ? Mathf.Max(End(plan), Mathf.Max(plan.LobbyAt + lobby, plan.LiftAt + k.Lift)) : k.Shortest(mass, w) - k.Stairs;
+                if (plan.Court != null && w > 0 && !mass.Forward[w]) least = Mathf.Max(least, plan.BridgeAt + k.Corridor);
                 wing.Length = Mathf.Max(end, least) + k.Stairs;
                 // (a crossing placed by the estimate that would run into the far stairs: they close the loop there)
                 foreach (var sides in laid)
@@ -288,7 +296,7 @@ namespace Stealth.Level
             var widths = new int[m.Wings];
             for (int w = 1; w < m.Wings; w++) widths[w] = k.Width(m, w);
             var least = new float[m.Wings];
-            least[0] = m.Least(widths, k.BackFrom, k.ForwardFrom(lobby), k.Gap, k.Stairs);
+            least[0] = m.Least(widths, k.BackFrom, k.ForwardFrom(lobby), k.MinWidth, k.Gap, k.Stairs);
             for (int w = 1; w < m.Wings; w++) least[w] = k.Shortest(m, w);
             return least;
         }
@@ -460,20 +468,63 @@ namespace Stealth.Level
 
         /// <summary>
         /// Where the wings off the street wing stand along it (<see cref="HospitalMass.Places"/>), the street wing about
-        /// <paramref name="estimate"/> long or as long as they need. Their length comes later.
+        /// as long as its estimate (<paramref name="lengths"/>) or as they need; their length comes later. Then where its lobby
+        /// stands on it (<see cref="HospitalEntrance"/>), the visitors' lift across the corridor from it, and how far back the court's corridor runs.
         /// </summary>
-        static void Place(BuildingPlan plan, HospitalMass mass, float estimate, int lobby, Kit k, bool court, System.Random rng)
+        static void Place(BuildingPlan plan, HospitalMass mass, float[] lengths, int lobby, HospitalEntrance entrance, Kit k, bool court, System.Random rng)
         {
             var street = plan.Wings[0];
             street.Origin = Vector2Int.zero;
             var widths = new int[mass.Wings];
             for (int w = 1; w < mass.Wings; w++) widths[w] = plan.Wings[w].Width;
             int first = k.BackFrom, front = k.ForwardFrom(lobby); // (no corridor to a wing through the start's cores or the lobby)
-            int length = Mathf.Max(Mathf.CeilToInt(estimate), mass.Least(widths, first, front, k.Gap, k.Stairs));
+            int length = Mathf.Max(Mathf.CeilToInt(lengths[0]), mass.Least(widths, first, front, k.MinWidth, k.Gap, k.Stairs));
             var at = mass.Places(widths, first, front, length - k.Stairs, k.Gap, rng); // (at the end: flush with the far stairs' inner side)
             for (int w = 1; w < mass.Wings; w++) plan.Wings[w].Origin = new Vector2Int(at[w], mass.Forward[w] ? 0 : street.Width);
-            if (court)
-                plan.Court = new WingSpace { Kind = WingSpaceKind.Court, Wing = -1, Side = 1 }; // (its rectangle once the wings' lengths are known)
+            if (mass.Embraces) entrance = HospitalEntrance.Middle;
+            if (entrance == HospitalEntrance.Middle) plan.LobbyAt = mass.LobbyAt(at, widths, lobby, k.MinWidth, length - k.Stairs, k.S.LobbySpread, rng);
+            plan.Entrance = entrance == HospitalEntrance.Middle && plan.LobbyAt == 0 ? HospitalEntrance.Corner : entrance;
+            plan.LiftAt = LiftAt(plan, plan.LobbyAt + lobby / 2, length - k.Stairs, k);
+            if (!court) return;
+            var (a, b) = Joined(plan);
+            plan.BridgeAt = mass.Quad ? Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(lengths[a.Index], lengths[b.Index])) - k.Stairs - k.Corridor, k.Bridge, Mathf.Max(k.Bridge, Cells(k.S.QuadTo))) : k.Bridge;
+            plan.Court = new WingSpace { Kind = WingSpaceKind.Court, Wing = -1, Side = 1 }; // (its rectangle once the wings' lengths are known)
+        }
+
+        /// <summary>
+        /// Where the visitors' lift stands on the street wing's back side: beside the stair core when the lobby is at the
+        /// start, else as near across from the lobby's <paramref name="middle"/> as the corridors to the wings back leave it, right
+        /// against one of them or the core, or with room for a room between.
+        /// </summary>
+        static int LiftAt(BuildingPlan plan, int middle, int end, Kit k)
+        {
+            if (plan.LobbyAt == 0) return k.Core;
+            bool Free(int at)
+            {
+                bool Clear(int from, int to) => // (a fixed place on the same side: flush with it, or a room's width off)
+                    at == to || at >= to + k.MinWidth || at + k.Lift == from || at + k.Lift + k.MinWidth <= from;
+                if (!Clear(0, k.Core) || !Clear(end, end + k.Stairs)) return false;
+                foreach (var w in plan.Wings)
+                    if (w.Index > 0 && w.Along.y > 0)
+                        for (int c = 0; c < w.Corridors; c++)
+                            if (!Clear(w.Origin.x + w.CorridorFrom(c), w.Origin.x + w.CorridorFrom(c) + w.CorridorWidth)) return false;
+                return true;
+            }
+            int want = Mathf.Max(k.Core, middle - k.Lift / 2);
+            for (int off = 0; off < end; off++)
+            {
+                if (Free(want - off)) return want - off;
+                if (Free(want + off)) return want + off;
+            }
+            return k.Core;
+        }
+
+        /// <summary>Where the house wants its entrance, by the weights <see cref="StreetWingSettings.Entrances"/>.</summary>
+        static HospitalEntrance Entrance(StreetWingSettings s, System.Random rng)
+        {
+            var w = s.Entrances;
+            float roll = (float)rng.NextDouble() * (w.x + w.y + w.z);
+            return roll < w.x ? HospitalEntrance.Corner : roll < w.x + w.y ? HospitalEntrance.Middle : HospitalEntrance.Gable;
         }
 
         /// <summary>
@@ -531,8 +582,8 @@ namespace Stealth.Level
         {
             var (a, b) = Joined(plan);
             int from = a.Origin.x + a.Width, back = plan.Wings[0].Width;
-            plan.Court.Rect = new RectInt(from, back, b.Origin.x - from, k.Bridge);
-            plan.Bridge = new RectInt(from, back + k.Bridge, b.Origin.x - from, k.Corridor);
+            plan.Court.Rect = new RectInt(from, back, b.Origin.x - from, plan.BridgeAt);
+            plan.Bridge = new RectInt(from, back + plan.BridgeAt, b.Origin.x - from, k.Corridor);
         }
 
         // ---- laying the rooms -----------------------------------------------------------------------------------------
@@ -583,9 +634,9 @@ namespace Stealth.Level
         {
             if (wing.Index == 0)
             {
-                if (floor == 0) sides[0].Fix(0, lobby, WingSpaceKind.Lobby);
+                if (floor == 0) sides[0].Fix(plan.LobbyAt, plan.LobbyAt + lobby, WingSpaceKind.Lobby);
                 sides[1].Fix(0, k.Core, WingSpaceKind.Stairs);
-                sides[1].Fix(k.Core, k.Core + k.Lift, WingSpaceKind.Lift);
+                sides[1].Fix(plan.LiftAt, plan.LiftAt + k.Lift, WingSpaceKind.Lift);
                 for (int w = 1; w < plan.Wings.Count; w++)
                 {
                     var other = plan.Wings[w];
@@ -601,8 +652,8 @@ namespace Stealth.Level
             if (plan.Court != null && !top)
             {
                 var (a, b) = Joined(plan);
-                if (wing == a) sides[1].Fix(k.Bridge, k.Bridge + k.Corridor, WingSpaceKind.Corridor);
-                if (wing == b) sides[0].Fix(k.Bridge, k.Bridge + k.Corridor, WingSpaceKind.Corridor);
+                if (wing == a) sides[1].Fix(plan.BridgeAt, plan.BridgeAt + k.Corridor, WingSpaceKind.Corridor);
+                if (wing == b) sides[0].Fix(plan.BridgeAt, plan.BridgeAt + k.Corridor, WingSpaceKind.Corridor);
             }
             for (int side = 2; side < wing.Sides; side++)
             {
@@ -881,7 +932,14 @@ namespace Stealth.Level
         {
             var ground = plan.Floors[0];
             foreach (var s in ground)
-                if (s.Kind == WingSpaceKind.Lobby && Facade(plan, s, out var cell, out var dir))
+                if (s.Kind != WingSpaceKind.Lobby) continue;
+                else if (plan.Entrance == HospitalEntrance.Gable)
+                {
+                    // the street runs along the wing's end: the door in the middle of the lobby's wall there
+                    var w = plan.Wings[0];
+                    plan.Doors.Add(new BuildingDoor { Cell = w.Rect(0, w.FrontDepth / 2, 1, 1).min, Out = -w.Along, Kind = StreetDoor.Main, Space = s });
+                }
+                else if (Facade(plan, s, out var cell, out var dir))
                     plan.Doors.Add(new BuildingDoor { Cell = cell, Out = dir, Kind = StreetDoor.Main, Space = s });
             WingSpace emergency = null, back = null, filler = null, ambulances = null, other = null;
             foreach (var s in ground)

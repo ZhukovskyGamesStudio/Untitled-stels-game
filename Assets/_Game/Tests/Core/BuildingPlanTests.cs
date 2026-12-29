@@ -200,7 +200,8 @@ namespace Stealth.Tests
                         var lobby = p.Floor(0).Single(s => s.Kind == WingSpaceKind.Lobby);
                         var street = p.Wings[0];
                         int front = street.Along.x * lobby.Rect.width; // (along the street, mirrored or not)
-                        Assert.AreEqual((0, street.Rect(0, 0, Mathf.Abs(front), street.FrontDepth)), (lobby.Wing, lobby.Rect), $"hospital {b.Seed}: the lobby not at the street wing's start");
+                        Assert.AreEqual((0, street.Rect(p.LobbyAt, 0, Mathf.Abs(front), street.FrontDepth)), (lobby.Wing, lobby.Rect), $"hospital {b.Seed}: the lobby not on the street wing's front");
+                        Assert.AreEqual(p.Entrance == HospitalEntrance.Middle, p.LobbyAt > 0, $"hospital {b.Seed}: the lobby's place");
                         Assert.AreEqual(p.Mirrored ? -1 : 1, street.Along.x, $"hospital {b.Seed}: mirrored");
                         Assert.GreaterOrEqual(lobby.Area + 0.01f, b.Profile.LobbyFront * b.Profile.LobbyDepth, $"hospital {b.Seed}: the lobby too small");
                     }
@@ -292,8 +293,8 @@ namespace Stealth.Tests
             var plans = Buildings().Select(x => x.plan).ToList();
             var shapes = plans.GroupBy(p => p.Mass).ToDictionary(g => g.Key, g => g.Count());
             string list = string.Join(", ", shapes.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}"));
-            Assert.GreaterOrEqual(shapes.Count, 7, $"shapes: {list}");
-            Assert.LessOrEqual(shapes.Values.Max(), plans.Count * 0.35f, $"one shape too often: {list}");
+            Assert.GreaterOrEqual(shapes.Count, 10, $"shapes: {list}");
+            Assert.LessOrEqual(shapes.Values.Max(), plans.Count * 0.28f, $"one shape too often: {list}");
             Assert.That(plans.Count(p => p.Mirrored), Is.InRange(plans.Count * 0.35f, plans.Count * 0.65f), "mirrored");
             foreach (var p in plans.Where(p => p.Court != null))
             {
@@ -302,6 +303,40 @@ namespace Stealth.Tests
                     foreach (var d in Steps)
                         if (!p.Court.Rect.Contains(c + d)) Assert.IsTrue(p.Inside(c + d), $"{p.Mass}: the court open at {c + d}");
             }
+        }
+
+        [Test]
+        public void TheLobbyStandsAtACornerInTheMiddleOrAtTheNarrowEnd()
+        {
+            var entrances = new Dictionary<HospitalEntrance, int>();
+            foreach (var (b, p) in Buildings())
+            {
+                entrances[p.Entrance] = (entrances.TryGetValue(p.Entrance, out int had) ? had : 0) + 1;
+                var street = p.Wings[0];
+                var main = p.Doors.Single(d => d.Kind == StreetDoor.Main);
+                Assert.AreEqual(p.Entrance == HospitalEntrance.Gable ? -street.Along : -street.Across, main.Out, $"hospital {b.Seed} ({p.Mass}, {p.Entrance}): the main door's side");
+                if (p.Entrance != HospitalEntrance.Middle) continue;
+                var lobby = main.Space.Rect;
+                var lift = p.Floor(0).Single(s => s.Kind == WingSpaceKind.Lift && s.Wing == 0).Rect;
+                Assert.IsTrue(lift.xMin < lobby.xMax && lift.xMax > lobby.xMin, $"hospital {b.Seed} ({p.Mass}): the lift not across from the lobby");
+                // rooms, or a wing's corridor, on both sides of it
+                foreach (var s in new[] { new Vector2Int(lobby.xMin - 1, lobby.yMin), new Vector2Int(lobby.xMax, lobby.yMin) })
+                    Assert.IsTrue(street.Bounds.Contains(s) && p.Floor(0).Any(x => x.Rect.Contains(s) && x.Kind != WingSpaceKind.Stairs), $"hospital {b.Seed} ({p.Mass}): the lobby at the front's end");
+            }
+            foreach (HospitalEntrance e in System.Enum.GetValues(typeof(HospitalEntrance)))
+                Assert.GreaterOrEqual(entrances.TryGetValue(e, out int n) ? n : 0, Seeds * 0.12f, $"{e}: {string.Join(", ", entrances)}");
+        }
+
+        [Test]
+        public void ClinicsAreCompactHospitalsAreNot()
+        {
+            var clinics = new HashSet<string>();
+            var hospitals = new HashSet<string>();
+            foreach (var (b, p) in Buildings()) (b.Profile.Character == HospitalCharacter.Clinic ? clinics : hospitals).Add(p.Mass);
+            CollectionAssert.IsSubsetOf(clinics, new[] { "block", "ell", "tee", "jay", "u", "quad" }, "clinics");
+            CollectionAssert.DoesNotContain(hospitals, "block", "hospitals");
+            Assert.GreaterOrEqual(clinics.Count, 5, string.Join(", ", clinics));
+            Assert.GreaterOrEqual(hospitals.Count, 9, string.Join(", ", hospitals));
         }
 
         [Test]

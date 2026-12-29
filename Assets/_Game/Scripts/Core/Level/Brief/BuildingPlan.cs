@@ -11,13 +11,20 @@ namespace Stealth.Level
     /// </summary>
     public sealed class BuildingPlan
     {
-        /// <summary>The shape's name (<see cref="HospitalMass"/>): "block", "ell", "tee", "jay", "u", "f", "zed", "cross" or "aitch".</summary>
+        /// <summary>The shape's name (<see cref="HospitalMass"/>): "block", "ell", "tee", "jay", "u", "quad", "f", "zed", "cross", "embrace", "aitch" or "wye".</summary>
         public string Mass { get; internal set; }
         public List<BuildingWing> Wings { get; } = new();
         /// <summary>Each floor's spaces, the ground floor first.</summary>
         public List<List<WingSpace>> Floors { get; } = new();
         public List<BuildingDoor> Doors { get; } = new();
-        /// <summary>Turned over left to right: the lobby at the street's right end.</summary>
+        /// <summary>Where it is entered from the street.</summary>
+        public HospitalEntrance Entrance { get; internal set; }
+        /// <summary>How far along the street wing its lobby and the visitors' lift start, cells.</summary>
+        public int LobbyAt { get; internal set; }
+        internal int LiftAt { get; set; }
+        /// <summary>How far back from the street wing the corridor past the court runs, cells (<see cref="Bridge"/>).</summary>
+        internal int BridgeAt { get; set; }
+        /// <summary>Turned over left to right: the street wing's start at the street's right end.</summary>
         public bool Mirrored { get; internal set; }
         /// <summary>The light court: the open yard between two wings on the ground floor (null: none, or it is a room).</summary>
         public WingSpace Court { get; internal set; }

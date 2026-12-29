@@ -147,24 +147,37 @@ waiting hall, `CourtArea` for the court: real 24–56 and 36–80 m², as big as
 ## 2. Massing
 
 The building's shape comes from the brief (`HospitalBuilding.Plan` → `BuildingPlan`, stages 3 and 5): a street wing along
-the street with the lobby at its start, and up to three more wings off it. `HospitalMass` lists the shapes:
+the street with the lobby on it, and up to three more wings off it. `HospitalMass` lists the shapes:
 
 | Shape | Wings off the street wing |
 | --- | --- |
 | block | none: the street wing alone, thick (always a loop) |
 | ell, tee | one back, at its far end or in its middle |
-| jay | one forward, at its far end (the main door in a forecourt; at most `ForwardLength` 18 m) |
+| jay | one forward, at its far end (the main door in a forecourt; at most `ForwardLength` 32 m) |
 | u, f | two back, at its start and end, or in its middle and at its end; the court between them |
+| quad | as u, but joined about at the longer wing's far end (`QuadTo` 26 m at most): a deep yard closed all round |
 | zed, cross | one forward and one back, at the two ends or about across from each other |
+| embrace | two forward, at its start and end: the lobby between them behind a forecourt |
 | aitch | one forward, two back with the court between them |
+| wye | two forward round the forecourt, one back in the middle |
+
+A dental or eye clinic takes only the compact ones (block, ell, tee, jay, u, quad), a hospital any but the block
+(`HospitalMass.Weight`: a weight for each of the two).
+
+**The entrance** (`HospitalEntrance`, stream `Salt.BriefEntrance`, weights `StreetWingSettings.Entrances`): the lobby at the
+front's corner; in the front's middle, a room or a wing on both sides of it (`BuildingPlan.LobbyAt`; the visitors' lift goes
+with it, across the corridor, `LiftAt`; always in the embrace and the wye, elsewhere where the wings forward leave room);
+or at the wing's narrow end (`Gable`): the main door in that end, the street along it, the house going back from it. The
+stair core stays at the wing's start in all three.
 
 Each shape comes in several layouts of its wings (which are loops, below). Every shape in every layout is really built —
 a few milliseconds each — and the seed (stream `Salt.BriefMass`) picks among those that fit: no wing more than 4 m past
-`StreetWingSettings.MaxWingLength` (60 m), no floor more than `MostFill` (a third) fillers, the fewest wings
-without a room of the brief on some floor (`Bare`: a corridor to a far stair and nothing else read as empty), all floors together at most
+`StreetWingSettings.MaxWingLength` (66 m), no floor more than `MostFill` (a third) fillers, the fewest wings
+without a room of the brief on some floor (`Bare`: a corridor to a far stair and nothing else read as empty; a back door left to
+another department than the services counts as one more), all floors together at most
 `ShapeWaste` (a quarter) bigger than the tightest (where no shape keeps to a limit, the nearest to it); first a name, by its weight (`HospitalMass.Weight`: the shapes that
 seldom fit weigh more), then a layout, one with corridors that go round where any fits. Half the houses are turned over left
-to right. So over many seeds no shape is more than a fifth of the hospitals (user, 2026-12-21: the old generator's buildings
+to right. So over many seeds no shape is much more than a fifth of the hospitals (user, 2026-12-21: the old generator's buildings
 varied more; its seven masses were the measure).
 
 Each floor's rooms, in the brief's order (departments in order, each department's deep
@@ -237,7 +250,7 @@ Fixed points, placed by the massing: the lobby on the street front; stair cores 
 least two ways down from every floor, far apart: today's `WaysUpOk` becomes this rule); lift cores by the lobby (visitors) and
 on the clinical side (beds), their landings opening onto corridors (`LiftPlanner.Seal`); the outer doors, the emergency door into
 the emergency department (`OuterDoors`). Departments fill the stretches between fixed points; one may be split round a core, never
-by another department. As built in stage 3: the stair core and the visitors' lift at the street wing's start on its back side,
+by another department. As built in stage 3: the stair core at the street wing's start on its back side, the visitors' lift by it or across from a lobby in the middle,
 a stair core across every wing's far end, the beds' lift at the start of the first wing off the street wing; a corridor through the street
 wing's side to each wing off it; the doors to the street (`BuildingPlan.Doors`): the lobby's, the emergency department's
 first room with a facade, the back of the house's last living room with one. The sloped vent risers' strips stay with
