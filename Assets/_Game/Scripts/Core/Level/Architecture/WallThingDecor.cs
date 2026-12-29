@@ -76,6 +76,8 @@ namespace Stealth.Level
             void Spot(Vector3 at, float half) => list.Add((LevelLayout.FloorOf(at.y), new Rect(at.x - half, at.z - half, 2f * half, 2f * half)));
             foreach (var s in UtilityPlan.SwitchSpots(layout, shell)) Spot(s.Position, 0.08f);
             foreach (var (at, _) in UtilityPlan.PanelSpots(layout, shell)) Spot(at, 0.36f);
+            foreach (var p in RoomPlates.Of(layout)) if (!p.Over) Spot(p.Position, RoomPlates.HalfWidth);
+            if (Wayfinding.Of(layout) is { } ways) foreach (var p in ways.Plates) Spot(p.Position, Wayfinding.PlateHalfWidth);
             foreach (var spawn in layout.RobotSpawns) if (spawn.Kind == RobotKind.LiveFloor) Spot(spawn.Position, LiveFloorPlan.BoxHalf + 0.06f);
             // what the house puts on its walls besides (the vault's consoles with their levers and lock display), and the
             // flights of stairs that run along a wall (a poster there was half behind the steps)

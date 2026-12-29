@@ -191,6 +191,11 @@ namespace Stealth.Level
                     s.Add(PropKind.NightTable, s.P(beds == 2 ? 0f : 0.82f, PropFootprints.BackOf(PropKind.NightTable)), s.Face);
                     return w + (beds == 1 ? 0.5f : 0f);
                 }
+                case AnchorOption.Smallest:
+                    // a ward with doors in three walls: the bed and its headwall alone, nearer the wall (clear of the headwall's call button; without it the room was no ward: 14 % of them)
+                    s.Add(PropKind.HospitalBed, s.P(0f, PropFootprints.BackOf(PropKind.HospitalBed) + 0.3f), s.Face);
+                    s.Add(PropKind.BedHeadwall, s.P(0f, PropFootprints.BackOf(PropKind.BedHeadwall)), s.Face, solid: false);
+                    return PropFootprints.FootprintOf(PropKind.HospitalBed).width + 0.1f;
             }
             return 0f;
         }

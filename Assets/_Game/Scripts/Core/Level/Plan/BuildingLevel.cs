@@ -331,11 +331,13 @@ namespace Stealth.Level
 
         /// <summary>
         /// A terrace's fire ladder: on one of its open sides over a facade that runs down to the street (not over the court,
-        /// another wing or a street door), its middle first, then along it half a metre at a time.
+        /// another wing or a street door), its middle first, then along it half a metre at a time; where a short terrace has no
+        /// such place, beside a plain street door (it has no canopy).
         /// </summary>
         static void FireLadder(HousePlan plan, PlanTerrace t)
         {
             var r = t.Cells;
+            foreach (bool nearPlain in new[] { false, true })
             foreach (var o in new[] { new Vector2Int(0, -1), new Vector2Int(0, 1), new Vector2Int(-1, 0), new Vector2Int(1, 0) })
             {
                 // the side's line (world) and its length
@@ -348,7 +350,7 @@ namespace Stealth.Level
                     float a = mid + (k % 2 == 0 ? 0.5f : -0.5f) * ((k + 1) / 2);
                     if (a - PlanFireLadder.Gap / 2f < lo + 0.5f || a + PlanFireLadder.Gap / 2f > hi - 0.5f) continue;
                     var ladder = new PlanFireLadder { Floor = t.Floor, At = alongX ? new Vector2(a, line) : new Vector2(line, a), Out = o };
-                    if (!ClearBelow(plan, ladder)) continue;
+                    if (!ClearBelow(plan, ladder, nearPlain)) continue;
                     plan.FireLadders.Add(ladder);
                     return;
                 }
@@ -357,9 +359,10 @@ namespace Stealth.Level
 
         /// <summary>
         /// The air in front of a fire ladder is open down to the street (2 m out, a metre either way of it, every floor up to
-        /// the terrace's), the terrace's edge behind it, and no street door within 4 m of it (its canopy).
+        /// the terrace's), the terrace's edge behind it, and no street door within 4 m of it (its canopy; <paramref name="nearPlain"/>:
+        /// a plain door only out of the ladder's own way).
         /// </summary>
-        static bool ClearBelow(HousePlan plan, PlanFireLadder l)
+        static bool ClearBelow(HousePlan plan, PlanFireLadder l, bool nearPlain)
         {
             var o = (Vector2)l.Out;
             for (float s = -1f; s <= 1f; s += HousePlan.Res)
@@ -376,7 +379,7 @@ namespace Stealth.Level
             {
                 var w = plan.Walls[op.Wall];
                 // (4 m: an entrance's canopy reaches 3.3 m either side of its door: EntrancePorch)
-                if (w.Floor == 0 && w.Exterior && op.Kind == EdgeType.Door && (w.At(op.At) - l.At).magnitude < 4f + op.Width / 2f) return false;
+                if (w.Floor == 0 && w.Exterior && op.Kind == EdgeType.Door && (w.At(op.At) - l.At).magnitude < (nearPlain && op.Street == StreetDoor.Plain ? 1.2f : 4f) + op.Width / 2f) return false;
             }
             return true;
         }

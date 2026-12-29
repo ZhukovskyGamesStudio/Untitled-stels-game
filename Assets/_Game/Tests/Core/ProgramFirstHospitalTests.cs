@@ -602,5 +602,77 @@ namespace Stealth.Tests
                 }
             }
         }
+
+        /// <summary>What the plate says is behind the door: a clinic's recovery room has its recliners (the core's machines took their places: pictures of 2026-12-29), a hospital's ward a bed.</summary>
+        [Test]
+        public void AWardHasItsBedsAndARecoveryRoomItsRecliners()
+        {
+            var bare = new List<string>();
+            int wards = 0, recoveries = 0;
+            foreach (var (spec, l) in Houses())
+            {
+                bool clinic = ClinicRooms.SpecialtyOf(l.Seed) != HospitalSpecialty.General;
+                foreach (var r in l.Plan.Rooms.Where(r => r.Type == RoomType.Ward && r.Id != l.VaultRoom))
+                {
+                    if (clinic) recoveries++; else wards++;
+                    if (l.Props.Any(p => p.Kind == (clinic ? PropKind.RecoveryRecliner : PropKind.HospitalBed) && l.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == r.Id)) continue;
+                    var line = $"hospital {spec.Seed}: {r.Type} {r.Id} on floor {r.Floor}, {r.Bounds.width} x {r.Bounds.height} m, claim {r.Claim}, zone {l.ZoneOf(r.Id)}, doors {l.Doorways.Count(d => d.RoomA == r.Id || d.RoomB == r.Id)}";
+                    if (clinic) Assert.Fail(line + ": no recliner");
+                    bare.Add(line);
+                }
+            }
+            Assert.Greater(recoveries, 0, "recovery rooms");
+            TestContext.WriteLine($"{bare.Count} of {wards} wards without a bed\n" + string.Join("\n", bare));
+            Assert.LessOrEqual(bare.Count, wards * 0.02f, $"of {wards} wards without a bed:\n" + string.Join("\n", bare));
+        }
+
+        /// <summary>User, 2026-12-29: a room's number and purpose are at its door. Every room behind a door off a corridor has them, one number a room, on a built wall.</summary>
+        [Test]
+        public void EveryRoomIsNumberedAndNamedAtItsDoor()
+        {
+            int all = 0, over = 0, staff = 0;
+            foreach (var (spec, l) in Houses())
+            {
+                string name = $"hospital {spec.Seed}";
+                var plates = RoomPlates.Of(l);
+                for (int i = 0; i < l.AutoDoors.Count; i++)
+                {
+                    var d = l.DoorwayOf(i);
+                    if (d.Exterior || d.RoomA < 0 || d.RoomB < 0 || i == l.StorageDoor || i == l.VaultDoor) continue;
+                    var (a, b) = (l.Plan.Rooms[d.RoomA], l.Plan.Rooms[d.RoomB]);
+                    if (RoomPlates.Public(a) == RoomPlates.Public(b)) continue;
+                    var room = RoomPlates.Public(a) ? b : a;
+                    if (room.Id != l.HiddenRoom) Assert.IsTrue(plates.Any(p => p.Room == room.Id && (p.Position - d.Position).magnitude < 3f), $"{name}: no plate by the {room.Type}'s door at {d.Position}");
+                }
+                Assert.IsFalse(plates.Any(p => p.Room == l.HiddenRoom), $"{name}: the hidden room is named");
+                foreach (var r in plates.GroupBy(p => p.Room)) Assert.AreEqual(1, r.Select(p => p.Number).Distinct().Count(), $"{name}: room {r.Key} has two numbers");
+                foreach (var f in plates.GroupBy(p => p.Floor))
+                {
+                    // from x01 on, none left out, a department's rooms one after another
+                    var rooms = f.GroupBy(p => p.Number).OrderBy(g => g.Key).Select(g => g.First()).ToList();
+                    int first = (f.Key - l.Plan.Ground + 1) * 100 + 1;
+                    CollectionAssert.AreEqual(Enumerable.Range(first, rooms.Count), rooms.Select(p => p.Number), $"{name} floor {f.Key}: numbers");
+                    int runs = 1 + Enumerable.Range(1, rooms.Count - 1).Count(i => rooms[i].Unit != rooms[i - 1].Unit);
+                    Assert.AreEqual(rooms.Select(p => p.Unit).Distinct().Count(), runs, $"{name} floor {f.Key}: a department's numbers apart");
+                }
+                bool clinic = ClinicRooms.SpecialtyOf(l.Seed) != HospitalSpecialty.General;
+                foreach (var p in plates)
+                {
+                    all++;
+                    if (p.Over) over++;
+                    if (p.Title == "staffonly") staff++;
+                    CollectionAssert.Contains(RoomTitles.All, p.Title, name);
+                    if (clinic) Assert.IsFalse(p.Title is "ward" or "icu" or "morgue" or "nurses", $"{name}: a clinic's {p.Title}");
+                    var at = new Vector2(p.Position.x, p.Position.z) - new Vector2(p.Facing.x, p.Facing.z) * (LevelMetrics.WallThickness / 2f);
+                    Assert.IsTrue(l.Plan.Walls.Any(w => w.Floor == p.Floor && Vector2.Dot(at - w.A, w.Dir) is var t && t > 0f && t < w.Length && (w.A + w.Dir * t - at).magnitude < 0.05f), $"{name}: plate {p.Number} off its wall");
+                }
+                foreach (var p in plates)
+                    foreach (var q in plates)
+                        if (p.Position != q.Position && Vector3.Dot(p.Facing, q.Facing) > 0.9f) Assert.Greater((p.Position - q.Position).magnitude, RoomPlates.HalfWidth * 1.9f, $"{name}: plates {p.Number} and {q.Number} overlap");
+            }
+            Assert.Greater(all, Count * 20, "plates");
+            Assert.Less(over, all * 0.25f, $"{over} of {all} plates over their doors");
+            Assert.Less(staff, all * 0.15f, $"{staff} of {all} rooms are only «staff only»");
+        }
     }
 }

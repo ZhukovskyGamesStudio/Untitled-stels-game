@@ -28,6 +28,9 @@ namespace Stealth.Level
         /// <summary>A low table is pushed this far at most, metres (past it the seats round it have lost their table); clear of the floor by a little to spare.</summary>
         internal const float Push = 0.5f, Spare = 0.02f;
 
+        /// <summary>A seat with no place beside the stand is shoved this far at most, metres.</summary>
+        internal const float SeatPush = 1.2f;
+
         /// <summary>The gap a body walks through, metres: a pushed table leaves every such gap round it as wide.</summary>
         const float Gap = 0.55f;
 
@@ -49,7 +52,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// The seats left before a stand are put beside it, their backs to the wall: in the place of the desk it stands instead of,
-        /// or wherever beside it is free; a low table is pushed off the floor before it. Those with no place to go to stay.
+        /// or wherever beside it is free, else shoved off the floor before it; a low table is pushed off the floor before it. Those with no place to go to stay.
         /// </summary>
         public static void SetAside(LevelLayout l, int stand)
         {
@@ -57,8 +60,9 @@ namespace Stealth.Level
             foreach (int i in StandingBefore(l, stand))
             {
                 var seat = l.Props[i];
-                if (IsLowTable(seat.Kind)) PushOff(l, stand, i);
+                if (IsLowTable(seat.Kind)) PushOff(l, stand, i, Push);
                 if (!IsSeat(seat.Kind)) continue;
+                bool beside = false;
                 float side = (Quaternion.Euler(0f, -at.RotationY, 0f) * (seat.Position - at.Position)).x < 0f ? -1f : 1f;
                 foreach (float to in new[] { side, -side })
                 {
@@ -66,13 +70,15 @@ namespace Stealth.Level
                     var foot = Shrunk(PropFootprints.FootAt(seat.Kind, place, at.RotationY));
                     if (!OnItsFloor(l, stand, foot) || InADoorway(l, foot, place.y) || Standing(l, i, foot).Exists(other => other != stand)) continue;
                     l.Props[i] = new PropPlacement { Kind = seat.Kind, Look = seat.Look, Position = new Vector3(place.x, seat.Position.y, place.z), RotationY = at.RotationY };
+                    beside = true;
                     break;
                 }
+                if (!beside) PushOff(l, stand, i, SeatPush);
             }
         }
 
-        /// <summary>A low table is pushed off the floor before a stand the shortest way there is room for it and still for a body round it, the loot on it with it.</summary>
-        static void PushOff(LevelLayout l, int stand, int table)
+        /// <summary>A low table (or a seat with no place beside the stand) is pushed off the floor before a stand, <paramref name="most"/> metres at most, the shortest way there is room for it and still for a body round it, the loot on it with it.</summary>
+        static void PushOff(LevelLayout l, int stand, int table, float most)
         {
             var was = l.Props[table];
             if (l.IsClimbPiece(was.Position)) return;
@@ -87,9 +93,9 @@ namespace Stealth.Level
             ways.Sort((a, b) => a.sqrMagnitude.CompareTo(b.sqrMagnitude));
             foreach (var way in ways)
             {
-                if (way.sqrMagnitude > Push * Push) return;
+                if (way.sqrMagnitude > most * most) return;
                 var to = new Rect(top.position + way, top.size);
-                if (!OnItsFloor(l, stand, Shrunk(to)) || InADoorway(l, to, was.Position.y) || Standing(l, table, to).Count > 0 || Closes(l, stand, table, top, to)) continue;
+                if (!OnItsFloor(l, stand, Shrunk(to)) || InADoorway(l, to, was.Position.y) || Standing(l, table, to).Count > 0 || Closes(l, stand, table, top, to) || IsSeat(was.Kind) && KeptFree(l, stand, table, to)) continue;
                 var by = new Vector3(way.x, 0f, way.y);
                 l.Props[table] = new PropPlacement { Kind = was.Kind, Look = was.Look, Position = was.Position + by, RotationY = was.RotationY };
                 for (int i = 0; i < l.ItemSpots.Count; i++)
@@ -100,6 +106,20 @@ namespace Stealth.Level
                 }
                 return;
             }
+        }
+
+        /// <summary>A rect is on floor something else needs: before a door or a drawer that opens or a front looked at, or before another stand.</summary>
+        static bool KeptFree(LevelLayout l, int stand, int piece, Rect r)
+        {
+            float y = l.Props[stand].Position.y;
+            for (int i = 0; i < l.Props.Count; i++)
+            {
+                var p = l.Props[i];
+                if (i != piece && i != stand && Mathf.Abs(p.Position.y - y) < 0.5f && PropOpening.NeedsFront(p.Kind) && PropOpening.SwingAt(p.Kind, p.Position, p.RotationY).Overlaps(r)) return true;
+            }
+            foreach (int other in l.KioskTerminals)
+                if (other != stand && Mathf.Abs(l.Props[other].Position.y - y) < 0.5f && FloorBefore(l.Props[other]).Overlaps(Shrunk(r))) return true;
+            return false;
         }
 
         /// <summary>A piece moved from one place to another comes nearer than a <see cref="Gap"/> to a wall or a thing it was not so near before.</summary>

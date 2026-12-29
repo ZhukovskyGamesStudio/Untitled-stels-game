@@ -108,5 +108,24 @@ namespace Stealth.Tests
             Assert.Greater(signs, 0);
             ActiveLevel.Clear();
         }
+
+        [Test]
+        public void ARoomsPlateSaysItsNumberAndNameInBothLanguages()
+        {
+            foreach (string name in RoomTitles.All) Assert.IsTrue(Loc.Has(RoomTitles.KeyOf(name)), $"no text for {name}");
+            var prefab = Prefab("RoomPlate");
+            Assert.AreEqual(prefab, TestAssets.LevelArt.RoomPlate, "LevelArt's plate");
+            var go = Object.Instantiate(prefab);
+            try
+            {
+                var plate = go.GetComponent<RoomPlate>();
+                plate.Show(new RoomPlateSpot { Number = 214, Title = "xray", Unit = HospitalUnit.Diagnostics });
+                Assert.AreEqual("214", plate.Number.text);
+                Assert.AreEqual(Loc.T("room.xray"), plate.Title.text);
+                Assert.IsTrue(plate.Strip.enabled, "its department's colour");
+                Assert.AreEqual(prefab.GetComponent<RoomPlate>().UnitColours.Length, (int)HospitalUnit.Admin + 1);
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
     }
 }

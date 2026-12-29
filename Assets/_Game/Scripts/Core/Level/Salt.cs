@@ -92,5 +92,7 @@ namespace Stealth.Level
         public const int KnockedOut = 0x4B0C;
         /// <summary>Which room of a house a player's echoing radio is heard from as well (<see cref="Stealth.Audio.RadioRules.EchoRoom"/>).</summary>
         public const int RadioEcho = 0x4AD0;
+        /// <summary>Which doctor a treatment room is (<see cref="RoomTitles"/>).</summary>
+        public const int RoomTitles = 0x7171;
     }
 }

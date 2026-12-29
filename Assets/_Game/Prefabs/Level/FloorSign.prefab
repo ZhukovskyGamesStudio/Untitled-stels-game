@@ -397,6 +397,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Stealth.Game::Stealth.Level.WorldTextShade
   Shade: {fileID: 2598694016760871396}
   DarkShade: 0.85
+  Face: {fileID: 78693546472020662}
+  HideBeyond: 0
 --- !u!1 &8002500242697675247
 GameObject:
   m_ObjectHideFlags: 0

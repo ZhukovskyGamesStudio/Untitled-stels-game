@@ -111,6 +111,36 @@ namespace Stealth.EditorTools
             return go;
         }
 
+        /// <summary>
+        /// The plate by a room's door: enamel 40 × 26 cm, 10 mm off the wall (+Z), a strip of its department's colour down its
+        /// left edge, a big number and the room's name under it (two lines at most, smaller where it is long). No collider, no shadow.
+        /// </summary>
+        internal static GameObject BuildRoomPlate()
+        {
+            var go = new GameObject("RoomPlate");
+            var plate = go.AddComponent<RoomPlate>();
+            const float w = RoomPlates.HalfWidth * 2f, h = RoomPlates.HalfHeight * 2f, thick = 0.01f, mm = 1000f;
+            ChamferBox(go.transform, "Board", new Vector3(0f, 0f, thick / 2f), new Vector3(w, h, thick), Mat("Props", "WaySignPlate", PlateColour, smoothness: 0.45f), 0.003f);
+            LevelLightBuilder.NoShadows(go);
+            var face = WorldFace(go.transform, "Face", new Vector2(w * mm, h * mm), new Vector3(0f, 0f, thick + 0.001f), Center);
+            plate.Strip = Img(R(face, "Strip", Center, Center, new Vector2(-w * mm / 2f + 13f, 0f), new Vector2(18f, h * mm - 14f)), Color.grey);
+            plate.Number = Ink(R(face, "Number", Center, Center, new Vector2(12f, 52f), new Vector2(340f, 120f)), "", 112, TextAnchor.MiddleLeft, PaperBuilder.Face.Bold, Lettering);
+            plate.Number.horizontalOverflow = HorizontalWrapMode.Overflow;
+            plate.Number.verticalOverflow = VerticalWrapMode.Overflow;
+            plate.Title = Ink(R(face, "Title", Center, Center, new Vector2(12f, -58f), new Vector2(340f, 104f)), "", 46, TextAnchor.UpperLeft, PaperBuilder.Face.Bold, Lettering);
+            plate.Title.horizontalOverflow = HorizontalWrapMode.Wrap;
+            plate.Title.verticalOverflow = VerticalWrapMode.Truncate;
+            plate.Title.resizeTextForBestFit = true;
+            plate.Title.resizeTextMinSize = 30;
+            plate.Title.resizeTextMaxSize = 46;
+            var colours = new Color[UnitHex.Length];
+            for (int u = 1; u < UnitHex.Length; u++) colours[u] = ColourOf(u);
+            plate.UnitColours = colours;
+            Shade(go, face);
+            go.GetComponent<WorldTextShade>().HideBeyond = 18f;
+            return go;
+        }
+
         /// <summary>A world canvas facing +Z (a canvas faces its −Z: turned round) in millimetres, on the world-text layer.</summary>
         static RectTransform WorldFace(Transform parent, string name, Vector2 size, Vector3 at, Vector2 pivot)
         {
@@ -136,6 +166,7 @@ namespace Stealth.EditorTools
             sheet.gameObject.layer = LevelMetrics.WorldTextLayer;
             var shade = go.AddComponent<WorldTextShade>();
             shade.Shade = Img(sheet, new Color(0f, 0f, 0f, 0f));
+            shade.Face = face.GetComponent<Canvas>();
         }
     }
 }

@@ -33,3 +33,52 @@ way.stairs,Лестница,Stairs
 way.exit,Выход,Exit
 way.floor_n,{0} этаж,Floor {0}
 way.floor,этаж,floor
+room.dentist,Стоматолог,Dentist
+room.orthodontist,Ортодонт,Orthodontist
+room.dentalsurgeon,Стоматолог-хирург,Dental surgeon
+room.hygienist,Гигиена полости рта,Dental hygienist
+room.eyedoctor,Офтальмолог,Eye doctor
+room.optometrist,Проверка зрения,Vision test
+room.contactlens,Контактные линзы,Contact lenses
+room.gp,Терапевт,General practitioner
+room.cardiologist,Кардиолог,Cardiologist
+room.neurologist,Невролог,Neurologist
+room.ent,ЛОР,"Ear, nose, throat"
+room.surgeon,Хирург,Surgeon
+room.orthopaedist,Ортопед,Orthopaedist
+room.exam,Смотровая,Examination room
+room.procedure,Процедурная,Procedure room
+room.infusion,Капельницы,Infusion room
+room.doctor,Кабинет врача,Doctor's office
+room.records,Документы,Records office
+room.oncall,Дежурный врач,On-call doctor
+room.ward,Палата,Ward
+room.recovery,Восстановление,Recovery room
+room.nurses,Пост медсестры,Nurse station
+room.icu,Реанимация,Intensive care
+room.operating,Операционная,Operating theatre
+room.xray,Рентген,X-ray
+room.ct,Томография,CT scan
+room.dentalxray,Рентген зубов,Dental X-ray
+room.eyetests,Диагностика зрения,Eye diagnostics
+room.lab,Лаборатория,Laboratory
+room.dentallab,Зуботехническая,Dental laboratory
+room.lenslab,Мастерская линз,Lens workshop
+room.morgue,Морг,Mortuary
+room.pharmacy,Аптека,Pharmacy
+room.archive,Архив,Medical records
+room.clean,Бельевая,Clean utility
+room.sterile,Стерилизационная,Sterile supplies
+room.dirty,Санитарная комната,Dirty utility
+room.storage,Склад,Storage
+room.cleaners,Уборочный инвентарь,Cleaners' store
+room.restroom,Туалет,Toilets
+room.lockers,Раздевалка,Changing room
+room.kitchen,Буфетная,Pantry
+room.dayroom,Комната отдыха,Day room
+room.staffroom,Ординаторская,Staff room
+room.relatives,Для родственников,Relatives' room
+room.meeting,Переговорная,Meeting room
+room.security,Охрана,Security
+room.isolation,Изолятор,Isolation room
+room.staffonly,Служебное помещение,Staff only

@@ -49,7 +49,7 @@ namespace Stealth.Level
             PropKind.LiftCar, PropKind.LiftEmpty, PropKind.CarParked, PropKind.CarHoodOpen, PropKind.CarOnStands,
             PropKind.PharmacyCounter, PropKind.PharmacyCounterBow, PropKind.PharmacyShelf, PropKind.PharmacyShelfWood, PropKind.PharmacyGondola,
             PropKind.PharmacySteelShelf, PropKind.PharmacyTable, PropKind.DrugDispenser,
-            PropKind.IcuBed, PropKind.IcuBoom, PropKind.Ventilator, PropKind.InfusionPole, PropKind.PatientRecliner, PropKind.IcuWallCounter,
+            PropKind.IcuBed, PropKind.IcuBoom, PropKind.Ventilator, PropKind.InfusionPole, PropKind.PatientRecliner, PropKind.RecoveryRecliner, PropKind.IcuWallCounter,
             PropKind.GlassPartition, PropKind.LouvredCupboard, PropKind.AdvancedPc, PropKind.TallStool,
             PropKind.DentalChair, PropKind.DentalCounter, PropKind.DentalPartition, PropKind.DentalReception, PropKind.Aquarium, // (a dental clinic's own: the chair is the surgery)
             PropKind.EyeExamUnit, PropKind.VisionChart, PropKind.OpticalReception, PropKind.FrameDisplayWall, // (an eye clinic's own: the unit and its chart are the room)

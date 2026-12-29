@@ -70,3 +70,9 @@ Order: A1, A2, then B, C, D, E. Every part is gated on the hospital and draws no
   charging and storage rooms, the hidden room and the features' rooms, and out of the zones' furniture swap (they stay
   what they are). The garden is no way: a room beside it still opens onto a corridor (`ReachCorridors`, `KeepReachable`). Not done: signs whose way runs through a stair hall read as "the lane ends" to `Wayfinding.Follow`
   (91% reached with courts, 95% without; the test holds 90%).
+
+## Room plates (built 2026-12-29)
+
+Every room behind a door off a corridor, the lobby or a hall has a plate by its door: a number (the storey and two digits, along
+the corridors, a department's rooms in a row), what the room is, a strip of its department's colour. Rules: `RoomPlates`, names:
+`RoomTitles`, texts: `room.*` in `level.csv`. The vault and the charging rooms say only "Staff only"; the hidden room has no plate.

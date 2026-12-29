@@ -293,5 +293,25 @@ namespace Stealth.Tests
                 Assert.AreEqual(Mathf.Max(1, p.Imaging), diagnostics.Rooms.Count(r => r.Type == RoomType.Imaging && !r.Optional), $"{name}: imaging");
             }
         }
+
+        /// <summary>User, 2026-12-29: a dental or eye clinic has doctors' rooms, not rooms where patients live: no ward, no intensive care, no morgue; it recovers its patients in one room of recliners.</summary>
+        [Test]
+        public void NobodyLivesInAClinic()
+        {
+            int clinics = 0;
+            foreach (var b in Briefs())
+            {
+                bool clinic = b.Profile.Character == HospitalCharacter.Clinic;
+                int Of(RoomType t) => Rooms(b).Count(r => r.Type == t);
+                Assert.AreEqual(clinic ? 0 : 1, Of(RoomType.Morgue), $"hospital {b.Seed} ({b.Profile.Character}): morgues");
+                if (!clinic) continue;
+                clinics++;
+                string name = $"clinic {b.Seed}";
+                Assert.AreEqual(0, Of(RoomType.IntensiveCare), $"{name}: intensive care");
+                Assert.AreEqual(b.Departments.Count(d => d.Unit == HospitalUnit.Theatres), Of(RoomType.Ward), $"{name}: a recovery room by its theatres, no bedrooms");
+                Assert.IsFalse(b.Departments.Any(d => d.Unit is HospitalUnit.Ward or HospitalUnit.IntensiveCare or HospitalUnit.Emergency), $"{name}: a hospital's department");
+            }
+            Assert.Greater(clinics, Seeds / 4, "clinics");
+        }
     }
 }

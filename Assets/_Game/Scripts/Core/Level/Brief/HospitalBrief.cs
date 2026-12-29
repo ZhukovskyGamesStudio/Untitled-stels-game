@@ -106,6 +106,7 @@ namespace Stealth.Level
         {
             var d = new BriefDepartment { Unit = unit, Danger = DangerZone.Yellow };
             var p = brief.Profile;
+            bool clinic = p.Character == HospitalCharacter.Clinic;
             void Add(RoomType t, int n = 1, RoomNeeds extra = RoomNeeds.None) { for (int i = 0; i < n; i++) d.Rooms.Add(rooms.Make(t, extra)); }
             bool first = !brief.Departments.Exists(o => o.Unit == unit);
             switch (unit)
@@ -124,7 +125,8 @@ namespace Stealth.Level
                     Add(RoomType.Restroom);
                     break;
                 case HospitalUnit.Services:
-                    Add(RoomType.Morgue);
+                    if (clinic) { Add(RoomType.CleanUtility); Add(RoomType.Office); } // (nobody lies or dies in a dental or eye clinic: its sterilization room, its manager)
+                    else Add(RoomType.Morgue);
                     Add(RoomType.Archive);
                     Add(RoomType.LockerRoom);
                     Add(RoomType.Lounge, 1, RoomNeeds.Staff);
@@ -159,7 +161,7 @@ namespace Stealth.Level
                     break;
                 case HospitalUnit.Theatres:
                     Add(RoomType.Operating, Mathf.Max(1, p.Theatres));
-                    Add(RoomType.IntensiveCare); // (the recovery)
+                    Add(clinic ? RoomType.Ward : RoomType.IntensiveCare); // (the recovery: a clinic's is a row of recliners, DaySurgeryFurnishing)
                     Add(RoomType.LockerRoom);
                     Add(RoomType.CleanUtility); // (the sterile store)
                     Add(RoomType.DirtyUtility);

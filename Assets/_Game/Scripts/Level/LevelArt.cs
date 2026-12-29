@@ -140,6 +140,8 @@ namespace Stealth.Level
         [SerializeField] internal GameObject WaySign;
         [Tooltip("A hospital stairwell's floor number beside its door (FloorSign)")]
         [SerializeField] internal GameObject FloorSign;
+        [Tooltip("The plate by a hospital room's door: its number and what it is (RoomPlate)")]
+        [SerializeField] internal GameObject RoomPlate;
         [Tooltip("The sewer between houses: the team sells, pays the quota and votes for the next house there.")]
         [SerializeField] internal GameObject Sewer;
 

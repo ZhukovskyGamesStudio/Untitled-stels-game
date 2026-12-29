@@ -15,6 +15,10 @@ namespace Stealth.Level
         [SerializeField] internal Image Shade;
         [Tooltip("How dark the canvas gets in full darkness (the sheet's opacity)")]
         [SerializeField] internal float DarkShade = 0.85f;
+        [Tooltip("The canvas, not drawn farther than Hide Beyond or from another storey (a house has a hundred room plates); none: always drawn")]
+        [SerializeField] internal Canvas Face;
+        [Tooltip("Metres from the camera the canvas stops being drawn at (0: never)")]
+        [SerializeField] internal float HideBeyond;
 
         /// <summary>Farther from the camera than this the sheet stays as it is (nobody reads it).</summary>
         const float Near = 24f;
@@ -37,6 +41,13 @@ namespace Stealth.Level
             if (Shade == null || Time.time < m_Next) return;
             m_Next = Time.time + 1f + m_Phase;
             var cam = SceneQuery.ViewCamera();
+            if (cam != null && Face != null && HideBeyond > 0f)
+            {
+                var off = cam.transform.position - transform.position;
+                bool seen = off.sqrMagnitude < HideBeyond * HideBeyond && Mathf.Abs(off.y) < LevelMetrics.FloorHeight * 0.75f;
+                if (Face.enabled != seen) Face.enabled = seen;
+                if (!seen) return;
+            }
             if (cam != null && (cam.transform.position - transform.position).sqrMagnitude > Near * Near && Shade.color.a > 0f) return;
             var s = Configs.Tuning.Perception.Illumination;
             float light = Enemies.Perception.Illumination(transform.position + transform.forward * 0.3f, s);

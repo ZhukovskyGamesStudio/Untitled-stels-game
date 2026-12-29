@@ -99,6 +99,7 @@ namespace Stealth.EditorTools
             var exitSign = Prefab($"{LevelPrefabs}/ExitSign.prefab", BuildExitSign);
             var waySign = Prefab($"{LevelPrefabs}/WaySign.prefab", WayfindingBuilder.BuildWaySign);
             var floorSign = Prefab($"{LevelPrefabs}/FloorSign.prefab", WayfindingBuilder.BuildFloorSign);
+            var roomPlate = Prefab($"{LevelPrefabs}/RoomPlate.prefab", WayfindingBuilder.BuildRoomPlate);
 
             string p = PropPrefabs + "/";
             var desk = Prefab(p + "Desk.prefab", () => Opening(PropObject("Desk", "desk", "PropBody", "PropAccent", "PropScreen"))); // the pedestal's drawers open (office_desks.py)
@@ -378,6 +379,7 @@ namespace Stealth.EditorTools
             Link(levelArt, ref levelArt.Mirror, M("Mirror"));
             Link(levelArt, ref levelArt.WaySign, waySign);
             Link(levelArt, ref levelArt.FloorSign, floorSign);
+            Link(levelArt, ref levelArt.RoomPlate, roomPlate);
             LinkAll(levelArt, ref levelArt.Pictures, new[] { M("BoardSheet"), M("MirrorGlass"), M("ProjectorCloth") });
             LinkAll(levelArt, ref levelArt.Screens, new[] { M("PropScreen"), M("ScreenOff"), M("ScreenStatic"), M("ScreenCracked"), M("ScreenNoSignal"), M("ScreenBoot") });
             FeaturesBuilder.BuildFeatureArt(levelArt);

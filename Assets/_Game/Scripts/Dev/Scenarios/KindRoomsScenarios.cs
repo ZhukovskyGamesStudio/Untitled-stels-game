@@ -36,7 +36,7 @@ namespace Stealth.Dev
         /// <summary>
         /// The scenario "kindrooms": one room type seen in several houses — a new house of a kind (`-housekind`, the hospital
         /// by default; `-specialty` for one kind of hospital) one after another (`-houses`, 4), and in each every room of the wanted types (`-kinds`, KINDS) shot
-        /// from up to three of its corners, robots frozen. For a new room: does it read, and does it differ house to house.
+        /// from up to three of its corners, robots frozen; the kind «Plates» is the plates by the doors. For a new room: does it read, and does it differ house to house.
         /// </summary>
         internal IEnumerator KindRoomsScenario()
         {
@@ -83,6 +83,22 @@ namespace Stealth.Dev
                         shots++;
                     }
                 }
+                // (KINDS=Plates: the plates by the rooms' doors, every eighth, seen from two metres and from down the corridor)
+                var plates = RoomPlates.Of(l);
+                for (int i = 3; wanted != null && wanted.Contains("Plates") && i < plates.Count; i += 8)
+                    foreach (float far in new[] { 2f, 4.5f })
+                    {
+                        var p = plates[i];
+                        var aside = Vector3.Cross(Vector3.up, p.Facing) * (far - 1.2f);
+                        var stand = p.Position + p.Facing * 1.2f + aside;
+                        stand.y = LevelLayout.FloorY(p.Floor);
+                        if (l.RoomAt(stand + Vector3.up * 0.3f) is not { } at || !RoomPlates.Public(at)) continue;
+                        LookAtFrom(new Pose(stand, Quaternion.LookRotation(Flat(p.Position - stand))), p.Position);
+                        yield return new WaitForSeconds(entered ? 1.6f : 6f); // (the plate's light once a second)
+                        entered = true;
+                        yield return Shot($"h{h}_seed{l.Seed}_Plate_{p.Number}_{p.Title}_{(p.Over ? "over" : "beside")}_{far:0}m");
+                        shots++;
+                    }
                 Log($"kindrooms: house {h} (seed {l.Seed}): {found} rooms of {only}");
             }
             Log($"kindrooms: {shots} shots");

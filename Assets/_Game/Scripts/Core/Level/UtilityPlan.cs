@@ -246,6 +246,18 @@ namespace Stealth.Level
         static List<(WallFace face, float at)> PanelFaces(LevelLayout l, LevelShell shell, List<(WallFace f, PlanRoom room)> faces)
         {
             var found = new List<(WallFace, float)>();
+            var plates = RoomPlates.Of(l);
+            bool Bare(WallFace f, float u) // (no room's plate where the panel would hang)
+            {
+                foreach (var p in plates)
+                    if (p.Floor == f.Floor && !p.Over && Vector3.Dot(p.Facing, f.Normal) > 0.9f)
+                    {
+                        var to = p.Position - f.At(u);
+                        to.y = 0f;
+                        if (to.magnitude < 0.6f + RoomPlates.HalfWidth) return false;
+                    }
+                return Clear(f, u, 0.6f, shell);
+            }
             for (int floor = 0; floor < l.Floors; floor++)
             {
                 (WallFace f, float u)? best = null;
@@ -254,9 +266,9 @@ namespace Stealth.Level
                 {
                     if (room.Floor != floor || room.Type is not (RoomType.Corridor or RoomType.Hall) || !Straight(f) || f.Length < 2f) continue;
                     float u = f.Length / 2f;
-                    for (float du = 0f; du < f.Length / 2f && !Clear(f, u, 0.6f, shell); du += 0.25f)
-                        u = Clear(f, f.Length / 2f + du, 0.6f, shell) ? f.Length / 2f + du : f.Length / 2f - du;
-                    if (!Clear(f, u, 0.6f, shell) || f.Length <= bestLen) continue;
+                    for (float du = 0f; du < f.Length / 2f && !Bare(f, u); du += 0.25f)
+                        u = Bare(f, f.Length / 2f + du) ? f.Length / 2f + du : f.Length / 2f - du;
+                    if (!Bare(f, u) || f.Length <= bestLen) continue;
                     best = (f, u);
                     bestLen = f.Length;
                 }
