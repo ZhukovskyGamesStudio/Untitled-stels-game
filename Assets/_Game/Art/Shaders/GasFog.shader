@@ -49,11 +49,11 @@ Shader "Stealth/GasFog"
                     float across = dot(ray, _GasGlassNormal.xyz);
                     if (abs(across) > 1e-5) eye += ray * saturate(dot(_GasFromGlass.xyz - eye, _GasGlassNormal.xyz) / across);
                 }
-                // (exact early-out, most of the frame indoors: the density is 0 inside the house's footprint (GasDensity's ramp)
-                // and the footprint is convex — a segment between two points inside it crosses no gas: tau 0, the colour as is)
+                // (early-out, most of the frame indoors: within the house's bounding box only its pockets of open air hold gas —
+                // a way between two points of the box that touches none crosses no gas: tau 0, the colour as is)
                 bool eyeIn = all(abs(eye.xz - _GasBox.xy) <= _GasBox.zw);
                 bool hitIn = all(abs(world.xz - _GasBox.xy) <= _GasBox.zw);
-                if (!sky && eyeIn && hitIn) return half4(col, 1);
+                if (!sky && eyeIn && hitIn && !GasBetween(eye, world)) return half4(col, 1);
                 float3 dir = normalize(world - eye);
                 float len = sky ? GasSkyDistance() : distance(world, eye);
                 float held = _EyeHold.w > 0.5 ? _EyeHold.x : 1.0;

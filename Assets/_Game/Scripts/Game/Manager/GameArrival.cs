@@ -86,7 +86,12 @@ namespace Stealth.Game
             m_PreparedFor = info;
             Prepared = Task.Run(() =>
             {
-                try { return LevelGenerator.Generate(info.Seed, info.Index, building, security, Mathf.Max(1, info.Players), features, info.Conspiracy); }
+                try
+                {
+                    var made = LevelGenerator.Generate(info.Seed, info.Index, building, security, Mathf.Max(1, info.Players), features, info.Conspiracy);
+                    _ = made.OpenAir; // (measured here, not in the frame the house is first seen)
+                    return made;
+                }
                 catch (System.Exception e)
                 {
                     Debug.LogWarning($"[Game] The next house did not generate in the background ({e.Message}): it is generated when it is built");

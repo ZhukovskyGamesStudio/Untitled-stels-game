@@ -10,7 +10,49 @@ namespace Stealth.Tests
     /// <summary>The outside: the gas kept visually away from the house, the sky above it, a few windows, furniture sized to a person.</summary>
     public class OutsideTests
     {
-        static readonly Vector4 House = new(10f, 10f, 5f, 5f); // a 10 x 10 m house around (10, 10)
+        static readonly OpenAir House = new(Plan(1, 40, 40, (_, x, z) => x >= 10 && x < 30 && z >= 10 && z < 30)); // a 10 x 10 m house around (10, 10)
+
+        static HousePlan Plan(int floors, int nx, int nz, System.Func<int, int, int, bool> inside)
+        {
+            var plan = new HousePlan(floors, nx, nz);
+            for (int f = 0; f < floors; f++)
+                for (int z = 0; z < nz; z++)
+                    for (int x = 0; x < nx; x++)
+                        plan.Set(f, x, z, inside(f, x, z) ? CellKind.Room : CellKind.Outside, 0);
+            return plan;
+        }
+
+        [Test]
+        public void TheGasIsDrawnBetweenTheWingsAndOnTheTerraces()
+        {
+            // two storeys: a U open to −z (its yard x 10…20, z 0…15), the upper one only over the back, x 0…30, z 15…25
+            var air = new OpenAir(Plan(2, 60, 50, (f, x, z) => z >= 30 || (f == 0 && (x < 20 || x >= 40))));
+            Assert.AreEqual(5f, air.FarAt(new Vector3(15f, 1f, 5f)), 0.3f, "the yard's middle: as far as its nearest wall");
+            Assert.AreEqual(0f, air.FarAt(new Vector3(5f, 1f, 5f)), "in a wing");
+            Assert.AreEqual(5f, air.FarAt(new Vector3(5f, LevelLayout.FloorY(1) + 1f, 10f)), 0.3f, "the terrace over the wing");
+            Assert.AreEqual(OpenAir.Reach, air.FarAt(new Vector3(15f, 1f, -60f)), "far off");
+        }
+
+        [Test]
+        public void EveryOpenCellWithinTheBoxLiesInAPocket()
+        {
+            foreach (var layout in TestHouses.Kinds(3).Select(k => k.layout).Concat(TestHouses.First(HouseKind.Hospital, 12, seed => 1 + seed % 4)))
+            {
+                var plan = layout.Plan;
+                var air = layout.OpenAir;
+                Assert.LessOrEqual(air.Pockets.Count, OpenAir.MaxPockets);
+                for (int f = 0; f < plan.Floors; f++)
+                    for (int z = 0; z < plan.NZ; z++)
+                        for (int x = 0; x < plan.NX; x++)
+                        {
+                            var c = HousePlan.CellCenter(x, z);
+                            var p = new Vector3(c.x, LevelLayout.FloorY(f) + 1f, c.y);
+                            bool open = plan.KindAt(f, x, z) == CellKind.Outside;
+                            if (open != (air.Far[((z + 32) * air.Floors + f) * air.NX + x + 32] > 0)) Assert.Fail($"{layout.PlanKind} {layout.Seed}: {p} open {open}, but not so for the gas");
+                            if (open && !air.Pockets.Any(k => k.Area.Contains(c) && p.y >= k.From)) Assert.Fail($"{layout.PlanKind} {layout.Seed}: the open air at {p} is in no pocket");
+                        }
+            }
+        }
 
         [Test]
         public void TheGasThickensLinearlyOverTenMetresFromTheWalls()
@@ -18,9 +60,9 @@ namespace Stealth.Tests
             var w = new StyleWorld();
             Assert.AreEqual(10f, w.GasClear, "the street's fog thickens over 10 m from the house");
             Assert.AreEqual(0f, GasView.Density(new Vector3(10f, 1f, 10f), House, w), "none inside");
-            Assert.AreEqual(0f, GasView.Density(new Vector3(15f, 1f, 10f), House, w), "none at the wall");
-            Assert.AreEqual(w.GasDensity * 0.5f, GasView.Density(new Vector3(20f, 1f, 10f), House, w), 1e-4f, "half way: half");
-            Assert.AreEqual(w.GasDensity, GasView.Density(new Vector3(25f, 1f, 10f), House, w), 1e-4f, "full 10 m out");
+            Assert.AreEqual(0f, GasView.Density(new Vector3(15f, 1f, 10f), House, w), w.GasDensity * 0.02f, "none at the wall");
+            Assert.AreEqual(w.GasDensity * 0.5f, GasView.Density(new Vector3(20f, 1f, 10f), House, w), w.GasDensity * 0.02f, "half way: half");
+            Assert.AreEqual(w.GasDensity, GasView.Density(new Vector3(25f, 1f, 10f), House, w), w.GasDensity * 0.02f, "full 10 m out");
             Assert.AreEqual(w.GasDensity, GasView.Density(new Vector3(60f, 1f, 60f), House, w), 1e-4f, "full far away");
         }
 

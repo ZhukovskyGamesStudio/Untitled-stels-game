@@ -345,10 +345,27 @@ namespace Stealth.Dev
             }));
             // (the other way round: what the game leaves out, put back — a saving reads as a loss here)
             all.Add(("the occlusion's reads of the depth's coarser copies (the full depth again)", () => SsaoParam("DepthSampling", "CameraDepth")));
+            all.Add(("the gas marched for no view inside the house's box", () => GasPockets(1e6f)));
+            all.Add(("the gas marched for every view (a pocket over the whole house)", () => GasPockets(-1e6f)));
             foreach (int level in new[] { -1, 0, 1, 3 }) // (2: their prefab's; -1: the engine picks)
                 all.Add(($"the potted plants' own level of detail (level {level} instead)", () => PlantDetail(level)));
             all.Add(("nothing (the noise)", () => null));
             return all;
+        }
+
+        /// <summary>The gas pass's pockets of open air (OpenAir.Pockets) all over the whole house, from this height up.</summary>
+        static Action GasPockets(float from)
+        {
+            int areas = Shader.PropertyToID("_GasPockets"), froms = Shader.PropertyToID("_GasPocketFrom");
+            var (areasWere, fromsWere) = (Shader.GetGlobalVectorArray(areas), Shader.GetGlobalFloatArray(froms));
+            if (areasWere == null || fromsWere == null) return null;
+            Shader.SetGlobalVectorArray(areas, areasWere.Select(_ => new Vector4(-1e4f, -1e4f, 1e4f, 1e4f)).ToArray());
+            Shader.SetGlobalFloatArray(froms, fromsWere.Select(_ => from).ToArray());
+            return () =>
+            {
+                Shader.SetGlobalVectorArray(areas, areasWere);
+                Shader.SetGlobalFloatArray(froms, fromsWere);
+            };
         }
 
         /// <summary>The potted plants (scans of 80 thousand triangles) drawn at this level of detail (0 the finest, -1: as the engine picks).</summary>

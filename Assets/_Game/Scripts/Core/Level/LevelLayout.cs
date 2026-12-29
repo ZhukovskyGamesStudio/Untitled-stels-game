@@ -504,6 +504,9 @@ namespace Stealth.Level
         }
         public readonly List<PropPlacement> Props = new();
         public Bounds BuildingBounds;
+        /// <summary>The open air round the house and between its wings (the gas is drawn by it), null without a plan; measured at the first call.</summary>
+        public OpenAir OpenAir => m_OpenAir ??= Plan != null ? new OpenAir(Plan) : null;
+        OpenAir m_OpenAir;
         /// <summary>Most windows on the facade (<see cref="LevelGeometry.WindowSpots"/>), −1 = wherever one fits.</summary>
         internal int WindowLimit = -1;
         /// <summary>Dark rooms have dim lamps (<see cref="DimShare"/> of the usual brightness) instead of none.</summary>
