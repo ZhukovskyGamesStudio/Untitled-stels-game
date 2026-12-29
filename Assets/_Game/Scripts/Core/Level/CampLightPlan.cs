@@ -66,6 +66,15 @@ namespace Stealth.Level
         static float Head(PlanOpening o) =>
             o.Kind == EdgeType.Breach ? GateHeight : LevelMetrics.ClearWidth(o.Width) < CampPlan.OpeningWidth - 0.1f ? DoorHeight : CampPlan.OpeningHeight;
 
+        /// <summary>A room's reflection probe in the plan's metres: its eye and the box its picture is laid on, the room's walls floor to ceiling (<see cref="RoomProbes.Past"/> over their lines).</summary>
+        public static (Vector3 eye, Vector3 centre, Vector3 size) ProbeOf(CampRoom room)
+        {
+            var area = CampPlan.CellArea(room);
+            var m = area.center - Corner;
+            return (new Vector3(m.x, RoomProbes.EyeHeight, m.y), new Vector3(m.x, CampPlan.WallHeight / 2f, m.y),
+                new Vector3(area.width + 2f * RoomProbes.Past, CampPlan.WallHeight, area.height + 2f * RoomProbes.Past));
+        }
+
         /// <summary>A sewer-local point in the plan's metres.</summary>
         public static Vector3 InPlan(CampPlan camp, Vector3 sewerLocal) => sewerLocal - new Vector3(camp.HubX + Corner.x, 0f, Corner.y);
 

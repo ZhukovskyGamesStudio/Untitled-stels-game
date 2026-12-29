@@ -115,6 +115,8 @@ namespace Stealth.Level
             public CampChief Chief;
             [Tooltip("A player's bed in the bunkroom (CampSeat): made up with the player's name on tape while they are in, its blanket folded otherwise; one per seat (CampPlan.Seats).")]
             public CampSeat Seat;
+            [Tooltip("A room's reflection probe (CampLight puts one in every room): what the bunker's gloss and metal mirror.")]
+            [SerializeField] internal ReflectionProbe Probe;
         }
 
         [Header("The team's bunker (the run's first sewer: CampPlan)")]
@@ -523,7 +525,7 @@ namespace Stealth.Level
             m_CampLight?.Dispose();
             m_CampLight = null;
             if (plan.Camp == null || Camp == null) return;
-            if (Application.isPlaying) m_CampLight = new CampLight(plan.Camp, transform.position);
+            if (Application.isPlaying) m_CampLight = new CampLight(plan.Camp, transform.position, Camp.Probe, transform);
             foreach (var (building, at, yaw) in plan.Camp.Buildings)
             {
                 int i = (int)building;
@@ -582,6 +584,10 @@ namespace Stealth.Level
                 m_CampPeople.Add(new CampPerson { Body = body, At = at });
             }
             // the bunker is lived in: its own lights brighter than the prefabs' (the stalls under houses keep theirs)
+            for (int n = 0; n < plan.Camp.Pieces.Count; n++)
+                if (plan.Camp.Pieces[n].Dim > 0f && m_CampObjects[n] != null)
+                    foreach (var light in m_CampObjects[n].GetComponentsInChildren<Light>(true))
+                        LightSource.SetIntensity(light, LightSource.IntensityOf(light) * (1f - plan.Camp.Pieces[n].Dim));
             foreach (var light in transform.GetComponentsInChildren<Light>(true))
                 if (light.GetComponentInParent<CampBuildingView>(true) != null || m_CampPieces.Exists(p => light.transform.IsChildOf(p.go.transform)))
                 {

@@ -1222,10 +1222,8 @@ def bunker_floor():
 
 def bunker_ceiling():
     """A room's ceiling: the old facility's slab over the 8 x 8 m room (its underside at 3.2 m, the same height the
-    partitions reach), board-formed in 7 x 3 panels, a galvanised conduit across its middle to a cast junction box and
-    the room's lamp hanging from it on a short drop: an enamel industrial shade, the bulb in a wire guard. From 3-5 m:
-    the panel grid overhead, the conduit's line through the room and on through the walls, the white shade and its
-    bright bulb."""
+    partitions reach), board-formed in 7 x 3 panels, a galvanised conduit across its middle to a cast junction box. From
+    3-5 m: the panel grid overhead, the conduit's line through the room and on through the walls."""
     k = Kit()
     rnd = random.Random(41)
     k.add("Poured", cube((L, L, 0.25), (0, 0, H + 0.004 + 0.125)))                      # the backing: 3.204..3.454
@@ -1249,21 +1247,29 @@ def bunker_ceiling():
     for a in range(4):
         q = TAU * (a + 0.5) / 4
         k.add("Dark", screw((0.045 * math.cos(q), 0.045 * math.sin(q), H - 0.06), "-Z"))
-    # the lamp: a drop, a cast cap, the enamel shade (a shell, open below), the bulb and its guard
-    k.add("Galv", bp.rod((0, 0, H - 0.058), (0, 0, 2.99), 0.011, 10))
-    k.add("Metal", s.rcyl(0.032, 0.05, (0, 0, 2.975), seg=12, r=0.006, bevel_seg=1))
-    shade = [(0.03, 2.965), (0.07, 2.955), (0.15, 2.915), (0.2, 2.855), (0.205, 2.845), (0.2, 2.842),
-             (0.145, 2.905), (0.068, 2.945), (0.028, 2.953)]
+    k.export("bunker_ceiling")
+
+
+def bunker_lamp():
+    """A room's lamp, its origin on the floor under it: a rose on the slab, a rubber cord 0.65 m down, an enamel industrial
+    shade, the bulb in a wire guard. From 3-5 m: the white shade low over a table on a thin black line, its bright bulb."""
+    k = Kit()
+    # a rose on the slab, the cord, a cast cap, the enamel shade (a shell, open below), the bulb and its guard
+    k.add("Galv", s.rcyl(0.05, 0.03, (0, 0, H - 0.013), seg=14, r=0.006, bevel_seg=1))
+    k.add("Rubber", bp.rod((0, 0, H + 0.02), (0, 0, 2.555), 0.0045, 8))
+    k.add("Metal", s.rcyl(0.032, 0.05, (0, 0, 2.54), seg=12, r=0.006, bevel_seg=1))
+    shade = [(0.03, 2.53), (0.07, 2.52), (0.15, 2.48), (0.2, 2.42), (0.205, 2.41), (0.2, 2.407),
+             (0.145, 2.47), (0.068, 2.51), (0.028, 2.518)]
     k.add("Enamel", s.lathe(shade, seg=24))
-    k.add("Metal", s.rcyl(0.022, 0.035, (0, 0, 2.935), seg=10, r=0.003, bevel_seg=1))       # the socket
-    k.add("Glow", s.lathe([(0.0, 2.92), (0.026, 2.912), (0.034, 2.89), (0.03, 2.87), (0.016, 2.858), (0.0, 2.855)], seg=14))
+    k.add("Metal", s.rcyl(0.022, 0.035, (0, 0, 2.5), seg=10, r=0.003, bevel_seg=1))       # the socket
+    k.add("Glow", s.lathe([(0.0, 2.485), (0.026, 2.477), (0.034, 2.455), (0.03, 2.435), (0.016, 2.423), (0.0, 2.42)], seg=14))
     for a in (0.0, math.pi / 2):                                                              # the guard: two hoops under the bulb
         c, sn = math.cos(a), math.sin(a)
-        pts = [(c * 0.19 * math.cos(t), sn * 0.19 * math.cos(t), 2.85 - 0.05 * math.sin(t))
+        pts = [(c * 0.19 * math.cos(t), sn * 0.19 * math.cos(t), 2.415 - 0.05 * math.sin(t))
                for t in [math.pi * i / 10 for i in range(11)]]
         k.add("Metal", s.tube(pts, 0.003, res=1, smooth=True, segments_per=2))
-    k.add("Metal", ring((0, 0, 2.849), 0.192, 0.003, "Z", 24))
-    k.export("bunker_ceiling")
+    k.add("Metal", ring((0, 0, 2.414), 0.192, 0.003, "Z", 24))
+    k.export("bunker_lamp")
 
 
 def slab_xz(pts, y0, y1):
@@ -1319,4 +1325,4 @@ def bunker_front():
 if __name__ == "__main__":
     bp.run([bunker_wall_blocks, bunker_wall_blocks_solid, bunker_wall_plywood, bunker_wall_steel, bunker_wall_washroom,
             bunker_cubicle_toilet, bunker_cubicle_shower, bunker_blast_gate, bunker_tarp_curtain, bunker_cable_run,
-            bunker_outer_wall, bunker_floor, bunker_ceiling, bunker_front])
+            bunker_outer_wall, bunker_floor, bunker_ceiling, bunker_lamp, bunker_front])

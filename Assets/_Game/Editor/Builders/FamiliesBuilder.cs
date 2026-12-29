@@ -126,7 +126,7 @@ namespace Stealth.EditorTools
         /// A decal: URP Lit with the decal's colour and coverage. Stains blend softly (transparent, no depth write); posters
         /// are cut out where the paper is torn (alpha clip) so they stay opaque and sorted like the wall.
         /// </summary>
-        static Material DecalMaterial(string name, string texture, float smoothness, bool clip)
+        internal static Material DecalMaterial(string name, string texture, float smoothness, bool clip)
         {
             var m = LitAsset($"{StyleKitBuilder.KitMaterialsDir}/{name}.mat");
             m.SetColor("_BaseColor", Color.white);

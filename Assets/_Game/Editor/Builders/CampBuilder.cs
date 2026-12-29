@@ -33,6 +33,7 @@ namespace Stealth.EditorTools
                 Pieces = BunkerBuilder.BuildPieces(),
                 Buildings = BunkerBuilder.BuildStations(),
             };
+            kit.Probe = Prefab($"{BunkerBuilder.BunkerKitDir}/CampProbe.prefab", LevelLightBuilder.BuildCampProbe).GetComponent<ReflectionProbe>();
             kit.Board = Prefab($"{BunkerBuilder.BunkerKitDir}/BunkerBoard.prefab", BuildCampBoard).GetComponent<CampBoardView>();
             var pack = Prefab($"{CampKitDir}/Backpack.prefab", () =>
             {
@@ -242,8 +243,17 @@ namespace Stealth.EditorTools
                 rows[i] = v;
             }
             view.Rows = rows;
+            Shaded(rt);
             SetLayerRecursive(face, LevelMetrics.WorldTextLayer);
             return root;
+        }
+
+        /// <summary>The dark sheet over a paper of world UI, as dark as the room it hangs in (<see cref="PaperShade"/>).</summary>
+        internal static void Shaded(RectTransform paper)
+        {
+            var sheet = Img(R(paper, "Shade", UIBuilder.Center, UIBuilder.Center, Vector2.zero, paper.sizeDelta), new Color(0f, 0f, 0f, 0.5f));
+            sheet.raycastTarget = false;
+            paper.gameObject.AddComponent<PaperShade>().Shade = sheet;
         }
 
         static void BuildCampMaterials()
@@ -261,8 +271,17 @@ namespace Stealth.EditorTools
             Plain("CampPatch", new Color(0.58f, 0.53f, 0.4f), 0.12f);      // a lighter scrap sewn over a tear
             Plain("CampSack", new Color(0.5f, 0.42f, 0.29f), 0.08f);       // burlap
             Plain("CampBag", new Color(0.5f, 0.2f, 0.13f), 0.25f);         // a sleeping bag's nylon
-            Plain("CampCans", new Color(0.6f, 0.27f, 0.18f), 0.45f);       // tins and jars with faded labels
-            Plain("CampBox", new Color(0.56f, 0.43f, 0.28f), 0.1f);        // cardboard
+            // the stores: the tins' paper labels, faded (red, cream, green), and the boxes' cardboard, handled for years
+            void Kept(string name, string surface, Color color, float scale)
+            {
+                var m = FamiliesBuilder.LitAsset($"{SewerBuilder.SewerMaterials}/{name}.mat");
+                SurfacesBuilder.SetSurface(m, surface, color, scale, wear: 0.5f, thing: true);
+                UnityEditor.EditorUtility.SetDirty(m);
+            }
+            Kept("CampCans", "paper", new Color(0.55f, 0.25f, 0.18f), 0.4f);
+            Kept("CampTins", "paper", new Color(0.72f, 0.66f, 0.5f), 0.4f);
+            Kept("CampJars", "paper", new Color(0.3f, 0.4f, 0.3f), 0.4f);
+            Kept("CampBox", "cardboard", new Color(0.56f, 0.43f, 0.28f), 0.6f);
             Plain("CampRope", new Color(0.66f, 0.62f, 0.52f), 0.1f);
             Plain("CampLeather", new Color(0.28f, 0.17f, 0.1f), 0.3f);     // straps
         }
@@ -358,7 +377,7 @@ namespace Stealth.EditorTools
                     CampCrate(t, new Vector3(x, 0f, 0.04f * ((n + side) % 3)), side * 7f * (n % 3 - 1));
                     if (n % 2 == (side > 0 ? 1 : 0)) CampCrate(t, new Vector3(x, 0.6f, 0f), 18f * side + n * 9f);
                 }
-                CampBarrel(t, new Vector3(side * (CampPlan.CordonHalf - 0.3f), 0f, -0.6f)); // (on the room's side)
+                BunkerBuilder.Dress(CampBarrel(t, new Vector3(side * (CampPlan.CordonHalf - 0.3f), 0f, -0.6f)), "sewer_barrel"); // (on the room's side)
             }
         }
     }

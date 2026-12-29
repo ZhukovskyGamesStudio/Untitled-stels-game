@@ -60,9 +60,13 @@ namespace Stealth.Level
         static int s_ListedAt;
         static bool s_Listed, s_ListedShown;
 
-        /// <summary>The house's ceiling lamps as they burn now (ticked by <see cref="LightBudget"/>).</summary>
+        /// <summary>The lamps of the rooms under the ground the eye is in (<see cref="CampLight"/>: the bunker's hang in no house); null: it is not in any.</summary>
+        internal static IReadOnlyList<(Vector3 at, float light)> Below { get; set; }
+
+        /// <summary>The house's ceiling lamps as they burn now (ticked by <see cref="LightBudget"/>), or those <see cref="Below"/>.</summary>
         public static void Tick(Vector3 camera)
         {
+            if (Below != null) { Show(Below, camera); return; }
             // (listed again only when a lamp changed: five hundred lamps a hospital, their places read five times a second,
             // burning as they did — a ceiling lamp hangs where it was built)
             bool shown = s_Strength > 0f;
@@ -103,6 +107,7 @@ namespace Stealth.Level
             s_All.Clear();
             s_ListedAt = default;
             s_Listed = s_ListedShown = default;
+            Below = default;
         }
     }
 }

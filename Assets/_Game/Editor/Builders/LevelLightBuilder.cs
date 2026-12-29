@@ -108,6 +108,20 @@ namespace Stealth.EditorTools
         internal static GameObject BuildRoomProbe()
         {
             var root = new GameObject("RoomProbe");
+            root.AddComponent<RoomProbe>().Probe = Probe(root);
+            return root;
+        }
+
+        /// <summary>The same probe for the bunker's rooms, which are no house's (CampLight takes its pictures).</summary>
+        internal static GameObject BuildCampProbe()
+        {
+            var root = new GameObject("CampProbe");
+            Probe(root);
+            return root;
+        }
+
+        static ReflectionProbe Probe(GameObject root)
+        {
             var probe = root.AddComponent<ReflectionProbe>();
             probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
             probe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.ViaScripting;
@@ -126,8 +140,7 @@ namespace Stealth.EditorTools
             probe.shadowDistance = 0f;
             // not the player's own body and world-space text
             probe.cullingMask = ~LayerMask.GetMask("OwnBody", "WorldText", "UI", "TransparentFX");
-            root.AddComponent<RoomProbe>().Probe = probe;
-            return root;
+            return probe;
         }
 
         internal static GameObject BuildRoomLight() => BuildCeilingLight(false);

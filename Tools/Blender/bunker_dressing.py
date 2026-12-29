@@ -110,7 +110,7 @@ def bunker_workbench():
         k.add("Rust", bp.angle_iron((-0.2 + i * 0.05, -0.1 + i * 0.04, 0.9 + 0.015 + 0.03 * (i == 2)), (0.25 + i * 0.07, 0.05 + i * 0.03, 0.9 + 0.015 + 0.03 * (i == 2)), 0.03))
     from bunker_common import torus
     k.add("Copper", torus(0.07, 0.012, 0.018, (0.45, 0.15, 0.9 + 0.018), seg=16, minor=6))
-    k.add("Cans", s.rcyl(0.08, 0.12, (0.62, 0.12, 0.96), seg=16, r=0.006, bevel_seg=1))
+    bp.tin(k, (0.62, 0.12, 0.9), 0.08, 0.12, 18)
     k.add("Wood", rb((0.02, 0.012, 0.3), (0.64, 0.12, 1.05), r=0.003, rot=(0.25, 0.1, 0)))
     k.add("Fabric", s.smooth(rb((0.22, 0.16, 0.03), (0.3, -0.18, 0.915), r=0.01), 1))
     for i in range(9):
@@ -149,10 +149,9 @@ def bunker_wall_shelf():
             else:
                 h = rnd.choice((0.1, 0.11, 0.16))
                 rr = rnd.choice((0.033, 0.04, 0.05))
-                k.add("Cans", s.rcyl(rr, h, (x, -0.12 + 0.04 * rnd.random(), z + 0.0125 + h / 2), seg=12, r=0.003, bevel_seg=1,
-                                     rot=(0, 0.0 if rnd.random() > 0.15 else 0.08, 0)))
+                bp.tin(k, (x, -0.12 + 0.04 * rnd.random(), z + 0.0125), rr, h, 12, rnd.randrange(3), rnd.random() * 6)
                 if kind > 0.85 and z < 1.5:
-                    k.add("Cans", s.rcyl(0.04, h, (x, -0.12, z + 0.0125 + h * 1.5 + 0.001), seg=12, r=0.003, bevel_seg=1))
+                    bp.tin(k, (x, -0.12, z + 0.0125 + h), 0.04, h, 14, rnd.randrange(3))
                 x += 0.08 + 0.05 * rnd.random()
     k.export("bunker_wall_shelf")
 

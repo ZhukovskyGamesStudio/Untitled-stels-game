@@ -638,7 +638,7 @@ def bunker_kitchen():
             k.add("Metal", s.rcyl(0.037, 0.022, (x, D / 2 - 0.14, zsh + 0.15), seg=12, r=0.003, bevel_seg=1))
         else:
             h = 0.11 if i % 2 else 0.16
-            k.add("Cans", s.rcyl(0.042, h, (x, D / 2 - 0.13, zsh + 0.014 + h / 2), seg=10, r=0.004, bevel_seg=1))
+            bp.tin(k, (x, D / 2 - 0.13, zsh + 0.014), 0.042, h, 14, int(x * 100))
     k.add("Metal", rod((-1.0, D / 2 - 0.13, 1.25), (-0.33, D / 2 - 0.13, 1.25), 0.008, 8))
     k.add("Metal", rod((-0.95, D / 2 - 0.13, 1.25), (-0.95, D / 2 - 0.03, 1.25), 0.008, 6))          # to the upright
     k.add("Metal", rod((-0.36, D / 2 - 0.13, 1.25), (-0.36, D / 2 - 0.13, zsh - 0.012), 0.004, 6))   # a wire hanger to the shelf

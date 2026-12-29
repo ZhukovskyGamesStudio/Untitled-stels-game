@@ -95,6 +95,22 @@ namespace Stealth.Tests
             Assert.IsEmpty(missing);
         }
 
+        /// <summary>A room's reflection probe looks from inside the room, its box the room's walls and no more than half a wall past them.</summary>
+        [Test]
+        public void ARoomsProbeStandsInItsRoom()
+        {
+            for (int r = 0; r < CampLightPlan.Rooms; r++)
+            {
+                var (eye, centre, size) = CampLightPlan.ProbeOf((CampRoom)r);
+                var area = CampPlan.CellArea((CampRoom)r);
+                Assert.IsTrue(area.Contains(new Vector2(eye.x, eye.z) + CampLightPlan.Corner), $"{(CampRoom)r}");
+                Assert.That(size.x - area.width, Is.InRange(0f, 0.4f));
+                Assert.That(size.z - area.height, Is.InRange(0f, 0.4f));
+                Assert.AreEqual(0f, centre.y - size.y / 2f, 1e-4f, "from the floor");
+                Assert.That(eye.y, Is.InRange(1f, CampPlan.WallHeight - 1f));
+            }
+        }
+
         /// <summary>A lamp in one room: its own ceiling is lit by the floor, the open neighbour gets some of it, the shut one none until light has gone round.</summary>
         [Test]
         public void ALampLightsItsRoomAndWhatIsOpenToIt()

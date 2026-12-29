@@ -11,7 +11,8 @@ namespace Stealth.Level
     /// by <see cref="RoomGIField"/>): each room under its own lamps, and what comes in from the rooms beyond its openings.
     /// Nothing is switched down there: the light is solved once for the camp as it stands and again when a stage or a
     /// station changes. While the eye is in the bunker the shaders read this light (<see cref="RoomLightView.Below"/>), and
-    /// its lights with no shadow map are shut in by its walls. Picture only; owned and ticked by <see cref="SewerLocation"/>.
+    /// its lights with no shadow map are shut in by its walls, its lamps throw the contact shadows, and each room's gloss
+    /// and metal mirror a picture of it taken in that light (as <see cref="RoomProbe"/> does in a house). Picture only; owned and ticked by <see cref="SewerLocation"/>.
     /// </summary>
     public sealed class CampLight : IDisposable
     {
@@ -30,15 +31,47 @@ namespace Stealth.Level
         LightGrid m_Next;
         System.Diagnostics.Stopwatch m_Watch;
         long m_ReadMs;             // (of that, on the main thread)
+        readonly List<(Vector3 at, float light)> m_Lamps = new(), m_NextLamps = new(); // the hanging lamps, for the contact shadows (world)
+        readonly ReflectionProbe[] m_Probes; // a room's picture each (null: the kit has none)
+        int m_Take = int.MaxValue;           // the next room's to take; past the last, none is due
+        int m_Taking = -1;                   // the one being taken (the engine's render id)
+        float m_TakenBy;                     // … and when it is given up (the loading screen waits for them)
+        const float TakeWithin = 2f;
+        bool m_AllTaken;                     // every room has had its picture once: the next ones a face a frame, not to be felt
+        float m_TakenBright, m_SteadyAt;     // the lamps' strength the pictures are of, and since when it has kept still
+        const float SteadyFor = 0.3f, BrightSlack = 0.03f;
+        readonly List<Light> m_Shadowed = new(), m_NextShadowed = new(); // the camp's lights with shadow maps: none is drawn for a picture
+        readonly List<(Light light, LightShadows shadows, int mask)> m_Muted = new();
+        UnityEngine.Rendering.Universal.ScriptableRendererFeature m_Ssao;
 
-        /// <summary>Nothing is being worked out: the camp's light is there to show (or none can be: no graphics device, a failed solve).</summary>
-        public bool Ready => m_Task == null;
+        /// <summary>Nothing is being worked out: the camp's light is there to show (or none can be: no graphics device, a failed solve), its rooms' reflections too while the eye is in it.</summary>
+        public bool Ready => m_Task == null && !(m_Take < m_Probes.Length && m_Map != null && RoomLightView.Below == m_Map && Pictures);
 
-        /// <summary><paramref name="origin"/>: the sewer's own origin in the world (it stands unturned).</summary>
-        public CampLight(CampPlan camp, Vector3 origin)
+        /// <summary>Whether the rooms' pictures can be taken now: there are any, and no house stands (its LightBudget sets every probe's camera up its own way).</summary>
+        static bool Pictures => RoomProbeField.Strength > 0f && !Stealth.Game.DevFlags.NoRoomProbes && ActiveLevel.Layout == null;
+
+        /// <summary>
+        /// <paramref name="origin"/>: the sewer's own origin in the world (it stands unturned); <paramref name="probe"/>: a
+        /// room's reflection probe (null: the rooms have none), one put in every room under <paramref name="parent"/>.
+        /// </summary>
+        public CampLight(CampPlan camp, Vector3 origin, ReflectionProbe probe = null, Transform parent = null)
         {
             m_Camp = camp;
             m_Corner = origin - CampLightPlan.InPlan(camp, Vector3.zero);
+            m_Probes = new ReflectionProbe[probe != null ? CampLightPlan.Rooms : 0];
+            for (int r = 0; r < m_Probes.Length; r++)
+            {
+                var (eye, centre, size) = CampLightPlan.ProbeOf((CampRoom)r);
+                var p = m_Probes[r] = UnityEngine.Object.Instantiate(probe, parent);
+                p.name = $"CampProbe{(CampRoom)r}";
+                p.transform.position = m_Corner + eye;
+                p.center = centre - eye;
+                p.size = size;
+                p.farClipPlane = RoomProbes.Sight(eye, centre, size);
+                p.enabled = false; // (no picture yet)
+            }
+            RenderPipelineManager.beginCameraRendering += BeforeCamera;
+            RenderPipelineManager.endCameraRendering += AfterCamera;
         }
 
         /// <summary>
@@ -56,6 +89,8 @@ namespace Stealth.Level
             boxes.Begin();
             var lamps = new List<RoomRadiosity.Lamp>[CampLightPlan.Rooms];
             for (int r = 0; r < lamps.Length; r++) lamps[r] = new List<RoomRadiosity.Lamp>();
+            m_NextLamps.Clear();
+            m_NextShadowed.Clear();
             // the shell's colours: a colour a piece, floors and ceilings by their room
             var paint = new Vector3?[m_Camp.Pieces.Count];
             var floor = new Vector3?[CampLightPlan.Rooms];
@@ -143,6 +178,8 @@ namespace Stealth.Level
                 if (room < 0 || room >= lamps.Length) continue; // (over the gates, out in the bay)
                 var colour = light.color.linear * LightSource.IntensityOf(light);
                 bool spot = light.type == LightType.Spot;
+                if (light.shadows != LightShadows.None) m_NextShadowed.Add(light);
+                if (spot && light.shadows != LightShadows.None) m_NextLamps.Add((light.transform.position, 0.2126f * colour.r + 0.7152f * colour.g + 0.0722f * colour.b));
                 lamps[room].Add(new RoomRadiosity.Lamp
                 {
                     Position = at, Color = new Vector3(colour.r, colour.g, colour.b), Range = light.range,
@@ -166,10 +203,98 @@ namespace Stealth.Level
             // (the lamps as the style shows them down here: one number over the whole light)
             float bright = RoomRadiosity.MaxLevel * LightSource.VisualScale;
             bool shown = RoomLightView.Below == m_Map;
-            if (inside == shown && (!inside || m_Map.Layers.w == bright)) return;
-            m_Map.Layers.w = bright;
-            if (inside) RoomLightView.Below = m_Map;
-            else RoomLightView.Below = null;
+            if (inside != shown || (inside && m_Map.Layers.w != bright))
+            {
+                if (m_Map.Layers.w != bright) m_SteadyAt = Time.realtimeSinceStartup + SteadyFor; // (the style eases them in on the way down)
+                m_Map.Layers.w = bright;
+                RoomLightView.Below = inside ? m_Map : null;
+                ContactShadows.Below = inside ? m_Lamps : null;
+            }
+            if (!inside) return;
+            ContactShadows.Tick(eye.Value); // (no house's budget ticks them while none stands)
+            TakePictures();
+        }
+
+        /// <summary>The rooms' reflections after a new light: a room's whole picture at a time, the next once the engine is done with it.</summary>
+        void TakePictures()
+        {
+            // (the engine takes a probe's strength for a colour's)
+            float strength = Stealth.Game.DevFlags.NoRoomProbes ? 0f : Mathf.LinearToGammaSpace(Mathf.Max(0f, RoomProbeField.Strength));
+            foreach (var p in m_Probes)
+                if (Mathf.Abs(p.intensity - strength) > 0.01f) p.intensity = strength;
+            if (!Pictures || Time.realtimeSinceStartup < m_SteadyAt) return;
+            // (taken in lamps of another strength than the style shows them at now)
+            if (Mathf.Abs(m_Map.Layers.w - m_TakenBright) > BrightSlack * m_Map.Layers.w)
+            {
+                m_TakenBright = m_Map.Layers.w;
+                m_Take = 0;
+                m_Taking = -1;
+            }
+            if (m_Take >= m_Probes.Length) return;
+            if (m_Taking >= 0 && !m_Probes[m_Take].IsFinishedRendering(m_Taking) && Time.realtimeSinceStartup < m_TakenBy) return;
+            if (m_Taking >= 0)
+            {
+                m_Taking = -1;
+                if (++m_Take >= m_Probes.Length)
+                {
+                    m_Take = int.MaxValue;
+                    m_AllTaken = true;
+                    Debug.Log($"[CampLight] the bunker's {m_Probes.Length} rooms' reflections taken");
+                    return;
+                }
+            }
+            var next = m_Probes[m_Take];
+            next.enabled = true;
+            next.timeSlicingMode = m_AllTaken ? ReflectionProbeTimeSlicingMode.IndividualFaces : ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            m_Taking = next.RenderProbe();
+            m_TakenBy = Time.realtimeSinceStartup + TakeWithin;
+        }
+
+        /// <summary>
+        /// A room's picture as a house's is taken (LightBudget.BeforeCamera): no shadow maps (the walls hold the lights by
+        /// themselves), no ambient occlusion, and not what the players carry or see by: the picture stays when they have gone.
+        /// </summary>
+        void BeforeCamera(ScriptableRenderContext context, Camera camera)
+        {
+            if (m_Muted.Count > 0 || m_Ssao != null) Unmute(); // (one that broke off in the middle)
+            if (m_Taking < 0 || camera.cameraType != CameraType.Reflection || ActiveLevel.Layout != null) return;
+            foreach (var light in m_Shadowed) Mute(light, false);
+            foreach (var player in Stealth.Player.PlayerController.All)
+            {
+                if (player == null) continue;
+                Mute(player.EyeGlow, true);
+                Mute(player.Flashlight, true);
+            }
+            var ssao = LightBudget.Ssao();
+            if (ssao == null || !ssao.isActive) return;
+            ssao.SetActive(false);
+            m_Ssao = ssao;
+        }
+
+        void Mute(Light light, bool whole)
+        {
+            if (light == null) return;
+            m_Muted.Add((light, light.shadows, light.cullingMask));
+            light.shadows = LightShadows.None;
+            if (whole) light.cullingMask = 0;
+        }
+
+        void AfterCamera(ScriptableRenderContext context, Camera camera)
+        {
+            if (camera.cameraType == CameraType.Reflection) Unmute();
+        }
+
+        void Unmute()
+        {
+            foreach (var (light, shadows, mask) in m_Muted)
+                if (light != null)
+                {
+                    light.shadows = shadows;
+                    light.cullingMask = mask;
+                }
+            m_Muted.Clear();
+            if (m_Ssao != null) m_Ssao.SetActive(true);
+            m_Ssao = null;
         }
 
         bool Within(Vector3 eye)
@@ -183,6 +308,12 @@ namespace Stealth.Level
         {
             Drop();
             m_Grid = m_Next;
+            m_Lamps.Clear();
+            m_Lamps.AddRange(m_NextLamps);
+            m_Shadowed.Clear();
+            m_Shadowed.AddRange(m_NextShadowed);
+            m_Take = 0;
+            m_Taking = -1;
             GraphicsBuffer Buffer(string name, uint[] data)
             {
                 var b = new GraphicsBuffer(GraphicsBuffer.Target.Structured, data.Length, sizeof(uint)) { name = name };
@@ -207,7 +338,11 @@ namespace Stealth.Level
         void Drop()
         {
             if (m_Map == null) return;
-            if (RoomLightView.Below == m_Map) RoomLightView.Below = null;
+            if (RoomLightView.Below == m_Map)
+            {
+                RoomLightView.Below = null;
+                ContactShadows.Below = null;
+            }
             m_Map.Cells.Dispose();
             m_Map.Probes.Dispose();
             m_Map.Direct.Dispose();
@@ -217,7 +352,12 @@ namespace Stealth.Level
         public void Dispose()
         {
             m_Task = null;
+            RenderPipelineManager.beginCameraRendering -= BeforeCamera;
+            RenderPipelineManager.endCameraRendering -= AfterCamera;
+            Unmute();
             Drop();
+            foreach (var p in m_Probes)
+                if (p != null) UnityEngine.Object.Destroy(p.gameObject);
         }
     }
 }

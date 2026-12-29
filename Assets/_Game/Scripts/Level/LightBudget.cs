@@ -427,7 +427,7 @@ namespace Stealth.Level
         static bool s_SsaoLooked;
 
         /// <summary>The renderer's ambient-occlusion feature (URP's own), found once.</summary>
-        static ScriptableRendererFeature Ssao()
+        internal static ScriptableRendererFeature Ssao()
         {
             if (s_SsaoLooked) return s_Ssao;
             s_SsaoLooked = true;

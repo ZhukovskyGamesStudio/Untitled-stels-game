@@ -83,12 +83,24 @@ namespace Stealth.Level
         SeatTyres,
         /// <summary>A room's floor: the old facility's slab, 8 × 8 m centred on the piece, its top at 0.</summary>
         Floor,
-        /// <summary>A room's ceiling at <see cref="CampPlan.WallHeight"/>, 8 × 8 m, with the room's lamp hanging in its middle (and its light).</summary>
+        /// <summary>A room's ceiling at <see cref="CampPlan.WallHeight"/>, 8 × 8 m, the conduit across its middle.</summary>
         Ceiling,
         /// <summary>An outer wall of the old facility, 8 m along the piece's X, its inner face on the piece's line looking +Z, its concrete behind.</summary>
         OuterWall,
         /// <summary>The building's front over the blast gates as seen from the garage: the concrete filling the sewer's arch above them (in the gates' frame).</summary>
         Front,
+        /// <summary>A room's lamp on its cord from the ceiling (and its light), over what the room is for.</summary>
+        Lamp,
+        /// <summary>What a room's people leave behind them, a set a room in <see cref="CampRoom"/>'s order (its papers, boots, washing, the dirt trodden in), laid out from the room's middle.</summary>
+        TracesOperations,
+        TracesServer,
+        TracesBunkroom,
+        TracesCommon,
+        TracesGenerator,
+        TracesWashroom,
+        TracesOutfitting,
+        TracesAirlock,
+        TracesQuarters,
 
         // the stations' parts (CampPlan.StationParts): the outfitting room's rig …
         RigBare,
@@ -134,6 +146,8 @@ namespace Stealth.Level
         public float Yaw { get; init; }
         public int From { get; init; }
         public int Until { get; init; }
+        /// <summary>A lamp's or a bulb's: the share of its light it burns without (0: all of it burns).</summary>
+        public float Dim { get; init; }
         public bool Shown(int stage) => stage >= From && stage < Until;
     }
 
@@ -343,6 +357,22 @@ namespace Stealth.Level
             _ => Rect.zero,
         };
 
+        /// <summary>
+        /// What of a room's traces one does not walk through (boxes of papers, packed bags, the split wood, the crate
+        /// before the sofa): on the ground from the room's middle, x toward the bay and z across, and how high
+        /// (the model: Tools/Blender/bunker_traces.py).
+        /// </summary>
+        public static (Rect ground, float height)[] TraceSolids(CampRoom room) => room switch
+        {
+            CampRoom.Operations => new[] { (Rect.MinMaxRect(-3.83f, -3.26f, -3.4f, -2.34f), 0.4f) },
+            CampRoom.Server => new[] { (Rect.MinMaxRect(2.52f, -3.65f, 2.98f, -3.25f), 0.35f) },
+            CampRoom.Bunkroom => new[] { (Rect.MinMaxRect(-0.21f, -3.72f, 0.12f, -3.38f), 0.6f) },
+            CampRoom.Common => new[] { (Rect.MinMaxRect(0.56f, 3.55f, 1.12f, 3.88f), 0.38f), (Rect.MinMaxRect(-2.49f, -3.27f, -2.01f, -2.63f), 0.41f) },
+            CampRoom.Outfitting => new[] { (Rect.MinMaxRect(2.36f, -3.74f, 3.78f, -3.27f), 0.5f) },
+            CampRoom.Quarters => new[] { (Rect.MinMaxRect(3.42f, -0.8f, 3.78f, -0.4f), 0.6f) },
+            _ => System.Array.Empty<(Rect, float)>(),
+        };
+
         /// <summary>A footprint (<see cref="Footprint"/>) set at <paramref name="at"/> turned by <paramref name="yaw"/> (a multiple of 90°), on the hall's ground.</summary>
         public static Rect Ground(Rect local, Vector3 at, float yaw)
         {
@@ -469,8 +499,8 @@ namespace Stealth.Level
             var p = new CampPlan { HubX = hubX };
             var hub = new Vector3(hubX, 0f, 0f);
             // hall-local: x toward the bay, z across (+ left)
-            void Add(CampPieceKind kind, float x, float z, float yaw, int from = 0, int until = Stages, float y = 0f) =>
-                p.Pieces.Add(new CampPiece { Kind = kind, At = hub + new Vector3(x, y, z), Yaw = yaw, From = from, Until = until });
+            void Add(CampPieceKind kind, float x, float z, float yaw, int from = 0, int until = Stages, float y = 0f, float dim = 0f) =>
+                p.Pieces.Add(new CampPiece { Kind = kind, At = hub + new Vector3(x, y, z), Yaw = yaw, From = from, Until = until, Dim = dim });
             void Rescued(float x, float z, int level) =>
                 p.Residents.Add(new CampResident { Pose = new Pose(hub + new Vector3(x, 0f, z), Quaternion.identity), Keeper = CampBuilding.Barracks, Level = level });
             // a station on its plot, where it is used and its notice on the wall (all hall-local)
@@ -512,12 +542,26 @@ namespace Stealth.Level
                 var area = CellArea(room);
                 Add(CampPieceKind.Floor, m.x, m.z, 0f);
                 Add(CampPieceKind.Ceiling, m.x, m.z, 0f);
+                Add((CampPieceKind)((int)CampPieceKind.TracesOperations + r), m.x, m.z, 0f);
                 if (c.x == 0) Add(CampPieceKind.OuterWall, area.xMin, m.z, 90f);
                 if (c.x == SewerHall.CampLength - 1 && room != CampRoom.Airlock) Add(CampPieceKind.OuterWall, area.xMax, m.z, -90f);
                 if (c.y == 1) Add(CampPieceKind.OuterWall, m.x, area.yMax, 180f);
                 if (c.y == -1) Add(CampPieceKind.OuterWall, m.x, area.yMin, 0f);
             }
             Add(CampPieceKind.Front, GateX, 0f, -90f);
+            // each room's lamp hangs over what the room is for, not over the middle of its floor: the light lies on the bench
+            // and the way there, the far corners are left to what else glows (the user, 2026-12-29: no contrast)
+            void Lamp(float x, float z, float dim = 0f) =>
+                p.Pieces.Add(new CampPiece { Kind = CampPieceKind.Lamp, At = hub + new Vector3(x, 0f, z), Until = Stages, Dim = dim });
+            Lamp(2.4f, 9.3f);           // operations: the map table, the board and the terminal round it
+            Lamp(7.2f, -1.9f, 0.15f);   // server: the workbench; the AI across the room stands in its own light
+            Lamp(4.6f, -8.8f, 0.4f);    // bunkroom: people sleep here
+            Lamp(14.4f, 10.2f, 0.15f);  // common: the long table; the stove and the string lights have the rest
+            Lamp(10.6f, -0.5f);         // generator: before the reactor's frame
+            Lamp(11.4f, -9.3f, 0.3f);   // washroom: before the cubicles
+            Lamp(21.0f, 10.5f);         // outfitting: before the rig and the radio, the dispenser at its edge
+            Lamp(20.4f, 0.3f, 0.25f);   // airlock: the way to the gates (beside the conduit, not through it)
+            Lamp(20.6f, -9.7f, 0.3f);   // quarters: before the bunks
             Add(CampPieceKind.Bulb, GateX + 0.21f, 0f, 0f, y: 1.0f);                  // over the gates, lighting the garage
             Add(CampPieceKind.Camera, GateX + 0.21f, -2.4f, 90f, 1, y: 1.3f);       // the AI's eye on the car
 
@@ -569,9 +613,9 @@ namespace Stealth.Level
             // the airlock, the generator room, the server room, the outfitting room, the washroom: what the team keeps there
             Add(CampPieceKind.Crates, 17.55f, 3.15f, 0f);
             Add(CampPieceKind.Jerrycans, 17.6f, -3.2f, 0f);
-            Add(CampPieceKind.Bulb, 23.4f, 3.9f, 90f);
+            Add(CampPieceKind.Bulb, 23.4f, 3.9f, 90f, dim: 0.5f);
             Add(CampPieceKind.Jerrycans, 10.9f, 3.35f, 180f);
-            Add(CampPieceKind.Bulb, 14.6f, -3.9f, -90f);
+            Add(CampPieceKind.Bulb, 14.6f, -3.9f, -90f, dim: 0.65f); // (a second light, not the room's: it washed the reactor's room white)
             Add(CampPieceKind.Workbench, 8.08f, -2.0f, -90f);              // the server room, against the reactor's wall
             Add(CampPieceKind.WallShelf, 8.477f, -0.2f, -90f, 1);
             Add(CampPieceKind.SupplyShelf, 17.02f, 5.1f, 90f, 1);          // the outfitting room, by the airlock's opening

@@ -300,7 +300,7 @@ def bunker_ops_map_table():
         zb = mz + 0.0045 + (0.0025 if bx > 0.2 else 0)
         k.add("Rope", bp.rod((ax, ay, za), (bx, by, zb), 0.0014, 4))
     mug(k, (-0.56, 0.3, mz + 0.0006))
-    k.add("Cans", s.rcyl(0.04, 0.11, (0.57, -0.3, mz + 0.055 + 0.0045), seg=14, r=0.004))
+    bp.tin(k, (0.57, -0.3, mz + 0.0045), 0.04, 0.11, 16, 1)
     k.add("Concrete", s.rbox((0.21, 0.1, 0.065), (0.55, 0.29, mz + 0.0325 + 0.0047), r=0.008, seg=1, rot=(0, 0, 0.3)))
     k.add("Metal", s.rbox((0.22, 0.025, 0.008), (-0.55, -0.3, mz + 0.0045), r=0.003, seg=1, rot=(0, 0, -0.4)))
     k.add("Metal", [s.rcyl(0.022, 0.009, (-0.55 + sx * 0.12 * math.cos(-0.4), -0.3 + sx * 0.12 * math.sin(-0.4), mz + 0.0045), seg=10, r=0.002, bevel_seg=1)

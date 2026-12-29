@@ -192,6 +192,7 @@ namespace Stealth.EditorTools
                 goal.resizeTextMaxSize = 46;
                 goal.raycastTarget = false;
                 stand.Goal = goal;
+                CampBuilder.Shaded(rt);
                 SetLayerRecursive(face, LevelMetrics.WorldTextLayer);
                 return root;
             });

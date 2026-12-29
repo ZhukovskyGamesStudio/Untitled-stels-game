@@ -191,6 +191,22 @@ namespace Stealth.Tests
                                     Assert.IsFalse(Overlap(a.ground, c.ground), $"{one} {i} {a.kind} in {other} {j} {c.kind}");
         }
 
+        /// <summary>One lamp a room, burning at every stage, clear of the walls and with some of its light left.</summary>
+        [Test]
+        public void EveryRoomHasItsOwnLamp()
+        {
+            var lamps = Plan.Pieces.Where(x => x.Kind == CampPieceKind.Lamp).ToList();
+            Assert.AreEqual(9, lamps.Count);
+            foreach (CampRoom room in System.Enum.GetValues(typeof(CampRoom)))
+            {
+                var area = CampPlan.CellArea(room);
+                var lamp = lamps.Single(l => area.Contains(G(l.At)));
+                Assert.IsTrue(Within(new Rect(G(lamp.At) - Vector2.one, 2f * Vector2.one), area), $"{room}: a metre off its walls");
+                Assert.That(lamp.Dim, Is.InRange(0f, 0.6f), $"{room}");
+                for (int stage = 0; stage < CampPlan.Stages; stage++) Assert.IsTrue(lamp.Shown(stage), $"{room} at stage {stage}");
+            }
+        }
+
         [Test]
         public void TheBuildingHasAFloorAndACeilingInEveryRoomOuterWallsRoundItAndItsFrontOverTheGates()
         {
@@ -302,6 +318,51 @@ namespace Stealth.Tests
                 }
             for (int stage = 1; stage < CampPlan.Stages; stage++)
                 Assert.Greater(Shown(stage).Count(), Shown(stage - 1).Count() - 1, $"stage {stage}: the bunker fills up");
+        }
+
+        /// <summary>
+        /// What of a room's traces is solid stands on its floor at every stage and level: not in the way through an opening,
+        /// not in a bed, a stand, a station or a piece.
+        /// </summary>
+        [Test]
+        public void TheTracesOfPeopleStandInNobodysWay()
+        {
+            var beds = Enumerable.Range(0, CampPlan.Seats).Select(Bed).ToList();
+            int solids = 0;
+            foreach (CampRoom room in System.Enum.GetValues(typeof(CampRoom)))
+            {
+                var m = SewerHall.CellCentre(CampPlan.Cell(room));
+                var piece = Plan.Pieces.Single(x => x.Kind == (CampPieceKind)((int)CampPieceKind.TracesOperations + (int)room));
+                Assert.AreEqual(room, CampPlan.RoomAt(G(piece.At)), $"{room}: its own set");
+                Assert.IsTrue(piece.From == 0 && piece.Until == CampPlan.Stages && piece.Yaw == 0f, $"{room}: always, as it was modelled");
+                foreach (var (local, height) in CampPlan.TraceSolids(room))
+                {
+                    solids++;
+                    var ground = CampPlan.Ground(local, new Vector3(m.x, 0f, m.z), 0f);
+                    string where = $"{room}: {local}";
+                    Assert.IsTrue(Within(ground, CampPlan.Floor(room)), where + ": on its floor");
+                    Assert.That(height, Is.InRange(0.2f, 1f), where);
+                    // the ways through the partitions' middles, a metre deep
+                    const float way = CampPlan.OpeningWidth / 2f;
+                    foreach (var door in new[] { Rect.MinMaxRect(-4f, -way, -3f, way), Rect.MinMaxRect(3f, -way, 4f, way), Rect.MinMaxRect(-way, -4f, way, -3f), Rect.MinMaxRect(-way, 3f, way, 4f) })
+                    {
+                        var c = door.center.normalized;
+                        var beyond = CampPlan.RoomAt(new Vector2(m.x + c.x * 5f, m.z + c.y * 5f));
+                        if (beyond.HasValue && CampPlan.Passage(WallBetween(room, beyond.Value, CampPlan.Stages - 1).Value.Kind) > 0f)
+                            Assert.IsFalse(Overlap(local, door), where + $": the way to {beyond}");
+                    }
+                    foreach (var s in Plan.Stands) Assert.GreaterOrEqual(Distance(G(s.At), ground), StandRadius - Slack, where + $": clear of {s.Building}'s stand");
+                    foreach (var b in beds) Assert.IsFalse(Overlap(ground, b), where + ": clear of a bed");
+                    for (int stage = 0; stage < CampPlan.Stages; stage++)
+                        foreach (var p in Shown(stage).Where(x => CampPlan.Footprint(x.Kind).width > 0f))
+                            Assert.IsFalse(Overlap(ground, CampPlan.Ground(CampPlan.Footprint(p.Kind), p.At, p.Yaw)), $"{where}: clear of {p.Kind} at stage {stage}");
+                    for (int level = 0; level <= 4; level++)
+                        foreach (var b in RoomOf.Keys)
+                            foreach (var (kind, part) in Station(b, Mathf.Min(level, Max(b))))
+                                Assert.IsFalse(Overlap(ground, part), $"{where}: clear of {b}'s {kind}");
+                }
+            }
+            Assert.Greater(solids, 6);
         }
 
         static Rect Bed(int i) => CampPlan.Ground(CampPlan.BedFootprint, Plan.Beds[i].at, Plan.Beds[i].yaw);

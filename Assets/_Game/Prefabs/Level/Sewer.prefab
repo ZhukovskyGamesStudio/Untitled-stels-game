@@ -135,10 +135,21 @@ MonoBehaviour:
     - {fileID: 2155498451955271522, guid: 4fb6649d83963d641a6b50b84f04c22e, type: 3}
     - {fileID: 7874072229982046264, guid: 41d97ac31c3e8bd4fa0de47c475b375b, type: 3}
     - {fileID: 1502672466972412389, guid: 7edb9d06d5f8f40489c93355c60c85ee, type: 3}
+    - {fileID: 1824543868286010913, guid: 861911f826b5f674ab3f73460c00556a, type: 3}
+    - {fileID: 3848887846237209878, guid: b3c99ff940b41ce4c81a95a88d15c6b2, type: 3}
+    - {fileID: 3480017686776233536, guid: c443eccae2f407d4384a9d1305e0307f, type: 3}
+    - {fileID: 4532443353429505149, guid: 57563a23c05842a4e858dd95bf5f9423, type: 3}
+    - {fileID: 5480556902658706430, guid: e8a39efe450469346a83df2466b6828d, type: 3}
+    - {fileID: 6794168201716797065, guid: f0cb2cfcf472a634383a0a85586d8794, type: 3}
+    - {fileID: 9190406579126007869, guid: 27c163a8227b17749b08e85e1e9c760b, type: 3}
+    - {fileID: 1508883184947968874, guid: 0ccb7e329df9ff34fb361aaed37861a7, type: 3}
+    - {fileID: 1391680937913786326, guid: 875af600d89559a49b1595d3d74db8c4, type: 3}
+    - {fileID: 1423953915573864177, guid: 2ea7ed954b4de6549a67ad18d6ee45fe, type: 3}
     Board: {fileID: 7231517785134225081, guid: ee2373a9264bf174b97397511c4df725, type: 3}
     Person: {fileID: 3862787423193956887, guid: 7f50d79bde900924fbdcb4c6a4c8f2b9, type: 3}
     Chief: {fileID: 1341561235699433531, guid: 3ff7cd70f8b74464988af3f6257076be, type: 3}
     Seat: {fileID: 1737795357255124134, guid: c4d7f8da29799c04e962b80487efa715, type: 3}
+    Probe: {fileID: 8143580616244411551, guid: 438cf19ca52bc7a49932d9d322005c97, type: 3}
   Spawns: []
   CarSpot:
     position: {x: 0, y: 0, z: 0}

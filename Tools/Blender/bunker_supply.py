@@ -628,7 +628,7 @@ def bunker_supply_shelf():
     for i in range(6):
         for j in range(2):
             for h in range(2 if (i + j) % 3 else 1):
-                k.add("Cans", cyl(0.042, 0.11, (-0.5 + i * 0.09, -0.12 + j * 0.1, z + 0.055 + h * 0.112), seg=8, r=0.0))
+                bp.tin(k, (-0.5 + i * 0.09 + 0.004 * (h + j), -0.12 + j * 0.1, z + h * 0.112), which=i // 2 + j, rot=i * 1.7 + h)
     k.add("Enamel", rb((0.36, 0.14, 0.24), (0.32, 0.02, z + 0.12), r=0.02, seg=2))
     k.add("Paper", rb((0.06, 0.004, 0.02), (0.32, -0.052, z + 0.14), r=0.0), rb((0.02, 0.003, 0.06), (0.32, -0.052, z + 0.14), r=0.0))
     k.add("Metal", rb((0.1, 0.03, 0.02), (0.32, 0.02, z + 0.25), r=0.008))
@@ -644,7 +644,7 @@ def bunker_supply_shelf():
     k.add("Canvas", rb((0.4, 0.34, 0.14), (0.12, 0.0, z + 0.07), r=0.04, seg=2))
     k.add("Canvas", rb((0.36, 0.3, 0.1), (0.13, 0.0, z + 0.19), r=0.035, seg=2))
     for i in range(3):
-        k.add("Cans", cyl(0.042, 0.11, (0.44, -0.1 + i * 0.1, z + 0.055), seg=8, r=0.0))
+        bp.tin(k, (0.44, -0.1 + i * 0.1, z), which=i, rot=i * 2.1)
     # top: two boxes
     z = 1.88 + t
     k.add("Box", rb((0.5, 0.4, 0.2), (-0.3, 0.0, z + 0.1), r=0.006))

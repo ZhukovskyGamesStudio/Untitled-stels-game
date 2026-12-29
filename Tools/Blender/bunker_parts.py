@@ -80,6 +80,9 @@ class Kit:
         if snap is not None:
             extra["snap"] = snap
         meshfix.fix_objects(objs, floor=True, name=name, **extra)
+        for o in objs:
+            if o.name.split(".")[0] == "Screen":
+                screen_uvs(o, sum(map(ord, name)))
         os.makedirs(folder or OUT, exist_ok=True)
         path = os.path.join(folder or OUT, name + ".fbx")
         s.export_fbx(path, objs)
@@ -281,6 +284,69 @@ def keyboard(k, loc, name="Graphite"):
         k.add("Composite", s.rbox((0.41, 0.024, 0.012), (x, y - 0.05 + r_ * 0.032, z + 0.035 + r_ * 0.002), r=0.003, seg=1))
         for c in range(1, 13):
             k.add("Dark", s.rbox((0.003, 0.026, 0.006), (x - 0.205 + c * 0.0315, y - 0.05 + r_ * 0.032, z + 0.04 + r_ * 0.002), r=0.0, seg=1))
+
+
+TINS = ("Cans", "Tins", "Jars")     # faded red, cream and green paper round a bare tin
+
+
+def tin(k, loc, r=0.042, h=0.11, seg=12, which=0, rot=0.0):
+    """A tin standing on `loc` (the middle of its foot): a bare steel body with its two rims, a paper label round it (one
+    of TINS), a plain band across the label."""
+    x, y, z = loc
+
+    def ring(profile):      # (all turned alike: a label's flats lie on the tin's)
+        return s.place(s.lathe(profile, seg=seg), (x, y, z), (0, 0, rot))
+    b = r * 0.9
+    k.add("Galv", ring([(0, 0), (r, 0), (b, 0.006), (b, h - 0.006), (r, h), (r * 0.92, h - 0.003), (0, h - 0.003)]))
+    n = TINS[which % len(TINS)]
+    for name, grow, z0, z1 in ((n, 0.0025, 0.1, 0.9), ("Paper" if n != "Tins" else "Cans", 0.004, 0.46, 0.66)):
+        k.add(name, ring([(b - 0.002, h * z0), (b + grow, h * z0), (b + grow, h * z1), (b - 0.002, h * z1)]))
+
+
+SCREEN_COLS, SCREEN_ROWS = 4, 2     # Tools/Art/generate_bunker_screens.py: the AI's pictures, a cell each
+
+
+def screen_uvs(o, seed):
+    """A whole picture of the AI's sheet on each screen's glass of a `Screen` part, the right way up for whoever faces it;
+    its rim and sides on the picture's dark margin. A narrow strip shows the row of bars (the last cell)."""
+    me = o.data
+    uv = (me.uv_layers.active or me.uv_layers.new()).data
+    link = {v.index: v.index for v in me.vertices}
+
+    def root(i):
+        while link[i] != i:
+            link[i] = link[link[i]]
+            i = link[i]
+        return i
+    for p in me.polygons:
+        for v in p.vertices:
+            link[root(v)] = root(p.vertices[0])
+    islands = {}
+    for p in me.polygons:
+        islands.setdefault(root(p.vertices[0]), []).append(p)
+    order = sorted(islands.values(), key=lambda ps: tuple(round(c, 3) for c in min((ps[0].center.x, ps[0].center.y, ps[0].center.z), (9e9,))))
+    for i, polys in enumerate(order):
+        front = max(polys, key=lambda p: p.area).normal.copy()
+        up = Vector((0, 0, 1)) if abs(front.z) < 0.9 else Vector((0, 1, 0))
+        # (a slab has two big faces: the one towards the room is the one a viewer in front, at -Y, sees)
+        if abs(front.y) > 0.5 and front.y > 0:
+            front = -front
+        right = up.cross(front).normalized()
+        high = front.cross(right).normalized()
+        pts = [me.vertices[v].co for p in polys for v in p.vertices]
+        us, vs = [q.dot(right) for q in pts], [q.dot(high) for q in pts]
+        u0, u1, v0, v1 = min(us), max(us), min(vs), max(vs)
+        wide = (u1 - u0) / max(1e-6, v1 - v0)
+        cell = SCREEN_COLS * SCREEN_ROWS - 1 if wide > 2.6 or wide < 0.4 else (seed + i * 3) % (SCREEN_COLS * SCREEN_ROWS - 1)
+        cx, cy = cell % SCREEN_COLS, SCREEN_ROWS - 1 - cell // SCREEN_COLS
+        for p in polys:
+            face = p.normal.dot(front) > 0.6
+            for li in p.loop_indices:
+                q = me.vertices[me.loops[li].vertex_index].co
+                a, b = (q.dot(right) - u0) / max(1e-6, u1 - u0), (q.dot(high) - v0) / max(1e-6, v1 - v0)
+                if not face:
+                    a = b = 0.0
+                uv[li].uv = ((cx + 0.015 + 0.97 * a) / SCREEN_COLS, (cy + 0.015 + 0.97 * b) / SCREEN_ROWS)
 
 
 def amber_pip(k, loc, r=0.008, axis="-Y"):

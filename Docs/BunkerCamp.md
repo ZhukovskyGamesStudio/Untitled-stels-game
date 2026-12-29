@@ -24,9 +24,11 @@ Every station is built by the team from two sources, and both must read in every
 
 The rule of thumb: a precise core in a crude frame. Nothing is painted to match; every bench is different.
 
-**Light.** The bunker's light is the team's: bare bulbs on cords, clamp lamps, a car headlamp as a work light, string lights, CRT glow. The AI's own
+**Light.** The bunker's light is the team's: one lamp a room on its cord over the work, the corners left dark, clamp lamps, a car headlamp as a work light, string lights, CRT glow. The AI's own
 colour is **amber** (its screens and its status lamps), so its presence is visible everywhere it reaches; the enemies' blue / yellow / red never
 appear as lamps. Power comes from the generator room (the reactor): at the start the bunker runs on a diesel generator and is dim.
+
+**Traces of people.** Every room has a set of what its people leave behind (`CampPieceKind.Traces…`, one a room in `CampRoom`'s order, at every stage): plans and photographs on the walls, boots and coats by the way out, a robot's leg in pieces on a sheet, washing on a line, firewood, cards on a crate, dirt trodden in where people walk, oil where they work, the old facility's painted line from the gates to the reactor. Models `Tools/Blender/bunker_traces.py` (laid out from the room's middle in the plan's axes), pictures without a word on them `Tools/Art/generate_bunker_papers.py` → `Covers/bunker_papers.png`, `Covers/bunker_marks.png`. What of it is solid: `CampPlan.TraceSolids` (move a box in the model, move it there too).
 
 ## 2. The AI
 

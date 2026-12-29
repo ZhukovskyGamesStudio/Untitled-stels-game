@@ -26,6 +26,7 @@ namespace Stealth.EditorTools
         static readonly Color Warm = new(1f, 0.74f, 0.45f);
         /// <summary>The rooms' ceiling lamps: an old bulb's warm white.</summary>
         static readonly Color LampWhite = new(1f, 0.88f, 0.72f);
+        static readonly Color CaseWhite = new(0.86f, 0.94f, 1f);
         /// <summary>The outer walls' concrete behind their face (bunker_shell.py OUTER_T).</summary>
         const float OuterWallDepth = 0.4f;
 
@@ -76,6 +77,13 @@ namespace Stealth.EditorTools
             Made("BunkerTape", "plastic_rough", new Color(0.62f, 0.62f, 0.6f));          // duct tape: the seats' name strips
             Made("BunkerEnamel", "gloss", new Color(0.8f, 0.79f, 0.72f));
             Made("BunkerPaper", "paper", new Color(0.82f, 0.8f, 0.72f));
+            // what is pinned up and trodden in, no word on any of it (Tools/Art/generate_bunker_papers.py; which one:
+            // Tools/Blender/bunker_traces.py)
+            var papers = Mat(Category, "BunkerPapers", Color.white, smoothness: 0.15f);
+            papers.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Covers/bunker_papers.png"));
+            EditorUtility.SetDirty(papers);
+            FamiliesBuilder.DecalMaterial("Dc_floor_bunker_marks", Root + "/Art/Textures/Covers/bunker_marks.png", 0.2f, clip: false);
+            Made("BunkerRust", "powdercoat_matt", new Color(0.44f, 0.27f, 0.19f), 0.8f, 1f); // salvaged sheet and drums, red-brown (the sewer's rust is a green paint so dark it read as a hole in the shade)
             Made("BunkerLocker", "powdercoat_matt", new Color(0.36f, 0.42f, 0.38f));
             Made("BunkerSteel", "steel", new Color(0.6f, 0.61f, 0.63f), 0.4f);
             Made("BunkerCanvas", "fabric", new Color(0.36f, 0.38f, 0.27f), 0.8f);        // tarps and covers: weathered olive
@@ -93,17 +101,26 @@ namespace Stealth.EditorTools
                 EditorUtility.SetDirty(m);
             }
             Shell("BunkerBlocks", "scan_wall", "concrete_poured", new Color(0.93f, 0.94f, 0.95f), 0.3f);
+            Shell("BunkerMortar", "scan_wall", "concrete_poured", new Color(0.55f, 0.54f, 0.52f), 0.35f); // the blocks' joints, the render over a hole: darker than the blocks, so the courses read
             Shell("BunkerPoured", "scan_wall", "concrete_poured", Color.white, 0.35f);
             Shell("BunkerPaint", "scan_wall", "oil_paint", Color.white, 0.5f);
             Shell("BunkerScreed", "scan_floor", "concrete_slab", Color.white, 0.3f);
+            BunkerMat("BunkerScreed").SetFloat("_Smoothness", 0.75f); // (trodden and dusty: whole, the lamps lay on it as on a polished floor)
             Glass(FamiliesBuilder.LitAsset($"{MaterialsDir}/{Category}/BunkerGlass.mat"), new Color(0.75f, 0.8f, 0.78f), 0.18f);
             // the AI's screens and tell-tales: amber
-            Mat(Category, "BunkerScreen", new Color(0.18f, 0.1f, 0.03f), new Color(1.1f, 0.59f, 0.15f), smoothness: 0.85f); // (the AI's CRTs bloom a little: LightLeakTests)
+            // (the AI's CRTs, a picture each — Tools/Art/generate_bunker_screens.py, which one: bunker_parts.py screen_uvs; its
+            // lines bloom a little: LightLeakTests)
+            var screen = Mat(Category, "BunkerScreen", new Color(0.18f, 0.1f, 0.03f), Color.black, smoothness: 0.85f);
+            screen.SetColor("_EmissionColor", new Color(1.7f, 0.91f, 0.23f));
+            screen.SetTexture("_EmissionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Art/Textures/Screens/screen_bunker.png"));
+            EditorUtility.SetDirty(screen);
             Mat(Category, "BunkerAmber", new Color(1f, 0.6f, 0.2f), new Color(2.2f, 1.2f, 0.35f));
             AssetDatabase.SaveAssets();
         }
 
         static Material BunkerMat(string name) => AssetDatabase.LoadAssetAtPath<Material>($"{MaterialsDir}/{Category}/{name}.mat");
+
+        static Material KitDecal(string name) => AssetDatabase.LoadAssetAtPath<Material>($"{StyleKitBuilder.KitMaterialsDir}/{name}.mat");
 
         /// <summary>A part's material by its name's prefix (the bunker models' parts, then the camp's, then the sewer's).</summary>
         static Material PartMaterial(string part, string file)
@@ -112,6 +129,9 @@ namespace Stealth.EditorTools
             switch (p)
             {
                 case "Blocks": return BunkerMat("BunkerBlocks");
+                case "Concrete" when file.Contains("wall_blocks") || file.Contains("wall_washroom"): return BunkerMat("BunkerMortar");
+                case "Rust" or "Cage": return BunkerMat("BunkerRust");
+                case "Metal" when file == "bunker_wall_steel": return BunkerMat("BunkerLocker");     // painted sheet: bare, it was black
                 case "Poured": return BunkerMat("BunkerPoured");
                 case "Paint": return BunkerMat("BunkerPaint");
                 case "Screed": return BunkerMat("BunkerScreed");
@@ -130,13 +150,21 @@ namespace Stealth.EditorTools
                 case "Paper": return BunkerMat("BunkerPaper");
                 case "Canvas": return BunkerMat("BunkerCanvas");
                 case "Accent": return BunkerMat("BunkerSteel"); // (the door handles)
+                case "Print": return BunkerMat("BunkerPapers");
+                case "Marks": return KitDecal("Dc_floor_bunker_marks");
+                case "Oil": return KitDecal("Dc_floor_oil");
+                case "Soot": return KitDecal("Dc_wall_scorch");
+                case "Leak": return KitDecal("Dc_wall_leak");
+                case "Bag": return SewerBuilder.SewerMat("CampBag");
                 case "Box": return SewerBuilder.SewerMat("CampBox");
                 case "Cans": return SewerBuilder.SewerMat("CampCans");
+                case "Tins": return SewerBuilder.SewerMat("CampTins");
+                case "Jars": return SewerBuilder.SewerMat("CampJars");
                 case "Rope": return SewerBuilder.SewerMat("CampRope");
                 case "Leather": return SewerBuilder.SewerMat("CampLeather");
                 case "Body":
                     if (file.Contains("washroom") || file.Contains("toilet")) return BunkerMat("BunkerPlywood");
-                    if (file.Contains("shower")) return SewerBuilder.SewerMat("SewerRust");
+                    if (file.Contains("shower")) return BunkerMat("BunkerRust");
                     if (file.Contains("locker")) return BunkerMat("BunkerLocker");
                     return SewerBuilder.SewerMat("SewerMetal");
             }
@@ -161,7 +189,8 @@ namespace Stealth.EditorTools
             {
                 string n = r.gameObject.name;
                 r.sharedMaterial = PartMaterial(n, file);
-                bool light = n.StartsWith("Glow") || n.StartsWith("Screen") || n.StartsWith("Amber") || n.StartsWith("Glass");
+                bool light = n.StartsWith("Glow") || n.StartsWith("Screen") || n.StartsWith("Amber") || n.StartsWith("Glass")
+                    || n.StartsWith("Print") || n.StartsWith("Marks") || n.StartsWith("Oil") || n.StartsWith("Soot") || n.StartsWith("Leak"); // (flat on a wall or the floor)
                 r.shadowCastingMode = light ? ShadowCastingMode.Off : ShadowCastingMode.On;
             }
         }
@@ -291,12 +320,15 @@ namespace Stealth.EditorTools
                     break;
                 case CampPieceKind.Ceiling:
                     Box(root, new Vector3(0f, CampPlan.WallHeight + 0.125f, 0f), new Vector3(8f, 0.25f, 8f));
-                    // the room's lamp: down over the room, shadowed (the partitions hold it), and a soft glow up onto the slab
-                    var lamp = LevelLightBuilder.Lamp(t, "Light", new Vector3(0f, 2.86f, 0f), Quaternion.Euler(90f, 0f, 0f), LightType.Spot,
-                        LampWhite, 4.5f, 8.5f, LightShadows.Soft);
+                    break;
+                case CampPieceKind.Lamp:
+                    // under its shade: down over the room, shadowed (the partitions hold it) — the ceiling has only what comes
+                    // back up from the room (CampLight) — and the inside of the shade lit by its bulb
+                    var lamp = LevelLightBuilder.Lamp(t, "Light", new Vector3(0f, 2.425f, 0f), Quaternion.Euler(90f, 0f, 0f), LightType.Spot,
+                        LampWhite, 2.3f, 8.5f, LightShadows.Soft);
                     lamp.spotAngle = 150f;
                     lamp.innerSpotAngle = 70f;
-                    Light(t, new Vector3(0f, 3.0f, 0f), LampWhite, 0.8f, 3.0f); // (×CampLightBoost range: 3.75 m, short of the partitions 4 m off)
+                    Light(t, new Vector3(0f, 2.42f, 0f), LampWhite, 0.05f, 0.4f);
                     break;
                 case CampPieceKind.OuterWall:
                     Box(root, new Vector3(0f, CampPlan.WallHeight / 2f, -OuterWallDepth / 2f), new Vector3(8f, CampPlan.WallHeight, OuterWallDepth));
@@ -305,10 +337,10 @@ namespace Stealth.EditorTools
                     break; // (over the gates, out of reach)
                 case CampPieceKind.Stove:
                     Box(root, new Vector3(0f, 0.55f, 0f), new Vector3(0.62f, 1.1f, 0.62f)); // (the drum; its flue overhead)
-                    Light(t, new Vector3(0f, 0.75f, 0.6f), new Color(1f, 0.55f, 0.22f), 2.6f, 7.5f);
+                    Light(t, new Vector3(0f, 0.75f, 0.6f), new Color(1f, 0.55f, 0.22f), 1.0f, 4.2f); // (the coals behind a small door: it lights the floor before it, not the rooms round)
                     break;
                 case CampPieceKind.StringLights:
-                    foreach (float x in new[] { -1.4f, 1.4f }) Light(t, new Vector3(x, 2.25f, 0f), Warm, 1.0f, 5.5f);
+                    foreach (float x in new[] { -1.4f, 1.4f }) Light(t, new Vector3(x, 2.25f, 0f), Warm, 0.6f, 4f);
                     break;
                 case CampPieceKind.Rug:
                 case CampPieceKind.Camera:
@@ -334,6 +366,10 @@ namespace Stealth.EditorTools
                     SolidOf(m);
                     PoseOpen(m, 0, new Vector3(-0.305f, 0f, 0.556f), -100f);
                     break;
+                case >= CampPieceKind.TracesOperations and <= CampPieceKind.TracesQuarters:
+                    foreach (var (ground, height) in CampPlan.TraceSolids((CampRoom)(kind - CampPieceKind.TracesOperations)))
+                        Box(root, new Vector3(ground.center.x, height / 2f, ground.center.y), new Vector3(ground.width, height, ground.height));
+                    break; // (the rest hangs on walls or lies flat)
                 default:
                     SolidOf(m);
                     break;
@@ -374,9 +410,14 @@ namespace Stealth.EditorTools
                     }
                 }
                 if (b == CampBuilding.Reactor && level >= levels)
-                    Light(s, new Vector3(0f, 1.6f, -0.6f), new Color(0.95f, 0.93f, 0.86f), 2.0f, 6f); // whole, it runs: a white glow
+                    Light(s, new Vector3(0f, 1.6f, -0.6f), new Color(0.86f, 0.93f, 1f), 0.4f, 4.5f); // whole, it runs: a cold white glow among the warm bulbs
                 if (b == CampBuilding.Storehouse && level >= 1)
-                    Light(s, new Vector3(0f, 1.9f, -1.6f), AiAmber, 0.6f, 3f); // the dispenser's screen
+                {
+                    // the tubes in the dispenser's case, cold white: they light what is on its shelves, short of the
+                    // wall behind it (0.65 m; the camp's lights reach a quarter further than set here)
+                    Light(s, new Vector3(-0.12f, 1.62f, -1.95f), CaseWhite, 0.2f, 0.5f);
+                    Light(s, new Vector3(-0.12f, 1.05f, -1.95f), CaseWhite, 0.14f, 0.5f);
+                }
             }
             view.Stages = stages;
             return root;
