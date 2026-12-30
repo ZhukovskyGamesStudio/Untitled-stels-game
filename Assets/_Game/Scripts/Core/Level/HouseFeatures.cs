@@ -782,6 +782,6 @@ namespace Stealth.Level
         /// <summary>A room where patients are treated (pure): a treatment room, or a hospital's consulting room.</summary>
         public static bool Treatment(LevelLayout l, PlanRoom r) =>
             r.Type == RoomType.Infirmary
-            || (r.Type == RoomType.Office && l.PlanKind == HouseKind.Hospital && ClinicRooms.PracticeOf(l.Seed, r.Id) == Practice.Consulting);
+            || (r.Type == RoomType.Office && l.PlanKind == HouseKind.Hospital && HospitalPosts.PracticeOf(r.Post) == Practice.Consulting);
     }
 }

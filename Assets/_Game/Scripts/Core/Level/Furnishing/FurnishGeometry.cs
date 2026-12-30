@@ -14,6 +14,7 @@ namespace Stealth.Level
 
         internal const float WallGap = 0.06f;    // between a back and the wall's face
 
+        internal const float ScrewedGap = 0.025f; // the same for what stands on the floor and is screwed to the wall (no less: a solid piece keeps PiecePlacer's clearance off the wall's axis)
         internal const float HungGap = 0.005f;   // between the back of a thing hung on the wall (a board, a cabinet) and the wall's face
 
         internal const float Aisle = 1.25f;      // free walkway around an island and in front of a wall group (robots are 0.8 m wide)

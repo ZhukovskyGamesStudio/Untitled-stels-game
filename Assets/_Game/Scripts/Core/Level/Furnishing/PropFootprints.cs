@@ -342,6 +342,16 @@ namespace Stealth.Level
             [PropKind.PhacoMachine] = Rect.MinMaxRect(-0.421f, -0.315f, 0.421f, 0.32f), // (the tower at +x, its foot pedal on the floor at −x; the drip pole 1.92 m)
             [PropKind.RecoveryRecliner] = Rect.MinMaxRect(-0.482f, -0.794f, 0.48f, 0.794f), // (the push bar at the back, −z; the leg rest out front; the swing tray past the −x armrest)
             [PropKind.DrugDispenser] = Rect.MinMaxRect(-0.5f, -0.38f, 0.5f, 0.41f), // (the keypad on its door out in front)
+            // a general hospital's specialists (Tools/Blender/hospital_doctors_a/b/c.py)
+            [PropKind.EcgCart] = Rect.MinMaxRect(-0.246f, -0.245f, 0.246f, 0.245f),
+            [PropKind.UltrasoundMachine] = Rect.MinMaxRect(-0.264f, -0.38f, 0.264f, 0.38f),
+            [PropKind.MagnifierLamp] = Rect.MinMaxRect(-0.268f, -0.325f, 0.268f, 0.325f),
+            [PropKind.EntChair] = Rect.MinMaxRect(-0.323f, -0.401f, 0.323f, 0.409f), // (its footrest ring out front)
+            [PropKind.EntUnit] = Rect.MinMaxRect(-0.5f, -0.276f, 0.5f, 0.276f),
+            [PropKind.BabyScale] = Rect.MinMaxRect(-0.5f, -0.321f, 0.5f, 0.321f),
+            [PropKind.AnatomySkeleton] = Rect.MinMaxRect(-0.281f, -0.282f, 0.281f, 0.282f),
+            [PropKind.PlasterTrolley] = Rect.MinMaxRect(-0.407f, -0.244f, 0.407f, 0.244f),
+            [PropKind.WallBars] = Rect.MinMaxRect(-0.8f, -0.092f, 0.8f, 0.09f),
             // the apartment block (Tools/Blender/apartments.py)
             [PropKind.DoubleBed] = Rect.MinMaxRect(-0.8f, -1.025f, 0.8f, 1.025f),
             [PropKind.Wardrobe] = Rect.MinMaxRect(-0.6f, -0.3f, 0.6f, 0.31f),
@@ -387,6 +397,7 @@ namespace Stealth.Level
             PropKind.ChartShelf, PropKind.ChartShelfDouble, PropKind.CompactShelving, PropKind.ArchiveShelf, PropKind.FilmRack,
             PropKind.FrameDisplayWall, PropKind.FrameDisplayTower, // (the optician's displays of frames)
             PropKind.PanoramicXray, PropKind.CbctScanner, PropKind.MillingUnit, PropKind.LensTrayRack, PropKind.OphthalmicMicroscope, PropKind.PhacoMachine, // (the clinics' machines; the phaco's drip pole)
+            PropKind.AnatomySkeleton, PropKind.WallBars,
             PropKind.DentalCounter, PropKind.DentalPartition, PropKind.OralCareDisplay, // (the counter's wall cupboards, the partition's glass, the stand's header: not the dental chair — only its slim lamp arm is high, and a chair faces a window)
         };
 
@@ -459,8 +470,8 @@ namespace Stealth.Level
 
         /// <summary>
         /// How far from the wall's face a piece's origin goes so its back touches the wall: standing furniture keeps
-        /// <see cref="WallGap"/> (skirting, panels), what hangs on the wall itself sits flat against it (<see cref="HungGap"/>).
+        /// <see cref="WallGap"/> (skirting, panels), what hangs on the wall itself sits flat against it (<see cref="HungGap"/>), the wall bars screwed to it nearly (<see cref="ScrewedGap"/>).
         /// </summary>
-        internal static float BackOf(PropKind k) => -(Foot.TryGetValue(k, out var f) ? f.yMin : -0.3f) + (OnWall.Contains(k) ? HungGap : WallGap);
+        internal static float BackOf(PropKind k) => -(Foot.TryGetValue(k, out var f) ? f.yMin : -0.3f) + (OnWall.Contains(k) ? HungGap : k == PropKind.WallBars ? ScrewedGap : WallGap);
     }
 }

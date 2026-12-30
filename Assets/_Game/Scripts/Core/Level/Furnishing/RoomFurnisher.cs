@@ -59,7 +59,8 @@ namespace Stealth.Level
             TableTries = 0;
             RoomCounts.Clear();
             CapScale = room.Area > 70f ? 2 : 1;
-            CurrentPractice = ClinicRooms.PracticeOf(Layout.Seed, room.Id);
+            Post = room.Post;
+            CurrentPractice = HospitalPosts.PracticeOf(Post);
             Treatment = ClinicRooms.TreatmentKindOf(Layout.Seed, room);
             Lounge = ClinicRooms.LoungeOf(Layout.Seed, room);
             Windows ??= WindowStrips();

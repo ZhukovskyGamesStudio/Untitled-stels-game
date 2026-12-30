@@ -50,6 +50,7 @@ namespace Stealth.Level
             [PropKind.InfoKiosk] = "kiosk", [PropKind.RowingMachine] = "rower", [PropKind.PaintRack] = "paint", [PropKind.Plotter] = "plot",
             [PropKind.Printer3d] = "print3d", [PropKind.SurgicalTable] = "ok", [PropKind.RobotTable] = "bars", [PropKind.MedTable] = "vitals",
             [PropKind.IcuBoom] = "vitals", [PropKind.IcuBed] = "vitals", [PropKind.Ventilator] = "wave", [PropKind.InfusionPole] = "program",
+            [PropKind.EcgCart] = "vitals", [PropKind.UltrasoundMachine] = "scan",
         };
 
         /// <summary>The plain glow on the displays' texture: lamps, strips of light, rings — what is no display.</summary>

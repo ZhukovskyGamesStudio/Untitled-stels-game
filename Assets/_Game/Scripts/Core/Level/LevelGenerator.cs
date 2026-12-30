@@ -334,6 +334,7 @@ namespace Stealth.Level
                 ChargingRooms.Convert(h.L, h.Security.Charging);
                 Prison.Ensure(h.L); // (the robots' other room, after they took those for their docks)
             }
+            HospitalPosts.Assign(h.L); // whose the rooms left to people are: furnished and named by it
         }
 
         /// <summary>The storage room's finish, key doors, crates, the point of interest, the main job's finish, the shelter map.</summary>

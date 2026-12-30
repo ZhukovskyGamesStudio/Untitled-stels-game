@@ -42,6 +42,7 @@ namespace Stealth.Tests
                     rooms[kind] = rooms.GetValueOrDefault(kind) + 1;
                     bool has = kind switch
                     {
+                        TreatmentKind.Examination when r.Post == RoomPost.Ent => kinds.Contains(PropKind.EntChair) && kinds.Contains(PropKind.EntUnit),
                         TreatmentKind.Examination => kinds.Contains(PropKind.ExamTable) && kinds.Any(k => k is PropKind.DoctorDesk or PropKind.MirrorSink or PropKind.PrivacyScreen),
                         TreatmentKind.Procedure => kinds.Contains(PropKind.ExamTable) && kinds.Any(k => k is PropKind.InstrumentTable or PropKind.IcuWallCounter),
                         _ => kinds.Contains(PropKind.PatientRecliner) && kinds.Contains(PropKind.InfusionPole),

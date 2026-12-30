@@ -67,10 +67,12 @@ namespace Stealth.Level
         /// <summary>
         /// What a general hospital's treatment room is (pure): by the house's seed and the room, a stream of its own — four in
         /// ten examination rooms, three procedure rooms, three infusion rooms; a small room is never the infusion room, the
-        /// emergency department's are procedure rooms most of all.
+        /// emergency department's are procedure rooms most of all (a room with a post is what its post needs:
+        /// <see cref="HospitalPosts"/>).
         /// </summary>
         public static TreatmentKind TreatmentKindOf(int seed, PlanRoom room)
         {
+            if (room.Post != RoomPost.None) return HospitalPosts.KindOf(room.Post);
             int roll = new System.Random(LevelRandom.Mix(seed, Salt.Treatment, room.Id)).Next(10);
             if (room.Unit == HospitalUnit.Emergency) return roll < 7 ? TreatmentKind.Procedure : TreatmentKind.Examination;
             if (room.Area < InfusionArea) return roll < 6 ? TreatmentKind.Examination : TreatmentKind.Procedure;
@@ -102,16 +104,6 @@ namespace Stealth.Level
         {
             int roll = new System.Random(LevelRandom.Mix(seed, Salt.Specialty, 0)).Next(SpecialtyRolls);
             return roll < GeneralRolls ? HospitalSpecialty.General : roll < GeneralRolls + DentalRolls ? HospitalSpecialty.Dental : HospitalSpecialty.Eye;
-        }
-
-        /// <summary>
-        /// What a hospital's office is (pure): by the house's seed and the room, a stream of its own — six in ten
-        /// consulting rooms, two the records, two on call, so a floor of offices is not one room repeated.
-        /// </summary>
-        public static Practice PracticeOf(int seed, int room)
-        {
-            int roll = new System.Random(LevelRandom.Mix(seed, Salt.Practice, room)).Next(10);
-            return roll < 6 ? Practice.Consulting : roll < 8 ? Practice.Records : Practice.OnCall;
         }
 
         /// <summary>Between the middles of the autopsy suite's tables, side by side: a table's 0.8 m and a walk of 1.3 m (the lamps over them, 2.04 m across, clear each other).</summary>
@@ -190,6 +182,13 @@ namespace Stealth.Level
         // its −x half), the sorting table (piles at its +x end)
         internal const float ArchiveShelfTop = 2.098f;
         internal static readonly Vector2 ArchiveShelfLoot = new(-0.12f, 0.5f), FileTrolleyLoot = new(-0.3f, -0.02f), MicroficheLoot = new(0.06f, 0.27f), SortingLoot = new(-0.38f, 0.12f);
+
+        /// <summary>
+        /// Where loot lies clear on the specialists' pieces (hospital_doctors_b/c.py), from the piece's middle (x along the wall,
+        /// y toward its front), and the height: the ENT unit's worktop, the changing table's pad, the plaster trolley's top tray.
+        /// </summary>
+        internal static readonly Vector2 EntUnitLoot = new(-0.23f, 0.04f), BabyScaleLoot = new(0.24f, 0f), PlasterTrolleyLoot = new(-0.17f, 0.07f);
+        internal const float EntUnitTop = 0.865f, BabyScaleTop = 0.915f, PlasterTrolleyTop = 0.885f;
 
         /// <summary>A treatment room this big and up holds two dental chairs (either side of their partition), m².</summary>
         internal const float DentalPairArea = 22f;

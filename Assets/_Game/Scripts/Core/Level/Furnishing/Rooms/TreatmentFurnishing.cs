@@ -90,10 +90,11 @@ namespace Stealth.Level
                 }
                 case AnchorOption.TreatCouch:
                 {
-                    // the couch bay, 3 m of wall: the monitor on its stand at the couch's head, the couch along the wall with the
+                    // the couch bay, 3 m of wall: the monitor on its stand (the doctor's machine) at the couch's head, the couch along the wall with the
                     // doctor's stool before it, the screen out from the wall across its foot end (between it and the rest of the room)
                     var screen = PropFootprints.FootprintOf(PropKind.PrivacyScreen);
-                    s.Add(PropKind.VitalsMonitor, s.P(-1.175f, PropFootprints.BackOf(PropKind.VitalsMonitor)), s.Face);
+                    var beside = HospitalPosts.Bedside(Post);
+                    s.Add(beside, s.P(-1.175f, PropFootprints.BackOf(beside)), s.Face);
                     Couch(s, 0.075f);
                     s.Add(PropKind.PrivacyScreen, s.P(1.325f, WallGap + screen.width / 2f), s.Face + 90f);
                     return 3.0f;
@@ -151,6 +152,22 @@ namespace Stealth.Level
                     s.Add(PropKind.ChartingCart, s.P(0, PropFootprints.BackOf(PropKind.ChartingCart)), s.Face);
                     if (Chance(0.7)) s.Item(s.P(R(-0.15f, 0.15f), PropFootprints.BackOf(PropKind.ChartingCart) + 0.02f, ClinicRooms.ChartingCartTop));
                     return PropFootprints.FootprintOf(PropKind.ChartingCart).width + 0.1f;
+                case AnchorOption.TreatEnt:
+                case AnchorOption.TreatEntBare:
+                {
+                    // the patient's chair out from the wall (the doctor works round it), the treatment unit at its side, the stool before them
+                    var chair = PropFootprints.FootprintOf(PropKind.EntChair);
+                    var unit = PropFootprints.FootprintOf(PropKind.EntUnit);
+                    bool stool = option == AnchorOption.TreatEnt;
+                    float gap = stool ? 0.35f : 0.1f, w = chair.width + gap + unit.width;
+                    s.Add(PropKind.EntChair, s.P(-w / 2f + chair.width / 2f, PropFootprints.BackOf(PropKind.EntChair) + (stool ? 0.4f : 0.15f)), s.Face);
+                    s.Add(PropKind.EntUnit, s.P(w / 2f - unit.width / 2f, PropFootprints.BackOf(PropKind.EntUnit)), s.Face);
+                    if (Chance(0.5)) s.Item(s.P(w / 2f - unit.width / 2f + ClinicRooms.EntUnitLoot.x, PropFootprints.BackOf(PropKind.EntUnit) + ClinicRooms.EntUnitLoot.y, ClinicRooms.EntUnitTop));
+                    if (stool) s.Add(PropKind.OperatorStool, s.P(w / 2f - unit.width / 2f - 0.1f, unit.height + 0.45f), s.AgainstU + R(-20f, 20f));
+                    return w + 0.1f;
+                }
+                case >= AnchorOption.PostOwn: return OwnPiece(s, option - AnchorOption.PostOwn);
+                case AnchorOption.Signature when Post == RoomPost.Ent: return s.Single(PropKind.EntChair, PropFootprints.FootprintOf(PropKind.EntChair).width + 0.1f);
                 case AnchorOption.Signature:
                     // (a room that got none of its own: one recliner, or the couch along a wall)
                     if (Treatment == TreatmentKind.Infusion) return Recliners(s, 1);

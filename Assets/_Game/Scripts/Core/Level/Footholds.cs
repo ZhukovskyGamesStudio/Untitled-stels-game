@@ -72,6 +72,8 @@ namespace Stealth.Level
             [PropKind.WorkTable] = new(-0.55f, -0.40f, 1.15f, 0.80f, 0.92f),
             [PropKind.OperatorChair] = new(-0.24f, -0.10f, 0.50f, 0.40f, 0.57f),
             [PropKind.ShoeRack] = new(-0.52f, -0.18f, 1.00f, 0.35f, 0.60f),
+            [PropKind.EntChair] = new(-0.22f, -0.20f, 0.45f, 0.40f, 0.56f),
+            [PropKind.BabyScale] = new(0.05f, -0.27f, 0.40f, 0.60f, 0.89f),
             [PropKind.ExamTable] = new(-0.30f, -0.50f, 0.60f, 1.35f, 0.76f),
             [PropKind.Wheelchair] = new(-0.17f, -0.25f, 0.35f, 0.45f, 0.52f),
             [PropKind.DoctorDesk] = new(-0.70f, -0.15f, 1.40f, 0.50f, 0.76f),

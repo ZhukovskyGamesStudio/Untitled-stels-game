@@ -17,6 +17,7 @@ namespace Stealth.Level
             {
                 case RoomType.Office when Clinic && CurrentPractice == Practice.Consulting: return ConsultingRoomWall(room, s, roll);
                 case RoomType.Office when Clinic && CurrentPractice == Practice.Records: return RecordsOfficeWall(s, roll);
+                case RoomType.Office when Clinic && CurrentPractice == Practice.Desk: return DeskOfficeWall(s, roll);
                 case RoomType.Office when Clinic: return OnCallRoomWall(room, s, roll);
                 case RoomType.Ward: return WardWall(s, roll);
                 case RoomType.NurseStation: return NurseStationWall(s, roll);
@@ -85,6 +86,19 @@ namespace Stealth.Level
             return s.Single(PropKind.Plant, 0.75f);
         }
 
+        float DeskOfficeWall(GroupSpot s, int roll)
+        {
+            // someone who sees no patients there: files, books, seats for whoever comes in, no couch or basin
+            if (roll < 20) { s.Row(PropKind.FilingCabinet, 2, 0.5f); s.Item(s.P(R(-0.2f, 0.2f), PropFootprints.BackOf(PropKind.FilingCabinet), 1.305f)); return s.Clock(1.05f); }
+            if (roll < 36) { s.Single(PropKind.Bookshelf, 1.05f); return s.Clock(1.05f); }
+            if (roll < 48) return s.Row(PropKind.GuestChair, 2, 0.65f);
+            if (roll < 58) { s.Single(PropKind.Cabinet, 0.95f); s.Item(s.P(0, PropFootprints.BackOf(PropKind.Cabinet), CabinetTop)); return 0.95f; }
+            if (roll < 70) return s.Single(PropKind.Armchair, 0.9f);
+            if (roll < 80) return s.Single(PropKind.CoatRack, 0.9f);
+            if (roll < 86) return s.Single(PropKind.WaterCooler, 0.4f);
+            return s.Single(PropKind.Plant, 0.75f);
+        }
+
         float OnCallRoomWall(PlanRoom room, GroupSpot s, int roll)
         {
             // the on-call room: a bed to lie down on, the staff's lockers, an armchair, water
@@ -109,7 +123,8 @@ namespace Stealth.Level
             switch (option)
             {
                 // a hospital's offices (Practice): the doctor's desk with a chair for the patient, the on-call room's bed
-                case >= AnchorOption.Signature when CurrentPractice == Practice.Consulting:
+                case >= AnchorOption.PostOwn: return OwnPiece(s, option - AnchorOption.PostOwn);
+                case >= AnchorOption.Signature when CurrentPractice is Practice.Consulting or Practice.Desk:
                     s.Add(PropKind.DoctorDesk, s.P(0, PropFootprints.BackOf(PropKind.DoctorDesk)), s.Face);
                     s.Add(PropKind.Chair, s.P(-0.3f, 1.1f), s.Back);
                     s.Item(s.P(0.35f, PropFootprints.BackOf(PropKind.DoctorDesk) + 0.1f, 0.765f));

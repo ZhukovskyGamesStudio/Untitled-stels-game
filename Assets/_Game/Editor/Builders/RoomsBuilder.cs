@@ -306,6 +306,16 @@ namespace Stealth.EditorTools
             (PropKind.OphthalmicMicroscope, "ophthalmic_microscope", "Metal", "PropAccent", "Metal", "PropScreen"),
             (PropKind.PhacoMachine, "phaco_machine", "Metal", "PropAccent", "Metal", "PropScreen"),
             (PropKind.RecoveryRecliner, "recovery_recliner", "Metal", "PropAccent", "Metal", "PropScreen"),
+            // a general hospital's specialists (hospital_doctors_a/b/c.py)
+            (PropKind.EcgCart, "ecg_cart", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.UltrasoundMachine, "ultrasound_machine", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.MagnifierLamp, "magnifier_lamp", "Metal", "PropAccent", "Metal", "IndicatorOff"),
+            (PropKind.EntChair, "ent_chair", "Metal", "PropAccent", "Metal", "IndicatorOff"),
+            (PropKind.EntUnit, "ent_unit", "Metal", "PropAccent", "Metal", "IndicatorOff"),
+            (PropKind.BabyScale, "baby_scale", "Metal", "PropAccent", "Metal", "IndicatorOff"),
+            (PropKind.AnatomySkeleton, "anatomy_skeleton", "Metal", "PropAccent", "Metal", "IndicatorOff"),
+            (PropKind.PlasterTrolley, "plaster_trolley", "Metal", "PropAccent", "Metal", "IndicatorOff"),
+            (PropKind.WallBars, "wall_bars", "Metal", "PropAccent", "Metal", "IndicatorOff"),
             // the apartment block (Tools/Blender/apartments.py)
             (PropKind.DoubleBed, "double_bed", "Wood", "Fabric", "Metal", "PropScreen"),
             (PropKind.Wardrobe, "wardrobe", "Wood", "Metal", "Metal", "PropScreen"),

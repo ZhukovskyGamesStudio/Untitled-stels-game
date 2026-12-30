@@ -46,6 +46,14 @@ namespace Stealth.Level
             if (room.Type == RoomType.Infirmary && Dental) { DentalSurgery(room); return; }
             if (room.Type == RoomType.Infirmary && Eye) { EyeRoom(room); return; }
             if (room.Type == RoomType.Infirmary && General) { TreatmentRoom(room); return; }
+            if (room.Type == RoomType.Office && Clinic)
+            {
+                // the desk (or the files, the bed) before the post's own piece; what does not fit is left to the signature's pass
+                if (HospitalPosts.OwnOf(Post).Length == 0) return;
+                if (!Inside.Has(room, PropKind.DoctorDesk)) Anchor(room, AnchorOption.Signature, 2, false, 0.8f);
+                PostPieces(room, 0, AnchorOption.PostOwnMost);
+                return;
+            }
             if (room.Type == RoomType.Lounge && Clinic) { ClinicLoungeRoom(room); return; }
             if (room.Type == RoomType.DirtyUtility)
             {   // a sluice is its sink (it came by a roll, and half stood without); then, as before, its trolley parked free
@@ -483,8 +491,12 @@ namespace Stealth.Level
             switch (Treatment)
             {
                 case TreatmentKind.Examination:
-                    if (!Anchor(room, AnchorOption.TreatCouch, 1, false, 0.8f)) Anchor(room, AnchorOption.Signature, 1, false, 0.7f);
+                    if (Post == RoomPost.Ent) { if (!Anchor(room, AnchorOption.TreatEnt, 2, false, 0.8f)) Anchor(room, AnchorOption.Signature, 1, false, 0.7f); }
+                    else if (!Anchor(room, AnchorOption.TreatCouch, 1, false, 0.8f)) Anchor(room, AnchorOption.Signature, 1, false, 0.7f);
+                    // (what the doctor is known by, then the desk: a small room has no wall for all of an orthopaedist's things and it)
+                    PostPieces(room, 0, 1);
                     if (!Inside.Has(room, PropKind.DoctorDesk)) Anchor(room, AnchorOption.TreatDesk, 2, false, 0.8f);
+                    PostPieces(room, 1, AnchorOption.PostOwnMost);
                     Anchor(room, AnchorOption.TreatBasin, 1, false, 0.7f);
                     break;
                 case TreatmentKind.Procedure:
@@ -504,6 +516,19 @@ namespace Stealth.Level
                     Anchor(room, AnchorOption.TreatCart, 1, false, 0.7f);
                     break;
             }
+        }
+
+        /// <summary>
+        /// The pieces the room's doctor is known by (<see cref="HospitalPosts.OwnOf"/>); the machine that belongs at the couch's
+        /// head on its own at a wall where the couch bay found no place.
+        /// </summary>
+        void PostPieces(PlanRoom room, int from, int to)
+        {
+            for (int i = from; i < to; i++)
+                if (i < HospitalPosts.OwnOf(Post).Length && !Inside.Has(room, HospitalPosts.OwnOf(Post)[i])) Anchor(room, AnchorOption.PostOwn + i, 1, false, 0.7f);
+            if (from > 0) return;
+            var beside = HospitalPosts.Bedside(Post);
+            if (room.Type == RoomType.Infirmary && beside != PropKind.VitalsMonitor && !Inside.Has(room, beside)) Anchor(room, AnchorOption.PostOwn + AnchorOption.PostOwnMost, 1, false, 0.7f);
         }
 
         /// <summary>

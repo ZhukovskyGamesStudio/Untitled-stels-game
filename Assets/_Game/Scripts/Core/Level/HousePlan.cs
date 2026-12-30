@@ -36,6 +36,8 @@ namespace Stealth.Level
         public readonly List<RectInt> Rects = new();
         /// <summary>Walls that follow cut or rounded corners (world x/z, on this floor): built as they are.</summary>
         public readonly List<(Vector2 a, Vector2 b)> Shaped = new();
+        /// <summary>Whose a hospital's treatment room or office is (<see cref="HospitalPosts.Assign"/>).</summary>
+        internal RoomPost Post;
         public bool Dark, Flicker;
         /// <summary>Floor area in m² (cells that are this room's floor).</summary>
         public float Area;

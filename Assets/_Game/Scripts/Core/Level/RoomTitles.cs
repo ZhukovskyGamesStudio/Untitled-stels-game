@@ -9,15 +9,12 @@ namespace Stealth.Level
     /// </summary>
     public static class RoomTitles
     {
-        static readonly string[] s_Dental = { "dentist", "dentist", "dentist", "orthodontist", "dentalsurgeon", "hygienist" };
-        static readonly string[] s_Eye = { "eyedoctor", "eyedoctor", "eyedoctor", "optometrist", "optometrist", "contactlens" };
-        static readonly string[] s_Doctors = { "gp", "gp", "cardiologist", "neurologist", "ent", "surgeon", "orthopaedist" };
-
         /// <summary>Every name a plate may have (their texts: <see cref="KeyOf"/>).</summary>
         internal static readonly string[] All =
         {
             "dentist", "orthodontist", "dentalsurgeon", "hygienist", "eyedoctor", "optometrist", "contactlens", "gp", "cardiologist", "neurologist", "ent", "surgeon",
-            "orthopaedist", "exam", "procedure", "infusion", "doctor", "records", "oncall", "ward", "recovery", "nurses", "icu", "operating", "xray", "ct", "dentalxray",
+            "orthopaedist", "dermatologist", "paediatrician", "ultrasound", "physiotherapist", "endocrinologist", "psychologist", "exam", "procedure", "infusion",
+            "headdoctor", "headnurse", "accounts", "personnel", "manager", "cashier", "departmenthead", "radiologist", "labmanager", "records", "oncall", "ward", "recovery", "nurses", "icu", "operating", "xray", "ct", "dentalxray",
             "eyetests", "lab", "dentallab", "lenslab", "morgue", "pharmacy", "archive", "clean", "sterile", "dirty", "storage", "cleaners", "restroom", "lockers", "kitchen",
             "dayroom", "staffroom", "relatives", "meeting", "security", "isolation", "staffonly",
         };
@@ -32,19 +29,9 @@ namespace Stealth.Level
             int seed = layout.Seed;
             var specialty = ClinicRooms.SpecialtyOf(seed);
             bool general = specialty == HospitalSpecialty.General, dental = specialty == HospitalSpecialty.Dental;
-            string Rolled(string[] names) => names[new System.Random(LevelRandom.Mix(seed, Salt.RoomTitles, room.Id)).Next(names.Length)];
             switch (room.Type)
             {
-                case RoomType.Infirmary:
-                    if (!general) return Rolled(dental ? s_Dental : s_Eye);
-                    return ClinicRooms.TreatmentKindOf(seed, room) switch
-                    {
-                        TreatmentKind.Procedure => "procedure",
-                        TreatmentKind.Infusion => "infusion",
-                        _ => room.Unit == HospitalUnit.Outpatients ? Rolled(s_Doctors) : "exam",
-                    };
-                case RoomType.Office:
-                    return ClinicRooms.PracticeOf(seed, room.Id) switch { Practice.Records => "records", Practice.OnCall => "oncall", _ => "doctor" };
+                case RoomType.Infirmary or RoomType.Office: return room.Post == RoomPost.None ? "staffonly" : NameOf(room.Post);
                 case RoomType.Ward: return general ? "ward" : "recovery";
                 case RoomType.NurseStation: return "nurses";
                 case RoomType.IntensiveCare: return "icu";
@@ -69,6 +56,9 @@ namespace Stealth.Level
                 default: return "staffonly";
             }
         }
+
+        /// <summary>A post's name on a plate.</summary>
+        internal static string NameOf(RoomPost post) => post.ToString().ToLowerInvariant();
 
         /// <summary>A piece of <paramref name="kind"/> stands in the room.</summary>
         static bool Holds(LevelLayout layout, PlanRoom room, PropKind kind)

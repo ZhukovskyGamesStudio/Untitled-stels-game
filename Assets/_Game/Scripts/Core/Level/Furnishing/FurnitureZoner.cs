@@ -90,6 +90,8 @@ namespace Stealth.Level
                 // a general hospital's procedure room is its couch with the instrument table by it: the table swapped for a
                 // drum or a crate left a couch in a store (its couch stays as the room's signature)
                 if (General && room.Type == RoomType.Infirmary && p.Kind == PropKind.InstrumentTable) continue;
+                // and what a hospital's doctor or office is known by (the physiotherapist's bicycle)
+                if (room.Post != RoomPost.None && System.Array.IndexOf(HospitalPosts.OwnOf(room.Post), p.Kind) >= 0) continue;
                 var zone = Layout.ZoneOf(room.Id);
                 double chance = zone switch { DangerZone.Red => CoreMachines, DangerZone.Yellow => WorkshopStock, DangerZone.Dead => DeadJunk, _ => 0.0 };
                 if (ZoneRng.NextDouble() >= chance) continue;

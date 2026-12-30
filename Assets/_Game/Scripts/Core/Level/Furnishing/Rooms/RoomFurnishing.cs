@@ -18,5 +18,24 @@ namespace Stealth.Level
 
         /// <summary>One island group round the spot's origin.</summary>
         internal virtual void Island(PlanRoom room, GroupSpot s, double roll) { }
+
+        /// <summary>
+        /// A piece the room's doctor is known by, at a wall (<see cref="HospitalPosts.OwnOf"/>; past them the machine of the
+        /// couch's head, <see cref="HospitalPosts.Bedside"/>); the width it takes, 0: no such piece.
+        /// </summary>
+        protected float OwnPiece(GroupSpot s, int i)
+        {
+            var own = HospitalPosts.OwnOf(Post);
+            if (i >= own.Length && i != AnchorOption.PostOwnMost) return 0f;
+            var kind = i == AnchorOption.PostOwnMost ? HospitalPosts.Bedside(Post) : own[i];
+            if (kind == PropKind.ExamTable) return s.Along(kind); // (a consulting room's couch: a treatment room has its bay)
+            float w = PropFootprints.FootprintOf(kind).width + 0.1f;
+            if (kind is PropKind.BabyScale or PropKind.PlasterTrolley)
+            {
+                var (at, top) = kind == PropKind.BabyScale ? (ClinicRooms.BabyScaleLoot, ClinicRooms.BabyScaleTop) : (ClinicRooms.PlasterTrolleyLoot, ClinicRooms.PlasterTrolleyTop);
+                if (Chance(0.5)) s.Item(s.P(at.x, PropFootprints.BackOf(kind) + at.y, top));
+            }
+            return PropFootprints.OnWall.Contains(kind) ? s.Hung(kind, w) : s.Single(kind, w);
+        }
     }
 }

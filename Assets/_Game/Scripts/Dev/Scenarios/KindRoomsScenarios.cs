@@ -35,7 +35,7 @@ namespace Stealth.Dev
 
         /// <summary>
         /// The scenario "kindrooms": one room type seen in several houses — a new house of a kind (`-housekind`, the hospital
-        /// by default; `-specialty` for one kind of hospital) one after another (`-houses`, 4), and in each every room of the wanted types (`-kinds`, KINDS) shot
+        /// by default; `-specialty` for one kind of hospital) one after another (`-houses`, 4), and in each every room of the wanted types or posts (`-kinds`, KINDS: Infirmary, Cardiologist) shot
         /// from up to three of its corners, robots frozen; the kind «Plates» is the plates by the doors, «Signs» the hanging signs and the floor numbers. For a new room: does it read, and does it differ house to house.
         /// </summary>
         internal IEnumerator KindRoomsScenario()
@@ -66,7 +66,7 @@ namespace Stealth.Dev
                 bool entered = false;
                 foreach (var r in l.Rooms)
                 {
-                    if (wanted != null && !wanted.Contains(r.Type.ToString())) continue;
+                    if (wanted != null && !wanted.Contains(r.Type.ToString()) && !wanted.Contains(r.Post.ToString())) continue;
                     found++;
                     int corner = 0;
                     foreach (var from in ThemedScenarios.CornersOf(l, r))
@@ -78,7 +78,7 @@ namespace Stealth.Dev
                         if (!entered) { entered = true; yield return new WaitForSeconds(4.5f); } // (the entry banner over the first shot: HudOverlays.ShowEntryBanner)
                         // (stood on a piece of furniture, or out of the room: not this room's picture)
                         if (Me.transform.position.y > LevelLayout.FloorY(r.Floor) + 0.4f || l.RoomAt(Me.transform.position + Vector3.up * 0.3f) != r) continue;
-                        yield return Shot($"h{h}_seed{l.Seed}_{r.Type}_{r.Id}_{r.Area:0}m_c{corner}");
+                        yield return Shot($"h{h}_seed{l.Seed}_{r.Type}{(r.Post == RoomPost.None ? "" : $"_{r.Post}")}_{r.Id}_{r.Area:0}m_c{corner}");
                         corner++;
                         shots++;
                     }

@@ -79,4 +79,5 @@ Order: A1, A2, then B, C, D, E. Every part is gated on the hospital and draws no
 
 Every room behind a door off a corridor, the lobby or a hall has a plate by its door: a number (the storey and two digits, along
 the corridors, a department's rooms in a row), what the room is, a strip of its department's colour. Rules: `RoomPlates`, names:
-`RoomTitles`, texts: `room.*` in `level.csv`. The vault and the charging rooms say only "Staff only"; the hidden room has no plate.
+`RoomTitles`, texts: `room.*` in `level.csv`. Whose an examination or treatment room and an office is — a cardiologist's, an
+infusion room, the accounts — is dealt once a house by `HospitalPosts` (`PlanRoom.Post`), and the furniture follows it too. The vault and the charging rooms say only "Staff only"; the hidden room has no plate.

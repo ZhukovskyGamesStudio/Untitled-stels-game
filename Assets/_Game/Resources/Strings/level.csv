@@ -49,7 +49,21 @@ room.orthopaedist,Ортопед,Orthopaedist
 room.exam,Смотровая,Examination room
 room.procedure,Процедурная,Procedure room
 room.infusion,Капельницы,Infusion room
-room.doctor,Кабинет врача,Doctor's office
+room.dermatologist,Дерматолог,Dermatologist
+room.paediatrician,Педиатр,Paediatrician
+room.ultrasound,УЗИ,Ultrasound
+room.physiotherapist,Физиотерапевт,Physiotherapist
+room.endocrinologist,Эндокринолог,Endocrinologist
+room.psychologist,Психолог,Psychologist
+room.headdoctor,Главный врач,Head doctor
+room.headnurse,Главная медсестра,Head nurse
+room.accounts,Бухгалтерия,Accounts
+room.personnel,Отдел кадров,Personnel
+room.manager,Управляющий,Manager
+room.cashier,Касса,Payments
+room.departmenthead,Заведующий,Head of department
+room.radiologist,Рентгенолог,Radiologist
+room.labmanager,Зав. лабораторией,Laboratory manager
 room.records,Документы,Records office
 room.oncall,Дежурный врач,On-call doctor
 room.ward,Палата,Ward

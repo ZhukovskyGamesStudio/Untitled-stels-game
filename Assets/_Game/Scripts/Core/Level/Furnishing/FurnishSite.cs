@@ -56,8 +56,10 @@ namespace Stealth.Level
         internal bool Lining;
         /// <summary>What the lab being furnished is (a hospital's; <see cref="ClinicRooms.LabLayoutOf"/>).</summary>
         internal LabLayout LabKind;
-        /// <summary>What the office being furnished is (a hospital's; <see cref="ClinicRooms.PracticeOf"/>).</summary>
+        /// <summary>What the office being furnished is (a hospital's; <see cref="HospitalPosts.PracticeOf"/>).</summary>
         internal Practice CurrentPractice;
+        /// <summary>Whose the treatment room or office being furnished is (a hospital's; <see cref="HospitalPosts"/>).</summary>
+        internal RoomPost Post;
         /// <summary>What the treatment room being furnished is (a general hospital's; <see cref="ClinicRooms.TreatmentKindOf"/>).</summary>
         internal TreatmentKind Treatment;
         /// <summary>What the lounge being furnished is (a hospital's; <see cref="ClinicRooms.LoungeOf"/>).</summary>

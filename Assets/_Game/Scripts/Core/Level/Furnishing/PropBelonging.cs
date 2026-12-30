@@ -68,6 +68,8 @@ namespace Stealth.Level
                 PropKind.OpticalReception or PropKind.FittingTable or PropKind.FrameDisplayTower => 1, // (an eye room is one lane; an optician's, one desk)
                 PropKind.PlasterUnit or PropKind.MillingUnit or PropKind.PanoramicXray or PropKind.CbctScanner or PropKind.OctTable or
                 PropKind.FundusTable or PropKind.VisualFieldAnalyzer or PropKind.OphthalmicMicroscope or PropKind.PhacoMachine => 1, // (a lab's one plaster corner and mill; one machine of each kind a room)
+                PropKind.EcgCart or PropKind.UltrasoundMachine or PropKind.MagnifierLamp or PropKind.EntChair or PropKind.EntUnit or PropKind.BabyScale or
+                PropKind.AnatomySkeleton or PropKind.PlasterTrolley or PropKind.WallBars => 1, // (a specialist's own: one of each)
                 PropKind.PharmacyCounter or PropKind.PharmacyCounterBow or PropKind.PharmacyTable => 1, // (one desk, one computer a room: a medical room is not an office)
             // (drawers: a wall of them in one room was a chore to open, and most were empty)
             PropKind.Cabinet or PropKind.FilingCabinet or PropKind.FilePedestal or

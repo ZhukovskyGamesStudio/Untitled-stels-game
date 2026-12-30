@@ -346,7 +346,8 @@ namespace Stealth.Tests
                 if (ClinicRooms.SpecialtyOf(l.Seed) != HospitalSpecialty.Eye)
                 {
                     others++;
-                    Assert.IsFalse(l.Props.Any(p => EyeOwn.Contains(p.Kind)), $"{name}: no eye clinic piece outside an eye clinic");
+                    Assert.IsFalse(l.Props.Any(p => EyeOwn.Contains(p.Kind) && !(p.Kind is PropKind.VisionChart or PropKind.EyeInstrumentTable && l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Post == RoomPost.EyeDoctor)),
+                        $"{name}: no eye clinic piece outside an eye clinic, but in a general hospital's eye doctor's room");
                     continue;
                 }
                 clinics++;
@@ -676,17 +677,17 @@ namespace Stealth.Tests
                 }
                 foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Office && r.Area >= 10f && r.Id != l.VaultRoom))
                 {
-                    var practice = ClinicRooms.PracticeOf(l.Seed, r.Id);
+                    var practice = HospitalPosts.PracticeOf(r.Post);
                     practices.Add(practice);
-                    if (practice != Practice.Consulting) continue;
+                    if (practice is not (Practice.Consulting or Practice.Desk)) continue;
                     consulting++;
                     if (In(r).Contains(PropKind.DoctorDesk)) withDesk++;
                 }
             }
             Assert.Greater(labs, 0, "labs");
             Assert.GreaterOrEqual(benched, labs * 0.9f, $"labs with a clinical bench: {benched} of {labs}");
-            Assert.AreEqual(3, practices.Count, "every practice among the offices");
-            Assert.GreaterOrEqual(withDesk, consulting * 0.8f, $"consulting rooms with the doctor's desk: {withDesk} of {consulting}");
+            Assert.AreEqual(4, practices.Count, "every practice among the offices");
+            Assert.GreaterOrEqual(withDesk, consulting * 0.8f, $"consulting rooms and desk offices with their desk: {withDesk} of {consulting}");
         }
 
         /// <summary>The lobby's rows of waiting seats in the middle stand back to back, not seat into seat.</summary>

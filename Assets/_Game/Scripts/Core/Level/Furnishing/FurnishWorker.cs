@@ -37,6 +37,7 @@ namespace Stealth.Level
         protected ArchiveLayout ArchiveKind { get => Site.ArchiveKind; set => Site.ArchiveKind = value; }
         protected LabLayout LabKind { get => Site.LabKind; set => Site.LabKind = value; }
         protected Practice CurrentPractice { get => Site.CurrentPractice; set => Site.CurrentPractice = value; }
+        protected RoomPost Post { get => Site.Post; set => Site.Post = value; }
         protected TreatmentKind Treatment { get => Site.Treatment; set => Site.Treatment = value; }
         protected ClinicLounge Lounge { get => Site.Lounge; set => Site.Lounge = value; }
         protected bool GeneratorPlaced { get => Site.GeneratorPlaced; set => Site.GeneratorPlaced = value; }

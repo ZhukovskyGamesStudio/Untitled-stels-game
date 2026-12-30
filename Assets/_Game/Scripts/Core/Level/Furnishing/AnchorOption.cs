@@ -64,6 +64,11 @@ namespace Stealth.Level
         /// </summary>
         public const int TreatInstruments = 13, TreatInstrumentsBare = 14, TreatCupboard = 15;
         /// <summary>
+        /// A doctor's own pieces (<see cref="HospitalPosts"/>): the ENT doctor's chair with the unit beside it, then without the
+        /// stool; the speciality's pieces one by one (<see cref="HospitalPosts.OwnOf"/>, three at most), in an office too.
+        /// </summary>
+        public const int TreatEnt = 16, TreatEntBare = 17, PostOwn = 18, PostOwnMost = 3;
+        /// <summary>
         /// A hospital's lounge (<see cref="ClinicLoungeFurnishing"/>; <see cref="AnchorPlacer"/>, ClinicLoungeRoom; after <see cref="StaffDesk"/>): the
         /// television with armchairs before it, then alone; the kitchenette, then its short half; a sofa; waiting seats (two rows end
         /// to end, one); the staff's lockers.

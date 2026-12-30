@@ -31,7 +31,7 @@ namespace Stealth.Level
         public static float WeightOf(PropKind kind) => kind switch
         {
             PropKind.HospitalBed or PropKind.ExamTable or PropKind.SurgicalTable or PropKind.AutopsyTable or PropKind.AutopsyTableCovered
-                or PropKind.IcuBed or PropKind.DentalChair or PropKind.EyeExamUnit or PropKind.PatientRecliner or PropKind.RecoveryRecliner
+                or PropKind.IcuBed or PropKind.DentalChair or PropKind.EyeExamUnit or PropKind.EntChair or PropKind.PatientRecliner or PropKind.RecoveryRecliner
                 or PropKind.ReceptionDesk or PropKind.NurseStationDesk or PropKind.PharmacyCounter or PropKind.PharmacyCounterBow
                 or PropKind.DentalReception or PropKind.OpticalReception or PropKind.BarCounter
                 or PropKind.MeetingTable or PropKind.ConferenceTable or PropKind.RoundTable or PropKind.DiningTable or PropKind.KitchenIsland
@@ -46,7 +46,7 @@ namespace Stealth.Level
                 or PropKind.MorgueCounter or PropKind.IcuWallCounter or PropKind.DentalCounter or PropKind.EyeInstrumentTable
                 or PropKind.InstrumentTable or PropKind.BloodAnalyser or PropKind.FumeHood or PropKind.BiosafetyCabinet
                 or PropKind.OctTable or PropKind.FundusTable or PropKind.VisualFieldAnalyzer or PropKind.PlasterUnit or PropKind.MillingUnit
-                or PropKind.LensEdger or PropKind.Copier or PropKind.Plotter
+                or PropKind.EntUnit or PropKind.BabyScale or PropKind.LensEdger or PropKind.Copier or PropKind.Plotter
                 or PropKind.MorgueCooler or PropKind.MorgueCoolerSmall or PropKind.BodyTrolley or PropKind.BodyTrolleySheet
                 or PropKind.DoubleBed or PropKind.BunkBed or PropKind.Daybed or PropKind.SleepPod or PropKind.Hammock
                 or PropKind.WeightBench or PropKind.PowerCage or PropKind.Treadmill or PropKind.ExerciseBike or PropKind.RowingMachine

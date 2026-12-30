@@ -161,7 +161,11 @@ namespace Stealth.Level
         // OCT, the fundus camera and the perimeter on their instrument tables; the ophthalmic microscope and the cataract machine;
         // the recovery recliner
         DentalLabBench, PlasterUnit, MillingUnit, PanoramicXray, CbctScanner, GlazingBench, LensEdger, LensTrayRack,
-        OctTable, FundusTable, VisualFieldAnalyzer, OphthalmicMicroscope, PhacoMachine, RecoveryRecliner }
+        OctTable, FundusTable, VisualFieldAnalyzer, OphthalmicMicroscope, PhacoMachine, RecoveryRecliner,
+        // a general hospital's specialists (HospitalPosts; Tools/Blender/hospital_doctors_a/b/c.py): the cardiologist's ECG machine on its
+        // trolley, the ultrasound scanner, the dermatologist's magnifying lamp; the ENT doctor's chair and treatment unit, the
+        // paediatrician's changing table with its scale; the orthopaedist's skeleton and plaster trolley, the physiotherapist's wall bars
+        EcgCart, UltrasoundMachine, MagnifierLamp, EntChair, EntUnit, BabyScale, AnatomySkeleton, PlasterTrolley, WallBars }
 
     /// <summary>The house's main job, optional, known from the sewer already: a vault behind three locks, or a hostage in a cage.</summary>
     public enum ObjectiveKind : byte { None, Vault, Hostage, Conspiracy }
