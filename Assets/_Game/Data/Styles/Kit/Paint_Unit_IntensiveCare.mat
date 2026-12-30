@@ -129,7 +129,7 @@ Material:
     - _EmissionIntensity: 1
     - _EmissionIntensityUnit: 0
     - _EnvironmentReflections: 1
-    - _Finish: 0
+    - _Finish: 1
     - _FloorDirt: 0.45
     - _FloorHeight: 4.45
     - _Fuzz: 0
@@ -155,7 +155,7 @@ Material:
     - _ShapeUv: 1
     - _SheenVary: 0.5
     - _SmoothLift: 0
-    - _Smoothness: 1.190396
+    - _Smoothness: 1.177509
     - _SmoothnessTextureChannel: 0
     - _SmudgeSheen: 1
     - _Smudges: 0.35

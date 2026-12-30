@@ -411,14 +411,7 @@ def ceiling_lamp(L):
     return P
 
 
-def exit_sign(L):
-    """Exit sign above a door, 0.38 × 0.3 × 0.16: it sticks out of both faces of a 0.2 m wall, glowing faces on both
-    sides (Eye), a running figure and an arrow (Accent) on them."""
-    P = Parts()
-    P.add("Body", L.slab((.38, .26, .16), (0, 0, 0)))
-    P.add("Eye", L.slab((.34, .3, .12), (0, 0, 0)))
-    P.add("Accent", L.slab((.05, .31, .07), (-.1, 0, 0)) + L.slab((.12, .31, .02), (.05, 0, 0)))
-    return P
+# (the exit sign: fittings.py, one for every style)
 
 
 def hatch(L):
@@ -442,5 +435,5 @@ PROPS = {
     "reception_desk": reception_desk, "trash_bin": trash_bin, "coat_rack": coat_rack, "lockers": lockers,
     "pallet": pallet, "wash_basin": wash_basin, "vending_machine": vending_machine, "ping_pong_table": ping_pong_table,
     "bean_bag": bean_bag, "arcade_machine": arcade_machine, "safe": safe, "desk_lamp": desk_lamp,
-    "floor_lamp": floor_lamp, "ceiling_lamp": ceiling_lamp, "exit_sign": exit_sign, "hatch": hatch,
+    "floor_lamp": floor_lamp, "ceiling_lamp": ceiling_lamp, "hatch": hatch,
 }

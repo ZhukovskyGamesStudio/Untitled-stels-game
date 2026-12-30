@@ -631,8 +631,8 @@ namespace Stealth.Tests
                 Assert.IsNotNull(kit.Finish);
             }
             Assert.IsNotNull(config.FamilyOf(ModelFamily.Realistic), "the realistic family's content");
-            Assert.GreaterOrEqual(config.FamilyOf(ModelFamily.Realistic).Props.Count(p => config.PrefabOf(p) != null && p.Key != null), 9,
-                "the realistic family swaps the furniture for scanned models"); // (not the office chair: the designed swivel chair)
+            Assert.GreaterOrEqual(config.FamilyOf(ModelFamily.Realistic).Props.Count(p => config.PrefabOf(p) != null && p.Key != null), 8,
+                "the realistic family swaps the furniture for scanned models"); // (not the office chair: the designed swivel chair, nor the sofa and the armchair: upholstery.py)
             foreach (var p in config.AllFamilies().SelectMany(c => c.Props))
             {
                 Assert.Greater(p.Scale.x, 0.05f); Assert.Greater(p.Scale.y, 0.05f); Assert.Greater(p.Scale.z, 0.05f);

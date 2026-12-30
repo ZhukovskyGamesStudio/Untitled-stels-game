@@ -361,6 +361,7 @@ namespace Stealth.EditorTools
             Mat(props, "Wicker", new Color(0.46f, 0.32f, 0.18f), smoothness: 0.2f);
             // what differs from piece to piece (Level.PropPictures; pictures: Tools/Art/generate_boards.py, set by PrintCovers)
             Mat(props, "BoardSheet", Color.white, smoothness: 0.62f);
+            Mat(props, "DirectorySheet", Color.white, smoothness: 0.55f); // the list on the lobby's directory board
             Mat(props, "ThingPrint", Color.white, smoothness: 0.4f); // what hangs on walls: prints, signs (wall_things.png)
             var glass = Mat(props, "MirrorGlass", Color.white, smoothness: 0.94f);
             // (a mirror is metal under glass: its state picture — fog, a wiped arch, specks — only tints what it mirrors; at

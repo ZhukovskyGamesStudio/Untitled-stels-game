@@ -1,17 +1,14 @@
-"""The storage room's own pieces: an empty pallet rack (PropKind.StorageRack, the workers shelve loot on it) and the leaf
-of the storage room's steel sliding door (prefab Level/StorageDoor: two leaves, PanelA and PanelB).
+"""The leaf of the storage room's steel sliding door (prefab Level/StorageDoor: two leaves, PanelA and PanelB). Its pallet rack
+is fittings.py's.
 
-Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/storage.py -- Assets/_Game/Art/Models [rack,leaf]
+Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/storage.py -- Assets/_Game/Art/Models
       (SHAPEBAKE=storage_leaf,storage_leaf_b bakes the leaf's own maps with it — shapebake.py)
 Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet.png <model.fbx> --floor
 
-Writes Props/storage_rack.fbx and Level/storage_leaf.fbx + Level/storage_leaf_b.fbx (UVs shifted, like door_leaf).
+Writes Level/storage_leaf.fbx + Level/storage_leaf_b.fbx (UVs shifted, like door_leaf).
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of
 the footprint. Object names are material roles: Body, Accent, Trim. Pieces overlap by volume (2-5 mm).
 
-The rack: 2.0 x 0.6 x 2.0, three decks whose tops are the furnisher's shelf levels (0.47, 1.07, 1.67 m) and nothing
-on them — 0.55 m of clear height over each deck for loot. Upright frames (Body) with braces, orange step beams
-front and back (Accent), steel decks (Trim).
 The leaf: 0.9 x 2.28 m, 7 cm deep: a steel plate with a raised frame and rails (Body), a yellow hazard band with dark
 chevrons at the bottom and a yellow edge stripe (Accent) on both faces — the one door in the house that looks like this.
 """
@@ -42,42 +39,6 @@ def export(path, shift=None, old="", new=""):
         s.export_fbx(b, objs)
         print("exported", b)
     s.clear_scene()
-
-
-DECKS = (0.47, 1.07, 1.67)   # deck tops: Furnisher.ShelfLevels
-
-
-def rack():
-    s.clear_scene()
-    W, D, H = 2.0, 0.6, 2.0
-    body = []
-    post = 0.07
-    for sx in (-1, 1):
-        x = sx * (W / 2 - post / 2)
-        for sy in (-1, 1):
-            body.append(s.rbox((post, 0.05, H), (x, sy * (D / 2 - 0.025), H / 2), r=0.006, seg=1))
-            body.append(s.rbox((0.07, 0.1, 0.02), (x, sy * (D / 2 - 0.05), 0.01), r=0.004, seg=1))   # foot plate
-        # the frame's braces: horizontals and a zigzag between the front and back posts
-        for z in (0.15, 1.9):
-            body.append(s.rbox((0.04, D - 0.06, 0.035), (x, 0, z), r=0.004, seg=1))
-        zs = [0.15, 0.6, 1.05, 1.5, 1.9]
-        for k in range(len(zs) - 1):
-            a, b = zs[k], zs[k + 1]
-            y0, y1 = (-1, 1) if k % 2 == 0 else (1, -1)
-            span = math.hypot(D - 0.1, b - a)
-            ang = math.atan2(b - a, (y1 - y0) * (D - 0.1) / 2)
-            body.append(s.rbox((0.03, span, 0.03), (x, 0, (a + b) / 2), r=0.003, seg=1, rot=(ang, 0, 0)))
-    s.part("Body", body)
-    beams, decks = [], []
-    for top in DECKS:
-        for sy in (-1, 1):
-            beams.append(s.rbox((W - 2 * post + 0.01, 0.05, 0.1), (0, sy * (D / 2 - 0.03), top - 0.05), r=0.006, seg=1))
-        decks.append(s.rbox((W - 2 * post - 0.02, D - 0.1, 0.02), (0, 0, top - 0.01), r=0.003, seg=1))
-        # three cross bars under the deck
-        decks += [s.rbox((0.04, D - 0.1, 0.03), (x, 0, top - 0.035), r=0.003, seg=1) for x in (-0.5, 0.0, 0.5)]
-    s.part("Accent", beams)
-    s.part("Trim", decks)
-    export(os.path.join(MODELS, "Props", "storage_rack.fbx"))
 
 
 def leaf():
@@ -115,8 +76,4 @@ def leaf():
     export(os.path.join(MODELS, "Level", "storage_leaf.fbx"), (0.93, 1.37), "storage_leaf", "storage_leaf_b")
 
 
-ONLY = set(argv[1].split(",")) if len(argv) > 1 and argv[1] else None   # (e.g. "leaf": the door alone)
-if ONLY is None or "rack" in ONLY:
-    rack()
-if ONLY is None or "leaf" in ONLY:
-    leaf()
+leaf()

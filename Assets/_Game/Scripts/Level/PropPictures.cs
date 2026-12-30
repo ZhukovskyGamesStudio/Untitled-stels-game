@@ -6,7 +6,7 @@ namespace Stealth.Level
     /// What is written, hung or left on a piece that differs from one to the next (pure; from the house's kind and the
     /// piece's own stream of its seed — every peer sees the same): a whiteboard's writing by whose house it is (formulas in
     /// the station, sales in the shop, diagrams and sticky notes with the programmers; many wiped), a flipchart's page, a
-    /// mirror clean, dirty or cracked, a projector's screen whole or torn. Pictures: Tools/Art/generate_boards.py, in this order.
+    /// mirror clean, dirty or cracked, a projector's screen whole or torn, a lobby's directory by whose house it is. Pictures: Tools/Art/generate_boards.py, in this order.
     /// </summary>
     public static class PropPictures
     {
@@ -21,6 +21,15 @@ namespace Stealth.Level
         // boards.png, 4 x 4
         public const int Blank = 0, Washed = 1, Formulas = 3, Chart = 5, Table = 6, Diagram = 7, Code = 8, Notes = 9, Jokes = 10, Rota = 11,
             FlipList = 12, FlipChart = 13, FlipHome = 14, FlipBlank = 15;
+
+        /// <summary>What the lobby's directory lists (directory.png, 4 x 1): the hospital's departments, an office's, a business centre's companies, a workshop's.</summary>
+        public static int DirectoryOf(HouseKind house) => house switch
+        {
+            HouseKind.Hospital => 0,
+            HouseKind.Business => 2,
+            HouseKind.Garage or HouseKind.Warehouse => 3,
+            _ => 1,
+        };
 
         static readonly int[] Wiped = { Blank, Washed, Washed + 1 };
 
@@ -53,6 +62,9 @@ namespace Stealth.Level
                     pick = new Pick { Kind = PictureKind.Boards, Part = kind == PropKind.Whiteboard ? "Body" : "Trim", Faces = Sheet(4, 4, cell, Blank) };
                     return true;
                 }
+                case PropKind.DirectoryBoard:
+                    pick = new Pick { Kind = PictureKind.Directory, Part = "Print", Faces = Sheet(4, 1, DirectoryOf(house), DirectoryOf(house)) };
+                    return true;
                 case PropKind.Flipchart:
                 {
                     int cell = roll < WipedShare ? FlipBlank : house == HouseKind.Apartments ? FlipHome : more % 2u == 0u ? FlipList : FlipChart;

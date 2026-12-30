@@ -40,11 +40,11 @@ namespace Stealth.EditorTools
         static readonly Dictionary<string, string> RealisticProps = new()
         {
             // (not the office chair: the scan is a wooden armchair, and a desk's chair is a swivel chair — our own designed
-            // one, Tools/Blender/office_seating.py. The desk, sofa and armchair scans stay; designed versions of them are in
-            // upholstery.py / office_desks.py for when they should go)
+            // one, Tools/Blender/office_seating.py. The sofa and armchair scans went 2026-12-30: they stood beside designed
+            // furniture as pieces of another house — the designed ones are upholstery.py; the desk's scan stays, office_desks.py has its own)
             ["metal_office_desk"] = "desk", ["drawer_cabinet"] = "cabinet",
             ["potted_plant_02"] = "plant", ["steel_frame_shelves_01"] = "shelf",
-            ["cardboard_box_01"] = "boxes", ["sofa_02"] = "sofa", ["ArmChair_01"] = "armchair",
+            ["cardboard_box_01"] = "boxes",
             ["modern_coffee_table_01"] = "coffee_table", ["round_wooden_table_01"] = "round_table",
             // (2026-11-29, skill designed-model "scan or our own": static pieces — a modern office clock, a warehouse hand truck.
             // Fetched but not used: metal_stool_01 — bar stools repeat, they are designed; side_table_01 — ours carries a
@@ -277,7 +277,7 @@ namespace Stealth.EditorTools
             SurfacesBuilder.WallPaint("Clinic_Wall", "CFCDC3", 0.12f);
             SurfacesBuilder.WallPaint("Clinic_WardWall", "CFC4B2", 0.12f);
             SurfacesBuilder.WallPaint("Theatre_Wall", "CDD1CF", 0.25f);
-            SurfacesBuilder.Finish("Clinic_Guard", "vinyl", "99B5C7", StyleKitBuilder.KitPart.Wall, gloss: 0.1f);
+            SurfacesBuilder.Finish("Clinic_Guard", "wall_guard", "99B5C7", StyleKitBuilder.KitPart.Wall);
             // a hospital's sheet vinyl is polished: the ceiling panels lie in it as long soft streaks (smoothness 0.78: a
             // satin to semi-gloss floor finish, as it was at the texture's 0.52 × 1.5) — at 1.2 the floor read as matt and nothing of the lamps showed in it (rendering report,
             // step 7). The streak is all but even: with the relief's slow waves at 0.25 and the texture's sheen swinging
@@ -290,10 +290,10 @@ namespace Stealth.EditorTools
             SurfacesBuilder.Finish("Clinic_Terrazzo", "terrazzo", "9C9991", StyleKitBuilder.KitPart.Floor, gloss: 0.85f);
             SurfacesBuilder.Finish("Clinic_TerrazzoWarm", "terrazzo", "A39681", StyleKitBuilder.KitPart.Floor, gloss: 0.85f);
             // the bands of the houses whose accent is not the blue guard (HouseLook.Accents)
-            SurfacesBuilder.Finish("Clinic_GuardSand", "vinyl", "B5A88F", StyleKitBuilder.KitPart.Wall, gloss: 0.1f);
-            SurfacesBuilder.Finish("Clinic_GuardSage", "vinyl", "A3B196", StyleKitBuilder.KitPart.Wall, gloss: 0.1f);
-            SurfacesBuilder.Finish("Clinic_GuardStone", "vinyl", "B0ADA7", StyleKitBuilder.KitPart.Wall, gloss: 0.1f);
-            SurfacesBuilder.Finish("Clinic_GuardTeal", "vinyl", "8FB0AA", StyleKitBuilder.KitPart.Wall, gloss: 0.1f);
+            SurfacesBuilder.Finish("Clinic_GuardSand", "wall_guard", "B5A88F", StyleKitBuilder.KitPart.Wall);
+            SurfacesBuilder.Finish("Clinic_GuardSage", "wall_guard", "A3B196", StyleKitBuilder.KitPart.Wall);
+            SurfacesBuilder.Finish("Clinic_GuardStone", "wall_guard", "B0ADA7", StyleKitBuilder.KitPart.Wall);
+            SurfacesBuilder.Finish("Clinic_GuardTeal", "wall_guard", "8FB0AA", StyleKitBuilder.KitPart.Wall);
             foreach (var n in new[] { "Clinic_Floor", "Theatre_Floor", "Clinic_VinylGrey", "Clinic_VinylBeige", "Clinic_Terrazzo", "Clinic_TerrazzoWarm" })
                 {
                 var polished = AssetDatabase.LoadAssetAtPath<Material>($"{StyleKitBuilder.KitMaterialsDir}/{n}.mat");

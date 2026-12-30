@@ -1,7 +1,7 @@
 """Furniture for the technical rooms of an office (round 2): server room (network cabinet, UPS, crash cart, CRAC unit,
 tape library), storage (boltless shelving, drums on a spill pallet, hand truck, crate stack, roll cage), copy room
 (plotter, work table, supply shelf, mail cart, confidential bin), control room (city map board, radio rack, operator
-chair, supervisor desk, alarm panel) and the hall (display case, big planter, bench, sculpture, directory board).
+chair, supervisor desk, alarm panel) and the hall (display case, big planter, bench).
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/rooms2_tech.py -- Assets/_Game/Art/Models [--only a,b]
       (every file lands in <root>/Props/<name>.fbx)
@@ -577,46 +577,7 @@ def model_planter_large():
     return export("planter_large")
 
 
-def model_sculpture():
-    """Abstract sculpture 0.6 x 0.6 x 1.7: a white plinth on a base plate with a brass plaque, a bronze ribbon that
-    twists three quarters of a turn and leans, a polished ball balanced on its top."""
-    s.part("Body", [s.rbox((0.6, 0.6, 0.04), (0, 0, 0.02), r=0.008, seg=2),
-                    s.rbox((0.5, 0.5, 0.98), (0, 0, 0.52), r=0.01, seg=2)])
-    rings = []
-    for k in range(13):
-        t = k / 12
-        z = 1.0 + 0.6 * t
-        a = 0.14 - 0.09 * math.sin(math.pi * t) + 0.01 * t
-        rings.append((z, a, 0.035, 4, 0.06 * math.sin(math.pi * t * 1.2), 0.0))
-    rib = s.loft(rings, seg=20, round_caps=0.0)
-    for v in rib.verts:
-        t = (v.co.z - 1.0) / 0.6
-        ang = 1.5 * math.pi * t
-        c, si = math.cos(ang), math.sin(ang)
-        v.co.x, v.co.y = v.co.x * c - v.co.y * si, v.co.x * si + v.co.y * c
-    s.bevel_edges(rib, 0.006, 1, angle=40)
-    foot = s.rcyl(0.12, 0.02, (0, 0, 1.015), seg=24, r=0.005, bevel_seg=1)
-    s.part("Accent", [rib, foot])
-    s.part("Trim", [s.ball(0.08, (0.0, 0.0, 1.62), seg=20),
-                    s.rbox((0.2, 0.008, 0.08), (0, -0.251, 0.75), r=0.002, seg=1)])
-    return export("sculpture")
-
-
-def model_directory_board():
-    """Floor-standing directory 0.8 x 0.3 x 1.9: a weighted foot, two posts, a tall panel with a dark header and a
-    logo bar, nine rows of floor numbers and name plates."""
-    s.part("Body", [s.rbox((0.74, 0.05, 1.25), (0, 0, 1.025), r=0.01, seg=2)])  # z 0.4..1.65
-    acc = [s.rbox((0.8, 0.3, 0.05), (0, 0, 0.025), r=0.015, seg=2),
-           s.rbox((0.78, 0.07, 0.26), (0, 0, 1.77), r=0.014, seg=2)]
-    acc += [s.rbox((0.05, 0.04, 0.41), (sx * 0.25, 0, 0.25), r=0.008, seg=1) for sx in (-1, 1)]
-    trim = [s.rbox((0.4, 0.006, 0.08), (0, -0.036, 1.77), r=0.002, seg=1)]
-    for k in range(9):
-        z = 1.53 - k * 0.125
-        acc.append(s.rbox((0.08, 0.006, 0.08), (-0.29, -0.026, z), r=0.002, seg=1))
-        trim.append(s.rbox((0.52, 0.006, 0.07), (0.05, -0.026, z), r=0.002, seg=1))
-    s.part("Accent", acc)
-    s.part("Trim", trim)
-    return export("directory_board")
+# (the sculpture and the directory board: fittings.py)
 
 
 MODELS = {
@@ -634,8 +595,6 @@ MODELS = {
     "alarm_panel": model_alarm_panel,
     "display_case": model_display_case,
     "planter_large": model_planter_large,
-    "sculpture": model_sculpture,
-    "directory_board": model_directory_board,
 }
 
 

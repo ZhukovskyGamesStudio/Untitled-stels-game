@@ -123,7 +123,7 @@ Material:
     - _EdgePolish: 0
     - _EdgeWear: 0
     - _EnvironmentReflections: 0
-    - _Finish: 0
+    - _Finish: 1
     - _FloorDirt: 0.45
     - _FloorHeight: 4.45
     - _Fuzz: 0
@@ -149,7 +149,7 @@ Material:
     - _ShapeUv: 1
     - _SheenVary: 0.5
     - _SmoothLift: 0
-    - _Smoothness: 0.93858147
+    - _Smoothness: 0.9284206
     - _SmoothnessTextureChannel: 0
     - _SmudgeSheen: 1
     - _Smudges: 0.35

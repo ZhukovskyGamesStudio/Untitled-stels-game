@@ -31,6 +31,7 @@ namespace Stealth.Level
                         layout != null && layout.InBasement(room), ways?.StripeOf(face, room), hung, hung != null && room != null && room.Type == RoomType.Corridor ? rails : null, layout);
                 }
             WallFaceDecor.PlanHandrails(list, rails);
+            if (g.Handrail && layout != null) WallFaceDecor.PlanCornerGuards(list, shell, layout);
             WallFaceDecor.PlanPosts(list, shell, g, layout);
             foreach (var o in shell.Openings) OpeningDecor.PlanOpening(list, o, g, layout);
             if (g.Wall != null || (g.RoomLooks != null && g.RoomLooks.Length > 0))

@@ -1,8 +1,9 @@
 """What is written on boards, and other surfaces that differ from piece to piece: whiteboards and flipcharts by the kind of house,
-mirrors (clean, dirty, cracked), a projector's screen (whole, torn, burnt, stained), the globe's map.
+mirrors (clean, dirty, cracked), a projector's screen (whole, torn, burnt, stained), the globe's map, the lobby's directory.
 
-Run:  python Tools/Art/generate_boards.py [boards mirror projector globe]
-      → Assets/_Game/Art/Textures/Covers/boards.png (4 x 4 cells), mirror.png (3 x 1), projector.png (3 x 2, with alpha), globe.png
+Run:  python Tools/Art/generate_boards.py [boards mirror projector globe directory]
+      → Assets/_Game/Art/Textures/Covers/boards.png (4 x 4 cells), mirror.png (3 x 1), projector.png (3 x 2, with alpha), globe.png,
+        directory.png (4 x 1)
 
 The cells' order is PropPictures' (Scripts/Level/PropPictures.cs). Everything written is invented. Deterministic.
 """
@@ -479,9 +480,74 @@ def globe():
     img.save(os.path.join(OUT, "globe.png"), optimize=True)
 
 
+# ------------------------------------------------------------------------------------------------- the lobby's directory
+
+PT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "_Game", "Art", "Fonts")
+DW, DH = 768, 1536                                  # a cell: 0.6 x 1.27 m of the board's sheet (fittings.py model_directory_board)
+# (the departments in the colours of their stripes along the corridors: WayfindingBuilder.UnitHex; names as way.* in hud.csv)
+LISTS = (
+    ("Больница", "Hospital", (32, 62, 84), (
+        ("5E9E62", "Поликлиника", "Outpatients"), ("8A6FB8", "Диагностика", "Diagnostics"), ("B8483E", "Приёмный покой", "Emergency"),
+        ("4F86C6", "Палаты", "Wards"), ("C46B92", "Реанимация", "Intensive care"), ("2F9A93", "Операционный блок", "Operating theatres"),
+        ("C9A93C", "Лаборатории", "Laboratories"), ("A9834A", "Хозяйственный блок", "Services"), ("7D858F", "Администрация", "Administration"))),
+    ("Отделы", "Departments", (40, 43, 48), (
+        (None, "Приёмная", "Reception"), (None, "Разработка", "Engineering"), (None, "Бухгалтерия", "Accounts"), (None, "Отдел кадров", "People"),
+        (None, "Юридический отдел", "Legal"), (None, "Переговорные", "Meeting rooms"), (None, "Серверная", "Server room"), (None, "Архив", "Archive"),
+        (None, "Дирекция", "Management"))),
+    ("Организации", "Companies", (58, 44, 34), (
+        (None, "Северная страховая", "North Insurance"), (None, "Аудит и партнёры", "Audit & Partners"), (None, "Бюро переводов", "Translation bureau"),
+        (None, "Турагентство «Маяк»", "Lighthouse Travel"), (None, "Проектная мастерская", "Design studio"), (None, "Нотариус", "Notary"),
+        (None, "Кадровый центр", "Staffing centre"), (None, "", ""), (None, "Охрана", "Security desk"))),
+    ("Склад и цех", "Warehouse & workshop", (70, 62, 24), (
+        (None, "Диспетчерская", "Dispatch"), (None, "Приёмка", "Goods in"), (None, "Отгрузка", "Goods out"), (None, "Ремонтный цех", "Repair shop"),
+        (None, "Кладовая", "Stores"), (None, "Раздевалка", "Locker room"), (None, "Мастер смены", "Shift foreman"), (None, "Касса", "Cashier"), (None, "", ""))),
+)
+
+
+def directory():
+    """The printed list of the lobby's directory, four of them side by side in PropPictures' order: rows on inserts behind a
+    clear sheet, the Russian large, the English under it (as public buildings here print both: no version by language)."""
+    def face(name, size):
+        return ImageFont.truetype(os.path.join(PT, name), size)
+    out = Image.new("RGB", (DW * len(LISTS), DH), (232, 233, 231))
+    for k, (ru, en, dark, rows) in enumerate(LISTS):
+        img = Image.new("RGB", (DW, DH), (231, 232, 230))
+        d = ImageDraw.Draw(img)
+        head = 208
+        d.rectangle([0, 0, DW, head], fill=dark)
+        size = 92
+        while d.textlength(ru, font=face("PTSansNarrow-Bold.ttf", size)) > DW - 110:
+            size -= 2
+        d.text((56, 92), ru, font=face("PTSansNarrow-Bold.ttf", size), fill=(240, 241, 240), anchor="lm")
+        d.text((56, 160), en, font=face("PTSans-Regular.ttf", 38), fill=(196, 200, 202), anchor="lm")
+        r = np.random.default_rng(40 + k)
+        step = (DH - head - 36) / len(rows)
+        for i, (hexa, a, b) in enumerate(rows):
+            y0, y1 = head + 18 + i * step, head + 18 + (i + 1) * step
+            # an insert of its own: none is quite the white of the next, a hairline of shadow under each
+            tone = int(r.integers(-4, 4))
+            d.rectangle([24, y0 + 5, DW - 24, y1 - 5], fill=(243 + tone, 243 + tone, 240 + tone))
+            d.line([(24, y1 - 5), (DW - 24, y1 - 5)], fill=(186, 188, 187), width=3)
+            d.line([(24, y0 + 5), (DW - 24, y0 + 5)], fill=(252, 252, 251), width=2)
+            if not a:
+                continue                                       # (a tenant who left: the insert is blank)
+            x = 52
+            if hexa:
+                d.rectangle([24, y0 + 5, 60, y1 - 6], fill=tuple(int(hexa[j:j + 2], 16) for j in (0, 2, 4)))
+                x = 88
+            mid = (y0 + y1) / 2
+            size = 58
+            while d.textlength(a, font=face("PTSans-Bold.ttf", size)) > DW - 40 - x:
+                size -= 2
+            d.text((x, mid - 20), a, font=face("PTSans-Bold.ttf", size), fill=(30, 32, 35), anchor="lm")
+            d.text((x, mid + 32), b, font=face("PTSans-Regular.ttf", 36), fill=(92, 96, 101), anchor="lm")
+        out.paste(img, (k * DW, 0))
+    out.save(os.path.join(OUT, "directory.png"))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for f in (boards, mirror, projector, globe):
+    for f in (boards, mirror, projector, globe, directory):
         if len(sys.argv) < 2 or f.__name__ in sys.argv[1:]:
             f()
             print("wrote", f.__name__)

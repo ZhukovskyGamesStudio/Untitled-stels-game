@@ -55,6 +55,16 @@ namespace Stealth.EditorTools
         /// <summary>The height of a hospital corridor's handrail, and of the band under it, metres.</summary>
         const float HandrailHeight = 0.92f;
 
+        /// <summary>How many metres a repeat of the roller paint's texture covers in a hospital, and of the vinyl wall protection's (generate_surfaces.wallpaint, generate_finishes.wall_guard).</summary>
+        const float PaintTile = 1.25f, GuardTile = 1.2f;
+
+        /// <summary>The material wears the painted plaster's texture (SurfacesBuilder.WallPaint).</summary>
+        static bool IsPaint(Material m)
+        {
+            var map = m != null ? m.GetTexture("_BumpMap") : null;
+            return map != null && AssetDatabase.GetAssetPath(map).Contains("/wallpaint/");
+        }
+
         /// <summary>
         /// A hospital's finishes after the first (off-white over the blue guard band), one a house (<see cref="HospitalProfile.FinishOf"/>):
         /// calm walls — white or cream — over a guard band in the house's one accent (<see cref="HouseLook.Accents"/>, the same
@@ -172,7 +182,7 @@ namespace Stealth.EditorTools
                     h.Handrail = true;
                     // one accent a house, in the order of its finishes (HospitalProfile.FinishOf): blue, sand, sage, claret over
                     // stone, the old building's teal; every guard band and rail of the house wears it
-                    HouseAccent Accent(string band, string rail) => new() { Band = StyleKitBuilder.K(band), BandTile = 2f, Rail = StyleKitBuilder.K(rail) };
+                    HouseAccent Accent(string band, string rail) => new() { Band = StyleKitBuilder.K(band), BandTile = GuardTile, Rail = StyleKitBuilder.K(rail) };
                     h.Accents = new[]
                     {
                         Accent("Clinic_Guard", "Clinic_RailBlue"), Accent("Clinic_GuardSand", "Clinic_RailSteel"), Accent("Clinic_GuardSage", "Clinic_RailSage"),
@@ -293,6 +303,15 @@ namespace Stealth.EditorTools
                             looks.Add(Room(t, "Paint_Slate", 2.5f, "Clinic_Guard", 1f, "Clinic_Ceiling", 1.2f, 2f));
                             floors.Add(Under(t, "Clinic_TerrazzoWarm", 2f));
                         }
+                    }
+                    // the paint's roller stipple at its real size (the texture is drawn for 1.25 m; the other houses' looks say 2.5,
+                    // twice as coarse), the wall protection's emboss at its own
+                    for (int i = 0; i < looks.Count; i++)
+                    {
+                        var look = looks[i];
+                        if (IsPaint(look.Wall)) look.WallTile = PaintTile;
+                        if (look.Lower != null && look.Lower.name.StartsWith("Clinic_Guard")) look.LowerTile = GuardTile;
+                        looks[i] = look;
                     }
                     h.Traces = 1f; // (years of trolleys, hands and leaks: HouseTraces)
                     h.Grade.Temperature = 0f; // (the lamps carry the colour now: HouseLight)

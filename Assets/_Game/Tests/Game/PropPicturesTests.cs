@@ -62,6 +62,14 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void TheLobbysDirectoryListsItsOwnHouse()
+        {
+            CollectionAssert.AreEqual(new[] { 0 }, Cells(PropKind.DirectoryBoard, HouseKind.Hospital).Distinct(), "the hospital's departments");
+            foreach (HouseKind house in System.Enum.GetValues(typeof(HouseKind)))
+                if (house != HouseKind.Hospital) CollectionAssert.DoesNotContain(Cells(PropKind.DirectoryBoard, house), 0, $"{house}: a hospital's list");
+        }
+
+        [Test]
         public void EveryPictureLiesOnAFaceOfItsModel()
         {
             Assert.AreEqual(System.Enum.GetValues(typeof(PictureKind)).Length, Art.Pictures.Length);

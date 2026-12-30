@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 945037dbbcf6a584787923e8719df456
+guid: 0cb79405b12de8d4591d481bc0cd3cd3
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
@@ -114,3 +114,9 @@ ModelImporter:
   userData: 
   assetBundleName: 
   assetBundleVariant: 
+  script: {fileID: 21018, guid: 0000000000000000e000000000000000, type: 0}
+  blockCollection:
+    blocks: []
+  references:
+    version: 2
+    RefIds: []

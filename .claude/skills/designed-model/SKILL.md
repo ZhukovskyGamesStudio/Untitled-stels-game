@@ -129,7 +129,7 @@ do the gaps, handles, plinth read.
   restore it with `git checkout -- ProjectSettings/QualitySettings.asset`; if it had changes of its own — leave it and tell the user.
 - Both lights: `studio` (what the model is worth) and `lamp` (what the game will do; it is harsher than the game's — there is no bounced light).
   Additionally: `OPEN=1` (doors and drawers open — the insides, the ends), `TEXHALF=1` (half textures, as in the game by default).
-- Beside it for scale — the scans `sofa_02`, `ArmChair_01`, `drawer_cabinet`: rich ones in the same render.
+- Beside it for scale — the scans `sofa_02`, `ArmChair_01` (no house wears them since 2026-12-30: our sofa and armchair, `upholstery.py`, do), `drawer_cabinet`: rich ones in the same render.
 - Send the comparison sheets to the user (`SendUserFile` if available; otherwise the file paths).
 
 ### 8. Critic, review, check

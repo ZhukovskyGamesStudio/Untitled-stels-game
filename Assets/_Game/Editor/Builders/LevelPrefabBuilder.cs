@@ -384,7 +384,7 @@ namespace Stealth.EditorTools
             LinkAll(levelArt, ref levelArt.WaySigns, waySigns);
             LinkAll(levelArt, ref levelArt.FloorSigns, floorSigns);
             LinkAll(levelArt, ref levelArt.RoomPlates, roomPlates);
-            LinkAll(levelArt, ref levelArt.Pictures, new[] { M("BoardSheet"), M("MirrorGlass"), M("ProjectorCloth") });
+            LinkAll(levelArt, ref levelArt.Pictures, new[] { M("BoardSheet"), M("MirrorGlass"), M("ProjectorCloth"), M("DirectorySheet") });
             LinkAll(levelArt, ref levelArt.Screens, new[] { M("PropScreen"), M("ScreenOff"), M("ScreenStatic"), M("ScreenCracked"), M("ScreenNoSignal"), M("ScreenBoot") });
             FeaturesBuilder.BuildFeatureArt(levelArt);
             CityPrefabBuilder.BuildCityArt(levelArt);
@@ -916,9 +916,10 @@ namespace Stealth.EditorTools
             var root = new GameObject("ExitSign");
             var model = Model("exit_sign");
             model.transform.SetParent(root.transform, false);
-            Paint(model, "PropAccent", "ExitSignMark", "ExitSign");
-            // made for a 20 cm wall (its faces 15 cm off the middle): out of today's, past the casing's cornice
-            model.transform.localScale = new Vector3(1f, 1f, (LevelMetrics.WallThickness / 2f + 0.08f) / 0.15f);
+            // (modelled for the wall it hangs on either side of, its faces 8 cm out: past the casing's cornice)
+            Paint(model, "Ceiling", "ExitSignMark", "ExitSign");
+            foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
+                if (r.name.StartsWith("AccentLens")) r.sharedMaterial = M("IndicatorOff");
             NoShadows(model);
             // Shines down into the doorway (both rooms): nothing goes up to the floor above.
             var glow = Lamp(root.transform, "Glow", new Vector3(0f, -0.12f, 0f), Quaternion.Euler(90f, 0f, 0f), LightType.Spot, new Color(0.35f, 1f, 0.5f), 0.35f, 2.6f);

@@ -134,6 +134,7 @@ the bevel catches a highlight), a cube UV in metres. `export_fbx(path, objs)` �
 - `lathe`/`loft` close the end rings with discs: a ring or torus from a closed profile cannot be built this way — you need your own revolve.
 - `create_icosphere(subdivisions=1)` in 5.2 is a bare icosahedron (20 faces), for a faceted ball you need 2.
 - `lang.align` expects a shape centred from −L/2 to L/2 along z; a loft from 0 to L will move by L/2.
+- Unity mirrors x on import: a style-kit piece whose two ends differ (a rail's end, a pipe's bend, a corner guard) is exported with `style_kit.export(..., sided=True)`, or it stands the wrong way round (handrails ended open for two builds).
 - Model scripts write the FBX straight into `Assets/…` — experiment in the scratchpad, go into the assets when the model is accepted.
 - `bmesh.ops.bevel` by default has `segments=0, profile=0.0` — always pass both.
 - Read the normals after modifiers from `mesh.corner_normals` (the old API's split normals are gone).

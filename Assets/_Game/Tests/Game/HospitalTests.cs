@@ -886,6 +886,53 @@ namespace Stealth.Tests
             Assert.AreEqual(2 * pieces.Count(p => p.Kind == DecorKind.FrameHead), pieces.Count(p => p.Kind == DecorKind.FrameJamb));
         }
 
+        /// <summary>
+        /// The passages' outside corners wear a guard each: walls' mass behind it, open floor on its three other sides (a sealed
+        /// strip between two walls gave corners inside a wall), whichever order the walls come in.
+        /// </summary>
+        [Test]
+        public void ThePassagesCornersAreGuarded()
+        {
+            foreach (var layout in TestHouses.First(HouseKind.Hospital, 30, seed => 1 + seed % 4).Take(12))
+            {
+                ActiveLevel.Load(layout, TestAssets.LevelArt);
+                var shell = ActiveLevel.Shell;
+                var guards = new List<DecorPiece>();
+                WallFaceDecor.PlanCornerGuards(guards, shell, layout);
+                Assert.Greater(guards.Count, 5, $"seed {layout.Seed}: guards on the passages' corners");
+                static (int, int, int) Spot(DecorPiece p) => (Mathf.RoundToInt(p.Position.x * 20f), Mathf.RoundToInt(p.Position.y), Mathf.RoundToInt(p.Position.z * 20f));
+                Assert.AreEqual(guards.Count, guards.Select(Spot).Distinct().Count(), "one a corner");
+                foreach (var p in guards)
+                {
+                    bool Solid(float along, float outward)
+                    {
+                        var at = p.Position + p.Rotation * new Vector3(along * p.Scale.x, 0.4f, outward);
+                        return shell.Walls.Any(f => f.Y0 < 0.5f && f.Floor == LevelLayout.FloorOf(at.y) && InWall(f, at));
+                    }
+                    Assert.IsTrue(Solid(0.08f, -0.08f), $"seed {layout.Seed}: the corner guard at {p.Position} hangs on nothing");
+                    Assert.IsFalse(Solid(0.1f, 0.1f) || Solid(-0.1f, 0.1f) || Solid(-0.1f, -0.1f), $"seed {layout.Seed}: the corner guard at {p.Position} stands in a wall");
+                    foreach (var o in shell.Openings)
+                    {
+                        var d = p.Position - o.Center;
+                        if (Mathf.Abs(d.y) > 1.6f || Mathf.Abs(Vector3.Dot(d, Vector3.Cross(Vector3.up, o.Along))) > 0.25f) continue;
+                        Assert.Greater(Mathf.Abs(Vector3.Dot(d, o.Along)), o.Width / 2f + 0.05f, $"seed {layout.Seed}: the corner guard at {p.Position} on the frame of the doorway at {o.Center}");
+                    }
+                }
+                shell.Walls.Reverse();
+                var again = new List<DecorPiece>();
+                WallFaceDecor.PlanCornerGuards(again, shell, layout);
+                CollectionAssert.AreEquivalent(guards.Select(Spot), again.Select(Spot), "the same corners in any order of the walls");
+            }
+            ActiveLevel.Clear();
+
+            static bool InWall(WallFace f, Vector3 at)
+            {
+                var d = at - f.A;
+                float u = Vector3.Dot(d, f.Along);
+                return u > -LevelMetrics.WallThickness && u < f.Length + LevelMetrics.WallThickness && Mathf.Abs(Vector3.Dot(d, f.Normal)) < LevelMetrics.WallThickness / 2f - 0.01f;
+            }
+        }
+
         /// <summary>A false wall (a hidden room's entrance) is a piece of its own: the handrail and the skirting run over it as over the rest.</summary>
         [Test]
         public void AHandrailRunsOnOverAFalseWall()

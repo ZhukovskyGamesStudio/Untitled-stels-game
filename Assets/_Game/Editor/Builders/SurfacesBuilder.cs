@@ -41,6 +41,7 @@ namespace Stealth.EditorTools
             ["rubber"] = new(0.25f) { Relief = 0.8f, Clouds = 0.05f, Lighter = 1.2f, UnderSmooth = 0.3f, Smudges = 0.2f, Scratches = 0.25f, Edges = 0.2f, Stains = 0.25f },
             ["anodised"] = new(0.6f) { Relief = 0f, Clouds = 0.02f, Lighter = 1.2f, UnderMetal = 1f, UnderSmooth = 0.7f, Smudges = 0.4f, Scratches = 0.3f, Edges = 0.2f },   // (an extrusion: dead straight — no slow waves, the critic — and less handled than sheet steel)
             ["steel"] = new(0.6f) { Relief = 0.3f, Clouds = 0.03f, Lighter = 1.2f, UnderMetal = 1f, UnderSmooth = 0.7f, Smudges = 0.6f, Scratches = 0.5f, Edges = 0.3f },
+            ["zinc"] = new(0.6f) { Relief = 0.1f, Clouds = 0.015f, Lighter = 1.1f, UnderMetal = 1f, UnderSmooth = 0.6f, Smudges = 0.3f, Scratches = 0.35f, Edges = 0.15f },   // hot-dip galvanized sheet: its crystals, no brushing
             ["ceramic"] = new(0.9f) { Relief = 0.1f, Clouds = 0.01f, Lighter = 1f, UnderSmooth = 0.8f, Smudges = 0.35f, Scratches = 0.1f, Edges = 0.05f, Runs = 0.25f },
             ["cardboard"] = new(0.6f) { Relief = 1.4f, Clouds = 0.05f, Lighter = 1.2f, UnderSmooth = 0.15f, Edges = 0.5f, Stains = 0.3f, Scratches = 0.2f },
             ["paper"] = new(0.8f) { Relief = 0.8f, Clouds = 0.03f, Lighter = 1f, UnderSmooth = 0.2f, Edges = 0.15f, Stains = 0.1f },
@@ -60,6 +61,7 @@ namespace Stealth.EditorTools
             ["tile_floor"] = new(1.2f) { Relief = 0.1f, Clouds = 0.006f, Lighter = 1f, UnderSmooth = 0.4f, Smudges = 0.1f, Scratches = 0.25f, Edges = 0f, Stains = 0.1f },
             ["terrazzo"] = new(2f) { Relief = 0.1f, Clouds = 0.006f, Lighter = 1f, UnderSmooth = 0.6f, Smudges = 0.1f, Scratches = 0.3f, Edges = 0f, Stains = 0.08f },
             ["vinyl"] = new(1.5f) { Relief = 0.12f, Clouds = 0.008f, Lighter = 1f, UnderSmooth = 0.4f, Smudges = 0.1f, Scratches = 0.35f, Edges = 0f, Stains = 0.1f },
+            ["wall_guard"] = new(1.2f) { Relief = 0.1f, Clouds = 0.006f, Lighter = 1.1f, UnderSmooth = 0.5f, Smudges = 0.25f, Scratches = 0.3f, Edges = 0f },
             ["carpet_tile"] = new(2f) { Fuzz = 0.4f, Relief = 0.15f, Clouds = 0.015f, Lighter = 1f, UnderSmooth = 0.04f, Smudges = 0f, Scratches = 0f, Edges = 0f, Stains = 0.2f },
             ["acoustic"] = new(1.2f) { Relief = 0.1f, Clouds = 0.01f, Lighter = 1f, UnderSmooth = 0.08f, Edges = 0f },
             ["metal_ceiling"] = new(1.2f) { Relief = 0.05f, Clouds = 0.004f, Lighter = 1f, UnderSmooth = 0.47f, Edges = 0f },
@@ -141,7 +143,7 @@ namespace Stealth.EditorTools
             ["aluminium"] = new("anodised") { Smooth = 0.55f, F0 = Stealth.Level.PhysicalMaterials.Aluminium },                       // anodised extrusion: frames, rails, laptop shells (on the steel's textures until 2026-12-14: its dents bent the reflection on a thin frame into crumpled foil)
             ["aluminium_cast"] = new("steel") { Smooth = 0.4f, F0 = Stealth.Level.PhysicalMaterials.Aluminium * 0.9f, Relief = 0.5f }, // cast or blasted: chair bases, housings
             // (a duct in bare steel's waves and sheen mirrored its room in pale and dark blotches along its whole run — play of 2026-12-11)
-            ["galvanized"] = new("steel") { Smooth = 0.42f, F0 = new Color(0.66f, 0.68f, 0.70f), Relief = 0.25f },                  // zinc-coated sheet: ducts, trays, buckets
+            ["galvanized"] = new("zinc") { Smooth = 0.42f, F0 = new Color(0.66f, 0.68f, 0.70f), Relief = 0.25f },                  // zinc-coated sheet: ducts, trays, buckets
             ["iron"] = new("steel") { Darkens = true, Smooth = 0.38f, F0 = Stealth.Level.PhysicalMaterials.Iron * 0.8f },                           // raw, blackened or cast: weights, vices, hooks
             ["brass"] = new("steel") { Smooth = 0.8f, F0 = Stealth.Level.PhysicalMaterials.Brass, Relief = 0.3f },
             ["copper"] = new("steel") { Smooth = 0.72f, F0 = Stealth.Level.PhysicalMaterials.Copper, Relief = 0.3f },
@@ -171,7 +173,7 @@ namespace Stealth.EditorTools
         static string FamilyOf(string surface) => surface != null && Finishes.TryGetValue(surface, out var f) ? f.Surface : surface;
 
         /// <summary>The surfaces that are bare metal (the rest are paint, plastic, wood… over whatever is under them).</summary>
-        static readonly HashSet<string> Metals = new() { "steel", "anodised" };
+        static readonly HashSet<string> Metals = new() { "steel", "anodised", "zinc" };
 
         /// <summary>
         /// The surface of every material of the furniture and the fittings, and another colour where the plain one was
@@ -266,7 +268,7 @@ namespace Stealth.EditorTools
             // paper, boards and signs
             ["Flipchart/Trim"] = ("paper", null), ["NoticeBoard/Body"] = ("cardboard", "8C6A42"), ["MapBoard/Body"] = ("cardboard", "8C6A42"),
             ["MapBoard/Trim"] = ("paper", null), ["Whiteboard/Body"] = ("gloss", "D8DAD8"), ["MobileWhiteboard/Trim"] = ("gloss", "D8DAD8"), ["ProjectorScreen/Trim"] = ("cloth", "DCDCD8"),
-            ["DirectoryBoard/Trim"] = ("plastic_gloss", null), ["WallClock/Body"] = ("plastic", null), ["DartBoard/Accent"] = ("felt", null),
+            ["WallClock/Body"] = ("plastic", null), ["DartBoard/Accent"] = ("felt", null),
             // glazed ware and enamel
             ["WashBasin/Body"] = ("ceramic", "DCDAD4"), ["Urinal/Body"] = ("ceramic", "DCDAD4"), ["HomeToilet/"] = ("ceramic", "DDDDD8"), ["Bathtub/"] = ("ceramic", "DDDDD8"),
             ["MirrorSink/Body"] = ("ceramic", "DDDDD8"), ["MirrorSink/BodyDoor"] = ("laminate", "8C9AA0") /* (the toilet stalls' laminate: a white box on white tiles had no shape) */, ["ToiletStall/Accent"] = ("ceramic", "DCDAD4"), ["BathVanity/Body"] = ("laminate_gloss", "D2D2CC"),
@@ -286,7 +288,7 @@ namespace Stealth.EditorTools
             // cloth among the plastics
             ["TowelShelf/Accent"] = ("cloth", "D8D6D0"), ["ShowerStall/Accent"] = ("chrome", null), ["HospitalBed/Body"] = ("powdercoat", "CFD0CE"), ["Gurney/Body"] = ("powdercoat", "CFD0CE"),
             ["SurgicalTable/Body"] = ("powdercoat_gloss", "E0E1DE"), ["CashShelf/Accent"] = ("paper", "5F7A5A"), ["MoneyCart/Trim"] = ("paper", "5F7A5A"),
-            ["DrumKit/Body"] = ("gloss", "8E3A32"), ["Sculpture/Body"] = ("stone", "C6C4BC"), ["CarOnStands/Body"] = ("carpaint", "C4C6C8"), ["GarageDoor/Body"] = ("powdercoat", "B6B8B8"),
+            ["DrumKit/Body"] = ("gloss", "8E3A32"), ["Sculpture/Body"] = ("stone", "C6C4BC"), ["Sculpture/BodyBase"] = ("stone", "A19E96"), ["Sculpture/AccentGap"] = ("plastic_rough", "26272A"), ["CarOnStands/Body"] = ("carpaint", "C4C6C8"), ["GarageDoor/Body"] = ("powdercoat", "B6B8B8"),
             ["Programmer/Body"] = ("powdercoat", null), ["Cage/"] = (null, null),
             // the designed pieces (skill designed-model, 2026-11-29): every part of another real material its own rule
             // task chair (office_seating.py): fabric over a moulded shell, an aluminium star and chrome column, castors
@@ -919,7 +921,7 @@ namespace Stealth.EditorTools
             ["CoffeeTable/Accent"] = ("powdercoat_matt", "2C2D30"), ["ComponentShelf/Body"] = ("galvanized", null), ["CorridorBench/Body"] = ("leatherette", "4A5566"), ["CorridorBench/Accent"] = ("powdercoat_matt", "2E3034"),
             ["CracUnit/Accent"] = ("powdercoat_matt", null), ["Crate/Accent"] = ("galvanized", null), ["Crate/AccentLid"] = ("timber", "97764E"), ["CrateStack/Accent"] = ("timber", "7E6040"),
             ["CurtainDivider/Body"] = ("chrome", null), ["CurtainDivider/Accent"] = ("cloth", null), ["DefibCabinet/Accent"] = ("plastic_satin", "9C1F1C"), ["DepositWall/Body"] = ("aluminium", null),
-            ["DepositWall/Accent"] = ("brass", null), ["DeskLamp/Body"] = ("powdercoat_matt", "33353A"), ["DeskLamp/Accent"] = ("gloss", null), ["DirectoryBoard/Accent"] = ("powdercoat_matt", null),
+            ["DepositWall/Accent"] = ("brass", null), ["DeskLamp/Body"] = ("powdercoat_matt", "33353A"), ["DeskLamp/Accent"] = ("gloss", null), ["DirectoryBoard/Body"] = ("aluminium", "9EA2A5"), ["DirectoryBoard/AccentFoot"] = ("powdercoat_matt", "2E3134"), ["DirectoryBoard/AccentClamp"] = ("powdercoat_matt", "2E3134"), ["DirectoryBoard/TrimPost"] = ("steel_matt", "B0B4B6"), ["DirectoryBoard/TrimFrame"] = ("aluminium", "C2C6C9"),
             ["DisplayCase/Accent"] = ("aluminium", null), ["DisplayCase/Trim"] = ("brass", null), ["DisplayCase/Body"] = ("oak_gloss", "9A744C"), ["DoctorDesk/TrimPull"] = ("aluminium", null),
             ["DrumPair/Trim"] = ("galvanized", null), ["DrumPair/Accent"] = ("plastic_rough", null), ["EggChair/Accent"] = ("chrome", null), ["ElevatorDoors/Body"] = ("steel_matt", null),
             ["EngineHoist/Trim"] = ("galvanized", null), ["EngineHoist/Accent"] = ("iron", "2E2F31"), ["ExamTable/Trim"] = ("paper", "D6D4CC"), ["FilingCabinet/AccentHandle"] = ("aluminium", null),
@@ -948,9 +950,9 @@ namespace Stealth.EditorTools
             ["RobotArm/Accent"] = ("aluminium_cast", null), ["RobotTable/Trim"] = ("powdercoat", null), ["RollingCage/Body"] = ("galvanized", null), ["RoundTable/Accent"] = ("aluminium_cast", null),
             ["Safe/Body"] = ("powdercoat_matt", null), ["Safe/AccentHandle"] = ("chrome", null), ["Safe/AccentHinge"] = ("steel_polished", null), ["SanitaryBin/Body"] = ("steel_matt", null),
             ["ScopeCart/Body"] = ("powdercoat", null), ["ScopeCart/Accent"] = ("plastic_satin", null), ["ScrapShrine/Body"] = ("plastic_satin", null), ["ScrubSink/Trim"] = ("chrome", null),
-            ["Sculpture/Accent"] = ("brass", null), ["Sculpture/Trim"] = ("steel_polished", null), ["SectionalSofa/Trim"] = ("wool", "5E6A7C"), ["SectionalSofa/Accent"] = ("plastic_rough", null),
-            ["Shelf/Body"] = ("powdercoat_matt", null), ["Shredder/Body"] = ("plastic_satin", null), ["Shredder/Accent"] = ("aluminium", null), ["StorageRack/Body"] = ("powdercoat_matt", null),
-            ["StorageRack/Trim"] = ("galvanized", null), ["StudioCouch/Accent"] = ("steel_polished", null), ["SupplyShelf/Body"] = ("laminate", null), ["Terminal/BodyMonitors"] = ("plastic_satin", null),
+            ["Sculpture/Accent"] = ("powdercoat_gloss", "4E3A29"), ["Sculpture/AccentInside"] = ("brass", "D2B06A"), ["Sculpture/TrimPin"] = ("steel_polished", null), ["Sculpture/TrimPlate"] = ("brass", "B08D57"), ["SectionalSofa/Trim"] = ("wool", "5E6A7C"), ["SectionalSofa/Accent"] = ("plastic_rough", null),
+            ["Shelf/Body"] = ("powdercoat_matt", null), ["Shredder/Body"] = ("plastic_satin", null), ["Shredder/Accent"] = ("aluminium", null), ["StorageRack/Body"] = ("powdercoat_matt", "4A6078"), ["StorageRack/BodySlots"] = ("rubber", "232426"), ["StorageRack/Accent"] = ("powdercoat", "BC6A2C"), ["StorageRack/AccentGuard"] = ("powdercoat", "C79C2E"),
+            ["StorageRack/Trim"] = ("galvanized", null), ["StorageRack/TrimBolt"] = ("steel_matt", null), ["StudioCouch/Accent"] = ("steel_polished", null), ["SupplyShelf/Body"] = ("laminate", null), ["Terminal/BodyMonitors"] = ("plastic_satin", null),
             ["TowelDispenser/Trim"] = ("paper", "D8D4C8"), ["TowelShelf/Trim"] = ("cloth", "4A5566"), ["TvStand/Accent"] = ("plastic_satin", null), ["UmbrellaStand/Accent"] = ("steel_polished", null),
             ["UmbrellaStand/Trim"] = ("fabric", "4A5566"), ["VaultConsole/Trim"] = ("plastic_satin", null), ["VaultConsole/Stripe"] = ("powdercoat", null), ["VaultConsole/LampBase"] = ("chrome", null),
             ["VendingMachine/AccentCoils"] = ("chrome", null), ["VitalsMonitor/Trim"] = ("chrome", null), ["WashingMachine/AccentRingDrum"] = ("steel_matt", null), ["WeighingScale/Accent"] = ("steel_polished", null),
@@ -1081,7 +1083,7 @@ namespace Stealth.EditorTools
         {
             var m = FamiliesBuilder.LitAsset($"{StyleKitBuilder.KitMaterialsDir}/{name}.mat");
             SetSurface(m, "wallpaint", Hex(hex));
-            m.SetFloat("_Finish", 0f); // (a kit material made before by Mat/KitWear has it on: world-space wear at another scale)
+            m.SetFloat("_Finish", 1f); // (its wear lies over the world, in metres: by the UVs it was the size of the look's tile, and the hospital's paint is laid at half the others')
             m.SetFloat("_Smoothness", SheenOf("wallpaint", gloss, ceiling ? "ceiling_paint" : "wallpaint"));
             m.SetFloat("_GrazeSheen", ceiling ? 0f : PaintGrazeSheen);
             m.SetFloat("_WearTile", 1.7f);
@@ -1397,6 +1399,7 @@ namespace Stealth.EditorTools
             Print("Sheets", "sheets");
             Print("KeyCaps", "keyboard");
             Print("BoardSheet", "boards");
+            Print("DirectorySheet", "directory");
             Print("ThingPrint", "wall_things");
             Print("MirrorGlass", "mirror");
             Print("ProjectorCloth", "projector");

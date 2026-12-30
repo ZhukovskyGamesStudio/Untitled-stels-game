@@ -201,22 +201,57 @@ def stone():
 
 
 def wallpaint():
-    """Painted plaster, a tile of 2.5 m: the stipple of the roller (3-10 mm: drawn at 2048, at 1024 it was 1-3 cm
-    lumps), the roller's passes, the plasterer's slow unevenness."""
-    fine = N >= 2048
-    roll = band(171, 260, 720, sx=0.8, fall=0.3) if fine else band(171, 90, 260, sx=0.8, fall=0.3)
-    lap = band(172, 10, 70, sx=2.2, sy=0.35, fall=0.8)                  # the roller's passes, up and down
-    trowel = band(173, 3, 18, fall=1.1)
-    # (the trowel's sweeps at 6 were 20-80 cm lumps: blotches from across a room; the roller's passes at 0.5 and the
-    # trowel at 1.5 were stripes a hand wide down every wall under a ceiling lamp - a wall is flat to a few tenths of a
-    # millimetre over that width, 2026-12-13)
-    peel = band(175, 110, 300, sx=0.8, fall=0.3)   # orange peel of 8-23 mm: what is left of the roller two steps away, where the stipple is under a pixel
-    h = (0.7 if fine else 1.0) * roll + 0.7 * peel + 0.15 * lap + 0.6 * trowel
-    a = BASE + 0.006 * roll + 0.002 * lap + 0.008 * trowel
+    """Painted plaster, a tile of 1.25 m (2.5 m in the houses whose looks still say so): what a short-pile roller leaves -
+    a stipple of 2-5 mm, shallow (about 3 degrees of mean tilt), its passes barely there."""
+    # (until 2026-12-30: drawn for 2.5 m, its orange peel 8-23 mm across and 5.7 degrees steep - from half a metre, and
+    # along a wall under a lamp, every wall was a soft lumpy skin. And the plasterer's slow unevenness is not drawn in the
+    # colour: clouds a hand wide and more read as smoke-stained paper from across a room; the material's own are enough.)
+    roll = band(171, 330, 760, sx=0.85, fall=0.2)
+    knots = np.clip(band(175, 200, 420, sx=0.85, fall=0.2) - 0.9, 0, 3)     # where the pile lifted: a drop higher here and there
+    lap = band(172, 10, 70, sx=2.2, sy=0.35, fall=0.8)                       # the roller's passes, up and down
+    h = roll + 0.9 * knots + 0.05 * lap
+    a = BASE + 0.004 * roll + 0.0015 * lap
     a *= BASE / a.mean()
     # (how smooth: a low-sheen wall paint, 0.55 - at 0.3 it was a flat ceiling paint; the builder makes a ceiling's of it)
-    smooth = 0.56 + 0.006 * lap + 0.012 * trowel - 0.02 * np.clip(roll, 0, 3) - 0.015 * np.clip(peel, 0, 3) + 0.008 * band(174, 8, 14, sx=0.2, sy=3)
-    save("wallpaint", a, h, smooth, strength=(0.07 if fine else 0.17) * N / 1024.0)   # (the fine stipple is steeper a pixel: about 5 degrees of mean tilt)
+    smooth = 0.56 + 0.005 * lap - 0.02 * np.clip(roll, 0, 3) + 0.006 * band(174, 8, 14, sx=0.2, sy=3)
+    save("wallpaint", a, h, smooth, strength=0.11 if N >= 2048 else 0.22)
+
+
+def voronoi(seed, count, stretch=0.0):
+    """A tileable mosaic of `count` cells: each pixel's cell number and how far it is from the cell's edge (in tiles)."""
+    from scipy.spatial import cKDTree
+    r = np.random.default_rng(seed)
+    p = r.random((count, 2))
+    around = np.concatenate([p + (i, j) for i in (-1, 0, 1) for j in (-1, 0, 1)])
+    ids = np.tile(np.arange(count), 9)
+    near = np.all((around > -0.2) & (around < 1.2), axis=1)
+    around, ids = around[near], ids[near]
+    d, k = cKDTree(around).query(np.stack([X.ravel(), Y.ravel()], -1), k=2, workers=-1)
+    # (to the line half way between the two nearest: the straight side of a broken stone)
+    gap = np.linalg.norm(around[k[:, 0]] - around[k[:, 1]], axis=1)
+    edge = (d[:, 1] ** 2 - d[:, 0] ** 2) / np.maximum(2 * gap, 1e-9)
+    return ids[k[:, 0]].reshape(N, N), edge.reshape(N, N)
+
+
+def zinc():
+    """Hot-dip galvanized sheet (0.6 m): ducts, trays, buckets. The zinc freezes into flat crystals of 5-20 mm - the
+    spangle -, each a shade and a gloss of its own by the way it lies, not raised; no brushing, no grain."""
+    a = np.full((N, N), BASE)
+    smooth = np.full((N, N), 0.45)
+    for seed, count, share in ((601, 1500, 0.65), (602, 5200, 0.35)):
+        cell, edge = voronoi(seed, count)
+        r = np.random.default_rng(seed + 10)
+        tone_, dull = r.standard_normal(count), r.standard_normal(count)
+        # (the crystals' feathering: fine lines one way in each)
+        way = r.random(count) * np.pi
+        c, s_ = np.cos(way)[cell], np.sin(way)[cell]
+        feather = np.sin((X * c + Y * s_) * 2 * np.pi * 240 + r.random(count)[cell] * 6.28)
+        soft = step(0.0, 0.0012, edge)
+        a += share * soft * (0.018 * np.clip(tone_[cell], -2, 2) + 0.004 * feather)
+        smooth += share * soft * (0.022 * np.clip(dull[cell], -2, 2))
+    a += 0.008 * band(603, 2, 12, fall=1.0)
+    a *= BASE / a.mean()
+    save("zinc", a, 0.4 * band(604, 60, 400, fall=0.8), smooth, metal=1.0, strength=0.03)
 
 
 # ------------------------------------------------------------------------------------------------- scanned surfaces
@@ -467,7 +502,7 @@ def film():
 
 
 SURFACES = [powdercoat, gloss, anodised, plastic, plastic_rough, laminate, fabric, wool, cloth, felt, leather, rubber, steel, ceramic, cardboard, paper, wood, oak,
-            timber, leaf, stone, wallpaint]
+            timber, leaf, stone, wallpaint, zinc]
 
 
 def flat():

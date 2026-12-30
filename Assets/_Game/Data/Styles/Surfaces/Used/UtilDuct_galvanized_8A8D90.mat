@@ -41,11 +41,11 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 90161af50137e7645bfdfb3fa6604729, type: 3}
+        m_Texture: {fileID: 2800000, guid: 009672c16a24d494b8307b25e54e6e78, type: 3}
         m_Scale: {x: 1.6666666, y: 1.6666666}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: 4ab02b32aa1f2854d953febb57c01659, type: 3}
+        m_Texture: {fileID: 2800000, guid: f348aca3fcdf56d43ab6626b3ea60b03, type: 3}
         m_Scale: {x: 1.6666666, y: 1.6666666}
         m_Offset: {x: 0, y: 0}
     - _DetailAlbedoMap:
@@ -69,11 +69,11 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
-        m_Texture: {fileID: 2800000, guid: 2f42d9cf623db1244929c837579f99aa, type: 3}
+        m_Texture: {fileID: 2800000, guid: b529d0e42ff0fc24890c55466a21fa8b, type: 3}
         m_Scale: {x: 1.6666666, y: 1.6666666}
         m_Offset: {x: 0, y: 0}
     - _OcclusionMap:
-        m_Texture: {fileID: 2800000, guid: 2f42d9cf623db1244929c837579f99aa, type: 3}
+        m_Texture: {fileID: 2800000, guid: b529d0e42ff0fc24890c55466a21fa8b, type: 3}
         m_Scale: {x: 1.6666666, y: 1.6666666}
         m_Offset: {x: 0, y: 0}
     - _ParallaxMap:
@@ -114,7 +114,7 @@ Material:
     - _BumpScale: 1
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
-    - _Clouds: 0.038999997
+    - _Clouds: 0.019499999
     - _Contact: 0
     - _Corners: 0.7
     - _Cull: 2
@@ -125,7 +125,7 @@ Material:
     - _DstBlendAlpha: 0
     - _Dust: 0.45999998
     - _EdgePolish: 0.4
-    - _EdgeWear: 0.45000002
+    - _EdgeWear: 0.22500001
     - _EmissionIntensity: 1
     - _EmissionIntensityUnit: 0
     - _EnvironmentReflections: 1
@@ -143,10 +143,10 @@ Material:
     - _QueueOffset: 0
     - _ReceiveFog: 1
     - _ReceiveShadows: 1
-    - _Relief: 0.09375
+    - _Relief: 0.03125
     - _ReliefTile: 1.6
     - _RoomHeight: 2.75
-    - _Scratches: 0.725
+    - _Scratches: 0.5075
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
     - _ShapeInVertices: 0
@@ -155,10 +155,10 @@ Material:
     - _ShapeUv: 1
     - _SheenVary: 0.65
     - _SmoothLift: 0
-    - _Smoothness: 0.6517247
+    - _Smoothness: 0.83942693
     - _SmoothnessTextureChannel: 0
     - _SmudgeSheen: 1
-    - _Smudges: 0.6
+    - _Smudges: 0.3
     - _SpecularHighlights: 1
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
@@ -168,7 +168,7 @@ Material:
     - _UseEmissionIntensity: 0
     - _WallBand: 0
     - _WearMetal: 1
-    - _WearSmooth: 0.7
+    - _WearSmooth: 0.6
     - _WearTile: 1.15
     - _WorkflowMode: 1
     - _XRMotionVectorsPass: 1
@@ -180,6 +180,6 @@ Material:
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _EmissionColorLDR: {r: 1, g: 1, b: 1, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _WearColor: {r: 0.8383811, g: 0.84264356, b: 0.84235847, a: 1}
+    - _WearColor: {r: 0.83533233, g: 0.8430163, b: 0.8483321, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

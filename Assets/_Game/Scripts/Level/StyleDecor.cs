@@ -398,7 +398,7 @@ namespace Stealth.Level
                 DecorKind.Tray or DecorKind.TrayHanger => accent ? g.Trim : g.Pipe,
                 DecorKind.CeilingEdge => s_Kit == null ? null : accent ? s_Kit.CeilingGap : s_Kit.CeilingEdge,
                 DecorKind.CoveBase => g.Cove,
-                DecorKind.Rail or DecorKind.Handrail or DecorKind.HandrailEnd => accent ? g.Trim : g.Rail,
+                DecorKind.Rail or DecorKind.Handrail or DecorKind.HandrailEnd or DecorKind.CornerGuard => accent ? g.Trim : g.Rail,
                 _ => g.Trim,
             };
             return m != null ? m : g.Trim; // (an empty field of a saved asset is not a plain null in the editor)

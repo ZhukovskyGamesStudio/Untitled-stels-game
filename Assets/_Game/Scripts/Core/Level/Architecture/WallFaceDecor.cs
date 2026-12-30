@@ -224,13 +224,7 @@ namespace Stealth.Level
             var right = Quaternion.LookRotation(f.Normal) * Vector3.right;
             // at an inner corner the other wall's face stands at the end of this one (the post of either is behind it):
             // the room does not go on past the post there
-            bool GoesOn(float u)
-            {
-                if (layout == null || layout.Plan == null) return true;
-                var p = f.At(u) + f.Normal * 0.4f;
-                return layout.Plan.SpaceAt(f.Floor, new Vector2(p.x, p.z)) == f.Room;
-            }
-            float lo = f.CornerA && !GoesOn(-T / 2f - 0.1f) ? 0f : u0, hi = f.CornerB && !GoesOn(f.Length + T / 2f + 0.1f) ? f.Length : u1;
+            float lo = f.CornerA && !GoesOn(f, -T / 2f - 0.1f, layout) ? 0f : u0, hi = f.CornerB && !GoesOn(f, f.Length + T / 2f + 0.1f, layout) ? f.Length : u1;
             float OffFace(bool joint, bool corner) => joint ? 0f : corner ? HandrailOffCorner : HandrailOffDoor;
             var things = HungSpans(f, hung);
             foreach (var (s, e) in low)
@@ -244,6 +238,60 @@ namespace Stealth.Level
                     if (ra > rb) (ra, rb, offA, offB) = (rb, ra, offB, offA);
                     runs.Add(new RailRun { Floor = f.Floor, Normal = f.Normal, On = f.At(a) + Vector3.up * y, A = ra, B = rb, OffA = offA, OffB = offB });
                 }
+        }
+
+        /// <summary>The room a face looks into is still before its plane at <paramref name="u"/>, past the face's end (at an inner corner another wall stands there).</summary>
+        static bool GoesOn(WallFace f, float u, LevelLayout layout)
+        {
+            if (layout == null || layout.Plan == null) return true;
+            var p = f.At(u) + f.Normal * 0.4f;
+            return layout.Plan.SpaceAt(f.Floor, new Vector2(p.x, p.z)) == f.Room;
+        }
+
+        /// <summary>
+        /// The guards over the outside corners of a hospital's passages, where every trolley and bed turns: rigid vinyl or steel
+        /// in the house's rail's finish, from the coved skirting up past the stripe. One a corner, whichever of its faces is
+        /// met first; not beside a doorway (its frame guards that edge) and not on a bent wall's shallow joints.
+        /// </summary>
+        internal static void PlanCornerGuards(List<DecorPiece> list, LevelShell shell, LevelLayout layout)
+        {
+            var done = new HashSet<(int, int, int)>();
+            foreach (var f in shell.Walls)
+            {
+                bool Filled(Vector3 at)
+                {
+                    foreach (var w in shell.Walls)
+                    {
+                        if (w.Floor != f.Floor) continue;
+                        var d = at - w.A;
+                        float along = Vector3.Dot(d, w.Along);
+                        if (along > -T / 2f && along < w.Length + T / 2f && Mathf.Abs(Vector3.Dot(d, w.Normal)) < T / 2f) return true;
+                    }
+                    return false;
+                }
+
+                if (f.Y0 > 0.001f || f.Y1 < GuardTop || layout.Plan == null) continue;
+                if (DecorLooks.RoomOf(f, layout)?.Type is not (RoomType.Corridor or RoomType.Lobby or RoomType.NurseStation)) continue;
+                var (u0, u1) = Reach(f);
+                if (f.CornerA && !f.StraightA) At(u0, 1f);
+                if (f.CornerB && !f.StraightB) At(u1, -1f);
+
+                void At(float u, float into)
+                {
+                    var corner = f.At(u);
+                    // an outside corner: of the four quarters round it only the wall's own is filled — no other wall, nor the
+                    // lintel of a doorway beside it (a corner need not have the same room past it: a corridor opens into a lounge)
+                    Vector3 past = f.Along * (-into * 0.12f), front = f.Normal * 0.12f;
+                    if (Filled(corner + front - past) || Filled(corner + front + past) || Filled(corner - front + past)) return;
+                    if (!done.Add((f.Floor, Mathf.RoundToInt(corner.x * 20f), Mathf.RoundToInt(corner.z * 20f)))) return;
+                    var rot = Quaternion.LookRotation(f.Normal);
+                    list.Add(new DecorPiece
+                    {
+                        Kind = DecorKind.CornerGuard, Position = corner + Vector3.up * GuardFoot, Rotation = rot,
+                        Scale = new Vector3(Mathf.Sign(Vector3.Dot(f.Along * into, rot * Vector3.right)), 1f, 1f),
+                    });
+                }
+            }
         }
 
         /// <summary>

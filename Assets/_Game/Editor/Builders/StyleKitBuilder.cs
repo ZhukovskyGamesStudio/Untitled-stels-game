@@ -282,6 +282,7 @@ namespace Stealth.EditorTools
                 [DecorKind.PipeBend] = "kit_pipe_bend", [DecorKind.CeilingEdge] = "kit_ceiling_edge", [DecorKind.CoveBase] = "kit_cove",
                 [DecorKind.Handrail] = "kit_handrail", [DecorKind.HandrailEnd] = "kit_handrail_end",
                 [DecorKind.FrameJamb] = "kit_frame_jamb", [DecorKind.FrameHead] = "kit_frame_head",
+                [DecorKind.CornerGuard] = "kit_corner_guard",
             };
             var kit = AssetDatabase.LoadAssetAtPath<StyleKit>(asset);
             if (kit == null)

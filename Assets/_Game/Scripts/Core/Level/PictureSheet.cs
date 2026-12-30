@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Stealth.Level
 {
     /// <summary>What a piece's own picture is drawn on. In the order of <see cref="LevelArt.Pictures"/>: append only.</summary>
-    public enum PictureKind { Boards, Mirror, Projector }
+    public enum PictureKind { Boards, Mirror, Projector, Directory }
 
     /// <summary>
     /// One picture of a sheet of them (a texture cut into <see cref="Cols"/> × <see cref="Rows"/> cells, cell 0 top left) for

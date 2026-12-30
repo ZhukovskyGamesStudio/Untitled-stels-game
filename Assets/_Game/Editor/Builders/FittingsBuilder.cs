@@ -251,15 +251,22 @@ namespace Stealth.EditorTools
             var lightSwitch = Prefab($"{LevelPrefabBuilder.LevelPrefabs}/LightSwitch.prefab", () =>
             {
                 var go = new GameObject("LightSwitch");
-                ChamferBox(go.transform, "Plate", new Vector3(0f, 0f, 0.006f), new Vector3(0.085f, 0.125f, 0.012f), util[(int)UtilitySlot.Plate], 0.003f);
+                // (Tools/Blender/fittings.py: the plate, the frame round the rocker, its screws; the rocker and its lens tilt)
+                var model = Model("light_switch");
+                model.transform.SetParent(go.transform, false);
                 var rocker = new GameObject("Rocker").transform;
                 rocker.SetParent(go.transform, false);
                 rocker.localPosition = new Vector3(0f, 0f, 0.012f);
-                ChamferBox(rocker, "Key", new Vector3(0f, 0f, 0.005f), new Vector3(0.036f, 0.064f, 0.01f), util[(int)UtilitySlot.Plate], 0.0025f);
-                var glow = Cube(rocker, "Led", new Vector3(0f, -0.022f, 0.0105f), new Vector3(0.008f, 0.008f, 0.002f), led, collider: false);
+                MeshRenderer glow = null;
+                foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    r.sharedMaterial = r.name.StartsWith("Eye") ? led : r.name.StartsWith("Accent") ? M("Metal") : util[(int)UtilitySlot.Plate];
+                    if (r.name.StartsWith("Eye")) glow = r;
+                    if (r.name.StartsWith("Eye") || r.name.StartsWith("BodyKey")) r.transform.SetParent(rocker, true);
+                }
                 var s = go.AddComponent<LightSwitch>();
                 s.Rocker = rocker;
-                s.Led = glow.GetComponent<MeshRenderer>();
+                s.Led = glow;
                 return go;
             });
             Link(art, ref art.LightSwitch, lightSwitch);

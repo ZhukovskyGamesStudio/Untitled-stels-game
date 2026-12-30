@@ -171,7 +171,7 @@ namespace Stealth.EditorTools
             (PropKind.GoldPallet, "gold_pallet", "Gold", "Wood", "Wood", "PropScreen"),
             (PropKind.MoneyCart, "money_cart", "PropBody", "Rubber", "Felt", "PropScreen"),
             (PropKind.CashShelf, "cash_shelf", "Metal", "Felt", "Cardboard", "PropScreen"),
-            (PropKind.StorageRack, "storage_rack", "ShopSteel", "ShopYellow", "Metal", "PropScreen"), // Tools/Blender/storage.py
+            (PropKind.StorageRack, "storage_rack", "ShopSteel", "ShopYellow", "Metal", "PropScreen"), // Tools/Blender/fittings.py
             // the robots' charging room (Tools/Blender/charging.py): their own make, the same in every style
             (PropKind.ChargingDock, "charging_dock", "RobotShell", "RobotFlesh", "Rubber", "RobotGlow"),
             (PropKind.BatteryStack, "battery_stack", "RobotShell", "RobotFlesh", "Rubber", "RobotGlow"),

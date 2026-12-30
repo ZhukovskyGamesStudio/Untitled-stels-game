@@ -82,6 +82,9 @@ namespace Stealth.Level
         /// <summary>How wide a steel door frame's face is on the wall (kit_frame_jamb, kit_frame_head).</summary>
         internal const float FrameFace = 0.05f;
 
+        /// <summary>From where to where a corner guard stands (kit_corner_guard): off the coved skirting, up to four feet over it.</summary>
+        internal const float GuardFoot = 0.1f, GuardTop = 1.32f;
+
         /// <summary>
         /// A handrail's half height, how far its turned end reaches along the wall (kit_handrail, kit_handrail_end), how far it
         /// stays off a corner, off a door frame or a thing on the wall and off a street door (its own casing is wider), and the

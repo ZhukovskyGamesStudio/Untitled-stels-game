@@ -121,16 +121,46 @@ def tile_floor():
 
 
 def terrazzo():
-    """Terrazzo (2 m): marble chips of three sizes in a cement ground, ground flat and polished."""
-    a = BASE * 0.97 + 0.012 * band(441, 3, 20, fall=1.0)
-    for i, (lo, hi, amount, shade) in enumerate([(30, 70, 0.1, 0.1), (60, 140, 0.12, -0.12), (120, 260, 0.14, 0.06), (90, 200, 0.05, -0.25)]):
-        chip = blobs(442 + i, lo, hi, amount, 0.25)
-        a = a * (1 - chip) + (BASE + shade + 0.03 * band(450 + i, 40, 200)) * chip
-        chips = chip if i == 0 else np.maximum(chips, chip)
-    pits = blobs(460, 200, 450, 0.01, 0.3)
+    """Terrazzo (2 m): broken marble in a cement ground, ground flat and polished, poured in fields of 2 m between zinc
+    strips. The chips are stones of 3-20 mm with straight broken sides, all flush: what tells them apart is their colour
+    and their higher polish, never a shadow."""
+    # (until 2026-12-30 round blobs up to 3 cm across, dark specks and pits with steep sides: a floor of wet gravel)
+    a = np.repeat((BASE * 0.955 + 0.01 * band(441, 3, 20, fall=1.0) + 0.012 * band(440, 150, 600))[..., None], 3, -1)
+    chips = np.zeros((N, N))
+    #      (stones, how much of its cell each fills, their shades and shares)
+    shades = np.array([(0.985, 0.98, 0.965), (0.94, 0.92, 0.885), (0.80, 0.785, 0.76), (0.88, 0.845, 0.79), (0.66, 0.64, 0.62), (0.55, 0.50, 0.46)])
+    for seed, count, keep, gap, share in ((445, 90000, 0.42, 0.00035, (0.3, 0.27, 0.2, 0.12, 0.08, 0.03)), (444, 21000, 0.34, 0.0007, (0.34, 0.28, 0.16, 0.13, 0.06, 0.03)),
+                                          (443, 6500, 0.2, 0.0012, (0.36, 0.3, 0.14, 0.15, 0.03, 0.02))):
+        cell, edge = gs.voronoi(seed, count)
+        r = np.random.default_rng(seed + 20)
+        there = r.random(count) < keep
+        inside = gap * (0.7 + 1.6 * r.random(count))                      # (how thick the cement stands round it)
+        chip = step(0.0, 0.0006, edge - inside[cell]) * there[cell]
+        colour = shades[r.choice(len(shades), count, p=np.array(share) / sum(share))] * (1 + 0.03 * r.standard_normal(count))[:, None]
+        veins = 1 + 0.02 * band(seed + 30, 60, 300)
+        a = a * (1 - chip[..., None]) + colour[cell] * veins[..., None] * chip[..., None]
+        chips = np.maximum(chips, chip)
+    d, _ = grid(1, 1)                                                     # (pixels of a 1024 texture: 2 mm each)
+    strip = 1 - step(0.8, 1.4, d)
+    a = a * (1 - strip[..., None]) + BASE * 0.86 * strip[..., None]
+    a *= BASE / a.mean((0, 1))                                            # (each channel: the material's colour is the floor's)
     # (marble takes a higher polish than the cement round it; heels scuff both)
     sheen, _, _ = gs.story("terrazzo", scuffs=0.015, spots=0.01)
-    save("terrazzo", a - 0.15 * pits, -pits, 0.7 + 0.07 * (chips - chips.mean()) - 0.4 * pits + 0.02 * band(461, 3, 20) + sheen, strength=1.2)
+    smooth = 0.7 + 0.05 * (chips - chips.mean()) + 0.015 * band(461, 3, 20) + sheen
+    save("terrazzo", a, 0.1 * band(460, 40, 200, fall=0.5) - 0.8 * strip, smooth, metal=strip, strength=0.06)
+
+
+def wall_guard():
+    """Rigid vinyl wall protection (1.2 m), the sheet over a hospital's lower wall: one even colour with a fine leather-like
+    emboss of 1-3 mm that keeps trolleys' scratches from showing, a sheet's joint every 1.2 m."""
+    cell, edge = gs.voronoi(621, 210000)
+    bump = step(0.0, 0.0011, edge)
+    r = np.random.default_rng(622)
+    joint = 1 - step(0.7, 1.5, np.abs(X * 1024.0 - 512.0))
+    a = BASE + 0.006 * (bump - bump.mean()) + 0.003 * band(623, 2, 10, fall=1.0) - 0.12 * joint
+    h = bump * (0.7 + 0.6 * r.random(210000))[cell] - 1.5 * joint
+    smooth = 0.57 + 0.03 * (bump - bump.mean()) - 0.12 * joint + 0.008 * band(624, 4, 30)
+    save("wall_guard", a, h, smooth, strength=0.11)
 
 
 def vinyl():
@@ -465,7 +495,7 @@ def rubber_floor():
     save("rubber_floor", a, grain + 0.6 * fleck, smooth, strength=0.35)
 
 
-FINISHES = [tile_square, tile_subway, tile_mosaic, tile_floor, terrazzo, vinyl, carpet_tile, acoustic, metal_ceiling,
+FINISHES = [tile_square, tile_subway, tile_mosaic, tile_floor, terrazzo, wall_guard, vinyl, carpet_tile, acoustic, metal_ceiling,
             wallpaper_stripe, wallpaper_diamond, wallpaper_floral, block_painted, plaster_ceiling,
             tile_small, tile_checker, wallpaper_damask, wall_panel, padding, epoxy, corrugated, diamond_plate, grating, rubber_floor]
 

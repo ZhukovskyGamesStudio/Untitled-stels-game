@@ -114,7 +114,7 @@ namespace Stealth.EditorTools
                 foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
                 {
                     if (pick.Part != null ? !r.name.StartsWith(pick.Part) : r.sharedMaterial.name != "Mirror") continue;
-                    r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Game/Art/Materials/Props/{new[] { "BoardSheet", "MirrorGlass", "ProjectorCloth" }[(int)pick.Kind]}.mat");
+                    r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Game/Art/Materials/Props/{new[] { "BoardSheet", "MirrorGlass", "ProjectorCloth", "DirectorySheet" }[(int)pick.Kind]}.mat");
                     var mf = r.GetComponent<MeshFilter>();
                     mf.sharedMesh = ScreenFaces.Of(mf.sharedMesh, pick.Faces);
                 }

@@ -25,6 +25,8 @@ namespace Stealth.Level
         FrameJamb, FrameHead,
         /// <summary>A mark of years of use (<see cref="HouseTraces"/>): a quad with a cell of the marks' sheet (<see cref="DecorPiece.Variant"/>, <see cref="TraceAtlas"/>).</summary>
         Trace,
+        /// <summary>A wall guard over an outside corner of a hospital's passages (<see cref="StyleGeometry.Handrail"/>): from the corner along +X and back round it.</summary>
+        CornerGuard,
     }
 
     /// <summary>One piece to place: a kit prefab (or a finish quad) and its transform; finishes carry their size in metres.</summary>

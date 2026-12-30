@@ -38,7 +38,7 @@ REPO_MODELS = os.path.normpath(os.path.join(HERE, "..", "..", "Assets", "_Game",
 STYLES = ["S16_Derelict"]   # (one style since 2026-11-30, the quiet facility; the others' designs are in the repository's history)
 
 
-LEVEL = ("hatch", "window", "ceiling_lamp", "exit_sign")
+LEVEL = ("hatch", "window", "ceiling_lamp")
 
 # Furniture that opens in the game (drawers and doors are separate moving parts, Items.Storage): every style shows its
 # model family's version, which has those parts (the fridge: its one designed model, kitchen.py); the designs here are

@@ -471,12 +471,7 @@ def model_floor_lamp():
     export("floor_lamp")
 
 
-def model_exit_sign():
-    """Emergency exit sign above a door: 0.36 x 0.3 thick (sticks out of both faces of a 0.2 m wall) x 0.15 high."""
-    merge("Body", [box((0.38, 0.26, 0.16), (0, 0, 0))])
-    merge("Eye", [box((0.34, 0.3, 0.12), (0, 0, 0))])                              # green glowing faces
-    merge("Accent", [box((0.05, 0.31, 0.07), (-0.1, 0, 0)), box((0.12, 0.31, 0.02), (0.05, 0, 0))])  # white arrow / figure
-    export("exit_sign")
+# (the exit sign: fittings.py)
 
 
 if __name__ == "__main__":
@@ -516,7 +511,6 @@ if __name__ == "__main__":
     model_ceiling_lamp()
     model_desk_lamp()
     model_floor_lamp()
-    model_exit_sign()
     model_robot_sweeper()
     model_ping_pong_table()
     # (bean_bag: Tools/Blender/misc_designed.py)

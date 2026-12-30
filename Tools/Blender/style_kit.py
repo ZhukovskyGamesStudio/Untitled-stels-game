@@ -160,8 +160,18 @@ def finish(obj, wall=()):
     return smooth
 
 
-def export(name, smooth=False, wall=()):
-    """`wall`: parts that are the wall itself (flat-shaded, never bevelled: see finish)."""
+def export(name, smooth=False, wall=(), sided=False):
+    """`wall`: parts that are the wall itself (flat-shaded, never bevelled: see finish). `sided`: a piece whose two ends
+    differ, written here with its far end towards +x: Unity's import turns x round, so it is mirrored first."""
+    if sided:
+        for obj in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
+            bm = bmesh.new()
+            bm.from_mesh(obj.data)
+            for v in bm.verts:
+                v.co.x = -v.co.x
+            bmesh.ops.reverse_faces(bm, faces=bm.faces)
+            bm.to_mesh(obj.data)
+            bm.free()
     bpy.ops.object.select_all(action="SELECT")
     for obj in list(bpy.context.scene.objects):
         if obj.type == "MESH":
@@ -236,6 +246,31 @@ def rail():
     export("kit_rail")
 
 
+def corner_guard():
+    """A guard over an outside corner of a wall, 1.22 m tall: an angle of rigid vinyl (or steel) 5 cm wide each way, its
+    nose rounded, a cap closing its top. The origin is the corner of the two walls at the guard's foot; it lies along +x
+    on the wall and turns back round the corner (wall finishes stand 6 mm off the wall: it is 9 mm deep)."""
+    t, leg, top = 0.009, 0.05, 1.22
+
+    def angle(t, leg, z0, z1, r):
+        pts = [(leg, 0.0), (leg, t * 0.55), (leg - 0.004, t)]                               # (x, d): a chamfered edge
+        pts += [(-t + r - r * math.sin(a), t - r + r * math.cos(a)) for a in (math.pi / 2 * k / 5 for k in range(6))]
+        pts += [(-t, -leg + 0.004), (-t * 0.55, -leg), (0.0, -leg), (0.0, 0.0)]
+        bm = bmesh.new()
+        rings = [[bm.verts.new((x, -d, z)) for x, d in pts] for z in (z0, z1)]
+        n = len(pts)
+        for i in range(n):
+            bm.faces.new((rings[0][i], rings[0][(i + 1) % n], rings[1][(i + 1) % n], rings[1][i]))
+        bm.faces.new(rings[0])
+        bm.faces.new(list(reversed(rings[1])))
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        return bm
+
+    merge("Body", [angle(t, leg, 0.0, top - 0.018, 0.006), angle(t + 0.0015, leg + 0.0015, top - 0.02, top, 0.007)])
+    export("kit_corner_guard", sided=True)
+
+
 def _rail_profile():
     """A handrail's section (depth out of the wall, height): a flat board of rigid vinyl, its front edges rounded, 22 mm
     off the wall for the fingers - and no deeper than the furniture's gap behind it (6 cm), so nothing stands in it."""
@@ -265,7 +300,7 @@ def handrail():
     bm.faces.new(list(reversed(rings[-1])))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     merge("Body", [bm])
-    export("kit_handrail_end")
+    export("kit_handrail_end", sided=True)
 
 
 def frame():
@@ -299,7 +334,7 @@ def pipes():
     # where a run ends (it comes from -x): both pipes turn up into the ceiling (2.75 m), a collar where each goes through it
     merge("Body", [elbow(0.06, 0.12, 2.62, 0.09), elbow(0.035, 0.26, 2.7, 0.045)])
     merge("Accent", [cyl_z(0.085, 0.12, 0.09, 2.735, 2.76), cyl_z(0.055, 0.26, 0.045, 2.735, 2.76)])
-    export("kit_pipe_bend")
+    export("kit_pipe_bend", sided=True)
 
 
 def strip():
@@ -414,7 +449,7 @@ if __name__ == "__main__":
     for family in FAMILIES:
         out_dir = base_dir if family is None else os.path.join(base_dir, family.capitalize())
         clear()
-        for fn in (baseboard, ceiling_edge, cove, crown, rail, handrail, frame, wainscot, pipes, strip, pilaster, casing, arch, beam, ibeam, coffer, tray):
+        for fn in (baseboard, ceiling_edge, cove, crown, rail, handrail, corner_guard, frame, wainscot, pipes, strip, pilaster, casing, arch, beam, ibeam, coffer, tray):
             if not ONLY or fn.__name__ in ONLY:
                 fn()
     print("DONE")
