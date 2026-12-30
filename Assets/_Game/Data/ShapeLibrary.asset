@@ -68,7 +68,7 @@ MonoBehaviour:
   - charting_cart
   - clinic_bench
   - clinic_door
-  - clinic_swing_leaf
+  - clinic_swing_door
   - coat_rack
   - coffee_machine
   - coffee_table__S16_Derelict
@@ -830,9 +830,9 @@ MonoBehaviour:
   - {fileID: 7559951571784511401, guid: 2bb028469a8754145ac9f231986be3a3, type: 3}
   - {fileID: -7799172597813479454, guid: 2bb028469a8754145ac9f231986be3a3, type: 3}
   - {fileID: -6360558719573625917, guid: 2bb028469a8754145ac9f231986be3a3, type: 3}
-  - {fileID: -938679423908619351, guid: 651e84353fc6b9745bae66aea6261f12, type: 3}
-  - {fileID: 2959467708922500008, guid: 651e84353fc6b9745bae66aea6261f12, type: 3}
-  - {fileID: 2943395109716765318, guid: 651e84353fc6b9745bae66aea6261f12, type: 3}
+  - {fileID: -2954467068495539232, guid: 68a7533e704e17042b1325cf11e8c3fd, type: 3}
+  - {fileID: 7559951571784511401, guid: 68a7533e704e17042b1325cf11e8c3fd, type: 3}
+  - {fileID: -6360558719573625917, guid: 68a7533e704e17042b1325cf11e8c3fd, type: 3}
   - {fileID: 9223201437864851023, guid: f0f409d91e1a0f040bc3a4f6edb598fc, type: 3}
   - {fileID: -5111552145780131027, guid: f0f409d91e1a0f040bc3a4f6edb598fc, type: 3}
   - {fileID: -719216529986958948, guid: f0f409d91e1a0f040bc3a4f6edb598fc, type: 3}

@@ -47,27 +47,45 @@ namespace Stealth.Tests
         }
 
         /// <summary>
-        /// The hospital's leaves are one mesh of three materials, and the engine numbers a mesh's submeshes by the faces' order,
+        /// The hospital's leaves are one mesh of a few materials, and the engine numbers a mesh's submeshes by the faces' order,
         /// not the model's slots: the faces of the leaf are laminate, its edges beech — once they came out the other way round.
         /// </summary>
         [Test]
-        public void TheHospitalsLeavesAreLaminateWithBeechEdges()
+        public void TheHospitalsLeavesAreLaminateWithBeechEdges([Values("ClinicDoor", "ClinicSwingDoor")] string name)
         {
-            var door = Put("ClinicDoor");
+            var door = Put(name);
             int leaves = 0;
             foreach (var r in m_Root.GetComponentsInChildren<MeshRenderer>(true))
             {
                 var mesh = r.GetComponent<MeshFilter>().sharedMesh;
                 var paint = r.sharedMaterials;
-                if (paint.Length != 3) continue;
+                if (!r.name.StartsWith("BodyDoor")) continue;
                 leaves++;
-                Assert.AreEqual(3, mesh.subMeshCount, r.name);
+                Assert.AreEqual(paint.Length, mesh.subMeshCount, r.name);
                 Assert.Greater(Broad(door, r, 0), 1f, $"{r.name}: the leaf's two faces are its {paint[0].name}");
                 Assert.Less(Broad(door, r, 1), 0.1f, $"{r.name}: {paint[1].name} is on the edges");
                 StringAssert.StartsWith("ClinicDoor", paint[0].name);
                 StringAssert.StartsWith("ClinicLipping", paint[1].name);
             }
             Assert.AreEqual(2, leaves, "both leaves");
+        }
+
+        /// <summary>The swing doors' leaves meet in the middle and fill the opening (they once overlapped by a hand's breadth, a slit at each jamb).</summary>
+        [Test]
+        public void TheSwingDoorsLeavesMeetInTheMiddle()
+        {
+            var door = Put("ClinicSwingDoor");
+            Show(door, 0f);
+            float half = door.Width / 2f - DoorRules.Lining;
+            var spans = m_Root.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.name.StartsWith("BodyDoor")).Select(r =>
+            {
+                var at = r.GetComponent<MeshFilter>().sharedMesh.vertices.Select(v => door.transform.InverseTransformPoint(r.transform.TransformPoint(v)).x).ToArray();
+                return (min: at.Min(), max: at.Max());
+            }).OrderBy(s => s.min).ToArray();
+            Assert.AreEqual(2, spans.Length);
+            Assert.That(spans[0].min, Is.InRange(-half, -half + 0.005f), "at the one jamb");
+            Assert.That(spans[1].max, Is.InRange(half - 0.005f, half), "at the other");
+            Assert.That(spans[1].min - spans[0].max, Is.InRange(0f, 0.005f), "in the middle");
         }
 
         /// <summary>The area, m², of a submesh's triangles that face along the way through the shut door.</summary>

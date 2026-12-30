@@ -210,17 +210,21 @@ namespace Stealth.EditorTools
             }).ToArray();
         }
 
-        /// <summary>The hospital's door made at its real size, a few pieces of one mesh each (Tools/Blender/clinic_door.py).</summary>
-        internal const string ClinicDoorModel = "clinic_door";
+        /// <summary>The hospital's doors made at their real size, a few pieces of one mesh each (Tools/Blender/clinic_door.py).</summary>
+        internal const string ClinicDoorModel = "clinic_door", ClinicSwingModel = "clinic_swing_door";
+
+        /// <summary>The middle of a swing leaf's push plate: in from its free edge's line, and its height, metres (clinic_door.py swing_leaf).</summary>
+        const float PushIn = 0.13f, PushY = 1.27f;
 
         /// <summary>
         /// What a piece of the hospital's door is made of: its submeshes in the model's order (clinic_door.py, ORDER) — the frame
-        /// powder coat and its seal, a leaf laminate, beech lipping and stainless steel. The game's own tiled surfaces, dressed by
+        /// powder coat and its seal, a leaf laminate, beech lipping and stainless steel (a swing leaf: and its rubber seal). The game's own tiled surfaces, dressed by
         /// the house as every other piece's: its one baked picture was soft from two steps away.
         /// </summary>
-        internal static Material[] ClinicDoorPaint(string piece) =>
+        internal static Material[] ClinicDoorPaint(string piece, bool swing) =>
             piece.StartsWith("Eye") ? new[] { M("StairGlass") }
             : piece == "Frame" ? new[] { M("ClinicFrame"), M("DoorSeal") }
+            : swing ? new[] { M("ClinicDoor"), M("ClinicLipping"), M("Metal"), M("DoorSeal") }
             : new[] { M("ClinicDoor"), M("ClinicLipping"), M("Metal") };
 
         /// <summary>How thick a lever and a pull bar are from their middle line, metres (doors.py door_lever, door_pull).</summary>
@@ -255,17 +259,17 @@ namespace Stealth.EditorTools
             door.SwingTime = kind is DoorKind.Entrance or DoorKind.Entry ? 0.7f : 0.5f;
             door.Sound = kind is DoorKind.Steel or DoorKind.Entrance or DoorKind.Entry ? DoorSound.Heavy : DoorSound.Swing;
 
-            // the hospital's door (2026-12-02, the user: "a door of fifteen parts is a wrong asset"): one model made at its real size,
+            // the hospital's doors (2026-12-02, the user: "a door of fifteen parts is a wrong asset"): one model made at its real size,
             // the frame and each leaf one mesh, hardware and all, the glass apart (it casts no shadow)
-            bool made = kind == DoorKind.Clinic;
-            var madeModel = made ? Model(ClinicDoorModel) : null;
+            bool made = kind is DoorKind.Clinic or DoorKind.ClinicSwing;
+            var madeModel = made ? Model(both ? ClinicSwingModel : ClinicDoorModel) : null;
             void Adopt(Transform part, Transform parent)
             {
                 part.SetParent(parent, false);
                 part.localPosition = Vector3.zero;
                 part.localRotation = Quaternion.identity;
                 part.localScale = Vector3.one;
-                var paint = ClinicDoorPaint(part.name);
+                var paint = ClinicDoorPaint(part.name, both);
                 int has = part.GetComponent<MeshFilter>().sharedMesh.subMeshCount;
                 if (has != paint.Length) Debug.LogError($"[Builder] {name}: {part.name} has {has} submeshes for {paint.Length} materials (clinic_door.py, ORDER)");
                 part.GetComponent<MeshRenderer>().sharedMaterials = paint;
@@ -298,27 +302,42 @@ namespace Stealth.EditorTools
             // the leaf from the jamb towards the middle; a pivot on the +X jamb is mirrored, so one layout serves both
             float edge = clear / 2f - lining, gap = 0.003f;
             float hingeZ = both ? 0f : wall / 2f - 0.012f, leafZ = both ? 0f : -t / 2f;
+            // a leaf that swings both ways turns about a pivot in its own thickness: its round heel stands behind the pivot, a gap
+            // off the jamb, and it reaches that much less past it
+            float heel = both ? t / 2f + gap : 0f;
             float leafH = height - lining - 0.012f;
             const float ModelW = 0.8f, ModelH = 2.24f;
             var mHw = M(accent);
             var bars = new List<DoorBar>(); // what a hand takes: each leaf's front, then its back (DoorHandle.Bars)
             Transform Leaf(string hingeName, float side, float w, string model, bool hardware)
             {
-                var hinge = Child(root.transform, hingeName, new Vector3(side * (edge - (both ? t / 2f : 0f)), 0f, hingeZ)).transform;
+                var hinge = Child(root.transform, hingeName, new Vector3(side * (edge - heel), 0f, hingeZ)).transform;
                 hinge.localScale = new Vector3(side < 0f ? 1f : -1f, 1f, 1f);
                 if (made)
                 {
                     // the model's leaf as it is (made at this size: nothing stretched), its levers and hinges in it
-                    var leafGo = Child(hinge, "Leaf", new Vector3(gap + (w - 2f * gap) / 2f, 0.008f, leafZ));
-                    string n = hingeName == "HingeMain" ? "0" : "1";
+                    var leafGo = Child(hinge, "Leaf", new Vector3(gap + (w - 2f * gap) / 2f - heel, 0.008f, leafZ));
+                    string n = hingeName == "HingeMain" || twin ? "0" : "1"; // (twins are one model, the second mirrored by its hinge)
                     foreach (var part in new[] { "BodyDoor", "EyeDoor" })
-                        Adopt(madeModel.transform.Find(part + n), leafGo.transform);
+                    {
+                        var piece = madeModel.transform.Find(part + n);
+                        if (twin)
+                        {
+                            piece = Object.Instantiate(piece);
+                            piece.name = part + n;
+                        }
+                        Adopt(piece, leafGo.transform);
+                    }
                     var mesh = leafGo.GetComponentInChildren<MeshFilter>().sharedMesh;
                     // (the free edge from the middle: the hinges' knuckles stand out of the other edge)
-                    if (Mathf.Abs(mesh.bounds.max.x - (w - 2f * gap) / 2f) > 0.002f || Mathf.Abs(mesh.bounds.size.y - leafH) > 0.002f)
+                    if (Mathf.Abs(mesh.bounds.max.x - (w - 2f * gap) / 2f) > 0.004f || Mathf.Abs(mesh.bounds.size.y - leafH) > 0.002f)
                         Debug.LogWarning($"[Builder] {name}: the model's leaf {n} reaches {mesh.bounds.max.x:0.000} x {mesh.bounds.size.y:0.000}, the door wants {(w - 2f * gap) / 2f:0.000} x {leafH:0.000} (clinic_door.py)");
                     BlocksLight(leafGo);
-                    if (hardware)
+                    if (both)
+                        // (nothing to take: the palm on the push plate)
+                        foreach (bool back in new[] { false, true })
+                            bars.Add(new DoorBar { On = PalmSpot(hinge, back ? "PushB" : "PushA", new Vector3(w - heel - PushIn, PushY, (back ? -1f : 1f) * (t / 2f + 0.0032f)), back ? -1f : 1f) });
+                    else if (hardware)
                         // (where the levers are: DoorRulesTests finds the handle by them)
                         OwnLevers(leafGo.transform.Find("BodyDoor" + n).GetComponent<MeshRenderer>(), new Vector3(w - 0.075f, 1.0f, leafZ), t / 2f,
                             new Vector3(-0.075f, -0.0025f, 0.0953f - t / 2f));
@@ -384,7 +403,7 @@ namespace Stealth.EditorTools
                 {
                     switch (kind)
                     {
-                        case DoorKind.Wood: case DoorKind.WoodDouble: case DoorKind.Clinic:
+                        case DoorKind.Wood: case DoorKind.WoodDouble:
                             Levers(mHw);
                             break;
                         case DoorKind.Entry:
@@ -408,21 +427,11 @@ namespace Stealth.EditorTools
                             Piece("door_closer", "Closer", new Vector3(0.22f, leafH - 0.06f, faceF), false, M("Metal"));
                             Piece("intercom", "Intercom", new Vector3(free - 0.2f, 1.42f, faceF), false, M("Metal"));
                             break;
-                        case DoorKind.ClinicSwing:
-                            foreach (float f in new[] { faceF + 0.003f, faceB - 0.003f })
-                                ChamferBox(hinge, "PushPlate", new Vector3(w - 0.12f, 1.25f, f), new Vector3(0.1f, 0.3f, 0.006f), M("Metal"), 0.002f);
-                            foreach (bool back in new[] { false, true })
-                            {
-                                // (nothing to take: the palm on the plate)
-                                bars.Add(new DoorBar { On = PalmSpot(hinge, back ? "PushB" : "PushA", new Vector3(w - 0.12f, 1.25f, back ? faceB - 0.006f : faceF + 0.006f), back ? -1f : 1f) });
-                            }
-                            break;
                     }
                 }
-                // barrel hinges on the hinged edge (a swing door turns on floor and head pivots: none to see)
-                if (!both)
-                    foreach (float y in kind is DoorKind.Entrance or DoorKind.Entry ? new[] { 0.28f, leafH / 2f, leafH - 0.28f } : new[] { 0.25f, leafH - 0.25f })
-                        Piece("door_hinge", "Hinge", new Vector3(0f, y, 0.0f), false, M("Metal"));
+                // barrel hinges on the hinged edge
+                foreach (float y in kind is DoorKind.Entrance or DoorKind.Entry ? new[] { 0.28f, leafH / 2f, leafH - 0.28f } : new[] { 0.25f, leafH - 0.25f })
+                    Piece("door_hinge", "Hinge", new Vector3(0f, y, 0.0f), false, M("Metal"));
                 return hinge;
             }
             door.Swing = Leaf("HingeMain", -1f, mainW, leaf, true);
@@ -448,16 +457,17 @@ namespace Stealth.EditorTools
 
             // the leaves' colliders: the leaf, and out under the lining at its jamb and its head (the frame has no collider: shut,
             // nothing is seen through a slit round the leaf)
-            float seam = -edge + mainW, under = lining + (both ? t / 2f : 0f);
+            float seam = -edge + mainW, under = lining + heel;
             BoxCollider Solid(Transform hinge, float w) =>
-                LeafCollider(hinge, new Vector3((w - under) / 2f, height / 2f, leafZ), new Vector3(w + under, height, t));
+                LeafCollider(hinge, new Vector3((w - heel - under) / 2f, height / 2f, leafZ), new Vector3(w - heel + under, height, t));
             door.Leaf = Solid(door.Swing, mainW);
             door.LeafB = Solid(door.SwingB, secondW);
             // the key panel on the main leaf over its handle, on both faces (hinge-local: the free edge at mainW − 0.075)
-            float keyX = mainW - 0.15f;
+            // (a swing door's under its push plate, clear of the palm)
+            float keyX = both ? mainW - heel - PushIn : mainW - 0.15f, keyY = both ? 0.93f : KeyLockY;
             DoorLocks(root, door, nominal, LevelMetrics.DoorHeight - 0.02f, twin ? 0f : seam, both ? t / 2f : hingeZ, both ? -t / 2f : hingeZ - t,
-                door.Swing, door.Swing.TransformPoint(new Vector3(keyX, KeyLockY, leafZ + t / 2f + 0.002f)),
-                door.Swing.TransformPoint(new Vector3(keyX, KeyLockY, leafZ - t / 2f - 0.002f)));
+                door.Swing, door.Swing.TransformPoint(new Vector3(keyX, keyY, leafZ + t / 2f + 0.002f)),
+                door.Swing.TransformPoint(new Vector3(keyX, keyY, leafZ - t / 2f - 0.002f)));
             float unitY = kind == DoorKind.ClinicSwing ? 0.86f : KeyLockY; // (under a swing door's push plate)
             LockUnits(door, door.Swing, door.Swing.TransformPoint(new Vector3(keyX, unitY, leafZ + t / 2f)), door.Swing.TransformPoint(new Vector3(keyX, unitY, leafZ - t / 2f)));
             if (madeModel != null) Object.DestroyImmediate(madeModel); // (the model's empty holder: its pieces are taken)

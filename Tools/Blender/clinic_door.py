@@ -1,12 +1,12 @@
-"""The hospital's door-and-a-half (prefab Level/ClinicDoor): every piece at its real size in the game, the hardware part of
+"""The hospital's door-and-a-half (prefab Level/ClinicDoor) and its swing doors (Level/ClinicSwingDoor): every piece at its real size in the game, the hardware part of
 the leaf it rides on - few pieces, each ONE mesh, a submesh a material (laminate, beech lipping, stainless steel; the frame:
 powder coat, rubber seal). The materials are the game's own tiled surfaces, laid by the metres of the first UV set, so the
 door is as sharp as the furniture beside it. (Until 2026-12-30 all of it was baked into one 2048 picture: 300 pixels a metre
 over the whole door, soft and blotchy from two steps away.) The prefab builder places the pieces as they are (no
-stretching: DoorBuilder.BuildHingedDoor, DoorKind.Clinic).
+stretching: DoorBuilder.BuildHingedDoor, DoorKind.Clinic and ClinicSwing).
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/clinic_door.py -- Assets/_Game/Art/Models
-      then: python Tools/Art/shape_story.py clinic_door
+      (ONLY=clinic_swing_door: one of the two)   then: python Tools/Art/shape_story.py clinic_door clinic_swing_door
 Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet.png <root>/Level/clinic_door.fbx --shading
 
 What the real thing is (an HPL-faced hospital door in a pressed-steel frame), and what reads from 3-5 m:
@@ -28,8 +28,15 @@ The pieces (one FBX, clinic_door.fbx; the builder takes them apart):
 Each leaf is modelled as it hangs on the -X jamb of Unity (Blender +X: the import mirrors X), its origin at its
 bottom in the middle of its thickness; the builder mirrors the narrow one onto the other jamb.
 
+The swing doors (clinic_swing_door.fbx: Frame, BodyDoor0, EyeDoor0 - both leaves are the one, the builder mirrors it):
+  - each leaf turns about a pivot in its own thickness: its heel is a half round that runs in a rubber-lined pocket of the
+    jamb, so no slit shows at the jamb however it stands; the frame falls back 10 mm on both sides of the pocket, clear of
+    the plates of an open leaf;
+  - a round porthole in a deep steel ring with screws, a push plate on both faces (there is no lever), a taller kick plate,
+    a steel shoe on the floor pivot; rubber seals where the two leaves meet: a dark line down the middle.
+
 Two UV sets: UV0 metres (the surfaces tile by it), UV1 "Shape", unique, for the shape's own maps:
-  <root>/../Textures/Shapes/clinic_door_n.png, _m.png   (shapebake: rounded edges, screws, occlusion, edges and cavities)
+  <root>/../Textures/Shapes/<model>_n.png, _m.png   (shapebake: rounded edges, screws, occlusion, edges and cavities)
 The submeshes come in the order of ORDER, those a piece has (DoorBuilder.ClinicDoorPaint gives them their materials).
 """
 import math
@@ -47,7 +54,8 @@ import shapes as s  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 MODELS = os.path.abspath(argv[0] if argv else os.path.join(os.getcwd(), "Assets", "_Game", "Art", "Models"))
-NAME = "clinic_door"
+DOOR, SWING = "clinic_door", "clinic_swing_door"
+ONLY = [n for n in os.environ.get("ONLY", "").split(",") if n] or [DOOR, SWING]
 SIZE = int(os.environ.get("BAKE_SIZE", "2048"))
 
 # --- the game's numbers (LevelMetrics, DoorRules, AssetBuilder.BuildHingedDoor): the door is made at its real size
@@ -65,6 +73,7 @@ SECOND = round(SPAN - MAIN, 4)
 LEAF_H = HEIGHT - LINING - 0.012
 HINGE_Z = WALL / 2 - 0.012   # the hinges' pivot, Unity z: the leaf from HINGE_Z - T to HINGE_Z
 LEAF_Z = HINGE_Z - T / 2     # the leaf's middle, Unity z
+SWING_W = SPAN / 2           # DoorRules.Leaves of the double door: a leaf's share of the span
 
 # the surfaces, in the order of a piece's submeshes (DoorBuilder.ClinicDoorPaint)
 ORDER = ["laminate", "lipping", "steel", "powdercoat", "rubber", "glass"]
@@ -119,6 +128,78 @@ def frame():
     seal = s.boolean(seal, s.rbox((inner_w - 0.016, 0.1, inner_h - 0.008 + 0.1), (0, seal_y, (inner_h - 0.008) / 2 - 0.05), r=0.0, seg=1))
     out.append((mitre(seal, CLEAR / 2 - LINING, HEIGHT - LINING), "rubber"))
     return out
+
+
+def swing_frame():
+    """The swing doors' frame: no stop (they swing both ways), a pocket in each jamb for the leaves' round heels."""
+    depth = WALL + 0.01
+    top = HEIGHT - LINING
+    nose, back = 0.042, 0.010                            # the raised middle's half width, how far the rest falls back
+    shell = s.rbox((CLEAR, depth, HEIGHT), (0, 0, HEIGHT / 2), r=0.004, seg=2)
+    shell = s.boolean(shell, s.rbox((SPAN, depth * 2, top + 0.1), (0, 0, top / 2 - 0.05), r=0.0, seg=1))
+    for side in (-1, 1):
+        d = depth / 2 - nose + 0.05
+        shell = s.boolean(shell, s.rbox((SPAN + 2 * back, d, top + back + 0.1), (0, side * (nose + d / 2), (top + back) / 2 - 0.05), r=0.0, seg=1))
+    # the pockets, 7 mm deep between two lips
+    shell = s.boolean(shell, s.rbox((SPAN + 0.014, 0.064, top + 0.1), (0, 0, top / 2 - 0.0501), r=0.0, seg=1))
+    s.bevel_edges(shell, 0.0025, seg=2, angle=50)
+    gone = [f for f in shell.faces if (abs(f.normal.x) > 0.9 and abs(abs(f.calc_center_median().x) - CLEAR / 2) < 1e-3)
+            or (f.normal.z > 0.9 and abs(f.calc_center_median().z - HEIGHT) < 1e-3) or (f.normal.z < -0.9 and f.calc_center_median().z < 4e-3)]
+    bmesh.ops.delete(shell, geom=gone, context="FACES")
+    out = [(mitre(shell, CLEAR / 2 - LINING, HEIGHT - LINING), "powdercoat")]
+    for side in (-1, 1):
+        out.append((s.rbox((0.006, 0.054, top - 0.002), (side * (SPAN / 2 + 0.0062), 0, (top - 0.002) / 2), r=0.0015, seg=1), "rubber"))
+        # (its bead, out to half a millimetre from the heel: nothing is seen between the heel and the jamb)
+        out.append((s.rbox((0.010, 0.012, top - 0.004), (side * (SPAN / 2 + 0.0025), 0, (top - 0.004) / 2), r=0.002, seg=2), "rubber"))
+    return out
+
+
+def swing_leaf():
+    """A swing leaf at its own origin, its free edge at Blender -X, its round heel at +X (the pivot T / 2 in from it)."""
+    W, Hh = SWING_W - 2 * GAP, LEAF_H
+    body, glass, detail = [], [], []
+    free, pivot = -W / 2, W / 2 - T / 2
+    # the core: its section drawn round (the heel a half circle about the pivot), pulled up
+    line = [(pivot + T / 2 * math.cos(a), T / 2 * math.sin(a)) for a in (math.pi * (k / 14 - 0.5) for k in range(15))]
+    r = 0.004
+    for cy, a0 in ((T / 2 - r, math.pi / 2), (-T / 2 + r, math.pi)):
+        line += [(free + r + r * math.cos(a0 + k * math.pi / 6), cy + r * math.sin(a0 + k * math.pi / 6)) for k in range(4)]
+    core = bmesh.new()
+    rings = [[core.verts.new((x, y, z)) for x, y in line] for z in (0.0, Hh)]
+    core.faces.new(rings[0][::-1])
+    core.faces.new(rings[1])
+    for i in range(len(line)):
+        j = (i + 1) % len(line)
+        core.faces.new((rings[0][i], rings[0][j], rings[1][j], rings[1][i]))
+    bmesh.ops.recalc_face_normals(core, faces=core.faces[:])
+    zc, rad, seg = 1.60, 0.17, 48
+    turn = (0, math.pi / seg, 0)
+    core = s.boolean(core, s.rcyl(rad + 0.006, T * 3, (0, 0, zc), axis="Y", seg=seg, r=0.0, rot=turn))
+    body.append((core, CORE))
+    # the porthole: one steel ring through the leaf, lapping both faces, its glass in the middle
+    ring = s.rcyl(rad + 0.03, T + 0.012, (0, 0, zc), axis="Y", seg=seg, r=0.004, bevel_seg=2)
+    ring = s.boolean(ring, s.rcyl(rad, T * 3, (0, 0, zc), axis="Y", seg=seg, r=0.0, rot=turn))
+    s.bevel_edges(ring, 0.002, seg=1, angle=50)
+    body.append((ring, "steel"))
+    glass.append((s.rcyl(rad + 0.004, 0.0064, (0, 0, zc), axis="Y", seg=seg, r=0.001, bevel_seg=1), "glass"))
+    detail += screws([((rad + 0.016) * math.cos(a), zc + (rad + 0.016) * math.sin(a)) for a in (math.pi * (k + 0.5) / 4 for k in range(8))], T / 2 + 0.006)
+    # the plates of both faces; they begin 55 mm from the pivot, clear of the jamb's raised middle when the leaf stands open
+    x0, x1 = free + 0.03, pivot - 0.055
+    mid, wide = (x0 + x1) / 2, x1 - x0
+    push = free + 0.127                                  # (DoorBuilder.PushIn, PushY: the push plate's middle, where the palm goes)
+    for side in (-1, 1):
+        y = side * (T / 2 + 0.0014)
+        body.append((s.rbox((wide, 0.0036, 0.34), (mid, y, 0.22), r=0.0016, seg=1), "steel"))
+        body.append((s.rbox((wide, 0.0036, 0.07), (mid, y, 0.72), r=0.0016, seg=1), "steel"))
+        body.append((s.rbox((0.16, 0.0036, 0.32), (push, y, 1.262), r=0.0016, seg=1), "steel"))
+        body.append((s.rbox((0.17, 0.0034, 0.036), (x1 - 0.085, y, 0.021), r=0.0014, seg=1), "steel"))
+    detail += screws([(x, z) for x in (x0 + 0.018, mid, x1 - 0.018) for z in (0.068, 0.372)], T / 2 + 0.0032)
+    detail += screws([(x, 0.72) for x in (x0 + 0.018, x1 - 0.018)], T / 2 + 0.0032)
+    detail += screws([(push + dx, 1.262 + dz) for dx in (-0.064, 0.064) for dz in (-0.144, 0.144)], T / 2 + 0.0032, r=0.0028)
+    detail += screws([(x1 - 0.085 + dx, 0.021) for dx in (-0.065, 0.065)], T / 2 + 0.0031, r=0.0025)
+    # the meeting seal: a rubber bead let into the free edge
+    body.append((s.rbox((0.008, 0.016, Hh - 0.004), (free + 0.0011, 0, Hh / 2), r=0.002, seg=1), "rubber"))
+    return body, glass, detail
 
 
 def lever(x, z, side):
@@ -235,6 +316,18 @@ def make(name, items, offset=(0, 0, 0)):
     return ob
 
 
+def build_swing():
+    s.clear_scene()
+    body, glass, detail = swing_leaf()
+    objs = [make("Frame", swing_frame()), make("BodyDoor0", body, (3, 0, 0)), make("EyeDoor0", glass, (3, 0, 0))]
+    meshfix.fix_objects(objs[:1], floor=False, name=SWING + "/Frame")
+    meshfix.fix_objects(objs[1:], floor=False, name=SWING + "/BodyDoor0")
+    for b in detail:
+        bmesh.ops.translate(b, vec=(3, 0, 0), verts=b.verts)
+    shapebake.detail(SWING, detail, waves=0.0)
+    return objs
+
+
 def build():
     s.clear_scene()
     fr = frame()
@@ -248,14 +341,14 @@ def build():
         o = make(name, items, off)
         objs.append(o)
     for pair in (["Frame"], ["BodyDoor0", "EyeDoor0"], ["BodyDoor1", "EyeDoor1"]):
-        meshfix.fix_objects([o for o in objs if o.name in pair], floor=False, name=NAME + "/" + pair[0])
+        meshfix.fix_objects([o for o in objs if o.name in pair], floor=False, name=DOOR + "/" + pair[0])
     # the screws, in the leaves' places for the bake (the detailed version is one mesh for the whole model)
     det = []
     for bms, off in ((main_detail, 3), (second_detail, 5)):
         for b in bms:
             bmesh.ops.translate(b, vec=(off, 0, 0), verts=b.verts)
             det.append(b)
-    shapebake.detail(NAME, det, waves=0.0)
+    shapebake.detail(DOOR, det, waves=0.0)
     return objs
 
 
@@ -459,23 +552,23 @@ def submeshes(objs):
 
 
 def main():
-    objs = build()
     root_tex = os.path.join(os.path.dirname(MODELS), "Textures")
-    shapebake.bake(objs, NAME, os.path.join(root_tex, "Shapes"), size=SIZE, floor=True)
-    submeshes(objs)
-    # shut in the frame, as they hang (the builder sets its own places; this is for looking at the model): the main
-    # leaf on the -X jamb of Unity (Blender +X), the narrow one mirrored onto the other
     edge = CLEAR / 2 - LINING
-    for o in objs:
-        o.location = (0, 0, 0)
-        if o.name.endswith("Door0"):
-            o.location = (edge - MAIN / 2, -LEAF_Z, 0.008)
-        elif o.name.endswith("Door1"):
-            o.location = (-(edge - SECOND / 2), -LEAF_Z, 0.008)   # (unmirrored: the builder mirrors it on its hinge)
-    path = os.path.join(MODELS, "Level", NAME + ".fbx")
-    os.environ["SHAPEBAKE"] = "0"                        # (the shape's maps are made above: export only writes)
-    s.export_fbx(path, objs)
-    print(f"DOOR main {MAIN} second {SECOND} leaf height {LEAF_H:.3f}")
+    for name in ONLY:
+        objs = {DOOR: build, SWING: build_swing}[name]()
+        shapebake.bake(objs, name, os.path.join(root_tex, "Shapes"), size=SIZE, floor=True)
+        submeshes(objs)
+        # shut in the frame, as they hang (the builder sets its own places; this is for looking at the model): the main
+        # leaf on the -X jamb of Unity (Blender +X), the narrow one mirrored onto the other
+        for o in objs:
+            o.location = (0, 0, 0)
+            if o.name.endswith("Door0"):
+                o.location = (edge - MAIN / 2, -LEAF_Z, 0.008) if name == DOOR else (SWING_W / 2, 0, 0.008)
+            elif o.name.endswith("Door1"):
+                o.location = (-(edge - SECOND / 2), -LEAF_Z, 0.008)   # (unmirrored: the builder mirrors it on its hinge)
+        os.environ["SHAPEBAKE"] = "0"                    # (the shape's maps are made above: export only writes)
+        s.export_fbx(os.path.join(MODELS, "Level", name + ".fbx"), objs)
+        print(f"DOOR {name}: main {MAIN if name == DOOR else SWING_W} second {SECOND if name == DOOR else SWING_W} leaf height {LEAF_H:.3f}")
 
 
 main()

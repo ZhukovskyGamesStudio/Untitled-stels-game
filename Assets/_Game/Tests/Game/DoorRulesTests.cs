@@ -205,7 +205,7 @@ namespace Stealth.Tests
                 // the main leaf's hinges on −X (+X when hung right): its handle at the other edge
                 var main = door.Swing.position.x - go.transform.position.x;
                 Assert.AreEqual(right ? 1f : -1f, Mathf.Sign(main), $"{name}: the main leaf's hinges");
-                var lever = door.Swing.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name is "LeverA" or "PullA" or "PushPlate");
+                var lever = door.Swing.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name is "LeverA" or "PullA" or "PushA");
                 if (lever != null) Assert.Greater(Mathf.Abs(lever.position.x - door.Swing.position.x), 0.5f, $"{name}: the handle by the free edge, away from the hinges");
                 door.ShowSwing(1f, 1f, 1f);
                 foreach (var hinge in new[] { door.Swing, door.SwingB })
