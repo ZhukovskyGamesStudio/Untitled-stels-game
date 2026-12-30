@@ -262,6 +262,7 @@ EOF
         echo "== seed $seed"
         grep -h -E "AUTOTEST" "$ROOT/Builds/host_$seed.log" | grep -v screenshot
         grep -h -i -E "exception" "$ROOT/Builds/host_$seed.log" | sort | uniq -c | head -5
+        python "$ROOT/Tools/shot_tones.py" "$ROOT/Builds/shots/${scenario}_$seed" 2>/dev/null || true
       done
       exit 0
     fi
@@ -287,6 +288,8 @@ EOF
     logs=("$ROOT/Builds/host.log" "$ROOT"/Builds/client*.log)
     grep -h -E "AUTOTEST" "${logs[@]}" | grep -v screenshot
     grep -h -i -E "exception|error" "${logs[@]}" | grep -v -i -E "memorysetup|d3d12|licens" | sort | uniq -c | head -20
+    # where the pictures sit in tone and colour (tones.txt beside them; a line here): Tools/shot_tones.py
+    python "$ROOT/Tools/shot_tones.py" "$ROOT/Builds/shots/$scenario" 2>/dev/null || true
     ls "$ROOT/Builds/shots/$scenario" ;;
   *) echo "usage: $0 cycle|quick|tests|assets|player|ward|run <scenario> [clients]"; exit 1 ;;
 esac

@@ -302,6 +302,9 @@ namespace Stealth.EditorTools
             var data = cam.GetUniversalAdditionalCameraData();
             data.renderPostProcessing = true;
             data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            // blue noise of one code value where the picture becomes 8 bits: a dark wall's fall-off does not band
+            // (the film grain scales with the pixel and is next to nothing near black). No pass of its own.
+            data.dithering = true;
         }
 
         static void ConfigurePlayerSettings()
