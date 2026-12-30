@@ -566,7 +566,7 @@ namespace Stealth.EditorTools
             mat.SetShaderPassEnabled("DepthNormalsOnly", false);
         }
 
-        /// <summary>Where the meshes merged of a prefab's parts are kept (<see cref="MergeParts"/>): &lt;model&gt;@&lt;prefab part&gt;.asset.</summary>
+        /// <summary>Where the meshes taken out of a prefab's parts are kept (<see cref="MergeBuilder.TakeOut"/>): &lt;model&gt;@&lt;prefab part&gt;.asset.</summary>
         public const string MergedDir = ModelsDir + "/Merged";
 
         /// <summary>Folders of pictures with words and fine lines on them: labels, covers, sheets, machine fronts, screens.</summary>

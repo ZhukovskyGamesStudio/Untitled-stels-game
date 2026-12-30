@@ -73,7 +73,7 @@ namespace Stealth.EditorTools
             // door-and-a-half and its swing doors, the thin wooden door between rooms, glazed double doors, the street door
             var shopDoor = Prefab($"{LevelPrefabs}/ShopDoor.prefab", () => BuildHingedDoor("ShopDoor", DoorKind.Steel, LevelMetrics.DoorWidth, "steel_leaf", "steel_leaf", "ShopSteel", "Metal", "ShopSteel"));
             var vehicleDoor = Prefab($"{LevelPrefabs}/VehicleDoor.prefab", () => BuildAutoDoor("VehicleDoor", LevelMetrics.VehicleDoorWidth, "ShopSteel"));
-            var clinicDoor = Prefab($"{LevelPrefabs}/ClinicDoor.prefab", () => BuildHingedDoor("ClinicDoor", DoorKind.Clinic, LevelMetrics.DoorWidth, "clinic_leaf", "clinic_leaf", "ClinicDoor", "Metal", "ClinicFrame"));
+            var clinicDoor = Prefab($"{LevelPrefabs}/ClinicDoor.prefab", () => BuildHingedDoor("ClinicDoor", DoorKind.Clinic, LevelMetrics.DoorWidth, null, null, "ClinicDoor", "Metal", "ClinicFrame"));
             var clinicSwingDoor = Prefab($"{LevelPrefabs}/ClinicSwingDoor.prefab", () => BuildHingedDoor("ClinicSwingDoor", DoorKind.ClinicSwing, LevelMetrics.DoorWidth, "clinic_swing_leaf", "clinic_swing_leaf", "ClinicDoor", "Metal", "ClinicFrame"));
             var woodDoor = Prefab($"{LevelPrefabs}/WoodDoor.prefab", () => BuildHingedDoor("WoodDoor", DoorKind.Wood, LevelMetrics.DoorWidth, "wood_leaf", "wood_leaf", "WoodDoor", "Metal", "DoorFrame"));
             var woodDoubleDoor = Prefab($"{LevelPrefabs}/WoodDoubleDoor.prefab", () => BuildHingedDoor("WoodDoubleDoor", DoorKind.WoodDouble, LevelMetrics.DoorWidth, "wood_leaf_glass", "wood_leaf_glass", "WoodDoor", "Metal", "DoorFrame"));

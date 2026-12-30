@@ -188,7 +188,7 @@ namespace Stealth.EditorTools
             ["Lockers"] = ("powdercoat", "5A7183"), ["Stall"] = ("laminate", null), ["ToolRed"] = ("powdercoat", null), ["ShopYellow"] = ("powdercoat", null),
             ["MedicalBlue"] = ("leather", null), ["SurgicalGreen"] = ("cloth", null), ["Curtain"] = ("cloth", null), ["PlantPot"] = ("stone", "8C6A55"),
             ["Plant"] = ("leaf", "35592F"), ["SafeMetal"] = ("powdercoat", null), ["ShopSteel"] = ("powdercoat", null), ["LiftSteel"] = ("steel", null),
-            ["DoorFrameAlu"] = ("steel", null), ["ClinicDoor"] = ("laminate", null), ["ClinicFrame"] = ("powdercoat", null), ["FlatDoor"] = ("leather", null),
+            ["DoorFrameAlu"] = ("steel", null), ["ClinicDoor"] = ("laminate", null), ["ClinicLipping"] = ("oak", "C8A478"), ["ClinicFrame"] = ("powdercoat", "8D9394") /* (the trim round it: Clinic_Frame — one pressed frame) */, ["FlatDoor"] = ("leather", null),
             ["FlatDoorTrim"] = ("steel", null), ["WoodDoor"] = ("oak", "94693F"), ["EntranceSteel"] = ("powdercoat", null), ["DoorFrame"] = ("wood", "5E4632"),
             ["DoorSeal"] = ("rubber", null), ["LampHousing"] = ("powdercoat", null), ["Blinds"] = ("fabric", null), ["Arcade"] = ("gloss", null),
             ["PingPong"] = ("laminate", null), ["CarRed"] = ("carpaint", null), ["CarBlue"] = ("carpaint", null), ["CarSilver"] = ("carpaint", null), ["Gold"] = ("steel", null),

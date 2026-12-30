@@ -210,6 +210,22 @@ namespace Stealth.EditorTools
             }).ToArray();
         }
 
+        /// <summary>The hospital's door made at its real size, a few pieces of one mesh each (Tools/Blender/clinic_door.py).</summary>
+        internal const string ClinicDoorModel = "clinic_door";
+
+        /// <summary>
+        /// What a piece of the hospital's door is made of: its submeshes in the model's order (clinic_door.py, ORDER) — the frame
+        /// powder coat and its seal, a leaf laminate, beech lipping and stainless steel. The game's own tiled surfaces, dressed by
+        /// the house as every other piece's: its one baked picture was soft from two steps away.
+        /// </summary>
+        internal static Material[] ClinicDoorPaint(string piece) =>
+            piece.StartsWith("Eye") ? new[] { M("StairGlass") }
+            : piece == "Frame" ? new[] { M("ClinicFrame"), M("DoorSeal") }
+            : new[] { M("ClinicDoor"), M("ClinicLipping"), M("Metal") };
+
+        /// <summary>How thick a lever and a pull bar are from their middle line, metres (doors.py door_lever, door_pull).</summary>
+        const float LeverRadius = 0.0095f, PullRadius = 0.014f;
+
         /// <summary>
         /// A hinged door of <paramref name="kind"/> (<see cref="DoorRules"/>) for a doorway <paramref name="nominal"/> wide. Its
         /// leaves open to its +Z (the level builder turns it to the side it opens to): the main leaf hinged on the −X jamb, the
@@ -221,75 +237,6 @@ namespace Stealth.EditorTools
         /// casings and a sill. Handles at the free edges (a lever on both faces; a pull on steel), barrel hinges, a closer and
         /// an intercom on the street door, push plates on swing doors; the lock lamps, padlocks and key panels of every door.
         /// </summary>
-        /// <summary>The hospital's door made as one game asset (Tools/Blender/clinic_door.py): its pieces and its baked pictures.</summary>
-        internal const string ClinicDoorModel = "clinic_door";
-
-        internal const string BakedTextures = Root + "/Art/Textures/Baked";
-
-        /// <summary>
-        /// The one material of the baked hospital door: the colour, the metal and smoothness and the grain of all its
-        /// materials (laminate, lipping, steel, powder coat, rubber, glass) baked over its unwrap, the wear of the hospital's
-        /// laminate over it (the "Clean" set's numbers: the hospital's), its tiles turned from metres into the unwrap's units.
-        /// </summary>
-        internal static Material ClinicDoorMaterial()
-        {
-            foreach (var (file, type, srgb) in new[] { ("albedo", TextureImporterType.Default, true), ("mask", TextureImporterType.Default, false), ("normal", TextureImporterType.NormalMap, false) })
-            {
-                if (AssetImporter.GetAtPath($"{BakedTextures}/{ClinicDoorModel}_{file}.png") is not TextureImporter imp) continue;
-                if (imp.textureType == type && imp.sRGBTexture == srgb && imp.wrapMode == TextureWrapMode.Clamp && imp.mipmapEnabled
-                    && imp.filterMode == FilterMode.Trilinear && imp.anisoLevel == 4 && imp.maxTextureSize == 2048) continue;
-                imp.textureType = type;
-                imp.sRGBTexture = srgb;
-                imp.wrapMode = TextureWrapMode.Clamp;
-                imp.mipmapEnabled = true;
-                imp.filterMode = FilterMode.Trilinear;
-                imp.anisoLevel = 4;
-                imp.maxTextureSize = 2048;
-                imp.SaveAndReimport();
-            }
-            var m = FamiliesBuilder.LitAsset($"{MaterialsDir}/Props/ClinicDoorBaked.mat");
-            SurfacesBuilder.SetSurface(m, "laminate", new Color(0.72f, 0.82f, 0.86f), 1f, 0f, furniture: true); // (the wear: as the hospital's laminate doors — its "Clean" set)
-            m.SetColor("_BaseColor", Color.white);
-            m.SetTexture("_BaseMap", FamiliesBuilder.Tex($"{BakedTextures}/{ClinicDoorModel}_albedo.png"));
-            var mask = FamiliesBuilder.Tex($"{BakedTextures}/{ClinicDoorModel}_mask.png");
-            m.SetTexture("_MetallicGlossMap", mask);
-            m.SetTexture("_OcclusionMap", mask);
-            m.SetTexture("_BumpMap", FamiliesBuilder.Tex($"{BakedTextures}/{ClinicDoorModel}_normal.png"));
-            foreach (var map in new[] { "_BaseMap", "_BumpMap", "_MetallicGlossMap", "_OcclusionMap" }) m.SetTextureScale(map, Vector2.one);
-            m.SetTexture("_ParallaxMap", null);
-            m.DisableKeyword("_PARALLAXMAP");
-            m.SetFloat("_Smoothness", 1f);
-            m.SetFloat("_Metallic", 0f);
-            m.SetFloat("_EnvironmentReflections", 1f); // (the steel reflects; the laminate's mask keeps it dull)
-            m.DisableKeyword(MaterialGloss.NoMirrorKeyword); // (OnlyGlossMirrors leaves it: OwnMirror)
-            // the shader reads the wear in metres as the first set over the base map's tiling: here a unit of the unwrap
-            // is metresPerUnit metres of the door
-            float area3 = 0f, areaUv = 0f;
-            var uvs = new List<Vector2>();
-            foreach (var mesh in AssetDatabase.LoadAllAssetsAtPath(ModelPath(ClinicDoorModel)).OfType<Mesh>())
-            {
-                var v = mesh.vertices;
-                var tri = mesh.triangles;
-                mesh.GetUVs(0, uvs);
-                if (uvs.Count != v.Length) continue;
-                for (int i = 0; i < tri.Length; i += 3)
-                {
-                    area3 += Vector3.Cross(v[tri[i + 1]] - v[tri[i]], v[tri[i + 2]] - v[tri[i]]).magnitude / 2f;
-                    var a = uvs[tri[i + 1]] - uvs[tri[i]];
-                    var b = uvs[tri[i + 2]] - uvs[tri[i]];
-                    areaUv += Mathf.Abs(a.x * b.y - a.y * b.x) / 2f;
-                }
-            }
-            float metresPerUnit = areaUv > 0f ? Mathf.Sqrt(area3 / areaUv) : 1f;
-            m.SetFloat("_WearTile", m.GetFloat("_WearTile") / metresPerUnit);
-            m.SetFloat("_ReliefTile", m.GetFloat("_ReliefTile") / metresPerUnit);
-            EditorUtility.SetDirty(m);
-            return m;
-        }
-
-        /// <summary>How thick a lever and a pull bar are from their middle line, metres (doors.py door_lever, door_pull).</summary>
-        const float LeverRadius = 0.0095f, PullRadius = 0.014f;
-
         internal static GameObject BuildHingedDoor(string name, DoorKind kind, float nominal, string leaf, string second, string paint, string accent, string frame,
             bool exterior = false)
         {
@@ -308,30 +255,26 @@ namespace Stealth.EditorTools
             door.SwingTime = kind is DoorKind.Entrance or DoorKind.Entry ? 0.7f : 0.5f;
             door.Sound = kind is DoorKind.Steel or DoorKind.Entrance or DoorKind.Entry ? DoorSound.Heavy : DoorSound.Swing;
 
-            // the hospital's door, three ways (2026-12-02, the user: "a door of fifteen parts is a wrong asset"; CLINIC_DOOR picks
-            // one for the A/B bench): "baked" (the default) — one model made as a game asset (Tools/Blender/clinic_door.py): the
-            // frame and each leaf one mesh at their real size, hardware and all, one material baked over one unwrap, the
-            // glass apart (it casts no shadow); "merged" — the parts below merged into one mesh per piece at build time;
-            // "original" — the parts as they are
-            string clinicWay = kind == DoorKind.Clinic ? System.Environment.GetEnvironmentVariable("CLINIC_DOOR") ?? "baked" : "";
-            bool baked = clinicWay == "baked";
-            var bakedModel = baked ? Model(ClinicDoorModel) : null;
-            var bakedMaterial = baked ? ClinicDoorMaterial() : null; // (made anew each build: the pictures may be new)
-            void Adopt(Transform part, Transform parent, string name = null)
+            // the hospital's door (2026-12-02, the user: "a door of fifteen parts is a wrong asset"): one model made at its real size,
+            // the frame and each leaf one mesh, hardware and all, the glass apart (it casts no shadow)
+            bool made = kind == DoorKind.Clinic;
+            var madeModel = made ? Model(ClinicDoorModel) : null;
+            void Adopt(Transform part, Transform parent)
             {
                 part.SetParent(parent, false);
                 part.localPosition = Vector3.zero;
                 part.localRotation = Quaternion.identity;
                 part.localScale = Vector3.one;
-                if (name != null) part.name = name;
-                // (the glass keeps the glass of the door it was: a renderer of its own anyway, the style dresses it as before)
-                part.GetComponent<MeshRenderer>().sharedMaterial = part.name.StartsWith("Eye") ? M("StairGlass") : bakedMaterial;
+                var paint = ClinicDoorPaint(part.name);
+                int has = part.GetComponent<MeshFilter>().sharedMesh.subMeshCount;
+                if (has != paint.Length) Debug.LogError($"[Builder] {name}: {part.name} has {has} submeshes for {paint.Length} materials (clinic_door.py, ORDER)");
+                part.GetComponent<MeshRenderer>().sharedMaterials = paint;
             }
 
             // the frame: jambs and head lining the opening, flush with the faces (+5 mm)
             var fm = M(frame);
             float depth = wall + 0.01f;
-            if (baked) Adopt(bakedModel.transform.Find("Frame"), root.transform);
+            if (made) Adopt(madeModel.transform.Find("Frame"), root.transform);
             else
             {
                 foreach (float side in new[] { -1f, 1f })
@@ -351,13 +294,6 @@ namespace Stealth.EditorTools
                 ChamferBox(root.transform, "Sill", new Vector3(0f, 0.01f, 0f), new Vector3(clear, 0.02f, depth), M("Metal"));
             }
             BlocksLight(root); // (the jambs and head fill the wall's end between it and the leaf)
-            // the hospital's door is built of few parts (2026-12-02, the user: "a door of fifteen parts is a wrong asset"):
-            // the frame one mesh, each leaf one mesh of laminate and steel with its handles and hinges, its glass apart
-            bool merge = clinicWay == "merged";
-            if (merge)
-                MergeBuilder.MergeInto(root.transform, root.transform, root.transform.Cast<Transform>().Where(c => c.name is "Jamb" or "Head")
-                    .Select(c => c.GetComponent<MeshRenderer>()).ToList(), "Frame", $"{name}_Frame", ShadowCastingMode.TwoSided);
-
             // the leaves under their hinge pivots: the pivot on the leaf's opening face (both ways: in the wall's middle),
             // the leaf from the jamb towards the middle; a pivot on the +X jamb is mirrored, so one layout serves both
             float edge = clear / 2f - lining, gap = 0.003f;
@@ -370,17 +306,17 @@ namespace Stealth.EditorTools
             {
                 var hinge = Child(root.transform, hingeName, new Vector3(side * (edge - (both ? t / 2f : 0f)), 0f, hingeZ)).transform;
                 hinge.localScale = new Vector3(side < 0f ? 1f : -1f, 1f, 1f);
-                if (baked)
+                if (made)
                 {
                     // the model's leaf as it is (made at this size: nothing stretched), its levers and hinges in it
                     var leafGo = Child(hinge, "Leaf", new Vector3(gap + (w - 2f * gap) / 2f, 0.008f, leafZ));
                     string n = hingeName == "HingeMain" ? "0" : "1";
                     foreach (var part in new[] { "BodyDoor", "EyeDoor" })
-                        Adopt(bakedModel.transform.Find(part + n), leafGo.transform);
+                        Adopt(madeModel.transform.Find(part + n), leafGo.transform);
                     var mesh = leafGo.GetComponentInChildren<MeshFilter>().sharedMesh;
                     // (the free edge from the middle: the hinges' knuckles stand out of the other edge)
                     if (Mathf.Abs(mesh.bounds.max.x - (w - 2f * gap) / 2f) > 0.002f || Mathf.Abs(mesh.bounds.size.y - leafH) > 0.002f)
-                        Debug.LogWarning($"[Builder] {name}: the baked leaf {n} reaches {mesh.bounds.max.x:0.000} x {mesh.bounds.size.y:0.000}, the door wants {(w - 2f * gap) / 2f:0.000} x {leafH:0.000} (clinic_door.py)");
+                        Debug.LogWarning($"[Builder] {name}: the model's leaf {n} reaches {mesh.bounds.max.x:0.000} x {mesh.bounds.size.y:0.000}, the door wants {(w - 2f * gap) / 2f:0.000} x {leafH:0.000} (clinic_door.py)");
                     BlocksLight(leafGo);
                     if (hardware)
                         // (where the levers are: DoorRulesTests finds the handle by them)
@@ -487,11 +423,6 @@ namespace Stealth.EditorTools
                 if (!both)
                     foreach (float y in kind is DoorKind.Entrance or DoorKind.Entry ? new[] { 0.28f, leafH / 2f, leafH - 0.28f } : new[] { 0.25f, leafH - 0.25f })
                         Piece("door_hinge", "Hinge", new Vector3(0f, y, 0.0f), false, M("Metal"));
-                if (merge)
-                    // (the plain point of the leaf's maps: its face between the bed band and the vision slot; the handles'
-                    // and hinges' empty holders stay — the code and the tests find the handle by them)
-                    MergeBuilder.MergeInto(body.transform, hinge, hinge.GetComponentsInChildren<MeshRenderer>(true).Where(r => !r.name.StartsWith("Eye")).ToList(),
-                        "Body", $"{name}_{hingeName}", ShadowCastingMode.TwoSided, model, new Vector3(0.25f, 1.0f, 0.03f), t => t.parent == hinge);
                 return hinge;
             }
             door.Swing = Leaf("HingeMain", -1f, mainW, leaf, true);
@@ -529,7 +460,7 @@ namespace Stealth.EditorTools
                 door.Swing.TransformPoint(new Vector3(keyX, KeyLockY, leafZ - t / 2f - 0.002f)));
             float unitY = kind == DoorKind.ClinicSwing ? 0.86f : KeyLockY; // (under a swing door's push plate)
             LockUnits(door, door.Swing, door.Swing.TransformPoint(new Vector3(keyX, unitY, leafZ + t / 2f)), door.Swing.TransformPoint(new Vector3(keyX, unitY, leafZ - t / 2f)));
-            if (bakedModel != null) Object.DestroyImmediate(bakedModel); // (the model's empty holder: its pieces are taken)
+            if (madeModel != null) Object.DestroyImmediate(madeModel); // (the model's empty holder: its pieces are taken)
             var handle = root.AddComponent<DoorHandle>();
             handle.Door = door;
             handle.Bars = bars.ToArray();

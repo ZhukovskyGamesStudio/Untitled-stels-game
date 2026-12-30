@@ -14,7 +14,7 @@ namespace Stealth.EditorTools
     public static class MirrorsBuilder
     {
         /// <summary>Materials whose answer is their own, whatever the rule says (the car's glass: only darkens what is behind it).</summary>
-        internal static readonly HashSet<string> OwnMirror = new() { "CarGlass", "ClinicDoorBaked" }; // (the baked door: matt laminate and steel in one mask — its steel mirrors)
+        internal static readonly HashSet<string> OwnMirror = new() { "CarGlass" };
 
         /// <summary>
         /// Only what is glossy or metal mirrors its room (<see cref="RoomProbes.Mirrors"/>): every lit material of the game

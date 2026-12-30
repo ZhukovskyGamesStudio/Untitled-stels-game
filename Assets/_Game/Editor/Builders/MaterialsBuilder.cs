@@ -324,7 +324,8 @@ namespace Stealth.EditorTools
             Mat(props, "FlatDoorTrim", new Color(0.72f, 0.6f, 0.34f), smoothness: 0.65f); // its brass number, peephole and handle
             Mat(props, "WoodDoor", new Color(0.62f, 0.45f, 0.3f), smoothness: 0.45f);     // the thin wooden doors between rooms: lacquered oak
             Mat(props, "EntranceSteel", new Color(0.2f, 0.27f, 0.24f), smoothness: 0.4f); // the apartment block's street door: hammered green paint
-            Mat(props, "ClinicFrame", new Color(0.86f, 0.88f, 0.88f), smoothness: 0.45f); // the hospital's painted steel door frames
+            Mat(props, "ClinicLipping", new Color(0.78f, 0.64f, 0.47f), smoothness: 0.4f); // the beech edges of their leaves
+            Mat(props, "ClinicFrame", new Color(0.55f, 0.58f, 0.58f), smoothness: 0.45f); // the hospital's painted steel door frames
             Mat(props, "LiftSteel", new Color(0.6f, 0.62f, 0.64f), smoothness: 0.72f);    // the lift: brushed steel doors, portal and cab walls
             Mat(props, "LiftFloor", new Color(0.16f, 0.15f, 0.15f), smoothness: 0.3f);    // the cab's floor
             // the variants (PropVariants): book covers and their pages, garments

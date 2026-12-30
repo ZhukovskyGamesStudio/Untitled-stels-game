@@ -46,6 +46,46 @@ namespace Stealth.Tests
             return (stopped, all);
         }
 
+        /// <summary>
+        /// The hospital's leaves are one mesh of three materials, and the engine numbers a mesh's submeshes by the faces' order,
+        /// not the model's slots: the faces of the leaf are laminate, its edges beech — once they came out the other way round.
+        /// </summary>
+        [Test]
+        public void TheHospitalsLeavesAreLaminateWithBeechEdges()
+        {
+            var door = Put("ClinicDoor");
+            int leaves = 0;
+            foreach (var r in m_Root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mesh = r.GetComponent<MeshFilter>().sharedMesh;
+                var paint = r.sharedMaterials;
+                if (paint.Length != 3) continue;
+                leaves++;
+                Assert.AreEqual(3, mesh.subMeshCount, r.name);
+                Assert.Greater(Broad(door, r, 0), 1f, $"{r.name}: the leaf's two faces are its {paint[0].name}");
+                Assert.Less(Broad(door, r, 1), 0.1f, $"{r.name}: {paint[1].name} is on the edges");
+                StringAssert.StartsWith("ClinicDoor", paint[0].name);
+                StringAssert.StartsWith("ClinicLipping", paint[1].name);
+            }
+            Assert.AreEqual(2, leaves, "both leaves");
+        }
+
+        /// <summary>The area, m², of a submesh's triangles that face along the way through the shut door.</summary>
+        static float Broad(AutoDoor door, MeshRenderer r, int submesh)
+        {
+            var mesh = r.GetComponent<MeshFilter>().sharedMesh;
+            var at = mesh.vertices;
+            var tris = mesh.GetTriangles(submesh);
+            float area = 0f;
+            for (int i = 0; i < tris.Length; i += 3)
+            {
+                Vector3 a = r.transform.TransformPoint(at[tris[i]]), b = r.transform.TransformPoint(at[tris[i + 1]]), c = r.transform.TransformPoint(at[tris[i + 2]]);
+                var n = Vector3.Cross(b - a, c - a);
+                if (Mathf.Abs(Vector3.Dot(n.normalized, door.transform.forward)) > 0.9f) area += n.magnitude / 2f;
+            }
+            return area;
+        }
+
         [Test]
         public void AShutDoorLeavesNoSlit([ValueSource(nameof(Doors))] string name)
         {

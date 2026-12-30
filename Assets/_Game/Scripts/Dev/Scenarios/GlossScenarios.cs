@@ -370,7 +370,7 @@ namespace Stealth.Dev
                 int on = 0, off = 0;
                 foreach (var m in materials)
                 {
-                    if (!MaterialGloss.Lit(m) || m.name.StartsWith("CarGlass") || m.name.StartsWith("ClinicDoorBaked")) continue;
+                    if (!MaterialGloss.Lit(m) || m.name.StartsWith("CarGlass")) continue;
                     if (m.shader.name == MaterialGloss.RoomLitShader && m.IsKeywordEnabled("_METALLICSPECGLOSSMAP")) continue; // (told pixel from pixel by the shader)
                     var (smoothness, metal) = MaterialGloss.Of(m);
                     bool mirrors = smoothness >= from || metal >= RoomProbes.MirrorMetal;

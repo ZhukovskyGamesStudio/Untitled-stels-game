@@ -16,7 +16,6 @@ Object names are material roles: Body (the leaf's paint), Accent (steel: kick pl
   wood_leaf_glass    the same frame, the upper half glazed in six panes behind glazing bars (double doors to big rooms)
   steel_leaf         a plain steel door, 60 mm: pressed edges, a louvre grille low, a wired-glass vision slot
   entrance_leaf      the apartment block's street door, 90 mm: a thick steel slab with two stamped panels and a rib
-  clinic_leaf        the hospital's laminate door, 50 mm: rounded edges, a tall vision slot, steel kick plates
   clinic_swing_leaf  the hospital's swing door: a round porthole in a steel bezel, a steel kick plate, a push plate
   flat_side_leaf     the narrow leaf beside a flat's entry door: padded dermantin like flat_leaf, no lock, no number
   door_lever         a lever handle on its rose (one face; the lever points along +X of Unity... the builder checks)
@@ -194,29 +193,6 @@ def model_entrance_leaf():
 
 # --------------------------------------------------------------------------- the hospital's leaves
 
-def model_clinic_leaf():
-    t = 0.046
-    body = [s.rbox((W, t, H), (0, 0, H / 2), r=0.012, seg=3)]
-    slot = s.rbox((0.16, t * 3, 0.62), (0, 0, 1.5), r=0.0, seg=1)
-    body[0] = s.boolean(body[0], slot)
-    eye = [s.rbox((0.17, 0.008, 0.63), (0, 0, 1.5), r=0.001, seg=1)]
-    acc = []
-    for side in (-1, 1):
-        bez = s.rbox((0.2, 0.01, 0.66), (0, side * (t / 2 + 0.002), 1.5), r=0.004, seg=1)
-        bez = s.boolean(bez, s.rbox((0.16, 0.05, 0.62), (0, side * (t / 2 + 0.002), 1.5), r=0.0, seg=1))
-        s.bevel_edges(bez, 0.002, seg=1, angle=50)
-        acc.append(bez)
-    # stainless kick plates on both faces, and a band at bed height (wards: the beds bump the door)
-    acc.append(s.rbox((W - 0.04, t + 0.006, 0.3), (0, 0, 0.18), r=0.003, seg=1))
-    acc.append(s.rbox((W - 0.04, t + 0.004, 0.07), (0, 0, 0.72), r=0.003, seg=1))
-    s.part("Body", body)
-    s.part("Accent", acc)
-    s.part("Eye", eye)
-    kick = screws([(x, z) for x in (-0.35, 0.0, 0.35) for z in (0.055, 0.305)], (t + 0.006) / 2)
-    shapebake.detail("clinic_leaf", kick + screws([(x, 0.72) for x in (-0.355, 0.355)], (t + 0.004) / 2))
-    export("clinic_leaf")
-
-
 def model_clinic_swing_leaf():
     t = 0.046
     body = [s.rbox((W, t, H), (0, 0, H / 2), r=0.012, seg=3)]
@@ -328,7 +304,6 @@ MODELS_ALL = {
     "wood_leaf_glass": lambda: model_wood_leaf(True),
     "steel_leaf": model_steel_leaf,
     "entrance_leaf": model_entrance_leaf,
-    "clinic_leaf": model_clinic_leaf,
     "clinic_swing_leaf": model_clinic_swing_leaf,
     "flat_side_leaf": model_flat_side_leaf,
     "door_lever": model_door_lever,

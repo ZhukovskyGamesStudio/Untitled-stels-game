@@ -59,7 +59,7 @@ the scenario `objective` passes both objectives with real keys.
 **Doors** — `DoorRules` (pure, after the furniture: `LevelLayout.DoorLooks` parallel to `AutoDoors`): the kind (`DoorKind`), the opening side and the hinges.
 Almost all are on hinges: a thin wooden paneled door between rooms (`WoodDoor`/`NarrowDoor`), a double glazed door into big rooms and the living room
 (`WoodDoubleDoor`), a quilted steel one at an apartment (`FlatDoor`), a thick entrance door with an intercom and a closer onto the street of an apartment block (`EntranceDoor`), a steel one
-(`ShopDoor`: the workshop, the utility room, the storerooms; the workshop's street door), a hospital one (`ClinicDoor`) and a swing door with portholes in corridors and operating rooms
+(`ShopDoor`: the workshop, the utility room, the storerooms; the workshop's street door), a hospital one (`ClinicDoor`: `Tools/Blender/clinic_door.py`, few pieces of one mesh each, a submesh a material — the shared tiled surfaces, `DoorBuilder.ClinicDoorPaint`; never one baked picture for a whole door: 300 pixels a metre is soft from two steps) and a swing door with portholes in corridors and operating rooms
 (`ClinicSwingDoor`, `AutoDoor.BothWays`: away from whoever came up); a sliding glass one (`AutoDoor`) — only the server room, the laboratory, the control desk and the corridors
 of the data center; the storeroom, the paint booth and the safe have their own. Single-leaf ones are "one-and-a-half" (the opening is 1.6 m): the main leaf of ~0.95 m lets the player through,
 the narrow one opens only for a robot (`AutoDoor.SecondForRobots`). Which way it opens: an apartment — outward onto the landing, a bathroom and
