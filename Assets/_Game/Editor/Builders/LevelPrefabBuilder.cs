@@ -97,10 +97,10 @@ namespace Stealth.EditorTools
             var window = Prefab($"{LevelPrefabs}/Window.prefab", () => BuildWindow("Window", "window", LevelMetrics.WindowWidth));
             var windowNarrow = Prefab($"{LevelPrefabs}/WindowNarrow.prefab", () => BuildWindow("WindowNarrow", "window_narrow", LevelMetrics.NarrowWindowWidth)); // (Tools/Blender/window_narrow.py)
             var exitSign = Prefab($"{LevelPrefabs}/ExitSign.prefab", BuildExitSign);
-            // a hospital's signs, one prefab a design: WaySign (navy), WaySignSteel, WaySignCharcoal…
+            // a hospital's signs, one prefab a design: WaySign (blue), WaySignSteel, WaySignSage…
             GameObject[] Signs(string name, System.Func<Stealth.Level.SignDesign, GameObject> build) =>
                 System.Array.ConvertAll((Stealth.Level.SignDesign[])System.Enum.GetValues(typeof(Stealth.Level.SignDesign)),
-                    d => Prefab($"{LevelPrefabs}/{name}{(d == Stealth.Level.SignDesign.Navy ? "" : d.ToString())}.prefab", () => build(d)));
+                    d => Prefab($"{LevelPrefabs}/{name}{(d == Stealth.Level.SignDesign.Blue ? "" : d.ToString())}.prefab", () => build(d)));
             var waySigns = Signs("WaySign", WayfindingBuilder.BuildWaySign);
             var floorSigns = Signs("FloorSign", WayfindingBuilder.BuildFloorSign);
             var roomPlates = Signs("RoomPlate", WayfindingBuilder.BuildRoomPlate);

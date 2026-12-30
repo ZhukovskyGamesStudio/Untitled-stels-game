@@ -142,7 +142,14 @@ namespace Stealth.Tests
                 Assert.AreEqual(signs.Length, signs.Distinct().Count());
                 foreach (var sign in signs)
                 {
-                    Assert.IsNotNull(sign.GetComponent<WorldTextShade>().Face, $"{sign.name}: its letters take the light");
+                    // (drawn with the scene and lit by the room, not over the finished picture; put away when far)
+                    CollectionAssert.AreEquivalent(sign.GetComponentsInChildren<Canvas>(true), sign.GetComponent<SignReach>().Faces, sign.name);
+                    foreach (var g in sign.GetComponentsInChildren<UnityEngine.UI.Graphic>(true))
+                    {
+                        Assert.AreEqual("Stealth/SignInk", g.material.shader.name, $"{sign.name}: {g.name} takes the light");
+                        Assert.AreNotEqual(LevelMetrics.WorldTextLayer, g.gameObject.layer, $"{sign.name}: {g.name}");
+                        Assert.IsTrue(g.GetComponentInParent<Canvas>(true).additionalShaderChannels.HasFlag(AdditionalCanvasShaderChannels.Normal), $"{sign.name}: its light needs its normals");
+                    }
                     foreach (var mf in sign.GetComponentsInChildren<MeshFilter>(true)) FacesOutwards(mf.sharedMesh);
                 }
             }

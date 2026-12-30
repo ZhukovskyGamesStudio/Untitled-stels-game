@@ -44,8 +44,9 @@ Order: A1, A2, then B, C, D, E. Every part is gated on the hospital and draws no
     with the arrow along the shortest walk (corridors, lobby, stair halls; between rooms only through doorways), at most
     five, none for what is already in sight. `Wayfinding.Follow` walks the arrows; 30 hospitals: 95% of the
     department rows lead there.
-  - One design of signs a house (2026-12-29, the user's references; `HospitalProfile.SignsOf`, `SignDesign`): navy in an
-    aluminium frame, brushed steel between black ends, charcoal — room plates, hanging signs and floor numbers alike, a
+  - One design of signs a house (2026-12-29, the user's references; `HospitalProfile.SignsOf`, `SignDesign`), the one
+    that goes with its finish (2026-12-30): blue or claret in an aluminium frame, satin grey between black ends, sage or teal
+    with round corners — room plates, hanging signs and floor numbers alike, a
     prefab each (`LevelArt.WaySigns/FloorSigns/RoomPlates`, `WayfindingBuilder`). A department's row on a hanging sign
     also says which rooms are there (`RoomPlates.RangeOf`: 201–212). Doorway strips are pale grey rubber (`HouseLook.Threshold`).
   - A floor number (`FloorSign`, "1 этаж" / "Floor 1": the ground floor is the first) beside each stairwell door: 80–90%
@@ -80,4 +81,20 @@ Order: A1, A2, then B, C, D, E. Every part is gated on the hospital and draws no
 Every room behind a door off a corridor, the lobby or a hall has a plate by its door: a number (the storey and two digits, along
 the corridors, a department's rooms in a row), what the room is, a strip of its department's colour. Rules: `RoomPlates`, names:
 `RoomTitles`, texts: `room.*` in `level.csv`. Whose an examination or treatment room and an office is — a cardiologist's, an
-infusion room, the accounts — is dealt once a house by `HospitalPosts` (`PlanRoom.Post`), and the furniture follows it too. The vault and the charging rooms say only "Staff only"; the hidden room has no plate.
+infusion room, the accounts — is dealt once a house by `HospitalPosts` (`PlanRoom.Post`), and the furniture follows it too. What the robots took keeps its former room's plate (below); the hidden room has none.
+
+## Signs of the building (built 2026-12-30)
+
+The user: the signs looked like something from outside the game, a prison had an "Isolation room" plate, some signs should be
+damaged, and rich hospitals write the doctor's name.
+
+- **Drawn with the scene.** Letters, strips and arrows are lit by the room's own lamps (`Art/Shaders/SignInk.shader`), scratched
+  where the plate is, under the same anti-aliasing; before, they were laid over the finished picture and dimmed once a second.
+  A plate throws a soft shade on its wall and gathers dust. The marks are pictures of `Tools/Art/generate_sign_marks.py`.
+- **The house's colours.** The design goes with the hospital's finish and its handrails (`SignDesign`, `HospitalProfile.FinishOf`).
+- **The robots' rooms** keep what the hospital had there (`RoomTitles.Former`, by department and seed); 30 % of these plates are
+  crossed out or stamped by the robots (`SignWear.MarkShare`): few, because the mark gives the room away.
+- **Names** (`HospitalNames`, 40 made-up people, keys `person.N`): surgical and teaching hospitals and the clinics have a strip under the
+  plate, of the others two in ten; half have a handwritten paper card, the rest nothing.
+- **Damage** (`SignWear`): 10 % of the plates where names are on strips, 26 % elsewhere — askew, a letter off, cracked, hanging on
+  one screw, gone with its pale patch and screw holes. Direction signs stay readable: at most 1.7° askew and one or two letters off a row.

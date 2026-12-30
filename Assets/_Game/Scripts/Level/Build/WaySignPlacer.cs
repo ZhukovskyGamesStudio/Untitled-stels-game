@@ -23,8 +23,11 @@ namespace Stealth.Level
                 for (int i = 0; i < ways.Posts.Count; i++)
                 {
                     var p = ways.Posts[i];
-                    var go = Place(hung, $"WaySign_{i}", p.Position, Quaternion.LookRotation(p.Facing));
-                    if (go.TryGetComponent<WaySign>(out var sign)) sign.Show(p, Layout);
+                    var (tilt, lost, dusty, roll) = SignWear.OfPost(Layout.Seed, i, p.Rows.Count);
+                    var go = Place(hung, $"WaySign_{i}", p.Position, Quaternion.LookRotation(p.Facing) * Quaternion.Euler(0f, 0f, tilt));
+                    if (!go.TryGetComponent<WaySign>(out var sign)) continue;
+                    sign.Show(p, Layout);
+                    sign.Wear(lost, roll, dusty);
                 }
             if (number != null)
                 for (int i = 0; i < ways.Plates.Count; i++)

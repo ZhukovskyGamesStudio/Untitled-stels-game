@@ -4,8 +4,8 @@ namespace Stealth.Level
 {
     /// <summary>
     /// What a hospital room's door plate calls it (pure; <see cref="RoomPlates"/>): what the room is furnished as, so the
-    /// plate and what is behind the door agree. What the robots took over or keep shut (the vault, the charging rooms) is
-    /// only «staff only»: the plate gives no job away.
+    /// plate and what is behind the door agree. What the robots took over (the prison, the charging rooms, the vault) still
+    /// has the plate of what the hospital had there (<see cref="Former"/>; user, 2026-12-30: nobody hung an «Isolation room» on a prison).
     /// </summary>
     public static class RoomTitles
     {
@@ -16,7 +16,7 @@ namespace Stealth.Level
             "orthopaedist", "dermatologist", "paediatrician", "ultrasound", "physiotherapist", "endocrinologist", "psychologist", "exam", "procedure", "infusion",
             "headdoctor", "headnurse", "accounts", "personnel", "manager", "cashier", "departmenthead", "radiologist", "labmanager", "records", "oncall", "ward", "recovery", "nurses", "icu", "operating", "xray", "ct", "dentalxray",
             "eyetests", "lab", "dentallab", "lenslab", "morgue", "pharmacy", "archive", "clean", "sterile", "dirty", "storage", "cleaners", "restroom", "lockers", "kitchen",
-            "dayroom", "staffroom", "relatives", "meeting", "security", "isolation", "staffonly",
+            "dayroom", "staffroom", "relatives", "meeting", "security", "staffonly",
         };
 
         /// <summary>A name's text key.</summary>
@@ -25,7 +25,7 @@ namespace Stealth.Level
         /// <summary>The room's name in a hospital's <paramref name="layout"/> (one of <see cref="All"/>).</summary>
         public static string Of(LevelLayout layout, PlanRoom room)
         {
-            if (room.Id == layout.VaultRoom || room.Claim is BriefClaim.MainJob or BriefClaim.Charging) return "staffonly";
+            if (Taken(layout, room)) return Former(layout, room);
             int seed = layout.Seed;
             var specialty = ClinicRooms.SpecialtyOf(seed);
             bool general = specialty == HospitalSpecialty.General, dental = specialty == HospitalSpecialty.Dental;
@@ -50,12 +50,40 @@ namespace Stealth.Level
                 case RoomType.Kitchen: return "kitchen";
                 case RoomType.Meeting: return "meeting";
                 case RoomType.ControlRoom: return "security";
-                case RoomType.Prison: return "isolation";
                 case RoomType.Lounge:
                     return ClinicRooms.LoungeOf(seed, room) switch { ClinicLounge.DayRoom => "dayroom", ClinicLounge.Relatives => "relatives", _ => "staffroom" };
                 default: return "staffonly";
             }
         }
+
+        /// <summary>The robots have it now: the vault, a charging room, the prison.</summary>
+        internal static bool Taken(LevelLayout layout, PlanRoom room) =>
+            room.Id == layout.VaultRoom || room.Claim is BriefClaim.MainJob or BriefClaim.Charging || room.Type is RoomType.Prison or RoomType.ChargingStation;
+
+        /// <summary>
+        /// What a room of the robots' was in the hospital: one of the plain rooms its department has several of, by the house's seed
+        /// (the plate alone tells it, the furniture is the robots').
+        /// </summary>
+        static string Former(LevelLayout layout, PlanRoom room)
+        {
+            bool general = ClinicRooms.SpecialtyOf(layout.Seed) == HospitalSpecialty.General;
+            var had = room.Unit switch
+            {
+                HospitalUnit.Outpatients => general ? s_HadOutpatients : s_HadClinic,
+                HospitalUnit.Emergency => s_HadOutpatients,
+                HospitalUnit.Diagnostics => general ? s_HadDiagnostics : s_HadClinic,
+                HospitalUnit.Ward or HospitalUnit.IntensiveCare => general ? s_HadWard : s_HadClinic,
+                HospitalUnit.Theatres => s_HadTheatres,
+                HospitalUnit.Labs => s_HadLabs,
+                HospitalUnit.Admin => s_HadAdmin,
+                _ => s_HadServices,
+            };
+            return had[new System.Random(LevelRandom.Mix(layout.Seed, Salt.FormerRooms, room.Id)).Next(had.Length)];
+        }
+
+        static readonly string[] s_HadOutpatients = { "exam", "procedure", "exam", "records" }, s_HadClinic = { "recovery", "records", "storage", "staffroom" },
+            s_HadDiagnostics = { "ultrasound", "records", "exam" }, s_HadWard = { "ward", "ward", "ward", "procedure" }, s_HadTheatres = { "recovery", "sterile", "lockers" },
+            s_HadLabs = { "lab", "storage", "records" }, s_HadAdmin = { "meeting", "accounts", "staffroom", "records" }, s_HadServices = { "storage", "clean", "lockers", "staffroom" };
 
         /// <summary>A post's name on a plate.</summary>
         internal static string NameOf(RoomPost post) => post.ToString().ToLowerInvariant();

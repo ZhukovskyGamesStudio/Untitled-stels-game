@@ -16,6 +16,10 @@ namespace Stealth.Level
         [SerializeField] internal Transform Plate;
         [Tooltip("What closes the plate below (a frame's lower rail): moved to the plate's lower edge")]
         [SerializeField] internal Transform Foot;
+        [Tooltip("The film of dust on the plate (where nobody wipes it)")]
+        [SerializeField] internal GameObject Dust;
+        [Tooltip("The trace a letter leaves that came off")]
+        [SerializeField] internal Color Trace = new(1f, 1f, 1f, 0.2f);
         [Tooltip("The floor's line over the rows")]
         [SerializeField] internal Text Floor;
         [Tooltip("One per row, top down (as many as Wayfinding.MaxRows)")]
@@ -35,6 +39,8 @@ namespace Stealth.Level
         WayPost m_Post;
         int m_Ground;
         string[] m_Ranges;
+        /// <summary>The row whose name lost a letter (−1: none), and the roll it is picked by.</summary>
+        int m_Lost = -1, m_Roll;
 
         /// <summary>Writes the sign of <paramref name="post"/> in the house of <paramref name="layout"/>.</summary>
         public void Show(WayPost post, LevelLayout layout)
@@ -44,6 +50,14 @@ namespace Stealth.Level
             m_Ranges = new string[post.Rows.Count];
             for (int i = 0; i < m_Ranges.Length; i++)
                 m_Ranges[i] = post.Rows[i].Target == WayTarget.Unit ? RoomPlates.RangeOf(layout, post.Floor, post.Rows[i].Unit) : "";
+            Write();
+        }
+
+        /// <summary>What time did to it (<see cref="SignWear.OfPost"/>): a letter off a row's name, dust.</summary>
+        internal void Wear(int lostRow, int roll, bool dusty)
+        {
+            (m_Lost, m_Roll) = (lostRow, roll);
+            if (Dust != null) Dust.SetActive(dusty);
             Write();
         }
 
@@ -64,7 +78,7 @@ namespace Stealth.Level
                 if (i < Arrows.Length && Arrows[i] != null) Arrows[i].gameObject.SetActive(on);
                 if (!on) continue;
                 var row = m_Post.Rows[i];
-                if (Names[i] != null) Names[i].text = Loc.T(KeyOf(row));
+                if (Names[i] != null) Names[i].text = i == m_Lost ? SignWear.Lost(Loc.T(KeyOf(row)), m_Roll, "#" + ColorUtility.ToHtmlStringRGBA(Trace)) : Loc.T(KeyOf(row));
                 if (i < Numbers.Length && Numbers[i] != null) Numbers[i].text = m_Ranges[i];
                 if (i < Swatches.Length && Swatches[i] != null) Swatches[i].color = ColourOf(row);
                 if (i < Arrows.Length && Arrows[i] != null) Arrows[i].rectTransform.localEulerAngles = new Vector3(0f, 0f, AngleOf(row.Turn));

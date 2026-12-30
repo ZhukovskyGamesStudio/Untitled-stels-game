@@ -83,9 +83,13 @@ namespace Stealth.Dev
                         shots++;
                     }
                 }
-                // (KINDS=Plates: the plates by the rooms' doors, every eighth, seen from two metres and from down the corridor)
+                // (KINDS=Plates: the plates by the rooms' doors, every eighth, and the first of each kind of damage, mark and name, seen from two metres and from down the corridor)
                 var plates = RoomPlates.Of(l);
-                for (int i = 3; wanted != null && wanted.Contains("Plates") && i < plates.Count; i += 8)
+                var kinds = new HashSet<string>();
+                for (int i = 0; wanted != null && wanted.Contains("Plates") && i < plates.Count; i++)
+                {
+                    var told = $"{plates[i].Wear}{(plates[i].Mark == PlateMark.None ? "" : $"_{plates[i].Mark}")}{(plates[i].Person == 0 ? "" : plates[i].Card ? "_card" : "_name")}";
+                    if (!kinds.Add(told) && i % 8 != 3) continue;
                     foreach (float far in new[] { 2f, 4.5f })
                     {
                         var p = plates[i];
@@ -94,11 +98,12 @@ namespace Stealth.Dev
                         stand.y = LevelLayout.FloorY(p.Floor);
                         if (l.RoomAt(stand + Vector3.up * 0.3f) is not { } at || !RoomPlates.Public(at)) continue;
                         LookAtFrom(new Pose(stand, Quaternion.LookRotation(Flat(p.Position - stand))), p.Position);
-                        yield return new WaitForSeconds(entered ? 1.6f : 6f); // (the plate's light once a second)
+                        yield return new WaitForSeconds(entered ? 1.6f : 6f); // (a plate's letters appear within a second)
                         entered = true;
-                        yield return Shot($"h{h}_seed{l.Seed}_Plate_{p.Number}_{p.Title}_{(p.Over ? "over" : "beside")}_{far:0}m");
+                        yield return Shot($"h{h}_seed{l.Seed}_Plate_{p.Number}_{p.Title}_{told}_{(p.Over ? "over" : "beside")}_{far:0}m");
                         shots++;
                     }
+                }
                 // (KINDS=Signs: up to six hanging signs from three metres before them, two floor numbers)
                 if (wanted != null && wanted.Contains("Signs") && Wayfinding.Of(l) is { } ways)
                 {

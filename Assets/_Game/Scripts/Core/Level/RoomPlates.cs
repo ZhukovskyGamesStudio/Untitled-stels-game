@@ -17,6 +17,16 @@ namespace Stealth.Level
         public Vector3 Position, Facing;
         /// <summary>Over the doorway: no wall beside it takes the plate.</summary>
         public bool Over;
+        /// <summary>The door is on the side of the plate's own +X.</summary>
+        public bool DoorAtX;
+        /// <summary>Whose room it is: a number in <see cref="HospitalNames"/>' list (0: nobody's), whether they are a doctor, and whether the name is a paper card in a holder.</summary>
+        public int Person;
+        public bool Doctor, Card;
+        /// <summary>What has happened to it (<see cref="SignWear"/>), and the roll its small differences come from.</summary>
+        public PlateWear Wear;
+        public PlateMark Mark;
+        public bool Dusty;
+        public int Roll;
     }
 
     /// <summary>
@@ -64,7 +74,31 @@ namespace Stealth.Level
                 list.Add(spot);
             }
             Number(l, list);
+            Dress(l, list);
             return list;
+        }
+
+        /// <summary>The names under the plates and what has happened to them. A name goes by its room: two doors, one doctor; a plate over a doorway has none.</summary>
+        static void Dress(LevelLayout l, List<RoomPlateSpot> list)
+        {
+            var style = HospitalNames.StyleOf(l.Seed);
+            var people = HospitalNames.OrderOf(l.Seed);
+            var whose = new Dictionary<int, int>();
+            int next = 0;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var p = list[i];
+                var room = l.Plan.Rooms[p.Room];
+                bool taken = RoomTitles.Taken(l, room);
+                (p.Wear, p.Mark, p.Dusty, p.Roll) = SignWear.Of(l.Seed, i, p.Over, taken);
+                if (style != NameStyle.None && !taken && (room.Type is RoomType.Infirmary or RoomType.Office) && HospitalNames.Personal(room.Post))
+                {
+                    if (!whose.TryGetValue(p.Room, out int person)) whose[p.Room] = person = next < people.Count ? people[next++] : 0;
+                    // (one that swung down hangs where the name would be)
+                    if (!p.Over && p.Wear is not (PlateWear.Hanging or PlateWear.Gone)) { p.Person = person; p.Doctor = HospitalNames.Doctor(room.Post); p.Card = style == NameStyle.Card; }
+                }
+                list[i] = p;
+            }
         }
 
         /// <summary>The first and the last number of a department's rooms on a floor (they run one after another), as a sign writes them: 201–212; empty: it has none there.</summary>
@@ -112,7 +146,7 @@ namespace Stealth.Level
                 if (!Backed(l, d.Floor, on - dir * (HalfWidth + FromCorner), facing) || !Backed(l, d.Floor, on + dir * (HalfWidth + FromCorner), facing)) continue;
                 var mid = on + Vector3.up * (y + PlateY) + face;
                 if (Taken(l, d.Floor, on, dir) || Beside(hung, mid, facing) || Covered(l, d.Floor, mid, facing, dir)) continue;
-                return new RoomPlateSpot { Floor = d.Floor, Position = mid, Facing = facing };
+                return new RoomPlateSpot { Floor = d.Floor, Position = mid, Facing = facing, DoorAtX = side * Vector3.Dot(dir, Vector3.Cross(Vector3.up, facing)) < 0f };
             }
             return new RoomPlateSpot { Floor = d.Floor, Position = new Vector3(d.Position.x, y + OverY, d.Position.z) + face, Facing = facing, Over = true };
         }

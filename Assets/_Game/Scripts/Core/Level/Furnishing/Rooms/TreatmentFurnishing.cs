@@ -15,19 +15,20 @@ namespace Stealth.Level
 
         internal override float Wall(PlanRoom room, GroupSpot s, int roll) => Treatment switch
         {
-            TreatmentKind.Examination => ExaminationWall(s, roll),
+            TreatmentKind.Examination => ExaminationWall(room, s, roll),
             TreatmentKind.Procedure => ProcedureWall(s, roll),
             _ => InfusionWall(s, roll),
         };
 
         // (one of each a room: a treatment room is known by having what it needs, not three monitors in a row — a roll
         // whose piece already stands falls through to the next; nothing left, a bare stretch of wall)
-        float ExaminationWall(GroupSpot s, int roll)
+        float ExaminationWall(PlanRoom room, GroupSpot s, int roll)
         {
             if (roll < 14 && Has(PropKind.MedicineCabinet) == 0) return Cupboard(s);
             if (roll < 24 && Has(PropKind.GuestChair) < 3) return s.Row(PropKind.GuestChair, 2, 0.65f);
             if (roll < 32 && Has(PropKind.WeighingScale) == 0) return s.Single(PropKind.WeighingScale, 0.45f);
-            if (roll < 42 && Has(PropKind.XrayViewer) == 0) return s.Hung(PropKind.XrayViewer, PropFootprints.FootprintOf(PropKind.XrayViewer).width + 0.1f);
+            // (only by those who read bones and heads: it hung in every examination room and said nothing of its doctor)
+            if (roll < 42 && (room.Post is RoomPost.Surgeon or RoomPost.Orthopaedist or RoomPost.Neurologist) && Has(PropKind.XrayViewer) == 0) return s.Hung(PropKind.XrayViewer, PropFootprints.FootprintOf(PropKind.XrayViewer).width + 0.1f);
             if (roll < 52 && Has(PropKind.Cabinet) == 0) { s.Single(PropKind.Cabinet, 0.95f); s.Item(s.P(0, PropFootprints.BackOf(PropKind.Cabinet), CabinetTop)); return 0.95f; }
             if (roll < 60 && Has(PropKind.SupplyCart) == 0) return SupplyCart(s);
             if (roll < 68 && Has(PropKind.VitalsMonitor) == 0) return s.Single(PropKind.VitalsMonitor, 0.7f);

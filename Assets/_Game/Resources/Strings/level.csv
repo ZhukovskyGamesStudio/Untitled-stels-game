@@ -94,5 +94,45 @@ room.staffroom,Ординаторская,Staff room
 room.relatives,Для родственников,Relatives' room
 room.meeting,Переговорная,Meeting room
 room.security,Охрана,Security
-room.isolation,Изолятор,Isolation room
 room.staffonly,Служебное помещение,Staff only
+room.dr,{0},Dr {0}
+person.1,Морозова Е. А.,E. Morozova
+person.2,Лебедев П. Н.,P. Lebedev
+person.3,Зайцева О. В.,O. Zaitseva
+person.4,Громов А. И.,A. Gromov
+person.5,Белова Н. С.,N. Belova
+person.6,Тихонов В. П.,V. Tikhonov
+person.7,Орлова М. Д.,M. Orlova
+person.8,Суворин Г. Л.,G. Suvorin
+person.9,Климова Т. Ю.,T. Klimova
+person.10,Ершов Д. К.,D. Ershov
+person.11,Панина И. Р.,I. Panina
+person.12,Ракитин С. Е.,S. Rakitin
+person.13,Дорохова Л. М.,L. Dorokhova
+person.14,Щукин Б. А.,B. Shchukin
+person.15,Вересова А. О.,A. Veresova
+person.16,Кольцов Ю. В.,Y. Koltsov
+person.17,Самойлова Р. Г.,R. Samoilova
+person.18,Нечаев И. Ф.,I. Nechaev
+person.19,Гуляева В. Н.,V. Gulyaeva
+person.20,Абрамян К. С.,K. Abramyan
+person.21,Юсупова Д. Р.,D. Yusupova
+person.22,Ким С. В.,S. Kim
+person.23,Шевцов О. Т.,O. Shevtsov
+person.24,Рябова Е. Л.,E. Ryabova
+person.25,Мельник П. П.,P. Melnyk
+person.26,Хасанов Т. М.,T. Khasanov
+person.27,Осипова Н. А.,N. Osipova
+person.28,Чернов Л. Д.,L. Chernov
+person.29,Фомина Г. И.,G. Fomina
+person.30,Беридзе Г. Г.,G. Beridze
+person.31,Савельева Ж. В.,Z. Savelyeva
+person.32,Карпенко М. О.,M. Karpenko
+person.33,Лаптева К. И.,K. Lapteva
+person.34,Третьяк Р. Б.,R. Tretyak
+person.35,Жданова С. С.,S. Zhdanova
+person.36,Вольский Э. А.,E. Volsky
+person.37,Игнатова П. М.,P. Ignatova
+person.38,Пак А. Н.,A. Pak
+person.39,Сухова Т. Е.,T. Sukhova
+person.40,Батурин Н. Г.,N. Baturin
