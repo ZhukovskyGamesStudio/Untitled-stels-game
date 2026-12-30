@@ -375,7 +375,7 @@ namespace Stealth.Level
                 s.Add(PropKind.HospitalBed, s.P(0, 0), s.Face);
                 s.Add(PropKind.PrivacyScreen, s.P(1.25f, 0), s.Face + 90f);
                 s.Add(PropKind.IvStand, s.P(-0.8f, -0.6f), s.Face);
-                s.Item(s.P(0, 0.6f, 0.66f));
+                s.Item(s.P(0.1f, -0.05f, 0.69f)); // (flat on every bedding of the bed)
             }
             else
             {   // the examination couch, the drip by it

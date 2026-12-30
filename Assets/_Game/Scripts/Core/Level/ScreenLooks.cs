@@ -23,7 +23,7 @@ namespace Stealth.Level
 
         static readonly HashSet<PropKind> Tvs = new()
         {
-            PropKind.TvStand, PropKind.GamingCorner, PropKind.AvCredenza, PropKind.ArcadeMachine, PropKind.Pinball,
+            PropKind.TvStand, PropKind.WardTv, PropKind.GamingCorner, PropKind.AvCredenza, PropKind.ArcadeMachine, PropKind.Pinball,
         };
 
         static readonly HashSet<PropKind> Computers = new()

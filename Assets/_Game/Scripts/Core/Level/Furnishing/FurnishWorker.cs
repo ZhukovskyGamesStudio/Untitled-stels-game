@@ -41,6 +41,7 @@ namespace Stealth.Level
         protected TreatmentKind Treatment { get => Site.Treatment; set => Site.Treatment = value; }
         protected ClinicLounge Lounge { get => Site.Lounge; set => Site.Lounge = value; }
         protected bool GeneratorPlaced { get => Site.GeneratorPlaced; set => Site.GeneratorPlaced = value; }
+        protected bool BaysUnderWindows { get => Site.BaysUnderWindows; set => Site.BaysUnderWindows = value; }
         protected bool BareIsland { get => Site.BareIsland; set => Site.BareIsland = value; }
         protected bool LabRowsPlaced { get => Site.LabRowsPlaced; set => Site.LabRowsPlaced = value; }
         protected int GroupCount { get => Site.GroupCount; set => Site.GroupCount = value; }

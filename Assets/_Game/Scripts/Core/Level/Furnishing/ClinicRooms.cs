@@ -19,6 +19,37 @@ namespace Stealth.Level
         /// </summary>
         public static MorgueLayout MorgueLayoutOf(int seed) => (MorgueLayout)new System.Random(LevelRandom.Mix(seed, Salt.Morgue, 0)).Next(3);
 
+        /// <summary>A ward no bigger than this may be a private room, one smaller than <see cref="OpenWardArea"/> is never an open ward, m².</summary>
+        public const float PrivateWardArea = 48f, OpenWardArea = 34f;
+        /// <summary>An open ward has a bed for every so many m².</summary>
+        public const float WardAreaPerBed = 10f;
+        /// <summary>A bed bay's length along the wall: the wall unit's (its ends meet the next bay's), metres.</summary>
+        public const float WardBay = 2.4f;
+        /// <summary>How far a television may hang from the foot of the bed it is before, metres.</summary>
+        public const float WardTvNear = 1.2f, WardTvFar = 6f;
+
+        /// <summary>
+        /// What a general hospital's ward is (pure): by the house's seed and the room, a stream of its own. Half the smaller
+        /// rooms of a hospital that puts its doctors' names on plates are private, one in ten of any other's; a long-stay
+        /// hospital's are open wards, elsewhere two bigger rooms in three.
+        /// </summary>
+        public static WardLayout WardLayoutOf(int seed, int room, float area)
+        {
+            int roll = new System.Random(LevelRandom.Mix(seed, Salt.WardLayout, room)).Next(30);
+            bool big = area >= OpenWardArea;
+            if (HospitalProfile.Of(seed).Character == HospitalCharacter.LongStay) return big ? WardLayout.Open : WardLayout.Shared;
+            if (area <= PrivateWardArea && roll < (HospitalNames.StyleOf(seed) == NameStyle.Plate ? 15 : 3)) return WardLayout.Private;
+            return big && roll % 3 != 0 ? WardLayout.Open : WardLayout.Shared;
+        }
+
+        /// <summary>How many beds a ward of a kind should have (pure); its walls may take fewer.</summary>
+        public static int WardBeds(WardLayout kind, float area) => kind switch
+        {
+            WardLayout.Private => 1,
+            WardLayout.Shared => area < 22f ? 1 : area < 40f ? 2 : 3,
+            _ => Mathf.Clamp(Mathf.FloorToInt(area / WardAreaPerBed), 3, 6),
+        };
+
         /// <summary>What a hospital's lab is (pure): by the house's seed and the room, a stream of its own — one in three each.</summary>
         public static LabLayout LabLayoutOf(int seed, int room) => (LabLayout)new System.Random(LevelRandom.Mix(seed, Salt.ClinicLab, room)).Next(3);
 

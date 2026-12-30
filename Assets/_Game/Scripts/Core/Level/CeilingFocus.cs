@@ -51,7 +51,7 @@ namespace Stealth.Level
                 or PropKind.DoubleBed or PropKind.BunkBed or PropKind.Daybed or PropKind.SleepPod or PropKind.Hammock
                 or PropKind.WeightBench or PropKind.PowerCage or PropKind.Treadmill or PropKind.ExerciseBike or PropKind.RowingMachine
                 or PropKind.CableMachine or PropKind.BenchIsland => 2f,
-            PropKind.Sofa or PropKind.SectionalSofa or PropKind.SofaPod or PropKind.StudioCouch or PropKind.WaitingSeats
+            PropKind.Sofa or PropKind.SectionalSofa or PropKind.SofaPod or PropKind.StudioCouch or PropKind.WaitingSeats or PropKind.WardSofa
                 or PropKind.CoffeeTable or PropKind.GamingCorner or PropKind.Aquarium or PropKind.KidsCorner
                 or PropKind.Gurney or PropKind.BodyTrolleyEmpty or PropKind.PharmacyGondola or PropKind.FrameDisplayTower
                 or PropKind.DisplayCase or PropKind.Sculpture => 1f,

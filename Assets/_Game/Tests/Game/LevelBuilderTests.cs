@@ -359,7 +359,7 @@ namespace Stealth.Tests
                     index++;
                     string owner = $"{child.name}#{index}@{child.position}";
                     // (a bed's privacy curtain, the theatre's lamps and the ICU's ceiling boom hang round and over the furniture on purpose: no collider, not probed)
-                    if (child.name is nameof(PropKind.BedCurtain) or nameof(PropKind.SurgicalLights) or nameof(PropKind.IcuBoom)) continue;
+                    if (child.name is nameof(PropKind.BedCurtain) or nameof(PropKind.BedCurtainOpen) or nameof(PropKind.SurgicalLights) or nameof(PropKind.IcuBoom)) continue;
                     if (child.name == "Window" || System.Enum.TryParse<PropKind>(child.name, out _))
                     {
                         foreach (var mf in child.GetComponentsInChildren<MeshFilter>())

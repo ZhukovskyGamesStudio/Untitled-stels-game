@@ -84,7 +84,10 @@ DESIGNED = ("chair", "armchair", "sofa", "trash_bin", "water_cooler", "desk", "s
             "frame_display_wall", "frame_display_tower",
             "dental_lab_bench", "plaster_unit", "milling_unit", "panoramic_xray", "cbct_scanner", "glazing_bench", "lens_edger", "lens_tray_rack", "oct_table", "fundus_table", "visual_field_analyzer", "ophthalmic_microscope", "phaco_machine", "recovery_recliner",
             # a general hospital's specialists (hospital_doctors_a/b/c.py)
-            "ecg_cart", "ultrasound_machine", "magnifier_lamp", "ent_chair", "ent_unit", "baby_scale", "anatomy_skeleton", "plaster_trolley", "wall_bars")
+            "ecg_cart", "ultrasound_machine", "magnifier_lamp", "ent_chair", "ent_unit", "baby_scale", "anatomy_skeleton", "plaster_trolley", "wall_bars",
+            # a general hospital's wards (hospital_ward_bed.py, hospital_ward_bay.py)
+            "ward_bedding_made", "ward_bedding_turned", "ward_bedding_stripped", "bedside_locker", "ward_sofa",
+            "ward_headwall", "bed_curtain", "bed_curtain_open", "ward_tv", "ward_wardrobe")
 # Pieces a style leaves to its model family (none now: the bookshelf, left to its family for the printed books, is one
 # designed model for every style - office_shelves.py)
 LEFT = {}

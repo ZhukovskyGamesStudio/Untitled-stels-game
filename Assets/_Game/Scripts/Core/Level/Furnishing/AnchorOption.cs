@@ -74,6 +74,12 @@ namespace Stealth.Level
         /// to end, one); the staff's lockers.
         /// </summary>
         public const int LoungeTv = 1, LoungeTvBare = 2, LoungeKitchen = 3, LoungeKitchenSmall = 4, LoungeSofa = 5, LoungeSeats = 6, LoungeSeatsOne = 7, LoungeLockers = 8;
+        /// <summary>
+        /// A general hospital's ward (<see cref="WardLayout"/>; <see cref="AnchorPlacer"/>, Ward): three bed bays end to end, two, one
+        /// (each the bed under its length of wall unit, its curtain, the bedside locker, a chair); the bed and a short headwall
+        /// where no bay fits; the visitor's sofa, the patient's wardrobe.
+        /// </summary>
+        public const int WardThree = 0, WardTwo = 1, WardOne = 2, WardBare = 3, WardSofa = 4, WardWardrobe = 5;
         /// <summary>A hospital's dirty utility (<see cref="UtilityRoomFurnishing"/>): the sluice's steel sink.</summary>
         public const int Sluice = 0;
         /// <summary>A flat's bathroom: the bath, then the toilet with the basin.</summary>

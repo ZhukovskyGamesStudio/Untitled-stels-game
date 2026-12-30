@@ -21,6 +21,8 @@ namespace Stealth.Level
         [SerializeField] internal Material[] AccentPalette = new Material[0];
         [Tooltip("Every part painted on its own (a row of books in many colours) instead of the whole variant in one.")]
         [SerializeField] internal bool PerPart;
+        [Tooltip("The slots are part of the model (a bed's bedding): a style's model in its place hides them with it.")]
+        [SerializeField] internal bool OfTheModel;
         [Tooltip("The piece's frame (shelves): while a style shows a model of its own for it, the slots hide and Own shows.")]
         [SerializeField] internal MeshFilter Frame;
         [Tooltip("The model's own contents (its baked-in books), shown only where a style's own model replaces the frame.")]

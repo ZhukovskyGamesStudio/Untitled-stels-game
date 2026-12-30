@@ -1,6 +1,6 @@
 """The hospital's ward and corridor pieces modelled as the things they are (skill designed-model): the patient
 stretcher (PropKind.Gurney), the ward's nurse station counter (NurseStationDesk), the waiting room's beam seating
-(WaitingSeats) and the drip stand (IvStand). They match the ward bed (home_beds.hospital_bed): white powder-coated
+(WaitingSeats) and the drip stand (IvStand). They match the ward bed (hospital_ward_bed.hospital_bed): white powder-coated
 frames, dark moulded plastic under them, a blue wipe-clean mattress and pale cloth on it, bright steel tube.
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/hospital_ward.py -- Assets/_Game/Art/Models [--only a,b]

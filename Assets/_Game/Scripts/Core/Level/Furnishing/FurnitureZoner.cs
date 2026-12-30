@@ -46,6 +46,7 @@ namespace Stealth.Level
             PropKind.Credenza, PropKind.AvCredenza, PropKind.HallBench, PropKind.TireRack, PropKind.PaintRack, PropKind.StorageRack,
             PropKind.SurgicalTable, PropKind.SurgicalLights, PropKind.CtScanner, PropKind.XrayMachine, PropKind.Fridge, PropKind.AutopsyTable, PropKind.AutopsyTableCovered,
             PropKind.RoundTable, PropKind.NurseStationDesk, PropKind.HospitalBed, PropKind.BedHeadwall, PropKind.WaitingSeats,
+            PropKind.WardHeadwall, PropKind.BedsideLocker, PropKind.BedCurtain, PropKind.BedCurtainOpen, PropKind.WardSofa, PropKind.WardTv, PropKind.WardWardrobe,
             PropKind.LiftCar, PropKind.LiftEmpty, PropKind.CarParked, PropKind.CarHoodOpen, PropKind.CarOnStands,
             PropKind.PharmacyCounter, PropKind.PharmacyCounterBow, PropKind.PharmacyShelf, PropKind.PharmacyShelfWood, PropKind.PharmacyGondola,
             PropKind.PharmacySteelShelf, PropKind.PharmacyTable, PropKind.DrugDispenser,
@@ -55,9 +56,9 @@ namespace Stealth.Level
             PropKind.EyeExamUnit, PropKind.VisionChart, PropKind.OpticalReception, PropKind.FrameDisplayWall, // (an eye clinic's own: the unit and its chart are the room)
         };
 
-        /// <summary>The room takes the furniture of its zone: not a corridor, a hospital floor's landmark (it stays what it is), the robots' own rooms, the intensive care, the archive and the prison (only their own pieces), the vault, the shop's bays and booth (the cars there are the robots' work already), nor the test house of every room type.</summary>
+        /// <summary>The room takes the furniture of its zone: not a corridor, a hospital floor's landmark (it stays what it is), the robots' own rooms, a ward, the intensive care, the archive and the prison (only their own pieces), the vault, the shop's bays and booth (the cars there are the robots' work already), nor the test house of every room type.</summary>
         bool Zoned(PlanRoom room) => Layout.Zones != null && Layout.Kind != HouseKind.TestRooms && !RoomTraits.Circulation(room.Type) && room.Landmark == Landmark.None
-            && room.Id != Layout.VaultRoom && room.Type is not (RoomType.ChargingStation or RoomType.Storage or RoomType.IntensiveCare or RoomType.Archive or RoomType.CleanUtility or RoomType.DirtyUtility or RoomType.Prison)
+            && room.Id != Layout.VaultRoom && room.Type is not (RoomType.ChargingStation or RoomType.Storage or RoomType.Ward or RoomType.IntensiveCare or RoomType.Archive or RoomType.CleanUtility or RoomType.DirtyUtility or RoomType.Prison)
             && !(Layout.PlanKind == HouseKind.Garage && room.Type is RoomType.Workshop or RoomType.PaintBooth);
 
         /// <summary>

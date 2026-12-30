@@ -359,6 +359,33 @@ namespace Stealth.EditorTools
             v.Slots = slots.ToArray();
         }
 
+        /// <summary>
+        /// A ward bed's bedding (<see cref="PropVariants"/>; hospital_ward_bed.py): made up, thrown back by the one who left it,
+        /// stripped to the mattress with the clean linen on it. Made up is what shows on a bed nobody dressed.
+        /// </summary>
+        internal static void Bedding(GameObject root)
+        {
+            var files = new[] { "ward_bedding_made", "ward_bedding_turned", "ward_bedding_stripped" };
+            if (!files.All(RoomsBuilder.HasModel)) { Debug.LogWarning("[Builder] no ward bedding models yet (Tools/Blender/hospital_ward_bed.py)"); return; }
+            var v = root.AddComponent<PropVariants>();
+            v.Empty = 0f;
+            v.OfTheModel = true;
+            var slot = new GameObject("Bedding").transform;
+            slot.SetParent(root.transform, false);
+            // (a made bed twice as often as either other: a variant is picked evenly)
+            foreach (var file in new[] { files[0], files[0], files[1], files[2] })
+            {
+                var g = Model(file);
+                g.name = file;
+                g.transform.SetParent(slot, false);
+                Paint(g, "Ceiling", "Ceiling", "Metal");
+                // (what lies on the bed lies on the blanket, not in it)
+                foreach (var mf in g.GetComponentsInChildren<MeshFilter>(true)) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+                g.SetActive(slot.childCount == 1);
+            }
+            v.Slots = new[] { slot };
+        }
+
         /// <summary>A model's bounds in its own frame (origin at its bottom middle for the variants).</summary>
         static Bounds ModelBounds(string file)
         {

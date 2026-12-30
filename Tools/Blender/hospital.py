@@ -1,4 +1,4 @@
-"""The hospital location: a ward (bed head unit, privacy curtain), the nurse station, the corridors (gurney, medication
+"""The hospital location: a ward (bed head unit; the curtain: hospital_ward_bay.py), the nurse station, the corridors (gurney, medication
 cart, linen cart, beam seating, vital-signs monitor, hand sanitizer), the operating room (operating table, twin
 surgical lights, anaesthesia workstation, back table with a Mayo stand, scrub sink) and imaging (X-ray room, CT scanner).
 Shapes follow real equipment: headwall units with gas outlets, ceiling-hung cubicle tracks, crash-style carts,
@@ -10,7 +10,7 @@ Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet
 
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of the
 footprint. Wall pieces (bed_headwall, scrub_sink, hand_sanitizer) keep their real height, the back face flush with the
-footprint's back (Blender +y). Ceiling pieces (bed_curtain, surgical_lights, the X-ray column) reach z 2.77: 2 cm into
+footprint's back (Blender +y). Ceiling pieces (surgical_lights, the X-ray column) reach z 2.77: 2 cm into
 the 2.75 m ceiling (LevelMetrics.WallHeight), so no face shares the ceiling's plane — and no more: over it runs the
 crawl void, where a duct may be. Object names are material roles: Body (main colour), Accent
 (rubber, dark plastic, second colour), Trim (chrome, steel, glass), Eye (glows: screens, lamp faces).
@@ -275,29 +275,7 @@ def model_bed_headwall():
     return export("bed_headwall")
 
 
-def model_bed_curtain():
-    """Privacy curtain round a bed: an L-shaped cubicle track (2.3 m along the bed on +x, round the corner, 1.0 m across
-    the foot) hanging from the ceiling on two drop rods with ceiling plates; the curtain half drawn — from the head
-    wall along the bed and a little way round the corner — pleated, a mesh band at the top, the hem 0.35 m over the
-    floor. Origin: the middle of the bed area; the open side is -x."""
-    p = Parts()
-    zt = 2.57
-    plan = l_track(0.6, 1.16, -1.15, -0.4)
-    path = polyline(plan)
-    total = path[-1][1]
-    p.add("Trim", s.tube([(x, y, zt) for x, y in plan], 0.014, smooth=False, res=1))
-    for (x, y) in (plan[0], plan[-1]):
-        p.add("Trim", s.rcyl(0.02, 0.04, (x, y, zt), seg=10, r=0.004, bevel_seg=1))
-    for t in (0.75, total - 0.45):
-        c, _ = path_at(path, t)
-        p.add("Trim", s.rcyl(0.007, CEIL - zt, (c.x, c.y, (CEIL + zt) / 2), seg=8, r=0.002, bevel_seg=1),
-              s.rcyl(0.04, 0.025, (c.x, c.y, CEIL - 0.0125), seg=14, r=0.005, bevel_seg=1))
-    t1 = 2.75   # how far the curtain is drawn along the track
-    amp, period = 0.035, 0.16
-    p.add("Body", pleated(path, 0.01, t1, 0.35, 2.125, amp * 1.25, amp * 0.8, period, 0.012, rows=2))
-    p.add("Trim", pleated(path, 0.013, t1 - 0.003, 2.12, zt + 0.004, amp * 0.8, amp * 0.3, period, 0.008, rows=2))
-    p.finish()
-    return export("bed_curtain")
+# (bed_curtain moved to hospital_ward_bay.py, with bed_curtain_open: it imports l_track, polyline and path_at from here)
 
 
 def model_medication_cart():
@@ -780,7 +758,6 @@ def model_med_workstation():
 
 MODELS = {
     "bed_headwall": model_bed_headwall,
-    "bed_curtain": model_bed_curtain,
     "medication_cart": model_medication_cart,
     "linen_cart": model_linen_cart,
     "anesthesia_machine": model_anesthesia_machine,

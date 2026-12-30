@@ -28,10 +28,12 @@ namespace Stealth.Level
 
         float RecoveryWall(GroupSpot s, int roll)
         {
-            if (roll < 22) return s.Single(PropKind.GuestChair, 0.7f);
-            if (roll < 40) return s.Single(PropKind.VitalsMonitor, 0.7f);
-            if (roll < 56) { s.Single(PropKind.Cabinet, 0.95f); s.Item(s.P(0, PropFootprints.BackOf(PropKind.Cabinet), CabinetTop)); return 0.95f; }
-            if (roll < 68) return s.Single(PropKind.IvStand, 0.5f);
+            // (a few of each, by the recliners: six monitors in a row round an empty floor read as a store)
+            int seats = Mathf.Max(1, Has(PropKind.RecoveryRecliner));
+            if (roll < 22) return Has(PropKind.GuestChair) <= seats ? s.Single(PropKind.GuestChair, 0.7f) : 0f;
+            if (roll < 40) return Has(PropKind.VitalsMonitor) < (seats + 1) / 2 ? s.Single(PropKind.VitalsMonitor, 0.7f) : 0f;
+            if (roll < 56) return Has(PropKind.LouvredCupboard) < 2 ? s.Single(PropKind.LouvredCupboard, PropFootprints.FootprintOf(PropKind.LouvredCupboard).width + 0.05f) : 0f;
+            if (roll < 68) return Has(PropKind.IvStand) < seats ? s.Single(PropKind.IvStand, 0.5f) : 0f;
             if (roll < 78) return s.Single(PropKind.Wheelchair, 0.75f);
             if (roll < 88) return s.Hung(PropKind.HandSanitizer, 0.3f);
             return s.Single(PropKind.WaterCooler, 0.5f);

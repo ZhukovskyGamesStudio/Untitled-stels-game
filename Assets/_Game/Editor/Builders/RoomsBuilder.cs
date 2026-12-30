@@ -316,6 +316,13 @@ namespace Stealth.EditorTools
             (PropKind.AnatomySkeleton, "anatomy_skeleton", "Metal", "PropAccent", "Metal", "IndicatorOff"),
             (PropKind.PlasterTrolley, "plaster_trolley", "Metal", "PropAccent", "Metal", "IndicatorOff"),
             (PropKind.WallBars, "wall_bars", "Metal", "PropAccent", "Metal", "IndicatorOff"),
+            // a general hospital's wards (hospital_ward_bed.py, hospital_ward_bay.py)
+            (PropKind.WardHeadwall, "ward_headwall", "Metal", "PropAccent", "Metal", "IndicatorOff"),
+            (PropKind.BedsideLocker, "bedside_locker", "Metal", "PropAccent", "Metal", "IndicatorOff"),
+            (PropKind.BedCurtainOpen, "bed_curtain_open", "Curtain", "Metal", "Metal", "IndicatorOff"),
+            (PropKind.WardSofa, "ward_sofa", "Metal", "PropAccent", "Metal", "IndicatorOff"),
+            (PropKind.WardTv, "ward_tv", "Metal", "PropAccent", "Metal", "PropScreen"),
+            (PropKind.WardWardrobe, "ward_wardrobe", "Metal", "PropAccent", "Metal", "IndicatorOff"),
             // the apartment block (Tools/Blender/apartments.py)
             (PropKind.DoubleBed, "double_bed", "Wood", "Fabric", "Metal", "PropScreen"),
             (PropKind.Wardrobe, "wardrobe", "Wood", "Metal", "Metal", "PropScreen"),
@@ -337,6 +344,7 @@ namespace Stealth.EditorTools
         /// <summary>Kinds hung on a wall or standing on a counter: no collider (nothing walks into them, nothing stands on them).</summary>
         static readonly HashSet<PropKind> NoCollider = new() { PropKind.Microwave, PropKind.HandDryer, PropKind.AcousticPanel, PropKind.DartBoard, PropKind.AreaRug,
             PropKind.BayLines, PropKind.HoseReel, PropKind.BedHeadwall, PropKind.BedCurtain, PropKind.SurgicalLights, PropKind.HandSanitizer,
+            PropKind.WardHeadwall, PropKind.BedCurtainOpen, PropKind.WardTv,
             PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer, PropKind.IcuBoom };
 
         /// <summary>
@@ -395,6 +403,8 @@ namespace Stealth.EditorTools
                     if (kind == PropKind.MagazineRack) FillerBuilder.SpotStandIns(go, "magazine"); // a muted magazine in every slot the real one is not in
                     if (kind == PropKind.ShoeRack) FillerBuilder.ShoeRackSpots(go);             // the real boots on top (nothing grey on the tiers)
                     // (no garments on the hall's hooks: they looked like things to take)
+                    if (kind == PropKind.HospitalBed) VariantsBuilder.Bedding(go);
+                    HouseAccents(go);
                     OwnLamp(go, kind);
                     if (kind == PropKind.SideTable) SwitchedLamp(go);
                     if (WorkLights.TryGetValue(kind, out var work)) WorkLightOn(go, work);
@@ -408,6 +418,24 @@ namespace Stealth.EditorTools
             if (art.RoomProps != null && art.RoomProps.Length == list.Count && art.RoomProps.Zip(list, (a, b) => a.Kind == b.Kind && Of(a) == Of(b) && Of(a) != null).All(x => x)) return;
             art.RoomProps = list.ToArray();
             EditorUtility.SetDirty(art);
+        }
+
+        /// <summary>
+        /// The parts named AccentHouse… in the house's one accent (<see cref="Stealth.Level.AccentParts"/>): cloth where it is a
+        /// curtain or a throw, vinyl on a seat, moulded plastic else; painted in the first finish's here.
+        /// </summary>
+        static void HouseAccents(GameObject go)
+        {
+            var parts = new List<Stealth.Level.AccentParts.Part>();
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!r.name.StartsWith("AccentHouse")) continue;
+                string made = r.name.StartsWith("AccentHouseCurtain") || r.name.StartsWith("AccentHouseThrow") ? "WardCloth" : r.name.StartsWith("AccentHouseVinyl") ? "WardVinyl" : "WardPlastic";
+                var colours = MaterialsBuilder.HouseAccentNames.Select(n => M(made + n)).ToArray();
+                r.sharedMaterial = colours[0];
+                parts.Add(new Stealth.Level.AccentParts.Part { Renderer = r, Colours = colours });
+            }
+            if (parts.Count > 0) go.AddComponent<Stealth.Level.AccentParts>().Parts = parts.ToArray();
         }
 
         /// <summary>

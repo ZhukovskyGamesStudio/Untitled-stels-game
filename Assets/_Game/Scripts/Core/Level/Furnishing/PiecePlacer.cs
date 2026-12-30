@@ -45,8 +45,8 @@ namespace Stealth.Level
                     var p = b.Pieces[i];
                     bool tall = PropFootprints.Tall.Contains(p.Kind), hangs = PropFootprints.OnWall.Contains(p.Kind);
                     if ((!tall && !hangs) || !Windows[f].Overlaps(PropFootprints.FootAt(p.Kind, p.Pos, p.Yaw))) continue;
-                    // (an intensive care bed's curtain runs on a ceiling track: over a window it is left out, not the bed with it)
-                    if (tall && p.Kind == PropKind.BedCurtain && room.Type == RoomType.IntensiveCare && i > 0) { b.Pieces.RemoveAt(i); continue; }
+                    // (a bed's curtain runs on a ceiling track: over a window it is left out, not the bed with it)
+                    if (tall && p.Kind is PropKind.BedCurtain or PropKind.BedCurtainOpen && room.Type is RoomType.IntensiveCare or RoomType.Ward && i > 0) { b.Pieces.RemoveAt(i); continue; }
                     if (tall || i == 0) return WalkReport.No("before a window");
                     b.Pieces.RemoveAt(i);
                 }

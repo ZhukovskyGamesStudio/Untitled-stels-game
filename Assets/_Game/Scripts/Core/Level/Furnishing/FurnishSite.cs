@@ -62,6 +62,8 @@ namespace Stealth.Level
         internal RoomPost Post;
         /// <summary>What the treatment room being furnished is (a general hospital's; <see cref="ClinicRooms.TreatmentKindOf"/>).</summary>
         internal TreatmentKind Treatment;
+        /// <summary>A ward's bed bays may stand under a window (<see cref="AnchorPlacer"/>, Ward: only after the walls without one).</summary>
+        internal bool BaysUnderWindows;
         /// <summary>What the lounge being furnished is (a hospital's; <see cref="ClinicRooms.LoungeOf"/>).</summary>
         internal ClinicLounge Lounge;
         /// <summary>The charging room being furnished got its generator.</summary>

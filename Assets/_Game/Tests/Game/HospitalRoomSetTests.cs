@@ -58,6 +58,70 @@ namespace Stealth.Tests
             }
         }
 
+        /// <summary>
+        /// User, 2026-12-30: a ward is told by its beds. A general hospital's has as many bays as its kind and its size ask for, or
+        /// nearly; every bed under its wall unit with its locker; one television, one sofa at most, and no office furniture.
+        /// </summary>
+        [Test]
+        public void WardsAreRowsOfBedBays()
+        {
+            int wards = 0, wanted = 0, stand = 0, screens = 0, quiet = 0, units = 0, lockers = 0;
+            var seen = new System.Text.StringBuilder();
+            foreach (var l in GeneralHospitals())
+                foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Ward && !Taken(l, r)))
+                {
+                    var kinds = In(l, r);
+                    var kind = ClinicRooms.WardLayoutOf(l.Seed, r.Id, r.Area);
+                    int beds = kinds.Count(k => k == PropKind.HospitalBed), want = ClinicRooms.WardBeds(kind, r.Area);
+                    string line = $"{l.Seed}/{l.LevelIndex} {kind} ward {r.Id}, {r.Area:0} m² {r.Bounds.width:0.0}×{r.Bounds.height:0.0}: {beds} of {want} beds; {string.Join(", ", kinds.GroupBy(k => k).Select(g => $"{g.Key} {g.Count()}"))}";
+                    seen.AppendLine(line);
+                    wards++;
+                    wanted += want;
+                    stand += beds;
+                    foreach (var bed in l.Props.Where(p => p.Kind == PropKind.HospitalBed && l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r))
+                    {
+                        bool Near(PropKind k) => l.Props.Any(p => p.Kind == k && Mathf.Abs(p.Position.y - bed.Position.y) < 0.1f && Mathf.Abs(Mathf.DeltaAngle(p.RotationY, bed.RotationY)) < 1f
+                            && Vector3.Distance(p.Position, bed.Position) < ClinicRooms.WardBay / 2f + 0.3f);
+                        if (Near(PropKind.WardHeadwall)) units++;
+                        if (Near(PropKind.BedsideLocker)) lockers++;
+                    }
+                    Assert.LessOrEqual(beds, want, line);
+                    Assert.LessOrEqual(kinds.Count(k => k == PropKind.WardTv), 1, line);
+                    Assert.LessOrEqual(kinds.Count(k => k == PropKind.WardSofa), 1, line);
+                    Assert.LessOrEqual(kinds.Count(k => k == PropKind.GuestChair), 2 * Mathf.Max(1, beds) + 1, $"chairs like a store's: {line}");
+                    Assert.LessOrEqual(kinds.Count(k => k == PropKind.VitalsMonitor), Mathf.Max(1, beds) + 1, $"monitors like a store's: {line}");
+                    Assert.IsFalse(kinds.Any(k => k is PropKind.FilingCabinet or PropKind.Cabinet or PropKind.NightTable), $"an office's or a home's piece: {line}");
+                    if (kind == WardLayout.Open) { Assert.IsFalse(kinds.Contains(PropKind.WardTv) || kinds.Contains(PropKind.WardSofa), line); continue; }
+                    quiet++;
+                    if (kinds.Contains(PropKind.WardTv)) screens++;
+                }
+            TestContext.WriteLine($"{units} wall units and {lockers} lockers by {stand} of {wanted} beds in {wards} wards, {screens} of {quiet} private and shared ones with a television\n{seen}");
+            Assert.Greater(wards, 8, "wards in the test hospitals");
+            Assert.GreaterOrEqual(units, stand * 0.7f, "beds with their wall unit");
+            Assert.GreaterOrEqual(lockers, stand * 0.9f, "beds with their locker");
+            Assert.GreaterOrEqual(screens, quiet * 0.5f, "private and shared wards with a television");
+            Assert.GreaterOrEqual(stand, wanted * 0.7f, $"beds: {seen}");
+        }
+
+        [Test]
+        public void AWardsKindComesByTheSeedTheRoomAndItsSize()
+        {
+            var kinds = new HashSet<WardLayout>();
+            for (int seed = 1; seed <= 60; seed++)
+            {
+                var kind = ClinicRooms.WardLayoutOf(seed, 7, 44f);
+                Assert.AreEqual(kind, ClinicRooms.WardLayoutOf(seed, 7, 44f), "the same for every peer");
+                kinds.Add(kind);
+                Assert.AreNotEqual(WardLayout.Open, ClinicRooms.WardLayoutOf(seed, 7, ClinicRooms.OpenWardArea - 1f), "a small room is no open ward");
+                Assert.AreNotEqual(WardLayout.Private, ClinicRooms.WardLayoutOf(seed, 7, ClinicRooms.PrivateWardArea + 1f), "one bed in a hall");
+                if (HospitalProfile.Of(seed).Character == HospitalCharacter.LongStay) Assert.AreEqual(WardLayout.Open, kind, "a long-stay hospital's wards are open");
+            }
+            Assert.AreEqual(3, kinds.Count, "every kind of ward comes up");
+            Assert.AreEqual(1, ClinicRooms.WardBeds(WardLayout.Private, 40f));
+            Assert.AreEqual(2, ClinicRooms.WardBeds(WardLayout.Shared, 30f));
+            Assert.AreEqual(6, ClinicRooms.WardBeds(WardLayout.Open, 90f), "no more beds than six in the biggest");
+        }
+
         [Test]
         public void ATreatmentRoomsKindComesByTheSeedAndTheRoom()
         {

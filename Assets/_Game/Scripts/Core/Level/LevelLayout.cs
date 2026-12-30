@@ -165,7 +165,11 @@ namespace Stealth.Level
         // a general hospital's specialists (HospitalPosts; Tools/Blender/hospital_doctors_a/b/c.py): the cardiologist's ECG machine on its
         // trolley, the ultrasound scanner, the dermatologist's magnifying lamp; the ENT doctor's chair and treatment unit, the
         // paediatrician's changing table with its scale; the orthopaedist's skeleton and plaster trolley, the physiotherapist's wall bars
-        EcgCart, UltrasoundMachine, MagnifierLamp, EntChair, EntUnit, BabyScale, AnatomySkeleton, PlasterTrolley, WallBars }
+        EcgCart, UltrasoundMachine, MagnifierLamp, EntChair, EntUnit, BabyScale, AnatomySkeleton, PlasterTrolley, WallBars,
+        // a general hospital's wards (Tools/Blender/hospital_ward_bed.py, hospital_ward_bay.py): a bed bay's length of wall — the
+        // panel and the service strip over it, end to end with the next —, the bedside locker, the curtain pushed together at the
+        // bed's head; the visitor's sofa, the television on its wall arm, the patient's wardrobe
+        WardHeadwall, BedsideLocker, BedCurtainOpen, WardSofa, WardTv, WardWardrobe }
 
     /// <summary>The house's main job, optional, known from the sewer already: a vault behind three locks, or a hostage in a cage.</summary>
     public enum ObjectiveKind : byte { None, Vault, Hostage, Conspiracy }

@@ -26,7 +26,7 @@ namespace Stealth.Level
             PropKind.FumeHood, PropKind.GamingCorner, PropKind.Stove, PropKind.Microwave, PropKind.WashingMachine, PropKind.KitchenIsland,
             PropKind.ClinicBench, PropKind.MedFridge, // (2026-12-04 play: they looked like storage and did not open)
             PropKind.MorgueCooler, PropKind.MorgueCoolerSmall, PropKind.LabFreezer, PropKind.DrugDispenser, PropKind.LouvredCupboard, PropKind.AdvancedPc,
-            PropKind.IcuCrashCart,
+            PropKind.IcuCrashCart, PropKind.BedsideLocker, PropKind.WardWardrobe,
             // (2026-12-14 play: the new hospital rooms' casework showed doors and drawers that did not open)
             PropKind.DentalCounter, PropKind.DentalCart, PropKind.DentalReception, PropKind.DentalLabBench, PropKind.PlasterUnit,
             PropKind.OpticalReception, PropKind.TrialLensCabinet, PropKind.GlazingBench, PropKind.LensEdger,
@@ -67,7 +67,7 @@ namespace Stealth.Level
         /// </summary>
         public static float OpenReach(PropKind k) =>
             k is PropKind.ToiletStall ? 0.62f :
-            k is PropKind.Wardrobe or PropKind.Fridge or PropKind.MedFridge or PropKind.PantryCabinet or PropKind.Lockers or PropKind.Safe or
+            k is PropKind.Wardrobe or PropKind.WardWardrobe or PropKind.Fridge or PropKind.MedFridge or PropKind.PantryCabinet or PropKind.Lockers or PropKind.Safe or
                 PropKind.MorgueCooler or PropKind.MorgueCoolerSmall or PropKind.LabFreezer or PropKind.LouvredCupboard or PropKind.ReagentShelf or PropKind.PharmacyShelfWood or PropKind.LensEdger ? 0.55f :
             k is PropKind.DrugDispenser ? 0.75f : // (its cabinet's one wide door)
             Faced.Contains(k) ? 0.7f : 0.45f;
@@ -93,7 +93,7 @@ namespace Stealth.Level
         {
             if (Shoved.Contains(other)) return false;
             if (other is PropKind.AreaRug or PropKind.BayLines or PropKind.DeskLamp or PropKind.CoffeeMachine or PropKind.Microwave or PropKind.Hatch
-                or PropKind.ShaftHatch or PropKind.BedCurtain or PropKind.SurgicalLights or PropKind.IcuBoom) return false;
+                or PropKind.ShaftHatch or PropKind.BedCurtain or PropKind.BedCurtainOpen or PropKind.SurgicalLights or PropKind.IcuBoom) return false;
             bool otherHigh = OpensHigh(other) || PropFootprints.OnWall.Contains(other) || PropFootprints.Hung.Contains(other);
             if (OpensHigh(opener)) return otherHigh || PropFootprints.Tall.Contains(other);
             return !otherHigh;

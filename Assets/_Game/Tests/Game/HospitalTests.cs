@@ -144,9 +144,9 @@ namespace Stealth.Tests
                 string name = $"{l.Seed}/{l.LevelIndex}";
                 IEnumerable<PropKind> In(PlanRoom r) => l.Props.Where(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == r).Select(p => p.Kind);
                 var wards = l.Rooms.Where(r => r.Type == RoomType.Ward).ToList();
-                int withBeds = wards.Count(r => In(r).Contains(PropKind.HospitalBed) && In(r).Contains(PropKind.BedHeadwall));
-                Assert.GreaterOrEqual(withBeds, wards.Count * 0.5f, $"{name}: beds with their headwalls in the patient rooms ({withBeds} of {wards.Count})");
-                Assert.IsTrue(l.Props.Any(p => p.Kind == PropKind.BedCurtain), $"{name}: privacy curtains round the beds");
+                int withBeds = wards.Count(r => In(r).Contains(PropKind.HospitalBed) && In(r).Any(k => k is PropKind.WardHeadwall or PropKind.BedHeadwall));
+                Assert.GreaterOrEqual(withBeds, wards.Count * 0.6f, $"{name}: beds with their headwalls in the patient rooms ({withBeds} of {wards.Count})");
+                Assert.IsTrue(l.Props.Any(p => p.Kind is PropKind.BedCurtain or PropKind.BedCurtainOpen), $"{name}: privacy curtains round the beds");
                 foreach (var r in l.Rooms.Where(r => r.Type == RoomType.NurseStation)) { counters++; if (In(r).Contains(PropKind.NurseStationDesk)) withCounter++; }
                 foreach (var r in l.Rooms.Where(r => r.Type == RoomType.Operating))
                 {
@@ -537,7 +537,7 @@ namespace Stealth.Tests
                             break;
                         case RoomType.Ward:
                             wards++;
-                            Assert.IsFalse(kinds.Any(k => k is PropKind.HospitalBed or PropKind.BedHeadwall), $"{Line()}: an overnight bed in a day clinic");
+                            Assert.IsFalse(kinds.Any(k => k is PropKind.HospitalBed or PropKind.BedHeadwall or PropKind.WardHeadwall), $"{Line()}: an overnight bed in a day clinic");
                             if (kinds.Contains(PropKind.RecoveryRecliner)) wardsOwn++;
                             break;
                     }

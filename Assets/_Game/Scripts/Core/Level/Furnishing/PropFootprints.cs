@@ -352,6 +352,13 @@ namespace Stealth.Level
             [PropKind.AnatomySkeleton] = Rect.MinMaxRect(-0.281f, -0.282f, 0.281f, 0.282f),
             [PropKind.PlasterTrolley] = Rect.MinMaxRect(-0.407f, -0.244f, 0.407f, 0.244f),
             [PropKind.WallBars] = Rect.MinMaxRect(-0.8f, -0.092f, 0.8f, 0.09f),
+            // a general hospital's wards (Tools/Blender/hospital_ward_bed.py, hospital_ward_bay.py)
+            [PropKind.WardHeadwall] = Rect.MinMaxRect(-1.2f, -0.18f, 1.2f, 0.171f), // (its ends meet the next bay's)
+            [PropKind.BedsideLocker] = Rect.MinMaxRect(-0.24f, -0.234f, 0.24f, 0.234f),
+            [PropKind.BedCurtainOpen] = Rect.MinMaxRect(-0.65f, -1.18f, 0.42f, 1.2f), // (the track is the drawn one's)
+            [PropKind.WardSofa] = Rect.MinMaxRect(-0.875f, -0.4f, 0.875f, 0.4f),
+            [PropKind.WardTv] = Rect.MinMaxRect(-0.36f, -0.15f, 0.36f, 0.102f),
+            [PropKind.WardWardrobe] = Rect.MinMaxRect(-0.45f, -0.275f, 0.45f, 0.275f),
             // the apartment block (Tools/Blender/apartments.py)
             [PropKind.DoubleBed] = Rect.MinMaxRect(-0.8f, -1.025f, 0.8f, 1.025f),
             [PropKind.Wardrobe] = Rect.MinMaxRect(-0.6f, -0.3f, 0.6f, 0.31f),
@@ -368,7 +375,7 @@ namespace Stealth.Level
 
         /// <summary>Round-2 pieces hung on a wall (a clock, a board, a cabinet): no footprint on the floor to walk into.</summary>
         internal static readonly HashSet<PropKind> Hung = new() { PropKind.WallClock, PropKind.ProjectorScreen, PropKind.ChangingTable, PropKind.TowelDispenser, PropKind.FireCabinet, PropKind.NoticeBoard, PropKind.MapBoard, PropKind.AlarmPanel, PropKind.DefibCabinet,
-            PropKind.HoseReel, PropKind.BedHeadwall, PropKind.BedCurtain, PropKind.SurgicalLights, PropKind.HandSanitizer,
+            PropKind.HoseReel, PropKind.BedHeadwall, PropKind.WardHeadwall, PropKind.WardTv, PropKind.BedCurtain, PropKind.BedCurtainOpen, PropKind.SurgicalLights, PropKind.HandSanitizer,
             PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer, PropKind.IcuBoom, PropKind.XrayArm, PropKind.VisionChart };
 
         /// <summary>
@@ -388,7 +395,7 @@ namespace Stealth.Level
             PropKind.Pinball, PropKind.MedTable, PropKind.Workbench, PropKind.StorageRack,
             PropKind.ChargingDock, PropKind.BatteryStack, PropKind.Generator, PropKind.ScrapShrine,
             PropKind.LiftCar, PropKind.LiftEmpty, PropKind.TireChanger, PropKind.ToolChest, PropKind.TireRack, PropKind.EngineHoist, PropKind.PaintRack, PropKind.GarageDoor,
-            PropKind.BedCurtain, PropKind.Gurney, PropKind.AnesthesiaMachine, PropKind.XrayMachine, PropKind.CtScanner,
+            PropKind.BedCurtain, PropKind.BedCurtainOpen, PropKind.WardWardrobe, PropKind.Gurney, PropKind.AnesthesiaMachine, PropKind.XrayMachine, PropKind.CtScanner,
             PropKind.Wardrobe, PropKind.ElevatorDoors, PropKind.HallHooks, PropKind.BathVanity, PropKind.MedFridge,
             PropKind.MorgueCooler, PropKind.MorgueCoolerSmall,
             PropKind.ReagentShelf, PropKind.BiosafetyCabinet, PropKind.LabFreezer, PropKind.LabIsland,
@@ -406,7 +413,7 @@ namespace Stealth.Level
         {
             PropKind.WallCabinet, PropKind.WallClock, PropKind.HandDryer, PropKind.TowelDispenser, PropKind.ChangingTable, PropKind.FireCabinet,
             PropKind.NoticeBoard, PropKind.MapBoard, PropKind.AlarmPanel, PropKind.DefibCabinet, PropKind.ProjectorScreen, PropKind.AcousticPanel,
-            PropKind.DartBoard, PropKind.HoseReel, PropKind.BedHeadwall, PropKind.SurgicalLights, PropKind.HandSanitizer,
+            PropKind.DartBoard, PropKind.HoseReel, PropKind.BedHeadwall, PropKind.WardHeadwall, PropKind.WardTv, PropKind.SurgicalLights, PropKind.HandSanitizer,
             PropKind.HallHooks, PropKind.Mailboxes, PropKind.XrayViewer, PropKind.IcuBoom, PropKind.XrayArm, PropKind.VisionChart,
             PropKind.DartBoard, PropKind.HoseReel, PropKind.ConduitGrowth,
         };
@@ -466,7 +473,7 @@ namespace Stealth.Level
         internal static bool InTheWay(PropKind k) =>
             k is not (PropKind.Partition or PropKind.DeskLamp or PropKind.CoffeeMachine or PropKind.Hatch or PropKind.ShaftHatch or PropKind.Microwave
                 or PropKind.WallCabinet or PropKind.HandDryer or PropKind.AcousticPanel or PropKind.DartBoard or PropKind.AreaRug
-                or PropKind.BayLines or PropKind.BedCurtain or PropKind.SurgicalLights or PropKind.IcuBoom) && !Hung.Contains(k);
+                or PropKind.BayLines or PropKind.BedCurtain or PropKind.BedCurtainOpen or PropKind.SurgicalLights or PropKind.IcuBoom) && !Hung.Contains(k);
 
         /// <summary>
         /// How far from the wall's face a piece's origin goes so its back touches the wall: standing furniture keeps

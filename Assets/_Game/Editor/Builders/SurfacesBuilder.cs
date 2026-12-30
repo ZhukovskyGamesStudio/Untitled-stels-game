@@ -198,6 +198,12 @@ namespace Stealth.EditorTools
             ["UtilWarning"] = ("gloss", "C9961C"),
             ["VaseGreen"] = ("ceramic", null), ["VaseCream"] = ("ceramic", null), ["VaseBlue"] = ("ceramic", null), ["Wicker"] = ("timber", null),
             ["ClothRed"] = ("cloth", null), ["ClothOlive"] = ("cloth", null), ["ClothBrown"] = ("cloth", null), ["ClothDenim"] = ("cloth", null),
+            // a hospital's accent on its wards' furniture (RoomsBuilder.HouseAccents)
+            ["WardClothBlue"] = ("cloth", null), ["WardPlasticBlue"] = ("plastic_satin", null), ["WardVinylBlue"] = ("leatherette", null),
+            ["WardClothSand"] = ("cloth", null), ["WardPlasticSand"] = ("plastic_satin", null), ["WardVinylSand"] = ("leatherette", null),
+            ["WardClothSage"] = ("cloth", null), ["WardPlasticSage"] = ("plastic_satin", null), ["WardVinylSage"] = ("leatherette", null),
+            ["WardClothClaret"] = ("cloth", null), ["WardPlasticClaret"] = ("plastic_satin", null), ["WardVinylClaret"] = ("leatherette", null),
+            ["WardClothTeal"] = ("cloth", null), ["WardPlasticTeal"] = ("plastic_satin", null), ["WardVinylTeal"] = ("leatherette", null),
             // a hospital's signs (WayfindingBuilder)
             ["SignBlue"] = ("powdercoat_matt", null), ["SignSatin"] = ("powdercoat_matt", null), ["SignSage"] = ("plastic_satin", null), ["SignClaret"] = ("powdercoat_matt", null),
             ["SignTeal"] = ("plastic_satin", null), ["SignPaper"] = ("paper", null), ["SignBlack"] = ("plastic_satin", null),
@@ -343,11 +349,21 @@ namespace Stealth.EditorTools
             // batch 3 (2026-11-29; the dark woods lifted ~+30 % after the critic: faces away from the lamp fell to black). Shelves (office_shelves.py): a laminate bookshelf, a boltless rack of powder-coated angle
             // with particleboard decks
             ["MetalShelving/Body"] = ("galvanized", "8C9196"), ["MetalShelving/AccentDeck"] = ("laminate_matt", "B89B72"), ["MetalShelving/AccentFoot"] = ("plastic_rough", "2A2B2E"),
-            // beds and storage (home_beds.py): a ward bed on a powder-coated chassis with a cloth-made bed; a walnut double bed,
+            // beds and storage (hospital_ward_bed.py, home_beds.py): a ward bed on a powder-coated chassis with moulded boards and its bedding; a walnut double bed,
             // wardrobe and dresser with steel pulls, a dark plinth and a hardboard back
-            ["HospitalBed/AccentBase"] = ("powdercoat", "4A4D52"), ["HospitalBed/AccentCastor"] = ("rubber", "2A2A2D"), ["HospitalBed/AccentBoard"] = ("laminate", "A0805F"),
-            ["HospitalBed/AccentRail"] = ("plastic_satin", "C8CBCB"), ["HospitalBed/AccentMattress"] = ("leatherette", "4F7186"), ["HospitalBed/AccentBlanket"] = ("cloth", "B9C4CC"),
-            ["HospitalBed/AccentSheet"] = ("cloth", "C8C6C0"),
+            ["HospitalBed/AccentBase"] = ("powdercoat", "4A4D52"), ["HospitalBed/AccentCastor"] = ("rubber", "2A2A2D"), ["HospitalBed/AccentBoard"] = ("plastic_satin", "D8D5CA"),
+            ["HospitalBed/AccentRail"] = ("plastic_satin", "D8D5CA"), ["HospitalBed/AccentMattress"] = ("leatherette", "4F7186"), ["HospitalBed/AccentBlanket"] = ("cloth", "A9B6BA"),
+            ["HospitalBed/AccentSheet"] = ("cloth", "D0CEC8"), ["HospitalBed/BodySheet"] = ("cloth", "D6D4CE"), ["HospitalBed/AccentPillow"] = ("cloth", "DCDAD4"), ["HospitalBed/AccentVinyl"] = ("leatherette", "5D7F8C"),
+            // a general hospital's wards (hospital_ward_bay.py): what wears the house's accent is RoomsBuilder.HouseAccents'
+            ["WardHeadwall/Body"] = ("aluminium", "B8BCBE"), ["WardHeadwall/TrimFrame"] = ("aluminium", "B8BCBE"), ["WardHeadwall/AccentPanel"] = ("laminate", "B58E62"), ["WardHeadwall/AccentSocket"] = ("plastic_satin", "E4E4E0"), ["WardHeadwall/AccentDark"] = ("plastic_rough", "26282B"),
+            ["WardHeadwall/AccentYellow"] = ("plastic_satin", "D0A22C"), ["WardHeadwall/TrimChrome"] = ("chrome", null), ["WardHeadwall/AccentFlow"] = ("ceramic", "BFD0D4"), ["WardHeadwall/AccentCord"] = ("rubber", "CFCFCA"), ["WardHeadwall/AccentHandset"] = ("plastic_satin", "DADAD4"),
+            ["WardHeadwall/AccentCall"] = ("plastic_satin", "B0342C"), ["WardHeadwall/AccentLamp"] = ("powdercoat", "E0E0DC"), ["WardHeadwall/AccentDiffuser"] = ("plastic_satin", "E6E4DA"),
+            ["BedCurtain/TrimMesh"] = ("cloth", "DEE0DC"), ["BedCurtain/AccentGlider"] = ("plastic_satin", "E8E8E4"),
+            ["BedCurtainOpen/Trim"] = ("aluminium", null), ["BedCurtainOpen/TrimMesh"] = ("cloth", "DEE0DC"), ["BedCurtainOpen/AccentGlider"] = ("plastic_satin", "E8E8E4"),
+            ["WardTv/Body"] = ("plastic_satin", "24262A"), ["WardTv/TrimArm"] = ("powdercoat", "5A5E62"), ["WardTv/AccentJoint"] = ("plastic_rough", "2A2A2D"), ["WardTv/AccentCable"] = ("rubber", "2A2A2D"), ["WardTv/AccentTrunk"] = ("plastic_satin", "E2E2DE"),
+            ["WardWardrobe/Body"] = ("laminate", "D8D6CC"), ["WardWardrobe/AccentBack"] = ("laminate", "CCC9BF"), ["WardWardrobe/AccentKick"] = ("plastic_rough", "303236"), ["WardWardrobe/TrimRail"] = ("chrome", null), ["WardWardrobe/AccentHinge"] = ("steel", "B6BABC"), ["WardWardrobe/AccentHandle"] = ("steel", "B6BABC"),
+            ["BedsideLocker/Body"] = ("laminate", "CFD0CE"), ["BedsideLocker/TrimTop"] = ("plastic_satin", "DCDCD6"), ["BedsideLocker/AccentEdge"] = ("plastic", "B8BAB8"), ["BedsideLocker/AccentHandle"] = ("steel", "B6BABC"), ["BedsideLocker/AccentCastor"] = ("rubber", "2A2A2D"),
+            ["WardSofa/Body"] = ("plastic_satin", "CFD0CE"), ["WardSofa/AccentSteel"] = ("steel", "B6BABC"), ["WardSofa/AccentGlide"] = ("plastic_rough", "2A2A2D"),
             ["DoubleBed/Body"] = ("wood", "8C6646"), ["DoubleBed/AccentSheet"] = ("cloth", "C6C2BA"), ["DoubleBed/AccentDuvet"] = ("cloth", "7F8FA0"),
             ["Wardrobe/AccentHandle"] = ("aluminium", "B6BABC"), ["Wardrobe/AccentKick"] = ("laminate", "3B2E25"), ["Wardrobe/AccentBack"] = ("laminate", "A08C72"),
             ["Wardrobe/Trim"] = ("chrome", "C8CCCE"),

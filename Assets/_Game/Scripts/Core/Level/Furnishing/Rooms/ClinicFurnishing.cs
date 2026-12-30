@@ -34,7 +34,7 @@ namespace Stealth.Level
             {
                 case RoomType.Office: return OfficeAnchor(room, s, option);
                 case RoomType.Morgue: return MorgueAnchor(s, option);
-                case RoomType.Ward: return WardAnchor(s, option);
+                case RoomType.Ward: return WardAnchor(s, option, room.Floor);
             }
             return 0f;
         }
@@ -174,45 +174,68 @@ namespace Stealth.Level
             }
         }
 
+        /// <summary>
+        /// What stands along a ward's walls besides its bays: a few of each, by the beds (a row of the same monitors and chairs
+        /// round an empty floor read as a store); 0: the wall stays bare there, for its pictures.
+        /// </summary>
         float WardWall(GroupSpot s, int roll)
         {
-            if (roll < 25) { s.Single(PropKind.Cabinet, 0.95f); s.Item(s.P(0, PropFootprints.BackOf(PropKind.Cabinet), CabinetTop)); return 0.95f; }
-            if (roll < 45) return s.Single(PropKind.GuestChair, 0.7f);
-            if (roll < 60) return s.Single(PropKind.VitalsMonitor, 0.7f);
-            if (roll < 72) return s.Hung(PropKind.HandSanitizer, 0.3f);
-            if (roll < 86) return s.Single(PropKind.Wheelchair, 0.75f);
-            return s.Single(PropKind.IvStand, 0.5f);
+            int beds = Mathf.Max(1, Has(PropKind.HospitalBed));
+            if (roll < 16) return Has(PropKind.WardWardrobe) < Mathf.Min(3, beds) ? s.Single(PropKind.WardWardrobe, 0.95f) : 0f;
+            if (roll < 32) return Has(PropKind.GuestChair) <= beds ? s.Single(PropKind.GuestChair, 0.7f) : 0f;
+            if (roll < 44) return Has(PropKind.VitalsMonitor) < (beds + 1) / 2 ? s.Single(PropKind.VitalsMonitor, 0.7f) : 0f;
+            if (roll < 54) return Has(PropKind.HandSanitizer) < 1 ? s.Hung(PropKind.HandSanitizer, 0.3f) : 0f;
+            if (roll < 62) return s.Single(PropKind.Wheelchair, 0.75f);
+            if (roll < 72) return Has(PropKind.IvStand) < beds ? s.Single(PropKind.IvStand, 0.5f) : 0f;
+            if (roll < 82) return Has(PropKind.LinenCart) < 1 ? s.Single(PropKind.LinenCart, 0.75f) : 0f;
+            if (roll < 92) return Has(PropKind.LouvredCupboard) < 1 ? s.Single(PropKind.LouvredCupboard, PropFootprints.FootprintOf(PropKind.LouvredCupboard).width + 0.05f) : 0f;
+            return 0f;
         }
 
-        float WardAnchor(GroupSpot s, int option)
+        float WardAnchor(GroupSpot s, int option, int floor)
         {
             switch (option)
             {
-                case AnchorOption.Biggest:
-                case AnchorOption.Smaller:
+                case AnchorOption.WardThree:
+                case AnchorOption.WardTwo:
+                case AnchorOption.WardOne:
                 {
-                    // patient beds head to the wall: the headwall unit over each, its curtain round it, a monitor and a night table beside
-                    int beds = option == AnchorOption.Biggest ? 2 : 1;
-                    float step = 1.78f, w = beds * step; // (two beds in a 4 m ward between walls 0.3 m thick)
-                    for (int i = 0; i < beds; i++)
-                    {
-                        float u = (i - (beds - 1) / 2f) * step;
-                        float n = PropFootprints.BackOf(PropKind.HospitalBed) + 0.45f; // pulled out from the wall: the nurses reach the head, the headwall's call cord hangs free
-                        s.Add(PropKind.HospitalBed, s.P(u, n), s.Face);
-                        s.Add(PropKind.BedHeadwall, s.P(u, PropFootprints.BackOf(PropKind.BedHeadwall)), s.Face, solid: false);
-                        s.Add(PropKind.BedCurtain, s.P(u - 0.05f, n + 0.05f), s.Face, solid: false);
-                        if (Chance(0.6)) s.Item(s.P(u + 0.2f, n + 0.4f, 0.66f));
-                    }
-                    s.Add(PropKind.NightTable, s.P(beds == 2 ? 0f : 0.82f, PropFootprints.BackOf(PropKind.NightTable)), s.Face);
-                    return w + (beds == 1 ? 0.5f : 0f);
+                    int bays = 3 - (option - AnchorOption.WardThree);
+                    // (the anchor pass moves the group half its width on from the spot: the wall units are looked for where they will hang)
+                    if (!BaysUnderWindows && Windows != null)
+                        for (int i = 0; i < bays; i++)
+                            if (Windows[floor].Overlaps(PropFootprints.FootAt(PropKind.WardHeadwall, s.P((i + 0.5f) * ClinicRooms.WardBay, PropFootprints.BackOf(PropKind.WardHeadwall)), s.Face))) return -1f; // (not at this spot)
+                    for (int i = 0; i < bays; i++) WardBay(s, (i - (bays - 1) / 2f) * ClinicRooms.WardBay);
+                    return bays * ClinicRooms.WardBay;
                 }
-                case AnchorOption.Smallest:
-                    // a ward with doors in three walls: the bed and its headwall alone, nearer the wall (clear of the headwall's call button; without it the room was no ward: 14 % of them)
+                case AnchorOption.WardBare:
+                    // a ward with doors in three walls: the bed and a short headwall alone, near the wall (without it the room was no ward: 14 % of them)
                     s.Add(PropKind.HospitalBed, s.P(0f, PropFootprints.BackOf(PropKind.HospitalBed) + 0.3f), s.Face);
                     s.Add(PropKind.BedHeadwall, s.P(0f, PropFootprints.BackOf(PropKind.BedHeadwall)), s.Face, solid: false);
                     return PropFootprints.FootprintOf(PropKind.HospitalBed).width + 0.1f;
+                case AnchorOption.WardSofa:
+                    return s.Single(PropKind.WardSofa, PropFootprints.FootprintOf(PropKind.WardSofa).width + 0.1f);
+                case AnchorOption.WardWardrobe:
+                    return s.Single(PropKind.WardWardrobe, 0.95f);
             }
             return 0f;
+        }
+
+        /// <summary>
+        /// One bed bay round u: its length of wall unit; the bed to one side of it under the lamp, the curtain on that side
+        /// (one in three drawn: the beds are what a ward is known by); the locker by the bed's head and a chair beside it.
+        /// </summary>
+        void WardBay(GroupSpot s, float u)
+        {
+            float bed = u - 0.45f, n = PropFootprints.BackOf(PropKind.HospitalBed) + 0.2f; // (off the wall unit: the call cord and the gases hang behind its head)
+            float side = u + 0.31f, back = PropFootprints.BackOf(PropKind.BedsideLocker) + 0.02f;
+            s.Add(PropKind.HospitalBed, s.P(bed, n), s.Face);
+            s.Add(PropKind.WardHeadwall, s.P(u, PropFootprints.BackOf(PropKind.WardHeadwall)), s.Face, solid: false);
+            s.Add(PropKind.BedsideLocker, s.P(side, back), s.Face);
+            s.Add(Chance(1.0 / 3.0) ? PropKind.BedCurtain : PropKind.BedCurtainOpen, s.P(bed - 0.05f, n + 0.05f), s.Face, solid: false);
+            if (Chance(0.6)) s.Add(PropKind.GuestChair, s.P(u + 0.87f, PropFootprints.BackOf(PropKind.GuestChair) + 0.02f), s.Face);
+            if (Chance(0.4)) s.Item(s.P(bed + 0.1f, n - 0.05f, 0.69f)); // (flat on every bedding)
+            if (Chance(0.4)) s.Item(s.P(side, back, 0.87f)); // (inside its lip)
         }
 
         float NurseStationWall(GroupSpot s, int roll)

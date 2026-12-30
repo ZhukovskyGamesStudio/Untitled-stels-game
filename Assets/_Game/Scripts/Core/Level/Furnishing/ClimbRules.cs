@@ -25,7 +25,8 @@ namespace Stealth.Level
             RoomType.Bathroom => new ClimbSet(PropKind.LowShelf, PropKind.WashingMachine),
             RoomType.FlatHall => new ClimbSet(PropKind.LowShelf, PropKind.ShoeRack),
             RoomType.Gym or RoomType.LockerRoom or RoomType.Restroom => new ClimbSet(PropKind.LowShelf, PropKind.Bench),
-            RoomType.Infirmary or RoomType.Ward or RoomType.Operating or RoomType.Imaging or RoomType.NurseStation or RoomType.Morgue or RoomType.Pharmacy or RoomType.IntensiveCare => new ClimbSet(PropKind.LowShelf, PropKind.DoctorDesk),
+            RoomType.Ward => new ClimbSet(PropKind.LowShelf, PropKind.BedsideLocker), // (no doctor's desk among the beds)
+            RoomType.Infirmary or RoomType.Operating or RoomType.Imaging or RoomType.NurseStation or RoomType.Morgue or RoomType.Pharmacy or RoomType.IntensiveCare => new ClimbSet(PropKind.LowShelf, PropKind.DoctorDesk),
             RoomType.Archive => new ClimbSet(PropKind.LowShelf, PropKind.SortingTable), // (a low shelf of boxes, the sorting table to step up from)
             RoomType.Lounge or RoomType.Living or RoomType.GameRoom or RoomType.NapRoom => new ClimbSet(PropKind.LowShelf, PropKind.RoundTable),
             _ when house == HouseKind.Hospital => new ClimbSet(PropKind.LowShelf, PropKind.DoctorDesk), // (no office desk with its PC in a hospital)

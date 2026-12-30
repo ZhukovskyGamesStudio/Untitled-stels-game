@@ -75,7 +75,7 @@ namespace Stealth.Level
             }
             if (room.Type == RoomType.Workshop) { WorkshopBays(room); return; }
             if (room.Type == RoomType.Prison) { if (!Anchor(room, AnchorOption.Biggest, 1, false, 0.8f)) Anchor(room, AnchorOption.Smaller, 1, false, 0.7f); return; } // a bunk before all else
-            if (room.Type == RoomType.Ward) { if (!Anchor(room, AnchorOption.Biggest, 1, false) && !Anchor(room, AnchorOption.Smaller, 1, false, 0.7f)) Anchor(room, AnchorOption.Smallest, 1, false, 0.6f); return; } // two beds, or one
+            if (room.Type == RoomType.Ward) { Ward(room); return; }
             // the flats: the bed with its night tables (or the bed alone), the sofa (with its coffee table), the bath, then the
             // toilet and the basin, the hallway's shoe cabinet under the coat hooks
             if (room.Type is RoomType.Bedroom or RoomType.Living) { if (!Anchor(room, AnchorOption.Biggest, 1, false, 0.8f)) Anchor(room, AnchorOption.Smaller, 1, false, 0.7f); return; }
@@ -436,6 +436,55 @@ namespace Stealth.Level
         }
 
         /// <summary>
+        /// A general hospital's ward (<see cref="ClinicRooms.WardLayoutOf"/>): its beds in bays end to end along the walls, as many
+        /// as such a ward has and the walls take (the longest runs first); then, but for an open ward, the television on the wall
+        /// the first bed looks at and the visitor's sofa; the patients' wardrobes. The walls take the rest.
+        /// </summary>
+        void Ward(PlanRoom room)
+        {
+            var kind = ClinicRooms.WardLayoutOf(Layout.Seed, room.Id, room.Area);
+            int want = ClinicRooms.WardBeds(kind, room.Area), beds = 0;
+            // (a bay's wall unit is what makes it one: the walls without a window first, then beds under the windows)
+            foreach (bool under in new[] { false, true })
+            {
+                BaysUnderWindows = under;
+                while (beds < want)
+                {
+                    int row = 0;
+                    for (int n = Mathf.Min(3, want - beds); n > 0 && row == 0; n--)
+                        if (Anchor(room, AnchorOption.WardThree + 3 - n, 1, false, 0.8f)) row = n;
+                    if (row == 0) break;
+                    beds += row;
+                }
+            }
+            if (beds == 0 && !Anchor(room, AnchorOption.WardOne, 1, false, 0.6f) && !Anchor(room, AnchorOption.WardBare, 1, false, 0.6f)) return;
+            if (kind != WardLayout.Open)
+            {
+                TvBeforeBed(room);
+                if (kind == WardLayout.Private || room.Area >= 36f) Anchor(room, AnchorOption.WardSofa, 1, false, 0.8f);
+            }
+            for (int i = 0; i < (kind == WardLayout.Shared ? 2 : 1); i++) Anchor(room, AnchorOption.WardWardrobe, 1, false, 0.8f);
+        }
+
+        /// <summary>The television on the wall a ward's first bed looks at, straight before it, where that wall is near and free.</summary>
+        void TvBeforeBed(PlanRoom room)
+        {
+            for (int i = Layout.Props.Count - 1; i >= 0; i--)
+            {
+                var bed = Layout.Props[i];
+                if (bed.Kind != PropKind.HospitalBed) { if (Layout.Plan.RoomAt(bed.Position + Vector3.up * 0.3f) != room) return; continue; }
+                if (Layout.Plan.RoomAt(bed.Position + Vector3.up * 0.3f) != room) return;
+                var fwd = Quaternion.Euler(0, bed.RotationY, 0) * Vector3.forward;
+                var foot = bed.Position + fwd * PropFootprints.FootprintOf(PropKind.HospitalBed).yMax;
+                float run = Inside.RunTo(room, foot, fwd);
+                if (run < ClinicRooms.WardTvNear || run > ClinicRooms.WardTvFar) continue;
+                var batch = new PieceBatch();
+                batch.Add(PropKind.WardTv, foot + fwd * (run - PropFootprints.BackOf(PropKind.WardTv)), bed.RotationY + 180f, solid: false);
+                if (Placer.TryCommit(room, batch)) return;
+            }
+        }
+
+        /// <summary>
         /// A dental or eye clinic's lab, imaging room or ward (<see cref="SpecialtyLabFurnishing"/>, <see cref="SpecialtyImagingFurnishing"/>,
         /// <see cref="DaySurgeryFurnishing"/>): the lab's two benches (or one), its plaster corner or edgers, its mill or tray rack;
         /// the panoramic X-ray and, in a room big enough, the cone-beam CT; the eye clinic's three diagnostic tables, each on a
@@ -461,6 +510,7 @@ namespace Stealth.Level
                     return;
                 case RoomType.Ward:
                     Anchor(room, AnchorOption.Recliners, 3, false, 0.8f);
+                    if (room.Area > 45f) Anchor(room, AnchorOption.Recliners, 3, false, 0.8f); // (a hall of a recovery room: a second row)
                     return;
             }
         }

@@ -1,6 +1,6 @@
-"""Beds and bedroom storage modelled as the things they are (skill designed-model): the hospital ward bed
-(PropKind.HospitalBed), the flat's double bed (DoubleBed), its two-door wardrobe (Wardrobe) and chest of drawers
-(Dresser). The bedroom three are one set: the same walnut veneer, the same steel pulls.
+"""Beds and bedroom storage modelled as the things they are (skill designed-model): the flat's double
+bed (DoubleBed), its two-door wardrobe (Wardrobe) and chest of drawers (Dresser). They are one set: the same walnut
+veneer, the same steel pulls.
 
 What makes a bed read as a bed from across a room is cloth: a duvet that lies soft over the mattress and falls over
 its edges in a rounded wrap with a hem and a few folds, its top turned back, pillows that puff up between their seams
@@ -12,15 +12,16 @@ What makes storage read as made: veneered board with thin dark gaps round every 
 doors, a set-back dark plinth, a cornice or a thicker top with its own shadow, steel pulls on standoffs.
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/home_beds.py -- Assets/_Game/Art/Models [--only a,b]
-      (every file lands in <root>/Props/<name>.fbx; SHAPEBAKE=hospital_bed,double_bed,wardrobe,dresser bakes their maps)
+      (every file lands in <root>/Props/<name>.fbx; SHAPEBAKE=double_bed,wardrobe,dresser bakes their maps)
 Look: blender.exe -b --factory-startup --python Tools/Blender/review.py -- sheet.png <model.fbx> --shading
 
 Conventions (generate_models): metres, front faces Blender -Y (Unity +Z), z up, origin on the floor in the middle of the
 footprint (Furnisher.Foot; X is mirrored in Unity — every piece here is symmetric in X but the wardrobe's lock).
 Object names are material roles and moving parts: BodyDoor{n} / BodyDrawer{n} (Items.Storage swings / slides them;
 a door pair opens from its meeting edges), Accent…Door{n} / Accent…Drawer{n} (another material riding on part n: the
-number at the very end). The beds' heads are at Blender +Y (against the wall). These models used to be made by
-apartments.py (double bed, wardrobe, dresser) and rooms_fit.py (hospital bed).
+number at the very end). The bed's head is at Blender +Y (against the wall). These models used to be made by
+apartments.py. The hospital ward bed lives in hospital_ward_bed.py; the cloth helpers here (drape, pillow, bend_y, cuts)
+serve it and hospital_ward.py too.
 """
 import math
 import os
@@ -194,114 +195,7 @@ def cuts(bm, axis, values):
     return bm
 
 
-# --------------------------------------------------------------------------- the hospital bed
-
-def model_hospital_bed():
-    """Electric hospital ward bed 0.96 x 2.1, the mattress at 0.66 (the footprint and the height of the things laid on
-    it as before; its head at +Y, against the bed head unit on the wall — hospital.py). How such a bed is made: a dark
-    powder-coated chassis on four 125 mm twin-wheel castors with a brake bar across the foot, two telescopic lift
-    columns, a white steel deck frame whose backrest section is raised about 28°, moulded head and foot boards in
-    wood-look laminate with a hand-grip cut in their arched tops, standing in steel sockets; moulded plastic split
-    side rails with two windows each at the head half; a blue wipe-clean mattress bending with the backrest, a pale
-    cellular blanket over the legs with the white sheet turned down over it, a pillow on the raised backrest.
-
-    What reads at 3–5 m: the raised backrest and the bend of the mattress, the two warm boards at the ends with their
-    hand grips, the windowed rails, the blue mattress edge between the white frame and the pale bedding, the dark
-    chassis and wheels under it."""
-    parts = {k: [] for k in ("Body", "AccentBase", "AccentCastor", "AccentBoard", "AccentRail", "AccentMattress",
-                             "AccentBlanket", "AccentSheet")}
-    th = 28 * DEG
-    hinge_y, deck_z = 0.22, 0.515                # where the backrest bends, the deck's top
-    # ---- the chassis: two long box tubes, cross members over the castors, a moulded cover between the columns
-    base = parts["AccentBase"]
-    for sx in (-1, 1):
-        base.append(s.rbox((0.07, 1.86, 0.06), (sx * 0.3, 0.0, 0.2), r=0.012, seg=1))
-    for sy in (-1, 1):
-        base.append(s.rbox((0.8, 0.08, 0.05), (0.0, sy * 0.88, 0.2), r=0.012, seg=1))
-    base.append(s.rbox((0.56, 1.24, 0.07), (0.0, 0.0, 0.215), r=0.03, seg=2))   # (the columns stand on it, it on the tubes)
-    # the lift columns: a wide lower sleeve and a narrower inner tube up into the deck frame
-    for y in (-0.52, 0.52):
-        base.append(s.rbox((0.22, 0.15, 0.2), (0.0, y, 0.33), r=0.02, seg=1))
-        parts["Body"].append(s.rbox((0.16, 0.1, 0.13), (0.0, y, 0.455), r=0.015, seg=1))
-    # the central brake: a bar across the foot end with a pedal at each side
-    base.append(s.rcyl(0.012, 0.72, (0.0, -0.93, 0.13), axis="X", seg=10, r=0.003, bevel_seg=1))
-    for sx in (-1, 1):
-        base.append(s.rbox((0.09, 0.07, 0.022), (sx * 0.2, -0.955, 0.13), r=0.008, seg=2, rot=(-12 * DEG, 0, 0)))
-    for sx in (-1, 1):
-        base.append(s.rbox((0.03, 0.04, 0.08), (sx * 0.2, -0.915, 0.165), r=0.008, seg=1))   # the bar's brackets
-    # castors: twin wheels either side of a dark housing on a swivel stem under the cross member
-    cast = parts["AccentCastor"]
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            cx, cy = sx * 0.36, sy * 0.88
-            for dx in (-0.024, 0.024):
-                cast.append(s.rcyl(0.0625, 0.03, (cx + dx, cy + 0.03, 0.0625), axis="X", seg=12, r=0.008, bevel_seg=1))
-            cast.append(s.rbox((0.032, 0.09, 0.08), (cx, cy + 0.015, 0.09), r=0.012, seg=1))
-            cast.append(s.rcyl(0.022, 0.06, (cx, cy, 0.15), seg=10, r=0.004, bevel_seg=1))
-    # ---- the deck frame: white box tubes all round, sockets for the boards at the ends, IV-pole sockets at the head
-    body = parts["Body"]
-    for sx in (-1, 1):
-        body.append(s.rbox((0.045, 1.92, 0.055), (sx * 0.425, 0.0, 0.485), r=0.01, seg=1))
-    for sy in (-1, 1):
-        body.append(s.rbox((0.86, 0.045, 0.055), (0.0, sy * 0.94, 0.485), r=0.01, seg=1))
-        for sx in (-1, 1):
-            body.append(s.rbox((0.06, 0.06, 0.13), (sx * 0.39, sy * 0.985, 0.48), r=0.012, seg=1))
-    for sx in (-1, 1):
-        body.append(s.rcyl(0.018, 0.1, (sx * 0.445, 0.985, 0.5), seg=12, r=0.004, bevel_seg=1))
-    # the deck: a perforated steel seat and leg section, the backrest section raised with the mattress
-    body.append(s.rbox((0.82, 1.17, 0.02), (0.0, hinge_y - 0.585 - 0.005, deck_z - 0.01), r=0.006, seg=1))
-    back = s.rbox((0.82, 0.72, 0.02), (0.0, hinge_y + 0.365, deck_z - 0.01), r=0.006, seg=1)
-    body.append(bend_y(back, hinge_y, deck_z - 0.02, th, blend=0.001))
-    # cross tubes over the lift columns (the columns carry the deck by them)
-    for y in (-0.52, 0.52):
-        body.append(s.rbox((0.86, 0.05, 0.04), (0.0, y, 0.475), r=0.008, seg=1))
-    # ---- the boards: moulded laminate panels with an arched top and a hand grip cut through it, in the sockets
-    for y, z0, z1 in ((0.985, 0.45, 1.0), (-0.985, 0.45, 0.88)):
-        board = s.rbox((0.92, 0.042, z1 - z0), (0.0, y, (z0 + z1) / 2), r=0.035, seg=2)
-        cuts(board, "X", [-0.28, 0.0, 0.28])
-        for v in board.verts:
-            if v.co.z > z1 - 0.06:
-                v.co.z += 0.025 * (1 - (v.co.x / 0.46) ** 2) - 0.025
-        grip = s.rbox((0.32, 0.1, 0.05), (0.0, y, z1 - 0.075), r=0.024, seg=3)
-        board = s.boolean(board, grip, "DIFFERENCE")
-        s.bevel_edges(board, 0.004, seg=1, angle=50)
-        parts["AccentBoard"].append(board)
-    # ---- the side rails at the head half: moulded panels with two windows, on two arms from the frame
-    rail_top = 0.92
-    for sx in (-1, 1):
-        x = sx * 0.452
-        panel = s.rbox((0.034, 0.76, 0.27), (x, 0.36, rail_top - 0.135), r=0.016, seg=1)
-        for yc in (0.17, 0.55):
-            panel = s.boolean(panel, s.rbox((0.08, 0.3, 0.11), (x, yc, rail_top - 0.12), r=0.03, seg=1), "DIFFERENCE")
-        s.bevel_edges(panel, 0.003, seg=1, angle=50)
-        parts["AccentRail"].append(panel)
-        for y in (0.08, 0.64):
-            body.append(s.rbox((0.024, 0.04, 0.22), (x - sx * 0.004, y, 0.585), r=0.008, seg=1))   # (4 cm into the panel, onto the frame)
-    # ---- the mattress: 14 cm of foam in a blue cover, bending with the backrest
-    mat_top = deck_z + 0.14
-    mattress = s.rbox((0.86, 1.9, 0.14), (0.0, -0.01, deck_z + 0.07), r=0.045, seg=3)
-    cuts(mattress, "Y", [hinge_y + 0.01 + 0.03 * k for k in range(5)] + [-0.6, -0.2, 0.5])
-    parts["AccentMattress"].append(bend_y(mattress, hinge_y, deck_z, th))
-    # ---- the bedding: a cellular blanket over the legs, the sheet turned down over its head edge, a pillow
-    A, r_m = 0.43 - 0.045, 0.045
-    zc = mat_top - r_m
-    parts["AccentBlanket"].append(drape(A, zc, r_m + 0.004 + 0.012, -0.95 + r_m, 0.12, hang=0.055, hang_foot=0.0,
-                                        thick=0.012, puff=0.012, flat=(8, 8), bend=3, fall=2, flare=0.1,
-                                        pleat=0.008, wrinkle=0.005, seed=1.3))
-    parts["AccentSheet"].append(drape(A, zc, r_m + 0.004 + 0.012 + 0.009, -0.06, 0.15, hang=0.035, hang_foot=None,
-                                      thick=0.008, puff=0.004, flat=(10, 2), bend=3, fall=1, flare=0.1,
-                                      pleat=0.004, wrinkle=0.0, seed=2.1))
-    # the pillow lies on the raised mattress, pressed 2 cm into it where it rests (not standing on its puff), its
-    # head edge 10 cm short of the mattress's end
-    pil = pillow((0.58, 0.38, 0.045), (0.0, hinge_y + 0.43, mat_top + 0.03), (0, 0, 0), puff=0.04, dent=0.015)
-    parts["AccentSheet"].append(bend_y(pil, hinge_y, deck_z, th, blend=0.001))
-    # baked only: the screws of the board sockets, the brake pedals' tread
-    extra = []
-    for sy in (-1, 1):
-        extra += shapebake.rivets([(sx * 0.39, sy * 0.985 - sy * 0.0302, 0.5) for sx in (-1, 1)], "-Y" if sy < 0 else "Y",
-                                  r=0.004, h=0.0008)
-    shapebake.detail("hospital_bed", extra, waves=0.0012, wavy=("AccentBlanket", "AccentSheet"))
-    return export("hospital_bed", parts)
+# (the hospital ward bed, hospital_bed, and its bedding: hospital_ward_bed.py; it uses bend_y and cuts from here)
 
 
 # --------------------------------------------------------------------------- the double bed
@@ -519,7 +413,6 @@ def model_dresser():
 
 
 MODELS = {
-    "hospital_bed": model_hospital_bed,
     "double_bed": model_double_bed,
     "wardrobe": model_wardrobe,
     "dresser": model_dresser,

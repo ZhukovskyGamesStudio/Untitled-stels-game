@@ -790,6 +790,11 @@ namespace Stealth.Level
                     r.enabled = false;
                     hidden.Add(r);
                 }
+            var variants = root.GetComponentInParent<PropVariants>();
+            if (variants != null && variants.OfTheModel) // (the clean bedding lay on over the station's own bed)
+                foreach (var slot in variants.Slots)
+                    foreach (var r in slot.GetComponentsInChildren<Renderer>())
+                        if (r.enabled) { r.enabled = false; hidden.Add(r); }
             var go = Object.Instantiate(prefab, root);
             if (screen != null)
                 foreach (var r in go.GetComponentsInChildren<MeshRenderer>())

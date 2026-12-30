@@ -15,6 +15,12 @@ namespace Stealth.EditorTools
     {
         internal static readonly Dictionary<string, Material> Mats = new();
 
+        /// <summary>A hospital's accents on its wards' furniture (AccentParts), in the order of its finishes (HospitalProfile.FinishOf).</summary>
+        internal static readonly string[] HouseAccentNames = { "Blue", "Sand", "Sage", "Claret", "Teal" };
+        static readonly Color[] AccentCloth = { new(0.52f, 0.64f, 0.75f), new(0.76f, 0.69f, 0.57f), new(0.62f, 0.7f, 0.58f), new(0.7f, 0.5f, 0.5f), new(0.5f, 0.69f, 0.69f) };
+        static readonly Color[] AccentPlastic = { new(0.25f, 0.42f, 0.6f), new(0.66f, 0.55f, 0.38f), new(0.42f, 0.54f, 0.4f), new(0.52f, 0.25f, 0.27f), new(0.22f, 0.5f, 0.51f) };
+        static readonly Color[] AccentVinyl = { new(0.22f, 0.35f, 0.5f), new(0.55f, 0.44f, 0.3f), new(0.35f, 0.45f, 0.34f), new(0.44f, 0.21f, 0.23f), new(0.18f, 0.41f, 0.42f) };
+
         internal static Material M(string name) =>
             Mats.TryGetValue(name, out var m) ? m : throw new KeyNotFoundException($"Material {name} is not registered in BuildMaterials");
 
@@ -384,6 +390,13 @@ namespace Stealth.EditorTools
             Mat(props, "MedicalBlue", new Color(0.22f, 0.45f, 0.66f), smoothness: 0.4f);   // mattresses, carts, seats
             Mat(props, "SurgicalGreen", new Color(0.2f, 0.46f, 0.4f), smoothness: 0.15f);  // drapes
             Mat(props, "Curtain", new Color(0.62f, 0.78f, 0.8f), smoothness: 0.05f);       // the beds' privacy curtains
+            // a hospital's one accent on its wards' furniture, a colour a finish (AccentParts): pale cloth, moulded plastic, seat vinyl
+            for (int i = 0; i < HouseAccentNames.Length; i++)
+            {
+                Mat(props, "WardCloth" + HouseAccentNames[i], AccentCloth[i], smoothness: 0.05f);
+                Mat(props, "WardPlastic" + HouseAccentNames[i], AccentPlastic[i], smoothness: 0.45f);
+                Mat(props, "WardVinyl" + HouseAccentNames[i], AccentVinyl[i], smoothness: 0.4f);
+            }
             // what the robots built themselves (the charging room): a dark glossy shell, a ribbed flesh-like sheath, an acid glow
             Mat(props, "RobotShell", new Color(0.08f, 0.09f, 0.12f), smoothness: 0.85f);
             Mat(props, "RobotFlesh", new Color(0.42f, 0.2f, 0.3f), smoothness: 0.55f);
