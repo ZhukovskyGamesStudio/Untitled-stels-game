@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as ndi
 
-SIZE = 4096
+WIDE, HIGH = 4096, 8192                                       # (the thin marks have twice the pixels a metre of the stains: 1100-1300)
 
 
 # ---------------------------------------------------------------- helpers
@@ -81,6 +81,34 @@ def lines(h, w, paths, blur=0.0):
     return ndi.gaussian_filter(acc, blur) if blur else acc
 
 
+def rub(s, d, length, width, seed, press=0.0, hollow=0.0):
+    """Rubber dragged over paint or a floor, 0..1: s = pixels along the stroke, d = across it. Fine threads that run the
+    stroke's way, let go and catch again, on the tops of the surface's grain only; its sides are sharp. press = how hard
+    (0 dry .. 1 solid), hollow = darker at its two sides (a castor's tread)."""
+    h, w = d.shape
+    long = max(8, int(length) + 1)
+    u = d / width
+    near = (np.abs(u) < 1.6) & (s > -2) & (s < length + 2)
+    out = np.zeros((h, w), np.float32)
+    if not near.any():
+        return out
+    across = max(8, int(width * 2))
+    at = np.stack([np.clip((u[near] + 1) / 2, 0, 1) * (across - 1), np.clip(s[near], 0, long - 1)])
+    read = lambda a: ndi.map_coordinates(a, at, order=1, mode="nearest")
+    threads = read(noise(seed, across, long, 5, 2, stretch=(0.5, 26)))
+    holds = read(noise(seed + 1, 1, long, 150, 4).repeat(across, 0))
+    grain = noise(seed + 2, h, w, 5, 3)[near]
+    a = np.abs(u[near]) + 0.12 * read(noise(seed + 3, across, long, 26, 3))
+    t = s[near] / length
+    ragged = s[near] + 9 * threads                             # (it bites thread by thread)
+    ends = sm(2, 7, ragged) * (1 - sm(0.55, 1.0, t) * 0.75) * (1 - sm(length - 9, length - 3, ragged))
+    p = press + holds * 0.7 + threads * 0.55 + hollow * (np.clip(a, 0, 1) ** 3 - 0.35)
+    dark = sm(-0.25, 0.3, p + grain * 0.75) * (1 - sm(0.88, 1.0, a))
+    dust = sm(-0.5, 0.9, p + grain) * (1 - sm(0.7, 1.55, np.abs(u[near]))) * 0.28
+    out[near] = np.maximum(dark, dust) * ends
+    return out
+
+
 class Mark:
     """What a mark is made of: colour, coverage, height (pixels, up is out of the wall) and gloss."""
 
@@ -112,40 +140,33 @@ def c(hexa):
 # ---------------------------------------------------------------- walls
 
 def scuff(seed, h, w):
-    """What trolleys and bed bumpers leave along a wall: bundles of level rubber streaks, broken where the wall dips; a few
-    pale lines where paint went with the rubber."""
+    """What trolleys and bed bumpers leave along a wall: level rubber streaks, each of fine threads, broken where the wall
+    dips; a few pale lines where paint went with the rubber."""
     m = Mark(h, w)
     r = rnd(seed)
     y, x = grid(h, w)
-    tooth = noise(seed + 1, h, w, 7, 3)                       # the paint's stipple: rubber catches the tops
     cov = np.zeros((h, w), np.float32)
-    for _ in range(int(r.integers(2, 5))):
+    for i in range(int(r.integers(2, 5))):
         y0, slope = r.uniform(0.2, 0.8) * h, r.normal(0, 0.018)
-        u0 = r.uniform(0.0, 0.5) * w
-        length = r.uniform(0.3, 0.9) * w
-        band = r.uniform(4, 20)
-        bow = r.normal(0, 0.03) * h
-        t = (x - u0) / length
-        yy = y0 + slope * (x - u0) + bow * np.sin(np.clip(t, 0, 1) * 3.0)
-        inside = sm(0, 0.04, t) * (1 - sm(0.45, 1.0, t))       # hard where it struck, thinning as it goes on
-        d = (y - yy) / band
-        streak = np.zeros_like(cov)
-        for _ in range(int(3 + band / 3)):
-            o, ww = r.uniform(-1, 1), r.uniform(0.04, 0.2)
-            hold = sm(-0.5, 0.5, noise(int(r.integers(1 << 30)), 1, w, 90, 3)[0])[None, :]
-            streak = np.maximum(streak, np.exp(-((d - o) / ww) ** 2) * r.uniform(0.35, 1.0) * hold)
-        smear = np.exp(-d ** 2) * 0.16
-        cov = np.maximum(cov, (streak * sm(-0.75, 0.5, tooth + 0.35 * streak) + smear) * inside * r.uniform(0.55, 1.0))
-    m.over(c("26262a"), cov * 0.8, 0.45)
+        u0, length = r.uniform(0.02, 0.45) * w, r.uniform(0.3, 0.9) * w
+        length = min(length, w * 0.97 - u0)
+        bow, band = r.normal(0, 0.03) * h, r.uniform(0.02, 0.075) * h
+        mid = y0 + slope * (x - u0) + bow * np.sin(np.clip((x - u0) / length, 0, 1) * 3.0)
+        for k in range(int(3 + band / 6)):
+            off, wide = r.uniform(-1, 1) * band, r.uniform(0.009, 0.026) * h
+            a, b = sorted(r.uniform(0, 1, 2))
+            b = max(b, a + 0.35)
+            cov = np.maximum(cov, rub(x - u0 - a * 0.5 * length, y - mid - off, length * min(1.0, b - a * 0.5), wide, seed * 31 + i * 7 + k, r.uniform(0.0, 0.6)) * r.uniform(0.75, 1.0))
+    m.over(c("26262a"), cov * 0.86, 0.45)
     lost = []
     for _ in range(int(r.integers(1, 4))):
         y0, u0, n = r.uniform(0.25, 0.75) * h, r.uniform(0.1, 0.6) * w, r.uniform(0.06, 0.25) * w
-        pts = [(u0 + n * t, y0 + r.normal(0, 0.5) + 3 * t) for t in np.linspace(0, 1, 14)]
-        lost.append((pts, lambda t, q=r.uniform(1.2, 3.0): q * (1 - 0.7 * t), 1.0))
+        pts = [(u0 + n * t, y0 + r.normal(0, 0.8) + 6 * t) for t in np.linspace(0, 1, 14)]
+        lost.append((pts, lambda t, q=r.uniform(2.4, 6.0): q * (1 - 0.7 * t), 1.0))
     gouge = lines(h, w, lost) * sm(-0.6, 0.2, noise(seed + 9, h, w, 9, 3))
     m.over(c("d9d5cb"), gouge * 0.9, 0.15)
-    m.z -= ndi.gaussian_filter(gouge, 0.8) * 2.2
-    m.a *= fade(h, w, 14)
+    m.z -= ndi.gaussian_filter(gouge, 1.2) * 4.0
+    m.a *= fade(h, w, 10)
     return m
 
 
@@ -153,15 +174,16 @@ def heel(seed, h, w):
     """Shoes and mop heads at a wall's foot: short curved black ticks."""
     m = Mark(h, w)
     r = rnd(seed)
-    p = []
-    for _ in range(int(r.integers(7, 13))):
-        x0, y0 = r.uniform(0.06, 0.94) * w, r.uniform(0.2, 0.85) * h
-        a, n, bend = r.normal(0, 0.5), r.uniform(8, 60), r.normal(0, 0.5)
-        pts = [(x0 + np.cos(a + bend * t) * n * t, y0 + np.sin(a + bend * t) * n * t) for t in np.linspace(0, 1, 9)]
-        p.append((pts, lambda t, q=r.uniform(1.5, 6): q * (1 - t * 0.6), r.uniform(0.35, 1.0)))
-    cov = lines(h, w, p, 0.7) * sm(-0.8, 0.4, noise(seed + 1, h, w, 6, 3))
-    m.over(c("2b2826"), cov * 0.8, 0.45)
-    m.a *= fade(h, w, 10)
+    y, x = grid(h, w)
+    cov = np.zeros((h, w), np.float32)
+    for i in range(int(r.integers(12, 19))):
+        x0, y0 = r.uniform(0.06, 0.88) * w, r.uniform(0.2, 0.85) * h
+        a, n, bend = r.normal(0, 0.5), r.uniform(45, 130), r.normal(0, 0.5)
+        dx, dy = x - x0, y - y0
+        s, d = dx * np.cos(a) + dy * np.sin(a), -dx * np.sin(a) + dy * np.cos(a)
+        cov = np.maximum(cov, rub(s, d - bend * s * s / (2 * n), n, r.uniform(3.0, 7.5), seed * 31 + i, r.uniform(0.3, 0.9)) * r.uniform(0.65, 1.0))
+    m.over(c("2b2826"), cov * 0.86, 0.45)
+    m.a *= fade(h, w, 8)
     return m
 
 
@@ -509,21 +531,19 @@ def ring(seed, h, w):
 # ---------------------------------------------------------------- floors
 
 def wheels(seed, h, w):
-    """A trolley's castors: two pairs of thin rubber lines side by side, pressed darker where it stopped or turned."""
+    """A trolley's castors: two pairs of rubber lines side by side, darker at the tread's two sides and where it stopped or turned."""
     m = Mark(h, w)
     r = rnd(seed)
-    p = []
-    for side in (0.2, 0.8):
+    y, x = grid(h, w)
+    cov = np.zeros((h, w), np.float32)
+    for i, side in enumerate((0.2, 0.8)):
         for k in (-1, 1):
-            y0 = h * side + k * h * 0.022 + r.normal(0, 3)
-            wob = ndi.gaussian_filter1d(np.cumsum(r.normal(0, 0.9, 60)), 6)
-            u0, u1 = r.uniform(0, 0.25), r.uniform(0.6, 1.0)
-            pts = [(w * (u0 + (u1 - u0) * t), y0 + wob[int(t * 59)]) for t in np.linspace(0, 1, 60)]
-            p.append((pts, r.uniform(2.2, 5.5), r.uniform(0.45, 1.0)))
-    cov = lines(h, w, p, 0.8)
-    cov *= sm(-0.7, 0.6, noise(seed + 1, h, w, 60, 4, stretch=(0.3, 2.5))) * sm(-1.2, 0.2, noise(seed + 2, h, w, 4, 2))
-    m.over(c("2a2725"), cov * 0.62, 0.45)
-    m.a *= fade(h, w, 40)
+            y0 = h * side + k * h * 0.034 + r.normal(0, 5)
+            wob = np.interp(np.arange(w), np.linspace(0, w - 1, 60), ndi.gaussian_filter1d(np.cumsum(r.normal(0, 1.8, 60)), 6))
+            u0, u1 = r.uniform(0.02, 0.25) * w, r.uniform(0.6, 0.98) * w
+            cov = np.maximum(cov, rub(x - u0, y - y0 - wob[None, :], u1 - u0, r.uniform(7.0, 12.0), seed * 31 + i * 2 + (k > 0), r.uniform(0.0, 0.5), 0.8) * r.uniform(0.75, 1.0))
+    m.over(c("2a2725"), cov * 0.8, 0.45)
+    m.a *= fade(h, w, 20)
     return m
 
 
@@ -531,15 +551,15 @@ def turn(seed, h, w):
     """The same where a bed is swung through a doorway: arcs."""
     m = Mark(h, w)
     r = rnd(seed)
-    p = []
-    for i in range(int(r.integers(4, 7))):
-        rad, a0, span = h * r.uniform(0.45, 0.95), r.uniform(0.05, 0.5), r.uniform(0.5, 1.0)
-        ox, oy = w * 0.02 + r.normal(0, 14), h * 0.98 + r.normal(0, 14)
-        pts = [(ox + rad * np.cos(-(a0 + span * t)), oy + rad * np.sin(-(a0 + span * t))) for t in np.linspace(0, 1, 50)]
-        p.append((pts, r.uniform(2, 7), r.uniform(0.35, 1.0)))
-    cov = lines(h, w, p, 0.8) * sm(-0.7, 0.6, noise(seed + 1, h, w, 60, 4)) * sm(-1.2, 0.2, noise(seed + 2, h, w, 4, 2))
-    m.over(c("292624"), cov * 0.66, 0.45)
-    m.a *= fade(h, w, 30)
+    y, x = grid(h, w)
+    cov = np.zeros((h, w), np.float32)
+    for i in range(int(r.integers(6, 10))):
+        rad, a0, span = h * r.uniform(0.45, 0.93), r.uniform(0.05, 0.5), r.uniform(0.5, 1.0)
+        ox, oy = w * 0.02 + r.normal(0, 28), h * 0.98 + r.normal(0, 28)
+        s = (np.arctan2(oy - y, x - ox) - a0) * rad
+        cov = np.maximum(cov, rub(s, np.hypot(x - ox, y - oy) - rad, span * rad, r.uniform(5.5, 13.0), seed * 31 + i, r.uniform(-0.05, 0.5), 0.6) * r.uniform(0.7, 1.0))
+    m.over(c("292624"), cov * 0.82, 0.45)
+    m.a *= fade(h, w, 24)
     return m
 
 
@@ -606,10 +626,10 @@ def footprints(seed, h, w):
         fore = np.hypot((u - 0.055) / 0.085, v / 0.048) - 1
         heel_ = np.hypot((u + 0.095) / 0.045, v / 0.034) - 1
         waist = np.maximum(np.abs(u + 0.03) / 0.06 - 1, np.abs(v) / 0.022 - 1)
-        s = sm(0.04, -0.06, np.minimum(np.minimum(fore, heel_), waist))
-        tread = 0.55 + 0.45 * sm(-0.2, 0.2, np.sin((u + 0.25 * np.abs(v)) * 2 * np.pi / 0.017))
-        rough = sm(-0.8, 0.5, noise(seed + i, h, w, 14, 4))
-        m.over(c("3d3327"), s * tread * rough * (0.62 * 0.72 ** i), 0.35)
+        s = sm(0.02, -0.03, np.minimum(np.minimum(fore, heel_), waist) + 0.05 * noise(seed + 20 + i, h, w, 20, 4))
+        tread = 0.3 + 0.7 * sm(-0.12, 0.12, np.sin((u + 0.25 * np.abs(v)) * 2 * np.pi / 0.017) + 0.25 * noise(seed + 30 + i, h, w, 10, 3))
+        rough = sm(-0.95, 0.05, noise(seed + i, h, w, 60, 5) + 0.7 * noise(seed + 40 + i, h, w, 5, 3))    # (dirt sits on the floor's grain)
+        m.over(c("3d3327"), s * tread * rough * (0.86 * 0.76 ** i), 0.35)
     return m
 
 
@@ -662,8 +682,8 @@ def paper(seed, h, w):
 
 # name, how many, pixels (w, h), metres (w, h), what draws it
 SHEET = [
-    ("Scuff", 4, (1024, 256), (1.6, 0.4), scuff),
-    ("Heel", 2, (512, 128), (0.8, 0.2), heel),
+    ("Scuff", 4, (2048, 512), (1.6, 0.4), scuff),
+    ("Heel", 2, (1024, 256), (0.8, 0.2), heel),
     ("Grime", 3, (256, 320), (0.36, 0.45), grime),
     ("Hand", 2, (384, 448), (0.34, 0.4), hand),
     ("Leak", 3, (512, 1024), (0.95, 1.9), leak),
@@ -675,20 +695,22 @@ SHEET = [
     ("Tally", 1, (512, 256), (0.62, 0.31), tally),
     ("Drawing", 2, (448, 320), (0.32, 0.23), drawing),
     ("Ring", 3, (640, 640), (1.1, 1.1), ring),
-    ("Wheels", 3, (1280, 384), (2.2, 0.66), wheels),
-    ("Turn", 2, (640, 640), (1.2, 1.2), turn),
+    ("Wheels", 3, (2560, 768), (2.2, 0.66), wheels),
+    ("Turn", 2, (1280, 1280), (1.2, 1.2), turn),
     ("Puddle", 3, (640, 640), (1.2, 1.2), puddle),
     ("Drips", 2, (768, 192), (1.2, 0.3), drips),
     ("Dust", 2, (960, 192), (1.6, 0.32), dust),
-    ("Footprints", 2, (896, 256), (1.6, 0.46), footprints),
+    ("Footprints", 2, (1792, 512), (1.6, 0.46), footprints),
     ("Paper", 4, (320, 448), (0.227, 0.318), paper),
 ]
 
 
-# What is a line a few pixels wide is lost from two metres away (the game's pictures, 2026-12-30: scuffs, wheel lines and heel
-# marks could hardly be found): the mark's own smear round it, pixels wide and how strong, and how much of the mark at most.
-SMEAR = {"Scuff": (4.0, 2.6, 0.62), "Heel": (3.0, 2.4, 0.62), "Wheels": (4.0, 2.4, 0.5), "Turn": (3.5, 2.6, 0.55), "Grime": (8.0, 1.0, 0.45),
-         "Drips": (3.0, 1.2, 0.5), "Dust": (4.0, 0.9, 0.5), "Footprints": (3.0, 1.3, 0.5)}
+# Soft marks get a little more body round them, to be seen from two metres: pixels wide, how strong, how much at most. Not the
+# rubber's and the soles' (rub): blurred, they looked low in resolution (the user's play, 2026-12-30).
+SMEAR = {"Grime": (8.0, 1.0, 0.45), "Drips": (2.0, 0.8, 0.4), "Dust": (4.0, 0.9, 0.5)}
+
+
+GAP = 16
 
 
 def smeared(m, wide, strong, most):
@@ -706,14 +728,14 @@ def smeared(m, wide, strong, most):
 
 
 def pack():
-    """Where each cell lies: shelves, the tallest first."""
+    """Where each cell lies: shelves, the tallest first; GAP pixels between them (at a small size of the sheet neighbours mix)."""
     cells = [(name, i, wh, m, f) for name, n, wh, m, f in SHEET for i in range(n)]
     order = sorted(range(len(cells)), key=lambda k: (-cells[k][2][1], -cells[k][2][0]))
     x = y = shelf = 0
     at = {}
     gaps = []                                                  # (x, y, w, h left on shelves above shorter cells)
     for k in order:
-        w, h = cells[k][2]
+        w, h = (min(v + GAP, WIDE) for v in cells[k][2])
         for gi, (gx, gy, gw, gh) in enumerate(gaps):
             if w <= gw and h <= gh:
                 at[k] = (gx, gy)
@@ -722,8 +744,8 @@ def pack():
                     gaps.append((gx, gy + h, w, gh - h))
                 break
         else:
-            if x + w > SIZE:
-                gaps.append((x, y, SIZE - x, shelf))
+            if x + w > WIDE:
+                gaps.append((x, y, WIDE - x, shelf))
                 x, y, shelf = 0, y + shelf, 0
             if shelf == 0:
                 shelf = h
@@ -732,8 +754,8 @@ def pack():
                 gaps.append((x, y + h, w, shelf - h))
             x += w
     used = max(at[k][1] + cells[k][2][1] for k in at)
-    print("sheet used to", used, "of", SIZE)
-    assert used <= SIZE
+    print("sheet used to", used, "of", HIGH)
+    assert used <= HIGH
     return [(cells[k], at[k]) for k in range(len(cells))]
 
 
@@ -754,7 +776,7 @@ namespace Stealth.Level
     /// <summary>Where each mark lies on the sheet (Art/Textures/Traces/traces.png) and how big it is in the house.</summary>
     public static class TraceAtlas
     {{
-        public const int Sheet = {size};
+        public const int Wide = {wide}, High = {high};
 
         /// <summary>The first cell of each mark; the last entry is how many cells there are.</summary>
         static readonly int[] s_First = {{ {first} }};
@@ -782,8 +804,8 @@ namespace Stealth.Level
         public static Vector4 Tiling(int cell, bool mirrored)
         {{
             const float edge = 1f; // (a pixel in from the neighbours)
-            float x = s_Cells[cell, 0] + edge, w = s_Cells[cell, 2] - 2f * edge, h = s_Cells[cell, 3] - 2f * edge, y = Sheet - s_Cells[cell, 1] - edge - h;
-            return mirrored ? new Vector4(-w, h, x + w, y) / Sheet : new Vector4(w, h, x, y) / Sheet;
+            float x = s_Cells[cell, 0] + edge, w = s_Cells[cell, 2] - 2f * edge, h = s_Cells[cell, 3] - 2f * edge, y = High - s_Cells[cell, 1] - edge - h;
+            return mirrored ? new Vector4(-w / Wide, h / High, (x + w) / Wide, y / High) : new Vector4(w / Wide, h / High, x / Wide, y / High);
         }}
     }}
 }}
@@ -799,10 +821,10 @@ def main():
     art, code = os.path.join(root, "Art/Textures/Traces"), os.path.join(root, "Scripts/Core/Level/Architecture")
     os.makedirs(art, exist_ok=True)
     os.makedirs(code, exist_ok=True)
-    rgba = np.zeros((SIZE, SIZE, 4), np.float32)
-    nrm = np.zeros((SIZE, SIZE, 3), np.float32)
+    rgba = np.zeros((HIGH, WIDE, 4), np.float32)
+    nrm = np.zeros((HIGH, WIDE, 3), np.float32)
     nrm[...] = (0, 0, 1)
-    gloss = np.full((SIZE, SIZE), 0.3, np.float32)
+    gloss = np.full((HIGH, WIDE), 0.3, np.float32)
     table = pack()
     for k, ((name, i, (w, h), _, f), (x, y)) in enumerate(table):
         m = f(100 * (SHEET_INDEX[name] + 1) + i, h, w)
@@ -817,14 +839,16 @@ def main():
         a = m.a.copy()
         a[:3], a[-3:], a[:, :3], a[:, -3:] = 0, 0, 0, 0
         s = np.s_[y:y + h, x:x + w]
+        far = np.s_[y:min(y + h + GAP, HIGH), x:min(x + w + GAP, WIDE)]
+        rgba[far][..., :3] = np.pad(rgb, ((0, GAP), (0, GAP), (0, 0)), mode="edge")[:rgba[far].shape[0], :rgba[far].shape[1]]
         rgba[s] = np.dstack([rgb, a])
         nrm[s] = normal(m.z)
         gloss[s] = m.g
     im = Image.fromarray((np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
     im.save(os.path.join(art, "traces.png"))
-    Image.fromarray(((nrm * 0.5 + 0.5) * 255 + 0.5).astype(np.uint8), "RGB").resize((SIZE // 2, SIZE // 2), Image.BOX).save(os.path.join(art, "traces_n.png"))
+    Image.fromarray(((nrm * 0.5 + 0.5) * 255 + 0.5).astype(np.uint8), "RGB").resize((WIDE // 2, HIGH // 2), Image.BOX).save(os.path.join(art, "traces_n.png"))
     g8 = (np.clip(gloss, 0, 1) * 255 + 0.5).astype(np.uint8)
-    Image.fromarray(np.dstack([np.zeros_like(g8), np.full_like(g8, 255), np.zeros_like(g8), g8]), "RGBA").resize((SIZE // 4, SIZE // 4), Image.BOX).save(os.path.join(art, "traces_m.png"))
+    Image.fromarray(np.dstack([np.zeros_like(g8), np.full_like(g8, 255), np.zeros_like(g8), g8]), "RGBA").resize((WIDE // 4, HIGH // 4), Image.BOX).save(os.path.join(art, "traces_m.png"))
     first, cells, metres, n = [], [], [], 0
     for name, count, _, _, _ in SHEET:
         first.append(n)
@@ -835,10 +859,10 @@ def main():
     for name, _, _, (mw, mh), _ in SHEET:
         metres.append(f"            new({mw}f, {mh}f), // {name}")
     with open(os.path.join(code, "TraceAtlas.cs"), "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(CS.format(names=", ".join(s[0] for s in SHEET), size=SIZE, first=", ".join(map(str, first)), cells="\n".join(cells), metres="\n".join(metres)))
+        fh.write(CS.format(names=", ".join(s[0] for s in SHEET), wide=WIDE, high=HIGH, first=", ".join(map(str, first)), cells="\n".join(cells), metres="\n".join(metres)))
     if preview:
         l = np.array([0.35, 0.55, 0.76])
-        wall = np.broadcast_to(c("cfcabd"), (SIZE, SIZE, 3))
+        wall = np.broadcast_to(c("cfcabd"), (HIGH, WIDE, 3))
         lit = np.clip((nrm @ l) / l[2], 0, 2)
         out = (wall ** 2.2 * (1 - rgba[..., 3:]) + rgba[..., :3] ** 2.2 * rgba[..., 3:] * lit[..., None]) ** (1 / 2.2)
         Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).save(preview, quality=92)

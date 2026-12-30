@@ -40,6 +40,9 @@ namespace Stealth.Tests
             // (copied whole into the arrays: every level must be on the card)
             foreach (var i in In("Assets/_Game/Art/Textures/Shapes")) Assert.IsFalse(i.streamingMipmaps, $"{i.assetPath}: a model's map streams");
             foreach (var i in In("Assets/_Game/Art/Textures/Screens")) Assert.IsFalse(i.streamingMipmaps, $"{i.assetPath}: a screen's picture streams (a property block: streaming does not see it)");
+            var marks = In("Assets/_Game/Art/Textures/Traces");
+            Assert.AreEqual(3, marks.Length);
+            foreach (var i in marks) Assert.IsTrue(!i.streamingMipmaps && i.ignoreMipmapLimit, $"{i.assetPath}: the marks of use are blurred (streaming, or the texture size setting)");
         }
     }
 }

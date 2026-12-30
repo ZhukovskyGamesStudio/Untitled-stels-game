@@ -301,7 +301,7 @@ namespace Stealth.Tests
             var kit = config.KitFor(ModelFamily.Realistic);
             Assert.IsNotNull(kit.Traces, "the marks' sheet is not in the kit: run the asset build");
             Assert.IsNotNull(kit.Traces.mainTexture);
-            Assert.AreEqual(TraceAtlas.Sheet, kit.Traces.mainTexture.width, "imported whole: the table counts its pixels");
+            Assert.AreEqual((TraceAtlas.Wide, TraceAtlas.High), (kit.Traces.mainTexture.width, kit.Traces.mainTexture.height), "imported whole: the table counts its pixels");
         }
     }
 }

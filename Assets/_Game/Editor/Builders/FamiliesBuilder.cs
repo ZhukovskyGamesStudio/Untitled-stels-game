@@ -174,14 +174,15 @@ namespace Stealth.EditorTools
         {
             const string dir = Root + "/Art/Textures/Traces";
             foreach (var (file, type, srgb, size) in new[]
-                { ("traces", TextureImporterType.Default, true, 4096), ("traces_n", TextureImporterType.NormalMap, false, 2048), ("traces_m", TextureImporterType.Default, false, 1024) })
+                { ("traces", TextureImporterType.Default, true, 8192), ("traces_n", TextureImporterType.NormalMap, false, 4096), ("traces_m", TextureImporterType.Default, false, 2048) })
             {
                 if (AssetImporter.GetAtPath($"{dir}/{file}.png") is not TextureImporter imp) continue;
                 if (imp.textureType == type && imp.sRGBTexture == srgb && imp.maxTextureSize == size && imp.wrapMode == TextureWrapMode.Clamp && imp.anisoLevel == 8
-                    && imp.filterMode == FilterMode.Trilinear && imp.textureCompression == TextureImporterCompression.CompressedHQ) continue;
+                    && imp.filterMode == FilterMode.Trilinear && imp.textureCompression == TextureImporterCompression.CompressedHQ && imp.ignoreMipmapLimit) continue;
                 imp.textureType = type;
                 imp.sRGBTexture = srgb;
                 imp.maxTextureSize = size;
+                imp.ignoreMipmapLimit = true;                        // (one sheet holds a whole house's marks, 550 to 1300 pixels a metre: at the texture size Half they were a blur)
                 imp.wrapMode = TextureWrapMode.Clamp;
                 imp.anisoLevel = 8;                                  // (the floor's marks are seen along the floor)
                 imp.filterMode = FilterMode.Trilinear;

@@ -19,6 +19,8 @@ namespace Stealth.EditorTools
             Root + "/Art/Textures/Shapes", Root + "/Art/Textures/ShapeNeutral", Root + "/Art/Sprites", Root + "/Art/Fonts",
             // the screens' pictures: put on through a property block, which streaming does not see (it would keep their smallest level)
             Root + "/Art/Textures/Screens",
+            // the marks of use: their sheet lies in one mesh with the walls' paint, whose repeats set the level streaming picks — far too small for the sheet
+            Root + "/Art/Textures/Traces",
         };
 
         /// <summary>

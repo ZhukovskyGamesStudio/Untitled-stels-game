@@ -9,7 +9,7 @@ namespace Stealth.Level
     /// <summary>Where each mark lies on the sheet (Art/Textures/Traces/traces.png) and how big it is in the house.</summary>
     public static class TraceAtlas
     {
-        public const int Sheet = 4096;
+        public const int Wide = 4096, High = 8192;
 
         /// <summary>The first cell of each mark; the last entry is how many cells there are.</summary>
         static readonly int[] s_First = { 0, 4, 6, 9, 11, 14, 18, 20, 24, 26, 29, 30, 32, 35, 38, 40, 43, 45, 47, 49, 53 };
@@ -17,59 +17,59 @@ namespace Stealth.Level
         /// <summary>Pixels from the picture's left and top, width and height.</summary>
         static readonly int[,] s_Cells =
         {
-            { 2560, 2752, 1024, 256 }, // Scuff 0
-            { 0, 3136, 1024, 256 }, // Scuff 1
-            { 1024, 3136, 1024, 256 }, // Scuff 2
-            { 2048, 3136, 1024, 256 }, // Scuff 3
-            { 2560, 3008, 512, 128 }, // Heel 0
-            { 3072, 3008, 512, 128 }, // Heel 1
-            { 3328, 640, 256, 320 }, // Grime 0
-            { 3584, 640, 256, 320 }, // Grime 1
-            { 3840, 1024, 256, 320 }, // Grime 2
-            { 3456, 1664, 384, 448 }, // Hand 0
-            { 0, 2304, 384, 448 }, // Hand 1
-            { 0, 0, 512, 1024 }, // Leak 0
-            { 512, 0, 512, 1024 }, // Leak 1
-            { 1024, 0, 512, 1024 }, // Leak 2
-            { 2048, 0, 640, 640 }, // CrackCorner 0
-            { 2688, 0, 640, 640 }, // CrackCorner 1
-            { 3328, 0, 640, 640 }, // CrackCorner 2
-            { 0, 1024, 640, 640 }, // CrackCorner 3
-            { 1536, 0, 256, 1024 }, // CrackRun 0
-            { 1792, 0, 256, 1024 }, // CrackRun 1
-            { 896, 3392, 384, 256 }, // Chip 0
-            { 1280, 3392, 384, 256 }, // Chip 1
-            { 1664, 3392, 384, 256 }, // Chip 2
-            { 2048, 3392, 384, 256 }, // Chip 3
-            { 1920, 1664, 768, 576 }, // Damp 0
-            { 2688, 1664, 768, 576 }, // Damp 1
-            { 1664, 2304, 320, 416 }, // Ghost 0
-            { 1984, 2304, 320, 416 }, // Ghost 1
-            { 2304, 2304, 320, 416 }, // Ghost 2
-            { 3584, 2752, 512, 256 }, // Tally 0
-            { 2048, 640, 448, 320 }, // Drawing 0
-            { 2688, 640, 448, 320 }, // Drawing 1
-            { 640, 1024, 640, 640 }, // Ring 0
-            { 1280, 1024, 640, 640 }, // Ring 1
-            { 1920, 1024, 640, 640 }, // Ring 2
-            { 2624, 2304, 1280, 384 }, // Wheels 0
-            { 0, 2752, 1280, 384 }, // Wheels 1
-            { 1280, 2752, 1280, 384 }, // Wheels 2
-            { 2560, 1024, 640, 640 }, // Turn 0
-            { 3200, 1024, 640, 640 }, // Turn 1
-            { 0, 1664, 640, 640 }, // Puddle 0
-            { 640, 1664, 640, 640 }, // Puddle 1
-            { 1280, 1664, 640, 640 }, // Puddle 2
-            { 960, 3648, 768, 192 }, // Drips 0
-            { 1728, 3648, 768, 192 }, // Drips 1
-            { 2432, 3392, 960, 192 }, // Dust 0
-            { 0, 3648, 960, 192 }, // Dust 1
-            { 3072, 3136, 896, 256 }, // Footprints 0
-            { 0, 3392, 896, 256 }, // Footprints 1
-            { 384, 2304, 320, 448 }, // Paper 0
-            { 704, 2304, 320, 448 }, // Paper 1
-            { 1024, 2304, 320, 448 }, // Paper 2
-            { 1344, 2304, 320, 448 }, // Paper 3
+            { 784, 4560, 2048, 512 }, // Scuff 0
+            { 0, 5152, 2048, 512 }, // Scuff 1
+            { 0, 5680, 2048, 512 }, // Scuff 2
+            { 0, 6208, 2048, 512 }, // Scuff 3
+            { 1280, 6736, 1024, 256 }, // Heel 0
+            { 2320, 6736, 1024, 256 }, // Heel 1
+            { 464, 6736, 256, 320 }, // Grime 0
+            { 736, 6736, 256, 320 }, // Grime 1
+            { 1008, 6736, 256, 320 }, // Grime 2
+            { 2848, 4560, 384, 448 }, // Hand 0
+            { 3248, 4560, 384, 448 }, // Hand 1
+            { 2592, 0, 512, 1024 }, // Leak 0
+            { 3120, 0, 512, 1024 }, // Leak 1
+            { 0, 1296, 512, 1024 }, // Leak 2
+            { 3376, 1296, 640, 640 }, // CrackCorner 0
+            { 2576, 2336, 640, 640 }, // CrackCorner 1
+            { 3232, 2336, 640, 640 }, // CrackCorner 2
+            { 2576, 3120, 640, 640 }, // CrackCorner 3
+            { 3648, 0, 256, 1024 }, // CrackRun 0
+            { 528, 1296, 256, 1024 }, // CrackRun 1
+            { 0, 7072, 384, 256 }, // Chip 0
+            { 400, 7072, 384, 256 }, // Chip 1
+            { 800, 7072, 384, 256 }, // Chip 2
+            { 1200, 7072, 384, 256 }, // Chip 3
+            { 3280, 3904, 768, 576 }, // Damp 0
+            { 0, 4560, 768, 576 }, // Damp 1
+            { 3072, 6208, 320, 416 }, // Ghost 0
+            { 3408, 6208, 320, 416 }, // Ghost 1
+            { 3744, 6208, 320, 416 }, // Ghost 2
+            { 3360, 6736, 512, 256 }, // Tally 0
+            { 3376, 1952, 448, 320 }, // Drawing 0
+            { 0, 6736, 448, 320 }, // Drawing 1
+            { 3232, 3120, 640, 640 }, // Ring 0
+            { 0, 3904, 640, 640 }, // Ring 1
+            { 656, 3904, 640, 640 }, // Ring 2
+            { 800, 1296, 2560, 768 }, // Wheels 0
+            { 0, 2336, 2560, 768 }, // Wheels 1
+            { 0, 3120, 2560, 768 }, // Wheels 2
+            { 0, 0, 1280, 1280 }, // Turn 0
+            { 1296, 0, 1280, 1280 }, // Turn 1
+            { 1312, 3904, 640, 640 }, // Puddle 0
+            { 1968, 3904, 640, 640 }, // Puddle 1
+            { 2624, 3904, 640, 640 }, // Puddle 2
+            { 1600, 7072, 768, 192 }, // Drips 0
+            { 2384, 7072, 768, 192 }, // Drips 1
+            { 800, 2080, 960, 192 }, // Dust 0
+            { 1776, 2080, 960, 192 }, // Dust 1
+            { 2064, 5152, 1792, 512 }, // Footprints 0
+            { 2064, 5680, 1792, 512 }, // Footprints 1
+            { 3648, 4560, 320, 448 }, // Paper 0
+            { 2064, 6208, 320, 448 }, // Paper 1
+            { 2400, 6208, 320, 448 }, // Paper 2
+            { 2736, 6208, 320, 448 }, // Paper 3
         };
 
         static readonly Vector2[] s_Metres =
@@ -108,8 +108,8 @@ namespace Stealth.Level
         public static Vector4 Tiling(int cell, bool mirrored)
         {
             const float edge = 1f; // (a pixel in from the neighbours)
-            float x = s_Cells[cell, 0] + edge, w = s_Cells[cell, 2] - 2f * edge, h = s_Cells[cell, 3] - 2f * edge, y = Sheet - s_Cells[cell, 1] - edge - h;
-            return mirrored ? new Vector4(-w, h, x + w, y) / Sheet : new Vector4(w, h, x, y) / Sheet;
+            float x = s_Cells[cell, 0] + edge, w = s_Cells[cell, 2] - 2f * edge, h = s_Cells[cell, 3] - 2f * edge, y = High - s_Cells[cell, 1] - edge - h;
+            return mirrored ? new Vector4(-w / Wide, h / High, (x + w) / Wide, y / High) : new Vector4(w / Wide, h / High, x / Wide, y / High);
         }
     }
 }
