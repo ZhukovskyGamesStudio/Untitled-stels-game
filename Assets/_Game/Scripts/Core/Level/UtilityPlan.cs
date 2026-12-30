@@ -233,12 +233,14 @@ namespace Stealth.Level
         {
             var spots = new List<(Vector3, Vector3)>();
             if (l == null || l.Plan == null || shell == null) return spots;
+            // (the panel is hung once, on the longest wall there was: a wall broken in play must not move it on paper)
+            if (shell.Panels != null) return shell.Panels;
             foreach (var (face, at) in PanelFaces(l, shell, Faces(l, shell)))
             {
                 var p = face.At(at);
                 spots.Add((new Vector3(p.x, face.A.y + PanelY, p.z), face.Normal));
             }
-            return spots;
+            return shell.Panels = spots;
         }
 
         const float PanelY = 1.2f, PanelHeight = 0.9f;

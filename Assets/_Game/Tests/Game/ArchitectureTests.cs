@@ -624,7 +624,7 @@ namespace Stealth.Tests
                 foreach (DecorKind kind in System.Enum.GetValues(typeof(DecorKind)))
                 {
                     if (kind is DecorKind.FloorFinish or DecorKind.WallFinish or DecorKind.CeilingFinish or
-                        DecorKind.FloorDecal or DecorKind.WallDecal or DecorKind.Poster or DecorKind.WallThing) continue; // quads, not kit pieces; things: kit.Things
+                        DecorKind.FloorDecal or DecorKind.WallDecal or DecorKind.Poster or DecorKind.WallThing or DecorKind.Trace) continue; // quads, not kit pieces; things: kit.Things
                     Assert.IsNotNull(kit.Pieces[(int)kind], $"{f}: no prefab for {kind}");
                     foreach (var c in kit.Pieces[(int)kind].GetComponentsInChildren<Collider>(true)) Assert.Fail($"{f}/{kind} has a collider");
                 }

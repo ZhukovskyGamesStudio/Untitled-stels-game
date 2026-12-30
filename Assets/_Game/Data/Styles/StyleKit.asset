@@ -43,6 +43,7 @@ MonoBehaviour:
   - {fileID: 2008751925475486569, guid: daf09105b842b7f4cac82c1cc7f0269c, type: 3}
   - {fileID: 2851448062449580430, guid: 79cc83742dc3d814781f6d5bb1f442cd, type: 3}
   - {fileID: 5487978617001246978, guid: 27ee949f59cb73243b1df1ca1cb21e06, type: 3}
+  - {fileID: 0}
   Finish: {fileID: 7135979958451930327, guid: d5af53d0aea0be046ac8c91ef853326e, type: 3}
   VaultWall: {fileID: 2100000, guid: b8e2e7d05d6acfe4aa7cb3b2c7dfe6ef, type: 2}
   VaultFloor: {fileID: 2100000, guid: 8a6e44af146366e4788149fd1d6cce91, type: 2}
@@ -63,6 +64,7 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 771fbbf0da03b6e40a9c8688ddbdd3c6, type: 2}
   - {fileID: 2100000, guid: 379753acd2ef19340970e96ffa441ed5, type: 2}
   - {fileID: 2100000, guid: e6f66e08136038847909119711eaaff7, type: 2}
+  Traces: {fileID: 2100000, guid: 983e98300ebc0034f8cf164d67aa4300, type: 2}
   Flood: {fileID: 2100000, guid: 5c5eca292cba8b249ba3891a763d6aaf, type: 2}
   Things:
   - {fileID: 1560651529198678828, guid: 4618de647abacfc47b0fbc56e14f06f0, type: 3}

@@ -179,6 +179,24 @@ namespace Stealth.Tests
             return n;
         }
 
+        /// <summary>What a ray towards the light passes: the storeys' rooms by the plan (the slabs and walls it slips between are where a miss comes from).</summary>
+        static string Way(LevelLayout layout, LightGrid grid, Vector3 from, Vector3 to)
+        {
+            var parts = new List<string>();
+            string last = null;
+            for (float d = 0f; d < 40f; d += 0.02f)
+            {
+                var p = from + to * d;
+                int f = Mathf.FloorToInt(p.y / LevelMetrics.FloorHeight), x = Mathf.FloorToInt(p.x / HousePlan.Res), z = Mathf.FloorToInt(p.z / HousePlan.Res);
+                if (f >= grid.Floors) { parts.Add($"over the roof at {p:F2}"); break; }
+                bool slanted = x >= 0 && z >= 0 && x < grid.NX && z < grid.NZ && (grid.CellAt(f, x, z) & LightGrid.Slanted) != 0u;
+                string where = $"{(grid.Outside(f, x, z) ? "outside" : $"room {grid.RoomAt(f, x, z)}")} floor {f}{(slanted ? " by a slanted wall" : "")}";
+                if (where != last) parts.Add($"{where} from {p:F2}");
+                last = where;
+            }
+            return string.Join(", ", parts);
+        }
+
         static void Check(LevelLayout layout)
         {
             ActiveLevel.Load(layout, TestAssets.LevelArt);
@@ -249,13 +267,13 @@ namespace Stealth.Tests
                                 if (hits.Length == 0) continue;
                                 var at = hits[0];
                                 foreach (var h in hits) if (h.distance < at.distance) at = h;
-                                if (Vector3.Dot(at.normal, -shines) < 0.05f || Shut(at.point + at.normal * 0.01f, -shines)) continue;
+                                if (Vector3.Dot(at.normal, -shines) < 0.05f || Buried(at.point + at.normal * 0.01f) || Shut(at.point + at.normal * 0.01f, -shines)) continue; // (a thing hung a centimetre off a wall)
                                 int place = SkyRooms.Asked(grid, at.point, at.normal);
                                 if (place < 0) continue;
                                 var (pf, px, pz) = (place / (grid.NX * grid.NZ), place % grid.NX, place / grid.NX % grid.NZ);
                                 if (grid.RoomAt(pf, px, pz) >= 0 && Meets(pf, px, pz)) edge++;
                                 if (Dark(pf, px, pz))
-                                    Miss($"{at.collider.name} at {at.point:F2}, normal {at.normal:F2}, seen from {eye:F2}, has the sky's light along {shines:F2} and is said to have none");
+                                    Miss($"{at.collider.name} at {at.point:F2}, normal {at.normal:F2}, seen from {eye:F2}, has the sky's light along {shines:F2} and is said to have none; on its way out: {Way(layout, grid, at.point, -shines)}");
                             }
                         }
             }

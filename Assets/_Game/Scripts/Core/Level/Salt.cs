@@ -94,5 +94,7 @@ namespace Stealth.Level
         public const int KnockedOut = 0x4B0C;
         /// <summary>Which room of a house a player's echoing radio is heard from as well (<see cref="Stealth.Audio.RadioRules.EchoRoom"/>).</summary>
         public const int RadioEcho = 0x4AD0;
+        /// <summary>The marks of use on a house (<see cref="HouseTraces"/>): this and the five after it, a stream a room's state, a wall, a switch, a room, a doorway, a wall's leak.</summary>
+        public const int Traces = 0x72AC;
     }
 }

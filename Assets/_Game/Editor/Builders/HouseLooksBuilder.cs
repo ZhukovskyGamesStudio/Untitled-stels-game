@@ -294,6 +294,7 @@ namespace Stealth.EditorTools
                             floors.Add(Under(t, "Clinic_TerrazzoWarm", 2f));
                         }
                     }
+                    h.Traces = 1f; // (years of trolleys, hands and leaks: HouseTraces)
                     h.Grade.Temperature = 0f; // (the lamps carry the colour now: HouseLight)
                     h.Grade.Saturation = -3f;
                     h.Air.AmbientTint = new Color(0.97f, 1f, 1.03f);

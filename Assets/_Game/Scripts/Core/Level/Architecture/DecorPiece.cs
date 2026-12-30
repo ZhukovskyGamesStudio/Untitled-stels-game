@@ -23,6 +23,8 @@ namespace Stealth.Level
         Handrail, HandrailEnd,
         /// <summary>A slim pressed-steel door frame (<see cref="DoorTrim.SteelFrame"/>): a jamb, one each side, and its head, a metre stretched over both.</summary>
         FrameJamb, FrameHead,
+        /// <summary>A mark of years of use (<see cref="HouseTraces"/>): a quad with a cell of the marks' sheet (<see cref="DecorPiece.Variant"/>, <see cref="TraceAtlas"/>).</summary>
+        Trace,
     }
 
     /// <summary>One piece to place: a kit prefab (or a finish quad) and its transform; finishes carry their size in metres.</summary>
@@ -42,6 +44,8 @@ namespace Stealth.Level
         public bool Threshold { get; init; }
         /// <summary>A decal of a dead room's ruin (<see cref="StyleKit.RuinFloor"/>, <see cref="StyleKit.RuinWall"/>), whatever the style.</summary>
         public bool Ruin { get; init; }
+        /// <summary>A mark drawn from right to left.</summary>
+        public bool Mirrored { get; init; }
         /// <summary>A floor finish that is standing water over a flooded dead room (<see cref="StyleKit.Flood"/>).</summary>
         public bool Flood { get; init; }
         /// <summary>A wall finish that is a hospital corridor's stripe in its department's colour (<see cref="StyleKit.UnitBands"/>, <see cref="Wayfinding"/>).</summary>
@@ -50,6 +54,6 @@ namespace Stealth.Level
         // finish: 0 the style's, k + 1 the k-th room look's ceiling)
 
         public bool IsQuad => Kind is DecorKind.FloorFinish or DecorKind.WallFinish or DecorKind.CeilingFinish or
-                              DecorKind.FloorDecal or DecorKind.WallDecal or DecorKind.Poster;
+                              DecorKind.FloorDecal or DecorKind.WallDecal or DecorKind.Poster or DecorKind.Trace;
     }
 }

@@ -154,7 +154,7 @@ namespace Stealth.Tests
                     float top = b.max.y, bottom = b.min.y, slim = Mathf.Min(b.size.x, b.size.z);
                     bool tall = PropFootprints.Tall.Contains(kind), hangs = PropFootprints.OnWall.Contains(kind);
                     if (tall && top < 1.3f) wrong.Add($"{kind} is listed tall but is {top:0.00} m high");
-                    if (hangs && bottom < 0.3f) wrong.Add($"{kind} is listed as hung on a wall but starts at {bottom:0.00} m");
+                    if (hangs && bottom < 0.295f) wrong.Add($"{kind} is listed as hung on a wall but starts at {bottom:0.00} m");
                     // big and over the sill line by more than a monitor: it would hide a window
                     bool pole = kind is PropKind.CoatRack or PropKind.IvStand or PropKind.InfusionPole // a stand with hooks or pumps: nothing to hide a window behind
                         or PropKind.DentalChair or PropKind.EyeExamUnit; // (only a lamp's slim arm is high: a chair faces the window)

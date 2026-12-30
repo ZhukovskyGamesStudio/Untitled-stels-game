@@ -18,7 +18,6 @@ namespace Stealth.Level
         /// </summary>
         internal static void PlanThings(List<DecorPiece> list, LevelShell shell, LevelLayout layout, StyleGeometry g)
         {
-            var rng = new System.Random(LevelRandom.Mix(layout.Seed, Salt.WallThings, 0));
             var mounted = Mounted(shell, layout);
             var low = new List<(int, Rect)>();                 // anything standing there hides a grille by the floor
             foreach (var p in shell.Props) low.Add((p.Floor, p.Area));
@@ -29,6 +28,9 @@ namespace Stealth.Level
                 if (f.Y0 > 0.001f || f.Y1 < LevelMetrics.WallHeight - 0.05f || f.Length < 1.4f || WallFaceDecor.InVault(f, layout)) continue;
                 var room = DecorLooks.RoomOf(f, layout);
                 if (room == null || TheoristFlat.Pinned(layout, room)) continue; // (his walls are pinned over: TheoristFlat)
+                // (a stream a wall: with one for the house every picture jumped when a wall was broken in play)
+                var at = (f.A + f.B) / 2f + f.Normal * 0.2f;
+                var rng = new System.Random(LevelRandom.Mix(layout.Seed, Salt.WallThings, LevelRandom.Mix(Mathf.RoundToInt(at.x * 20f), Mathf.RoundToInt(at.y * 20f), Mathf.RoundToInt(at.z * 20f))));
                 // (the basement has no signs, plans or thermostats: bare concrete — LevelLayout.InBasement)
                 var choice = layout.InBasement(room) ? System.Array.Empty<WallThing>() : WallThings.For(layout.PlanKind, room.Type);
                 int n = choice.Length == 0 ? 0 : Count(rng, g.ThingChance * f.Length / 4f);

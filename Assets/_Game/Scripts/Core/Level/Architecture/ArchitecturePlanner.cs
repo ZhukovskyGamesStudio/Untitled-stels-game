@@ -9,7 +9,7 @@ namespace Stealth.Level
     /// pipes and light strips around windows and openings, frames at doorways, beams under the ceilings that avoid the
     /// lamps and the stair holes, finish quads on floors and walls with windows cut out. Each subject has its own planner
     /// (<see cref="WallFaceDecor"/>, <see cref="OpeningDecor"/>, <see cref="CeilingDecor"/>, <see cref="FloorDecor"/>,
-    /// <see cref="WallThingDecor"/>, <see cref="RuinDecor"/>) over the shared <see cref="DecorGeometry"/> and <see cref="DecorLooks"/>.
+    /// <see cref="WallThingDecor"/>, <see cref="RuinDecor"/>, <see cref="HouseTraces"/>) over the shared <see cref="DecorGeometry"/> and <see cref="DecorLooks"/>.
     /// </summary>
     public static class ArchitecturePlanner
     {
@@ -57,6 +57,7 @@ namespace Stealth.Level
                 }
             if (layout != null) RuinDecor.PlanDecay(list, shell, layout, g);
             if (layout != null) RuinDecor.PlanDead(list, shell, layout);
+            if (layout != null) HouseTraces.Plan(list, shell, layout, g);
             return list;
         }
     }

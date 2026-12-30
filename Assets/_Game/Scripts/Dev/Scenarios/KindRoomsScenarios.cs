@@ -33,6 +33,13 @@ namespace Stealth.Dev
     {
         internal KindRoomsScenarios(DevAutomation owner) : base(owner) { }
 
+        /// <summary>Whether the lamps of a room burn: a mark is judged in the light.</summary>
+        static bool LitUp(PlanRoom room)
+        {
+            foreach (var lamp in RoomLight.All) if (lamp != null && lamp.Room == room.Id && lamp.Output.maxColorComponent > 0.01f) return true;
+            return false;
+        }
+
         /// <summary>
         /// The scenario "kindrooms": one room type seen in several houses — a new house of a kind (`-housekind`, the hospital
         /// by default; `-specialty` for one kind of hospital) one after another (`-houses`, 4), and in each every room of the wanted types or posts (`-kinds`, KINDS: Infirmary, Cardiologist) shot
@@ -102,6 +109,51 @@ namespace Stealth.Dev
                         entered = true;
                         yield return Shot($"h{h}_seed{l.Seed}_Plate_{p.Number}_{p.Title}_{told}_{(p.Over ? "over" : "beside")}_{far:0}m");
                         shots++;
+                    }
+                }
+                // (KINDS=Traces: two of each kind of mark of use, seen from a metre and a half, or from their own size and a bit)
+                if (wanted != null && wanted.Contains("Traces") && StyleDecor.Laid is { } laid)
+                {
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    var marks = ArchitecturePlanner.Plan(ActiveLevel.Shell, l, laid).FindAll(p => p.Kind == DecorKind.Trace);
+                    double with = clock.Elapsed.TotalMilliseconds;
+                    float was = laid.Traces;
+                    laid.Traces = 0f;
+                    clock.Restart();
+                    ArchitecturePlanner.Plan(ActiveLevel.Shell, l, laid);
+                    double without = clock.Elapsed.TotalMilliseconds;
+                    laid.Traces = was;
+                    Debug.Log($"[AUTOTEST] kindrooms {marks.Count} marks of use in {l.Plan.Rooms.Count} rooms; the decor planned in {with:0.0} ms with them, {without:0.0} without");
+                    for (int m = 0; m < TraceAtlas.Marks; m++)
+                    {
+                        int first = TraceAtlas.CellOf((TraceMark)m, 0), got = 0, tried = 0;
+                        foreach (var p in marks)
+                        {
+                            if (got == 2) break;
+                            if (p.Variant < first || p.Variant >= first + TraceAtlas.Variants((TraceMark)m)) continue;
+                            var outward = -(p.Rotation * Vector3.forward);
+                            float floor = LevelLayout.FloorY(LevelLayout.FloorOf(p.Position.y - 0.05f + (outward.y > 0.5f ? 0.1f : 0f)));
+                            var its = l.RoomAt(new Vector3(p.Position.x, floor + 0.3f, p.Position.z) + Flat(outward) * 0.3f);
+                            if (its == null || !LitUp(its)) continue;
+                            // (in the mark's own room: before a wall's, on any side of one on a floor or a ceiling)
+                            Vector3 stand = default;
+                            bool stands = false;
+                            for (int s = 0; s < 4 && !stands; s++)
+                            {
+                                var way = Mathf.Abs(outward.y) > 0.5f ? Quaternion.AngleAxis(90f * s, Vector3.up) * (p.Rotation * Vector3.down) : outward;
+                                stand = p.Position + Flat(way) * Mathf.Max(1.5f, p.Scale.x * 0.9f);
+                                stand.y = floor;
+                                stands = l.RoomAt(stand + Vector3.up * 0.3f) == its;
+                            }
+                            if (!stands || ++tried > 12) continue;
+                            LookAtFrom(new Pose(stand, Quaternion.LookRotation(Flat(p.Position - stand))), p.Position);
+                            yield return new WaitForSeconds(entered ? 1.2f : 6f);
+                            entered = true;
+                            if (Vector3.Distance(Flat(Me.transform.position), Flat(stand)) > 0.5f) continue; // (furniture stands there)
+                            yield return Shot($"h{h}_seed{l.Seed}_Trace_{(TraceMark)m}_{got}");
+                            got++;
+                            shots++;
+                        }
                     }
                 }
                 // (KINDS=Signs: up to six hanging signs from three metres before them, two floor numbers)

@@ -166,6 +166,39 @@ namespace Stealth.EditorTools
             return m;
         }
 
+        /// <summary>
+        /// The marks of use (<see cref="HouseTraces"/>): one material over the sheet Tools/Art/generate_traces.py draws, with
+        /// the relief of its cracks and flakes and the gloss of rubber, tape and paper.
+        /// </summary>
+        internal static Material TracesMaterial()
+        {
+            const string dir = Root + "/Art/Textures/Traces";
+            foreach (var (file, type, srgb, size) in new[]
+                { ("traces", TextureImporterType.Default, true, 4096), ("traces_n", TextureImporterType.NormalMap, false, 2048), ("traces_m", TextureImporterType.Default, false, 1024) })
+            {
+                if (AssetImporter.GetAtPath($"{dir}/{file}.png") is not TextureImporter imp) continue;
+                if (imp.textureType == type && imp.sRGBTexture == srgb && imp.maxTextureSize == size && imp.wrapMode == TextureWrapMode.Clamp && imp.anisoLevel == 8
+                    && imp.filterMode == FilterMode.Trilinear && imp.textureCompression == TextureImporterCompression.CompressedHQ) continue;
+                imp.textureType = type;
+                imp.sRGBTexture = srgb;
+                imp.maxTextureSize = size;
+                imp.wrapMode = TextureWrapMode.Clamp;
+                imp.anisoLevel = 8;                                  // (the floor's marks are seen along the floor)
+                imp.filterMode = FilterMode.Trilinear;
+                imp.mipmapEnabled = true;
+                imp.textureCompression = TextureImporterCompression.CompressedHQ;
+                imp.SaveAndReimport();
+            }
+            var m = DecalMaterial("Dc_wall_traces", $"{dir}/traces.png", 1f, clip: false);
+            m.SetTexture("_BumpMap", Tex($"{dir}/traces_n.png"));
+            m.SetFloat("_BumpScale", 1f);
+            m.SetTexture("_MetallicGlossMap", Tex($"{dir}/traces_m.png"));
+            m.EnableKeyword("_NORMALMAP");
+            m.EnableKeyword("_METALLICSPECGLOSSMAP");
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
         /// <summary>Clear glass (a scan's cover glass: the clock's face), the game's own glass recipe.</summary>
         static void ScanGlass(Material m)
         {

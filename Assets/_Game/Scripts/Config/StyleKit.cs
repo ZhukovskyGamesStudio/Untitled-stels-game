@@ -26,6 +26,8 @@ namespace Stealth.Configs
         [SerializeField] internal Material CeilingGap;
         [Tooltip("The dead rooms' ruin, whatever the style: decals on the floor (rubble, scorch…) and on the walls (the first: a leak from the ceiling)")]
         [SerializeField] internal Material[] RuinFloor = new Material[0], RuinWall = new Material[0];
+        [Tooltip("The sheet of the marks of use (Level.HouseTraces, Level.TraceAtlas)")]
+        [SerializeField] internal Material Traces;
         [Tooltip("Standing water over a flooded dead room's floor")]
         [SerializeField] internal Material Flood;
         [Tooltip("What hangs on walls for the look of it, indexed by Level.WallThing (framed prints, signs, a thermostat, a grille)")]

@@ -59,6 +59,9 @@ namespace Stealth.Configs
         [SerializeField] internal Material[] Posters = new Material[0];
         [Range(0, 1), Tooltip("Chance of a poster on 4 m of wall")] [SerializeField] internal float PosterChance;
 
+        [Range(0, 3), Tooltip("Marks of use, each where its cause is: scuffs along the passages, cracks at doorways, leaks under wet rooms, papers (Level.HouseTraces); 1 = a lived-in house, 0 = none")]
+        [SerializeField] internal float Traces;
+
         [Header("Furniture")]
         [Tooltip("The models and materials the house is furnished with (None: the style's)")]
         [SerializeField] internal ModelFamily Furniture = ModelFamily.None;
@@ -88,7 +91,7 @@ namespace Stealth.Configs
         public SurfaceSet SurfacesFor(ModelFamily family) => Surfaces != null && SurfacesIn != null && Array.IndexOf(SurfacesIn, family) >= 0 ? Surfaces : null;
 
         bool HasShell => OwnTrim || Stairs != StairChoice.Auto || Floor != null || Wall != null || CeilingFinish != null || Trim != null || Cove != null || Panel != null || Column != null
-            || Beam != null || Pipe != null || !KeepStyleRooms || Count(RoomLooks) > 0 || Count(RoomFloors) > 0 || DecayDensity > 0f || PosterChance > 0f;
+            || Beam != null || Pipe != null || !KeepStyleRooms || Count(RoomLooks) > 0 || Count(RoomFloors) > 0 || DecayDensity > 0f || PosterChance > 0f || Traces > 0f;
 
         static int Count(Array a) => a?.Length ?? 0;
 
@@ -127,6 +130,7 @@ namespace Stealth.Configs
             s.Posters = Posters ?? new Material[0];
             s.DecayDensity = DecayDensity;
             s.PosterChance = PosterChance;
+            s.Traces = Traces;
             return s;
         }
 

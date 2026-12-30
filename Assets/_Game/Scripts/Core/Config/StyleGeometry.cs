@@ -47,6 +47,8 @@ namespace Stealth.Configs
         [Tooltip("Floor decals per square metre (walls: per metre of wall × 0.6); 0 = none")] public float DecayDensity;
         [Tooltip("Posters on the walls")] public Material[] Posters = new Material[0];
         [Range(0, 1), Tooltip("Chance of a poster on 4 m of wall")] public float PosterChance;
+        [Range(0, 3), Tooltip("Marks of use where their causes are: scuffs along the passages, cracks at doorways, leaks under wet rooms, papers (Level.HouseTraces); 1 = a lived-in house, 0 = none")]
+        public float Traces;
         [Range(0, 2), Tooltip("Things hung on the walls per 4 m of free wall: framed prints, certificates, signs, thermostats (Level.WallThings picks by room); 0 = bare walls")]
         [SerializeField] internal float ThingChance;
 

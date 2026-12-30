@@ -412,6 +412,8 @@ namespace Stealth.Level
             var m = p.Matrix;
             var n = m.inverse.transpose;
             bool mirrored = m.determinant < 0f;
+            // (a picture laid from right to left runs against the mesh's tangent: its relief would be lit from the wrong side)
+            bool turned = p.Tiled && p.Tiling.x < 0f;
             int start = vertices.Count - first;
             // UVs: the shader scales them by the material's tiling; the part's own tiling (a property block before) goes in first.
             float sx = Mathf.Abs(materialTiling.x) > 1e-6f ? materialTiling.x : 1f, sy = Mathf.Abs(materialTiling.y) > 1e-6f ? materialTiling.y : 1f;
@@ -423,7 +425,8 @@ namespace Stealth.Level
                 {
                     var t = s.Tangents[i];
                     var dir = m.MultiplyVector(new Vector3(t.x, t.y, t.z)).normalized;
-                    tangents.Add(new Vector4(dir.x, dir.y, dir.z, mirrored ? -t.w : t.w));
+                    if (turned) dir = -dir;
+                    tangents.Add(new Vector4(dir.x, dir.y, dir.z, mirrored != turned ? -t.w : t.w));
                 }
                 else tangents.Add(new Vector4(1f, 0f, 0f, 1f));
                 var c = s.Uv != null ? s.Uv[i] : Vector2.zero;

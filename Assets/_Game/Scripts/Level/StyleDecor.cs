@@ -117,7 +117,7 @@ namespace Stealth.Level
                     if (IsDecal(p.Kind))
                     {
                         // decay and posters: the whole image on the quad, the material picked from the style's list
-                        batcher.Add(chunk, part.look, DecalOf(p, g), part.mesh, 0, at * part.local, new Vector4(1f, 1f, 0f, 0f));
+                        batcher.Add(chunk, part.look, DecalOf(p, g), part.mesh, 0, at * part.local, CellOf(p));
                         continue;
                     }
                     if (finish)
@@ -271,7 +271,15 @@ namespace Stealth.Level
                     if (m != null) r.sharedMaterial = m;
                     continue;
                 }
-                if (IsDecal(p.Kind)) { r.sharedMaterial = DecalOf(p, g); r.SetPropertyBlock(null); continue; }
+                if (IsDecal(p.Kind)) 
+                {
+                    r.sharedMaterial = DecalOf(p, g);
+                    s_Block ??= new MaterialPropertyBlock();
+                    s_Block.Clear();
+                    s_Block.SetVector(BaseMapSt, CellOf(p));
+                    r.SetPropertyBlock(p.Kind == DecorKind.Trace ? s_Block : null);
+                    continue;
+                }
                 r.sharedMaterial = FinishOf(p, g, out var tiling);
                 s_Block ??= new MaterialPropertyBlock();
                 s_Block.Clear();
@@ -280,7 +288,10 @@ namespace Stealth.Level
             }
         }
 
-        static bool IsDecal(DecorKind k) => k is DecorKind.FloorDecal or DecorKind.WallDecal or DecorKind.Poster;
+        static bool IsDecal(DecorKind k) => k is DecorKind.FloorDecal or DecorKind.WallDecal or DecorKind.Poster or DecorKind.Trace;
+
+        /// <summary>Which part of its picture a decal shows: all of it, but for a mark on the marks' sheet.</summary>
+        static Vector4 CellOf(DecorPiece p) => p.Kind == DecorKind.Trace ? TraceAtlas.Tiling(p.Variant, p.Mirrored) : new Vector4(1f, 1f, 0f, 0f);
 
         /// <summary>
         /// A wall finish by its variant (<see cref="DecorPiece.Variant"/>): 0 the style's wall, 1 + 2k the k-th room look's
@@ -306,6 +317,7 @@ namespace Stealth.Level
         /// <summary>The material of a decal: its variant in the style's decay or poster list.</summary>
         static Material DecalOf(DecorPiece p, StyleGeometry g)
         {
+            if (p.Kind == DecorKind.Trace) return s_Kit != null ? s_Kit.Traces : null;
             if (p.Ruin)
             {
                 var ruin = s_Kit == null ? null : p.Kind == DecorKind.FloorDecal ? s_Kit.RuinFloor : s_Kit.RuinWall;
