@@ -152,6 +152,23 @@ namespace Stealth.Level
                 }
         }
 
+        /// <summary>How many of a part's layers cost no more than <paramref name="rays"/>: one at the least.</summary>
+        public static int Fits(Unit part, long rays)
+        {
+            long layer = System.Math.Max(1L, part.Rays / System.Math.Max(1, part.Box.Size.y));
+            return (int)System.Math.Max(1L, System.Math.Min(rays / layer, part.Box.Size.y));
+        }
+
+        /// <summary>A part's first <paramref name="layers"/> layers, and what is left of it (no points: nothing).</summary>
+        public static Unit Cut(Unit part, int layers, out Unit rest)
+        {
+            var box = part.Box;
+            layers = Mathf.Clamp(layers, 1, box.Size.y);
+            long rays = part.Rays * layers / Mathf.Max(1, box.Size.y);
+            rest = new Unit(new Box(box.Storey, box.Min + Vector3Int.up * layers, new Vector3Int(box.Size.x, box.Size.y - layers, box.Size.z)), part.Rays - rays);
+            return new Unit(new Box(box.Storey, box.Min, new Vector3Int(box.Size.x, layers, box.Size.z)), rays);
+        }
+
         /// <summary>
         /// The points round a room (its rectangle in the world, x and z) on one storey, <paramref name="margin"/> points
         /// wider each way and every layer of the slab: what is baked anew when the room's lamps change.

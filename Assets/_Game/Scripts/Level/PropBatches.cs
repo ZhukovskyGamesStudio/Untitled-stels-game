@@ -33,7 +33,7 @@ namespace Stealth.Level
         public static bool Complete => s_Whole.Value;
         public static int Version { get; private set; }
 
-        static readonly Scoped<bool> s_Whole = new(Scope.House);
+        internal static readonly Scoped<bool> s_Whole = new(Scope.House);
 
         /// <summary>Renderers drawn merged / merged renderers drawing them.</summary>
         public static int Merged => s_Hidden.Count;

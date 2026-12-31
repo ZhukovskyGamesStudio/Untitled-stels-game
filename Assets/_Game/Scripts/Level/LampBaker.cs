@@ -59,6 +59,9 @@ namespace Stealth.Level
         IRayTracingShader m_Shader;
         IRayTracingAccelStruct m_Accel;
         readonly Dictionary<Mesh, bool> m_Meshes = new();
+        readonly List<float> m_Gives = new(); // (RaysAPoint: what each fixture behind an opening gives)
+        /// <summary>Fixtures a point only weighs, for the time of a ray.</summary>
+        const int FixturesARay = 4;
         readonly HashSet<(Mesh, int)> m_Structured = new(); // (the submeshes that have a structure, or get one with the next Build)
         GraphicsBuffer m_Scratch, m_Fixtures, m_Cells, m_Sides, m_CellSides, m_Kind;
         // (a storey's plan cells for a room baked anew — what PlanAnew made of them, and the same on the device: 2 baked, 1 marked again, 0 not touched)
@@ -161,7 +164,7 @@ namespace Stealth.Level
             Instances++;
             long triangles = mesh.GetIndexCount(submesh) / 3;
             Triangles += triangles;
-            if (m_Structured.Add((mesh, submesh))) Unbuilt += triangles; // (the same mesh again is the same structure in another place)
+            if (m_Structured.Add((mesh, submesh))) Unbuilt += triangles + SubmeshCost; // (the same mesh again is the same structure in another place)
             return true;
         }
 
@@ -182,12 +185,17 @@ namespace Stealth.Level
             catch (Exception) { return false; } // (the engine refuses a mesh that lives on the GPU alone)
         }
 
-        /// <summary>Triangles added since the last <see cref="Build"/> whose structure the next one builds.</summary>
+        /// <summary>What a submesh's structure costs the card however few its triangles, in triangles: a big house has a thousand, most of them small.</summary>
+        internal const long SubmeshCost = 20_000;
+        /// <summary>Submeshes that have a structure of their own.</summary>
+        internal int Structures => m_Structured.Count;
+
+        /// <summary>What was added since the last <see cref="Build"/> and the next one builds a structure of, in triangles (<see cref="SubmeshCost"/>).</summary>
         public long Unbuilt { get; private set; }
 
         /// <summary>
-        /// The structure of what was added since the last time, built on the GPU (a big house's in several goes: whole, it
-        /// held the picture for most of a second); after the last, boxes of up to <see cref="RoomDispatch"/> points can be baked.
+        /// The structure of what was added since the last time, built on the GPU (a big house's in many goes: its
+        /// thousand small submeshes in two held the picture for over a second each on the drive); after the last, boxes of up to <see cref="RoomDispatch"/> points can be baked.
         /// </summary>
         public void Build()
         {
@@ -489,20 +497,20 @@ namespace Stealth.Level
         /// <summary>
         /// The rays a fixture gets from a point where it gives this share of the light a surface there could get (the most of
         /// the six ways one can face): the kernel's own rule. One that gives a fiftieth moves the point's value by no more
-        /// than that whatever its ray meets; a point's rays are cast one after another, so their number is a frame's length.
+        /// than that whatever its ray meets, and one that gives less than a five-hundredth is left out (a long corridor has two
+        /// hundred fixtures, and a dozen light a point); a point's rays are cast one after another, so their number is a frame's length.
         /// </summary>
-        public static int RaysOf(float share) => share >= 0.2f ? Rays : share >= 0.08f ? 9 : share >= 0.02f ? 4 : 1;
+        public static int RaysOf(float share) => share >= 0.2f ? Rays : share >= 0.08f ? 9 : share >= 0.02f ? 4 : share >= 0.002f ? 1 : 0;
 
         /// <summary>
         /// The rays a point of a room is counted to cost in a pass, for points over <paramref name="area"/> (a rectangle on
         /// the plan, x and z) — the six that look for a solid round it and <see cref="Rays"/> a fixture the kernel goes to
-        /// (pass 0: fewer for one that gives little, <see cref="RaysOf"/>): the room's own that burn, or (pass 1) those behind its openings that burn, light as far as the area and
+        /// (fewer for one that gives little, <see cref="RaysOf"/>): the room's own that burn, or (pass 1) those behind its openings that burn, light as far as the area and
         /// have a straight way to it through their opening — the kernel's own test, at the area's middle, as loose as the
         /// area is wide.
         /// </summary>
         public long RaysAPoint(int room, int mode, Rect area)
         {
-            int fixtures = 0;
             if (mode != 1)
             {
                 if (!m_Runs.TryGetValue(room, out var own)) return Probes;
@@ -531,15 +539,18 @@ namespace Stealth.Level
                     float share = Mathf.Max(down / Mathf.Max(up, 1e-12f), Mathf.Abs(e.x) / Mathf.Max(e.x > 0f ? xp : xm, 1e-12f), Mathf.Abs(e.y) / Mathf.Max(e.y > 0f ? zp : zm, 1e-12f));
                     rays += RaysOf(share);
                 }
-                return rays;
+                return rays + own.y / FixturesARay;
             }
             if (!m_SideRuns.TryGetValue(room, out var sides)) return Probes;
             Vector2 p = area.center;
             float slack = 0.5f * Mathf.Sqrt(area.width * area.width + area.height * area.height);
+            long cast = Probes;
             for (int s = sides.x; s < sides.x + sides.y && s < m_SideList.Length; s++)
             {
                 var side = m_SideList[s];
                 if (side.Byte == 0 || !m_Runs.TryGetValue(side.Behind, out var behind)) continue; // (the kernel passes by a side without a byte)
+                m_Gives.Clear();
+                float most = 0f;
                 var n = new Vector2(-side.Along.y, side.Along.x);
                 float mine = Vector2.Dot(side.Centre - p, n);
                 for (int k = behind.x; k < behind.x + behind.y && k < m_Faces.Length; k++)
@@ -554,10 +565,14 @@ namespace Stealth.Level
                     if ((t <= 0f || t >= 1f) && Mathf.Abs(mine) > slack) continue;
                     float along = Vector2.Dot(p + (c - p) * Mathf.Clamp01(t) - side.Centre, side.Along);
                     if (Mathf.Abs(along) > side.Half + m_Sizes[k] + slack) continue;
-                    fixtures++;
+                    float d2 = (c - p).sqrMagnitude + 1.5f * 1.5f, gives = m_Weights[k] * m_Areas[k] / (d2 * Mathf.Sqrt(d2));
+                    m_Gives.Add(gives);
+                    most += gives;
                 }
+                foreach (float gives in m_Gives) cast += RaysOf(gives / most);
+                cast += behind.y / FixturesARay;
             }
-            return Probes + (long)Rays * fixtures;
+            return cast;
         }
 
         /// <summary>

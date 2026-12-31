@@ -40,7 +40,7 @@ namespace Stealth.Level
         public static bool Wanted => s_Able && !Stealth.Game.DevFlags.NoLampBake;
 
         /// <summary>This device can bake: asked once as the game starts; never in the editor outside play (tools and tests light by the fixtures' Lights).</summary>
-        static bool s_Able;
+        internal static bool s_Able;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void AskDevice()
@@ -251,7 +251,7 @@ namespace Stealth.Level
         enum Stage { Baking, Filling, Waiting, Kept }
 
         static System.Collections.IEnumerator s_Begun; // the house read for its bake, by the frame's budget
-        static LampBaker s_Baker;
+        internal static LampBaker s_Baker;
         static Texture3D s_Table;
         static GraphicsBuffer s_Probe;
         // the house's own bake: the parts of the storey and pass in work (a pass of the kernel, then of the fill), the next of them
@@ -425,13 +425,24 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// What the house's bake gives the graphics card in a frame, in rays (about 5 ms of an RTX 3070): more than a room baked
-        /// anew gets, or a big hospital would take longer than the drive; eight times that behind the loading screen. A frame waits for what it was given: a storey at a time held the picture and the
-        /// voice for up to 0.7 s, two seconds of a drive in all (2026-12-31).
+        /// What the house's bake gives the graphics card in a frame, in rays: as much as the frames stay short with
+        /// (<see cref="CardShare"/>). A frame waits for what it was given: a storey at a time held the picture and the
+        /// voice for up to 0.7 s; a million whatever the card, in small parts, held up the arrival for 36 s in a big house (2026-12-31).
         /// </summary>
-        static long FrameRays => FrameBudget.Covered ? 8_000_000 : 1_000_000;
-        /// <summary>New triangles whose structure is built in one frame (a trial: about as long on the card as <see cref="FrameRays"/>).</summary>
-        const long TrianglesAFrame = 300_000;
+        static readonly CardShare s_Share = new(1_000_000, HousePart, 16_000_000); // survives Play: every bake begins it anew
+        static long FrameRays => Stealth.Game.DevFlags.BakeRays > 0 ? Stealth.Game.DevFlags.BakeRays : s_Share.Now;
+        /// <summary>Milliseconds a frame may take while the house is baked: with the drive around it, and behind the loading screen.</summary>
+        const double WantedFrame = 22.0, WantedBehind = 60.0;
+        /// <summary>
+        /// The most rays a part of the house's bake is planned with, and the first frame's share (about 10 ms of an RTX
+        /// 3070): the card does a part after another and waits for the slowest point of each, so in parts of half a million
+        /// the same house took it twice as long, in parts of four hardly less than in these.
+        /// </summary>
+        const long HousePart = 2_000_000, SmallPart = 500_000;
+        /// <summary>The most points a part of the fill is.</summary>
+        const long FillPart = 4_000_000;
+        /// <summary>What a frame builds the structure of, in triangles (<see cref="LampBaker.Unbuilt"/>); behind the loading screen, how many times that.</summary>
+        const long TrianglesAFrame = 300_000, CoveredBuild = 4;
 
         /// <summary>This frame's share of the house's bake. False: every storey is baked in every pass.</summary>
         static bool BakeShare(LampBakeGrid grid)
@@ -449,14 +460,19 @@ namespace Stealth.Level
                         return false;
                     }
                     s_House.Clear();
-                    s_Baker.PlanWhole(s_Storey, s_Pass++, most / 2, s_House);
+                    s_Baker.PlanWhole(s_Storey, s_Pass++, HousePart, s_House);
                     s_Next = 0;
                     continue;
                 }
-                var part = s_House[s_Next++];
-                s_Baker.Bake(part.Box, s_Pass - 1);
-                s_Report.Rays += part.Rays;
-                left -= System.Math.Max(part.Rays, UnitFloor);
+                // (as many of the part's layers as the frame has left; a sliver of one waits for the next frame, but something is always done)
+                var part = s_House[s_Next];
+                int layers = LampBakeGrid.Fits(part, left);
+                if (layers < part.Box.Size.y && left < System.Math.Min(most, SmallPart)) return true;
+                var now = LampBakeGrid.Cut(part, layers, out var rest);
+                if (rest.Box.Points > 0) s_House[s_Next] = rest; else s_Next++;
+                s_Baker.Bake(now.Box, s_Pass - 1);
+                s_Report.Rays += now.Rays;
+                left -= System.Math.Max(now.Rays, UnitFloor);
             }
             return true;
         }
@@ -472,7 +488,7 @@ namespace Stealth.Level
                     if (s_Pass >= s_Baker.FillRuns) (s_Storey, s_Pass) = (s_Storey + 1, 0);
                     if (s_Storey >= grid.Floors) return false;
                     s_Boxes.Clear();
-                    LampBakeGrid.Split(grid.Storey(s_Storey), (int)most, s_Boxes);
+                    LampBakeGrid.Split(grid.Storey(s_Storey), (int)System.Math.Min(most, FillPart), s_Boxes);
                     s_Pass++;
                     s_Next = 0;
                     continue;
@@ -484,17 +500,26 @@ namespace Stealth.Level
             return true;
         }
 
+        /// <summary>How long the last frame took, to the share (not the first one: that was the structure's).</summary>
+        static void TellShare()
+        {
+            if (s_Frames == 0) s_Share.Restart();
+            else s_Share.Took(Time.unscaledDeltaTime * 1000.0, FrameBudget.Covered ? WantedBehind : WantedFrame);
+        }
+
         static void Advance(LevelLayout layout)
         {
             var grid = s_Baker.Grid;
             switch (s_Stage)
             {
                 case Stage.Baking:
+                    TellShare();
                     s_Frames++;
                     if (BakeShare(grid)) break;
                     s_Stage = Stage.Filling;
                     break;
                 case Stage.Filling:
+                    TellShare();
                     s_Frames++;
                     if (FillShare(grid)) break;
                     // (the GPU has done all of it when it comes to hand this back: the map is shown only then)
@@ -716,7 +741,7 @@ namespace Stealth.Level
                     if (m != null && m.renderQueue >= 3000) continue; // (glass, decals)
                     if (twice.Contains(r) && MeshBatcher.CastsSolid(m)) continue;
                     s_Baker.Add(mesh, start + s, r.localToWorldMatrix);
-                    if (s_Baker.Unbuilt < (FrameBudget.Covered ? 8 : 1) * TrianglesAFrame) continue;
+                    if (s_Baker.Unbuilt < (FrameBudget.Covered ? CoveredBuild : 1) * TrianglesAFrame) continue;
                     s_Baker.Build();
                     FrameBudget.EndFrame(); // (the card has its share, however little this took here)
                     yield return true;

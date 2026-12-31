@@ -253,6 +253,7 @@ namespace Stealth.Dev
             DevFlags.NoLampBake = Arg("-lampbake") is "0" or "off";
             // (rays a frame for the rooms baked anew; "all": no limit, a room at once — a value that starts with a dash is not read as one)
             if (Arg("-rebakerays") is { Length: > 0 } rebake) DevFlags.RebakeRays = rebake == "all" ? -1 : int.TryParse(rebake, out int rays) ? Mathf.Max(0, rays) : 0;
+            if (long.TryParse(Arg("-bakerays"), out long bakeRays)) DevFlags.BakeRays = bakeRays;
             // (-perfoff normals: without the features that ask for the depth-normals prepass — what drawing the house a
             // second time costs, the most a deferred path could save; -perfoff feature:<Name> switches one off)
             FloorsScenarios.FeaturesOff(Arg("-perfoff") ?? "");

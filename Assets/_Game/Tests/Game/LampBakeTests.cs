@@ -140,6 +140,21 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void APartIsCutToWhatAFrameHasLeftAndNoLayerIsLost()
+        {
+            var part = new LampBakeGrid.Unit(new LampBakeGrid.Box(1, new Vector3Int(4, 3, 8), new Vector3Int(32, 10, 32)), 1000);
+            Assert.AreEqual(3, LampBakeGrid.Fits(part, 350));
+            Assert.AreEqual(1, LampBakeGrid.Fits(part, 5), "something is always done");
+            Assert.AreEqual(10, LampBakeGrid.Fits(part, 1_000_000));
+            var now = LampBakeGrid.Cut(part, 3, out var rest);
+            Assert.AreEqual((new Vector3Int(4, 3, 8), new Vector3Int(32, 3, 32), 300L), (now.Box.Min, now.Box.Size, now.Rays));
+            Assert.AreEqual((new Vector3Int(4, 6, 8), new Vector3Int(32, 7, 32), 700L), (rest.Box.Min, rest.Box.Size, rest.Rays));
+            Assert.AreEqual(part.Box.Points, now.Box.Points + rest.Box.Points);
+            LampBakeGrid.Cut(part, 10, out rest);
+            Assert.AreEqual(0, rest.Box.Points);
+        }
+
+        [Test]
         public void AFixtureThatGivesLittleGetsFewRays()
         {
             Assert.AreEqual(LampBaker.Rays, LampBaker.RaysOf(1f), "a room's only fixture gets them all");
@@ -147,6 +162,11 @@ namespace Stealth.Tests
             for (float share = 0f; share <= 1f; share += 0.001f)
             {
                 int n = LampBaker.RaysOf(share);
+                if (n == 0)
+                {
+                    Assert.Less(share, 0.0025f, "only what nobody sees is left out");
+                    continue;
+                }
                 int side = Mathf.RoundToInt(Mathf.Sqrt(n));
                 Assert.AreEqual(n, side * side, "a square grid over the face");
                 Assert.GreaterOrEqual(n, before, "more light, no fewer rays");
@@ -392,7 +412,7 @@ namespace Stealth.Tests
             {
                 // (the structure in two goes, as a big house's: what was built first is still there after the second)
                 Assert.IsTrue(baker.Add(floor, 0, Matrix4x4.identity));
-                Assert.AreEqual(12, baker.Unbuilt);
+                Assert.AreEqual(12 + LampBaker.SubmeshCost, baker.Unbuilt);
                 baker.Build();
                 Assert.AreEqual(0, baker.Unbuilt);
                 Assert.IsTrue(baker.Add(floor, 0, Matrix4x4.Translate(new Vector3(0f, -5f, 0f))));

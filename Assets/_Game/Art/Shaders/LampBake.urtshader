@@ -150,6 +150,37 @@ float4 Kept(float3 ep, float3 em, float mark, int met)
     return float4(sqrt(saturate(e / max(_DoorMost, 1e-4))), mark / 255.0);
 }
 
+// What fixture k would send a point through an opening with nothing else in the way (0: it does not reach it).
+float3 Sends(float3 P, int k, float4 s0, float4 s1, float2 n, float mine)
+{
+    float4 c = _Fixtures[k * FIXTURE_STRIDE], h = _Fixtures[k * FIXTURE_STRIDE + 1];
+    if (!(h.w > 0.0) || P.y > c.y - 0.002) return 0.0;
+    float3 toC = c.xyz - P;
+    float d2 = dot(toC, toC), r2 = h.z * h.z;
+    if (!(d2 < r2)) return 0.0;
+    // (the middle of the face on the wall's other side, and its way through the wall no further from the
+    // opening than the face is wide: every ray to the face crosses the wall nearer to that way than that)
+    float across = dot(toC.xz, n);
+    if (abs(across) < 1e-5) return 0.0;
+    float t = mine / across;
+    if (t <= 0.0 || t >= 1.0) return 0.0;
+    float along = dot(P.xz + toC.xz * t - s0.xy, s0.zw);
+    if (abs(along) > s1.x + length(float2(c.w, h.x))) return 0.0;
+    // (the lamp's own fade to its range, as it is drawn: URP's window)
+    float fade = d2 / r2;
+    fade = saturate(1.0 - fade * fade);
+    return RectVector(P, c.xyz, c.w, h.x) * (h.w * fade * fade);
+}
+
+// The rays a fixture gets from a point where it gives this share of the light (LampBaker.RaysOf, line for line): a point's
+// rays are cast one after another, so in a corridor of forty fixtures sixteen each made one point take as long as a frame;
+// 0: it is left out (among the room's own what the others' rays meet stands for it too).
+int RaysOf(float share, int most)
+{
+    int n = share >= 0.2 ? 16 : share >= 0.08 ? 9 : share >= 0.02 ? 4 : share >= 0.002 ? 1 : 0;
+    return min(n, most);
+}
+
 // Out, the doors' pass: the light that comes through the opening that gives the point the most (Kept), and through the
 // one after it (second) — each by itself, for the surfaces to count by what stands in it now: a shut door takes its own
 // light away and not the other's. A third opening's light is left out, even where the first two are shut. a 0: none; 1: the point is inside a solid —
@@ -198,27 +229,18 @@ float4 BakeDoors(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct 
         float through = 0.0;
         float3 ep = 0.0, em = 0.0;
         int from = (int)s2.x, to = from + (int)s2.y;
+        // (the most that can come through it, before any ray: no more than the second best brings, nothing is asked)
+        float most = 0.0;
+        for (int j = from; j < to; j++) most += length(Sends(P, j, s0, s1, n, mine));
+        if (!(most > next)) continue;
         for (int k = from; k < to; k++)
         {
-            float4 c = _Fixtures[k * FIXTURE_STRIDE], h = _Fixtures[k * FIXTURE_STRIDE + 1];
-            if (!(h.w > 0.0) || P.y > c.y - 0.002) continue;
-            float3 toC = c.xyz - P;
-            float d2 = dot(toC, toC), r2 = h.z * h.z;
-            if (!(d2 < r2)) continue;
-            // (the middle of the face on the wall's other side, and its way through the wall no further from the
-            // opening than the face is wide: every ray to the face crosses the wall nearer to that way than that)
-            float across = dot(toC.xz, n);
-            if (abs(across) < 1e-5) continue;
-            float t = mine / across;
-            if (t <= 0.0 || t >= 1.0) continue;
-            float along = dot(P.xz + toC.xz * t - s0.xy, s0.zw);
-            if (abs(along) > s1.x + length(float2(c.w, h.x))) continue;
-            float seen = SeenThrough(info, accel, P, k, max(_Samples, 1), s0, s1, seed);
+            float3 e = Sends(P, k, s0, s1, n, mine);
+            int rays = RaysOf(length(e) / most, max(_Samples, 1));
+            if (rays <= 0) continue;
+            float seen = SeenThrough(info, accel, P, k, rays, s0, s1, seed);
             if (!(seen > 0.0)) continue;
-            // (the lamp's own fade to its range, as it is drawn: URP's window)
-            float fade = d2 / r2;
-            fade = saturate(1.0 - fade * fade);
-            float3 e = RectVector(P, c.xyz, c.w, h.x) * (h.w * seen * fade * fade);
+            e *= seen;
             ep += max(e, 0.0);
             em += max(-e, 0.0);
             through += length(e);
@@ -239,14 +261,6 @@ float Across(float wp, float gp, float wm, float gm, bool solidPlus, bool solidM
     if (solidMinus && !solidPlus && wp > 0.0) { wm = 0.0; gm = 0.0; }
     else if (solidPlus && !solidMinus && wm > 0.0) { wp = 0.0; gp = 0.0; }
     return wp + wm > 0.0 ? (gp + gm) / (wp + wm) : any;
-}
-
-// The rays a fixture gets from a point where it gives this share of the light (LampBaker.RaysOf, line for line): a point's
-// rays are cast one after another, so in a corridor of forty fixtures sixteen each made one point take as long as a frame.
-int RaysOf(float share, int most)
-{
-    int n = share >= 0.2 ? 16 : share >= 0.08 ? 9 : share >= 0.02 ? 4 : 1;
-    return min(n, most);
 }
 
 float4 Bake(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel, int3 at, inout uint seed, bool whole)
@@ -286,6 +300,8 @@ float4 Bake(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel
     }
     if (!(wAny > 0.0)) return float4(0.0, 0.0, 0.0, 0.0);
     if (!whole) return LEAVE; // (a point of another room that has a value: its share has not changed)
+    float tAny = 0.0;
+    float3 tp = 0.0, tm = 0.0; // (the same of the fixtures that are asked)
     for (int k = first; k < first + count; k++)
     {
         float4 c = _Fixtures[k * FIXTURE_STRIDE], h = _Fixtures[k * FIXTURE_STRIDE + 1];
@@ -293,17 +309,19 @@ float4 Bake(UnifiedRT::DispatchInfo info, UnifiedRT::RayTracingAccelStruct accel
         float3 F = RectVector(P, c.xyz, c.w, h.x);
         float w = h.y * length(F);
         if (!(w > 0.0)) continue;
+        float3 fp = h.y * max(F, 0.0), fm = h.y * max(-F, 0.0);
         float3 plus = h.y * max(F, 0.0) / max(wp, 1e-12), minus = h.y * max(-F, 0.0) / max(wm, 1e-12);
         float share = max(max(max(plus.x, plus.y), plus.z), max(max(minus.x, minus.y), minus.z));
-        float seen = Seen(info, accel, P, k, RaysOf(share, max(_Samples, 1)), seed);
-        gAny += w * seen;
-        gp += h.y * max(F, 0.0) * seen;
-        gm += h.y * max(-F, 0.0) * seen;
+        int rays = RaysOf(share, max(_Samples, 1));
+        if (rays <= 0) continue;
+        float seen = Seen(info, accel, P, k, rays, seed);
+        tAny += w; tp += fp; tm += fm;
+        gAny += w * seen; gp += fp * seen; gm += fm * seen;
     }
-    float any = gAny / wAny;
-    return float4(wp.y > 0.0 ? gp.y / wp.y : any,
-        Across(wp.x, gp.x, wm.x, gm.x, (met & 1) != 0, (met & 2) != 0, any),
-        Across(wp.z, gp.z, wm.z, gm.z, (met & 16) != 0, (met & 32) != 0, any), 1.0);
+    float any = tAny > 0.0 ? gAny / tAny : 0.0;
+    return float4(tp.y > 0.0 ? gp.y / tp.y : any,
+        Across(tp.x, gp.x, tm.x, gm.x, (met & 1) != 0, (met & 2) != 0, any),
+        Across(tp.z, gp.z, tm.z, gm.z, (met & 16) != 0, (met & 32) != 0, any), 1.0);
 }
 
 // 2: a point that is baked; 1: one that is only marked again if it has no value; 0: one that is not touched.
