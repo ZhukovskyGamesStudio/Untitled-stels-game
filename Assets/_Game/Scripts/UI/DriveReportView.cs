@@ -10,11 +10,15 @@ namespace Stealth.UI
     /// dash. In the pickup (prefab UI/DriveReport) — a steel plate before the car's windscreen from outside, its lower edge a few centimetres off the glass, leaning back half as far as the glass (the
     /// glass's full slant read as lying flat; upright looked like a board in the road) — the game's steel interface, but in
     /// the world and the same one for the whole team (<see cref="GameHUD"/> puts it there and fills it). A row per player:
-    /// who, their title, what they did, a few numbers.
+    /// who, their title, what they did, a few numbers. After them the run's map takes the sheet (<see cref="RouteBoardView"/>).
     /// </summary>
     public class DriveReportView : MonoBehaviour
     {
         [SerializeField] internal GameObject Panel;
+        [Tooltip("The results' page: the header and the rows")]
+        [SerializeField] internal GameObject Results;
+        [Tooltip("The map's page: the run's houses and the car on its way")]
+        [SerializeField] internal RouteBoardView Map;
         [SerializeField] internal Text Header;
         [SerializeField] internal StatsRowView[] Rows = new StatsRowView[0];
         [Tooltip("How far the sheet leans back, a share of the glass's own lean (the whole of it read as lying flat, none as a board in the road)")]

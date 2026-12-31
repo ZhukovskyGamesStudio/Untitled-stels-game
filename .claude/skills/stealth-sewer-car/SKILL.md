@@ -81,3 +81,8 @@ The car's steering wheel turns toward the turn, `CarSettings.SteeringRatio` time
   the bottom edge `Gap` 5 cm from the glass, the lean `TiltShare` half that of the glass (with the lean of the glass the sheet looked as if lying, a request of the user). Where the glass is the
   car's prefab says — `Car.Windscreen`, the middle of its outer face, +Z out (`SewerBuilder.Windscreen`): a new or reshaped car sets it; the pose is the pure `DriveReportView.Pose`, in the axes of
   `Car.Body` (`PlaceBefore`). `DriveReportTests` holds both; pictures — `VAN=1 REPORT=1` for `CarCabPictures`; it is placed and filled by `HudDriveReport.ShowHouseStats`; this panel is not in the HUD.
+- **The run's map on the drive** is the report's second page (`RouteBoardView`, on both screens and on the pickup's sheet): the results stay `RouteBoard.ResultsFor(players)` seconds, then the
+  map takes the sheet until the stop; from the camp there are no results and it is there at once. The layout is the pure `RouteBoard.Lay`: every house and way of `RunMap` (all its `Houses` columns: up to
+  `StripHouses` in one strip with larger icons — the scale it returns —, more in two, the first one's last column begins the second), the car's own way `DrivenLength` times longer, what can no longer be reached dimmed. The theorists' houses are **not** marked there: that is the
+  shelter map's worth. The car on it goes by `IRunView.DriveProgress` (`GameArrival.UpdateProgress`, the shares — `DriveProgress`): this peer's own loading, stage by stage, and the last part by the
+  clock to the real car's stop. Its pieces are made a few a frame, and what moves is on a canvas of its own. Pictures — `UiSheet` frames `car_map*`; tests — `RouteBoardTests`, `DriveReportTests`.

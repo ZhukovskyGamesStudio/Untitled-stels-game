@@ -41,9 +41,9 @@ namespace Stealth.Game
         /// <summary>The share of a step done after <paramref name="seconds"/>, when all that is known is how long it usually takes.</summary>
         public static float Creep(float seconds, float usual) => seconds <= 0f ? 0f : 1f - (float)Math.Exp(-1.5 * seconds / usual);
 
-        /// <summary>The bar shown, gliding after the one reached; it never goes back.</summary>
-        public static float Glide(float shown, float reached, float dt) =>
-            reached <= shown ? shown : shown + (reached - shown) * (1f - (float)Math.Exp(-8.0 * Math.Max(0f, dt)));
+        /// <summary>The bar shown, gliding after the one reached; it never goes back (<paramref name="rate"/>: how fast it closes in, a second).</summary>
+        public static float Glide(float shown, float reached, float dt, float rate = 8f) =>
+            reached <= shown ? shown : shown + (reached - shown) * (1f - (float)Math.Exp(-rate * Math.Max(0f, dt)));
 
         static float Reached(float[] seconds, int first, int last, int step, float done)
         {

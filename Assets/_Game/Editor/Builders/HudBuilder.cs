@@ -278,6 +278,7 @@ namespace Stealth.EditorTools
         /// The drive's report (prefab UI/DriveReport): the last house's titles — a row per player with their title in amber
         /// capitals on a steel plate — on a world-space canvas the HUD lays on the car's windscreen from outside, one for the
         /// team. The van's own screens show the same (prefab UI/DriveScreen): dark glass instead of the plate, bigger letters.
+        /// Its second page is the run's map (<see cref="BuildRouteBoard"/>).
         /// </summary>
         static void BuildStatsPanel(GameHUD hud, Transform root)
         {
@@ -301,12 +302,14 @@ namespace Stealth.EditorTools
             int S(int plate, int glass) => screen ? glass : plate;
             if (screen) Img(Stretch(panel, "Glass"), UiPalette.ScreenDark);
             else MetalBuilder.Plate(panel);
-            report.Header = MetalBuilder.Etched(R(panel, "Header", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -16), new Vector2(720, 36)), "—", S(26, 30), TextAnchor.LowerCenter, Face.Caps);
-            MetalBuilder.Rule(panel, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -58), 712, UiPalette.Amber.A(0.7f));
+            var results = Stretch(panel, "Results");
+            report.Results = results.gameObject;
+            report.Header = MetalBuilder.Etched(R(results, "Header", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -16), new Vector2(720, 36)), "—", S(26, 30), TextAnchor.LowerCenter, Face.Caps);
+            MetalBuilder.Rule(results, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -58), 712, UiPalette.Amber.A(0.7f));
             report.Rows = new StatsRowView[Stealth.Game.LobbyState.MaxPlayers];
             for (int i = 0; i < report.Rows.Length; i++)
             {
-                var row = R(panel, $"Row{i}", UIBuilder.TopCenter, UIBuilder.TopCenter, DriveReportView.RowAt(i), new Vector2(712, 86));
+                var row = R(results, $"Row{i}", UIBuilder.TopCenter, UIBuilder.TopCenter, DriveReportView.RowAt(i), new Vector2(712, 86));
                 var view = row.gameObject.AddComponent<StatsRowView>();
                 view.Bar = Img(R(row, "Bar", Left, Left, new Vector2(0, 0), new Vector2(7, 70)), Color.white);
                 view.Name = MetalBuilder.Etched(R(row, "Name", TopLeft, TopLeft, new Vector2(18, -6), new Vector2(230, 26)), "Name", S(18, 24), TextAnchor.MiddleLeft, Face.Bold);
@@ -317,9 +320,40 @@ namespace Stealth.EditorTools
                 if (i < report.Rows.Length - 1) MetalBuilder.Rule(row, BottomCenter, BottomCenter, new Vector2(0, -3), 712);
                 report.Rows[i] = view;
             }
+            report.Map = BuildRouteBoard(panel, S(26, 30));
             panel.gameObject.SetActive(false);
             SetLayerRecursive(go, Stealth.Level.LevelMetrics.WorldTextLayer); // drawn after the style filter: readable in every style
             return go;
+        }
+
+        /// <summary>The report's second page: the run's map (<see cref="RouteBoardView"/>), the place the car goes to over it.</summary>
+        static RouteBoardView BuildRouteBoard(RectTransform panel, int title)
+        {
+            var page = Stretch(panel, "Map");
+            var view = page.gameObject.AddComponent<RouteBoardView>();
+            view.Title = MetalBuilder.Etched(R(page, "Title", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -16), new Vector2(720, 36)), "—", title, TextAnchor.LowerCenter, Face.Caps, UiPalette.Amber);
+            MetalBuilder.Rule(page, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -58), 712, UiPalette.Amber.A(0.7f));
+            view.Area = R(page, "Area", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -66), new Vector2(732, 368));
+            view.Ways = Stretch(view.Area, "Ways");
+            view.Stops = Stretch(view.Area, "Stops");
+            Image Piece(RectTransform under, string name, Vector2 size, Color color, Sprite sprite)
+            {
+                var image = Img(R(under, name, TopLeft, UIBuilder.Center, Vector2.zero, size), color, sprite);
+                image.preserveAspect = sprite != null;
+                return image;
+            }
+            view.WayPrefab = Piece(view.Ways, "Way", new Vector2(10, 2.5f), UiPalette.EtchFaint, null);
+            view.WayPrefab.gameObject.SetActive(false);
+            view.StopPrefab = Piece(view.Stops, "Stop", new Vector2(27, 27), UiPalette.EtchSoft, Icon("house_office"));
+            view.StopPrefab.gameObject.SetActive(false);
+            var moving = Stretch(view.Area, "Moving");
+            moving.gameObject.AddComponent<Canvas>(); // (what moves is drawn apart from the map: that is not put together anew every frame)
+            view.Driven = Piece(moving, "Driven", new Vector2(10, 5), UiPalette.Amber, null).rectTransform;
+            view.Car = Piece(moving, "Car", new Vector2(38, 38), UiPalette.Etch, Icon("route_car")).rectTransform;
+            view.KindIcons = UIBuilder.HouseKindIcons();
+            view.CampIcon = Icon("house_camp");
+            page.gameObject.SetActive(false);
+            return view;
         }
 
         /// <summary>

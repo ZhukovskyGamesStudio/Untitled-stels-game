@@ -274,6 +274,7 @@ namespace Stealth.Game
         /// </summary>
         internal void UpdateDrive()
         {
+            UpdateProgress();
             if (m_Game.DriveUntil <= 0 || m_Game.DriveBranch < 0)
             {
                 if (m_Approach != null) m_Approach.Clear();
@@ -300,6 +301,57 @@ namespace Stealth.Game
             if (m_Approach != null && m_Game.ArriveAt > 0 && l != null && l.Seed == m_Game.Level.Seed)
                 m_Approach.Follow(DrivePath.InBasement((float)(m_Game.ArriveAt - Session.ServerTime), out _).position.x);
         }
+
+        /// <summary>How far the drive is, 0..1 (<see cref="DriveProgress"/>): the car's place on the map of its screens; 0 when it does not drive.</summary>
+        internal float Progress { get; private set; }
+
+        DriveStage m_Stage;
+        float m_StageSince = -1f;       // -1: not on a drive
+        float m_ArriveFrom;             // the share shown when the stop became known, and when that was (server time)
+        double m_ArriveKnownAt;
+
+        /// <summary>Every peer, every frame: what is done here for the next house, as a share of the drive.</summary>
+        void UpdateProgress()
+        {
+            if (m_Game.DriveUntil <= 0)
+            {
+                Progress = 0f;
+                m_StageSince = -1f;
+                return;
+            }
+            float now = Time.realtimeSinceStartup;
+            var stage = StageNow();
+            if (m_StageSince < 0f || stage != m_Stage)
+            {
+                m_Stage = stage;
+                m_StageSince = now;
+                (m_ArriveFrom, m_ArriveKnownAt) = (Progress, Session.ServerTime);
+            }
+            Progress = stage == DriveStage.Arriving
+                ? Mathf.Max(Progress, DriveProgress.Arriving(m_ArriveFrom, m_ArriveKnownAt, Session.ServerTime, m_Game.ArriveAt))
+                : LoadingSteps.Glide(Progress, DriveProgress.Reached(stage, DoneOf(stage), now - m_StageSince, m_Game.IsServerSide), Time.unscaledDeltaTime, ProgressRate);
+        }
+
+        /// <summary>How fast the car on the map closes in on the share reached, a second: slowly, it drives and does not jump.</summary>
+        const float ProgressRate = 1.5f;
+
+        DriveStage StageNow()
+        {
+            if (Arriving || m_Building) return DriveStage.Building;
+            // (until the server has the house, the run's level is still the one the car left)
+            int seed = m_Game.Level.Seed;
+            if (m_Game.ChosenLane >= 0 || seed == 0 || ActiveLevel.Layout == null || ActiveLevel.Layout.Seed != seed || !ActiveLevel.Ready) return DriveStage.Waiting;
+            if (m_Game.ArriveAt > 0) return DriveStage.Arriving;
+            if (!RoomGIField.LightReady(seed)) return DriveStage.Light;
+            return RoomProbeField.PicturesReady(seed) ? DriveStage.Peers : DriveStage.Pictures;
+        }
+
+        static float DoneOf(DriveStage stage) => stage switch
+        {
+            DriveStage.Building => LoadingSteps.Reached(HouseStep.Despawn, HouseStep.Content, FrameBudget.Step, FrameBudget.Seconds),
+            DriveStage.Pictures => RoomProbeField.PicturesShare,
+            _ => -1f,
+        };
 
         /// <summary>A client: its house is going up with no drive around it — behind the loading screen (<see cref="GameMoves"/>).</summary>
         internal bool BuildsAside => m_Building && m_Aside;

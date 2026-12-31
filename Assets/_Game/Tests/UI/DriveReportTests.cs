@@ -50,6 +50,50 @@ namespace Stealth.Tests
             }
         }
 
+        /// <summary>The report's map: every place and way of the run is put on it a few a frame, the car goes along its way as the house is loaded.</summary>
+        [TestCase("DriveScreen")]
+        [TestCase("DriveReport")]
+        public void TheMapShowsTheWholeRunAndTheCarOnItsWay(string name)
+        {
+            var report = Object.Instantiate(AssetDatabase.LoadAssetAtPath<DriveReportView>($"Assets/_Game/Prefabs/UI/{name}.prefab"));
+            try
+            {
+                report.Panel.SetActive(true);
+                report.Results.SetActive(false);
+                report.Map.gameObject.SetActive(true);
+                var stops = new System.Collections.Generic.List<Stealth.Game.BoardStop>();
+                var ways = new System.Collections.Generic.List<Stealth.Game.BoardWay>();
+                foreach (var (depth, houses) in new[] { (0, 30), (3, 30), (16, 30), (3, 5), (3, 8), (3, 30) }) // (the same pieces are used again, for a run of another length too)
+                {
+                    var map = new Stealth.Game.RunMap(42, houses: houses);
+                    int from = Stealth.Game.RouteBoard.FromLane(map, depth, 0, -1);
+                    var size = report.Map.Area.rect.size;
+                    float scale = Stealth.Game.RouteBoard.Lay(map, from, depth, 0, size.x, size.y, stops, ways);
+                    for (int i = 0; i < 40; i++) report.Map.Show(map, from, depth, 0, 0f, seen: false);
+                    Assert.AreEqual(0, Shown(report.Map.Stops) + Shown(report.Map.Ways), "under the results: made, not shown");
+                    report.Map.Show(map, from, depth, 0, 0f);
+                    Assert.IsFalse(report.Map.Whole, "not all of it in one frame");
+                    for (int i = 0; i < 100 && !report.Map.Whole; i++) report.Map.Show(map, from, depth, 0, 0f);
+                    Assert.AreEqual(stops.Count, Shown(report.Map.Stops), "a picture for every place");
+                    Assert.AreEqual(ways.Count, Shown(report.Map.Ways), "a line for every way");
+                    float smallest = report.Map.Stops.Cast<RectTransform>().Where(t => t.gameObject.activeSelf).Min(t => t.sizeDelta.x);
+                    Assert.AreEqual(27f * scale, smallest, 0.1f, $"{houses} houses: the icons as large as there is room");
+                    var start = report.Map.Car.anchoredPosition;
+                    report.Map.Show(map, from, depth, 0, 0.5f);
+                    var middle = report.Map.Car.anchoredPosition;
+                    report.Map.Show(map, from, depth, 0, 1f);
+                    var end = report.Map.Car.anchoredPosition;
+                    Assert.IsTrue(middle.x > start.x + 30f && end.x > middle.x + 30f, $"the car drives on: {start.x:0}, {middle.x:0}, {end.x:0}");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(report.gameObject);
+            }
+
+            static int Shown(RectTransform under) => under.Cast<Transform>().Count(t => t.gameObject.activeSelf);
+        }
+
         /// <summary>The van's two screens: the report fills each, inside its picture, its letters big enough to be read from the seats that look at it.</summary>
         [TestCase(true)]
         [TestCase(false)]

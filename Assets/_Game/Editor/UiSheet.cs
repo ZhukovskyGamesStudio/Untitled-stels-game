@@ -75,6 +75,11 @@ namespace Stealth.EditorTools
             Shot("hud_moments", "Builds/shots/tour_5_5/tour_06_f1_Library_40_36m.png", HudMoments);
             Shot("hud_stats", "Builds/shots/tour_5_5/tour_06_f1_Library_40_36m.png", () => HudStats("DriveReport"));
             Shot("car_screen", null, () => HudStats("DriveScreen"));
+            Shot("car_map", null, () => DriveMap("DriveScreen", 4, 0.45f));
+            Shot("car_map_camp", null, () => DriveMap("DriveScreen", 0, 0.1f));
+            Shot("car_map_late", null, () => DriveMap("DriveReport", 17, 0.9f));
+            foreach (int houses in new[] { 5, 8, 12 }) // (a shorter run: one strip, its places larger)
+                Shot($"car_map_{houses}", null, () => DriveMap("DriveScreen", houses / 2, 0.45f, houses));
             Shot("safe", "Builds/shots/tour_5_5/tour_04_f0_Kitchen_27_16m.png", Safe);
             Shot("start", "Builds/shots/tour_5_5/tour_03_f0_Restroom_24_20m.png", Start);
             Shot("upgrades", "Builds/shots/tour_5_5/tour_03_f0_Restroom_24_20m.png", Upgrades);
@@ -458,6 +463,21 @@ namespace Stealth.EditorTools
             hud.HatchText.text = "Ждём: Саша, Лёша";
             On(hud.HatchTint);
             return new List<GameObject> { go };
+        }
+
+        /// <summary>The report's second page: the map of a run on the drive into the first house of a column.</summary>
+        static List<GameObject> DriveMap(string prefab, int depth, float progress, int houses = Stealth.Game.RunMap.Planned)
+        {
+            var shown = HudStats(prefab);
+            var report = shown[0].GetComponent<DriveReportView>();
+            On(report.Results, false);
+            On(report.Map);
+            var map = new Stealth.Game.RunMap(622765233, houses: houses);
+            int from = Stealth.Game.RouteBoard.FromLane(map, depth, 0, -1);
+            Canvas.ForceUpdateCanvases();
+            do report.Map.Show(map, from, depth, 0, progress);
+            while (!report.Map.Whole);
+            return shown;
         }
 
         static List<GameObject> HudStats(string prefab)

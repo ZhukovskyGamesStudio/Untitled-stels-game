@@ -632,10 +632,7 @@ namespace Stealth.EditorTools
                 const float ix = 64f, fuelW = 96f;
                 view.KindIcon = Img(R(go.transform, "KindIcon", Left, Left, new Vector2(10, 0), new Vector2(46, 46)), Color.white, HudBuilder.Icon("house_office"));
                 view.KindIcon.preserveAspect = true;
-                view.KindIcons = new[] { "house_office", "house_business", "house_datacenter", "house_warehouse", "house_hq", "house_hospital", "house_garage", "house_apartments", "house_abandoned", "house_testrooms" }
-                    .Select(n => HudBuilder.Icon(n)).ToArray();
-                if (view.KindIcons.Length != System.Enum.GetValues(typeof(Stealth.Level.HouseKind)).Length)
-                    throw new System.InvalidOperationException("RouteSign: one icon per HouseKind");
+                view.KindIcons = HouseKindIcons();
                 // the fuel on the right: the number, then the drop (as on the house card of the HUD)
                 view.FuelIcon = Img(R(go.transform, "FuelIcon", Right, Right, new Vector2(-10, 0), new Vector2(28, 28)), UiPalette.MarkOrange, HudBuilder.Icon("ret_fuel"));
                 view.FuelIcon.preserveAspect = true;
@@ -720,6 +717,16 @@ namespace Stealth.EditorTools
                 MetalBuilder.Rule(root, TopLeft, TopLeft, new Vector2(16, -44), size.x - 32, UiPalette.Glow.A(0.6f));
             }
             return view;
+        }
+
+        /// <summary>The houses' icons (Tools/Art/generate_icons.py house_*), indexed by HouseKind: the tunnels' signs, the car's map.</summary>
+        internal static Sprite[] HouseKindIcons()
+        {
+            var icons = new[] { "house_office", "house_business", "house_datacenter", "house_warehouse", "house_hq", "house_hospital", "house_garage", "house_apartments", "house_abandoned", "house_testrooms" }
+                .Select(n => HudBuilder.Icon(n)).ToArray();
+            if (icons.Length != System.Enum.GetValues(typeof(Stealth.Level.HouseKind)).Length)
+                throw new System.InvalidOperationException("one icon per HouseKind");
+            return icons;
         }
 
         /// <summary>

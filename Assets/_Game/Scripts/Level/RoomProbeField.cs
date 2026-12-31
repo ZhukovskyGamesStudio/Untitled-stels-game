@@ -63,6 +63,7 @@ namespace Stealth.Level
         {
             m_Queue.Clear();
             m_Primed = -1;
+            PicturesShare = 0f;
             m_PrimeAt = Time.time + RoomProbes.PrimeAfter;
             m_Taking = null;
             s_TakenFor = null;
@@ -145,6 +146,9 @@ namespace Stealth.Level
         public static bool PicturesReady(int seed) => s_TakenFor == seed;
         static int? s_TakenFor;
 
+        /// <summary>The share of the house's pictures taken so far, 0..1 (the drive's progress).</summary>
+        public static float PicturesShare { get; private set; }
+
         /// <summary>A view of the picture being taken is drawn now (LightBudget.BeforeCamera).</summary>
         public void NoteFace() => m_Faces++;
 
@@ -183,6 +187,7 @@ namespace Stealth.Level
             }
             var p = m_Queue[m_Primed];
             m_Primed++;
+            PicturesShare = (float)m_Primed / m_Queue.Count;
             SumLamps();
             m_Lamps.TryGetValue(p.Room, out float lamps);
             if (lamps <= 0.001f) m_Dark++;
@@ -268,6 +273,7 @@ namespace Stealth.Level
         {
             Strength = default;
             s_TakenFor = null;
+            PicturesShare = 0f;
         }
     }
 }

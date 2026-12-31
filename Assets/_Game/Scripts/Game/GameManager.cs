@@ -803,6 +803,7 @@ namespace Stealth.Game
         public bool Moving => Moves.Moving;
         public string MoveTitle => Moves.Title;
         public float MoveProgress => Moves.Progress;
+        public float DriveProgress => Arrivals.Progress;
 
         /// <summary>The autopilot: a house of <paramref name="kind"/> where the conspiracy theorist lives (<see cref="GameStarts.StartConspiracyHouseServer"/>).</summary>
         public void StartConspiracyHouseServer(HouseKind kind) => Starts.StartConspiracyHouseServer(kind);

@@ -143,7 +143,7 @@ namespace Stealth.UI
         [SerializeField] internal CanvasGroup EntryBanner;
         [SerializeField] internal Text EntryTitle, EntrySub;
         [Header("The drive: the last house's titles")]
-        [Tooltip("The last house's report on the drive: a world-space sheet outside the car, before its windscreen (prefab UI/DriveReport)")]
+        [Tooltip("The last house's report on the drive, then the run's map: a world-space sheet outside the car, before its windscreen (prefab UI/DriveReport)")]
         [SerializeField] internal DriveReportView DriveReportPrefab;
         [Tooltip("The same report as a car's own screens show it (prefab UI/DriveScreen, one on each screen of the van)")]
         [SerializeField] internal DriveReportView DriveScreenPrefab;

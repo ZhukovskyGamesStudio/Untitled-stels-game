@@ -25,7 +25,7 @@ namespace Stealth.Game
     /// The run's route through the sewers (pure, unit tested), like a Slay the Spire map: columns of houses, each next
     /// column 2–4 houses, every house leads to 1–3 houses of the next column, every house can be reached. The run starts
     /// in the sewer before the first column (depth −1), which offers 2–3 first houses. Everything follows from the run
-    /// seed, laid out <see cref="Planned"/> columns ahead when the run starts, so every peer has the same map without sending it.
+    /// seed, laid out <see cref="Houses"/> columns ahead when the run starts, so every peer has the same map without sending it.
     /// </summary>
     public sealed class RunMap
     {
@@ -41,12 +41,14 @@ namespace Stealth.Game
         readonly LateHouse[] m_Late;
 
         /// <param name="late">Kinds that come only from a house on (the same on every peer: the run's settings).</param>
-        public RunMap(int runSeed, LateHouse[] late = null)
+        /// <param name="houses">How many houses long the run is.</param>
+        public RunMap(int runSeed, LateHouse[] late = null, int houses = Planned)
         {
             m_RunSeed = runSeed;
+            Houses = houses;
             m_Late = late;
             // the whole route ahead is laid at the run's start and kept: houses, ways and the theorists' houses
-            for (int d = 0; d < Planned; d++)
+            for (int d = 0; d < Houses; d++)
             {
                 for (int l = 0; l < LanesAt(d); l++) Node(d, l);
                 EdgesFrom(d);
@@ -54,8 +56,11 @@ namespace Stealth.Game
             }
         }
 
-        /// <summary>Columns laid out when the run starts (later ones, if a run ever gets there, the same way on demand).</summary>
+        /// <summary>The run's length when nothing says otherwise.</summary>
         public const int Planned = 30;
+
+        /// <summary>Columns laid out when the run starts, a house of each to go through (later ones, if a run ever gets there, the same way on demand).</summary>
+        public int Houses { get; }
 
         /// <summary>
         /// The run's seed when a house starts: the forced one (command line), else the run's own — only a run that has none

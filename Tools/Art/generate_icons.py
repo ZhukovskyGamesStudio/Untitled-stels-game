@@ -616,6 +616,25 @@ def house_testrooms(g):
     g.rrect((0.62, 0.48, 0.71, 0.59), 0.0)
 
 
+def house_camp(g):
+    # the survivors' camp: a tent with its open flap, a pennant over it
+    g.poly([(0.50, 0.20), (0.92, 0.86), (0.08, 0.86)])
+    g.poly([(0.50, 0.46), (0.62, 0.86), (0.38, 0.86)], on="d")
+    g.line([(0.50, 0.24), (0.50, 0.06)], 0.04)
+    g.poly([(0.52, 0.06), (0.70, 0.11), (0.52, 0.16)])
+
+
+def route_car(g):
+    # the team's van from the side, on its way to the right
+    g.poly([(0.05, 0.28), (0.62, 0.28), (0.80, 0.48), (0.95, 0.54), (0.95, 0.72), (0.05, 0.72)])
+    g.poly([(0.60, 0.34), (0.73, 0.49), (0.54, 0.49), (0.54, 0.34)], on="d")
+    g.rrect((0.33, 0.34, 0.48, 0.49), 0.01, on="d")
+    g.rrect((0.12, 0.34, 0.27, 0.49), 0.01, on="d")
+    for x in (0.25, 0.75):
+        g.ellipse((x - 0.10, 0.62, x + 0.10, 0.82))
+        g.ellipse((x - 0.115, 0.605, x + 0.115, 0.835), fill=False, width=0.035, on="d")
+
+
 def _steps(g):
     # a flight seen from the side: three steps rising to the right, filled down to the floor
     g.poly([(0.10, 0.88), (0.10, 0.70), (0.30, 0.70), (0.30, 0.52), (0.50, 0.52), (0.50, 0.34), (0.66, 0.34), (0.66, 0.88)])
@@ -1249,7 +1268,7 @@ def main(only=None):
         jobs.append((name, lambda n=name, d=draw: make(n, d)))
     for name, draw in {"house_office": house_office, "house_business": house_business, "house_datacenter": house_datacenter,
                        "house_warehouse": house_warehouse, "house_hq": house_hq, "house_hospital": house_hospital,
-                       "house_garage": house_garage, "house_apartments": house_apartments, "house_abandoned": house_abandoned, "house_testrooms": house_testrooms, "job_vault": job_vault, "job_hostage": job_hostage}.items():
+                       "house_garage": house_garage, "house_apartments": house_apartments, "house_abandoned": house_abandoned, "house_testrooms": house_testrooms, "house_camp": house_camp, "route_car": route_car, "job_vault": job_vault, "job_hostage": job_hostage}.items():
         jobs.append((name, lambda n=name, d=draw: make(n, d, size=96)))
     for name, draw in ROBOTS.items():
         jobs.append((name, lambda n=name, d=draw: make(n, d)))

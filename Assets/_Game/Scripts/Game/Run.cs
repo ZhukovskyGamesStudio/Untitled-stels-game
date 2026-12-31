@@ -24,6 +24,8 @@ namespace Stealth.Game
         int Errand { get; }
         int PartHouse { get; }
         double DriveUntil { get; }
+        /// <summary>How far the drive to the next house is on this peer, 0..1 (<see cref="Stealth.Game.DriveProgress"/>).</summary>
+        float DriveProgress { get; }
         /// <summary>This peer's player is being taken to another place, not driven there: the loading screen is up (<see cref="GameMoves"/>) — where to, and how far it is.</summary>
         bool Moving { get; }
         string MoveTitle { get; }
