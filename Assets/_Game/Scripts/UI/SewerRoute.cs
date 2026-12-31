@@ -77,7 +77,7 @@ namespace Stealth.UI
                     string line = "";
                     foreach (var (client, nick) in m_Voters)
                         line += (line.Length > 0 ? ", " : "") +
-                                $"<color=#{ColorUtility.ToHtmlStringRGB(UiPalette.InkOf(PlayerLooks.TeamColor(PlayerLooks.SlotOf(client))))}>{nick}</color>";
+                                $"<color=#{ColorUtility.ToHtmlStringRGB(UiPalette.InkOf(PlayerLooks.TeamColor(PlayerController.SlotOf(client))))}>{nick}</color>";
                     texts.VoterLine = line;
                     texts.Status.Track(-1); // (the line in the status changed)
                 }

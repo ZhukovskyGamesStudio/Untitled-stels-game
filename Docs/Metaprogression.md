@@ -43,7 +43,7 @@ last room before the gates), the **airlock** (the blast gates into the bay and
 a cordon of crates before the car, a 1.2 m gap: a person passes, the 1.9 m car does not), the **quarters** (the barracks); the
 **common room** (the newcomers' seats, the stove, the kitchen), the **generator room** (the reactor), the washroom; the **operations
 room** (the AI's terminal and the board), the **server room** (the AI's core), the **bunkroom** (the team's beds). Each
-player has their own bed there (`CampSeat` at `CampPlan.Beds`, up to 8, the bed by connection order `CampPlan.SeatOf`): they come into the
+player has their own bed there (`CampSeat` at `CampPlan.Beds`, up to 8, the bed by the place in the team, `PlayerController.Slot`): they come into the
 bunker standing in front of it (`CampPlan.StandBy`); a new player sits on its edge while choosing a look (`CampPlan.Seat`), the camera
 across the room looking straight at them (`PickingRules.Camera`); when they have chosen, they stand up in front of it
 (`GameManager.StandUpServer`). While they are in the session the bed is made up with their Steam nickname on a strip of tape, otherwise its

@@ -53,7 +53,7 @@ namespace Stealth.Game
             if (player == null || player.Downed || !AtBench(player.transform.position) || !BenchRules.CanCombine(m_Game.Bench.Items.Count)) return;
             player.Noise.MadeServer(UseNoise.Radius(Audio.GameSound.Craft, Tuning.Player.Noise));
             var book = m_Game.Book;
-            var rng = new System.Random(LevelRandom.Mix(m_Game.Level.RunSeed, Salt.CraftBreak, ++m_Combines));
+            var rng = new System.Random(LevelRandom.Mix(m_Game.Level.RunSeed, Salt.CraftBreak, ++Combines));
             var o = BenchRules.Combine(m_Game.Bench.Items, book, rng, Tuning.Items.Crafting.BreakChance);
             int count = (m_Game.LastCombine >> 16) + 1;
             if (o.Recipe >= 0)
@@ -76,7 +76,8 @@ namespace Stealth.Game
             m_Game.LastCombine = count << 16 | (int)GameManager.BenchOutcome.Failed;
         }
 
-        int m_Combines;
+        /// <summary>Server: how many times something was put together this run (each has its own luck).</summary>
+        internal int Combines;
 
         /// <summary>Server: a new run — the bench is empty, nothing is known yet.</summary>
         public void ClearCraftingServer()

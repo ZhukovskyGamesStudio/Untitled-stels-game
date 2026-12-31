@@ -153,7 +153,7 @@ namespace Stealth.Tests
         public void EveryPlayerHasTheirOwnBedAndGetsUpInFrontOfIt()
         {
             var camp = CampPlan.Make(0f);
-            CollectionAssert.AreEqual(Enumerable.Range(0, 8), Enumerable.Range(0, 8).Select(i => CampPlan.SeatOf((ulong)i)), "the first eight joiners: a bed each");
+            Assert.GreaterOrEqual(CampPlan.Seats, LobbyState.MaxPlayers, "a bed for each of the team");
             for (int seat = 0; seat < CampPlan.Seats; seat++)
             {
                 var (at, _) = camp.Seat(seat);

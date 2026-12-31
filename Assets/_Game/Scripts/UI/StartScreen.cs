@@ -66,7 +66,7 @@ namespace Stealth.UI
             foreach (var p in PlayerController.All)
             {
                 if (!p.IsSpawned || !p.Choosing) continue;
-                int s = PlayerLooks.SlotOf(p.ClientId);
+                int s = p.Slot;
                 if (s < 0 || s >= Slots.Length) continue;
                 var view = Slots[s];
                 Ui.Show(view, true);
@@ -85,7 +85,7 @@ namespace Stealth.UI
 
         static void Fill(StartSlotView v, PlayerController p, bool mine)
         {
-            var team = PlayerLooks.TeamColor(PlayerLooks.SlotOf(p.ClientId));
+            var team = PlayerLooks.TeamColor(p.Slot);
             Ui.Set(v.Name, p.Nick, UiPalette.EtchOf(team));
             // the look: only on the local player's own card (the characters' names are their own, not on the wire)
             bool look = mine && v.LookName != null;

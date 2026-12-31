@@ -39,7 +39,7 @@ namespace Stealth.Tests
                 Assert.Greater(s.RobotsIn(z, 2000f, 5, 1), s.RobotsIn(z, 2000f, 0, 1), $"{z}: by the house");
                 Assert.Greater(s.RobotsIn(z, 2000f, 2, 4), s.RobotsIn(z, 2000f, 2, 1), $"{z}: by the team");
                 Assert.Less(s.RobotsIn(z, 2000f, 2, 4), 2 * s.RobotsIn(z, 2000f, 2, 1), $"{z}: much softer than x4");
-                Assert.AreEqual(s.RobotsIn(z, 2000f, 2, 4), s.RobotsIn(z, 2000f, 2, 9), $"{z}: the last entry repeats");
+                Assert.AreEqual(s.RobotsIn(z, 2000f, 2, 6), s.RobotsIn(z, 2000f, 2, 9), $"{z}: the last entry repeats");
             }
             // the green rooms' staff: by their floor, not by the team (they only make the house look lived in)
             Assert.Greater(s.RobotsIn(DangerZone.Green, 2000f, 0, 1), s.RobotsIn(DangerZone.Green, 1000f, 0, 1));

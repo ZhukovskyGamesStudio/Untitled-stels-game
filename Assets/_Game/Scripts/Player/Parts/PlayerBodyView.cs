@@ -315,7 +315,7 @@ namespace Stealth.Player
             if (Rig == null) return;
             WidenBounds();
             Rig.ApplyLook(ShownLook);                                        // (the new renderers take the person's shapes too)
-            PlayerPaint.Paint(Rig.transform, PlayerLooks.SlotOf(m_Player.ClientId), Clothes);
+            PlayerPaint.Paint(Rig.transform, m_Player.Slot, Clothes);
             if (m_Player.Callouts.ShownCalling) m_Player.Callouts.ShowBody();
             if (!m_Player.IsOwner)
             {

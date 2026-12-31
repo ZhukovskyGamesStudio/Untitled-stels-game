@@ -7,8 +7,8 @@ Unity 7000.0.0a22 (Unity 7), URP, Netcode for GameObjects 3.2, Steamworks.NET (A
 ## How to run
 
 - Scene: `Assets/_Game/Scenes/Game.unity`.
-- **Via Steam:** "Host (Steam)", then Esc → "Invite friends". The friend joins from the invitation or through "Join Game" in Steam.
-- **On one PC / on a LAN:** "Host (LAN)" in one window, "Join by IP" in the other (UDP, port 7777). The autopilot also starts two windows: `Tools/dev.sh run` (see `stealth-verify`).
+- **Via Steam:** "New run (Steam)", "Invite friends" in the lobby, then "Start" when everyone is in: after that only this team gets in (up to six players). The run is saved at every house: "Continue a run" in the menu goes on from the last one with the same team. The friend joins from the invitation or through "Join Game" in Steam.
+- **On one PC / on a LAN:** "New run (LAN)" in one window, "Join by IP" in the other (UDP, port 7777), then "Start" in the first. The autopilot also starts two windows: `Tools/dev.sh run` (see `stealth-verify`).
 - The assets (materials, level, robot and UI prefabs, the scene) are built by code: menu **Stealth → Build Missing Assets** builds only what is missing (manual prefab edits are kept), **Stealth → Rebuild All Assets** rebuilds everything. Windows build: **Stealth → Build Player → Development / Release / Development Shipping / Release Shipping** (cheats and the console exist only in the two Development builds; Shipping is compressed; folders `Builds/Dev`, `Builds/Release`, `Builds/DevelopmentShipping`, `Builds/ReleaseShipping`).
 - Placeholder models are generated in Blender: `generate_models.py` (office, player, items) and `robots.py` (robots and sensors):
   `blender.exe -b --factory-startup --python Tools/Blender/robots.py -- Assets/_Game/Art/Models` (they are put into subfolders).
@@ -31,14 +31,14 @@ More in the settings section of [CLAUDE.md](CLAUDE.md).
 ## Playing with a friend through Steam
 
 1. Both run the same build (Steam is running, you are friends).
-2. One of you presses "Host (Steam)".
+2. One of you presses "New run (Steam)": the lobby opens. "Start" begins the run for everyone in it.
 3. On the right of the second player's main menu, under "Friends playing", a row with the host's name appears — "Join". The list refreshes by itself every 5 seconds.
-   Other ways: Esc → "Invite friends" on the host, or "Join Game" for the friend in the Steam friends list.
+   Other ways: "Invite friends" in the lobby, or "Join Game" for the friend in the Steam friends list.
 4. If the builds differ, the row says "different version" — update to the same one.
 
 **The team** is IT people. In the main menu ("Appearance") each player can make as many characters as they like: face, build,
 hairstyle and any outfit — top, trousers, shoes, headwear, glasses, beard; the selected one is played. While there is no character, the player is
-one of four ready-made people (backend developer, tester, sysadmin, designer) according to the slot in the lobby. The class gives only the main
+one of four ready-made people (backend developer, tester, sysadmin, designer) according to the place in the lobby. The class gives only the main
 item and does not affect the looks. The player's colour is on small things only:
 the shirt's lanyard, the cable on the cargo trousers, the tape on the headphones.
 

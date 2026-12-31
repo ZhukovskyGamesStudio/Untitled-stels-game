@@ -159,7 +159,7 @@ namespace Stealth.UI
                     continue;
                 }
                 if (p.Kind is not (PingKind.Here or PingKind.Help)) continue;
-                var color = PlayerLooks.TeamColor(PlayerLooks.SlotOf(p.Owner));
+                var color = PlayerLooks.TeamColor(PlayerController.SlotOf(p.Owner));
                 float pulse = 1f + 0.25f * Mathf.Sin(p.Age(now) * 8f);
                 Icon(Flat(p.Position), LevelLayout.FloorOf(p.Position.y), floor, me2, scale, radius, turn, color, null, IconShape.Diamond, pulse, 0f);
             }
@@ -182,7 +182,7 @@ namespace Stealth.UI
             foreach (var p in PlayerController.All)
             {
                 if (p == me) continue;
-                var color = p.Downed ? UiPalette.AlertText : UiPalette.EtchOf(PlayerLooks.TeamColor(PlayerLooks.SlotOf(p.ClientId)));
+                var color = p.Downed ? UiPalette.AlertText : UiPalette.EtchOf(PlayerLooks.TeamColor(p.Slot));
                 Icon(Flat(p.transform.position), LevelLayout.FloorOf(p.transform.position.y), floor, me2, scale, radius, turn, color,
                     FollowPlayer ? null : p.Nick, p.Downed ? IconShape.Dot : IconShape.Arrow, 1f, p.transform.eulerAngles.y);
             }

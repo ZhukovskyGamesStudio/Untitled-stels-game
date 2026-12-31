@@ -70,6 +70,15 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void ARunUnderWayWithoutUsCannotBeJoined()
+        {
+            var list = WithFriends((10, 1, "Аня"));
+            list.OnLobbyData(10, FriendLobbyList.GameTag, Build, Build, 2, 6, locked: true);
+            Assert.IsFalse(list.Lobbies[0].CanJoin);
+            StringAssert.Contains(Loc.T("friends.started"), FriendLobbyRowView.Describe(list.Lobbies[0]));
+        }
+
+        [Test]
         public void EditorBuildsJoinAnything()
         {
             var list = WithFriends((10, 1, "Аня"));

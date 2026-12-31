@@ -6,7 +6,7 @@ namespace Stealth.Level
 {
     /// <summary>
     /// A player's bed in the bunker's bunkroom (prefab Level/Sewer/Bunker/BunkerSeat, put by <see cref="SewerLocation"/> at
-    /// <see cref="CampPlan.Beds"/>): a pre-war steel bed, always there; while the player who has it (<see cref="CampPlan.SeatOf"/>)
+    /// <see cref="CampPlan.Beds"/>): a pre-war steel bed, always there; while the player who has it (<see cref="PlayerController.Slot"/>)
     /// is in the session it is made up (<see cref="Body"/>) with their name on a strip of tape on its front rail, otherwise
     /// its blanket lies folded (<see cref="Folded"/>). A player picking their look sits on its edge
     /// (<see cref="PlayerController.Choosing"/>, <see cref="CampPlan.Seat"/>); they come in and get up in front of it.
@@ -47,7 +47,7 @@ namespace Stealth.Level
             using var frameMark = s_UpdateMark.Auto();
             PlayerController owner = null;
             foreach (var p in PlayerController.All)
-                if (p != null && p.IsSpawned && CampPlan.SeatOf(p.ClientId) == m_Seat) { owner = p; break; }
+                if (p != null && p.IsSpawned && p.Slot == m_Seat) { owner = p; break; }
             Show(owner != null ? owner.Nick : null);
         }
 

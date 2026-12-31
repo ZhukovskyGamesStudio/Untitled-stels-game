@@ -61,7 +61,7 @@ namespace Stealth.Tests
             {
                 car.ApplySides(new CarSettings { LeftHandDrive = leftHand });
                 Assert.AreEqual(2, car.OwnScreens.Count);
-                Assert.AreEqual(4, report.Rows.Length, "a row for everyone");
+                Assert.AreEqual(Stealth.Game.LobbyState.MaxPlayers, report.Rows.Length, "a row for everyone");
                 for (int i = 0; i < 2; i++)
                 {
                     var screen = car.OwnScreens[i];

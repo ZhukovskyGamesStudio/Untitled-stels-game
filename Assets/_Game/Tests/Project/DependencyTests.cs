@@ -182,16 +182,16 @@ namespace Stealth.Tests
 
         /// <summary>
         /// What outlives the game goes through the saved layer: this computer's choices through <c>Prefs</c> (the only door to
-        /// PlayerPrefs), the camp through <c>MetaSave</c> (the only one that writes the disk). So everything saved reads from
-        /// the callers of those two.
+        /// PlayerPrefs), the camp through <c>MetaSave</c> and the runs through <c>RunSaves</c> (both on <c>SaveFile</c>, the only one that
+        /// writes the disk). So everything saved reads from the callers of those three.
         /// </summary>
         [Test]
         public void SavedStateGoesThroughTheSavedLayer()
         {
             var prefs = Code().Where(f => f.Key != "Core/Game/Prefs.cs" && PlayerPrefsUse.IsMatch(f.Value)).Select(f => f.Key + ": PlayerPrefs");
-            var disk = Code().Where(f => f.Key != "Game/MetaSave.cs" && DiskWrite.IsMatch(f.Value)).Select(f => f.Key + ": " + DiskWrite.Match(f.Value).Value);
+            var disk = Code().Where(f => f.Key != "Game/SaveFile.cs" && DiskWrite.IsMatch(f.Value)).Select(f => f.Key + ": " + DiskWrite.Match(f.Value).Value);
             var found = prefs.Concat(disk).ToList();
-            CollectionAssert.IsEmpty(found, "saved outside the saved layer — use Prefs (this computer's choices) or MetaSave (the camp):\n"
+            CollectionAssert.IsEmpty(found, "saved outside the saved layer — use Prefs (this computer's choices), MetaSave (the camp) or RunSaves (the runs), which go through SaveFile:\n"
                 + string.Join("\n", found));
         }
 

@@ -53,7 +53,7 @@ namespace Stealth.Tests
         [Test]
         public void EveryPlayersNameReadsOnPaperInTheirInk()
         {
-            for (int slot = 0; slot < PlayerLooks.Slots; slot++)
+            for (int slot = 0; slot < PlayerLooks.TeamColors.Length; slot++)
             {
                 var ink = UiPalette.InkOf(PlayerLooks.TeamColor(slot));
                 Assert.GreaterOrEqual(UiPalette.Contrast(ink, UiPalette.Paper), 4.5f, $"player {slot}");
@@ -96,7 +96,7 @@ namespace Stealth.Tests
             }
             Assert.GreaterOrEqual(UiPalette.Contrast(UiPalette.EtchFaint, UiPalette.Steel), 2.5f, "faint text (hints) still reads");
             Assert.GreaterOrEqual(UiPalette.Contrast(UiPalette.Glow, UiPalette.Blueprint), 7f, "the blueprint's lines");
-            for (int slot = 0; slot < 4; slot++)
+            for (int slot = 0; slot < Stealth.Player.PlayerLooks.TeamColors.Length; slot++)
                 Assert.GreaterOrEqual(UiPalette.Contrast(UiPalette.EtchOf(Stealth.Player.PlayerLooks.TeamColor(slot)), UiPalette.Steel), 4.5f, $"player {slot} on steel");
         }
 

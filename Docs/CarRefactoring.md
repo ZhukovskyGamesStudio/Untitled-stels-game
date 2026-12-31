@@ -61,7 +61,7 @@ Everything stands along the walls, from the front to the rear:
 | Loose loot that lies without touching | about 50 small things or 10 of two cells, on the whole floor | the same, on the loot floor and its shelves |
 
 **Two in front, not three.** A third front seat closes the way from the cab to the back, and the couch has room for four. The game's lobby
-takes four players and the report has four rows, so two places are spare.
+takes six players, so every place can be taken.
 
 **Storage goes up, not along.** Two crates side by side and two over them, with Linus's bed underneath, take 0.85 m of wall; four in a row
 would take twice that and leave no room for the terminal. How high a crate stands does not matter in use: E at any of them opens all of

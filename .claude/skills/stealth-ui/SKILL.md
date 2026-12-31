@@ -88,6 +88,12 @@ Linus's backpack board (`StashBoard`): all sizes are set anew from the number of
 
 ## Controls and the camera terminal
 
+**The lobby** of a new run is `LobbyView`, a page of the menu (`MenuBuilder.BuildLobby`), shown while the session runs and its `Lobby` has not started: the six places in the
+team's colours, the difficulty and the arachnophobia mode (the host's to change), Start. See `stealth-net`.
+
+**Saved runs** are `SavedRunsView` (`MenuBuilder.BuildSavedRuns`), a page of the main menu behind "Continue a run" (hidden while there are none): fixed rows `SavedRunRowView`,
+a page at a time, delete on the second press; a saved run's lobby shows the missing members faint and the house it goes on from (`LobbyView.StatusOf`).
+
 **Settings** (`GameMenu`, the builder `MenuBuilder.BuildSettings`): a menu of four pages — audio (volume, music, voice chat), controls (the mouse and the key list `ControlsPanel` next to it), gameplay (field of view, bob, language), graphics (all picture options: anti-aliasing and upscalers, texture size, lamp shadows with a switch "visible rooms only" for "no limit" (grey at another budget), light range — drop-down lists `ChoiceList`, the builder `ListIn`, the header is written by `GameMenu.UpdateChoiceLists`; VSync, shadow cache, FPS; there are no presets yet). Every page has "Defaults", "Apply", "Back" (`SettingsRules`: what belongs to a page, whether anything is unapplied; `SettingsStore`: take, apply, save all the values at once). An edit takes effect at once (the volume is audible), "Apply" saves (active only if there are changes), "Back" and Esc return the last applied state, "Defaults" resets only its own page. A key, the language and voice wait for "Apply" too. To measure the old textures, use `DevFlags.OldTextures`.
 
 

@@ -32,9 +32,10 @@ namespace Stealth.Game
         /// <summary>Server: the cheat's houses so far (each its own seed).</summary>
         int m_CheatHouses;
 
-        internal void StartLevel(int index, int lane, int houseSeed = 0)
+        /// <summary>A house at once, in one frame (<paramref name="builtFor"/>: a saved house, for the team size it was built for; 0 — for the team here).</summary>
+        internal void StartLevel(int index, int lane, int houseSeed = 0, int builtFor = 0)
         {
-            var all = StartLevelSteps(index, lane, houseSeed, false);
+            var all = StartLevelSteps(index, lane, houseSeed, false, builtFor);
             while (all.MoveNext()) { }
         }
 
@@ -44,7 +45,7 @@ namespace Stealth.Game
         /// (<see cref="ArriveCarServer"/>); else everyone stands up in the basement and the car stands at the gate. The house's
         /// info and the phase go out together in the last step (a client builds it when it hears of it).
         /// </summary>
-        internal IEnumerator StartLevelSteps(int index, int lane, int houseSeed, bool arriving)
+        internal IEnumerator StartLevelSteps(int index, int lane, int houseSeed, bool arriving, int builtFor = 0)
         {
             m_Game.m_HouseEntered = false;
             m_Game.HouseClockAt = 0;
@@ -70,8 +71,9 @@ namespace Stealth.Game
             lane = Mathf.Clamp(lane, 0, m_Game.Route.LanesAt(index) - 1);
             int seed = houseSeed != 0 ? houseSeed : m_Game.Route.Node(index, lane).Seed;
             // The house is sized for the team that is here now (friends who join later raise only the quota).
-            int players = GameManager.TeamSize;
-            var info = new LevelInfo { Seed = seed, Index = index, Players = players, Lane = lane, RunSeed = m_Game.m_RunSeed };
+            int players = builtFor > 0 ? builtFor : GameManager.TeamSize;
+            var info = new LevelInfo { Seed = seed, Index = index, Players = players, Lane = lane, RunSeed = m_Game.m_RunSeed, Terms = Session.Terms };
+            m_Game.m_Run.Difficulty = info.Terms.Difficulty;
             if (!arriving) m_Game.Arrivals.Prepared = null; // (a house started some other way: nothing generated for it)
             var build = m_Game.BuildLocalSteps(info, arriving);
             while (build.MoveNext()) if (arriving) yield return null;
@@ -128,12 +130,14 @@ namespace Stealth.Game
         internal void StartRunServer()
         {
             Scopes.Begin(Scope.Run); // (and a new house: the old one is left behind)
+            m_Game.Saves.BeginRunServer();
             foreach (var obj in m_Game.Spawned) Session.Despawn(obj);
             m_Game.Spawned.Clear();
             foreach (var item in WorldItem.All.ToArray()) Session.Despawn(item.gameObject);
             int forcedSeed = DevFlags.TakeSeed();
             m_Game.m_RunSeed = forcedSeed != 0 ? forcedSeed : new System.Random().Next(1, int.MaxValue);
             m_Game.EnsureRoute(m_Game.m_RunSeed);
+            m_Game.m_Run.Difficulty = Session.Terms.Difficulty;
             m_Game.m_Run.BeginRun();
             m_Game.OpenedKeys.Clear();
             m_Game.Hacks.Hacked.Clear();
@@ -143,7 +147,7 @@ namespace Stealth.Game
             m_Game.GoAt = 0;
             m_Game.ChosenLane = -1;
             m_Game.Votes.Clear();
-            m_Game.Level = new LevelInfo { Seed = 0, Index = RunMap.StartDepth, Players = GameManager.TeamSize, Lane = 0, RunSeed = m_Game.m_RunSeed };
+            m_Game.Level = new LevelInfo { Seed = 0, Index = RunMap.StartDepth, Players = GameManager.TeamSize, Lane = 0, RunSeed = m_Game.m_RunSeed, Terms = Session.Terms };
             m_Game.Cargo.Clear();
             m_Game.Stash.Clear();
             m_Game.Crafting.ClearCraftingServer();

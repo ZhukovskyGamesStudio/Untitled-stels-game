@@ -1,0 +1,62 @@
+# Runs: the lobby, saves, the ending
+
+The user's request (2026-12-29): the lobby belongs to a playthrough. A playthrough is one run, played over one or several sessions, saved
+between houses, with the team locked; the lobby's settings decide the difficulty, the length, the arachnophobia mode; six players at most.
+Their answers to the questions about it: the run starts when everyone has joined and the host starts it, before anyone walks the camp; quitting in
+the middle of a house restarts that house; the last house is a special one that ends the run; a new run is made from the main menu, and a
+player can have several saved ones.
+
+| Stage | What | State |
+| --- | --- | --- |
+| 1 | The lobby before the camp, the locked team, difficulty and the arachnophobia mode, six players | built |
+| 2 | Saves between houses: several runs to continue | built, not played |
+| 3 | The length of a run and its special last house | designed in FinalHouse.md, not built |
+
+## Stage 1: the lobby
+
+**Main menu → New run** (Steam or LAN) opens the lobby: the team by its six places, the settings, Start. Friends join until the host presses
+Start; then everyone appears in the camp and nobody else gets in. The clients see the settings and cannot change them.
+
+- **The rules** are `LobbyState` (Core, pure): who gets in (`Join` → `JoinVerdict`), the lock (`Start`), whose place is whose. Before the start a
+  place that is left is free; after it the place is kept, and its owner comes back to it — by the Steam id, on a LAN by the computer's id.
+  A new connection of a member whose old one still hangs (their game crashed) closes the old one first.
+- **The network** is `LobbyNet`: Netcode's connection approval lets in or refuses with a reason (`lobby.refused_*`, shown in the menu), a
+  reliable named message carries the lobby to the clients, without the ids. Players and the session object are spawned by the start
+  (`GameNetwork`), so nothing of the game exists while the lobby is open.
+- **Steam**: the lobby stays joinable after the start, because the team comes back through it. Its data says the run is on and whose it is
+  (`team`): friends outside the team see "run under way" in the menu's list and no Join button.
+- **The place in the team** (`PlayerController.Slot`, 0–5, given by the server, replicated once) is the colour, the bed and the spawn place. It is
+  the same after a reconnect; the connection's number is not.
+- **The settings** are `RunTerms`, one byte that travels with every house (`LevelInfo.Terms`), because every peer generates the house itself.
+  The difficulty scales the quota, the guards and devices and the time the house's awareness takes to fill (`RunSettings.Easy`, `Hard`: shares of the
+  normal numbers; the green rooms' staff stays as it is). The arachnophobia mode takes the spider out of the roster
+  (`SecuritySettings.For`), so there is no web and no cocoon either; other robots stand in its place.
+- **After a failed run** "Into the camp" starts the next one with the same team and settings.
+- The autopilot skips the lobby (`DevFlags.SkipLobby`: hosting starts the run, clients join late). `-host-local` and `-join-local` by hand
+  open the lobby.
+
+Host upload with six players: up to 1 MB/s a client at the peak, five clients — about 40 Mbit/s (`SteamNetworkingTransport.SendRateBytes`).
+
+## Stage 2: saves between houses
+
+A run is saved on the host's disk each time the car stops in a house's basement. Leaving in the middle of a house or a drive goes back to the last
+arrival; a failed run deletes its save. Each run has one file, `runs/run_<id>.json` in the profile folder, and several runs can wait at once.
+
+- **What is saved** (`RunSave`, Core): the run's and the house's seeds, the house's number and row, the team size it was built for, the terms, the fuel,
+  the penalties, the distance; the car's upgrades, cargo, crates, workbench, cassette and teleport charge; Linus's backpack; the errand; every
+  member's place, things, hurt legs and lungs and radio. The house is built again from its seed. Things are kept by the id of their kind, so a
+  build with new kinds reads old saves. A house of another build may differ: the generator has changed.
+- **The camp is not in it**: it stays with the host across runs (`MetaSave`). A reactor part the camp has got since the save is left out when the
+  run goes back; what else the camp counted in the house played twice (things burned, people rescued) stays counted.
+- **The disk**: `SaveFile` is the only code that writes it (`DependencyTests`), `RunSaves` lists, writes and deletes, `GameSaves` (server) captures the
+  run on arrival and continues it in `GameManager.Bind`.
+- **Main menu → Continue a run** (`SavedRunsView`, there only while a run is saved) lists them, the last played first. Continuing opens the run's lobby
+  the way it was played, over Steam or LAN, because the team is known by ids of that kind.
+- **Its lobby** (`LobbyState.Continue`) is locked to the team from the first, with the terms it was started with. The host has the host's place whatever
+  their id is now. The host may start without a missing member: their things are kept (`GameReconnects`), in later saves too, and they get them when
+  they join. The quota follows the players who are here, the house stays as big as it was built.
+- The team stands in the basement beside the car. The autopilot's runs (`DevFlags.SkipLobby`) are not saved.
+
+## Stage 3: the length and the last house
+
+The last house is the underground data center: [FinalHouse.md](FinalHouse.md). The lobby gets "short / medium / long" once there is that ending to reach.

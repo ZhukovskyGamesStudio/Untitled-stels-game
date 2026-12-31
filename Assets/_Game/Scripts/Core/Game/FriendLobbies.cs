@@ -12,8 +12,10 @@ namespace Stealth.Game
         public int MaxPlayers { get; init; }
         /// <summary>Same build as ours: different builds cannot play together.</summary>
         public bool Compatible { get; init; }
+        /// <summary>Its run has started without us: only its own team gets in.</summary>
+        public bool Locked { get; init; }
         public bool IsFull => MaxPlayers > 0 && Players >= MaxPlayers;
-        public bool CanJoin => Compatible && !IsFull;
+        public bool CanJoin => Compatible && !IsFull && !Locked;
     }
 
     /// <summary>
@@ -49,7 +51,7 @@ namespace Stealth.Game
         /// Lobby data arrived. Returns true if the lobby belongs to this game and is listed. The host's name (lobby data)
         /// wins over the friend's: a friend who joined someone else's session shows that session's host.
         /// </summary>
-        public bool OnLobbyData(ulong lobby, string gameTag, string build, string myBuild, int players, int maxPlayers, string hostName = null)
+        public bool OnLobbyData(ulong lobby, string gameTag, string build, string myBuild, int players, int maxPlayers, string hostName = null, bool locked = false)
         {
             if (!m_Pending.TryGetValue(lobby, out var who)) return false;
             m_Pending.Remove(lobby);
@@ -62,6 +64,7 @@ namespace Stealth.Game
                 FriendName = string.IsNullOrEmpty(hostName) ? who.name : hostName,
                 Players = players,
                 MaxPlayers = maxPlayers,
+                Locked = locked,
                 Compatible = string.IsNullOrEmpty(build) || string.IsNullOrEmpty(myBuild) || build == myBuild,
             });
             m_Lobbies.Sort((a, b) => b.CanJoin.CompareTo(a.CanJoin) != 0 ? b.CanJoin.CompareTo(a.CanJoin) : string.CompareOrdinal(a.FriendName, b.FriendName));

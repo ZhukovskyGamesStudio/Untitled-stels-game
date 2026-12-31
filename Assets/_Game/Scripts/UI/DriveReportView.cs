@@ -24,6 +24,29 @@ namespace Stealth.UI
         [Tooltip("The sheet's height, metres (about a windscreen's along its slope)")]
         [SerializeField] internal float Height = 0.68f;
 
+        /// <summary>How many rows the sheet holds at their full size; a bigger team's are smaller.</summary>
+        const int FullRows = 4;
+
+        /// <summary>Where a row's top is on the sheet at the full size (the builder's place for it).</summary>
+        public static Vector2 RowAt(int row) => new(0f, -68f - row * 92f);
+
+        int m_Fitted = FullRows;
+
+        /// <summary>The rows made to fit the sheet for this many players.</summary>
+        public void Fit(int players)
+        {
+            players = Mathf.Max(FullRows, players);
+            if (m_Fitted == players) return;
+            m_Fitted = players;
+            float scale = (float)FullRows / players;
+            for (int i = 0; i < Rows.Length; i++)
+            {
+                var row = (RectTransform)Rows[i].transform;
+                row.localScale = Vector3.one * scale;
+                row.anchoredPosition = RowAt(0) + (RowAt(i) - RowAt(0)) * scale;
+            }
+        }
+
         /// <summary>On a screen of the car (<see cref="CarScreen"/>), filling its picture, with the car's body.</summary>
         public void PlaceOn(CarScreen screen)
         {

@@ -80,6 +80,8 @@ namespace Stealth.Game
         public GameLift Lifts => m_LiftsPart ??= new GameLift(this);
         public GameLocks Locks => m_LocksPart ??= new GameLocks(this);
         public GameObjective Objective => m_ObjectivePart ??= new GameObjective(this);
+        internal GameSaves Saves => m_SavesPart ??= new GameSaves(this);
+        GameSaves m_SavesPart;
         public GameReconnects Reconnects => m_ReconnectsPart ??= new GameReconnects(this);
         public GameRoles Roles => m_RolesPart ??= new GameRoles(this);
         public GameSewer Sewer => m_SewerPart ??= new GameSewer(this);
@@ -138,7 +140,7 @@ namespace Stealth.Game
 
         /// <summary>
         /// Seconds the house's awareness takes to fill by itself (<see cref="Awareness.HouseTime"/>: its floor area and the
-        /// run's depth), on every peer — worked out once per house.
+        /// run's depth, by the run's difficulty), on every peer — worked out once per house.
         /// </summary>
         public float AwarenessTime
         {
@@ -146,7 +148,7 @@ namespace Stealth.Game
             {
                 var l = ActiveLevel.Layout;
                 if (l == null) return 0f;
-                if (m_TimeOf != l) (m_TimeOf, m_AwarenessTime) = (l, Awareness.HouseTime(l.FloorArea, l.LevelIndex, Tuning.Run.Rules.Awareness));
+                if (m_TimeOf != l) (m_TimeOf, m_AwarenessTime) = (l, Awareness.HouseTime(l.FloorArea, l.LevelIndex, Tuning.Run.Rules.Awareness) * Tuning.Run.Rules.ShareOf(Level.Terms.Difficulty).AwarenessTime);
                 return m_AwarenessTime;
             }
         }
@@ -259,7 +261,7 @@ namespace Stealth.Game
         {
             // the quota of the house the drive leaves: this one's as it is now, a later one's at today's penalties; none from the camp
             int from = depth - 1;
-            int quota = from == Level.Index ? Quota : from < 0 ? 0 : RunState.QuotaFor(from, m_Run.Penalties, m_Run.Settings, m_Run.Players);
+            int quota = from == Level.Index ? Quota : from < 0 ? 0 : m_Run.QuotaOf(from);
             return Vehicles.CarUpgrades.EngineCost(RunState.RouteCost(quota, RunState.RouteShare(Level.RunSeed, depth, lane, m_Run.Settings.RouteFuel)),
                 Upgrades.Level(Vehicles.CarUpgrade.Engine), GameUpgradeBench.UpgradeSettings);
         }
@@ -364,6 +366,7 @@ namespace Stealth.Game
                 m_RunSeed = 0; // a run that starts right in a house: a fresh seed
                 Starts.StartLevel(forcedLevel, 0);
             }
+            else if (Session.Launcher?.Saved is { } saved) Saves.ContinueServer(saved);
             else Starts.StartRunServer();
         }
 
@@ -382,6 +385,7 @@ namespace Stealth.Game
         public void ApplyReplicated(LevelInfo level, int quota, int collected, int runTotal, RunPhase phase, double alarmUntil,
             double leaveAt, double goAt, int chosenLane)
         {
+            m_Run.Difficulty = level.Terms.Difficulty;
             m_Run.ApplyReplicated(level.Index, quota, collected, runTotal, phase, alarmUntil);
             LeaveAt = leaveAt;
             GoAt = goAt;
@@ -430,7 +434,7 @@ namespace Stealth.Game
             var level = Tuning.LevelOf(HouseKinds.Of(info.Seed, info.Index)); // (the test rooms: their own settings)
             ItemCatalog.ConfigureLoot(level.Loot.Table); // what this house's loot is (every peer: the same table)
             FrameBudget.Step = "the plan (generated in the background, else here)";
-            var layout = Arrivals.TakePrepared(info) ?? LevelGenerator.Generate(info.Seed, info.Index, level.Building, level.Security, Mathf.Max(1, info.Players), level.Features, info.Conspiracy);
+            var layout = Arrivals.TakePrepared(info) ?? LevelGenerator.Generate(info.Seed, info.Index, level.Building, GameArrival.SecurityOf(level, info), Mathf.Max(1, info.Players), level.Features, info.Conspiracy);
             // what this house places and the game does not hold always (P27): loaded before it is built — on the drive
             // asynchronously, a house built at once in this frame
             FrameBudget.Step = "the house's own furniture: loading";
@@ -616,6 +620,7 @@ namespace Stealth.Game
             {
                 DriveUntil = 0; // the car stands at the gate: the team gets out
                 CampSite.NoteArrivalForCampServer();
+                Saves.SaveServer();
                 UpgradeBench.ReleaseMuleServer();
                 Banner(Loc.Pack("banner.house", Level.Index + 1));
             }
@@ -654,7 +659,9 @@ namespace Stealth.Game
                 if (!Captives.UpdateCaptivesServer()) return; // somebody is up, or comes back by themself
             }
             finally { gmRouteReinforcementsCaptivesMark.Dispose(); }
-            if (m_Run.Wipe()) Banner(Loc.Pack("banner.run_over", RunTotal));
+            if (!m_Run.Wipe()) return;
+            Saves.ForgetServer();
+            Banner(Loc.Pack("banner.run_over", RunTotal));
         }
 
         /// <summary>
@@ -845,7 +852,7 @@ namespace Stealth.Game
         {
             var sewer = GameChoosing.CampSewer;
             if (sewer == null) return;
-            var (at, yaw) = sewer.Plan.Camp.Seat(CampPlan.SeatOf(p.ClientId));
+            var (at, yaw) = sewer.Plan.Camp.Seat(p.Slot);
             p.Placement.PlaceServer(sewer.transform.TransformPoint(at + Vector3.up * CampPlan.SeatTop), yaw + sewer.transform.eulerAngles.y);
         }
 
@@ -854,7 +861,7 @@ namespace Stealth.Game
         {
             var sewer = GameChoosing.CampSewer;
             if (sewer == null) return;
-            var (at, yaw) = sewer.Plan.Camp.StandBy(CampPlan.SeatOf(p.ClientId));
+            var (at, yaw) = sewer.Plan.Camp.StandBy(p.Slot);
             p.Placement.PlaceServer(sewer.transform.TransformPoint(at), yaw + sewer.transform.eulerAngles.y);
         }
 

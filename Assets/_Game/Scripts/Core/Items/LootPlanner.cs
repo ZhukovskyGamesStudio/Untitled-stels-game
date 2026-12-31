@@ -16,7 +16,7 @@ namespace Stealth.Items
         [Tooltip("One more item per this many hundreds of m² of rooms (corridors and halls not counted). At 3 a hospital of 5800 m² had a thing per 137 m² of floor, half as dense as the garage: the first quota was 27 rooms of searching.")]
         [SerializeField] internal float RoomsPerExtraItem = 1.5f;
         [Tooltip("How dense the loot lies by team size (1, 2, 3, 4… players; the last repeats).")]
-        [SerializeField] internal float[] ByPlayers = { 1f, 1.15f, 1.3f, 1.45f };
+        [SerializeField] internal float[] ByPlayers = { 1f, 1.15f, 1.3f, 1.45f, 1.6f, 1.75f };
         [Tooltip("Items never lie closer than this, meters.")]
         public float MinSpacing = 1.5f;
         [Tooltip("All of the above so many times over. With half of it hidden in the furniture (InStorageShare) at 1.4 as much lies in the open as when 0.3 of a house without it was hidden: what is more is all in drawers and cupboards. The quotas (RunConfig) grew by the same.")]

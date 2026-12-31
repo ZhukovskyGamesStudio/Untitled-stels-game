@@ -48,8 +48,20 @@ namespace Stealth.Game
         void RefreshFriendLobbies();
         void JoinFriendLobby(ulong lobbyId);
         void HostLocal();
+        /// <summary>Hosts the lobby of a saved run, the way it was played (Steam or the local network): only its team gets in.</summary>
+        void Continue(RunSave save);
+        /// <summary>The saved run this session goes on with; null — a new one.</summary>
+        RunSave Saved { get; }
+        /// <summary>The session goes over Steam, not the local network.</summary>
+        bool OverSteam { get; }
         void JoinLocal(string address);
         void InviteFriends();
+        /// <summary>The lobby this peer is in, before the run and during it; null — not in one, or not told of it yet.</summary>
+        LobbyState Lobby { get; }
+        /// <summary>Host, before the start: what the run will be like.</summary>
+        void SetTerms(RunTerms terms);
+        /// <summary>Host: the team is all here — the run begins, nobody else gets in.</summary>
+        void StartRun();
         void Leave();
     }
 
@@ -61,6 +73,9 @@ namespace Stealth.Game
     {
         public static ISessionBackend Backend { get; set; }
         public static ISessionLauncher Launcher { get; set; }
+
+        /// <summary>Server: what the host chose for this run in the lobby.</summary>
+        public static RunTerms Terms => Launcher?.Lobby?.Terms ?? default;
 
         public static bool IsRunning => Backend != null && Backend.IsRunning;
         public static bool IsServer => !IsRunning || Backend.IsServer;

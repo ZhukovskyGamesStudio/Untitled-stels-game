@@ -72,7 +72,7 @@ namespace Stealth.UI
                 foreach (var p in Pings.Active)
                 {
                     if (p.Kind is not (PingKind.Here or PingKind.Help)) continue;
-                    var color = PlayerLooks.TeamColor(PlayerLooks.SlotOf(p.Owner));
+                    var color = PlayerLooks.TeamColor(PlayerController.SlotOf(p.Owner));
                     color.a = Mathf.Clamp01(p.Until - now);
                     // a call for help pulses its ring the whole time it lasts (a ping only as it appears)
                     float age = p.Kind == PingKind.Help ? Mathf.Repeat(p.Age(now), 1.2f) : p.Age(now);

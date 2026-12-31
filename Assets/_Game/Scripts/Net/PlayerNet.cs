@@ -15,6 +15,8 @@ namespace Stealth.Net
     /// </summary>
     public class PlayerNet : NetworkBehaviour, IPlayerLink, INetSync
     {
+        /// <summary>The place in the team (PlayerController.Slot): set as the player spawns, for good.</summary>
+        readonly NetworkVariable<byte> m_Slot = new();
         readonly NetworkVariable<byte> m_Traumas = new();
         readonly NetworkVariable<bool> m_Downed = new();
         readonly NetworkVariable<bool> m_InHatch = new();
@@ -74,6 +76,8 @@ namespace Stealth.Net
 
         public override void OnNetworkSpawn()
         {
+            if (IsServer) m_Slot.Value = (byte)(GameNetwork.Instance != null ? GameNetwork.Instance.SlotOf(OwnerClientId) : PlayerController.SlotFor(OwnerClientId));
+            m_Player.Slot = m_Slot.Value;
             m_Player.Bind(this, OwnerClientId, IsOwner, IsServer);
             m_Traumas.OnValueChanged += (_, _) => Pull();
             m_Downed.OnValueChanged += (_, _) => Pull();

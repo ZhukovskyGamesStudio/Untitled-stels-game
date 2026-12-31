@@ -170,7 +170,7 @@ Never a mask of your own (`~0`, `~(1 << 2)`, `Physics.DefaultRaycastLayers`): sa
   - *what the players opened* — the keys of that kind, `World.State.Opened.Of(OpenKind.Vent)`;
   - *what changed* — the one who changed says so (`Detector.Stirred`/`Marked`, `KeySet.Changed`, a view's `DrawnFrom`), and a replicated list hands on the changed entry, not itself whole;
   - *a wall's openings* — `HousePlan.Openings.In(wall)`.
-  A walk is right where all are the answer: a sum over the house, the nearest of all, what is drawn now, 1–4 players. Reset a shared result buffer in `ResetStatics`; read it at once. `WholeListWalkTests` keeps the list of such places.
+  A walk is right where all are the answer: a sum over the house, the nearest of all, what is drawn now, 1–6 players. Reset a shared result buffer in `ResetStatics`; read it at once. `WholeListWalkTests` keeps the list of such places.
 - **The scene is searched only by `SceneQuery`** (`Level/SceneQuery.cs`: every renderer, the global volume, the view
   camera). Everyone else holds references (fields, registries, `ActiveLevel`). `FindObjectsByType`, `GameObject.Find`, `Camera.main`
   elsewhere fail `SceneIsSearchedOnlyBySceneQuery` (the autopilot aside).
@@ -193,7 +193,7 @@ Never a mask of your own (`~0`, `~(1 << 2)`, `Physics.DefaultRaycastLayers`): sa
 
 | Layer | Lives | Begins (only here — `ScopesBeginOnlyAtTheirBoundaries`) | Declare it as |
 | --- | --- | --- | --- |
-| Saved | past quitting | — | `Prefs` (this computer's choices: settings, keys, language, voice, looks, network id) or `MetaSave` (the camp); nothing else touches PlayerPrefs or writes the disk (`SavedStateGoesThroughTheSavedLayer`) |
+| Saved | past quitting | — | `Prefs` (this computer's choices: settings, keys, language, voice, looks, network id) `MetaSave` (the camp) or `RunSaves` (the saved runs), both on `SaveFile`; nothing else touches PlayerPrefs or writes the disk (`SavedStateGoesThroughTheSavedLayer`) |
 | App | the process (entering Play restarts it) | `Boot` (SubsystemRegistration) | a static put back in its class's SubsystemRegistration reset (`StaticStateTests`): caches, render features, settings read from `Prefs` |
 | Session | hosting/joining → back in the menu | `GameManager.Bind` / `Unbind` | a field of `GameManager` or its parts (the manager is the session's object), or `Scoped<T>(Scope.Session, …)` |
 | Run | the camp → back in the camp | `GameStarts.StartRunServer`; a client — `ApplyReplicated` on a new run seed | `Scoped<T>(Scope.Run, …)` |

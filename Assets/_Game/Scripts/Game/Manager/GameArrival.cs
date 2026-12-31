@@ -64,9 +64,13 @@ namespace Stealth.Game
             int lane = Mathf.Clamp(m_Game.ChosenLane, 0, m_Game.Route.LanesAt(index) - 1);
             return new LevelInfo
             {
-                Seed = m_Game.Route.Node(index, lane).Seed, Index = index, Players = GameManager.TeamSize, Lane = lane, RunSeed = m_Game.Level.RunSeed,
+                Seed = m_Game.Route.Node(index, lane).Seed, Index = index, Players = GameManager.TeamSize, Lane = lane, RunSeed = m_Game.Level.RunSeed, Terms = m_Game.Level.Terms,
             };
         }
+
+        /// <summary>A house's security as the run's terms make it (every peer the same: they come with the house).</summary>
+        internal static SecuritySettings SecurityOf(LevelConfig level, LevelInfo info) =>
+            level.Security.For(info.Terms, Tuning.Run.Rules.ShareOf(info.Terms.Difficulty));
 
         /// <summary>Every peer, on the drive: the next house's layout starts generating on a worker thread (it is pure).</summary>
         internal void PrepareNextHouse()
@@ -82,7 +86,7 @@ namespace Stealth.Game
                 Prepared = null; // another way chosen meanwhile (or the team changed): that one finishes unused
             }
             var level = Tuning.LevelOf(HouseKinds.Of(info.Seed, info.Index));
-            var (building, security, features) = (level.Building, level.Security, level.Features);
+            var (building, security, features) = (level.Building, SecurityOf(level, info), level.Features);
             m_PreparedFor = info;
             Prepared = Task.Run(() =>
             {
@@ -194,6 +198,7 @@ namespace Stealth.Game
                 SpawnBasementCarServer(layout);
                 m_Game.DriveUntil = 0;
                 m_Game.CampSite.NoteArrivalForCampServer();
+                m_Game.Saves.SaveServer();
                 return;
             }
             double swap = Arrival.SwapAt(m_Game.DepartAt, Session.ServerTime, m_Game.Run.Settings.DriveTime);

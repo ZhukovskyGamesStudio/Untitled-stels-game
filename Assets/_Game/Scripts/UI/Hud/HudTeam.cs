@@ -48,7 +48,7 @@ namespace Stealth.UI
                 if (p == me) continue;
                 bool down = p.Downed;
                 var row = m_TeamRows.Next();
-                Ui.Set(row.Name, p.Nick, UiPalette.EtchOf(PlayerLooks.TeamColor(PlayerLooks.SlotOf(p.ClientId))));
+                Ui.Set(row.Name, p.Nick, UiPalette.EtchOf(PlayerLooks.TeamColor(p.Slot)));
                 string state = down ? Loc.T("hud.team.down") : p.InHatch ? Loc.T("hud.team.hatch") : "";
                 Ui.Show(row.State, state.Length > 0);
                 if (state.Length > 0) Ui.Set(row.State, state, down ? UiPalette.AlertText : UiPalette.Ready);

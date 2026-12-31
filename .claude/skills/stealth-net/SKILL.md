@@ -43,7 +43,19 @@ Session (facade)                       ⇐  NgoSessionBackend, GameNetwork (ISes
   Without a running session this peer is its own server, time is local, spawning is a plain `Instantiate`.
 - Player movement is owner-authoritative (`NetworkTransform` Owner); health, loot and robots are server-authoritative.
 - The run rules (fuel and trip cost, penalties, alarms, the hunter, the end of a level) are the pure class `RunState`.
-- The Steam transport (`SteamNetworkingTransport`) gives every connection one fixed send rate, `SendRateBytes` (1 MB/s per client: with three clients that is about 24 Mbit/s of the host's upload at peak): Steam does not measure bandwidth, it sends at its guess clamped to [SendRateMin, SendRateMax], so both are set equal (`SendRates`, `SteamFramingTests`). With only the maximum raised, the minimum's default 256 KB/s held the rate there and a client fell further and further behind in a burst. Unsent data piling up is logged as `[SteamTransport] … KB unsent`.
+- The Steam transport (`SteamNetworkingTransport`) gives every connection one fixed send rate, `SendRateBytes` (1 MB/s per client: with five clients that is about 40 Mbit/s of the host's upload at peak): Steam does not measure bandwidth, it sends at its guess clamped to [SendRateMin, SendRateMax], so both are set equal (`SendRates`, `SteamFramingTests`). With only the maximum raised, the minimum's default 256 KB/s held the rate there and a client fell further and further behind in a burst. Unsent data piling up is logged as `[SteamTransport] … KB unsent`.
+
+## The lobby
+
+Hosting opens a lobby, not the game: `LobbyState` (Core, pure) decides who gets in and locks the team at the host's Start, `LobbyNet` carries it
+(connection approval on every peer, refusals `lobby.refused_*` as the disconnect reason, the lobby as the named message `stealth.lobby`), `GameNetwork.StartRun` spawns
+the players and then the session object. The UI reads `ISessionLauncher.Lobby` and calls `SetTerms`/`StartRun`. While `Lobby` is not `Started` there is no `GameManager` and
+no player, though `Session.IsRunning` is true. A player's number is `PlayerController.Slot` (0–5, the lobby's place, kept across reconnects), never the client id.
+What the host chose (`RunTerms`) travels in `LevelInfo.Terms`. The autopilot skips it (`DevFlags.SkipLobby`). The design and the next stages (saves, the last house) — [Docs/Runs.md](../../../Docs/Runs.md).
+
+**A saved run** (`ISessionLauncher.Continue`, `Saved`; Docs/Runs.md stage 2): `LobbyState.Continue` locks the lobby to its team from the first (`Locked`, `FromHouse`),
+`GameManager.Bind` calls `GameSaves.ContinueServer` instead of a new run; `GameSaves.SaveServer` writes the run on every arrival (`RunSave`, `RunSaves`). State of the run that
+must outlive a house is added in three places: `RunSave`, `GameSaves.Capture`, `GameSaves.ContinueServer`. What a player keeps goes through `GameReconnects` (by `Slot`).
 
 ## Reconnection
 

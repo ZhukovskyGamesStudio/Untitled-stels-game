@@ -73,6 +73,14 @@ namespace Stealth.Level
         public RosterEntry[] Devices = RobotRoster.DefaultDevices();
         [Tooltip("Every type of house has its own mix: a kind is likelier in some houses, or lives in one type only.")]
         public HouseRoster[] ByHouse = RobotRoster.DefaultByHouse();
+
+        /// <summary>This roster without a kind (the settings themselves stay as they are).</summary>
+        public RosterSettings Without(RobotKind kind) => new()
+        {
+            Robots = System.Array.FindAll(Robots, e => e.Kind != kind),
+            Devices = System.Array.FindAll(Devices, e => e.Kind != kind),
+            ByHouse = ByHouse,
+        };
     }
 
     /// <summary>Which robots appear on which level (weights, unlock depth). Pure, unit tested.</summary>

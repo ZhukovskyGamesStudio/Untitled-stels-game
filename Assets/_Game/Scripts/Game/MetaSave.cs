@@ -1,13 +1,12 @@
 using System;
-using System.IO;
 using UnityEngine;
 
 namespace Stealth.Game
 {
     /// <summary>
     /// The camp's progress on the host's disk: a small JSON file with a version (<see cref="MetaProgress"/>'s counters and seen
-    /// levels by name, so new fields read old files as zero). Written whole through a temporary file, so a crash mid-write
-    /// leaves the old file; a broken file is kept aside as <c>.bad</c> and the camp starts from nothing.
+    /// levels by name, so new fields read old files as zero). Written through <see cref="SaveFile"/>;
+    /// a broken file is kept aside as <c>.bad</c> and the camp starts from nothing.
     /// </summary>
     public static class MetaSave
     {
@@ -18,7 +17,7 @@ namespace Stealth.Game
         public const string FileName = "camp.json";
 
         /// <summary>Where the host keeps the camp (Application.persistentDataPath).</summary>
-        public static string DefaultPath => Path.Combine(Application.persistentDataPath, FileName);
+        public static string DefaultPath => SaveFile.PathOf(FileName);
 
         /// <summary>The file's fields (by name: JsonUtility).</summary>
         [Serializable]
@@ -78,40 +77,15 @@ namespace Stealth.Game
         public static MetaProgress Load(string path)
         {
             var progress = new MetaProgress();
-            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return progress;
-            string json;
-            try { json = File.ReadAllText(path); }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"[Camp] cannot read {path}: {e.Message} — the camp starts from nothing");
-                return progress;
-            }
+            string json = SaveFile.Read(path);
+            if (json == null) return progress;
             if (FromJson(json, progress)) return progress;
             Debug.LogWarning($"[Camp] {path} is broken — kept as {path}.bad, the camp starts from nothing");
-            try { File.Copy(path, path + ".bad", true); }
-            catch (Exception) { /* (keeping it aside is a courtesy) */ }
+            SaveFile.KeepBroken(path);
             return new MetaProgress();
         }
 
-        /// <summary>Writes the camp to <paramref name="path"/> whole: into a temporary file, then over the old one. False if it failed.</summary>
-        public static bool Save(string path, MetaProgress progress)
-        {
-            if (string.IsNullOrEmpty(path) || progress == null) return false;
-            string temp = path + ".tmp";
-            try
-            {
-                var folder = Path.GetDirectoryName(path);
-                if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
-                File.WriteAllText(temp, ToJson(progress));
-                if (File.Exists(path)) File.Replace(temp, path, null);
-                else File.Move(temp, path);
-                return true;
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"[Camp] cannot save {path}: {e.Message}");
-                return false;
-            }
-        }
+        /// <summary>Writes the camp to <paramref name="path"/>. False if it failed.</summary>
+        public static bool Save(string path, MetaProgress progress) => progress != null && SaveFile.Write(path, ToJson(progress));
     }
 }

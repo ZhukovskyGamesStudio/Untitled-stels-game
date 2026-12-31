@@ -224,7 +224,7 @@ namespace Stealth.Level
         /// <summary>A plot's half size: a station's parts stay round it.</summary>
         public const float PlotHalf = 2.5f;
         /// <summary>
-        /// The beds (one per player: <see cref="SeatOf"/>), the mattress top one sits on (the sitter's hips), how far in front
+        /// The beds (one per player, by their place in the team), the mattress top one sits on (the sitter's hips), how far in front
         /// of the bed's middle one sits on its edge, and how far out a player who got up stands.
         /// </summary>
         public const int Seats = 8;
@@ -381,9 +381,6 @@ namespace Stealth.Level
             var b = q * new Vector3(local.xMax, 0f, local.yMax);
             return Rect.MinMaxRect(at.x + Mathf.Min(a.x, b.x), at.z + Mathf.Min(a.z, b.z), at.x + Mathf.Max(a.x, b.x), at.z + Mathf.Max(a.z, b.z));
         }
-
-        /// <summary>Which bed a player has (the same on every peer: the order they joined in).</summary>
-        public static int SeatOf(ulong clientId) => (int)(clientId % Seats);
 
         /// <summary>The way out of a bed into the room (its front, the side one sits on).</summary>
         public Vector3 BedFront(int seat) => Quaternion.Euler(0f, Beds[Mod(seat)].yaw, 0f) * Vector3.forward;

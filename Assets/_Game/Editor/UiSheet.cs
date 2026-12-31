@@ -81,6 +81,8 @@ namespace Stealth.EditorTools
             Shot("radios", "Builds/shots/tour_5_5/tour_03_f0_Restroom_24_20m.png", Radios);
             Shot("inventory", "Builds/shots/tour_5_5/tour_05_f0_Kitchen_33_54m.png", Inventory);
             Shot("menu_main", null, MenuMain);
+            Shot("menu_lobby", null, MenuLobby);
+            Shot("menu_saves", null, MenuSaves);
             Shot("menu_pause", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", MenuPause);
             Shot("menu_settings", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", MenuSettings);
             foreach (var tab in Stealth.Player.SettingsRules.Tabs)
@@ -470,7 +472,9 @@ namespace Stealth.EditorTools
             foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 5;
             On(report.Panel);
             report.Header.text = "Итоги: Больница «Мега-Лаб»";
-            var rows = new[] { ("Саша", 1, "Кормилец команды", "принёс 140 топлива"), ("Лёша", 2, "Любитель полежать", "падал 3 раза"), ("Петя", 3, "Самый многословный", "говорил 4 минуты") };
+            var rows = new[] { ("Саша", 1, "Кормилец команды", "принёс 140 топлива"), ("Лёша", 2, "Любитель полежать", "падал 3 раза"), ("Петя", 3, "Самый многословный", "говорил 4 минуты"),
+                ("Жора", 0, "Кормилец команды", "принёс 90 топлива"), ("Коля", 4, "Любитель полежать", "падал 2 раза"), ("Аня", 5, "Самый многословный", "говорила 3 минуты") };
+            report.Fit(rows.Length);
             for (int i = 0; i < report.Rows.Length; i++)
             {
                 var row = report.Rows[i];
@@ -479,7 +483,7 @@ namespace Stealth.EditorTools
                 var (nick, slot, title, did) = rows[i];
                 var team = Stealth.Player.PlayerLooks.TeamColor(slot);
                 row.Name.text = nick;
-                row.Name.color = UiPalette.InkOf(team);
+                row.Name.color = UiPalette.EtchOf(team);
                 row.Bar.color = team;
                 row.Title.text = title;
                 row.Did.text = did;
@@ -642,14 +646,57 @@ namespace Stealth.EditorTools
             var go = Make("Menu");
             var menu = go.GetComponent<GameMenu>();
             On(go.GetComponentInChildren<StudioSplash>(true), false);
+            menu.Version.text = Stealth.Game.GameVersion.Text;
             menu.SteamStatus.text = "Steam: Жора";
             menu.LocalCaption.text = "По локальной сети";
             menu.FriendsStatus.text = "Друзья в игре:";
-            foreach (var (n, p) in new[] { ("Саша", "2/4"), ("Лёша", "1/4") })
+            foreach (var (n, p) in new[] { ("Саша", "2/6"), ("Лёша", "1/6") })
             {
                 var row = Add(menu.FriendRowPrefab, menu.FriendList);
                 row.Label.text = $"{n} · {p}";
             }
+            return new List<GameObject> { go };
+        }
+
+        /// <summary>The lobby as its host sees it: four of six in, a hard run without spiders.</summary>
+        static List<GameObject> MenuLobby()
+        {
+            var go = Make("Menu");
+            var menu = go.GetComponent<GameMenu>();
+            On(go.GetComponentInChildren<StudioSplash>(true), false);
+            On(menu.MainPage, false);
+            On(menu.Lobby);
+            string[] names = { "Жора · хост", "Саша", "Лёша", "Коля" };
+            for (int i = 0; i < menu.Lobby.Places.Length; i++)
+            {
+                bool taken = i < names.Length;
+                menu.Lobby.Places[i].text = taken ? names[i] : Loc.T("lobby.free");
+                menu.Lobby.Places[i].color = taken ? UiPalette.EtchOf(Stealth.Player.PlayerLooks.TeamColor(i)) : UiPalette.EtchFaint;
+            }
+            menu.Lobby.Difficulty.GetComponentInChildren<Text>().text = Loc.F("lobby.difficulty", Loc.T("lobby.difficulty_hard"));
+            menu.Lobby.NoSpiders.isOn = true;
+            On(menu.Lobby.Status, false);
+            return new List<GameObject> { go };
+        }
+
+        /// <summary>The saved runs: enough for a second page, one of them with a full team.</summary>
+        static List<GameObject> MenuSaves()
+        {
+            var go = Make("Menu");
+            var menu = go.GetComponent<GameMenu>();
+            On(go.GetComponentInChildren<StudioSplash>(true), false);
+            On(menu.MainPage, false);
+            On(menu.SavedRuns);
+            string[] names = { "Жора", "Саша", "Лёша", "Коля", "Константинопольский", "Петя" };
+            var runs = new List<Stealth.Game.RunSave>();
+            for (int i = 0; i < 8; i++)
+            {
+                var run = new Stealth.Game.RunSave { Id = $"r{i}", RunSeed = 1, HouseSeed = 101 + i * 37, House = i, SavedAt = 1798700000 - i * 90000, Steam = i != 3 };
+                run.Terms = new Stealth.Game.RunTerms { Difficulty = Stealth.Game.RunTerms.Difficulties[i % 3], NoSpiders = i == 0 };
+                for (int p = 0; p < (i == 0 ? 6 : 1 + i % 4); p++) run.Team.Add(new Stealth.Game.SavedMember { Slot = p, Name = names[p] });
+                runs.Add(run);
+            }
+            menu.SavedRuns.ShowSample(runs);
             return new List<GameObject> { go };
         }
 

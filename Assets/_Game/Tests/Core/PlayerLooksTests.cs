@@ -12,14 +12,14 @@ namespace Stealth.Tests
         {
             var depts = Enumerable.Range(0, PlayerLooks.Slots).Select(PlayerLooks.DepartmentOf).ToArray();
             Assert.AreEqual(4, depts.Distinct().Count());
-            Assert.AreEqual(Department.Backend, PlayerLooks.DepartmentOf(PlayerLooks.SlotOf(4)), "the fifth player wraps around");
+            Assert.AreEqual(Department.Backend, PlayerLooks.DepartmentOf(4), "the fifth player wraps around");
             Assert.AreEqual(4, PlayerLooks.DepartmentNames.Distinct().Count());
         }
 
         [Test]
         public void TheTeamColourIsOnlyOnTheSmallThings()
         {
-            for (int slot = 0; slot < PlayerLooks.Slots; slot++)
+            for (int slot = 0; slot < PlayerLooks.TeamColors.Length; slot++)
             {
                 var team = PlayerLooks.TeamColor(slot);
                 Assert.IsTrue(PlayerLooks.PartColor("Accent", slot, out var accent));
@@ -31,7 +31,14 @@ namespace Stealth.Tests
                 }
                 Assert.IsFalse(PlayerLooks.PartColor("Something", slot, out _));
             }
-            Assert.AreNotEqual(PlayerLooks.TeamColor(0), PlayerLooks.TeamColor(1));
+            Assert.AreEqual(Stealth.Game.LobbyState.MaxPlayers, PlayerLooks.TeamColors.Length, "a colour each");
+            // told apart at a glance: no two are close
+            for (int a = 0; a < PlayerLooks.TeamColors.Length; a++)
+                for (int b = 0; b < a; b++)
+                {
+                    var d = PlayerLooks.TeamColor(a) - PlayerLooks.TeamColor(b);
+                    Assert.Greater(Mathf.Sqrt(d.r * d.r + d.g * d.g + d.b * d.b), 0.3f, $"players {b} and {a}");
+                }
         }
     }
 }

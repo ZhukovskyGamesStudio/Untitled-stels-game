@@ -44,7 +44,7 @@ namespace Stealth.Game
             HideShelterMap(layout, free, parts, hideRng);
             int total = 0;
             var lootSettings = GameManager.HouseLevel.Loot;
-            var planned = LootPlanner.Plan(layout, rng, lootSettings, m_Game.Run.LootFor(layout.LevelIndex, GameManager.TeamSize), GameManager.HouseLevel.Security.Danger);
+            var planned = LootPlanner.Plan(layout, rng, lootSettings, m_Game.Run.LootFor(layout.LevelIndex, layout.Players), GameManager.HouseLevel.Security.Danger);
             int toHide = Mathf.RoundToInt(planned.Count * lootSettings.InStorageShare), hidden = 0, left = planned.Count;
             var holding = new HashSet<int>(); // the pieces with something in them (the others first)
             foreach (var loot in planned)

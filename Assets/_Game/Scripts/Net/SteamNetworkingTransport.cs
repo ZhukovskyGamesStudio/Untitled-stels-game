@@ -43,7 +43,7 @@ namespace Stealth.Net
         /// the maximum raised, the minimum's default 256 KB/s held every connection there: a burst queued up, and the
         /// client saw the house later and later until the player left to join again (playtest, 2026-12-17).
         /// </summary>
-        internal const int SendRateBytes = 1024 * 1024; // 4x the old rate; x3 clients stays within a home upload
+        internal const int SendRateBytes = 1024 * 1024; // 4x the old rate; five clients at the peak are about 40 Mbit/s of the host's upload
 
         /// <summary>The minimum and maximum send rate given to Steam: equal, so the rate is exactly <see cref="SendRateBytes"/>.</summary>
         internal static (int Min, int Max) SendRates => (SendRateBytes, SendRateBytes);
@@ -148,6 +148,7 @@ namespace Stealth.Net
                 case ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_ClosedByPeer:
                 case ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_ProblemDetectedLocally:
                     Debug.Log($"[SteamTransport] Connection closed: {cb.m_info.m_eState} {cb.m_info.m_eEndReason} {cb.m_info.m_szEndDebug}");
+                    if (!m_IsServer && conn == m_ServerConn) Receive(conn, ServerClientId); // (the host's last words — why we are not let in — before closing drops them)
                     SteamNetworkingSockets.CloseConnection(conn, 0, "closed", false);
                     if (m_IsServer)
                     {
@@ -319,9 +320,14 @@ namespace Stealth.Net
         public override void DisconnectRemoteClient(ulong clientId)
         {
             if (m_ClientToConn.TryGetValue(clientId, out var conn))
-                SteamNetworkingSockets.CloseConnection(conn, 0, "kicked", false);
+                SteamNetworkingSockets.CloseConnection(conn, 0, "kicked", NetworkManager.Singleton != null && !NetworkManager.Singleton.ShutdownInProgress); // (lingers: why they are not let in still gets through; the host leaving closes at once — the listen socket going under a lingering connection would leave them to time out)
             RemoveClient(clientId);
         }
+
+        /// <summary>Host: who a connection is by Steam's own word, as ISessionLauncher.LocalPlayerId writes it; null — unknown.</summary>
+        public string IdentityOf(ulong clientId) =>
+            m_ClientToConn.TryGetValue(clientId, out var conn) && SteamNetworkingSockets.GetConnectionInfo(conn, out var info)
+                ? "steam:" + info.m_identityRemote.GetSteamID().m_SteamID : null;
 
         public override void DisconnectLocalClient()
         {
@@ -362,6 +368,7 @@ namespace Stealth.Net
         public override NetworkEvent PollEvent(out ulong clientId, out ArraySegment<byte> payload, out float receiveTime)
         { clientId = 0; payload = default; receiveTime = 0; return NetworkEvent.Nothing; }
         public override void DisconnectRemoteClient(ulong clientId) { }
+        public string IdentityOf(ulong clientId) => null;
         public override void DisconnectLocalClient() { }
         public override ulong GetCurrentRtt(ulong clientId) => 0;
         public override void Shutdown() { }

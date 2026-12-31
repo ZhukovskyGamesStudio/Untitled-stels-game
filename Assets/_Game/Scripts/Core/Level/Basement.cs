@@ -126,7 +126,7 @@ namespace Stealth.Level
             return z > 0f && z < AlcoveBack + 0.3f && Mathf.Abs(d.x - AlcoveX) < AlcoveHalf + 0.3f;
         }
 
-        /// <summary>Four places in the tunnel for a player who is not in the car when a house starts: on the walkways behind it.</summary>
+        /// <summary>Places in the tunnel, one for each of the team, for a player who is not in the car when a house starts: on the walkways behind it.</summary>
         public static Vector3[] Spawns(BasementFrame f)
         {
             float x = CarStop.x - 4.6f; // (its tail is 3.8 m behind its middle)
@@ -134,6 +134,7 @@ namespace Stealth.Level
             {
                 f.ToWorld(new Vector3(x, Walk + 0.05f, WalkwayZ)), f.ToWorld(new Vector3(x, Walk + 0.05f, -WalkwayZ)),
                 f.ToWorld(new Vector3(x - 1.4f, Walk + 0.05f, WalkwayZ)), f.ToWorld(new Vector3(x - 1.4f, Walk + 0.05f, -WalkwayZ)),
+                f.ToWorld(new Vector3(x - 2.8f, Walk + 0.05f, WalkwayZ)), f.ToWorld(new Vector3(x - 2.8f, Walk + 0.05f, -WalkwayZ)),
             };
         }
     }

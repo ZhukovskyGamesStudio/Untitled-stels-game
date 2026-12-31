@@ -47,8 +47,14 @@ namespace Stealth.UI
         [SerializeField] internal GameObject MainPage;
         [SerializeField] internal GameObject PausePage;
         [SerializeField] internal GameObject SettingsPage;
+        [Tooltip("Before the run: who is in, the run's settings, start")]
+        [SerializeField] internal LobbyView Lobby;
+        [Tooltip("The saved runs: opened from the main menu")]
+        [SerializeField] internal SavedRunsView SavedRuns;
 
         [Header("Main")]
+        [Tooltip("Opens the saved runs; hidden while there are none")]
+        [SerializeField] internal Button ContinueRun;
         [SerializeField] internal Text SteamStatus;
         [SerializeField] internal Button HostSteam;
         [SerializeField] internal Text LocalCaption;
@@ -58,6 +64,8 @@ namespace Stealth.UI
         [SerializeField] internal Text NetStatus;
         [SerializeField] internal Button MainSettings;
         [SerializeField] internal Button Quit;
+        [Tooltip("The game's version in the corner: GameVersion")]
+        [SerializeField] internal Text Version;
 
         [Header("Character editor")]
         [Tooltip("Opens the character editor from the main menu")]
@@ -204,8 +212,11 @@ namespace Stealth.UI
         void Awake()
         {
             GameSettings.EnsureLoaded();
+            Version.text = GameVersion.Text;
             m_FriendRows = new UiPool<FriendLobbyRowView>(FriendRowPrefab, FriendList);
             RefreshFriends.onClick.AddListener(() => m_NextFriendsRefresh = 0f);
+            SavedRuns.Read();
+            ContinueRun.onClick.AddListener(SavedRuns.Open);
             HostSteam.onClick.AddListener(() => Session.Launcher.HostSteam());
             HostLocal.onClick.AddListener(() => Session.Launcher.HostLocal());
             Join.onClick.AddListener(() => Session.Launcher.JoinLocal(Address.text));
@@ -213,6 +224,7 @@ namespace Stealth.UI
             Quit.onClick.AddListener(Application.Quit);
             WireLook();
 
+            Lobby.Settings.onClick.AddListener(OpenSettings);
             Invite.onClick.AddListener(() => Session.Launcher.InviteFriends());
             Resume.onClick.AddListener(() => IsOpen = false);
             if (Unstuck != null)
@@ -531,7 +543,9 @@ namespace Stealth.UI
             var net = Session.Launcher;
             if (net == null) return;
             bool running = Session.IsRunning;
-            if (!running) IsOpen = false;
+            bool waiting = running && net.Lobby is not { Started: true }; // (in the lobby, or not told of it yet: no game under the menu)
+            if (!running || waiting) IsOpen = false;
+            if (running && !waiting && !IsOpen && SettingsOpen) CloseSettings(); // (the run began under the open settings)
             if (Controls.KeyPressed(Key.Escape))
             {
                 if (ControlsPanel.Rebinding) KeysPanel.Cancel();
@@ -539,28 +553,36 @@ namespace Stealth.UI
                 else if (SettingsOpen && s_Tab != null) LeaveTab();
                 else if (SettingsOpen) CloseSettings();
                 else if (LookOpen && !running) CloseLook();
+                else if (SavedRuns.IsOpen) SavedRuns.Close();
                 // at a terminal, a safe or a vault console Esc leaves that first; the next one opens the menu
                 else if (running && !IsOpen && LocalPlayer != null && LocalPlayer.Terminals.LeaveModeOnEscape()) { }
-                else if (running) IsOpen = !IsOpen;
+                else if (running && !waiting) IsOpen = !IsOpen;
             }
             if (running && LookOpen) CloseLook();
+            if (running) SavedRuns.Close();
 
-            bool settings = SettingsOpen && (IsOpen || !running);
+            bool settings = SettingsOpen && (IsOpen || !running || waiting);
             if (AnyListOpen() && !(settings && s_Tab == SettingsTab.Graphics)) HideLists(); // (its page left under it)
             m_ListWasOpen = AnyListOpen();
             bool look = LookOpen && !settings && !running;
-            bool main = !settings && !running && !look;
+            bool saves = SavedRuns.IsOpen && !settings && !look;
+            bool main = !settings && !running && !look && !saves;
             bool pause = !settings && running && IsOpen;
             if (!settings && s_Tab != null) LeaveTab(); // (the settings went away under a page: a game ended, the pause menu shut)
             if (settings && !SettingsPage.activeSelf) SyncSettingsControls();
             Ui.Show(SettingsPage, settings);
             Ui.Show(SettingsMenu, settings && s_Tab == null);
             for (int i = 0; i < TabPages.Length && i < SettingsRules.Tabs.Length; i++) Ui.Show(TabPages[i], settings && s_Tab == SettingsRules.Tabs[i]);
+            if (main && !MainPage.activeSelf) SavedRuns.Read();
             Ui.Show(MainPage, main);
+            Ui.Show(SavedRuns, saves);
+            Ui.Show(Lobby, waiting && !settings);
             if (LookPage != null) Ui.Show(LookPage, look);
             Ui.Show(PausePage, pause);
 
             if (main) UpdateMain(net);
+            if (saves) SavedRuns.Show(net.SteamAvailable);
+            if (waiting && !settings) Lobby.Show(net);
             if (pause) UpdatePause(net);
             if (settings) UpdateSettingsLabels();
             if (settings && s_Tab is { } open)
@@ -582,7 +604,7 @@ namespace Stealth.UI
         {
             using var frameMark = s_LateUpdateMark.Auto();
             // Menus always get a free cursor — also right after leaving a session, when the player that locked it is gone.
-            if (Session.IsRunning && !IsOpen && !SettingsOpen) return;
+            if (Session.IsRunning && Session.Launcher?.Lobby is { Started: true } && !IsOpen && !SettingsOpen) return;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
@@ -591,6 +613,7 @@ namespace Stealth.UI
         {
             SteamStatus.text = net.SteamStatus; // only our words: the technical reason is in the log
             HostSteam.interactable = net.SteamAvailable;
+            Ui.Show(ContinueRun, SavedRuns.Any);
             if (MainLook != null) MainLook.interactable = Boot.Root != null; // (the people are in the content still loading behind the menu)
             LocalCaption.text = m_LocalCaption.Format("menu.local", net.LocalPort);
             Ui.Show(NetStatus, !string.IsNullOrEmpty(net.Status));
@@ -806,14 +829,14 @@ namespace Stealth.UI
         bool m_CampResetAsked;
 
         /// <summary>
-        /// The camp from nothing: in a session the host's camp (the server saves it a moment later); in the main menu the
-        /// save file on this machine, for the next session hosted here (Docs/Metaprogression.md, section 5).
+        /// The camp from nothing: in a run the host's camp (the server saves it a moment later); in the main menu
+        /// and the lobby the save file on this machine, for the next session hosted here (Docs/Metaprogression.md, section 5).
         /// </summary>
         static void ResetCamp()
         {
-            if (Session.IsRunning)
+            if (InRun)
             {
-                if (Session.IsServer && InRun) CampSite.ResetCampServer();
+                if (Session.IsServer) CampSite.ResetCampServer();
                 return;
             }
             MetaSave.Save(MetaSave.DefaultPath, new MetaProgress());

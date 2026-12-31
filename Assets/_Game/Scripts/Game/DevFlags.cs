@@ -101,6 +101,8 @@ namespace Stealth.Game
 
         /// <summary>Players come into the camp without the start screen, as they are (the autopilot's runs).</summary>
         public static bool SkipPicking;
+        /// <summary>Hosting starts the run at once, and clients may join it at any time (the autopilot's runs: no lobby to wait in).</summary>
+        public static bool SkipLobby;
         /// <summary>The settings are the defaults, not what is saved on this machine, and are not saved (the autopilot's runs: the same picture on any day).</summary>
         public static bool DefaultSettings;
         /// <summary>The camp's save file (<see cref="MetaSave"/>): null — the host's own (<see cref="MetaSave.DefaultPath"/>), empty — none, the camp lives in memory only (the autopilot's runs: the player's camp untouched).</summary>
@@ -165,6 +167,7 @@ namespace Stealth.Game
             FriendLobbiesOverride = default;
             CarInput = default;
             SkipPicking = default;
+            SkipLobby = default;
             DefaultSettings = default;
             CampFile = default;
         }

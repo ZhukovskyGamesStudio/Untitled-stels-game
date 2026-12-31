@@ -79,7 +79,7 @@ namespace Stealth.Game
             rotation = Quaternion.identity;
             if (sewer == null || p == null) return false;
             var camp = sewer.Plan.Camp;
-            int seat = CampPlan.SeatOf(p.ClientId);
+            int seat = p.Slot;
             var (at, look) = PickingRules.Camera(camp.Seat(seat).at, camp.BedFront(seat));
             position = sewer.transform.TransformPoint(at);
             rotation = sewer.transform.rotation * look;

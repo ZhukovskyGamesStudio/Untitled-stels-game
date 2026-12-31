@@ -1,13 +1,20 @@
 ﻿key,ru,en
 # Main menu
 menu.game_title,USG,USG
-menu.host_steam,Создать игру (Steam),Host (Steam)
+menu.continue,Продолжить вылазку,Continue a run
+menu.host_steam,Новая вылазка (Steam),New run (Steam)
 menu.local,Локальная сеть · порт {0},LAN · port {0}
-menu.host_local,Создать игру (LAN),Host (LAN)
+menu.host_local,Новая вылазка (LAN),New run (LAN)
 menu.join_ip,Подключиться по IP,Join by IP
 menu.settings,Настройки,Settings
 menu.quit,Выход,Quit
 # Friends in game (Steam)
+saves.title,Сохранённые вылазки,Saved runs
+saves.house,Дом {0} · {1},House {0} · {1}
+saves.no_spiders,без пауков,no spiders
+saves.continue,Продолжить,Continue
+saves.delete,Удалить,Delete
+saves.delete_sure,Точно?,Sure?
 friends.caption,Друзья в игре,Friends playing
 friends.none,Никого из друзей нет в игре,No friends playing
 friends.no_steam,Steam не запущен,Steam is not running
@@ -15,6 +22,27 @@ friends.refresh,Обновить,Refresh
 friends.join,Войти,Join
 friends.other_version,другая версия игры,different version
 friends.full,мест нет,full
+friends.started,вылазка уже идёт,run under way
+
+lobby.title,Вылазка,Run
+lobby.free,свободно,free
+lobby.closed,—,—
+lobby.away,{0} · не здесь,{0} · not here
+lobby.from_house,Продолжение с дома {0},Going on from house {0}
+lobby.host,{0} · хост,{0} · host
+lobby.player,Игрок,Player
+lobby.terms,Условия,Settings
+lobby.difficulty,Сложность: {0},Difficulty: {0}
+lobby.difficulty_easy,лёгкая,easy
+lobby.difficulty_normal,обычная,normal
+lobby.difficulty_hard,тяжёлая,hard
+lobby.no_spiders,Без пауков (арахнофобия),No spiders (arachnophobia)
+lobby.host_starts,Вылазку начинает хост,The host starts the run
+lobby.start,Начать,Start
+lobby.leave,Выйти,Leave
+lobby.refused_full,Мест нет,The team is full
+lobby.refused_started,Вылазка уже идёт без тебя,The run has started without you
+lobby.refused_version,У хоста другая версия игры,The host has a different version
 # Pause
 menu.pause,Пауза,Paused
 menu.role_host,Ты хост,You are the host

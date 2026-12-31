@@ -287,7 +287,7 @@ namespace Stealth.Level
             // where the team stands when it comes down: at the exit's ladder (after a house), in the bunkroom (the bunker: by
             // their beds, CampPlan.StandBy)
             var spawns = new List<Pose>();
-            for (int i = 0; i < (plan.Camp != null ? CampPlan.Seats : 4); i++)
+            for (int i = 0; i < (plan.Camp != null ? CampPlan.Seats : LobbyState.MaxPlayers); i++)
             {
                 if (plan.Camp != null)
                 {

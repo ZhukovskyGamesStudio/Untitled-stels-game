@@ -190,7 +190,7 @@ namespace Stealth.Player
         /// The person this player's look is made on (<see cref="HumanLook.Person"/>; untouched — the slot's): the rig, the
         /// preset, the template outfit. Purely visual: the class gives the main tool and nothing else.
         /// </summary>
-        public Department Person => HumanLookRules.PersonOf(Look, PlayerLooks.SlotOf(ClientId));
+        public Department Person => HumanLookRules.PersonOf(Look, Slot);
 
         internal CharacterController Controller;
         IPlayerLink m_Link;
@@ -242,6 +242,16 @@ namespace Stealth.Player
         internal PlayerInventory m_Inventory;
         /// <summary>The player's inventory (held once: it was looked up several times a frame).</summary>
         public PlayerInventory Inventory => m_Inventory != null ? m_Inventory : m_Inventory = GetComponent<PlayerInventory>();
+
+        int? m_Slot;
+        /// <summary>The player's place in the team, 0…5 (<see cref="LobbyMember.Slot"/>): their colour, bed and spot; the same after a reconnect.</summary>
+        public int Slot { get => m_Slot ?? SlotFor(ClientId); set => m_Slot = value; }
+
+        /// <summary>A place for a connection no lobby knows (tests, a session without one).</summary>
+        public static int SlotFor(ulong clientId) => (int)(clientId % LobbyState.MaxPlayers);
+
+        /// <summary>The place of whoever has this connection (somebody gone: by the connection).</summary>
+        public static int SlotOf(ulong clientId) { var p = Find(clientId); return p != null ? p.Slot : SlotFor(clientId); }
 
         public static PlayerController Find(ulong clientId)
         {

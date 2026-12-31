@@ -83,6 +83,7 @@ namespace Stealth.UI
         {
             var rows = sheet.View.Rows;
             if (rows == null) return;
+            sheet.View.Fit(gm.LastTitles.Count);
             if (sheet.HeaderHouse != gm.LastTitlesHouse || sheet.HeaderLoc != Loc.Version)
             {
                 (sheet.HeaderHouse, sheet.HeaderLoc) = (gm.LastTitlesHouse, Loc.Version);
@@ -102,7 +103,7 @@ namespace Stealth.UI
                 if (!shown) continue;
                 var t = gm.LastTitles[i];
                 var who = PlayerController.Find(t.Player);
-                var team = PlayerLooks.TeamColor(PlayerLooks.SlotOf(t.Player));
+                var team = PlayerLooks.TeamColor(PlayerController.SlotOf(t.Player));
                 Ui.Set(row.Name, who != null ? who.Nick : "—", UiPalette.EtchOf(team)); // (a player may come back meanwhile)
                 if (row.Bar != null) row.Bar.color = team;
                 if (sheet.WrittenLoc[i] == Loc.Version && Same(sheet.Written[i], t)) continue;

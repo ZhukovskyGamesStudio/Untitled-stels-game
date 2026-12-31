@@ -37,6 +37,7 @@ namespace Stealth.EditorTools
             var col = Column(main, "Column", new Vector2(-190, -84), 420);
             ColumnTitle(col, L("menu.game_title"), 32);
             Spacer(col, 12);
+            menu.ContinueRun = ButtonIn(e, col, "ContinueRun", L("menu.continue"), 40);
             menu.SteamStatus = ColumnText(col, "SteamStatus", "Steam", 14, 22, Face.Caps, color: UiPalette.EtchSoft);
             menu.HostSteam = ButtonIn(e, col, "HostSteam", L("menu.host_steam"), 44);
             Spacer(col, 10);
@@ -81,6 +82,13 @@ namespace Stealth.EditorTools
             menu.FriendRowPrefab = e.FriendRow;
             menu.RefreshFriends = ButtonIn(e, friends, "Refresh", L("friends.refresh"), 28);
 
+            // The version in the corner, off the plates (the number is set by GameMenu).
+            menu.Version = MetalBuilder.Etched(R(main, "Version", BottomRight, BottomRight, new Vector2(-18, 12), new Vector2(200, 22)), "", 14, TextAnchor.LowerRight, Face.Mono, UiPalette.EtchSoft);
+            menu.Version.raycastTarget = false;
+
+            menu.Lobby = BuildLobby(e, root.transform);
+            menu.SavedRuns = BuildSavedRuns(e, root.transform);
+
             // Pause menu: the game dimmed, a short plate on the left.
             var pause = Stretch(root.transform, "Pause");
             menu.PausePage = pause.gameObject;
@@ -101,6 +109,92 @@ namespace Stealth.EditorTools
             LookBuilder.BuildLookPage(e, menu, root.transform);
             BuildStudioSplash(root.transform);
             return root;
+        }
+
+        /// <summary>The lobby (LobbyView): one plate — the team's places, the run's settings, start and leave.</summary>
+        static LobbyView BuildLobby(UiElements e, Transform root)
+        {
+            var page = Stretch(root, "Lobby");
+            var view = page.gameObject.AddComponent<LobbyView>();
+            Img(page, UiPalette.SteelDeep).raycastTarget = true;
+            Img(Stretch(page, "Vignette", -80f), Color.black.A(0.8f), S("Vignette"));
+            MetalBuilder.Sheet(page, "Sheet", TopCenter, TopCenter, new Vector2(0, -36), new Vector2(480, 648));
+            var col = Column(page, "Column", new Vector2(0, -62), 400);
+            ColumnTitle(col, L("lobby.title"), 28);
+            Spacer(col, 6);
+            view.Places = new Text[Stealth.Game.LobbyState.MaxPlayers];
+            for (int i = 0; i < view.Places.Length; i++)
+                view.Places[i] = ColumnText(col, $"Place{i}", "—", 18, 28, Face.Bold);
+            Spacer(col, 10);
+            ColumnText(col, "TermsCaption", L("lobby.terms"), 14, 22, Face.Caps, color: UiPalette.EtchSoft);
+            view.Difficulty = ButtonIn(e, col, "Difficulty", "", 36); // the label is set by LobbyView
+            view.NoSpiders = ToggleIn(e, col, "NoSpiders", L("lobby.no_spiders"));
+            Spacer(col, 10);
+            view.Status = ColumnText(col, "Status", "", 15, 24, Face.Sans, TextAnchor.MiddleCenter, UiPalette.Amber);
+            view.StartRun = ButtonIn(e, col, "StartRun", L("lobby.start"), 46);
+            view.Invite = ButtonIn(e, col, "Invite", L("menu.invite"), 34);
+            view.Settings = ButtonIn(e, col, "Settings", L("menu.settings"), 30);
+            view.Leave = ButtonIn(e, col, "Leave", L("lobby.leave"), 30);
+            page.gameObject.SetActive(false);
+            return view;
+        }
+
+        /// <summary>Saved runs to a page.</summary>
+        const int SavedRows = 6;
+
+        /// <summary>The saved runs (SavedRunsView): one plate, a well a run — what it is on the left, continue and delete on the right —, the pages, back.</summary>
+        static SavedRunsView BuildSavedRuns(UiElements e, Transform root)
+        {
+            var page = Stretch(root, "SavedRuns");
+            var view = page.gameObject.AddComponent<SavedRunsView>();
+            Img(page, UiPalette.SteelDeep).raycastTarget = true;
+            Img(Stretch(page, "Vignette", -80f), Color.black.A(0.8f), S("Vignette"));
+            MetalBuilder.Sheet(page, "Sheet", TopCenter, TopCenter, new Vector2(0, -36), new Vector2(820, 648));
+            var col = Column(page, "Column", new Vector2(0, -62), 760);
+            ColumnTitle(col, L("saves.title"), 28);
+            Spacer(col, 6);
+            view.Rows = new SavedRunRowView[SavedRows];
+            for (int i = 0; i < SavedRows; i++)
+            {
+                var rect = R(col, $"Run{i}", Center, Center, Vector2.zero, Vector2.zero);
+                MetalBuilder.Well(rect);
+                Fixed(rect, 66);
+                var row = view.Rows[i] = rect.gameObject.AddComponent<SavedRunRowView>();
+                row.Title = MetalBuilder.Etched(R(rect, "Title", TopLeft, TopLeft, new Vector2(14, -8), new Vector2(490, 26)), "—", 18, TextAnchor.MiddleLeft, Face.Bold);
+                row.Details = MetalBuilder.Etched(R(rect, "Details", TopLeft, TopLeft, new Vector2(14, -35), new Vector2(490, 22)), "—", 14, TextAnchor.MiddleLeft, Face.Sans, UiPalette.EtchSoft);
+                foreach (var text in new[] { row.Title, row.Details })
+                {
+                    text.horizontalOverflow = HorizontalWrapMode.Wrap; // (six long names: smaller, not over the buttons, nor up into the title)
+                    text.verticalOverflow = VerticalWrapMode.Truncate;
+                    text.resizeTextForBestFit = true;
+                    text.resizeTextMinSize = 9;
+                    text.resizeTextMaxSize = text.fontSize;
+                }
+                row.Continue = RowButton(e, rect, "Continue", L("saves.continue"), -114, 126);
+                row.Delete = RowButton(e, rect, "Delete", "", -8, 100); // the label is set by SavedRunRowView
+            }
+            var pages = R(col, "Pages", Center, Center, Vector2.zero, Vector2.zero);
+            Fixed(pages, 30);
+            view.Pages = pages.gameObject;
+            view.Previous = RowButton(e, pages, "Previous", "←", -440, 60);
+            view.PageLabel = MetalBuilder.Etched(R(pages, "Page", Center, Center, Vector2.zero, new Vector2(100, 28)), "1 / 1", 15, TextAnchor.MiddleCenter, Face.Mono);
+            view.Next = RowButton(e, pages, "Next", "→", -260, 60);
+            Spacer(col, 4);
+            view.Back = ButtonIn(e, col, "Back", L("menu.back"), 34);
+            page.gameObject.SetActive(false);
+            return view;
+        }
+
+        /// <summary>A button in a row, this far from its right edge.</summary>
+        static Button RowButton(UiElements e, RectTransform row, string name, string label, float right, float width)
+        {
+            var button = Instance<Button>(e.Button, row, name);
+            SetText(button.GetComponentInChildren<Text>(), label);
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1, 0.5f);
+            rect.anchoredPosition = new Vector2(right, 0);
+            rect.sizeDelta = new Vector2(width, 30);
+            return button;
         }
 
         /// <summary>

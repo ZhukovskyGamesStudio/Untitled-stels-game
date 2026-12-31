@@ -10,11 +10,14 @@ namespace Stealth.Player
     /// </summary>
     public static class PlayerLooks
     {
+        /// <summary>The template people (a department each) the slots go round.</summary>
         public const int Slots = 4;
 
+        /// <summary>One for each of the team's places (<see cref="Stealth.Game.LobbyState.MaxPlayers"/>).</summary>
         public static readonly Color[] TeamColors =
         {
             new(0.95f, 0.55f, 0.2f), new(0.3f, 0.7f, 0.95f), new(0.6f, 0.9f, 0.3f), new(0.9f, 0.4f, 0.8f),
+            new(1f, 0.9f, 0.35f), new(0.6f, 0.5f, 1f),
         };
 
         /// <summary>The colour of each top, in <c>HumanLookRules.WearItems[0]</c> order (the departments' own): a dark hoodie, a white shirt, a khaki vest, a warm beige jumper.</summary>
@@ -33,11 +36,9 @@ namespace Stealth.Player
         /// <summary>The departments' names for the player (table <c>department.&lt;n&gt;</c>, by <see cref="Department"/>).</summary>
         public static string[] DepartmentNames => new[] { Loc.T("department.0"), Loc.T("department.1"), Loc.T("department.2"), Loc.T("department.3") };
 
-        public static int SlotOf(ulong clientId) => (int)(clientId % Slots);
-
         public static Department DepartmentOf(int slot) => (Department)(((slot % Slots) + Slots) % Slots);
 
-        public static Color TeamColor(int slot) => TeamColors[((slot % Slots) + Slots) % Slots];
+        public static Color TeamColor(int slot) => TeamColors[((slot % TeamColors.Length) + TeamColors.Length) % TeamColors.Length];
 
         /// <summary>The colour of a part of the player model (by the part's name), or false to keep the material's own.</summary>
         public static bool PartColor(string part, int slot, out Color color) => PartColor(part, slot, DepartmentOf(slot), out color);
@@ -58,7 +59,7 @@ namespace Stealth.Player
         {
             int s = ((slot % Slots) + Slots) % Slots;
             if (part.StartsWith("AccentHead")) { color = SkinTones[s]; return true; }
-            if (part.StartsWith("Accent")) { color = TeamColors[s]; return true; }
+            if (part.StartsWith("Accent")) { color = TeamColor(slot); return true; }
             if (part.StartsWith("Eye")) { color = Dark; return true; }
             if (part.StartsWith("Body")) { color = clothes; return true; }
             color = default;

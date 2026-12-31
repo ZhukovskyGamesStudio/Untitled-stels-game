@@ -303,10 +303,10 @@ namespace Stealth.EditorTools
             else MetalBuilder.Plate(panel);
             report.Header = MetalBuilder.Etched(R(panel, "Header", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -16), new Vector2(720, 36)), "—", S(26, 30), TextAnchor.LowerCenter, Face.Caps);
             MetalBuilder.Rule(panel, UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -58), 712, UiPalette.Amber.A(0.7f));
-            report.Rows = new StatsRowView[4];
-            for (int i = 0; i < 4; i++)
+            report.Rows = new StatsRowView[Stealth.Game.LobbyState.MaxPlayers];
+            for (int i = 0; i < report.Rows.Length; i++)
             {
-                var row = R(panel, $"Row{i}", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -68 - i * 92), new Vector2(712, 86));
+                var row = R(panel, $"Row{i}", UIBuilder.TopCenter, UIBuilder.TopCenter, DriveReportView.RowAt(i), new Vector2(712, 86));
                 var view = row.gameObject.AddComponent<StatsRowView>();
                 view.Bar = Img(R(row, "Bar", Left, Left, new Vector2(0, 0), new Vector2(7, 70)), Color.white);
                 view.Name = MetalBuilder.Etched(R(row, "Name", TopLeft, TopLeft, new Vector2(18, -6), new Vector2(230, 26)), "Name", S(18, 24), TextAnchor.MiddleLeft, Face.Bold);
@@ -314,7 +314,7 @@ namespace Stealth.EditorTools
                 view.Title = MetalBuilder.Etched(R(row, "Title", TopLeft, TopLeft, new Vector2(262, 0), new Vector2(450, 44)), "—", S(30, 36), TextAnchor.MiddleLeft, Face.Caps, UiPalette.Amber);
                 view.Title.horizontalOverflow = HorizontalWrapMode.Overflow;
                 view.Did = MetalBuilder.Etched(R(row, "Did", BottomLeft, BottomLeft, new Vector2(262, 10), new Vector2(450, 26)), "—", S(15, 20), TextAnchor.MiddleLeft, Face.Sans, UiPalette.EtchSoft);
-                if (i < 3) MetalBuilder.Rule(row, BottomCenter, BottomCenter, new Vector2(0, -3), 712);
+                if (i < report.Rows.Length - 1) MetalBuilder.Rule(row, BottomCenter, BottomCenter, new Vector2(0, -3), 712);
                 report.Rows[i] = view;
             }
             panel.gameObject.SetActive(false);
@@ -342,10 +342,10 @@ namespace Stealth.EditorTools
             var title = MetalBuilder.Etched(R(screen, "Title", UIBuilder.TopCenter, UIBuilder.TopCenter, new Vector2(0, -24), new Vector2(900, 40)), L("start.title"), 28, TextAnchor.MiddleCenter, Face.Caps);
             MetalBuilder.Slip(title, true, new Vector2(18, 6));
             var layer = R(screen, "Slots", BottomLeft, BottomLeft, Vector2.zero, Vector2.zero);
-            view.Slots = new StartSlotView[4];
-            for (int i = 0; i < 4; i++)
+            view.Slots = new StartSlotView[Stealth.Game.LobbyState.MaxPlayers];
+            for (int i = 0; i < view.Slots.Length; i++)
             {
-                var col = R(layer, $"Slot{i}", BottomLeft, UIBuilder.TopCenter, new Vector2(320 + i * 220, 300), new Vector2(204, 96));
+                var col = R(layer, $"Slot{i}", BottomLeft, UIBuilder.TopCenter, new Vector2(110 + i * 212, 300), new Vector2(204, 96));
                 var slot = col.gameObject.AddComponent<StartSlotView>();
                 slot.Rect = col;
                 MetalBuilder.Plate(col);

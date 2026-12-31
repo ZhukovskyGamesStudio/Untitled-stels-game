@@ -45,7 +45,7 @@ namespace Stealth.Game
             {
                 var p = l.Props[l.PointOfInterest];
                 var rot = Quaternion.Euler(0f, p.RotationY, 0f);
-                int cubes = Mathf.Clamp(GameManager.TeamSize, 1, 4);
+                int cubes = Mathf.Clamp(l.Players, 1, 4);
                 for (int i = 0; i < cubes; i++)
                 {
                     // the console's shelf (Tools/Blender/poi.py): four slots in a row along its X

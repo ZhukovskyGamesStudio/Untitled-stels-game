@@ -423,6 +423,7 @@ namespace Stealth.Game
                 return;
             }
             if (Time.time - m_StrandedAt < m_Game.Run.Settings.StrandedGrace || !m_Game.Run.Strand()) return;
+            m_Game.Saves.ForgetServer();
             m_Game.SewerScene.SyncLocation();
             m_Game.Banner(Loc.Pack("banner.run_over", m_Game.RunTotal));
         }

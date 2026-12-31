@@ -172,7 +172,7 @@ namespace Stealth.Dev
             GameManager.SitDownServer(Me);
             yield return new WaitForSeconds(1.5f);
             yield return Shot("07b_start_screen_seated");
-            Log($"choosing: seated at {Me.transform.position.y - t.position.y:0.00} m, seat {CampPlan.SeatOf(Me.ClientId)}");
+            Log($"choosing: seated at {Me.transform.position.y - t.position.y:0.00} m, seat {Me.Slot}");
             Me.Loadout.FinishChoosing();
             yield return new WaitForSeconds(1.0f);
             Log($"got up: choosing {Me.Choosing}, at {Me.transform.position.y - t.position.y:0.00} m");

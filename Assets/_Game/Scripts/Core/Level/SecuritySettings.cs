@@ -29,12 +29,27 @@ namespace Stealth.Level
         [SerializeField] internal float CamerasPer1000 = 0f, CamerasPer1000PerHouse = 0.17f;
         [SerializeField] internal int Lasers = 0;
         [SerializeField] internal float LasersPer1000 = 0f, LasersPer1000PerHouse = 0.17f;
-        [Tooltip("The counts above by team size (1, 2, 3, 4… players; the last repeats).")]
-        [SerializeField] internal float[] ByPlayers = { 1f, 1.15f, 1.3f, 1.45f };
+        [Tooltip("The counts above by team size (1, 2, 3, 4, 5, 6 players; the last repeats).")]
+        [SerializeField] internal float[] ByPlayers = { 1f, 1.15f, 1.3f, 1.45f, 1.6f, 1.75f };
 
-        /// <summary>A count for a house (pure): the base and its share of the floor area, by the house's number and the team.</summary>
-        public int CountFor(int count, float per1000, float perHouse, float area, int house, int players) =>
-            count + Mathf.RoundToInt(area / 1000f * (per1000 + perHouse * Mathf.Max(0, house)) * TeamShare.Of(ByPlayers, players));
+        /// <summary>The run's difficulty on the counts by floor area (<see cref="For"/>; the green staff aside).</summary>
+        [System.NonSerialized] float m_Guards = 1f;
+
+        /// <summary>These settings for a run's terms: its difficulty's share of guards, the kinds it leaves out gone from the roster.</summary>
+        public SecuritySettings For(Stealth.Game.RunTerms terms, Stealth.Game.DifficultyShare share)
+        {
+            var s = (SecuritySettings)MemberwiseClone();
+            s.m_Guards = share.Guards;
+            if (terms.NoSpiders) s.Roster = Roster.Without(RobotKind.Spider);
+            return s;
+        }
+
+        /// <summary>A count for a house (pure): the base and its share of the floor area, by the house's number and <paramref name="share"/>.</summary>
+        static int CountFor(int count, float per1000, float perHouse, float area, int house, float share) =>
+            count + Mathf.RoundToInt(area / 1000f * (per1000 + perHouse * Mathf.Max(0, house)) * share);
+
+        /// <summary>What the team's size and the run's difficulty make of the guards' counts.</summary>
+        float GuardShare(int players) => TeamShare.Of(ByPlayers, players) * m_Guards;
 
         /// <summary>
         /// The robots a zone gets (pure): its share of its own floor area, more with every house; the yellow and red ones also by
@@ -42,14 +57,14 @@ namespace Stealth.Level
         /// </summary>
         public int RobotsIn(DangerZone zone, float zoneArea, int house, int players) => zone switch
         {
-            DangerZone.Green => CountFor(0, GreenPer1000, GreenPer1000PerHouse, zoneArea, house, 1),
-            DangerZone.Yellow => CountFor(Robots, YellowPer1000, YellowPer1000PerHouse, zoneArea, house, players),
-            DangerZone.Red => CountFor(0, RedPer1000, RedPer1000PerHouse, zoneArea, house, players),
+            DangerZone.Green => CountFor(0, GreenPer1000, GreenPer1000PerHouse, zoneArea, house, 1f),
+            DangerZone.Yellow => CountFor(Robots, YellowPer1000, YellowPer1000PerHouse, zoneArea, house, GuardShare(players)),
+            DangerZone.Red => CountFor(0, RedPer1000, RedPer1000PerHouse, zoneArea, house, GuardShare(players)),
             _ => 0,
         };
-        public int DevicesFor(float area, int house, int players) => CountFor(Devices, DevicesPer1000, DevicesPer1000PerHouse, area, house, players);
-        public int CamerasFor(float area, int house, int players) => CountFor(Cameras, CamerasPer1000, CamerasPer1000PerHouse, area, house, players);
-        public int LasersFor(float area, int house, int players) => CountFor(Lasers, LasersPer1000, LasersPer1000PerHouse, area, house, players);
+        public int DevicesFor(float area, int house, int players) => CountFor(Devices, DevicesPer1000, DevicesPer1000PerHouse, area, house, GuardShare(players));
+        public int CamerasFor(float area, int house, int players) => CountFor(Cameras, CamerasPer1000, CamerasPer1000PerHouse, area, house, GuardShare(players));
+        public int LasersFor(float area, int house, int players) => CountFor(Lasers, LasersPer1000, LasersPer1000PerHouse, area, house, GuardShare(players));
 
         [Tooltip("House (0-based) from which lasers can move up and down.")]
         [SerializeField] internal int MovingLasersFromHouse = 2;

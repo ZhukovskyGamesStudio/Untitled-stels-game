@@ -186,7 +186,7 @@ namespace Stealth.Game
                 foreach (var e in stash.Items) if (e.Shape == ItemCatalog.Reactor) return true;
             foreach (var crate in m_Game.Crates)
                 foreach (var e in crate.Items) if (e.Shape == ItemCatalog.Reactor) return true;
-            return false;
+            return m_Game.Reconnects.HoldsServer(ItemCatalog.Reactor);
         }
 
         /// <summary>

@@ -18,10 +18,12 @@ namespace Stealth.Game
         public int Lane { get; init; }
         /// <summary>The seed of the whole run: every peer draws the same route from it.</summary>
         public int RunSeed { get; init; }
+        /// <summary>What the host chose in the lobby: the house's guards and kinds of robots follow it.</summary>
+        public RunTerms Terms { get; init; }
         /// <summary>The route map's conspiracy theorist lives in this house (<see cref="RunMap.ConspiracyLane"/>): his room is its main job.</summary>
         public bool Conspiracy => Index >= RunMap.ConspiracyFrom && new RunMap(RunSeed).IsConspiracy(Index, Lane);
         public bool Equals(LevelInfo other) =>
-            Seed == other.Seed && Index == other.Index && Players == other.Players && Lane == other.Lane && RunSeed == other.RunSeed;
+            Seed == other.Seed && Index == other.Index && Players == other.Players && Lane == other.Lane && RunSeed == other.RunSeed && Terms.Equals(other.Terms);
     }
 
     /// <summary>A kind of house the route offers only from a house on.</summary>
@@ -57,6 +59,15 @@ namespace Stealth.Game
         public float DeathPenalty = 0.15f;
         [Tooltip("What the drive costs by the way the team takes, as a share of the house's quota: every tunnel out of the sewer gets one of these (shuffled by the run's seed), so the ways on differ in fuel.")]
         public float[] RouteFuel = { 0.7f, 1f, 1.35f };
+
+        [Header("Difficulty (chosen in the lobby)")]
+        [Tooltip("What an easy run changes, as shares of the normal run's numbers.")]
+        [SerializeField] internal DifficultyShare Easy = new(0.75f, 0.75f, 1.35f);
+        [Tooltip("What a hard run changes, as shares of the normal run's numbers.")]
+        [SerializeField] internal DifficultyShare Hard = new(1.25f, 1.35f, 0.75f);
+
+        /// <summary>What a difficulty changes (the normal one: nothing).</summary>
+        public DifficultyShare ShareOf(Difficulty d) => d switch { Difficulty.Easy => Easy, Difficulty.Hard => Hard, _ => new DifficultyShare(1f, 1f, 1f) };
 
         [Header("Leaving a house")]
         [Tooltip("Seconds the car must stand in a tunnel with the whole team in it before it goes (the countdown on the HUD).")]
@@ -121,6 +132,9 @@ namespace Stealth.Game
 
         public RunSettings Settings => m_S;
 
+        /// <summary>How hard the run is (every peer: from the house's <see cref="LevelInfo.Terms"/>).</summary>
+        public Difficulty Difficulty { get; set; }
+
         public int LevelIndex { get; private set; }
         /// <summary>Fuel the drive from this house to the next one burns (the house's quota).</summary>
         public int Quota { get; private set; }
@@ -138,18 +152,21 @@ namespace Stealth.Game
         double m_LastAlarmCounted = double.NegativeInfinity;
 
         /// <summary>The quota of a house (0-based): its fixed number, more for every player after the first and for every teammate left down in the house before.</summary>
-        public static int QuotaFor(int house, int penalties, RunSettings s = null, int players = 1)
+        public static int QuotaFor(int house, int penalties, RunSettings s = null, int players = 1, Difficulty difficulty = Difficulty.Normal)
         {
             s ??= new RunSettings();
             int n = s.Quotas?.Length ?? 0, last = n > 0 ? s.Quotas[n - 1] : 0;
             house = Mathf.Max(0, house);
             int quota = house < n ? s.Quotas[house] : last + s.QuotaGrowth * (house - n + 1);
             float team = 1f + s.QuotaPerExtraPlayer * Mathf.Max(0, players - 1);
-            return Mathf.Max(10, Mathf.RoundToInt(quota * team * (1f + s.DeathPenalty * Mathf.Max(0, penalties)) / 5f) * 5);
+            return Mathf.Max(10, Mathf.RoundToInt(quota * s.ShareOf(difficulty).Quota * team * (1f + s.DeathPenalty * Mathf.Max(0, penalties)) / 5f) * 5);
         }
 
+        /// <summary>The quota of another house of this run, at today's penalties and team.</summary>
+        public int QuotaOf(int house) => QuotaFor(house, Penalties, m_S, Players, Difficulty);
+
         /// <summary>The least the loot of a house is worth: its quota so many times over (<see cref="RunSettings.LootPerQuota"/>).</summary>
-        public int LootFor(int house, int players = 1) => Mathf.CeilToInt(QuotaFor(house, Penalties, m_S, players) * m_S.LootPerQuota);
+        public int LootFor(int house, int players = 1) => Mathf.CeilToInt(QuotaFor(house, Penalties, m_S, players, Difficulty) * m_S.LootPerQuota);
 
         /// <summary>The fuel a drive costs by a way whose share of the quota is <paramref name="share"/> (none while the quota is none: the first drive).</summary>
         public static int RouteCost(int quota, float share) => quota <= 0 ? 0 : Mathf.Max(5, Mathf.RoundToInt(quota * share / 5f) * 5);
@@ -201,12 +218,16 @@ namespace Stealth.Game
             Alarms = 0;
         }
 
+        /// <summary>A saved run goes on (<see cref="RunSave"/>); its house begins right after.</summary>
+        public void Continue(int collected, int runTotal, int penalties, int fuelSpent) =>
+            (Collected, RunTotal, Penalties, FuelSpent) = (collected, runTotal, penalties, fuelSpent);
+
         /// <summary>A new house begins.</summary>
         public void BeginLevel(int index, int players = 1)
         {
             LevelIndex = index;
             Players = Mathf.Max(1, players);
-            Quota = QuotaFor(index, Penalties, m_S, Players);
+            Quota = QuotaOf(index);
             Phase = RunPhase.Playing; // the tank keeps what is in it
             AlarmUntil = 0;
             Alarms = 0;
@@ -229,7 +250,7 @@ namespace Stealth.Game
             players = Mathf.Max(1, players);
             if (players == Players || Phase != RunPhase.Playing) return false;
             Players = players;
-            Quota = QuotaFor(LevelIndex, Penalties, m_S, Players);
+            Quota = QuotaOf(LevelIndex);
             return true;
         }
 

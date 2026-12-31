@@ -180,6 +180,7 @@ namespace Stealth.Dev
             // Silent from the very first frame (the developer keeps working while autotests run).
             if (Arg("-autotest") != null) DevFlags.AutotestCheats = true; // (its scenarios turn on invulnerability, kill robots… in any build)
             if (Arg("-autotest") != null) DevFlags.SkipPicking = true; // the autopilot does not pick a look
+            if (Arg("-autotest") != null || Arg("-ward") != null) DevFlags.SkipLobby = true; // straight into the run, the other windows join when they are up
             if (Arg("-autotest") != null) DevFlags.CampFile = ""; // the autopilot's runs never touch the player's camp
             // (-mysettings: with the developer's own saved settings — texture size, smoothing — as they play; 2026-11-30, the
             // spikes seen only in hand play. Nothing is saved over them all the same: scenarios change settings in place)
@@ -284,9 +285,9 @@ namespace Stealth.Dev
                 // The friends list as it looks when friends are playing (Steam is off in autotests).
                 DevFlags.FriendLobbiesOverride = new[]
                 {
-                    new FriendLobby { LobbyId = 1, FriendName = "Саша", Players = 2, MaxPlayers = 4, Compatible = true },
-                    new FriendLobby { LobbyId = 2, FriendName = "Коля", Players = 4, MaxPlayers = 4, Compatible = true },
-                    new FriendLobby { LobbyId = 3, FriendName = "Лёша", Players = 1, MaxPlayers = 4, Compatible = false },
+                    new FriendLobby { LobbyId = 1, FriendName = "Саша", Players = 2, MaxPlayers = LobbyState.MaxPlayers, Compatible = true },
+                    new FriendLobby { LobbyId = 2, FriendName = "Коля", Players = LobbyState.MaxPlayers, MaxPlayers = LobbyState.MaxPlayers, Compatible = true },
+                    new FriendLobby { LobbyId = 3, FriendName = "Лёша", Players = 1, MaxPlayers = LobbyState.MaxPlayers, Compatible = false },
                 };
                 yield return new WaitForSeconds(0.3f);
                 yield return Shot("main_menu_friends");

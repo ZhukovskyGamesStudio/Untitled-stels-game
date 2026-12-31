@@ -14,7 +14,6 @@ namespace Stealth.Net
     /// </summary>
     public class SteamLobby : MonoBehaviour
     {
-        public const int MaxPlayers = 4;
         public static SteamLobby Instance { get; private set; }
 
         public bool InLobby => LobbyId != 0;
@@ -54,19 +53,24 @@ namespace Stealth.Net
         void Update()
         {
             using var frameMark = s_UpdateMark.Auto();
-            // The host keeps the player count in the lobby data: friends see "2/4" before joining.
+            // The host keeps the player count and, once the run has started, the team in the lobby data: friends see "2/6",
+            // or that the run is on without them, before joining. The lobby itself stays open: the team may come back.
             if (!SteamManager.Initialized || !InLobby || Time.unscaledTime < m_NextPlayerCount) return;
             m_NextPlayerCount = Time.unscaledTime + 2f;
             var lobby = new CSteamID(LobbyId);
             if (SteamMatchmaking.GetLobbyOwner(lobby) == SteamUser.GetSteamID())
-                SteamMatchmaking.SetLobbyData(lobby, "players", SteamMatchmaking.GetNumLobbyMembers(lobby).ToString());
+            {
+                var state = Session.Launcher?.Lobby;
+                SteamMatchmaking.SetLobbyData(lobby, "players", (state != null ? state.Here : SteamMatchmaking.GetNumLobbyMembers(lobby)).ToString());
+                SteamMatchmaking.SetLobbyData(lobby, "team", state != null ? state.Team : "");
+            }
         }
 
         public void HostLobby()
         {
             if (!SteamManager.Initialized) return;
             GameNetwork.Instance.SetStatus(Loc.T("net.lobby_creating"));
-            m_Created.Set(SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypeFriendsOnly, MaxPlayers));
+            m_Created.Set(SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypeFriendsOnly, LobbyState.MaxPlayers));
         }
 
         public void JoinLobby(ulong lobby)
@@ -119,8 +123,11 @@ namespace Stealth.Net
                 SteamMatchmaking.GetLobbyData(lobby, "game"),
                 SteamMatchmaking.GetLobbyData(lobby, "build"), BuildId,
                 players, SteamMatchmaking.GetLobbyMemberLimit(lobby),
-                SteamMatchmaking.GetLobbyData(lobby, "name"));
+                SteamMatchmaking.GetLobbyData(lobby, "name"), !Welcome(lobby));
         }
+
+        /// <summary>May we join it, as far as its team goes (a run that has started takes only its own)?</summary>
+        static bool Welcome(CSteamID lobby) => LobbyState.TeamHas(SteamMatchmaking.GetLobbyData(lobby, "team"), Session.Launcher?.LocalPlayerId ?? "");
 
         void OnLobbyCreated(LobbyCreated_t result, bool ioFailure)
         {
@@ -173,6 +180,12 @@ namespace Stealth.Net
             if (!string.IsNullOrEmpty(build) && !string.IsNullOrEmpty(BuildId) && build != BuildId)
             {
                 GameNetwork.Instance.SetStatus(Loc.T("net.other_version"));
+                Leave();
+                return;
+            }
+            if (!Welcome(lobby))
+            {
+                GameNetwork.Instance.SetStatus(Loc.T(LobbyState.RefusalKey(JoinVerdict.Started)));
                 Leave();
                 return;
             }

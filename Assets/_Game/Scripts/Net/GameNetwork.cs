@@ -24,6 +24,10 @@ namespace Stealth.Net
         [SerializeField] internal Camera MenuCamera;
         [SerializeField] internal ushort LocalPort = 7777;
 
+        LobbyNet m_Lobby;
+        /// <summary>The saved run being continued: set as it is asked for, gone with the session.</summary>
+        RunSave m_Saved;
+
         public string Status { get; private set; } = "";
         public bool IsRunning => Manager != null && (Manager.IsServer || Manager.IsClient);
         public bool UsingSteam { get; private set; }
@@ -53,9 +57,11 @@ namespace Stealth.Net
             Application.runInBackground = true;
             if (QualitySettings.vSyncCount == 0) Application.targetFrameRate = 144;
             Manager.OnClientDisconnectCallback += OnClientDisconnect;
+            m_Lobby = new LobbyNet(Manager);
             VoiceNet.Attach(Manager);
             Manager.OnClientConnectedCallback += id =>
             {
+                if (Manager.IsServer) SpawnPlayer(id); // (let in as the run was being started)
                 if (id != Manager.LocalClientId) return;
                 SetStatus("");
                 m_Rejoins = 0; // (in again: a later drop may rejoin as many times anew)
@@ -92,6 +98,13 @@ namespace Stealth.Net
             });
         }
 
+        static readonly Unity.Profiling.ProfilerMarker s_UpdateMark = new("GameNetwork.Update");
+        void Update()
+        {
+            using var frameMark = s_UpdateMark.Auto();
+            if (IsRunning) m_Lobby.Tick();
+        }
+
         void OnLocalPlayerChanged(bool present) => ShowMenuCamera(!present);
 
         public void SetStatus(string status)
@@ -104,6 +117,7 @@ namespace Stealth.Net
         {
             UsingSteam = true;
             Manager.NetworkConfig.NetworkTransport = SteamTransport;
+            m_Lobby.BeginHost(Me.LocalPlayerId, Me.LocalPlayerName, m_Saved, client => SteamTransport.IdentityOf(Manager.GetTransportIdFromClientId(client)));
             if (Manager.StartHost()) OnHostStarted();
             else SetStatus(Loc.T("net.host_steam_failed"));
         }
@@ -114,6 +128,7 @@ namespace Stealth.Net
             SteamTransport.ConnectToSteamId = hostSteamId;
             Manager.NetworkConfig.NetworkTransport = SteamTransport;
             SetStatus(Loc.T("net.connecting_steam"));
+            m_Lobby.BeginClient(Me.LocalPlayerId, Me.LocalPlayerName);
             if (!Manager.StartClient()) SetStatus(Loc.T("net.connect_failed"));
         }
 
@@ -122,6 +137,7 @@ namespace Stealth.Net
             UsingSteam = false;
             LocalTransport.SetConnectionData(true, "127.0.0.1", LocalPort, "0.0.0.0"); // (true: NGO itself reads -port/-ip from the command line and would override what we pass — a -port window then joined its own port)
             Manager.NetworkConfig.NetworkTransport = LocalTransport;
+            m_Lobby.BeginHost(Me.LocalPlayerId, LocalName, m_Saved, null);
             if (Manager.StartHost()) OnHostStarted();
             else SetStatus(Loc.F("net.port_failed", LocalPort));
         }
@@ -137,19 +153,47 @@ namespace Stealth.Net
             LocalTransport.SetConnectionData(true, host, port);
             Manager.NetworkConfig.NetworkTransport = LocalTransport;
             SetStatus(Loc.F("net.connecting", host, port));
+            m_Lobby.BeginClient(Me.LocalPlayerId, LocalName);
             if (!Manager.StartClient()) SetStatus(Loc.T("net.connect_failed"));
         }
+
+        ISessionLauncher Me => this;
+
+        /// <summary>The name in a lobby with no Steam to ask: the computer's own name for the player.</summary>
+        string LocalName => Me.LocalPlayerName ?? Loc.T("lobby.player");
 
         void OnHostStarted()
         {
             SetStatus("");
+            if (DevFlags.SkipLobby) StartRun();
+        }
+
+        /// <summary>
+        /// Host: the lobby closes and the run begins — a player for everyone in it, then the session (it starts the run with
+        /// the players it finds). From here on only this team gets in.
+        /// </summary>
+        void StartRun()
+        {
+            if (!Manager.IsServer || m_Lobby.State == null || !m_Lobby.State.Start()) return;
+            foreach (ulong client in new List<ulong>(Manager.ConnectedClientsIds)) SpawnPlayer(client);
             var session = Instantiate(SessionPrefab);
             session.GetComponent<NetworkObject>().Spawn();
         }
 
+        /// <summary>Host: a player for this connection, once the run is on and unless it has one.</summary>
+        void SpawnPlayer(ulong client)
+        {
+            if (m_Lobby.State is not { Started: true } || !Manager.ConnectedClients.TryGetValue(client, out var c) || c.PlayerObject != null) return;
+            Instantiate(Manager.NetworkConfig.PlayerPrefab).GetComponent<NetworkObject>().SpawnAsPlayerObject(client);
+        }
+
+        /// <summary>Host: which of the team's places this connection has (the player's network twin asks as it spawns).</summary>
+        public int SlotOf(ulong client) => m_Lobby.SlotOf(client);
+
         public void Leave()
         {
             m_Asked = null;
+            m_Saved = null;
             if (m_Rejoin != null) StopCoroutine(m_Rejoin);
             m_Rejoin = null;
             Manager.Shutdown();
@@ -162,12 +206,14 @@ namespace Stealth.Net
 
         void OnClientDisconnect(ulong clientId)
         {
+            if (Manager.IsServer) m_Lobby.Left(clientId);
             if (Manager.IsServer || clientId != Manager.LocalClientId) return;
             // We were disconnected from the host.
             if (!string.IsNullOrEmpty(Manager.DisconnectReason)) Debug.Log($"[Net] Disconnected: {Manager.DisconnectReason}");
             ulong lobby = SteamLobby.Instance != null ? SteamLobby.Instance.LobbyId : 0;
-            bool rejoin = UsingSteam && SteamTransport.LostStream && lobby != 0 && m_Rejoins < MaxRejoins;
-            SetStatus(Loc.T(rejoin ? "net.rejoining" : "net.lost")); // (the transport's own reason is for the log)
+            string refused = LobbyState.RefusalIn(Manager.DisconnectReason);
+            bool rejoin = refused == null && UsingSteam && SteamTransport.LostStream && lobby != 0 && m_Rejoins < MaxRejoins;
+            SetStatus(Loc.T(refused ?? (rejoin ? "net.rejoining" : "net.lost"))); // (the transport's own reason is for the log)
             Leave();
             if (!rejoin) return;
             m_Rejoins++;
@@ -224,12 +270,25 @@ namespace Stealth.Net
                 return "local:" + Prefs.GetString(key) + ":" + LocalPort; // two windows on one computer are two players
             }
         }
-        bool ISessionLauncher.CanInviteFriends => UsingSteam && SteamLobby.Instance != null && SteamLobby.Instance.InLobby;
+        bool ISessionLauncher.CanInviteFriends => UsingSteam && SteamLobby.Instance != null && SteamLobby.Instance.InLobby
+            && m_Lobby.State is { } lobby && (!lobby.Locked || lobby.Here < lobby.Members.Count); // (locked: only its own team can come, if someone is missing)
 
         IReadOnlyList<FriendLobby> ISessionLauncher.FriendLobbies =>
             SteamLobby.Instance != null ? SteamLobby.Instance.Friends.Lobbies : System.Array.Empty<FriendLobby>();
 
-        void ISessionLauncher.HostSteam() => OnceLoaded(() => SteamLobby.Instance.HostLobby());
+        void ISessionLauncher.HostSteam() => Host(null, true);
+        void ISessionLauncher.HostLocal() => Host(null, false);
+        void ISessionLauncher.Continue(RunSave save) => Host(save, save.Steam);
+
+        void Host(RunSave saved, bool steam)
+        {
+            m_Saved = saved;
+            OnceLoaded(steam ? () => SteamLobby.Instance.HostLobby() : StartHostLocal);
+        }
+
+        RunSave ISessionLauncher.Saved => m_Saved;
+        bool ISessionLauncher.OverSteam => UsingSteam;
+
         void ISessionLauncher.RefreshFriendLobbies() => SteamLobby.Instance?.RefreshFriends();
 
         void ISessionLauncher.JoinFriendLobby(ulong lobbyId)
@@ -237,8 +296,18 @@ namespace Stealth.Net
             if (IsRunning) Leave();
             OnceLoaded(() => SteamLobby.Instance.JoinLobby(lobbyId));
         }
-        void ISessionLauncher.HostLocal() => OnceLoaded(StartHostLocal);
         void ISessionLauncher.JoinLocal(string address) => OnceLoaded(() => StartClientLocal(address));
+        LobbyState ISessionLauncher.Lobby => IsRunning ? m_Lobby.State : null;
+        void ISessionLauncher.SetTerms(RunTerms terms)
+        {
+            if (Manager.IsServer && m_Lobby.State != null) m_Lobby.State.Terms = terms;
+        }
+        void ISessionLauncher.Leave()
+        {
+            Leave();
+            SetStatus(""); // (left by hand: nothing to tell — while connecting, the menu went on saying it was)
+        }
+        void ISessionLauncher.StartRun() => StartRun();
         void ISessionLauncher.InviteFriends() => SteamLobby.Instance.OpenInviteDialog();
 
         /// <summary>Entering Play, which does not reload the code: every static as a fresh start has it.</summary>

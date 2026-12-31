@@ -31,7 +31,8 @@ import sys
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 GAME = "Assets/_Game/"
 ALWAYS = "Stealth.Tests.Project"
-IGNORED = {"ProjectSettings/ProjectSettings.asset"}  # rewritten by every build (the build number), never a real change
+IGNORED = {"ProjectSettings/ProjectSettings.asset",  # rewritten by every build (the build number), never a real change
+           "Assets/_Game/Scripts/Core/Game/GameVersion.cs"}  # raised by every commit; its test is in the project checks
 
 
 def asmdefs():
