@@ -20,7 +20,7 @@ namespace Stealth.Level
 
         internal static IEnumerable<bool> CombineStaticSteps(GameObject root)
         {
-            FrameBudget.Step = "house: static batching";
+            FrameBudget.Begin(Game.HouseStep.Batching);
             var list = new List<GameObject>();
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
             {

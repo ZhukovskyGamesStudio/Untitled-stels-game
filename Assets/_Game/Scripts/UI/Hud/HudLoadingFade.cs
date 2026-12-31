@@ -12,7 +12,8 @@ using UnityEngine.UI;
 namespace Stealth.UI
 {
     /// <summary>
-    /// Black over everything while a location is set up, open once the player stands in place (<see cref="LoadingRules"/>);
+    /// Black over everything while a location is set up, open once the player stands in place (<see cref="LoadingRules"/>) —
+    /// with the loading screen and its bar over it when the team is taken there (<see cref="GameMoves"/>), until it opens;
     /// textures go up faster meanwhile (<see cref="Stealth.Game.UploadPace"/>).
     /// </summary>
     public sealed class HudLoadingFade
@@ -34,7 +35,13 @@ namespace Stealth.UI
             Stealth.Game.UploadPace.Set(false);
             m_Fade = 1f; m_LoadingSince = -1f; m_LoadedFor = int.MinValue;
             if (m_Hud.LoadingFade != null) Ui.Show(m_Hud.LoadingFade, false);
+            m_Taken = false;
+            m_Hud.LoadingScreen.Hide();
         }
+
+        /// <summary>The team is being taken to another place, and it has not opened yet; where to.</summary>
+        bool m_Taken;
+        string m_Where = "";
 
         float m_Fade = 1f, m_LoadingSince = -1f;
         int m_LoadedFor = int.MinValue; // the location (sewer instance / house seed) that already opened
@@ -53,7 +60,13 @@ namespace Stealth.UI
             int here = sewer != null ? sewer.GetHashCode() : ActiveLevel.Layout != null ? ActiveLevel.Layout.Seed : 0;
             bool loading = false;
             bool driving = gm.DriveUntil > 0; // the drive is the show
-            if (driving)
+            float reached = 1f;
+            if (gm.Moving)
+            {
+                (loading, m_Taken, m_Where, reached) = (true, true, gm.MoveTitle, gm.MoveProgress);
+                m_LoadingSince = -1f; // (the wait for the player and the light begins once it stands)
+            }
+            else if (driving)
             {
                 if (me != null && me.PlacedHere) m_LoadedFor = here;
                 m_LoadingSince = -1f;
@@ -63,8 +76,11 @@ namespace Stealth.UI
                 if (m_LoadingSince < 0f) m_LoadingSince = Time.unscaledTime;
                 loading = LoadingRules.StillLoading(me != null, me != null && me.PlacedHere, sewer != null, TheCar != null,
                     Time.unscaledTime - m_LoadingSince, lit: sewer != null ? sewer.LightReady : RoomGIField.LightReady(here));
+                reached = LoadingSteps.Reached(HouseStep.Waiting, HouseStep.Light, HouseStep.Light, Time.unscaledTime - m_LoadingSince);
                 if (!loading) { m_LoadedFor = here; m_LoadingSince = -1f; }
             }
+            m_Taken &= loading;
+            m_Hud.LoadingScreen.Show(m_Taken, m_Where, reached);
             Stealth.Game.UploadPace.Set(loading); // (textures go up faster while nothing is seen)
             if (loading) m_Fade = 1f; // no fade in: the jump must never be seen
             m_Fade = Mathf.MoveTowards(m_Fade, loading ? 1f : 0f, Time.unscaledDeltaTime / 0.9f);

@@ -418,6 +418,12 @@ namespace Stealth.Player
             pcViewPoseHeldMark.Dispose();
             if (!IsOwner) return;
 
+            if (RunView is { Moving: true })
+            {
+                Placement.StandAside(); // (no floor, no air, nothing in reach until the place stands: the body rests)
+                return;
+            }
+            if (Placement.Nowhere) return;
             Placement.PlaceOnLevelIfNeeded();
             bool menu = UiFocus.PauseMenu || UiFocus.CheatPanel;
             if (!Controls.HasKeyboard) return;

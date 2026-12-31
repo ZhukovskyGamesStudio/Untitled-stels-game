@@ -63,7 +63,7 @@ namespace Stealth.Level
             LiveScreens.Clear();
             LiveMirror.Clear();
 
-            FrameBudget.Step = "house: slabs, roof, ground";
+            FrameBudget.Begin(Game.HouseStep.Slabs);
             // Ground under the building, slabs between floors (holes for stairs and atriums), the roof, the yard and its fence.
             // (a step by the frame's budget between them: together they were a step of up to 80 ms, 2026-12-21 play log)
             for (int f = 0; f < l.Floors; f++)
@@ -79,16 +79,16 @@ namespace Stealth.Level
             m_Slabs.BuildYard();
             yield return true;
 
-            FrameBudget.Step = "house: window cuts";
+            FrameBudget.Begin(Game.HouseStep.Windows);
             m_Walls.CutWindows();
+            FrameBudget.Begin(Game.HouseStep.Walls);
             for (int f = 0; f < l.Floors; f++)
             {
                 m_Site.CurrentFloor = f;
-                FrameBudget.Step = $"house: walls of floor {f}";
                 m_Walls.BuildWalls(f);
                 yield return true;
             }
-            FrameBudget.Step = "house: lights, stairs";
+            FrameBudget.Begin(Game.HouseStep.Lights);
             foreach (var r in l.Rooms)
             {
                 m_Fixtures.BuildLights(r);
@@ -102,7 +102,7 @@ namespace Stealth.Level
                 if (FrameBudget.Over) yield return true;
             }
             yield return true;
-            FrameBudget.Step = "house: doors, consoles, facade";
+            FrameBudget.Begin(Game.HouseStep.Doors);
             m_Doors.PlaceDoors();
             m_Walls.BuildFacade();
             m_Ways.PlaceSigns(); // (a hospital's: hung at the forks, the floor numbers in the stairwells)
@@ -111,15 +111,15 @@ namespace Stealth.Level
             if (Application.isPlaying)
                 foreach (var step in StaticBatching.CombineStaticSteps(root)) yield return step;
             yield return true;
-            FrameBudget.Step = "house: city";
+            FrameBudget.Begin(Game.HouseStep.City);
             foreach (var step in m_City.BuildCitySteps(l.SizeX, l.SizeZ)) yield return step; // one mesh of its own: not static-batched
             yield return true;
-            FrameBudget.Step = "house: utilities, switches";
+            FrameBudget.Begin(Game.HouseStep.Utilities);
             foreach (var step in m_Fixtures.BuildUtilitiesSteps()) yield return step; // (in one go a step of up to 95 ms)
             yield return true;
             m_Fixtures.BuildSwitches();
             yield return true;
-            FrameBudget.Step = "house: props";
+            FrameBudget.Begin(Game.HouseStep.Props);
             m_Props.PlanDressing();
             for (int i = 0; i < l.Props.Count; i++)
             {

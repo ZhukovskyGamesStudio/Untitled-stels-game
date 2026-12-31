@@ -45,6 +45,7 @@ namespace Stealth.Game
 
         void EnterSewerLocal()
         {
+            m_Game.Arrivals.DropLocalBuild(); // (a house and the phase come apart: this one goes up once the phase says so)
             ActiveLevel.Clear();
             m_Game.BuiltSeed = 0;
             m_Game.Exploration = null;
@@ -82,7 +83,7 @@ namespace Stealth.Game
         /// </summary>
         internal void EnsureHouseSewer()
         {
-            if (m_Game.Phase != RunPhase.Playing || m_Game.DriveUntil > 0 || m_Game.Art == null || m_Game.Art.Sewer == null) return;
+            if (m_Game.Phase != RunPhase.Playing || m_Game.DriveUntil > 0 || m_Game.Moves.Moving || m_Game.Art == null || m_Game.Art.Sewer == null) return;
             var l = ActiveLevel.Layout;
             if (l == null || !ActiveLevel.Ready || l.Seed != m_Game.Level.Seed) return;
             if (m_Game.SewerSite != null)

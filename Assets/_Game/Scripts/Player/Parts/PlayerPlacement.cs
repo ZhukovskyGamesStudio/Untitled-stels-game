@@ -56,8 +56,33 @@ namespace Stealth.Player
             m_ServerPlaceYaw = yaw;
         }
 
+        bool m_Aside;
+
+        /// <summary>
+        /// Owner, the loading screen up: the old place is coming down and the new one is not there yet — the body waits deep
+        /// under the house, where there is no gas and nobody finds it, until <see cref="PlaceOnLevelIfNeeded"/> (or the cheat's platform) puts it down.
+        /// </summary>
+        internal void StandAside()
+        {
+            if (m_Aside) return;
+            m_Player.SafeCracking.LeaveAllModes();
+            m_Player.UseActions.ForgetSeat();
+            var at = m_Player.transform.position;
+            TeleportOwner(new Vector3(at.x, SewerLocation.Origin.y, at.z), m_Player.transform.rotation);
+            m_Aside = true;
+        }
+
+        /// <summary>Still aside, and there is nothing to put the body on yet (or the place failed to go up): it goes on waiting, it does not fall.</summary>
+        internal bool Nowhere => m_Aside && TheSewer == null && (ActiveLevel.Layout == null || !ActiveLevel.Ready);
+
         internal void PlaceOnLevelIfNeeded()
         {
+            if (m_Aside)
+            {
+                // still down there, nobody put the body anywhere: placed anew where the team is now — also in a place it stood in before (a move that failed)
+                m_Player.PlacedSeed = 0;
+                PlacedSewer = null;
+            }
             var sewer = TheSewer;
             if (ServerPlace is Vector3 place && (sewer != null || ActiveLevel.Layout != null))
             {
@@ -86,6 +111,7 @@ namespace Stealth.Player
             if (m_Player.SeatIndex >= 0)
             {
                 // arriving in the car: the seat holds us, rolling in with it
+                m_Aside = false;
                 m_Player.PlacedInHatch = false;
                 m_Player.Motor.Stamina.Refill();
                 m_Player.Gas.Reset();
@@ -258,6 +284,7 @@ namespace Stealth.Player
 
         public void TeleportOwner(Vector3 position, Quaternion rotation)
         {
+            m_Aside = false;
             m_Player.Controller.enabled = false;
             m_Player.transform.SetPositionAndRotation(position, rotation);
             m_Player.Controller.enabled = true;

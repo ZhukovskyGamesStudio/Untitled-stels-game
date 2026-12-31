@@ -35,17 +35,18 @@ namespace Stealth.Game
         /// <summary>A house at once, in one frame (<paramref name="builtFor"/>: a saved house, for the team size it was built for; 0 — for the team here).</summary>
         internal void StartLevel(int index, int lane, int houseSeed = 0, int builtFor = 0)
         {
-            var all = StartLevelSteps(index, lane, houseSeed, false, builtFor);
+            var all = StartLevelSteps(index, lane, houseSeed, false, false, builtFor);
             while (all.MoveNext()) { }
         }
 
         /// <summary>
-        /// Server: a house starts — built (a piece per step when <paramref name="arriving"/>: the drive scene is on), its
+        /// Server: a house starts — built (a piece per step when <paramref name="spread"/>: the drive scene is on, or the
+        /// loading screen), its
         /// content spawned, the team's car in its basement. Arriving, the team rides in in the seats it left in
         /// (<see cref="ArriveCarServer"/>); else everyone stands up in the basement and the car stands at the gate. The house's
         /// info and the phase go out together in the last step (a client builds it when it hears of it).
         /// </summary>
-        internal IEnumerator StartLevelSteps(int index, int lane, int houseSeed, bool arriving, int builtFor = 0)
+        internal IEnumerator StartLevelSteps(int index, int lane, int houseSeed, bool arriving, bool spread, int builtFor = 0)
         {
             m_Game.m_HouseEntered = false;
             m_Game.HouseClockAt = 0;
@@ -53,18 +54,18 @@ namespace Stealth.Game
             m_Game.Captives.BeginHouseCaptivesServer();
             m_Game.Roles.BeginHouseRolesServer();
             Hazards.Clear();
-            FrameBudget.Step = "the old house's things despawned";
+            FrameBudget.Begin(HouseStep.Despawn);
             m_Game.Stats.BeginHouseStatsServer();
             foreach (var obj in m_Game.Spawned.ToArray())
             {
                 Session.Despawn(obj);
-                if (arriving && FrameBudget.Over) yield return null;
+                if (spread && FrameBudget.Over) yield return null;
             }
             m_Game.Spawned.Clear();
             foreach (var item in WorldItem.All.ToArray())
             {
                 Session.Despawn(item.gameObject);
-                if (arriving && FrameBudget.Over) yield return null;
+                if (spread && FrameBudget.Over) yield return null;
             }
             m_Game.m_RunSeed = RunMap.SeedFor(m_Game.m_RunSeed, DevFlags.TakeSeed(), () => new System.Random().Next(1, int.MaxValue));
             m_Game.EnsureRoute(m_Game.m_RunSeed);
@@ -75,19 +76,19 @@ namespace Stealth.Game
             var info = new LevelInfo { Seed = seed, Index = index, Players = players, Lane = lane, RunSeed = m_Game.m_RunSeed, Terms = Session.Terms };
             m_Game.m_Run.Difficulty = info.Terms.Difficulty;
             if (!arriving) m_Game.Arrivals.Prepared = null; // (a house started some other way: nothing generated for it)
-            var build = m_Game.BuildLocalSteps(info, arriving);
-            while (build.MoveNext()) if (arriving) yield return null;
+            var build = m_Game.BuildLocalSteps(info, spread);
+            while (build.MoveNext()) if (spread) yield return null;
             var layout = ActiveLevel.Layout;
 
             // The level root prefab carries a configured NavMeshSurface (children, physics colliders, no ceiling layer).
-            // On the drive it is baked on worker threads (the whole house in one frame was the drive's longest stall).
+            // Spread over frames, it is baked on worker threads (the whole house in one frame was the drive's longest stall).
             var surface = ActiveLevel.Root.GetComponent<NavMeshSurface>();
-            if (arriving)
+            if (spread)
             {
-                FrameBudget.Step = "navmesh: sources gathered a piece at a time";
+                FrameBudget.Begin(HouseStep.NavSources);
                 AsyncOperation bake = null;
                 foreach (var _ in NavBake.Steps(surface, op => bake = op)) yield return null;
-                FrameBudget.Step = "navmesh: baking on worker threads";
+                FrameBudget.Begin(HouseStep.NavBake);
                 while (bake != null && !bake.isDone) yield return null;
                 yield return null;
             }
@@ -107,8 +108,8 @@ namespace Stealth.Game
             m_Game.Votes.Clear();
             m_Game.Level = info;
             var counted = new int[1];
-            FrameBudget.Step = "the house's content spawned (robots, loot)";
-            foreach (var _ in m_Game.Stocking.SpawnContentSteps(layout, seed, counted)) if (arriving) yield return null; // (a piece of a frame at a time)
+            FrameBudget.Begin(HouseStep.Content);
+            foreach (var _ in m_Game.Stocking.SpawnContentSteps(layout, seed, counted)) if (spread) yield return null; // (a piece of a frame at a time)
             int totalValue = counted[0];
             m_Game.m_Run.BeginLevel(index, players);
             GameManager.LevelStartTime = Time.time;
@@ -170,7 +171,7 @@ namespace Stealth.Game
         }
 
         /// <summary>
-        /// Server, cheat (F4 panel): a house of <paramref name="kind"/> starts now, whatever is going on — in a house, in the
+        /// Server, the autopilot: a house of <paramref name="kind"/> starts now, in this frame (the F4 panel: <see cref="GameMoves.SwitchHouseServer"/>), whatever is going on — in a house, in the
         /// sewer, on the drive, after the run failed: the drive and the countdowns stop, the car's seats and the hatches empty,
         /// everyone stands up and comes up in the new house's entry hatch (its number stays: the same depth of the run).
         /// </summary>
@@ -178,11 +179,23 @@ namespace Stealth.Game
         {
             LeaveForCheat();
             int index = Mathf.Max(0, m_Game.Level.Index);
-            int seed = HouseKinds.SeedOf(kind, index, LevelRandom.Mix(m_Game.m_RunSeed, m_Game.Level.Seed, ++m_CheatHouses));
+            int seed = CheatSeed(kind, index);
             if (seed == 0) return;
             StartLevel(index, Mathf.Max(0, m_Game.Level.Lane), seed);
             m_Game.Banner(Loc.Pack("banner.house", index + 1));
         }
+
+        /// <summary>The same house a piece a step, behind the loading screen (<see cref="GameMoves.SwitchHouseServer"/> has let everything go).</summary>
+        internal IEnumerator CheatHouseSteps(HouseKind kind)
+        {
+            int index = Mathf.Max(0, m_Game.Level.Index);
+            int seed = CheatSeed(kind, index);
+            if (seed == 0) yield break;
+            var steps = StartLevelSteps(index, Mathf.Max(0, m_Game.Level.Lane), seed, false, true);
+            while (steps.MoveNext()) yield return null;
+        }
+
+        int CheatSeed(HouseKind kind, int index) => HouseKinds.SeedOf(kind, index, LevelRandom.Mix(m_Game.m_RunSeed, m_Game.Level.Seed, ++m_CheatHouses));
 
         /// <summary>
         /// The autopilot's way into the conspiracy theorist's house (scenario "basement"): a house of <paramref name="kind"/>
@@ -199,7 +212,7 @@ namespace Stealth.Game
         }
 
         /// <summary>A cheat's new house: the drive, the car's seats and the hatches let go.</summary>
-        void LeaveForCheat()
+        internal void LeaveForCheat()
         {
             m_Game.Arrivals.CancelArrival();
             m_Game.DriveUntil = 0;

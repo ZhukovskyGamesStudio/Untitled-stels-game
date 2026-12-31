@@ -24,6 +24,10 @@ namespace Stealth.Game
         int Errand { get; }
         int PartHouse { get; }
         double DriveUntil { get; }
+        /// <summary>This peer's player is being taken to another place, not driven there: the loading screen is up (<see cref="GameMoves"/>) — where to, and how far it is.</summary>
+        bool Moving { get; }
+        string MoveTitle { get; }
+        float MoveProgress { get; }
         int ChosenLane { get; }
         /// <summary>The fuel this house asks; met once the team brought it.</summary>
         int FuelNeeded { get; }
@@ -95,7 +99,8 @@ namespace Stealth.Game
         void CalloutServer(ulong owner, PingKind kind, Vector3 position, Detector target);
         void ShowBanner(string text);
         void RequestRestart();
-        void StartHouseServer(HouseKind kind);
+        /// <summary>A house of this kind now, behind the loading screen.</summary>
+        void SwitchHouseServer(HouseKind kind);
         void FillQuotaServer();
         void KillAllRobotsServer();
     }

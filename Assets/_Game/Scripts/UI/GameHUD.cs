@@ -70,6 +70,8 @@ namespace Stealth.UI
         [SerializeField] internal Text RouteCountdown;
         [Tooltip("Black over everything between the drive scene and the next house.")]
         [SerializeField] internal Image LoadingFade;
+        [Tooltip("Over the black while the team is taken to another place (the cheat panel's houses)")]
+        [SerializeField] internal LoadingScreen LoadingScreen;
         [SerializeField] internal GameObject AlarmFrame;
         [SerializeField] internal Image[] AlarmEdges;
         [SerializeField] internal Text AlarmLabel;

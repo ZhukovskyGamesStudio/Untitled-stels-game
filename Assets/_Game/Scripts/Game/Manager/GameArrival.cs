@@ -85,10 +85,23 @@ namespace Stealth.Game
                 if (m_PreparedFor.Equals(info) || m_Game.DriveUntil > 0) return;
                 Prepared = null; // another way chosen meanwhile (or the team changed): that one finishes unused
             }
+            m_PreparedFor = info;
+            Prepared = Generate(info);
+        }
+
+        /// <summary>This house's layout, generated on a worker thread: the one prepared for it, or started now (null in it: it failed there).</summary>
+        internal Task<LevelLayout> TaskFor(LevelInfo info)
+        {
+            var task = Prepared != null && m_PreparedFor.Equals(info) ? Prepared : Generate(info);
+            Prepared = null;
+            return task;
+        }
+
+        static Task<LevelLayout> Generate(LevelInfo info)
+        {
             var level = Tuning.LevelOf(HouseKinds.Of(info.Seed, info.Index));
             var (building, security, features) = (level.Building, SecurityOf(level, info), level.Features);
-            m_PreparedFor = info;
-            Prepared = Task.Run(() =>
+            return Task.Run(() =>
             {
                 try
                 {
@@ -98,20 +111,10 @@ namespace Stealth.Game
                 }
                 catch (System.Exception e)
                 {
-                    Debug.LogWarning($"[Game] The next house did not generate in the background ({e.Message}): it is generated when it is built");
+                    Debug.LogWarning($"[Game] House {info.Seed} did not generate in the background ({e.Message}): it is generated when it is built");
                     return null;
                 }
             });
-        }
-
-        /// <summary>The layout generated in the background for this house (waiting for it if it is still being made), or null.</summary>
-        internal LevelLayout TakePrepared(LevelInfo info)
-        {
-            var task = Prepared;
-            Prepared = null;
-            if (task == null || !m_PreparedFor.Equals(info)) return null;
-            try { return task.Result; }
-            catch (System.Exception) { return null; }
         }
 
         /// <summary>Server, on the drive: the next house is generated — put it up now.</summary>
@@ -126,6 +129,7 @@ namespace Stealth.Game
         /// <summary>Server: a house starts some other way (the cheat, a new run) — the arrival being built is dropped.</summary>
         internal void CancelArrival()
         {
+            m_Game.Moves.CancelServer();
             AwaitingPeers = false;
             ArrivalLayout = null;
             if (m_ArriveRoutine != null) m_Game.StopCoroutine(m_ArriveRoutine);
@@ -140,7 +144,7 @@ namespace Stealth.Game
         IEnumerator ArriveRoutine()
         {
             int next = m_Game.Level.Index + 1, lane = m_Game.ChosenLane;
-            var steps = Timed(m_Game.Starts.StartLevelSteps(next, lane, 0, true), "the next house (server)");
+            var steps = Timed(m_Game.Starts.StartLevelSteps(next, lane, 0, true, true), "the next house (server)");
             while (steps.MoveNext()) yield return null;
             Arriving = false;
             m_ArriveRoutine = null;
@@ -279,32 +283,56 @@ namespace Stealth.Game
                 m_Approach.Follow(DrivePath.InBasement((float)(m_Game.ArriveAt - Session.ServerTime), out _).position.x);
         }
 
-        /// <summary>A client: the house it heard of is put up a piece a frame during the drive (else at once).</summary>
+        /// <summary>A client: its house is going up with no drive around it — behind the loading screen (<see cref="GameMoves"/>).</summary>
+        internal bool BuildsAside => m_Building && m_Aside;
+
+        bool m_Building, m_Aside;
+
+        /// <summary>A client: the house being put up is dropped (another one came, or the sewer).</summary>
+        internal void DropLocalBuild()
+        {
+            if (!m_Building) return;
+            if (m_LocalBuild != null) m_Game.StopCoroutine(m_LocalBuild);
+            m_LocalBuild = null;
+            m_Building = false;
+            m_Game.BuiltSeed = 0;
+        }
+
+        /// <summary>A client: the house it heard of is put up a piece a frame — during the drive, else behind the loading screen.</summary>
         internal void BuildLocal()
         {
-            if (m_LocalBuild != null)
-            {
-                if (m_LocalFor.Equals(m_Game.Level)) return;
-                m_Game.StopCoroutine(m_LocalBuild); // another house came meanwhile (the cheat)
-                m_LocalBuild = null;
-                m_Game.BuiltSeed = 0;
-            }
-            bool spread = Application.isPlaying && m_Game.DriveUntil > 0;
-            if (!spread)
+            if (m_Building && m_LocalFor.Equals(m_Game.Level)) return;
+            DropLocalBuild(); // another house came meanwhile (the cheat)
+            if (!Application.isPlaying)
             {
                 var all = m_Game.BuildLocalSteps(m_Game.Level, false);
                 while (all.MoveNext()) { }
                 return;
             }
             m_LocalFor = m_Game.Level;
+            m_Building = true;
+            m_Aside = m_Game.DriveUntil <= 0;
             m_LocalBuild = m_Game.StartCoroutine(BuildSpread(m_Game.Level));
         }
 
         IEnumerator BuildSpread(LevelInfo info)
         {
             var steps = Timed(m_Game.BuildLocalSteps(info, true), "the next house");
-            while (steps.MoveNext()) yield return null;
+            while (Step(steps, () => m_Game.BuiltSeed = 0)) yield return null; // (failed: the next word of the server's tries again)
             m_LocalBuild = null;
+            m_Building = false;
+        }
+
+        /// <summary>One step of a job; one that throws is over (told in the log) — it must not leave the loading screen up for good.</summary>
+        internal static bool Step(IEnumerator steps, System.Action failed = null)
+        {
+            try { return steps.MoveNext(); }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+                failed?.Invoke();
+                return false;
+            }
         }
 
         /// <summary>A step of a house built on the drive that took longer than this is logged (development builds): the drive stalled there.</summary>
@@ -314,7 +342,7 @@ namespace Stealth.Game
         /// The steps of a piece-by-piece job, each timed: in a development build the slow ones are written to the log with
         /// their number and the total, so a stall on the drive can be found in a playtest's log.
         /// </summary>
-        static IEnumerator Timed(IEnumerator steps, string what)
+        internal static IEnumerator Timed(IEnumerator steps, string what)
         {
             var watch = new System.Diagnostics.Stopwatch();
             double total = 0, worst = 0;
@@ -326,7 +354,7 @@ namespace Stealth.Game
                 double ms = watch.Elapsed.TotalMilliseconds;
                 total += ms;
                 worst = System.Math.Max(worst, ms);
-                if (ms > SlowStepMs && Debug.isDebugBuild) Debug.Log($"[Perf] {what}: step {n} took {ms:0} ms ({FrameBudget.Step})");
+                if (ms > SlowStepMs && Debug.isDebugBuild) Debug.Log($"[Perf] {what}: step {n} took {ms:0} ms ({LoadingSteps.Text(FrameBudget.Step)})");
                 n++;
                 if (!more) break;
                 yield return steps.Current;

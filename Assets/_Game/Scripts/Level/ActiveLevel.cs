@@ -45,7 +45,7 @@ namespace Stealth.Level
         /// </summary>
         public static IEnumerable<bool> LoadSteps(LevelLayout layout, LevelArt art)
         {
-            FrameBudget.Step = "the house before taken down";
+            FrameBudget.Begin(Game.HouseStep.Clear);
             foreach (var step in ClearSteps()) yield return step; // the house before comes down a piece at a time (on the drive)
             Scopes.Begin(Scope.House); // this house's own values from here (none of the gap between the two)
             ShadowCache.Begin(); // (whether this house's lamps use the shadow cache: the player's setting as it is now)
@@ -70,6 +70,24 @@ namespace Stealth.Level
         /// <summary>Children of the old root destroyed per step when it comes down a piece at a time.</summary>
         const int DismantlePerStep = 150;
 
+        /// <summary>The house being taken down a piece at a time.</summary>
+        static GameObject s_Leaving;
+        static readonly List<Mesh> s_LeavingMeshes = new();
+
+        /// <summary>What is left of a house whose taking down was cut short (another house, the session's end) goes at once.</summary>
+        static void DropLeaving()
+        {
+            if (s_Leaving != null)
+            {
+                LetLightsGo(s_Leaving);
+                Object.Destroy(s_Leaving);
+            }
+            s_Leaving = null;
+            foreach (var m in s_LeavingMeshes)
+                if (m != null) Object.Destroy(m);
+            s_LeavingMeshes.Clear();
+        }
+
         /// <summary>
         /// Takes the level away a piece at a time: at once it is no longer the level (no layout, no root — the next can be
         /// built meanwhile), its navmesh is gone at once, then its pieces are destroyed a batch a step (one destroy of a
@@ -83,6 +101,8 @@ namespace Stealth.Level
             s_Meshes.Clear();
             Root = null;
             Clear(); // (the rest of the state; the root is ours now)
+            s_Leaving = root;
+            s_LeavingMeshes.AddRange(meshes);
             root.name += " (leaving)";
             if (root.TryGetComponent<Unity.AI.Navigation.NavMeshSurface>(out var surface)) surface.enabled = false; // its navmesh off now
             var t = root.transform;
@@ -94,13 +114,7 @@ namespace Stealth.Level
                 Object.Destroy(t.GetChild(i).gameObject);
                 if (++n % DismantlePerStep == 0) yield return true;
             }
-            if (root != null)
-            {
-                LetLightsGo(root);
-                Object.Destroy(root);
-            }
-            foreach (var m in meshes)
-                if (m != null) Object.Destroy(m);
+            DropLeaving();
         }
 
         /// <summary>The lights that outlive the house leave its budget whole before the next house's budget meets them (a destroy waits for the frame's end).</summary>
@@ -112,6 +126,7 @@ namespace Stealth.Level
         public static void Clear()
         {
             Ready = false;
+            DropLeaving();
             if (Root != null)
             {
                 LetLightsGo(Root);
@@ -140,6 +155,8 @@ namespace Stealth.Level
         {
             Layout = default;
             Root = default;
+            s_Leaving = default;
+            s_LeavingMeshes.Clear();
             Shell = default;
             Art = default;
             s_Props.Clear();

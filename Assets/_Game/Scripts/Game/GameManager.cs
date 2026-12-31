@@ -52,6 +52,7 @@ namespace Stealth.Game
         GameHacks m_HacksPart;
         GameLift m_LiftsPart;
         GameLocks m_LocksPart;
+        GameMoves m_MovesPart;
         GameObjective m_ObjectivePart;
         GameReconnects m_ReconnectsPart;
         GameRoles m_RolesPart;
@@ -79,6 +80,7 @@ namespace Stealth.Game
         public GameHacks Hacks => m_HacksPart ??= new GameHacks(this);
         public GameLift Lifts => m_LiftsPart ??= new GameLift(this);
         public GameLocks Locks => m_LocksPart ??= new GameLocks(this);
+        public GameMoves Moves => m_MovesPart ??= new GameMoves(this);
         public GameObjective Objective => m_ObjectivePart ??= new GameObjective(this);
         internal GameSaves Saves => m_SavesPart ??= new GameSaves(this);
         GameSaves m_SavesPart;
@@ -193,6 +195,9 @@ namespace Stealth.Game
         internal IGameLink Link => m_Link ?? (m_Offline ??= new OfflineGameLink(this));
         internal bool IsServerSide;
         internal int BuiltSeed;
+
+        /// <summary>A client: the house that already stood when this peer joined (0: none).</summary>
+        internal int JoinedHouse { get; private set; }
         internal int m_RunSeed;
 
         /// <summary>Server: the seed of the whole run — every house, loot, robot and patrol follows from it (<see cref="LevelRandom"/>).</summary>
@@ -372,6 +377,8 @@ namespace Stealth.Game
 
         public void Unbind()
         {
+            FrameBudget.Covered = false;
+            Moves.CancelServer();
             CampSite.SaveCampServer();
             ActiveLevel.Clear();
             SewerScene.LeaveSewerLocal();
@@ -392,12 +399,13 @@ namespace Stealth.Game
             ChosenLane = chosenLane;
             if (!level.Equals(Level))
             {
+                if (Level.RunSeed == 0) JoinedHouse = level.Seed;
                 if (level.RunSeed != Level.RunSeed) Scopes.Begin(Scope.Run); // the server began a run (the camp again)
                 Level = level;
                 EnsureRoute(level.RunSeed);
                 Arrivals.BuildLocal();
             }
-            SewerScene.SyncLocation();
+            if (!Moves.Switching) SewerScene.SyncLocation(); // (else once it is over: the house comes before the phase that goes with it)
         }
 
         /// <summary>Client: the server's hacked doors and cracked safes.</summary>
@@ -433,21 +441,23 @@ namespace Stealth.Game
             UnityEngine.Random.InitState(LevelRandom.Mix(info.Seed, (int)RandomChannel.Engine, 0));
             var level = Tuning.LevelOf(HouseKinds.Of(info.Seed, info.Index)); // (the test rooms: their own settings)
             ItemCatalog.ConfigureLoot(level.Loot.Table); // what this house's loot is (every peer: the same table)
-            FrameBudget.Step = "the plan (generated in the background, else here)";
-            var layout = Arrivals.TakePrepared(info) ?? LevelGenerator.Generate(info.Seed, info.Index, level.Building, GameArrival.SecurityOf(level, info), Mathf.Max(1, info.Players), level.Features, info.Conspiracy);
+            FrameBudget.Begin(HouseStep.Plan);
+            var made = canWait ? Arrivals.TaskFor(info) : null;
+            while (made != null && !made.IsCompleted) yield return null;
+            var layout = made?.Result ?? LevelGenerator.Generate(info.Seed, info.Index, level.Building, GameArrival.SecurityOf(level, info), Mathf.Max(1, info.Players), level.Features, info.Conspiracy);
             // what this house places and the game does not hold always (P27): loaded before it is built — on the drive
             // asynchronously, a house built at once in this frame
-            FrameBudget.Step = "the house's own furniture: loading";
+            FrameBudget.Begin(HouseStep.Furniture);
             var kinds = new HashSet<PropKind>(HouseManifest.PropKinds(layout));
             foreach (var _ in Art.LoadSteps(kinds, HouseManifest.Looks(layout), canWait)) yield return null;
-            FrameBudget.Step = "the house's look, model families and scans: loading";
+            FrameBudget.Begin(HouseStep.Look);
             foreach (var _ in VisualStyles.LoadSteps(layout, kinds, canWait)) yield return null; // (its look, the derelict furniture of an abandoned house, the scans it places)
             foreach (var _ in ActiveLevel.LoadSteps(layout, Art)) yield return null;
             int build = ++m_Builds;
             Exploration = new ExplorationMap(layout);
             Pings.Clear();
             ApplyAtmosphere();
-            FrameBudget.Step = "style: dressing, architecture, merging";
+            FrameBudget.Begin(HouseStep.Style);
             foreach (var _ in VisualStyles.ReapplySteps()) yield return null; // (a piece of a frame at a time: FrameBudget)
             // the house before is let go only now: the styles go on over many frames, and until a piece is dressed anew it still
             // wears the look of the house before — let go earlier, those materials were destroyed under it (pink, for everyone)
@@ -594,6 +604,8 @@ namespace Stealth.Game
         {
             using var frameMark = s_UpdateMark.Auto();
             World.Tell(); // what was opened, shut or switched since the last frame
+            FrameBudget.Covered = Moves.Moving;
+            if (IsServerSide && Moves.Switching) return; // (half a house: its rules rest until it stands)
             var gmRevealMapMark = s_GmRevealMap.Auto();
             Pings.Expire(Time.time);
             RevealMap();
@@ -602,9 +614,9 @@ namespace Stealth.Game
             var gmHolesWallsMark = s_GmHolesWalls.Auto();
             Crafting.UpdateHoles();
             Walls.UpdateWallBreaks();
-            Showroom.UpdateShowroom();
-            Zoo.UpdateZoo();
-            Ward.UpdateWard();
+            Showroom.UpdatePlatform();
+            Zoo.UpdatePlatform();
+            Ward.UpdatePlatform();
             gmHolesWallsMark.Dispose();
             var gmDriveSewerMark = s_GmDriveSewer.Auto();
             Arrivals.PrepareNextHouse();
@@ -767,6 +779,13 @@ namespace Stealth.Game
 
         /// <summary>Server, cheat: a house of this kind now (<see cref="GameStarts.StartHouseServer"/>).</summary>
         public void StartHouseServer(HouseKind kind) => Starts.StartHouseServer(kind);
+
+        /// <summary>Server, cheat: the same behind the loading screen (<see cref="GameMoves"/>).</summary>
+        public void SwitchHouseServer(HouseKind kind) => Moves.SwitchHouseServer(kind);
+
+        public bool Moving => Moves.Moving;
+        public string MoveTitle => Moves.Title;
+        public float MoveProgress => Moves.Progress;
 
         /// <summary>The autopilot: a house of <paramref name="kind"/> where the conspiracy theorist lives (<see cref="GameStarts.StartConspiracyHouseServer"/>).</summary>
         public void StartConspiracyHouseServer(HouseKind kind) => Starts.StartConspiracyHouseServer(kind);

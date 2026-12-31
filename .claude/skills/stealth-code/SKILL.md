@@ -201,7 +201,7 @@ Never a mask of your own (`~0`, `~(1 << 2)`, `Physics.DefaultRaycastLayers`): sa
 
 - `Scoped<T>` (Core/Game/Scopes.cs) is made afresh on the first read in a new instance of its scope: nobody clears it, nobody
   forgets to. A scope that begins renews every scope inside it (a new run is a new house too). Several values of one house →
-  one private nested class held by one `Scoped` (`GameWalls.HouseWalls`, `GameZoo.HouseZoo`, `RobotDoorways` claims).
+  one private nested class held by one `Scoped` (`GameWalls.HouseWalls`, `GamePlatform.HousePlatform`, `RobotDoorways` claims).
 - Never notice a new house by hand (`if (ActiveLevel.Root != m_Root) { clear… }`) — `HouseStateIsScopedNotWatchedByHand`.
 - **Replicated state is the exception.** What the server sends to clients (`OpenedKeys`, hacks, votes, cargo, stash, the run's
   numbers) is reset by the server where its scope begins (`GameStarts`: `StartRunServer`, `StartLevelSteps`) and reaches clients by

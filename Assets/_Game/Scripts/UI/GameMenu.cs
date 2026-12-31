@@ -52,6 +52,9 @@ namespace Stealth.UI
         [Tooltip("The saved runs: opened from the main menu")]
         [SerializeField] internal SavedRunsView SavedRuns;
 
+        [Tooltip("Instead of every page until the game is in (Boot)")]
+        [SerializeField] internal LoadingScreen Loading;
+
         [Header("Main")]
         [Tooltip("Opens the saved runs; hidden while there are none")]
         [SerializeField] internal Button ContinueRun;
@@ -540,6 +543,12 @@ namespace Stealth.UI
         void Update()
         {
             using var frameMark = s_UpdateMark.Auto();
+            Loading.Show(Boot.Loading, Loc.T("menu.game_title"), Boot.Progress, Boot.Failed);
+            if (Boot.Loading)
+            {
+                Ui.Show(MainPage, false);
+                return;
+            }
             var net = Session.Launcher;
             if (net == null) return;
             bool running = Session.IsRunning;
@@ -614,7 +623,6 @@ namespace Stealth.UI
             SteamStatus.text = net.SteamStatus; // only our words: the technical reason is in the log
             HostSteam.interactable = net.SteamAvailable;
             Ui.Show(ContinueRun, SavedRuns.Any);
-            if (MainLook != null) MainLook.interactable = Boot.Root != null; // (the people are in the content still loading behind the menu)
             LocalCaption.text = m_LocalCaption.Format("menu.local", net.LocalPort);
             Ui.Show(NetStatus, !string.IsNullOrEmpty(net.Status));
             NetStatus.text = net.Status;

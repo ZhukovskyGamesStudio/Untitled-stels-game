@@ -107,6 +107,7 @@ namespace Stealth.EditorTools
 
             pause.gameObject.SetActive(false);
             LookBuilder.BuildLookPage(e, menu, root.transform);
+            menu.Loading = LoadingBuilder.Build(e, root.transform);
             BuildStudioSplash(root.transform);
             return root;
         }

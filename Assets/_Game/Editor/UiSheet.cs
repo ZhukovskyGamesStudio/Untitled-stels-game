@@ -82,6 +82,9 @@ namespace Stealth.EditorTools
             Shot("inventory", "Builds/shots/tour_5_5/tour_05_f0_Kitchen_33_54m.png", Inventory);
             Shot("menu_main", null, MenuMain);
             Shot("menu_lobby", null, MenuLobby);
+            Shot("loading", null, () => Loading("USG", 0.62f));
+            Shot("loading_failed", null, () => Loading("USG", 0.1f, true));
+            Shot("loading_house", null, () => Loading("Больница", 0.35f));
             Shot("menu_saves", null, MenuSaves);
             Shot("menu_pause", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", MenuPause);
             Shot("menu_settings", "Builds/shots/tour_5_5/tour_02_f0_Meeting_21_16m.png", MenuSettings);
@@ -640,6 +643,22 @@ namespace Stealth.EditorTools
         }
 
         // ------------------------------------------------------------------ menus and panels
+
+        static List<GameObject> Loading(string title, float share, bool failed = false)
+        {
+            var go = Make("Menu");
+            var menu = go.GetComponent<GameMenu>();
+            On(go.GetComponentInChildren<StudioSplash>(true), false);
+            On(menu.MainPage, false);
+            var view = menu.Loading;
+            On(view);
+            On(view.Quit, failed);
+            view.Title.text = title;
+            view.Word.text = Loc.T(failed ? "loading.failed" : "boot.loading");
+            view.Bar.Set(share, UiPalette.Amber);
+            view.Percent.text = $"{share * 100f:0}%";
+            return new List<GameObject> { go };
+        }
 
         static List<GameObject> MenuMain()
         {

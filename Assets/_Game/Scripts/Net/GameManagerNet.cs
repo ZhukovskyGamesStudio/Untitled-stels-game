@@ -112,11 +112,15 @@ namespace Stealth.Net
         readonly NetworkVariable<byte> m_TeleportCharge = new();
         readonly NetworkVariable<sbyte> m_Cassette = new(-1);
         readonly NetworkVariable<sbyte> m_DriveBranch = new(-1);
+        /// <summary>The house the server takes the team to (GameMoves.Target).</summary>
+        readonly NetworkVariable<byte> m_MovesTo = new();
         readonly NetworkVariable<NetLifts> m_Lifts = new(NetLifts.Parked);
         int m_PushedCargo = -1;
         /// <summary>What the team has seen of the house: [0] = the house seed, then the bits of <see cref="Stealth.Level.ExplorationMap"/>.</summary>
         NetworkList<ulong> m_Explored;
         int m_PushedExplored = -1;
+        /// <summary>Client: the map that has the team's part in it.</summary>
+        ExplorationMap m_ExploredInto;
         float m_NextExploredPush;
         int m_PushedStash = -1;
         readonly List<InventoryEntry> m_Buffer = new();
@@ -200,6 +204,8 @@ namespace Stealth.Net
             m_Game.DriveUntil = m_DriveUntil.Value;
             m_ArriveAt.OnValueChanged += (_, v) => m_Game.ArriveAt = v;
             m_Game.ArriveAt = m_ArriveAt.Value;
+            m_MovesTo.OnValueChanged += (_, v) => m_Game.Moves.ApplyTarget(v);
+            m_Game.Moves.ApplyTarget(m_MovesTo.Value);
             m_Lifts.OnValueChanged += (_, v) => v.Apply(m_Game);
             m_Lifts.Value.Apply(m_Game);
             m_StunnedUntil.OnValueChanged += (_, v) => m_Game.Features.ApplyStun(v);
@@ -252,7 +258,13 @@ namespace Stealth.Net
         void LateUpdate()
         {
             using var frameMark = s_LateUpdateMark.Auto();
-            if (IsSpawned && IsServer) PushState();
+            if (!IsSpawned) return;
+            if (IsServer) PushState();
+            else if (m_Game.Exploration != m_ExploredInto)
+            {
+                m_ExploredInto = m_Game.Exploration;
+                PullExplored(); // the house has just been built here: what the team saw of it meanwhile
+            }
         }
 
         /// <summary>The shredder's heap (a method of its own: its starts go as offsets from the heap's earliest, and that one travels into the packing — a piece of garbage every frame while it stood in <see cref="PushState"/>).</summary>
@@ -302,6 +314,7 @@ namespace Stealth.Net
             NetSync.Set(m_DriveBranch, (sbyte)Mathf.Clamp(m_Game.DriveBranch, -1, 127));
             NetSync.Set(m_DriveUntil, m_Game.DriveUntil);
             NetSync.Set(m_ArriveAt, m_Game.ArriveAt);
+            NetSync.Set(m_MovesTo, m_Game.Moves.Target);
             NetSync.Set(m_StunnedUntil, m_Game.StunnedUntil);
             NetSync.Set(m_Lifts, NetLifts.Of(m_Game));
             NetSync.Set(m_HouseClock, m_Game.HouseClockAt);
@@ -414,7 +427,6 @@ namespace Stealth.Net
             var l = m_Level.Value;
             m_Game.ApplyReplicated(new LevelInfo { Seed = l.Seed, Index = l.Index, Players = l.Players, Lane = l.Lane, RunSeed = l.RunSeed, Terms = RunTerms.Unpack(l.Terms) },
                 m_Quota.Value, m_Collected.Value, m_RunTotal.Value, m_Phase.Value, m_AlarmUntil.Value, m_LeaveAt.Value, m_GoAt.Value, m_Chosen.Value);
-            PullExplored(); // the house may have just been built
         }
 
         // ------------------------------------------------------------------ IGameLink

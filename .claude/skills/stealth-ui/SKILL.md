@@ -111,7 +111,7 @@ Whoever sits at a terminal (`PlayerController.AtTerminal`, `IPlayerLink.SendTerm
 
 **The cheat panel (F4)** exists only in the development player and the editor (`BuildVariants.HasCheats`; in release F4 and F5 are not read and not visible in settings — `Controls.Offered`, the build variants are in `stealth-verify`). `CheatPanel` in the HUD, five tabs (`CheatPanel.Tab`, the buttons `Tabs` on top, the pages `Pages`; the open tab is highlighted and remembered):
 **cheats** — turn off all robots, invulnerability (gas does not take him either; turning it on at once lifts him, clears the traumas, removes the net and the deafness and takes him out of a robot's hands or captivity — `PlayerController.RestoreServer`), invisibility to robots (`PlayerController.Invisible` is part of `IsDown`; no noise, no trace), the quota, teleport to the hatch, the whole map;
-**locations** — start a house of any type (a button for every `HouseKind`, and the test rooms: at any moment — in a house, in the sewer, on a drive, after a failure; `Cheat.StartHouse + kind` → `GameManager.StartHouseServer`, the seed is chosen by `HouseKinds.SeedOf`, the house number stays the same);
+**locations** — start a house of any type (a button for every `HouseKind`, and the test rooms: at any moment — in a house, in the sewer, on a drive, after a failure; `Cheat.StartHouse + kind` → `GameMoves.SwitchHouseServer`, behind the loading screen, the seed is chosen by `HouseKinds.SeedOf`, the house number stays the same);
 **items** — a button for every shape of `ItemCatalog.Shapes` (the caption is `ItemCatalog.ShortName`: **the name only, no points**, every thing has its own key `item.name.<id>`; the points are in the `Describe` tooltip) and a row of colours on top: an item of the chosen colour appears in front of the player at chest level and falls, not into a wall (`Cheat.SpawnItem`, `GameManager.Cheats.CheatItemServer`, the point is `CheatArgs.InFront`);
 **camp** — a row for every camp building with buttons for levels 0–4 (above the ceiling they are hidden, the current one is highlighted; `Cheat.SetCamp` → `GameManager.CampSite.CheatCampServer`: a counter to the level threshold, `MetaRules.CountFor`) and "Camp from scratch" (`Cheat.ResetCamp`); in the menu settings there is "Reset the camp" (`GameMenu.CampReset`, the second press confirms, visible to the host and in the main menu);
 **car** — a row for every `CarUpgrade` with buttons for levels 0–3 (above the upgrade's ceiling the buttons are hidden, unfinished upgrades have no row), the current level is highlighted: at once to any level, up and down (`Cheat.SetUpgrade` → `CarUpgrades.Set`, the mule's crate follows the kennel);
@@ -146,6 +146,15 @@ post-processing — nothing eats the letters. A hospital's signs are not such te
 
 **The studio splash** is `StudioSplash` in the menu prefab (Unity's splash is off, `PlayerSettings.SplashScreen.show`): the Zhukovsky Games wing, once per launch,
 not shown to the autopilot; the menu music is silent for the duration of the splash.
+
+**The loading screen** is `LoadingScreen` (where to, a bar, percents; built by `LoadingBuilder` twice — in the menu over its pages, in the HUD
+over `LoadingFade`). At the launch it stands after the splash until the whole game is in, the menu's music too (`Boot.Loading/Progress/Failed`;
+content that fails: a message and Quit). In the game it stands while the team is taken to another place without a drive — the cheat panel's
+houses and platforms, a client putting its house up (`GameMoves`, `IRunView.Moving/MoveTitle/MoveProgress`) — and until the black opens
+(the player placed, the light solved: `HudLoadingFade`). Behind it the house goes up over frames of up to 40 ms (`FrameBudget.Covered`), the
+server's rules rest, each owner's body waits deep under the house (`PlayerPlacement.StandAside`). How far the bar is — `LoadingSteps`
+(Core): each `BootStep`/`HouseStep` has its usual seconds; new long work takes a step of its own (`FrameBudget.Begin`). The autopilot's
+`GameManager.StartHouseServer` still puts a house up in one frame.
 
 **The "Items" tab of the cheat panel** has no colour choice and no old tetris pieces (`ItemCatalog.IsPiece`): every thing has an icon at left and a small name, a thing appears with its own rarity; the check button "Only interactive" (highlighted when on) hides what is only fuel (`ItemCatalog.Interactive`, `CheatPanel.Shown`).
 

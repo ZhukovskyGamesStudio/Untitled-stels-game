@@ -72,6 +72,26 @@ namespace Stealth.Game
         internal static T Now<T>(Loadable<T> l) where T : Object =>
             !Set(l) ? null : l.Status == LoadableStatus.Loaded && l.Target != null ? l.Target : l.Load();
 
+        static readonly ContentDirectoryLoadInfo s_Info = new();
+
+        /// <summary>
+        /// How much of what was asked for is in, 0..1, by the content's files (a load asks for all it needs at once); −1 where
+        /// it cannot be told: the editor, which loads from the project.
+        /// </summary>
+        internal static float LoadedShare(out int files)
+        {
+            files = 0;
+            if (Application.isEditor || !s_Tried || !s_Directory.IsValid) return -1f;
+            ContentDirectoryDiagnostics.GetContentDirectoryLoadInfo(s_Directory, s_Info);
+            int done = 0;
+            foreach (var file in s_Info.LoadState.Files)
+            {
+                files++;
+                if (file.Status is not LoadableStatus.Loading) done++;
+            }
+            return files == 0 ? -1f : done / (float)files;
+        }
+
         static bool Set<T>(Loadable<T> l) where T : Object => l != null && l.LoadableObjectId.IsValid;
     }
 }

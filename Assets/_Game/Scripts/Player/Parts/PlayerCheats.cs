@@ -76,7 +76,7 @@ namespace Stealth.Player
                 case Cheat.Zoo: Zoo?.ZooServer(); break;
                 case Cheat.Ward: Ward?.WardServer(); break;
                 default:
-                    if (cheat >= Cheat.StartHouse) Commands?.StartHouseServer((Stealth.Level.HouseKind)(cheat - Cheat.StartHouse));
+                    if (cheat >= Cheat.StartHouse) Commands?.SwitchHouseServer((Stealth.Level.HouseKind)(cheat - Cheat.StartHouse));
                     break;
             }
         }

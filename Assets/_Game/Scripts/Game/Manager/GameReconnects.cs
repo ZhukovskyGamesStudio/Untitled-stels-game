@@ -59,13 +59,15 @@ namespace Stealth.Game
         {
             if (player == null || !player.TryGetComponent<PlayerInventory>(out var inventory)) return;
             if (m_Leavers.ContainsKey(player.Slot)) return; // (gone again before their things were given back: those are still kept)
+            // (behind the loading screen their body waits deep under the house: no place to come back to)
+            bool aside = m_Game.Phase == RunPhase.Playing && (m_Game.Moves.Moving || player.transform.position.y < SewerLocation.Origin.y + 2f);
             m_Leavers[player.Slot] = new Leaver
             {
                 Items = inventory.SnapshotServer(),
                 Position = player.transform.position,
                 Yaw = player.transform.eulerAngles.y,
                 Sat = player.Pose == BodyPose.Sit || player.HandWork.KeysAt >= 0,
-                House = ActiveLevel.Layout != null ? ActiveLevel.Layout.Seed : 0,
+                House = !aside && ActiveLevel.Layout != null ? ActiveLevel.Layout.Seed : 0,
                 Phase = m_Game.Phase,
                 Traumas = player.Traumas,
                 Radio = player.LoadoutRadio,
@@ -78,6 +80,7 @@ namespace Stealth.Game
         public void PlayerJoinedServer(PlayerController player)
         {
             if (player == null || !GiveBack(player, out var left)) return;
+            if (m_Game.Moves.Moving) return; // (the host is on the way too: the usual spawn, once the place stands)
             bool sameHouse = m_Game.Phase == RunPhase.Playing && left.Phase == RunPhase.Playing && ActiveLevel.Layout != null && ActiveLevel.Layout.Seed == left.House;
             if (sameHouse)
             {

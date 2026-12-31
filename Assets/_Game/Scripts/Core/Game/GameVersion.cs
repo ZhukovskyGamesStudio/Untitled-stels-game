@@ -8,6 +8,6 @@ namespace Stealth.Game
     /// </summary>
     public static class GameVersion
     {
-        public const string Text = "0.2.0.0";
+        public const string Text = "0.2.1.0";
     }
 }

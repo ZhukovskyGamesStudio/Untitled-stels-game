@@ -38,6 +38,9 @@ namespace Stealth.Player
         /// <summary>Owner: asked to get out through the seat's own door (<see cref="Vehicles.CarDoor"/>), not to get up inside the car.</summary>
         bool m_OutByDoor;
 
+        /// <summary>Owner: taken from the seat to another place: there is no getting out beside the car.</summary>
+        internal void ForgetSeat() => (m_WasSeated, m_OutByDoor) = (false, false);
+
         /// <summary>
         /// Owner: sitting in the car the player is carried by it (looking around freely, turning with it); E gets up inside the
         /// van, or out on the car's side. The server decides the seats (<see cref="Vehicles.Car.SitServer"/>).
