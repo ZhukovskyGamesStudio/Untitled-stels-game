@@ -28,9 +28,10 @@ namespace Stealth.Game
 
         /// <summary>
         /// The longest a peer waits for its house's bounce light (RoomGIField.LightReady) before it says the house is
-        /// built: the car drives on and a new session stays black meanwhile (a hospital's solve took 12 s, 2026-12-14).
+        /// built: the car drives on and a new session stays black meanwhile (a hospital's solve took 12 s, 2026-12-14;
+        /// its lamp shadows after it are given to the graphics card a share a frame, up to half a minute in a big house at 30 frames a second).
         /// </summary>
-        public const float LightWait = 40f;
+        public const float LightWait = 60f;
 
         /// <summary>
         /// The longest a peer then waits for its rooms' reflection pictures (RoomProbeField.PicturesReady), taken a view a

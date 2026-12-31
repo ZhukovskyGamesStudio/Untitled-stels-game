@@ -92,7 +92,7 @@ case "${1:-}" in
     rm -f "$LOGS/tests.xml"
     scope="$(test_scope)"; [ "$scope" = ALL ] && scope=""
     cats=""; [ -n "$scope" ] && cats="$(python "$ROOT/Tools/test_scope.py" --format exclude)"   # (the reports and the asset scans)
-    unity_watched '[ -s "$LOGS/tests.xml" ]' -batchmode -nographics -projectPath "$P" -runTests -testPlatform EditMode \
+    unity_watched '[ -s "$LOGS/tests.xml" ]' -batchmode $([ -n "${GRAPHICS:-}" ] || echo -nographics) -projectPath "$P" -runTests -testPlatform EditMode \
       -testResults "$P/Logs/tests.xml" -logFile "$P/Logs/tests.log" ${FILTER:+-testFilter "$FILTER"} ${scope:+-assemblyNames "$scope"} ${cats:+-testCategory "$cats"}
     code=$?
     if [ "$code" -eq 99 ]; then grep -q '<test-run[^>]* failed="0"' "$LOGS/tests.xml" 2>/dev/null && code=0 || code=2; fi   # (the run's own count, not a fixture's)

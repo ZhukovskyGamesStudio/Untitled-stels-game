@@ -111,7 +111,7 @@ namespace Stealth.Level
         {
             internal Vector3Int Size;
             internal float Cell;
-            internal long Points;
+            internal long Points, Rays;
             internal float Megabytes;
             internal int Instances, Refused, RefusedMeshes, Fixtures, Frames, Rooms;
             /// <summary>Openings the doors' map was baked with, each counted from both its rooms (0: no doors' map); of them, with a door.</summary>
@@ -164,8 +164,9 @@ namespace Stealth.Level
             s_Baker = default;
             s_Table = default;
             s_Probe = default;
-            s_Jobs = default;
-            s_Next = s_Storey = default;
+            s_House.Clear();
+            s_Boxes.Clear();
+            s_Next = s_Storey = s_Pass = default;
             s_Begun = default;
             s_Stage = default;
             s_Run = default;
@@ -214,7 +215,7 @@ namespace Stealth.Level
 #endif
         }
 
-        /// <summary>Once a frame while a house stands: starts its bake when its furniture is merged, moves it on a box a frame, then keeps it to the lamps.</summary>
+        /// <summary>Once a frame while a house stands: starts its bake when its furniture is merged, moves it on a frame's share at a time, then keeps it to the lamps.</summary>
         public static void Step()
         {
 #if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
@@ -253,8 +254,10 @@ namespace Stealth.Level
         static LampBaker s_Baker;
         static Texture3D s_Table;
         static GraphicsBuffer s_Probe;
-        static List<LampBakeGrid.Box> s_Jobs;
-        static int s_Next, s_Storey;
+        // the house's own bake: the parts of the storey and pass in work (a pass of the kernel, then of the fill), the next of them
+        static readonly List<LampBakeGrid.Unit> s_House = new();
+        static readonly List<LampBakeGrid.Box> s_Boxes = new();
+        static int s_Next, s_Storey, s_Pass;
         static Stage s_Stage;
         static int s_Run;
         static bool s_Done;
@@ -326,7 +329,7 @@ namespace Stealth.Level
             s_Burning.Clear();
             s_FixtureLights.Clear();
             s_TableAt = -1;
-            s_Jobs = null;
+            s_House.Clear();
             s_Lamps.Clear();
             s_Fixtures.Clear();
             s_Runs.Clear();
@@ -375,7 +378,9 @@ namespace Stealth.Level
             lamps.RemoveAll(l => l == null); // (gone while the house was read)
             if (s_Baker.Instances == 0) { Fail("no mesh of the house can be read by a compute shader"); yield break; }
             s_Baker.Build();
-            if (FrameBudget.Over) yield return null;
+            s_Baker.Shrink();
+            FrameBudget.EndFrame();
+            yield return null;
             ListFixtures(lamps);
             Weigh(true);
             s_Baker.SetFixtures(s_Fixtures);
@@ -393,8 +398,8 @@ namespace Stealth.Level
                 Fixtures = s_Fixtures.Count, Rooms = s_Runs.Count, GatherMs = clock.Elapsed.TotalMilliseconds,
                 Sides = s_Sides.Count, Doored = s_Ways.Count(w => w.Door != null),
             };
-            s_Jobs = grid.Whole();
-            s_Next = s_Storey = 0;
+            s_House.Clear();
+            s_Next = s_Storey = s_Pass = 0;
             s_Stage = Stage.Baking;
             s_Frames = 0;
             s_Clock = System.Diagnostics.Stopwatch.StartNew();
@@ -419,6 +424,66 @@ namespace Stealth.Level
             }
         }
 
+        /// <summary>
+        /// What the house's bake gives the graphics card in a frame, in rays (about 5 ms of an RTX 3070): more than a room baked
+        /// anew gets, or a big hospital would take longer than the drive; eight times that behind the loading screen. A frame waits for what it was given: a storey at a time held the picture and the
+        /// voice for up to 0.7 s, two seconds of a drive in all (2026-12-31).
+        /// </summary>
+        static long FrameRays => FrameBudget.Covered ? 8_000_000 : 1_000_000;
+        /// <summary>New triangles whose structure is built in one frame (a trial: about as long on the card as <see cref="FrameRays"/>).</summary>
+        const long TrianglesAFrame = 300_000;
+
+        /// <summary>This frame's share of the house's bake. False: every storey is baked in every pass.</summary>
+        static bool BakeShare(LampBakeGrid grid)
+        {
+            long most = FrameRays;
+            for (long left = most; left > 0;)
+            {
+                if (s_Next >= s_House.Count)
+                {
+                    if (s_Pass >= s_Baker.Modes) (s_Storey, s_Pass) = (s_Storey + 1, 0);
+                    if (s_Storey >= grid.Floors)
+                    {
+                        s_Storey = s_Pass = s_Next = 0;
+                        s_Boxes.Clear();
+                        return false;
+                    }
+                    s_House.Clear();
+                    s_Baker.PlanWhole(s_Storey, s_Pass++, most / 2, s_House);
+                    s_Next = 0;
+                    continue;
+                }
+                var part = s_House[s_Next++];
+                s_Baker.Bake(part.Box, s_Pass - 1);
+                s_Report.Rays += part.Rays;
+                left -= System.Math.Max(part.Rays, UnitFloor);
+            }
+            return true;
+        }
+
+        /// <summary>This frame's share of the fill, a run over a whole storey after another (a point of a run: half a ray). False: all is filled.</summary>
+        static bool FillShare(LampBakeGrid grid)
+        {
+            long most = FrameRays;
+            for (long left = most; left > 0;)
+            {
+                if (s_Next >= s_Boxes.Count)
+                {
+                    if (s_Pass >= s_Baker.FillRuns) (s_Storey, s_Pass) = (s_Storey + 1, 0);
+                    if (s_Storey >= grid.Floors) return false;
+                    s_Boxes.Clear();
+                    LampBakeGrid.Split(grid.Storey(s_Storey), (int)most, s_Boxes);
+                    s_Pass++;
+                    s_Next = 0;
+                    continue;
+                }
+                var box = s_Boxes[s_Next++];
+                s_Baker.Fill(box, s_Pass - 1);
+                left -= System.Math.Max(box.Points / 2, UnitFloor);
+            }
+            return true;
+        }
+
         static void Advance(LevelLayout layout)
         {
             var grid = s_Baker.Grid;
@@ -426,13 +491,12 @@ namespace Stealth.Level
             {
                 case Stage.Baking:
                     s_Frames++;
-                    s_Baker.Bake(s_Jobs[s_Next++]);
-                    if (s_Next >= s_Jobs.Count) s_Stage = Stage.Filling;
+                    if (BakeShare(grid)) break;
+                    s_Stage = Stage.Filling;
                     break;
                 case Stage.Filling:
                     s_Frames++;
-                    s_Baker.Fill(new LampBakeGrid.Box(s_Storey++, Vector3Int.zero, new Vector3Int(grid.NX, grid.Layers, grid.NZ)));
-                    if (s_Storey < grid.Floors) break;
+                    if (FillShare(grid)) break;
                     // (the GPU has done all of it when it comes to hand this back: the map is shown only then)
                     s_Probe = new GraphicsBuffer(GraphicsBuffer.Target.Structured, 1, sizeof(uint)) { name = "LampBake done" };
                     s_Probe.SetData(new uint[1]);
@@ -446,8 +510,7 @@ namespace Stealth.Level
                     if (!s_Done) break;
                     s_Probe?.Dispose();
                     s_Probe = null;
-                    s_Baker.Shrink();
-                    s_Jobs = null;
+                    s_House.Clear();
                     s_Report.BakeMs = s_Clock.Elapsed.TotalMilliseconds;
                     s_Report.Frames = s_Frames;
                     Last = s_Report;
@@ -457,7 +520,7 @@ namespace Stealth.Level
                     Debug.Log($"[LampBake] house {layout.Seed}: {grid.NX} x {grid.NY} x {grid.NZ} points at {grid.Cell:0.###} m ({Last.Megabytes:0} MB), "
                         + $"{Last.Instances} submeshes of {Last.Triangles} triangles cast ({Last.Refused} of {Last.RefusedMeshes} meshes cannot be read and cast nothing), "
                         + $"{Last.Fixtures} fixtures in {Last.Rooms} rooms{(Last.Sides > 0 ? $", {Last.Sides} sides of openings ({Last.Doored} with a door)" : "")}; "
-                        + $"gathered and built in {Last.GatherMs:0} ms, baked in {Last.BakeMs:0} ms over {Last.Frames} frames");
+                        + $"gathered and built in {Last.GatherMs:0} ms, baked in {Last.BakeMs:0} ms over {Last.Frames} frames, {Last.Rays / 1e6:0} M rays");
                     break;
                 case Stage.Kept:
                     if (s_LampsAt != RoomLight.StateVersion && Weigh(false)) s_Baker.SetFixtures(s_Fixtures);
@@ -653,6 +716,11 @@ namespace Stealth.Level
                     if (m != null && m.renderQueue >= 3000) continue; // (glass, decals)
                     if (twice.Contains(r) && MeshBatcher.CastsSolid(m)) continue;
                     s_Baker.Add(mesh, start + s, r.localToWorldMatrix);
+                    if (s_Baker.Unbuilt < (FrameBudget.Covered ? 8 : 1) * TrianglesAFrame) continue;
+                    s_Baker.Build();
+                    FrameBudget.EndFrame(); // (the card has its share, however little this took here)
+                    yield return true;
+                    if (r == null) break; // (gone meanwhile)
                 }
             }
         }

@@ -89,7 +89,9 @@ namespace Stealth.Tests
             foreach (int most in new[] { 1 << 20, 5000, 700, 30 })
             {
                 var taken = new int[grid.NX * grid.NY * grid.NZ];
-                foreach (var box in grid.Whole(most))
+                var boxes = new List<LampBakeGrid.Box>();
+                for (int f = 0; f < grid.Floors; f++) LampBakeGrid.Split(grid.Storey(f), most, boxes);
+                foreach (var box in boxes)
                 {
                     Assert.IsTrue(box.Points <= most || (box.Size.y == 1 && box.Size.z == 1), $"{box} over {most}");
                     for (int y = 0; y < box.Size.y; y++)
@@ -254,6 +256,29 @@ namespace Stealth.Tests
             Assert.AreEqual(open, Under(room, true), open * 1e-3f, "with the baked map: the probes carry it whole, the map hides it");
         }
 
+        /// <summary>Every storey of the baker's house in every pass, in small parts, and filled, as the game bakes it a share a frame.</summary>
+        internal static void BakeWhole(LampBaker baker)
+        {
+            var parts = new List<LampBakeGrid.Unit>();
+            var boxes = new List<LampBakeGrid.Box>();
+            for (int f = 0; f < baker.Grid.Floors; f++)
+            {
+                for (int mode = 0; mode < baker.Modes; mode++)
+                {
+                    parts.Clear();
+                    baker.PlanWhole(f, mode, 100_000, parts);
+                    long points = 0;
+                    foreach (var part in parts) points += part.Box.Points;
+                    Assert.AreEqual(baker.Grid.Storey(f).Points, points, "every point of the storey, also of no room");
+                    foreach (var part in parts) baker.Bake(part.Box, mode);
+                }
+                LampBakeGrid.Split(baker.Grid.Storey(f), 3000, boxes);
+                for (int run = 0; run < baker.FillRuns; run++)
+                    foreach (var box in boxes) baker.Fill(box, run);
+                boxes.Clear();
+            }
+        }
+
         static Mesh Box(Vector3 min, Vector3 max)
         {
             var d = max - min;
@@ -312,7 +337,7 @@ namespace Stealth.Tests
             {
                 baker.Add(floor, 0, Matrix4x4.identity);
                 baker.Add(box, 0, Matrix4x4.identity);
-                baker.Build(1 << 16);
+                baker.Build();
                 baker.SetFixtures(new[] { new LampBaker.Fixture { Face = new Vector3(2f, 2.7f, 2f), HalfX = 0.58f, HalfZ = 0.28f, Weight = 1f, Room = 0 } });
                 baker.Shrink();
                 baker.See(eye + Vector3.up, depth, 0);
@@ -365,13 +390,17 @@ namespace Stealth.Tests
             var baker = new LampBaker(kit, grid, plan);
             try
             {
+                // (the structure in two goes, as a big house's: what was built first is still there after the second)
                 Assert.IsTrue(baker.Add(floor, 0, Matrix4x4.identity));
+                Assert.AreEqual(12, baker.Unbuilt);
+                baker.Build();
+                Assert.AreEqual(0, baker.Unbuilt);
+                Assert.IsTrue(baker.Add(floor, 0, Matrix4x4.Translate(new Vector3(0f, -5f, 0f))));
+                Assert.AreEqual(0, baker.Unbuilt, "the same mesh in another place needs no structure of its own");
                 Assert.IsTrue(baker.Add(table, 0, Matrix4x4.identity));
-                baker.Build(1 << 16);
+                baker.Build();
                 baker.SetFixtures(new[] { new LampBaker.Fixture { Face = new Vector3(2f, 2.7f, 2f), HalfX = 0.58f, HalfZ = 0.28f, Weight = 1f, Room = 0 } });
-                foreach (var box in grid.Whole(1 << 16)) baker.Bake(box);
-                var whole = new LampBakeGrid.Box(0, Vector3Int.zero, new Vector3Int(grid.NX, grid.Layers, grid.NZ));
-                baker.Fill(whole);
+                BakeWhole(baker);
                 var request = AsyncGPUReadback.Request(baker.Map, 0, 0, grid.NX, 0, grid.NY, 0, grid.NZ);
                 request.WaitForCompletion();
                 Assert.IsFalse(request.hasError, "the map could not be read back");

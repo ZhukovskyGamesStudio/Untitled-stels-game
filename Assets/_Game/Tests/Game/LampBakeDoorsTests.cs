@@ -364,13 +364,12 @@ namespace Stealth.Tests
             try
             {
                 foreach (var mesh in meshes) Assert.IsTrue(baker.Add(mesh, 0, Matrix4x4.identity));
-                baker.Build(1 << 16);
+                baker.Build();
                 baker.SetFixtures(new[] { new LampBaker.Fixture { Face = new Vector3(6f, 2.7f, 2f), HalfX = 0.58f, HalfZ = 0.28f, Weight = 1f, Room = 1, Range = 10f } });
                 var sides = LampBakeDoors.Sides(house);
                 LampBakeDoors.Bytes(sides, new Dictionary<int, byte> { [0] = 1, [1] = 2 });
                 baker.SetDoors(sides);
-                foreach (var box in grid.Whole(1 << 16)) baker.Bake(box);
-                baker.Fill(new LampBakeGrid.Box(0, Vector3Int.zero, new Vector3Int(grid.NX, grid.Layers, grid.NZ)));
+                LampBakeTests.BakeWhole(baker);
                 var request = AsyncGPUReadback.Request(baker.DoorMap, 0, 0, grid.NX, 0, grid.NY, 0, grid.NZ);
                 request.WaitForCompletion();
                 Assert.IsFalse(request.hasError, "the doors' map could not be read back");
@@ -471,15 +470,14 @@ namespace Stealth.Tests
             try
             {
                 foreach (var mesh in meshes) Assert.IsTrue(baker.Add(mesh, 0, Matrix4x4.identity));
-                baker.Build(1 << 16);
+                baker.Build();
                 // (the one behind the doorway at z 1.25 burns twice as bright: it is the strongest between them)
                 LampBaker.Fixture Lamp(float z, float weight) => new() { Face = new Vector3(5f, 2.7f, z), HalfX = 0.28f, HalfZ = 0.28f, Weight = weight, Room = 1, Range = 10f };
                 baker.SetFixtures(new[] { Lamp(0.8f, 1f), Lamp(3.2f, 0.5f) });
                 var sides = LampBakeDoors.Sides(house);
                 LampBakeDoors.Bytes(sides, new Dictionary<int, byte> { [0] = 1, [1] = 2 });
                 baker.SetDoors(sides);
-                foreach (var box in grid.Whole(1 << 16)) baker.Bake(box);
-                baker.Fill(new LampBakeGrid.Box(0, Vector3Int.zero, new Vector3Int(grid.NX, grid.Layers, grid.NZ)));
+                LampBakeTests.BakeWhole(baker);
                 byte near = sides.First(s => s.Room == 0 && s.Centre.y < 2f).Byte, far = sides.First(s => s.Room == 0 && s.Centre.y > 2f).Byte;
                 Assert.AreNotEqual(near, far);
                 void Check(string when)

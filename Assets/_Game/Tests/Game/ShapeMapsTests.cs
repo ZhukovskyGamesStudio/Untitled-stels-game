@@ -14,6 +14,17 @@ namespace Stealth.Tests
     /// </summary>
     public class ShapeMapsTests
     {
+        [Test]
+        public void TheMapsHaveRoomForABigHouseFromTheStart()
+        {
+            int start = ShapeLibrary.CapacityFor(0);
+            Assert.GreaterOrEqual(start, 100, "a hospital's models, the car and the team: no growth on a drive");
+            Assert.AreEqual(start, ShapeLibrary.CapacityFor(start));
+            int more = ShapeLibrary.CapacityFor(start + 1);
+            Assert.Greater(more, start + 8, "a growth is a long frame: it brings room for many");
+            Assert.AreEqual(more, ShapeLibrary.CapacityFor(more), "and is not asked for again before that room is full");
+        }
+
         const string Textures = "Assets/_Game/Art/Textures/Shapes";
 
         static ShapeLibrary Library => AssetDatabase.LoadAssetAtPath<ShapeLibrary>("Assets/_Game/Data/ShapeLibrary.asset");

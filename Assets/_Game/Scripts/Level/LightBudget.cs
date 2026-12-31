@@ -666,7 +666,7 @@ namespace Stealth.Level
             lbScreensMark.Dispose();
             var lbFillMark = s_LbFill.Auto();
             (m_Fill ??= new RoomGIField()).Tick(Time.time); // (and the soft light its lamps leave in their rooms)
-            LampBake.Step(); // (the house's baked lamp shadows: a box of its grid a frame, then kept to the lamps)
+            LampBake.Step(); // (the house's baked lamp shadows: a share of its grid a frame, then kept to the lamps)
             lbFillMark.Dispose();
             var lbMetMark = s_LbMet.Auto();
             TakeMet();

@@ -19,8 +19,6 @@ namespace Stealth.Level
         public const long MostPoints = 32_000_000;
         /// <summary>How much coarser the cell gets at each try.</summary>
         public const float Coarser = 1.25f;
-        /// <summary>The most points one dispatch of the kernel takes (its scratch buffer is as long).</summary>
-        public const int MostInADispatch = 1 << 20;
         /// <summary>How far off a surface its place in the map is read, in cells: between the points beside it, none inside it.</summary>
         public const float ReadOff = 0.5f;
         /// <summary>How far round a room its points are baked anew when its lamps change: the walls' points that took their value from the room's.</summary>
@@ -100,15 +98,10 @@ namespace Stealth.Level
             return w < 1e-4f ? stored.x : (wy * stored.x + wx * stored.y + wz * stored.z) / w;
         }
 
-        /// <summary>The whole grid in boxes the kernel takes one a dispatch: a storey's layers together while they fit, else rows along z.</summary>
-        public List<Box> Whole(int most = MostInADispatch)
-        {
-            var boxes = new List<Box>();
-            for (int f = 0; f < Floors; f++) Split(new Box(f, Vector3Int.zero, new Vector3Int(NX, Layers, NZ)), most, boxes);
-            return boxes;
-        }
+        /// <summary>All of a storey's points.</summary>
+        public Box Storey(int storey) => new(storey, Vector3Int.zero, new Vector3Int(NX, Layers, NZ));
 
-        /// <summary>A box in pieces of at most <paramref name="most"/> points (a single row along x is never cut).</summary>
+        /// <summary>A box in pieces of at most <paramref name="most"/> points, a storey's layers together while they fit, else rows along z (a single row along x is never cut).</summary>
         public static void Split(Box box, int most, List<Box> into)
         {
             if (box.Points <= 0) return;

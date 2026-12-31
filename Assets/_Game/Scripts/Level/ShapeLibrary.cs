@@ -161,8 +161,15 @@ namespace Stealth.Level
         static int s_Capacity;
         static float s_NextSweep;
 
-        /// <summary>Slots are added this many at a time when the arrays grow (each is a copy of the arrays on the card).</summary>
-        const int GrowBy = 16;
+        /// <summary>
+        /// The slots the arrays are made with, behind the launch's loading screen: what a big hospital shows (97 measured) beside the car
+        /// and the team. They never shrink, so a smaller start saved nothing after the first big
+        /// house — and each growth sends arrays of hundreds of megabytes to the card, empty: four of them froze a drive for
+        /// four seconds in all (2026-12-31).
+        /// </summary>
+        const int Reserved = 128;
+        /// <summary>Slots are added this many at a time when a house shows more than that.</summary>
+        const int GrowBy = 32;
         /// <summary>Pictures loading at once.</summary>
         const int InFlight = 12;
 
@@ -266,13 +273,17 @@ namespace Stealth.Level
             s_ArraySkip = s_Skip;
             foreach (var slot in s_Slots)
                 if (!slot.Free && !slot.Loading) slot.Ready = false;
-            Grow(lib, Mathf.Max(s_Slots.Count, GrowBy));
+            Grow(lib, s_Slots.Count);
         }
 
-        /// <summary>Bigger arrays (whole steps of <see cref="GrowBy"/>): what is in copied over on the card, the new slots neutral.</summary>
+        /// <summary>The slots the arrays are made with to hold <paramref name="needed"/> models: <see cref="Reserved"/>, then whole steps of <see cref="GrowBy"/>.</summary>
+        internal static int CapacityFor(int needed) => needed <= Reserved ? Reserved : Reserved + (needed - Reserved + GrowBy - 1) / GrowBy * GrowBy;
+
+        /// <summary>Bigger arrays (<see cref="CapacityFor"/>): what is in copied over on the card, the new slots neutral.</summary>
         static void Grow(ShapeLibrary lib, int needed)
         {
-            int capacity = (needed + GrowBy - 1) / GrowBy * GrowBy;
+            int capacity = CapacityFor(needed);
+            if (s_Capacity > 0) Debug.Log($"[Shapes] the models' maps need more room: {s_Capacity} → {capacity} slots (a long frame)");
             var normals = Make(lib.NeutralNormal, "ShapeNormals", capacity);
             var masks = Make(lib.NeutralMask, "ShapeMasks", capacity);
             for (int k = 0; k < capacity; k++)
@@ -292,13 +303,13 @@ namespace Stealth.Level
         {
             int skip = Mathf.Clamp(s_ArraySkip, 0, Mathf.Max(0, like.mipmapCount - 3)); // (blocks of 4 pixels: the last levels stay)
             var array = new Texture2DArray(Mathf.Max(1, like.width >> skip), Mathf.Max(1, like.height >> skip), depth, like.graphicsFormat,
-                TextureCreationFlags.MipChain, like.mipmapCount - skip)
+                TextureCreationFlags.MipChain | TextureCreationFlags.DontUploadUponCreate | TextureCreationFlags.DontInitializePixels, like.mipmapCount - skip)
             {
                 name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, hideFlags = HideFlags.HideAndDontSave,
             };
             // An array made in code keeps a copy of itself in system memory, as big as the card's, that nothing here ever
             // fills (the slices are copied card to card): let go of it before the copies (Apply after them would send
-            // that empty copy over them).
+            // that empty copy over them). It is not sent to the card at birth as well, nor cleared: every slot is written next.
             array.Apply(false, true);
             return array;
         }

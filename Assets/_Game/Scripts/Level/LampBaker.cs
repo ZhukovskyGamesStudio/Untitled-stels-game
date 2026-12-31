@@ -32,7 +32,7 @@ namespace Stealth.Level
 
         /// <summary>Rays a fixture from a point at the most: a 4 × 4 grid over its face (the measured design; see <see cref="RaysOf"/>).</summary>
         public const int Rays = 16;
-        /// <summary>The points one dispatch takes when a room is baked anew (the scratch kept for it is 256 bytes a point).</summary>
+        /// <summary>The most points one dispatch takes (the scratch kept for it is 256 bytes a point).</summary>
         public const int RoomDispatch = 1 << 16;
         /// <summary>Rays that look for a solid round a point before any goes to a fixture (the kernel's six axes).</summary>
         public const int Probes = 6;
@@ -59,6 +59,7 @@ namespace Stealth.Level
         IRayTracingShader m_Shader;
         IRayTracingAccelStruct m_Accel;
         readonly Dictionary<Mesh, bool> m_Meshes = new();
+        readonly HashSet<(Mesh, int)> m_Structured = new(); // (the submeshes that have a structure, or get one with the next Build)
         GraphicsBuffer m_Scratch, m_Fixtures, m_Cells, m_Sides, m_CellSides, m_Kind;
         // (a storey's plan cells for a room baked anew — what PlanAnew made of them, and the same on the device: 2 baked, 1 marked again, 0 not touched)
         readonly uint[] m_KindData;
@@ -158,7 +159,9 @@ namespace Stealth.Level
             }
             m_Accel.AddInstance(new MeshInstanceDesc(mesh, submesh) { localToWorldMatrix = localToWorld, instanceID = m_NextId++, enableTriangleCulling = false });
             Instances++;
-            Triangles += mesh.GetIndexCount(submesh) / 3;
+            long triangles = mesh.GetIndexCount(submesh) / 3;
+            Triangles += triangles;
+            if (m_Structured.Add((mesh, submesh))) Unbuilt += triangles; // (the same mesh again is the same structure in another place)
             return true;
         }
 
@@ -179,17 +182,24 @@ namespace Stealth.Level
             catch (Exception) { return false; } // (the engine refuses a mesh that lives on the GPU alone)
         }
 
-        /// <summary>The structure of what was added, built on the GPU; after it boxes of up to <paramref name="dispatch"/> points can be baked.</summary>
-        public void Build(int dispatch = LampBakeGrid.MostInADispatch)
+        /// <summary>Triangles added since the last <see cref="Build"/> whose structure the next one builds.</summary>
+        public long Unbuilt { get; private set; }
+
+        /// <summary>
+        /// The structure of what was added since the last time, built on the GPU (a big house's in several goes: whole, it
+        /// held the picture for most of a second); after the last, boxes of up to <see cref="RoomDispatch"/> points can be baked.
+        /// </summary>
+        public void Build()
         {
+            Unbuilt = 0;
             m_Scratch?.Dispose();
-            m_Scratch = RayTracingHelper.CreateScratchBufferForBuildAndDispatch(m_Accel, m_Shader, (uint)Mathf.Max(dispatch, 1), 1, 1);
+            m_Scratch = RayTracingHelper.CreateScratchBufferForBuildAndDispatch(m_Accel, m_Shader, RoomDispatch, 1, 1);
             using var cmd = new CommandBuffer { name = "LampBake structure" };
             m_Accel.Build(cmd, m_Scratch);
             Graphics.ExecuteCommandBuffer(cmd);
         }
 
-        /// <summary>The whole map is baked: the scratch shrinks to what a room baked anew takes (the first is 256 MB a million points).</summary>
+        /// <summary>The structure is built: the scratch shrinks to what a dispatch takes.</summary>
         public void Shrink()
         {
             m_Scratch?.Dispose();
@@ -291,11 +301,43 @@ namespace Stealth.Level
             m_CellSides.SetData(cells);
         }
 
-        /// <summary>Bakes a box of points (no more than the structure was built for, or after <see cref="Shrink"/> <see cref="RoomDispatch"/>).</summary>
-        public void Bake(LampBakeGrid.Box box)
+        /// <summary>The house's maps: the rooms' own fixtures and, with doors, the light through the openings (a pass of the kernel each).</summary>
+        public int Modes => m_DoorMap != null ? 2 : 1;
+
+        /// <summary>
+        /// A storey of the whole house in one pass, in parts of about <paramref name="most"/> rays (<see cref="LampBakeGrid.Units"/>):
+        /// every point of it once, a tile counted by the rooms its plan cells are of (<see cref="RaysAPoint"/>); a point the
+        /// kernel passes by — of no room, of a room with nothing in this pass — by a sixteenth of a ray.
+        /// </summary>
+        public void PlanWhole(int storey, int mode, long most, List<LampBakeGrid.Unit> into)
         {
+            float per = HousePlan.Res / m_Grid.Cell; // (grid points a plan cell)
+            var rooms = new Dictionary<int, int>();
+            long RaysALayer(int x0, int z0, int sx, int sz)
+            {
+                rooms.Clear();
+                int cells = 0;
+                int cx1 = Mathf.FloorToInt((x0 + sx - 0.5f) / per), cz1 = Mathf.FloorToInt((z0 + sz - 0.5f) / per);
+                for (int cz = Mathf.FloorToInt((z0 + 0.5f) / per); cz <= cz1; cz++)
+                    for (int cx = Mathf.FloorToInt((x0 + 0.5f) / per); cx <= cx1; cx++, cells++)
+                    {
+                        int room = m_Plan.RoomAt(storey, cx, cz);
+                        if (Bakes(room, mode)) rooms[room] = rooms.TryGetValue(room, out int n) ? n + 1 : 1;
+                    }
+                var area = new Rect(m_Grid.Origin.x + x0 * m_Grid.Cell, m_Grid.Origin.y + z0 * m_Grid.Cell, sx * m_Grid.Cell, sz * m_Grid.Cell);
+                long rays = 0;
+                foreach (var kv in rooms) rays += kv.Value * RaysAPoint(kv.Key, mode, area);
+                return rays * sx * sz / Mathf.Max(1, cells) + sx * sz / 16 + 1; // (never nothing: a part that costs nothing is left out)
+            }
+            LampBakeGrid.Units(m_Grid.Storey(storey), Mathf.Max(1, Mathf.RoundToInt(8 * per)), RaysALayer, most, RoomDispatch, into);
+        }
+
+        /// <summary>Bakes a part of the house in one pass (<see cref="PlanWhole"/>): no more than <see cref="RoomDispatch"/> points.</summary>
+        public void Bake(LampBakeGrid.Box box, int mode)
+        {
+            if (box.Points <= 0) return;
             using var cmd = new CommandBuffer { name = "LampBake" };
-            Bake(cmd, box);
+            Bake(cmd, box, mode, mode == 1 ? m_DoorMap : m_Map, box.Storey * m_Grid.Layers, -1);
             Graphics.ExecuteCommandBuffer(cmd);
         }
 
@@ -363,11 +405,23 @@ namespace Stealth.Level
             m_Shader.SetTextureParam(cmd, OutId, into);
         }
 
-        /// <summary>Gives the points of a box that have no value their neighbours' (twice over), and the rest of them a full share.</summary>
-        public void Fill(LampBakeGrid.Box box)
+        /// <summary>The runs a storey's <see cref="Fill(LampBakeGrid.Box,int)"/> takes: two a map.</summary>
+        public int FillRuns => 2 * Modes;
+
+        /// <summary>
+        /// Gives the points of a baked storey that have no value their neighbours' (twice over), and the rest of them a full
+        /// share: a part of one of its <see cref="FillRuns"/> runs. A run goes over the whole storey, in any parts, before
+        /// the next begins (each reads what the one before it wrote, a point round itself).
+        /// </summary>
+        public void Fill(LampBakeGrid.Box box, int run)
         {
+            if (box.Points <= 0) return;
+            int slab = box.Storey * m_Grid.Layers;
+            bool ids = run >= 2;
+            var map = ids ? m_DoorMap : m_Map;
             using var cmd = new CommandBuffer { name = "LampBake fill" };
-            Fill(cmd, box);
+            if (run % 2 == 0) FillPass(cmd, map, slab, m_Slab, 0, box, false, ids, -1, false);
+            else FillPass(cmd, m_Slab, 0, map, slab, box, true, ids, -1, false);
             Graphics.ExecuteCommandBuffer(cmd);
         }
 

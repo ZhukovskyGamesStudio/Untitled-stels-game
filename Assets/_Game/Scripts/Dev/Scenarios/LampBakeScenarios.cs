@@ -58,7 +58,7 @@ namespace Stealth.Dev
             float t0 = Time.realtimeSinceStartup;
             while ((ActiveLevel.Layout == null || ActiveLevel.Layout == before) && Time.realtimeSinceStartup - t0 < 60f) yield return null;
             t0 = Time.realtimeSinceStartup;
-            // (the props and the decor are merged in budgeted steps after the house stands, its light is solved off the main thread, its lamp shadows baked a box a frame)
+            // (the props and the decor are merged in budgeted steps after the house stands, its light is solved off the main thread, its lamp shadows baked a share a frame)
             while (!(ActiveLevel.Ready && PropBatches.Complete && ActiveLevel.Layout != null && RoomGIField.LightReady(ActiveLevel.Layout.Seed)) && Time.realtimeSinceStartup - t0 < 150f) yield return null;
             yield return new WaitForSeconds(6f); // (the pictures taken at load)
             var l = ActiveLevel.Layout;
