@@ -151,6 +151,7 @@ namespace Stealth.Configs
                 foreach (var o in m_Wanted)
                     if (m_Held.TryGetValue(o, out var h) && h.Loading()) { loading = true; break; }
                 if (!loading) yield break;
+                Level.FrameBudget.EndFrame();
                 yield return true;
             }
         }

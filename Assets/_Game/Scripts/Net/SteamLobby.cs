@@ -26,10 +26,6 @@ namespace Stealth.Net
         static string BuildId => Application.buildGUID;
 
 #if !DISABLESTEAMWORKS
-        CallResult<LobbyCreated_t> m_Created;
-        Callback<GameLobbyJoinRequested_t> m_JoinRequested;
-        Callback<LobbyEnter_t> m_Entered;
-        Callback<LobbyDataUpdate_t> m_DataUpdated;
         float m_NextPlayerCount;
 
         void Awake() => Instance = this;
@@ -37,10 +33,9 @@ namespace Stealth.Net
         void Start()
         {
             if (!SteamManager.Initialized) return;
-            m_Created = CallResult<LobbyCreated_t>.Create(OnLobbyCreated);
-            m_JoinRequested = Callback<GameLobbyJoinRequested_t>.Create(OnJoinRequested);
-            m_Entered = Callback<LobbyEnter_t>.Create(OnLobbyEntered);
-            m_DataUpdated = Callback<LobbyDataUpdate_t>.Create(OnLobbyData);
+            SteamManager.Pump.JoinRequested = OnJoinRequested;
+            SteamManager.Pump.LobbyEntered = OnLobbyEntered;
+            SteamManager.Pump.LobbyData = OnLobbyData;
 
             // Launched by accepting an invite while the game was closed: "+connect_lobby <id>".
             var args = System.Environment.GetCommandLineArgs();
@@ -58,19 +53,22 @@ namespace Stealth.Net
             if (!SteamManager.Initialized || !InLobby || Time.unscaledTime < m_NextPlayerCount) return;
             m_NextPlayerCount = Time.unscaledTime + 2f;
             var lobby = new CSteamID(LobbyId);
-            if (SteamMatchmaking.GetLobbyOwner(lobby) == SteamUser.GetSteamID())
+            var state = Session.Launcher?.Lobby;
+            int here = state?.Here ?? -1;
+            string team = state?.Team ?? "";
+            SteamManager.Pump.Post(() => // (these calls have stood waiting for Steam up to 0.8 s)
             {
-                var state = Session.Launcher?.Lobby;
-                SteamMatchmaking.SetLobbyData(lobby, "players", (state != null ? state.Here : SteamMatchmaking.GetNumLobbyMembers(lobby)).ToString());
-                SteamMatchmaking.SetLobbyData(lobby, "team", state != null ? state.Team : "");
-            }
+                if (SteamMatchmaking.GetLobbyOwner(lobby) != SteamUser.GetSteamID()) return;
+                SteamMatchmaking.SetLobbyData(lobby, "players", (here >= 0 ? here : SteamMatchmaking.GetNumLobbyMembers(lobby)).ToString());
+                SteamMatchmaking.SetLobbyData(lobby, "team", team);
+            });
         }
 
         public void HostLobby()
         {
             if (!SteamManager.Initialized) return;
             GameNetwork.Instance.SetStatus(Loc.T("net.lobby_creating"));
-            m_Created.Set(SteamMatchmaking.CreateLobby(ELobbyType.k_ELobbyTypeFriendsOnly, LobbyState.MaxPlayers));
+            SteamManager.Pump.CreateLobby(ELobbyType.k_ELobbyTypeFriendsOnly, LobbyState.MaxPlayers, OnLobbyCreated);
         }
 
         public void JoinLobby(ulong lobby)

@@ -44,7 +44,9 @@ namespace Stealth.Game
             HideShelterMap(layout, free, parts, hideRng);
             int total = 0;
             var lootSettings = GameManager.HouseLevel.Loot;
-            var planned = LootPlanner.Plan(layout, rng, lootSettings, m_Game.Run.LootFor(layout.LevelIndex, layout.Players), GameManager.HouseLevel.Security.Danger);
+            List<LootPlanner.Loot> planned = null;
+            var (worth, danger) = (m_Game.Run.LootFor(layout.LevelIndex, layout.Players), GameManager.HouseLevel.Security.Danger);
+            foreach (var step in FrameBudget.Await(System.Threading.Tasks.Task.Run(() => planned = LootPlanner.Plan(layout, rng, lootSettings, worth, danger)))) yield return step;
             int toHide = Mathf.RoundToInt(planned.Count * lootSettings.InStorageShare), hidden = 0, left = planned.Count;
             var holding = new HashSet<int>(); // the pieces with something in them (the others first)
             foreach (var loot in planned)
@@ -68,8 +70,13 @@ namespace Stealth.Game
             SpotSet SpotsOf(PropKind kind) => m_Game.Art != null && m_Game.Art.Prop(kind) is { } prefab ? prefab.GetComponent<PropSpots>()?.Set : null;
             // (in the spot's pose: a book upright among the grey ones, a magazine leaning in its slot; every peer hid the grey stand-in there — LevelBuilder)
             foreach (var thing in PropDressing.Plan(layout, PropDressing.Stream(layout), lootSettings.Dressing, SpotsOf))
+            {
+                if (FrameBudget.Over) yield return true;
                 total += m_Game.SpawnItemServer(thing.Shape, ItemCatalog.FreshColor(thing.Shape, 0), thing.Position, thing.Rotation).Value;
+            }
+            if (FrameBudget.Over) yield return true;
             total += m_Game.Features.SpawnFeatures(layout);
+            if (FrameBudget.Over) yield return true;
             total += m_Game.Crafting.SpawnCraftingLoot(layout, seed, planned);
             m_Game.CampSite.SpawnReactorPartServer(layout, seed, planned); // not in the total: not fuel worth carrying
             yield return true;
@@ -99,6 +106,7 @@ namespace Stealth.Game
             foreach (var spot in layout.LaserSpots)
             {
                 var doorway = layout.Doorways[spot.Doorway];
+                if (FrameBudget.Over) yield return true;
                 m_Game.Spawned.Add(Session.Spawn(m_Game.LaserPrefab, doorway.Position, doorway.Rotation,
                     go => go.GetComponent<LaserGate>().Configure(spot.Kind, LevelMetrics.ClearWidth(LevelMetrics.DoorWidth))));
             }

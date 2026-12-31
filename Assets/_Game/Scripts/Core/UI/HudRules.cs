@@ -190,7 +190,7 @@ namespace Stealth.UI
         /// spawn point to the real one) and, in the sewer, the car is there; <paramref name="waited"/> — seconds it has been black.
         /// </summary>
         /// <remarks>
-        /// <paramref name="lit"/>: a house's bounce light is solved — it stays black for that too, up to
+        /// <paramref name="lit"/>: a house's bounce light is solved and its rooms' reflections taken — it stays black for that too, up to
         /// <see cref="LightGiveUp"/> (the ceilings light up seconds after the house stood: not seen any more).
         /// </remarks>
         public static bool StillLoading(bool hasPlayer, bool placed, bool inSewer, bool carHere, float waited, bool lit = true) =>

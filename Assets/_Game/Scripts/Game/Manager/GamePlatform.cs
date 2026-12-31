@@ -76,7 +76,7 @@ namespace Stealth.Game
             var layout = ActiveLevel.Layout;
             if (h.Build != null)
             {
-                if (GameArrival.Step(h.Build)) return;
+                if (GameArrival.Step(h.Build, budget: true)) return;
                 h.Build = null;
                 GoOnVisit(h, layout);
                 return;
@@ -98,8 +98,11 @@ namespace Stealth.Game
 
         IEnumerable<bool> Steps(LevelLayout layout, GameObject root)
         {
-            yield return true; // (the loading screen first)
-            yield return true;
+            for (int i = 0; i < 2; i++) // (the loading screen first)
+            {
+                FrameBudget.EndFrame();
+                yield return true;
+            }
             foreach (var step in BuildSteps(layout, root)) yield return step;
             FrameBudget.Begin(HouseStep.Style);
             foreach (var step in VisualStyles.ReapplySteps()) yield return step; // the style on the new pieces

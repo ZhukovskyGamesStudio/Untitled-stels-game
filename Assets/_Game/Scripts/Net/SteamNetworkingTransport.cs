@@ -61,7 +61,6 @@ namespace Stealth.Net
         readonly Dictionary<ulong, SteamReassembly> m_Reassembly = new();
         byte[] m_SendBuffer = new byte[2048];
         byte[] m_ReceiveBuffer = new byte[2048];
-        Callback<SteamNetConnectionStatusChangedCallback_t> m_StatusCallback;
         HSteamListenSocket m_Listen = HSteamListenSocket.Invalid;
         HSteamNetConnection m_ServerConn = HSteamNetConnection.Invalid;
         bool m_IsServer;
@@ -70,8 +69,7 @@ namespace Stealth.Net
         public override void Initialize(NetworkManager networkManager = null)
         {
             m_Events.Clear();
-            if (SteamManager.Initialized && m_StatusCallback == null)
-                m_StatusCallback = Callback<SteamNetConnectionStatusChangedCallback_t>.Create(OnConnectionStatusChanged);
+            if (SteamManager.Pump != null) SteamManager.Pump.ConnectionChanged = OnConnectionStatusChanged;
         }
 
         public override bool StartServer()

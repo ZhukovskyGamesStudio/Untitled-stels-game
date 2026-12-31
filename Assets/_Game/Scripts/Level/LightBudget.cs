@@ -302,7 +302,9 @@ namespace Stealth.Level
             if (ssao != null && ssao.isActive) { ssao.SetActive(false); m_SsaoMuted = true; }
             MuteEyeGlow();
             MuteSky();
+            RoomCulling.Lend(camera.transform.position, camera.farClipPlane); // (before the lamps' faces go out of it)
             HideLampFaces(camera);
+            m_Probes.NoteFace();
             VisualStyles.DrawFromInside(true);
             VisualStyles.HoldForEye(false); // (a room's picture is light, not what the eye is used to: it is shown later, from anywhere)
             // Nor what somebody carries — the player's own flashlight, a friend's, a robot's beam: the picture stays when they are gone.
@@ -453,6 +455,7 @@ namespace Stealth.Level
             m_MirrorMuted.Clear();
             foreach (var face in m_FacesHidden) if (face != null) face.forceRenderingOff = false;
             m_FacesHidden.Clear();
+            RoomCulling.GiveBack();
             foreach (var (light, shadows, mask) in m_Muted)
                 if (light != null)
                 {
@@ -692,7 +695,7 @@ namespace Stealth.Level
             bool onePath = LampBake.OnePathNow;
             if (onePath != m_OnePath) m_NextSort = 0f;
             m_OnePath = onePath;
-            if (RoomCulling.ShownVersion != m_ShownVersion && !priming) m_Probes.ShowNear(eye);
+            if (RoomCulling.ShownVersion != m_ShownVersion && !(priming && FrameBudget.Covered)) m_Probes.ShowNear(eye);
             m_ShownVersion = RoomCulling.ShownVersion;
             if (Time.time < m_NextSort) return;
             m_NextSort = Time.time + 0.2f;
@@ -701,7 +704,7 @@ namespace Stealth.Level
             EquipmentLight.Tick(eye); // (the equipment's working lights: only those of the rooms in view, near the eye)
             lbContactEquipmentMark.Dispose();
             var lbProbesMark = s_LbProbes.Auto();
-            if (!priming) m_Probes.Tick(Time.time, eye); // (the rooms' reflections: one picture at a time, near the camera)
+            if (!(priming && FrameBudget.Covered)) m_Probes.Tick(Time.time, eye); // (the rooms' reflections: one picture at a time, near the camera)
             lbProbesMark.Dispose();
             var lbSortMark = s_LbSort.Auto();
             m_Order.Clear();

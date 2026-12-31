@@ -642,7 +642,7 @@ namespace Stealth.Level
                 long seeFrom = System.Diagnostics.Stopwatch.GetTimestamp();
                 var seen = new long[((long)n * n + 63) / 64];
                 long pairs = 0;
-                System.Threading.Tasks.Parallel.For(0, n, i =>
+                System.Threading.Tasks.Parallel.For(0, n, BackgroundCores.Options, i =>
                 {
                     int count = 0;
                     for (int j = i + 1; j < n; j++)
@@ -662,7 +662,7 @@ namespace Stealth.Level
                 m_PairCount = pairs;
                 var probeSeen = new long[((long)probes * n + 63) / 64];
                 long sights = 0;
-                System.Threading.Tasks.Parallel.For(0, probes, k =>
+                System.Threading.Tasks.Parallel.For(0, probes, BackgroundCores.Options, k =>
                 {
                     int count = 0;
                     if (m_ProbeFrom != null && m_ProbeFrom[k] >= 0) return; // (never gathers: takes a free probe's light)
@@ -876,7 +876,7 @@ namespace Stealth.Level
                         if (measures) to[count * n + i] = pi.Link >= 0 ? Vector3.zero : Vector3.Scale(Vector3.one + sum[count], pi.Albedo);
                     }
                     if (wide)
-                        System.Threading.Tasks.Parallel.For(0, n, () => new Vector3[slots], (i, _, sum) => { Row(i, sum); return sum; }, _ => { });
+                        System.Threading.Tasks.Parallel.For(0, n, BackgroundCores.Options, () => new Vector3[slots], (i, _, sum) => { Row(i, sum); return sum; }, _ => { });
                     else
                         for (int i = 0; i < n; i++) Row(i, sum);
                     if (last) break;
@@ -975,7 +975,7 @@ namespace Stealth.Level
                     }
                 }
                 if (wide)
-                    System.Threading.Tasks.Parallel.For(0, probes, () => new float[count * stride], (k, _, e3) => { Probe(k, e3); return e3; }, _ => { });
+                    System.Threading.Tasks.Parallel.For(0, probes, BackgroundCores.Options, () => new float[count * stride], (k, _, e3) => { Probe(k, e3); return e3; }, _ => { });
                 else
                 {
                     var e3 = new float[count * stride];

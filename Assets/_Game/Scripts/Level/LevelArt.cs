@@ -343,6 +343,7 @@ namespace Stealth.Level
                 foreach (var piece in m_Wanted)
                     if (RoomLoadable(piece)?.Status == LoadableStatus.Loading) { loading = true; break; }
                 if (!loading) yield break;
+                FrameBudget.EndFrame();
                 yield return true;
             }
         }

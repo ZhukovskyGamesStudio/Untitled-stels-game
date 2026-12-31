@@ -55,10 +55,10 @@ namespace Stealth.Level
             _ => 0f,
         };
 
-        internal static void Plan(List<DecorPiece> list, LevelShell shell, LevelLayout layout, StyleGeometry g)
+        internal static IEnumerable<bool> Plan(List<DecorPiece> list, LevelShell shell, LevelLayout layout, StyleGeometry g)
         {
-            if (g.Traces <= 0f || layout.Plan == null) return;
-            new Planner(list, shell, layout, g).Run();
+            if (g.Traces <= 0f || layout.Plan == null) return System.Array.Empty<bool>();
+            return new Planner(list, shell, layout, g).Run();
         }
 
         /// <summary>A paint that cracks, chips and takes a stain; not tiles, panels or sheet.</summary>
@@ -113,10 +113,12 @@ namespace Stealth.Level
 
             static List<T> On<T>(List<T>[] storeys, int floor) => floor >= 0 && floor < storeys.Length ? storeys[floor] : null;
 
-            internal void Run()
+            internal IEnumerable<bool> Run()
             {
-                foreach (var f in m_Shell.Walls)
+                yield return true;
+                foreach (var f in m_Shell.Walls.ToArray())
                 {
+                    yield return true;
                     // (whole walls only: a lintel, the wall under a crawl way; the vault is clean steel)
                     if (f.Floor < 0 || f.Floor >= m_Layout.Floors || f.Y0 > 0.001f || f.Y1 < LevelMetrics.WallHeight - 0.05f || f.Length < 0.6f || WallFaceDecor.InVault(f, m_Layout)) continue;
                     var room = DecorLooks.RoomOf(f, m_Layout);
@@ -126,10 +128,18 @@ namespace Stealth.Level
                 }
                 var faces = Storeys<WallFace>();
                 foreach (var f in m_Shell.Walls) if (f.Y0 <= 0.001f) On(faces, f.Floor)?.Add(f);
+                yield return true;
                 foreach (var s in UtilityPlan.SwitchSpots(m_Layout, m_Shell)) OnSwitch(s, On(faces, LevelLayout.FloorOf(s.Position.y)));
                 foreach (var room in m_Layout.Plan.Rooms)
+                {
+                    yield return true;
                     if (Marked(room)) InRoom(room);
-                foreach (var o in m_Shell.Openings) AtDoor(o);
+                }
+                foreach (var o in m_Shell.Openings.ToArray())
+                {
+                    yield return true;
+                    AtDoor(o);
+                }
             }
 
             /// <summary>A dead room has its ruin (<see cref="RuinDecor.PlanDead"/>), the vault is kept clean, the plant floors are bare as they are.</summary>

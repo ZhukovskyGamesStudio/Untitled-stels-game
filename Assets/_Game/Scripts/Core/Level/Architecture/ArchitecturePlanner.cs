@@ -17,12 +17,23 @@ namespace Stealth.Level
         public static List<DecorPiece> Plan(LevelShell shell, LevelLayout layout, StyleGeometry g)
         {
             var list = new List<DecorPiece>();
-            if (shell == null || g == null) return list;
+            foreach (var _ in PlanSteps(shell, layout, g, list)) { }
+            return list;
+        }
+
+        /// <summary>
+        /// The same into <paramref name="list"/> a wall face, then a subject at a time. On the main thread: it asks materials for
+        /// their names and pictures. The house may change between two steps (a wall broken through): whoever takes them starts anew then.
+        /// </summary>
+        public static IEnumerable<bool> PlanSteps(LevelShell shell, LevelLayout layout, StyleGeometry g, List<DecorPiece> list)
+        {
+            if (shell == null || g == null) yield break;
             var switches = layout != null ? UtilityPlan.SwitchSpots(layout, shell) : null;
             var ways = Wayfinding.Of(layout);
             var hung = g.Handrail ? WallFaceDecor.HandrailBreaks(shell, layout) : null;
             var rails = new List<WallFaceDecor.RailRun>();
-            foreach (var face in shell.Walls)
+            foreach (var face in shell.Walls.ToArray())
+            {
                 if (WallFaceDecor.InVault(face, layout)) WallFaceDecor.PlanVaultFace(list, face);
                 else
                 {
@@ -30,19 +41,34 @@ namespace Stealth.Level
                     WallFaceDecor.PlanFace(list, face, shell, g, DecorLooks.LookOf(face, layout, g), switches, DecorLooks.CeilingOver(face, layout, g), WallFaceDecor.CoveOf(room, layout, g),
                         layout != null && layout.InBasement(room), ways?.StripeOf(face, room), hung, hung != null && room != null && room.Type == RoomType.Corridor ? rails : null, layout);
                 }
+                yield return true;
+            }
             WallFaceDecor.PlanHandrails(list, rails);
-            if (g.Handrail && layout != null) WallFaceDecor.PlanCornerGuards(list, shell, layout);
-            WallFaceDecor.PlanPosts(list, shell, g, layout);
+            if (g.Handrail && layout != null)
+                foreach (bool step in WallFaceDecor.PlanCornerGuards(list, shell, layout)) yield return step;
+            foreach (bool step in WallFaceDecor.PlanPosts(list, shell, g, layout)) yield return step;
+            yield return true;
             foreach (var o in shell.Openings) OpeningDecor.PlanOpening(list, o, g, layout);
+            yield return true;
             if (g.Wall != null || (g.RoomLooks != null && g.RoomLooks.Length > 0))
                 foreach (var o in shell.Openings) OpeningDecor.PlanReveals(list, o, g, layout);
+            yield return true;
             if (g.Ceiling != CeilingKind.None && layout != null) CeilingDecor.PlanCeilings(list, layout, g.Ceiling, g);
+            yield return true;
             if (g.CeilingFinish != null && layout != null) CeilingDecor.PlanCeilingFinish(list, shell, layout);
+            yield return true;
             if (layout != null) CeilingDecor.PlanRoomCeilings(list, shell, layout, g);
+            yield return true;
             if (layout != null) FloorDecor.PlanThresholds(list, shell, layout, g);
-            if (layout != null && g.ThingChance > 0f) WallThingDecor.PlanThings(list, shell, layout, g);
+            yield return true;
+            if (layout != null && g.ThingChance > 0f)
+                foreach (bool step in WallThingDecor.PlanThings(list, shell, layout, g)) yield return step;
+            yield return true;
             // (rooms with a floor of their own get it even where the style keeps the bare slab: the shop's epoxy, Data/Styles/Houses/Garage)
-            if (layout != null && (layout.VaultRoom >= 0 || g.RoomFloors != null && g.RoomFloors.Length > 0)) FloorDecor.PlanFloors(list, shell, layout, g);
+            if (layout != null && (layout.VaultRoom >= 0 || g.RoomFloors != null && g.RoomFloors.Length > 0))
+            {
+                foreach (bool step in FloorDecor.PlanFloors(list, shell, layout, g)) yield return step;
+            }
             else if (g.Floor != null)
                 foreach (var r in shell.Floors)
                 {
@@ -56,10 +82,12 @@ namespace Stealth.Level
                         Surface = new Vector4(size.x, size.y, r.Min.x, r.Min.y),
                     });
                 }
-            if (layout != null) RuinDecor.PlanDecay(list, shell, layout, g);
-            if (layout != null) RuinDecor.PlanDead(list, shell, layout);
-            if (layout != null) HouseTraces.Plan(list, shell, layout, g);
-            return list;
+            if (layout == null) yield break;
+            foreach (bool step in RuinDecor.PlanDecay(list, shell, layout, g)) yield return step;
+            yield return true;
+            RuinDecor.PlanDead(list, shell, layout);
+            yield return true;
+            foreach (bool step in HouseTraces.Plan(list, shell, layout, g)) yield return step;
         }
     }
 }

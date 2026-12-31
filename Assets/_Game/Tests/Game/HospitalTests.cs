@@ -898,7 +898,7 @@ namespace Stealth.Tests
                 ActiveLevel.Load(layout, TestAssets.LevelArt);
                 var shell = ActiveLevel.Shell;
                 var guards = new List<DecorPiece>();
-                WallFaceDecor.PlanCornerGuards(guards, shell, layout);
+                foreach (var _ in WallFaceDecor.PlanCornerGuards(guards, shell, layout)) { }
                 Assert.Greater(guards.Count, 5, $"seed {layout.Seed}: guards on the passages' corners");
                 static (int, int, int) Spot(DecorPiece p) => (Mathf.RoundToInt(p.Position.x * 20f), Mathf.RoundToInt(p.Position.y), Mathf.RoundToInt(p.Position.z * 20f));
                 Assert.AreEqual(guards.Count, guards.Select(Spot).Distinct().Count(), "one a corner");
@@ -920,7 +920,7 @@ namespace Stealth.Tests
                 }
                 shell.Walls.Reverse();
                 var again = new List<DecorPiece>();
-                WallFaceDecor.PlanCornerGuards(again, shell, layout);
+                foreach (var _ in WallFaceDecor.PlanCornerGuards(again, shell, layout)) { }
                 CollectionAssert.AreEquivalent(guards.Select(Spot), again.Select(Spot), "the same corners in any order of the walls");
             }
             ActiveLevel.Clear();

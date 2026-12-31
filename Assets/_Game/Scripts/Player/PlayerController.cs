@@ -305,8 +305,6 @@ namespace Stealth.Player
             {
                 Local = this;
                 Stealth.Level.LiveMirror.WholeBody.Listen(BodyView.MirrorBody);
-                // (a house built before this player was there — joining on a drive: the server must still hear of it)
-                if (Stealth.Level.ActiveLevel.Ready && Stealth.Level.ActiveLevel.Layout != null) ReportBuilt(Stealth.Level.ActiveLevel.Layout.Seed);
                 GameSettings.EnsureLoaded(); // and the controls
                 var nick = Session.Launcher?.LocalPlayerName ?? "";
                 DisplayName = nick.Length > 28 ? nick.Substring(0, 28) : nick;

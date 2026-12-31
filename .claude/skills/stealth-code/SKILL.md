@@ -107,6 +107,21 @@ Never a mask of your own (`~0`, `~(1 << 2)`, `Physics.DefaultRaycastLayers`): sa
 
 
 
+## Work over many frames
+
+The house on the drive goes up while the team talks and rides: the network, the voice and the picture live on the main thread, so
+no frame may be long. The one clock is `FrameBudget` (Level/FrameBudget.cs): 6 ms a frame with the game going on, 40 behind a loading screen.
+
+- A job is an iterator run by `FrameBudget.Run(steps)` once a frame. It does as many steps as fit; the jobs of one frame share the time.
+- A step asks `if (FrameBudget.Over) yield return true;` between its pieces (inside every loop over objects). After a yield the world
+  may have changed: a copied list, null checks, or a "stale" check for the house being another one.
+- Waiting for something (a load, destroyed objects to be gone) — `FrameBudget.EndFrame()` before the yield.
+- What needs no scene goes to a worker thread: `foreach (var step in FrameBudget.Await(Task.Run(…))) yield return step;`. Read the
+  scene's part first, on the main thread; meshes are filled there with `MeshFill`, the main thread only copies them in.
+- Outside `Run` (a house built at once, tests) `Over` is never true and `Await` blocks: the same code, in one go.
+- Sums that take every core use `BackgroundCores.Options` in `Parallel.For`: their threads run below the usual priority.
+- Never `WaitForCompletion`, a synchronous readback or a whole-house `GetComponentsInChildren` loop in one step.
+
 ## Fields: public only for another layer
 
 - A field is `public` only when another layer (Core, Game, UI, Net) names it; otherwise `internal` — `[SerializeField] internal`

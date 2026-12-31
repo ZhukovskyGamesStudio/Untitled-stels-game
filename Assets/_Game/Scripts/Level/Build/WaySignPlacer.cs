@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Stealth.Level
@@ -13,15 +14,16 @@ namespace Stealth.Level
     {
         public WaySignPlacer(BuildSite site) : base(site) { }
 
-        internal void PlaceSigns()
+        internal IEnumerable<bool> PlaceSigns()
         {
-            PlaceRoomPlates();
+            foreach (var step in PlaceRoomPlates()) yield return step;
             var ways = Wayfinding.Of(Layout);
-            if (ways == null) return;
+            if (ways == null) yield break;
             GameObject hung = OfDesign(Art.WaySigns), number = OfDesign(Art.FloorSigns);
             if (hung != null)
                 for (int i = 0; i < ways.Posts.Count; i++)
                 {
+                    if (FrameBudget.Over) yield return true;
                     var p = ways.Posts[i];
                     var (tilt, lost, dusty, roll) = SignWear.OfPost(Layout.Seed, i, p.Rows.Count);
                     var go = Place(hung, $"WaySign_{i}", p.Position, Quaternion.LookRotation(p.Facing) * Quaternion.Euler(0f, 0f, tilt));
@@ -32,6 +34,7 @@ namespace Stealth.Level
             if (number != null)
                 for (int i = 0; i < ways.Plates.Count; i++)
                 {
+                    if (FrameBudget.Over) yield return true;
                     var p = ways.Plates[i];
                     var go = Place(number, $"StairNumber_{i}", p.Position, Quaternion.LookRotation(p.Facing));
                     if (go.TryGetComponent<FloorSign>(out var sign)) sign.Show(p.Number);
@@ -46,13 +49,14 @@ namespace Stealth.Level
         }
 
         /// <summary>The plate by every room's door (<see cref="RoomPlates"/>); what hangs over a doorway keeps the pipes off it.</summary>
-        void PlaceRoomPlates()
+        IEnumerable<bool> PlaceRoomPlates()
         {
             var plates = RoomPlates.Of(Layout);
             var prefab = plates.Count > 0 ? OfDesign(Art.RoomPlates) : null;
-            if (prefab == null) return;
+            if (prefab == null) yield break;
             for (int i = 0; i < plates.Count; i++)
             {
+                if (FrameBudget.Over) yield return true;
                 var p = plates[i];
                 var go = Place(prefab, $"RoomPlate_{i}", p.Position, Quaternion.LookRotation(p.Facing));
                 if (go.TryGetComponent<RoomPlate>(out var plate)) plate.Show(p);

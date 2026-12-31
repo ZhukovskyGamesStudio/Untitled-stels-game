@@ -166,6 +166,7 @@ namespace Stealth.Level
             s_Probe = default;
             s_Jobs = default;
             s_Next = s_Storey = default;
+            s_Begun = default;
             s_Stage = default;
             s_Run = default;
             s_Done = default;
@@ -229,8 +230,14 @@ namespace Stealth.Level
                 if (!PropBatches.Complete) return;
                 s_Of = layout;
                 s_Merge = PropBatches.Version;
-                try { Begin(layout); }
+                s_Begun = Begin(layout);
+            }
+            if (s_Begun != null)
+            {
+                bool more = false;
+                try { more = FrameBudget.Run(s_Begun); }
                 catch (Exception e) { Fail($"{e.GetType().Name}: {e.Message}"); }
+                if (!more) s_Begun = null;
                 return;
             }
             if (Failure != null || s_Baker == null) return;
@@ -242,6 +249,7 @@ namespace Stealth.Level
 #if INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND || UNITY_EDITOR
         enum Stage { Baking, Filling, Waiting, Kept }
 
+        static System.Collections.IEnumerator s_Begun; // the house read for its bake, by the frame's budget
         static LampBaker s_Baker;
         static Texture3D s_Table;
         static GraphicsBuffer s_Probe;
@@ -300,6 +308,7 @@ namespace Stealth.Level
         static void Release()
         {
             s_Run++; // (a readback still on its way answers nobody)
+            s_Begun = null;
             s_Baker?.Dispose();
             s_Baker = null;
             LampFixtures.Release();
@@ -341,11 +350,11 @@ namespace Stealth.Level
             RoomGIField.RereadSurfaces(); // (the probes' straight light was solved unhidden for the map: once more, hidden)
         }
 
-        static void Begin(LevelLayout layout)
+        static System.Collections.IEnumerator Begin(LevelLayout layout)
         {
             var kit = LampBakeKit.Load();
             string why = LampBaker.Unsupported(kit);
-            if (why != null) { Fail(why); return; }
+            if (why != null) { Fail(why); yield break; }
             var clock = System.Diagnostics.Stopwatch.StartNew();
             var plan = new LightGrid(layout.Plan);
             bool tall = false;
@@ -358,17 +367,23 @@ namespace Stealth.Level
             s_Baker = new LampBaker(kit, grid, plan, true);
             // (the house's ceiling lamps, every one: its parts cast nothing, its face is a fixture, its Light is told by the table)
             var root = ActiveLevel.Root.transform;
+            if (FrameBudget.Over) yield return null;
             var lamps = new List<RoomLight>();
             foreach (var lamp in RoomLight.All)
                 if (lamp != null && lamp.transform.IsChildOf(root)) lamps.Add(lamp);
-            Gather(lamps);
-            if (s_Baker.Instances == 0) { Fail("no mesh of the house can be read by a compute shader"); return; }
+            foreach (var _ in Gather(lamps)) yield return null;
+            lamps.RemoveAll(l => l == null); // (gone while the house was read)
+            if (s_Baker.Instances == 0) { Fail("no mesh of the house can be read by a compute shader"); yield break; }
             s_Baker.Build();
+            if (FrameBudget.Over) yield return null;
             ListFixtures(lamps);
             Weigh(true);
             s_Baker.SetFixtures(s_Fixtures);
+            if (FrameBudget.Over) yield return null;
             var colourOf = Colours(layout, lamps);
+            if (FrameBudget.Over) yield return null;
             s_Table = Table(plan, lamps, colourOf);
+            if (FrameBudget.Over) yield return null;
             ListDoors(layout, colourOf);
             s_Report = new Report
             {
@@ -587,7 +602,7 @@ namespace Stealth.Level
         /// lamps' shadow maps take them — but nothing that moves, no lamp's own parts, nothing see-through, and what a
         /// merged mesh stands for only once. A room the camera does not see into is hidden (RoomCulling) and still cast.
         /// </summary>
-        static void Gather(List<RoomLight> lamps)
+        static IEnumerable<bool> Gather(List<RoomLight> lamps)
         {
             var root = ActiveLevel.Root.transform;
             var lampParts = new HashSet<Renderer>();
@@ -618,8 +633,10 @@ namespace Stealth.Level
             }
             var moving = new Dictionary<AutoDoor, Transform[]>();
             var seen = new HashSet<MeshRenderer>();
+            if (FrameBudget.Over) yield return true;
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>(false).Concat(batches))
             {
+                if (FrameBudget.Over) yield return true;
                 if (r == null || !seen.Add(r) || !r.enabled || !r.gameObject.activeInHierarchy || r.shadowCastingMode == ShadowCastingMode.Off || lampParts.Contains(r)) continue;
                 // (hidden for good: a merged mesh draws and casts in its place; hidden by the culling of unseen rooms: it stands there all the same)
                 if (r.forceRenderingOff && (PropBatches.IsMerged(r) || wallParts.Contains(r))) continue;

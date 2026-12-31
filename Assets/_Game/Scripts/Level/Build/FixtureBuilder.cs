@@ -267,9 +267,9 @@ namespace Stealth.Level
             }
         }
 
-        internal void BuildSwitches()
+        internal IEnumerable<bool> BuildSwitches()
         {
-            if (Art.LightSwitch == null) return;
+            if (Art.LightSwitch == null) yield break;
             var spots = UtilityPlan.SwitchSpots(Layout, Shell);
             for (int i = 0; i < spots.Count; i++)
             {
@@ -277,6 +277,7 @@ namespace Stealth.Level
                 var room = Layout.Plan.Rooms.Find(r => r.Id == s.Room);
                 var go = Place(Art.LightSwitch, $"LightSwitch_{i}", s.Position, Quaternion.LookRotation(s.Facing));
                 if (go.TryGetComponent<LightSwitch>(out var sw)) sw.Setup(i, s.Room, room != null && room.Dark && !Layout.DarkRoomsDim);
+                if (FrameBudget.Over) yield return true;
             }
         }
 
@@ -288,17 +289,19 @@ namespace Stealth.Level
             var mats = Art.UtilityMaterials;
             if (Art.CityPiece == null || mats == null || mats.Length == 0) yield break;
             if (FrameBudget.Over) yield return true;
-            var parts = UtilityPlan.Make(Layout, Shell);
-            if (parts.Count == 0) yield break;
-            if (FrameBudget.Over) yield return true;
+            // (planned and laid out on a worker thread: pure, and nothing of the plan or the shell changes meanwhile)
             int slots = System.Enum.GetValues(typeof(UtilitySlot)).Length;
             var verts = new List<Vector3>();
             var normals = new List<Vector3>();
             var uvs = new List<Vector2>();
             var tris = new List<int>[slots];
             for (int i = 0; i < slots; i++) tris[i] = new List<int>();
-            foreach (var p in parts) UtilityPlan.AddFaces(p, verts, normals, uvs, tris);
-            if (FrameBudget.Over) yield return true;
+            var (layout, shell) = (Layout, Shell);
+            foreach (var step in FrameBudget.Await(System.Threading.Tasks.Task.Run(() =>
+                     {
+                         foreach (var p in UtilityPlan.Make(layout, shell)) UtilityPlan.AddFaces(p, verts, normals, uvs, tris);
+                     }))) yield return step;
+            if (verts.Count == 0) yield break;
             var mesh = new Mesh { name = "Utilities", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(verts);
             mesh.SetNormals(normals);
@@ -318,12 +321,15 @@ namespace Stealth.Level
         }
 
         /// <summary>Every room's own reflections (RoomProbes): a picture, robots do not read it.</summary>
-        internal void BuildProbes()
+        internal IEnumerable<bool> BuildProbes()
         {
-            if (Art.RoomProbe != null)
-                foreach (var r in Layout.Rooms) // the room's own reflections (RoomProbes): a picture, robots do not read it
-                    foreach (var (eye, centre, size) in RoomProbes.Boxes(Plan, r))
-                        Place(Art.RoomProbe, $"Probe_{r.Id}", eye, Quaternion.identity).GetComponent<RoomProbe>().Setup(r.Id, eye, centre, size);
+            if (Art.RoomProbe == null) yield break;
+            foreach (var r in Layout.Rooms) // the room's own reflections (RoomProbes): a picture, robots do not read it
+            {
+                foreach (var (eye, centre, size) in RoomProbes.Boxes(Plan, r))
+                    Place(Art.RoomProbe, $"Probe_{r.Id}", eye, Quaternion.identity).GetComponent<RoomProbe>().Setup(r.Id, eye, centre, size);
+                if (FrameBudget.Over) yield return true;
+            }
         }
     }
 }

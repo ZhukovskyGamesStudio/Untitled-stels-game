@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -28,9 +29,39 @@ namespace Stealth.Level
         /// <summary>Its vertices name the models' own baked maps (<see cref="ShapeMaps"/>): the renderer must say so to the shader.</summary>
         public bool Shaped { get; init; }
         internal Mesh Mesh;
+        /// <summary>Its shape as it was merged (null: read it from the mesh), for its shadow mesh.</summary>
+        internal MergedShape Shape { get; init; }
         public Material[] Materials { get; init; }
         public BatchLook Look { get; init; }
         public Vector3Int Chunk { get; init; }
+    }
+
+    /// <summary>A merged mesh's positions, normals and triangles (a list a submesh) in plain lists: what its shadow mesh is made of.</summary>
+    public sealed class MergedShape
+    {
+        internal readonly List<Vector3> Vertices, Normals;
+        internal readonly List<List<int>> Triangles = new();
+
+        internal MergedShape(int room)
+        {
+            Vertices = new List<Vector3>(room);
+            Normals = new List<Vector3>(room);
+        }
+
+        internal static MergedShape Of(Mesh mesh)
+        {
+            var shape = new MergedShape(mesh.vertexCount);
+            mesh.GetVertices(shape.Vertices);
+            mesh.GetNormals(shape.Normals);
+            while (shape.Normals.Count < shape.Vertices.Count) shape.Normals.Add(Vector3.up);
+            for (int s = 0; s < mesh.subMeshCount; s++)
+            {
+                var triangles = new List<int>();
+                mesh.GetTriangles(triangles, s);
+                shape.Triangles.Add(triangles);
+            }
+            return shape;
+        }
     }
 
     /// <summary>
@@ -183,61 +214,121 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// <see cref="Bake"/> a group at a time into <paramref name="result"/>, yielding whenever the frame's budget is spent
-        /// (<see cref="FrameBudget"/>, <paramref name="stepped"/>): a whole house's furniture in one call was a frame of
-        /// 0.3–0.6 s on the drive (2026-12-21 play log). The same meshes as in one go.
+        /// <see cref="Bake"/> a group at a time into <paramref name="result"/> (<paramref name="stepped"/>): the parts' meshes
+        /// are read here by the frame's budget (<see cref="FrameBudget"/>), the groups put together on a worker thread
+        /// (<see cref="Fill"/>), and each copied into its mesh here as it comes. A whole house's furniture in one call was a
+        /// frame of 0.3–0.6 s on the drive (2026-12-21 play log), a big room's group still one of 0.1–0.3 s (2026-12-30). The
+        /// same meshes as in one go.
         /// </summary>
         public IEnumerable<bool> BakeSteps(List<BakedBatch> result, bool stepped = true)
         {
-            var vertices = new List<Vector3>();
-            var normals = new List<Vector3>();
-            var tangents = new List<Vector4>();
-            var uv = new List<Vector2>();
-            var uv2 = new List<Vector2>();   // the models' own maps: where each vertex lies on its model's pictures…
-            var shape = new List<Vector2>(); // …and which pictures (x: slice + 1, 0 none; y: ±2, −2 where the part is mirrored)
+            var groups = new List<Group>();
             foreach (var key in m_Order)
             {
-                if (stepped && FrameBudget.Over) yield return true;
-                vertices.Clear(); normals.Clear(); tangents.Clear(); uv.Clear(); uv2.Clear(); shape.Clear();
-                bool shaped = false, varied = false;
-                var subMeshes = new List<List<int>>();
-                var materials = new List<Material>();
+                var group = new Group { Chunk = key.chunk, Look = key.look };
                 foreach (var (material, parts) in m_Groups[key])
                 {
-                    var indices = new List<int>();
-                    var materialTiling = material.HasProperty(BaseMapSt) ? material.GetVector(BaseMapSt) : new Vector4(1, 1, 0, 0);
                     foreach (var p in parts)
                     {
-                        Append(p, materialTiling, vertices, normals, tangents, uv, indices);
-                        shaped |= AppendShape(p, uv2, shape);
-                        varied |= p.Hue != 0f;
+                        if (stepped && FrameBudget.Over) yield return true;
+                        SourceOf(p.Mesh);
+                        // (x: the part's slot in the maps' arrays + 1 — ShapeLibrary.SlotFor; slots are never renumbered while it stands)
+                        if (p.Slice >= 0 && !m_Slots.ContainsKey(p.Slice)) m_Slots[p.Slice] = ShapeLibrary.SlotFor(p.Slice);
                     }
-                    if (indices.Count == 0) continue;
-                    subMeshes.Add(indices);
-                    materials.Add(material);
+                    group.Looks.Add((material, material.HasProperty(BaseMapSt) ? material.GetVector(BaseMapSt) : new Vector4(1, 1, 0, 0), parts));
                 }
-                if (subMeshes.Count == 0) continue;
-                var mesh = new Mesh
-                {
-                    name = $"Batch {key.chunk}",
-                    indexFormat = vertices.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16,
-                };
-                mesh.SetVertices(vertices);
-                mesh.SetNormals(normals);
-                mesh.SetTangents(tangents);
-                mesh.SetUVs(0, uv);
-                if (shaped || varied)
-                {
-                    mesh.SetUVs(1, uv2);
-                    mesh.SetUVs(3, shape);
-                }
-                mesh.subMeshCount = subMeshes.Count;
-                for (int i = 0; i < subMeshes.Count; i++) mesh.SetTriangles(subMeshes[i], i, false);
-                mesh.RecalculateBounds();
-                mesh.RecalculateUVDistributionMetrics(); // (mipmap streaming picks a texture's level by it: a mesh made here has none)
-                result.Add(new BakedBatch { Mesh = mesh, Materials = materials.ToArray(), Look = key.look, Chunk = key.chunk, Shaped = shaped || varied });
+                groups.Add(group);
             }
+            foreach (var step in Ahead(groups.Count, i => Fill(groups[i]), i =>
+                     {
+                         var group = groups[i];
+                         groups[i] = null;
+                         if (group.Mesh == null) return;
+                         var mesh = group.Mesh.ToMesh($"Batch {group.Chunk}");
+                         mesh.RecalculateUVDistributionMetrics(); // (mipmap streaming picks a texture's level by it: a mesh made here has none)
+                         result.Add(new BakedBatch { Mesh = mesh, Materials = group.Materials.ToArray(), Look = group.Look, Chunk = group.Chunk, Shaped = group.Shaped, Shape = group.Shape });
+                     }, stepped)) yield return step;
             m_Sources.Clear();
+        }
+
+        /// <summary>A group being merged: what the worker reads, and what it leaves.</summary>
+        sealed class Group
+        {
+            public Vector3Int Chunk { get; init; }
+            public BatchLook Look { get; init; }
+            /// <summary>Its materials, each one's tiling and its parts.</summary>
+            public readonly List<(Material material, Vector4 tiling, List<Part> parts)> Looks = new();
+            public MeshFill Mesh;
+            public MergedShape Shape;
+            public readonly List<Material> Materials = new();
+            public bool Shaped;
+        }
+
+        /// <summary>Its groups' slots in the maps' arrays, by slice (read before the worker starts).</summary>
+        readonly Dictionary<int, int> m_Slots = new();
+
+        readonly MeshFill.Arrays m_Arrays = new();
+        // (the worker's lists, used again group after group: one is filled at a time)
+        readonly List<Vector4> m_Tangents = new();
+        readonly List<Vector2> m_Uv = new();
+        readonly List<Vector2> m_Uv2 = new();   // the models' own maps: where each vertex lies on its model's pictures…
+        readonly List<Vector2> m_ShapeOf = new(); // …and which pictures (x: slice + 1, 0 none; y: ±2, −2 where the part is mirrored)
+
+        /// <summary>Puts a group's parts together (a worker thread: it reads only what was gathered for it).</summary>
+        void Fill(Group group)
+        {
+            int room = 0;
+            foreach (var (_, _, parts) in group.Looks)
+                foreach (var p in parts) room += m_Sources[p.Mesh].Ranges[p.SubMesh].count;
+            var shape = new MergedShape(room);
+            m_Tangents.Clear(); m_Uv.Clear(); m_Uv2.Clear(); m_ShapeOf.Clear();
+            bool shaped = false, varied = false;
+            foreach (var (material, tiling, parts) in group.Looks)
+            {
+                var indices = new List<int>();
+                foreach (var p in parts)
+                {
+                    Append(p, tiling, shape.Vertices, shape.Normals, m_Tangents, m_Uv, indices);
+                    shaped |= AppendShape(p, m_Uv2, m_ShapeOf);
+                    varied |= p.Hue != 0f;
+                }
+                if (indices.Count == 0) continue;
+                shape.Triangles.Add(indices);
+                group.Materials.Add(material);
+            }
+            if (shape.Triangles.Count == 0) return;
+            group.Shaped = shaped || varied;
+            group.Mesh = MeshFill.Of(shape.Vertices, shape.Normals, m_Tangents, m_Uv, group.Shaped ? m_Uv2 : null, group.Shaped ? m_ShapeOf : null, shape.Triangles, m_Arrays);
+            if (group.Look.Shadows != ShadowCastingMode.Off) group.Shape = shape;
+        }
+
+        /// <summary>
+        /// Work in two halves for each of <paramref name="count"/> things: <paramref name="fill"/> on a worker thread, one after
+        /// another (a few ahead: what waits to be taken is not a whole house), <paramref name="take"/> here, in order, by the
+        /// frame's budget. In one go (not <paramref name="stepped"/>, or outside <see cref="FrameBudget.Run"/>) all of it here.
+        /// </summary>
+        static IEnumerable<bool> Ahead(int count, System.Action<int> fill, System.Action<int> take, bool stepped)
+        {
+            if (!stepped || !FrameBudget.Running)
+            {
+                for (int i = 0; i < count; i++) { fill(i); take(i); }
+                yield break;
+            }
+            const int Most = 12;
+            var filled = new Queue<Task>();
+            var last = Task.CompletedTask;
+            for (int i = 0, next = 0; i < count; i++)
+            {
+                for (; next < count && filled.Count < Most; next++)
+                {
+                    int k = next;
+                    last = last.ContinueWith(_ => fill(k), TaskScheduler.Default);
+                    filled.Enqueue(last);
+                }
+                foreach (var step in FrameBudget.Await(filled.Dequeue())) yield return step;
+                take(i);
+                if (FrameBudget.Over) yield return true;
+            }
         }
 
         /// <summary>
@@ -269,6 +360,7 @@ namespace Stealth.Level
         {
             var order = new List<(Vector3Int, bool)>();
             var groups = new Dictionary<(Vector3Int, bool), List<int>>();
+            var shapes = new MergedShape[baked.Count];
             for (int i = 0; i < baked.Count; i++)
             {
                 absorbed[i] = false;
@@ -277,48 +369,54 @@ namespace Stealth.Level
                 if (!groups.TryGetValue(key, out var list)) { groups[key] = list = new List<int>(); order.Add(key); }
                 list.Add(i);
             }
+            // (whose submeshes cast is asked here, the shapes put together on a worker thread; a batch not merged by this class — a
+            // test's — is read back from its mesh)
+            var solid = new bool[baked.Count][];
+            foreach (var list in groups.Values)
+                foreach (int i in list)
+                {
+                    if (stepped && FrameBudget.Over) yield return true;
+                    var b = baked[i];
+                    shapes[i] = b.Shape ?? MergedShape.Of(b.Mesh);
+                    solid[i] = new bool[shapes[i].Triangles.Count];
+                    absorbed[i] = true;
+                    for (int s = 0; s < solid[i].Length; s++)
+                        if (!(solid[i][s] = CastsSolid(s < b.Materials.Length ? b.Materials[s] : null))) absorbed[i] = false;
+                }
+            var fills = new MeshFill[order.Count];
+            var arrays = new MeshFill.Arrays();
+            foreach (var step in Ahead(order.Count, g => fills[g] = Shadow(groups[order[g]], shapes, solid, arrays), g =>
+                     {
+                         if (fills[g] == null) return;
+                         var (chunk, twoSided) = order[g];
+                         result.Add((chunk, fills[g].ToMesh($"Shadow {chunk}{(twoSided ? " both faces" : "")}"), twoSided));
+                         fills[g] = null;
+                     }, stepped)) yield return step;
+        }
+
+        /// <summary>One group's shadow mesh out of its batches' shapes: the submeshes that cast solid (any thread); null: none does.</summary>
+        static MeshFill Shadow(List<int> batches, MergedShape[] shapes, bool[][] solid, MeshFill.Arrays arrays)
+        {
             var vertices = new List<Vector3>();
             var normals = new List<Vector3>();
             var indices = new List<int>();
-            var src = new List<Vector3>();
-            var srcNormals = new List<Vector3>();
-            var tris = new List<int>();
-            foreach (var key in order)
+            foreach (int i in batches)
             {
-                if (stepped && FrameBudget.Over) yield return true;
-                var (chunk, twoSided) = key;
-                vertices.Clear(); normals.Clear(); indices.Clear();
-                foreach (int i in groups[key])
+                int start = vertices.Count;
+                bool used = false;
+                for (int s = 0; s < solid[i].Length; s++)
                 {
-                    var b = baked[i];
-                    b.Mesh.GetVertices(src);
-                    b.Mesh.GetNormals(srcNormals);
-                    bool all = true;
-                    int start = vertices.Count;
-                    bool used = false;
-                    for (int s = 0; s < b.Mesh.subMeshCount; s++)
-                    {
-                        var mat = s < b.Materials.Length ? b.Materials[s] : null;
-                        if (!CastsSolid(mat)) { all = false; continue; }
-                        b.Mesh.GetTriangles(tris, s);
-                        foreach (int t in tris) indices.Add(start + t);
-                        used = true;
-                    }
-                    if (used)
-                    {
-                        vertices.AddRange(src);
-                        if (srcNormals.Count == src.Count) normals.AddRange(srcNormals);
-                        else for (int k = 0; k < src.Count; k++) normals.Add(Vector3.up);
-                    }
-                    absorbed[i] = all;
+                    if (!solid[i][s]) continue;
+                    foreach (int t in shapes[i].Triangles[s]) indices.Add(start + t);
+                    used = true;
                 }
-                if (indices.Count == 0) continue;
-                var mesh = new Mesh { name = $"Shadow {chunk}{(twoSided ? " both faces" : "")}", indexFormat = vertices.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-                mesh.SetVertices(vertices);
-                mesh.SetNormals(normals);
-                mesh.SetTriangles(indices, 0, true);
-                result.Add((chunk, mesh, twoSided));
+                if (used)
+                {
+                    vertices.AddRange(shapes[i].Vertices);
+                    normals.AddRange(shapes[i].Normals);
+                }
             }
+            return indices.Count == 0 ? null : MeshFill.Of(vertices, normals, null, null, null, null, new[] { indices }, arrays);
         }
 
         /// <summary>
@@ -326,16 +424,10 @@ namespace Stealth.Level
         /// a plain solid material; <paramref name="casterTwoSided"/> the same culling nothing, for what casts by both faces), and the merged meshes they stand for stop casting (<paramref name="absorbed"/>; one that
         /// only cast shadows goes off). Call after <see cref="Spawn"/>; <paramref name="spawned"/> are its objects, in order.
         /// </summary>
-        public static void SpawnShadows(List<(Vector3Int chunk, Mesh mesh, bool twoSided)> shadows, IReadOnlyList<BakedBatch> baked, bool[] absorbed, IReadOnlyList<GameObject> spawned,
+        public static IEnumerable<bool> SpawnShadows(List<(Vector3Int chunk, Mesh mesh, bool twoSided)> shadows, IReadOnlyList<BakedBatch> baked, bool[] absorbed, IReadOnlyList<GameObject> spawned,
             GameObject holder, Material caster, Material casterTwoSided, Transform parent, string name, List<GameObject> objects, List<(Vector3Int chunk, MeshRenderer renderer)> made = null)
         {
-            if (caster == null || casterTwoSided == null || shadows.Count == 0) return;
-            for (int i = 0; i < baked.Count && i < spawned.Count; i++)
-            {
-                if (!absorbed[i] || spawned[i] == null || !spawned[i].TryGetComponent<MeshRenderer>(out var r)) continue;
-                if (r.shadowCastingMode == ShadowCastingMode.ShadowsOnly) r.enabled = false;
-                else r.shadowCastingMode = ShadowCastingMode.Off;
-            }
+            if (caster == null || casterTwoSided == null || shadows.Count == 0) yield break;
             foreach (var (chunk, mesh, twoSided) in shadows)
             {
                 if (RawBuffers) AskRaw(mesh);
@@ -357,6 +449,13 @@ namespace Stealth.Level
                 }
                 objects.Add(go);
                 made?.Add((chunk, r));
+                if (FrameBudget.Over) yield return true;
+            }
+            for (int i = 0; i < baked.Count && i < spawned.Count; i++)
+            {
+                if (!absorbed[i] || spawned[i] == null || !spawned[i].TryGetComponent<MeshRenderer>(out var r)) continue;
+                if (r.shadowCastingMode == ShadowCastingMode.ShadowsOnly) r.enabled = false;
+                else r.shadowCastingMode = ShadowCastingMode.Off;
             }
         }
 
@@ -381,8 +480,8 @@ namespace Stealth.Level
             mesh.indexBufferTarget |= GraphicsBuffer.Target.Raw;
         }
 
-        /// <summary>Puts the merged meshes on screen: one <paramref name="holder"/> (MeshFilter + MeshRenderer) each, under <paramref name="parent"/>.</summary>
-        public static void Spawn(List<BakedBatch> batches, GameObject holder, Transform parent, string name, List<GameObject> objects)
+        /// <summary>Puts the merged meshes on screen: one <paramref name="holder"/> (MeshFilter + MeshRenderer) each, under <paramref name="parent"/>, a piece of the frame at a time.</summary>
+        public static IEnumerable<bool> Spawn(List<BakedBatch> batches, GameObject holder, Transform parent, string name, List<GameObject> objects)
         {
             foreach (var b in batches)
             {
@@ -402,6 +501,7 @@ namespace Stealth.Level
                 r.receiveShadows = b.Look.ReceiveShadows;
                 r.renderingLayerMask = b.Look.RenderingLayers;
                 objects.Add(go);
+                if (FrameBudget.Over) yield return true;
             }
         }
 
@@ -461,8 +561,7 @@ namespace Stealth.Level
             var own = p.ShapeChannel == 2 ? s.Uv3 : s.Uv2;        // (the set the model's maps were baked over)
             bool has = p.Slice >= 0 && own != null;
             // (the sign is two, not one: a stream a mesh does not have may read as ones — that must not name the first model)
-            // (x: the part's slot in the maps' arrays + 1 — ShapeLibrary.SlotFor; slots are never renumbered while it stands)
-            var id = has ? new Vector2(ShapeLibrary.SlotFor(p.Slice) + 1, p.Matrix.determinant < 0f ? -ShapeSign : ShapeSign) : Vector2.zero;
+            var id = has ? new Vector2(m_Slots[p.Slice] + 1, p.Matrix.determinant < 0f ? -ShapeSign : ShapeSign) : Vector2.zero;
             id.y = PieceHue.Encode(id.y, p.Hue); // (the piece's shade rides in the sign's fraction: Stealth/Surface reads it back)
             for (int i = first; i < first + count; i++)
             {

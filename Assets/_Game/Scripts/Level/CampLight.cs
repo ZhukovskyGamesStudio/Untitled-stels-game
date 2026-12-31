@@ -147,7 +147,7 @@ namespace Stealth.Level
             {
                 var from = through;
                 var next = new Vector3[rooms.Length][];
-                Parallel.For(0, rooms.Length, r =>
+                Parallel.For(0, rooms.Length, BackgroundCores.Options, r =>
                 {
                     var room = rooms[r];
                     var incoming = new Vector3[room.LinkCount];

@@ -31,6 +31,8 @@ namespace Stealth.Level
         int m_Primed = int.MaxValue; // (nothing to take until a house is built: Restart)
         float m_PrimeAt;
         int m_PausedAt = -1, m_Taken, m_Dark;
+        int m_Faces;       // the views drawn of the picture being taken (NoteFace)
+        float m_BegunAt;   // when it was begun
 
         static float Luma(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
 
@@ -63,6 +65,7 @@ namespace Stealth.Level
             m_Primed = -1;
             m_PrimeAt = Time.time + RoomProbes.PrimeAfter;
             m_Taking = null;
+            s_TakenFor = null;
             m_PausedAt = -1;
             m_Taken = m_Dark = 0;
             RoomCulling.Paused = false;
@@ -91,6 +94,7 @@ namespace Stealth.Level
             if (Strength <= 0f || Stealth.Game.DevFlags.NoRoomProbes || all.Count == 0)
             {
                 if (m_PausedAt >= 0) { RoomCulling.Paused = false; m_PausedAt = -1; } // (the style switched mid-way: the culling back on)
+                s_TakenFor = ActiveLevel.Layout?.Seed;
                 return false; // (a style without them: nothing to take)
             }
             // the house dressed in its style and merged first (VisualStyles goes on for many frames after the build:
@@ -100,8 +104,14 @@ namespace Stealth.Level
             // that is not ready in RoomProbes.ReadyWithin goes on as it is
             // (and not while the shaders read the bunker's light: the rooms would be taken without theirs)
             if (RoomLightView.Below != null && m_PausedAt < 0) return true;
-            bool ready = PropBatches.Complete && (m_PausedAt >= 0 || ActiveLevel.Layout == null || RoomGIField.LightReady(ActiveLevel.Layout.Seed));
+            bool ready = PropBatches.Complete && (m_PausedAt >= 0 || m_Primed >= 0 || ActiveLevel.Layout == null || RoomGIField.LightReady(ActiveLevel.Layout.Seed));
             if (!ready && now < m_PrimeAt + RoomProbes.ReadyWithin) return true;
+            if (m_PausedAt < 0 && !FrameBudget.Covered)
+            {
+                // (all six views of a room in one frame are 25–45 ms, and every room drawn meanwhile: only behind a loading
+                // screen; on the drive a view a frame, the car waiting for them: PicturesReady)
+                return TakeSpread(now, camera);
+            }
             if (m_PausedAt < 0)
             {
                 RoomCulling.Paused = true;
@@ -109,14 +119,7 @@ namespace Stealth.Level
                 return true;
             }
             if (Time.frameCount < m_PausedAt + 2) return true; // (the culling's next look draws them all)
-            if (m_Primed < 0)
-            {
-                m_Queue.Clear();
-                m_Queue.AddRange(all);
-                m_Queue.Sort((a, b) => a.Box.SqrDistance(camera).CompareTo(b.Box.SqrDistance(camera)));
-                m_Primed = 0;
-                m_Taking = null;
-            }
+            if (m_Primed < 0) Queue(camera);
             if (m_Taking != null && m_Taking.Busy) return true;
             // (a finished picture is shown near the camera only, as Tick keeps them — the atlas)
             if (m_Taking != null) m_Taking.Show(RoomProbes.Shown(RoomProbes.Away(m_Taking.Box, camera)));
@@ -134,10 +137,70 @@ namespace Stealth.Level
                 m_Taken++;
                 return true;
             }
+            Finish(now);
+            return false;
+        }
+
+        /// <summary>Whether every room of this house has had its picture taken (or the style has none): the car arrives then (GameManager.ReportWhenLit).</summary>
+        public static bool PicturesReady(int seed) => s_TakenFor == seed;
+        static int? s_TakenFor;
+
+        /// <summary>A view of the picture being taken is drawn now (LightBudget.BeforeCamera).</summary>
+        public void NoteFace() => m_Faces++;
+
+        /// <summary>The house's probes in the order they are taken: nearest the camera first — from outside the house (the drive), nearest the hatch the team comes up by.</summary>
+        void Queue(Vector3 camera)
+        {
+            var layout = ActiveLevel.Layout;
+            var from = layout != null && (camera.y < LevelLayout.Underground || !layout.IsInside(camera)) ? layout.HatchPosition : camera;
+            m_Queue.Clear();
+            m_Queue.AddRange(RoomProbe.All);
+            m_Queue.Sort((a, b) => a.Box.SqrDistance(from).CompareTo(b.Box.SqrDistance(from)));
+            m_Primed = 0;
+            m_Taking = null;
+        }
+
+        /// <summary>
+        /// The same with the game going on: a view a frame, one room after another without a pause between (the engine blurs a
+        /// picture over some frames after its last view, and the next room is begun meanwhile). What the picture sees is drawn
+        /// for its camera alone (<see cref="RoomCulling.Lend"/>), not for the player's. Returns whether it is still at it.
+        /// </summary>
+        bool TakeSpread(float now, Vector3 camera)
+        {
+            if (m_Primed < 0) Queue(camera);
+            while (m_Primed < m_Queue.Count && m_Queue[m_Primed] == null) m_Primed++;
+            bool last = m_Primed >= m_Queue.Count;
+            if (m_Taking != null)
+            {
+                if (!RoomProbes.NextMayStart(m_Faces, m_Taking.Busy, last, now - m_BegunAt)) return true;
+                m_Taking = null;
+                ShowNear(camera);
+            }
+            if (last)
+            {
+                Finish(now);
+                return false;
+            }
+            var p = m_Queue[m_Primed];
+            m_Primed++;
+            SumLamps();
+            m_Lamps.TryGetValue(p.Room, out float lamps);
+            if (lamps <= 0.001f) m_Dark++;
+            m_Taking = p;
+            m_Faces = 0;
+            m_BegunAt = now;
+            p.Take(lamps, now);
+            p.Strengthen(Strength);
+            m_Taken++;
+            return true;
+        }
+
+        void Finish(float now)
+        {
             m_Primed = int.MaxValue;
             RoomCulling.Paused = false;
+            s_TakenFor = ActiveLevel.Layout?.Seed;
             Debug.Log($"[Probes] {m_Taken} rooms' pictures taken at load ({m_Dark} of dark rooms), {now - m_PrimeAt:0.0} s");
-            return false;
         }
 
         /// <summary>
@@ -180,6 +243,7 @@ namespace Stealth.Level
                     Age = now - p.TakenAt,
                 });
             }
+            if (m_Primed != int.MaxValue) return; // (the whole house is being taken: Prime chooses)
             if (m_Taking != null && m_Taking.Busy) RoomCulling.Watch(m_Taking.Room, now); // (drawn until its last face is taken)
             if (m_Taking != null && m_Taking.Busy) { if (Debug.isDebugBuild) FrameEvents.Add("probe face"); return; }
             m_Taking = null;
@@ -203,6 +267,7 @@ namespace Stealth.Level
         static void ResetStatics()
         {
             Strength = default;
+            s_TakenFor = null;
         }
     }
 }

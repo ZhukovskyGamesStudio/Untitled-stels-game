@@ -105,18 +105,19 @@ namespace Stealth.Level
             }
         }
 
-        internal static void PlanDecay(List<DecorPiece> list, LevelShell shell, LevelLayout layout, StyleGeometry g)
+        internal static IEnumerable<bool> PlanDecay(List<DecorPiece> list, LevelShell shell, LevelLayout layout, StyleGeometry g)
         {
             int nf = g.FloorDecay?.Length ?? 0, nw = g.WallDecay?.Length ?? 0, np = g.Posters?.Length ?? 0;
-            if ((g.DecayDensity <= 0f || nf + nw == 0) && (g.PosterChance <= 0f || np == 0)) return;
+            if ((g.DecayDensity <= 0f || nf + nw == 0) && (g.PosterChance <= 0f || np == 0)) yield break;
             var rng = new System.Random(LevelRandom.Mix(layout.Seed, Salt.Decor, 0));
             int layer = 0;
             List<(int floor, Rect area)> mounted = null;
             float Lift() => 0.002f * (layer++ % 6);              // overlapping decals never fight for the same depth
 
             if (nf > 0 && g.DecayDensity > 0f)
-                foreach (var r in shell.Floors)
+                foreach (var r in shell.Floors.ToArray())
                 {
+                    yield return true;
                     var size = r.Max - r.Min;
                     int n = Count(rng, size.x * size.y * g.DecayDensity);
                     for (int i = 0; i < n; i++)
@@ -135,8 +136,9 @@ namespace Stealth.Level
                     }
                 }
 
-            foreach (var f in shell.Walls)
+            foreach (var f in shell.Walls.ToArray())
             {
+                yield return true;
                 // full-height faces only (the wall under an inner window or a crawl way stands on the floor too: a poster hung in
                 // the opening over it); the vault is clean steel
                 if (f.Y0 > 0.001f || f.Y1 < LevelMetrics.WallHeight - 0.05f || f.Length < 1.2f || WallFaceDecor.InVault(f, layout)) continue;

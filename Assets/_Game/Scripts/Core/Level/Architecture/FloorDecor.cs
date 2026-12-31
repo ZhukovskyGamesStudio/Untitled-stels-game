@@ -15,7 +15,7 @@ namespace Stealth.Level
         /// takes the floor of the room on it (pockets and stair landings that of the style), merged into rectangles per
         /// floor material; <see cref="DecorPiece.Variant"/> = 0 the style's floor, k + 1 its k-th room floor.
         /// </summary>
-        internal static void PlanFloors(List<DecorPiece> list, LevelShell shell, LevelLayout layout, StyleGeometry g)
+        internal static IEnumerable<bool> PlanFloors(List<DecorPiece> list, LevelShell shell, LevelLayout layout, StyleGeometry g)
         {
             const int vaultCell = -2;
             var plan = layout.Plan;
@@ -28,6 +28,8 @@ namespace Stealth.Level
                 var kind = new int[plan.NX, plan.NZ];
                 var used = new HashSet<int>();
                 for (int x = 0; x < plan.NX; x++)
+                {
+                    yield return true;
                     for (int z = 0; z < plan.NZ; z++)
                     {
                         var c = HousePlan.CellCenter(x, z);
@@ -43,8 +45,10 @@ namespace Stealth.Level
                         kind[x, z] = k;
                         used.Add(k);
                     }
+                }
                 foreach (int k in used)
                 {
+                    yield return true;
                     if (k == 0 && g.Floor == null) continue; // the style keeps the bare slab
                     foreach (var cells in LevelGeometry.Rectangles(plan.NX, plan.NZ, (x, z) => kind[x, z] == k))
                     {

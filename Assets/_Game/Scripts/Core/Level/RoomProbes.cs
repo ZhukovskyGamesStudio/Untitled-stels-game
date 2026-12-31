@@ -230,6 +230,18 @@ namespace Stealth.Level
         /// <summary>How long those pictures wait for the house to be merged and its bounce light solved, seconds (a big house: a few).</summary>
         public const float ReadyWithin = 90f;
 
+        /// <summary>The views of a probe's picture.</summary>
+        public const int Faces = 6;
+
+        /// <summary>A picture the engine has not finished in this long is not waited for any more, seconds (a window it does not draw).</summary>
+        public const float TakeWithin = 3f;
+
+        /// <summary>
+        /// Whether the next room may be taken after this one: its views are all drawn (the engine blurs it by itself after
+        /// that); the <paramref name="last"/> one is waited for to its end, none longer than <see cref="TakeWithin"/> (pure).
+        /// </summary>
+        public static bool NextMayStart(int facesDrawn, bool busy, bool last, float took) => !busy || took >= TakeWithin || !last && facesDrawn >= Faces;
+
         /// <summary>Whether a picture is stale: the lamps burn differently from when it was taken.</summary>
         public static bool Stale(float lampsNow, float lampsThen) => Mathf.Abs(lampsNow - lampsThen) > Changed * Mathf.Max(lampsNow, lampsThen, 0.02f);
 

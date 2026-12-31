@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Unity.AI.Navigation;
 using UnityEngine;
 using UnityEngine.AI;
@@ -11,8 +12,9 @@ namespace Stealth.Level
     /// but the gathering a piece of the frame at a time, part by part (<see cref="FrameBudget"/>). Gathered in one call it
     /// was a half-second frame (the [Perf] log's "navmesh" step); gathered child by child of the surface, the house's own root
     /// was still one 0.4 s step (2026-12-21 play log): a bare container is opened and its children gathered one by one.
-    /// Starting the bake still copies every source's mesh on the main thread (a 0.3–0.45 s frame, 2026-12-21): baked a tile
-    /// at a time it would not, but the tiles' edges came out other than one bake makes them (3507 triangles against 3540).
+    /// Starting the bake copies every source's mesh on the main thread, thousands of them (a 0.3–0.45 s frame, 2026-12-21), so
+    /// they are joined first, a worker thread putting each stretch of the house into one mesh (<see cref="Join"/>). Baking a
+    /// tile at a time does not serve: the tiles' edges came out other than one bake makes them (3507 triangles against 3540).
     /// </summary>
     public static class NavBake
     {
@@ -27,8 +29,106 @@ namespace Stealth.Level
             }
             var sources = new List<NavMeshBuildSource>();
             foreach (bool step in Gather(surface, sources)) yield return step;
+            var whole = Whole(surface, sources);
+            Drop(s_Waiting); // (a bake given up before it began)
+            var joined = s_Waiting = new List<Mesh>();
+            foreach (bool step in Join(sources, joined)) yield return step;
+            FrameBudget.EndFrame(); // (the bake's start gets a frame of its own)
             yield return true;
-            started?.Invoke(NavMeshBuilder.UpdateNavMeshDataAsync(surface.navMeshData, surface.GetBuildSettings(), sources, Whole(surface, sources)));
+            var bake = NavMeshBuilder.UpdateNavMeshDataAsync(surface.navMeshData, surface.GetBuildSettings(), sources, whole);
+            s_Waiting = null;
+            bake.completed += _ => Drop(joined);
+            started?.Invoke(bake);
+        }
+
+        static List<Mesh> s_Waiting; // the meshes joined for a bake that has not begun
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => s_Waiting = null;
+
+        static void Drop(List<Mesh> joined)
+        {
+            if (joined == null) return;
+            foreach (var mesh in joined)
+                if (Application.isPlaying) Object.Destroy(mesh); else Object.DestroyImmediate(mesh);
+            joined.Clear();
+        }
+
+        /// <summary>A stretch of the house whose meshes are joined into one, metres.</summary>
+        const float Stretch = 12f;
+
+        /// <summary>What a mesh is made of, read once for all its copies.</summary>
+        sealed class Shape
+        {
+            internal readonly List<Vector3> Vertices = new();
+            internal int[] Triangles;
+        }
+
+        /// <summary>
+        /// The mesh sources of one stretch of one storey and one area joined into one mesh in the world's frame: the same
+        /// triangles, for the baker to copy in a hundred pieces instead of thousands. The other shapes stay as they are. The
+        /// meshes made go to <paramref name="joined"/>, to be let go of when the bake is over.
+        /// </summary>
+        internal static IEnumerable<bool> Join(List<NavMeshBuildSource> sources, List<Mesh> joined)
+        {
+            var kept = new List<NavMeshBuildSource>();
+            var groups = new Dictionary<(int, bool, int, int, int), List<(Shape shape, Matrix4x4 at)>>();
+            var shapes = new Dictionary<Mesh, Shape>();
+            foreach (var src in sources)
+            {
+                if (FrameBudget.Over) yield return true;
+                if (src.shape != NavMeshBuildSourceShape.Mesh || src.sourceObject is not Mesh mesh || mesh == null) { kept.Add(src); continue; }
+                if (!shapes.TryGetValue(mesh, out var shape)) shapes[mesh] = shape = Read(mesh);
+                if (shape == null) { kept.Add(src); continue; }
+                var at = src.transform.MultiplyPoint(mesh.bounds.center);
+                var key = (src.area, src.generateLinks, Mathf.FloorToInt(at.x / Stretch), Mathf.FloorToInt(at.y / LevelMetrics.FloorHeight), Mathf.FloorToInt(at.z / Stretch));
+                if (!groups.TryGetValue(key, out var group)) groups[key] = group = new List<(Shape, Matrix4x4)>();
+                group.Add((shape, src.transform));
+            }
+            var fills = new List<(int area, bool links, MeshFill fill)>();
+            foreach (var step in FrameBudget.Await(Task.Run(() =>
+            {
+                var vertices = new List<Vector3>();
+                var triangles = new List<int>();
+                foreach (var (key, group) in groups)
+                {
+                    vertices.Clear();
+                    triangles.Clear();
+                    foreach (var (shape, at) in group)
+                    {
+                        int first = vertices.Count;
+                        foreach (var v in shape.Vertices) vertices.Add(at.MultiplyPoint3x4(v));
+                        bool mirrored = at.determinant < 0f; // (its triangles would face the other way)
+                        for (int i = 0; i + 2 < shape.Triangles.Length; i += 3)
+                        {
+                            triangles.Add(first + shape.Triangles[i]);
+                            triangles.Add(first + shape.Triangles[mirrored ? i + 2 : i + 1]);
+                            triangles.Add(first + shape.Triangles[mirrored ? i + 1 : i + 2]);
+                        }
+                    }
+                    if (triangles.Count > 0) fills.Add((key.Item1, key.Item2, MeshFill.Of(vertices, null, null, null, null, null, new[] { triangles })));
+                }
+            }))) yield return step;
+            foreach (var (area, links, fill) in fills)
+            {
+                if (FrameBudget.Over) yield return true;
+                var mesh = fill.ToMesh("Navmesh source");
+                joined.Add(mesh);
+                kept.Add(new NavMeshBuildSource { shape = NavMeshBuildSourceShape.Mesh, sourceObject = mesh, transform = Matrix4x4.identity, area = area, generateLinks = links });
+            }
+            sources.Clear();
+            sources.AddRange(kept);
+        }
+
+        /// <summary>A mesh's vertices and triangles; null for one that cannot be read or is not all triangles (it stays a source of its own).</summary>
+        static Shape Read(Mesh mesh)
+        {
+            if (!mesh.isReadable) return null;
+            for (int s = 0; s < mesh.subMeshCount; s++)
+                if (mesh.GetTopology(s) != MeshTopology.Triangles) return null;
+            var shape = new Shape { Triangles = mesh.triangles };
+            mesh.GetVertices(shape.Vertices);
+            return shape;
         }
 
         /// <summary>The surface's build sources into <paramref name="sources"/>, yielding whenever the frame's budget is spent.</summary>

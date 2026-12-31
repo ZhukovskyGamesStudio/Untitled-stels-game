@@ -55,7 +55,7 @@ namespace Stealth.Level
         /// wall thickness short of its ends, and every end gets one post. Openings are cut between the pieces; the lintel
         /// above a doorway fills exactly the gap. Railings edge the galleries over atriums.
         /// </summary>
-        internal void BuildWalls(int f)
+        internal IEnumerable<bool> BuildWalls(int f)
         {
             m_Posts.Clear();
             m_Ends.Clear();
@@ -70,7 +70,11 @@ namespace Stealth.Level
                 }
             }
             for (int i = 0; i < Plan.Walls.Count; i++)
-                if (Plan.Walls[i].Floor == f) Wall(i);
+            {
+                if (Plan.Walls[i].Floor != f) continue;
+                Wall(i);
+                if (FrameBudget.Over) yield return true;
+            }
             const float t = LevelMetrics.WallThickness;
             float y = LevelLayout.FloorY(f);
             // the roof terraces' railings round their open edges (a gap over a fire ladder)
@@ -85,6 +89,7 @@ namespace Stealth.Level
                 var rot = SmoothJoint(at, out float yaw) ? Quaternion.Euler(0f, yaw, 0f) : (Quaternion?)null;
                 Block(Art.WallBlock, "WallPost", p + Vector3.up * (y + h / 2f), new Vector3(t, h, t), rot);
                 RecordPost(kv.Key, p + Vector3.up * y, h, rot ?? Quaternion.identity);
+                if (FrameBudget.Over) yield return true;
             }
         }
 
@@ -363,12 +368,13 @@ namespace Stealth.Level
         /// Windows in the outer walls of every floor: the wall has a real hole there (<see cref="Wall"/>), the prefab
         /// frames it with glass you see the yard, the gas and the sky through (it blocks bodies, not sight), blinds inside.
         /// </summary>
-        internal void BuildFacade()
+        internal IEnumerable<bool> BuildFacade()
         {
             foreach (var (p, yaw, width) in LevelGeometry.WindowSpots(Layout))
             {
                 Place(width < LevelMetrics.WindowWidth ? Art.WindowNarrow : Art.Window, "Window", p, Quaternion.Euler(0f, yaw, 0f));
                 Shell.Windows.Add((p, yaw, width));
+                if (FrameBudget.Over) yield return true;
             }
         }
 

@@ -104,7 +104,8 @@ namespace Stealth.Game
 
         IEnumerator BuildHouseSewer(SewerLocation sewer, SewerPlan plan)
         {
-            foreach (var _ in sewer.BuildSteps(plan)) yield return null;
+            var steps = sewer.BuildSteps(plan).GetEnumerator();
+            while (FrameBudget.Run(steps)) yield return null;
             if (sewer == null) yield break;
             VisualStyles.Dress(sewer.gameObject);
             // the basement's stand-in gate and the stretch past it (built with the house) give way to the sewer's own

@@ -15,12 +15,13 @@ namespace Stealth.Level
         /// The walls' posts where no wall's finish covers them: the room's finish, its tiles, the skirting on the rest of each
         /// face (a pale bare strip stood at both ends of every angled wall).
         /// </summary>
-        internal static void PlanPosts(List<DecorPiece> list, LevelShell shell, StyleGeometry g, LevelLayout layout)
+        internal static IEnumerable<bool> PlanPosts(List<DecorPiece> list, LevelShell shell, StyleGeometry g, LevelLayout layout)
         {
-            if (layout == null || layout.Plan == null) return;
+            if (layout == null || layout.Plan == null) yield break;
             var none = new List<(float, float)>();
-            foreach (var post in shell.Posts)
+            foreach (var post in shell.Posts.ToArray())
             {
+                yield return true;
                 var room = DecorLooks.RoomOf(post, layout);
                 if (room == null) continue;
                 bool vault = room.Id == layout.VaultRoom;
@@ -253,11 +254,12 @@ namespace Stealth.Level
         /// in the house's rail's finish, from the coved skirting up past the stripe. One a corner, whichever of its faces is
         /// met first; not beside a doorway (its frame guards that edge) and not on a bent wall's shallow joints.
         /// </summary>
-        internal static void PlanCornerGuards(List<DecorPiece> list, LevelShell shell, LevelLayout layout)
+        internal static IEnumerable<bool> PlanCornerGuards(List<DecorPiece> list, LevelShell shell, LevelLayout layout)
         {
             var done = new HashSet<(int, int, int)>();
-            foreach (var f in shell.Walls)
+            foreach (var f in shell.Walls.ToArray())
             {
+                yield return true;
                 bool Filled(Vector3 at)
                 {
                     foreach (var w in shell.Walls)

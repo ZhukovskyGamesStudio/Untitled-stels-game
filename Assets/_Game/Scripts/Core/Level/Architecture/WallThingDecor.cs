@@ -16,15 +16,16 @@ namespace Stealth.Level
         /// floor to the ceiling, clear of windows, of the ends of the wall (door frames, corners), of what is mounted or
         /// stands tall there, of posters and of each other, and above a tiled or panelled band.
         /// </summary>
-        internal static void PlanThings(List<DecorPiece> list, LevelShell shell, LevelLayout layout, StyleGeometry g)
+        internal static IEnumerable<bool> PlanThings(List<DecorPiece> list, LevelShell shell, LevelLayout layout, StyleGeometry g)
         {
             var mounted = Mounted(shell, layout);
             var low = new List<(int, Rect)>();                 // anything standing there hides a grille by the floor
             foreach (var p in shell.Props) low.Add((p.Floor, p.Area));
             var posters = new List<DecorPiece>();
             foreach (var p in list) if (p.Kind == DecorKind.Poster) posters.Add(p);
-            foreach (var f in shell.Walls)
+            foreach (var f in shell.Walls.ToArray())
             {
+                yield return true;
                 if (f.Y0 > 0.001f || f.Y1 < LevelMetrics.WallHeight - 0.05f || f.Length < 1.4f || WallFaceDecor.InVault(f, layout)) continue;
                 var room = DecorLooks.RoomOf(f, layout);
                 if (room == null || TheoristFlat.Pinned(layout, room)) continue; // (his walls are pinned over: TheoristFlat)

@@ -89,7 +89,7 @@ namespace Stealth.Game
                 AsyncOperation bake = null;
                 foreach (var _ in NavBake.Steps(surface, op => bake = op)) yield return null;
                 FrameBudget.Begin(HouseStep.NavBake);
-                while (bake != null && !bake.isDone) yield return null;
+                while (bake != null && !bake.isDone) { FrameBudget.EndFrame(); yield return null; }
                 yield return null;
             }
             else surface.BuildNavMesh();

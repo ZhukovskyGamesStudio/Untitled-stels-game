@@ -19,7 +19,10 @@ namespace Stealth.Level
         {
             s_Known.Clear();
             s_Average.Clear();
+            s_Asked.Clear();
         }
+
+        static readonly HashSet<Texture> s_Asked = new(); // (their averages are on the way from the graphics card)
 
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), BaseMapId = Shader.PropertyToID("_BaseMap");
 
@@ -38,6 +41,23 @@ namespace Stealth.Level
             return s_Known[m] = a;
         }
 
+        /// <summary>Asks for a material's colour ahead of <see cref="Of"/>, which then need not stand and wait for the graphics card; it is there once <see cref="Asking"/> is over.</summary>
+        public static void Ask(Material m)
+        {
+            if (m == null || s_Known.ContainsKey(m) || !m.HasProperty(BaseMapId)) return;
+            var tex = m.GetTexture(BaseMapId);
+            if (tex == null || s_Average.ContainsKey(tex) || !s_Asked.Add(tex)) return;
+            var rt = Small(tex);
+            AsyncGPUReadback.Request(rt, 0, TextureFormat.RGBAFloat, request =>
+            {
+                if (s_Asked.Remove(tex)) s_Average[tex] = Mean(request); // (forgotten meanwhile: nobody asks any more)
+            });
+            RenderTexture.ReleaseTemporary(rt); // (the copy is queued before anything that may take it next)
+        }
+
+        /// <summary>Colours asked for ahead are still on their way.</summary>
+        public static bool Asking => s_Asked.Count > 0;
+
         /// <summary>The material lets what is behind it show (it is drawn after the opaque things, blended).</summary>
         public static bool SeeThrough(Material m) => m != null && m.renderQueue >= (int)RenderQueue.Transparent;
 
@@ -53,6 +73,7 @@ namespace Stealth.Level
         {
             s_Known.Clear();
             s_Average.Clear();
+            s_Asked.Clear();
         }
 
         /// <summary>A texture's average colour, linear: drawn small into a float target and read back.</summary>
@@ -60,14 +81,27 @@ namespace Stealth.Level
         {
             if (tex == null) return Color.white;
             if (s_Average.TryGetValue(tex, out var c)) return c;
+            var rt = Small(tex);
+            var request = AsyncGPUReadback.Request(rt, 0, TextureFormat.RGBAFloat);
+            request.WaitForCompletion();
+            c = Mean(request);
+            RenderTexture.ReleaseTemporary(rt);
+            return s_Average[tex] = c;
+        }
+
+        static RenderTexture Small(Texture tex)
+        {
             const int size = 32;
             var rt = RenderTexture.GetTemporary(size, size, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
             var was = RenderTexture.active; // (Blit leaves its target active)
             Graphics.Blit(tex, rt);
             RenderTexture.active = was;
-            var request = AsyncGPUReadback.Request(rt, 0, TextureFormat.RGBAFloat);
-            request.WaitForCompletion();
-            c = Color.white;
+            return rt;
+        }
+
+        static Color Mean(AsyncGPUReadbackRequest request)
+        {
+            var c = Color.white;
             if (!request.hasError)
             {
                 var data = request.GetData<float>();
@@ -77,8 +111,7 @@ namespace Stealth.Level
                 // (the alpha too: how much of a see-through material is there at all — a web's threads)
                 if (n > 0) c = new Color((float)(r / n), (float)(g / n), (float)(b / n), (float)(a / n));
             }
-            RenderTexture.ReleaseTemporary(rt);
-            return s_Average[tex] = c;
+            return c;
         }
     }
 }

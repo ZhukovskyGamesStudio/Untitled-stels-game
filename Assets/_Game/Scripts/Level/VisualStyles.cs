@@ -329,13 +329,15 @@ namespace Stealth.Level
         /// <summary>
         /// Development builds: names every renderer of the house (and the car, the players) that would draw pink — a
         /// material slot whose material is gone (let go with content, never loaded) or whose shader is missing or not
-        /// supported — with the material it had. Once per house, after the styles went on.
+        /// supported — with the material it had. Once per house, after the styles went on, by the frame's budget.
         /// </summary>
-        public static void AuditMissing()
+        public static IEnumerable<bool> AuditMissing()
         {
             int bad = 0;
             foreach (var r in SceneQuery.AllRenderers())
             {
+                if (FrameBudget.Over) yield return true;
+                if (r == null) continue;
                 var mats = r.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++)
                 {

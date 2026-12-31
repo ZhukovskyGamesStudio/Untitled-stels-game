@@ -6,7 +6,7 @@ using Steamworks;
 namespace Stealth.Net
 {
     /// <summary>
-    /// Initializes Steamworks and pumps its callbacks. Uses AppID from steam_appid.txt (480 = Spacewar for development).
+    /// Initializes Steamworks and hands on what its callbacks say (<see cref="SteamPump"/>). Uses AppID from steam_appid.txt (480 = Spacewar for development).
     /// If Steam is not running the game still works through the local (UDP) transport.
     /// </summary>
     [DefaultExecutionOrder(-1000)]
@@ -15,6 +15,11 @@ namespace Stealth.Net
         public static SteamManager Instance { get; private set; }
         public static bool Initialized { get; private set; }
         public static string Error { get; private set; } = "";
+#if !DISABLESTEAMWORKS
+        /// <summary>Steam's callbacks and its slow calls, off the main thread; null without Steam.</summary>
+        internal static SteamPump Pump { get; private set; }
+        static string s_Name;
+#endif
 
         void Awake()
         {
@@ -36,7 +41,12 @@ namespace Stealth.Net
                 var result = SteamAPI.InitEx(out var message);
                 Initialized = result == ESteamAPIInitResult.k_ESteamAPIInitResult_OK;
                 Error = Initialized ? "" : $"{result}: {message}";
-                if (Initialized) Debug.Log($"[Steam] Initialized as {SteamFriends.GetPersonaName()} ({SteamUser.GetSteamID()})");
+                if (Initialized)
+                {
+                    s_Name = SteamFriends.GetPersonaName(); // (asked once: the menu shows it every frame)
+                    Pump = new SteamPump();
+                    Debug.Log($"[Steam] Initialized as {s_Name} ({SteamUser.GetSteamID()})");
+                }
                 else Debug.LogWarning($"[Steam] Init failed: {Error}");
             }
             catch (System.DllNotFoundException e)
@@ -54,7 +64,7 @@ namespace Stealth.Net
         {
             using var frameMark = s_UpdateMark.Auto();
 #if !DISABLESTEAMWORKS
-            if (Initialized) SteamAPI.RunCallbacks();
+            Pump?.Drain();
 #endif
         }
 
@@ -63,7 +73,8 @@ namespace Stealth.Net
             if (Instance != this) return;
             Instance = null;
 #if !DISABLESTEAMWORKS
-            if (Initialized) SteamAPI.Shutdown();
+            if (Pump?.Stop() ?? Initialized) SteamAPI.Shutdown();
+            Pump = null;
 #endif
             Initialized = false;
         }
@@ -73,7 +84,7 @@ namespace Stealth.Net
             get
             {
 #if !DISABLESTEAMWORKS
-                if (Initialized) return SteamFriends.GetPersonaName();
+                if (Initialized) return s_Name;
 #endif
                 return System.Environment.UserName;
             }
@@ -86,6 +97,10 @@ namespace Stealth.Net
             Instance = default;
             Initialized = default;
             Error = "";
+#if !DISABLESTEAMWORKS
+            Pump = default;
+            s_Name = default;
+#endif
         }
     }
 }

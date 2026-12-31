@@ -223,17 +223,29 @@ namespace Stealth.Level
                 }
             for (; keptShadows < shadows.Count; keptShadows++) s_Meshes.Add(shadows[keptShadows].mesh);
             int first = s_Batches.Count;
-            MeshBatcher.Spawn(baked, holder, root, "Props", s_Batches);
+            foreach (var _ in MeshBatcher.Spawn(baked, holder, root, "Props", s_Batches))
+            {
+                yield return true;
+                if (Stale()) yield break;
+            }
             for (int i = 0; i < baked.Count; i++)
                 if (baked[i].Chunk.z == RoomGroup && s_Batches[first + i].TryGetComponent<MeshRenderer>(out var drawn)) s_RoomBatches.Add((baked[i].Chunk.x, drawn));
             var made = new List<(Vector3Int chunk, MeshRenderer renderer)>();
-            MeshBatcher.SpawnShadows(shadows, baked, absorbed, s_Batches.GetRange(first, baked.Count), holder, VisualStyles.Config?.ShadowCaster, VisualStyles.Config?.ShadowCasterTwoSided, root, "Props", s_Batches, made);
+            foreach (var _ in MeshBatcher.SpawnShadows(shadows, baked, absorbed, s_Batches.GetRange(first, baked.Count), holder, VisualStyles.Config?.ShadowCaster, VisualStyles.Config?.ShadowCasterTwoSided, root, "Props", s_Batches, made))
+            {
+                yield return true;
+                if (Stale()) yield break;
+            }
             foreach (var (chunk, r) in made)
                 if (chunk.z == RoomGroup) s_RoomBatches.Add((chunk.x, r)); // (hidden with its room: RoomCulling)
             foreach (var r in merged)
             {
-                if (r == null) continue;
-                TakePlaceOf(r);
+                if (FrameBudget.Over)
+                {
+                    yield return true;
+                    if (Stale()) yield break;
+                }
+                if (r != null) TakePlaceOf(r);
             }
             Version++;
             s_Whole.Value = true;

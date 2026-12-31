@@ -84,11 +84,12 @@ namespace Stealth.Level
         /// The layout's doors: their kind, way, hinges and locks (DoorRules), the storage room's exit button, the signs over
         /// doorways, the vault's panel and its consoles.
         /// </summary>
-        internal void PlaceDoors()
+        internal IEnumerable<bool> PlaceDoors()
         {
             var l = Layout;
             for (int i = 0; i < l.AutoDoors.Count; i++)
             {
+                if (FrameBudget.Over) yield return true;
                 var d = l.DoorwayOf(i);
                 bool vault = i == l.VaultDoor && Art.VaultDoor != null;
                 var rot = d.Rotation;

@@ -32,6 +32,7 @@ namespace Stealth.UI
         /// <summary>No session: nothing loads, the next one starts black.</summary>
         public void Reset()
         {
+            Stealth.Game.UiFocus.Loading = false;
             Stealth.Game.UploadPace.Set(false);
             m_Fade = 1f; m_LoadingSince = -1f; m_LoadedFor = int.MinValue;
             if (m_Hud.LoadingFade != null) Ui.Show(m_Hud.LoadingFade, false);
@@ -75,12 +76,13 @@ namespace Stealth.UI
             {
                 if (m_LoadingSince < 0f) m_LoadingSince = Time.unscaledTime;
                 loading = LoadingRules.StillLoading(me != null, me != null && me.PlacedHere, sewer != null, TheCar != null,
-                    Time.unscaledTime - m_LoadingSince, lit: sewer != null ? sewer.LightReady : RoomGIField.LightReady(here));
+                    Time.unscaledTime - m_LoadingSince, lit: sewer != null ? sewer.LightReady : RoomGIField.LightReady(here) && RoomProbeField.PicturesReady(here));
                 reached = LoadingSteps.Reached(HouseStep.Waiting, HouseStep.Light, HouseStep.Light, Time.unscaledTime - m_LoadingSince);
                 if (!loading) { m_LoadedFor = here; m_LoadingSince = -1f; }
             }
             m_Taken &= loading;
             m_Hud.LoadingScreen.Show(m_Taken, m_Where, reached);
+            Stealth.Game.UiFocus.Loading = loading;
             Stealth.Game.UploadPace.Set(loading); // (textures go up faster while nothing is seen)
             if (loading) m_Fade = 1f; // no fade in: the jump must never be seen
             m_Fade = Mathf.MoveTowards(m_Fade, loading ? 1f : 0f, Time.unscaledDeltaTime / 0.9f);

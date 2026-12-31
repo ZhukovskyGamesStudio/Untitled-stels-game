@@ -49,16 +49,16 @@ namespace Stealth.Level
 
         /// <summary>
         /// Draws the map of <paramref name="props"/> (the house's furniture; lamps are left out as the room's probes leave
-        /// them) over the plan from <paramref name="origin"/> (world x, z) and hands it to the shaders.
+        /// them) over the plan from <paramref name="origin"/> (world x, z) and hands it to the shaders, by the frame's budget (<see cref="FrameBudget"/>).
         /// </summary>
-        public static void Bake(IEnumerable<GameObject> props, Vector2 origin, float sizeX, float sizeZ, int floors)
+        public static IEnumerable<bool> Bake(IEnumerable<GameObject> props, Vector2 origin, float sizeX, float sizeZ, int floors)
         {
             // (a look tool or a test outside play has no use for it, and a machine without a graphics device cannot draw it)
-            if (!Application.isPlaying || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || floors < 1 || sizeX <= 0f || sizeZ <= 0f) { Clear(); return; }
+            if (!Application.isPlaying || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || floors < 1 || sizeX <= 0f || sizeZ <= 0f) { Clear(); yield break; }
             if (s_Material == null)
             {
                 var shader = Resources.Load<Shader>("Lighting/HeightBake");
-                if (shader == null) { Clear(); return; }
+                if (shader == null) { Clear(); yield break; }
                 s_Material = new Material(shader) { name = "Furniture heights", hideFlags = HideFlags.HideAndDontSave };
             }
             var (width, height, texel) = Size(sizeX, sizeZ);
@@ -76,6 +76,7 @@ namespace Stealth.Level
             s_Draws.Clear();
             foreach (var prop in props)
             {
+                if (FrameBudget.Over) yield return true;
                 if (prop == null || !prop.activeInHierarchy || !Shades(prop)) continue;
                 foreach (var filter in prop.GetComponentsInChildren<MeshFilter>())
                 {
@@ -89,24 +90,24 @@ namespace Stealth.Level
                 }
             }
 
-            var cmd = new CommandBuffer { name = "Furniture heights" };
-            cmd.SetGlobalVector(BakeMapId, new Vector4(origin.x, origin.y, 1f / (width * texel), 1f / (height * texel)));
             for (int f = 0; f < floors; f++)
             {
+                if (FrameBudget.Over) yield return true;
+                using var cmd = new CommandBuffer { name = "Furniture heights" };
+                cmd.SetGlobalVector(BakeMapId, new Vector4(origin.x, origin.y, 1f / (width * texel), 1f / (height * texel)));
                 float floor = f * LevelMetrics.FloorHeight;
                 cmd.SetRenderTarget(s_Map, 0, CubemapFace.Unknown, f);
                 cmd.ClearRenderTarget(false, true, Color.clear);
                 cmd.SetGlobalVector(BakeStoreyId, new Vector4(floor, 1f / Tallest, 0f, 0f));
                 foreach (var (mesh, matrix, low, high) in s_Draws)
                 {
-                    if (high < floor - 0.02f || low > floor + Tallest) continue;
+                    if (mesh == null || high < floor - 0.02f || low > floor + Tallest) continue;
                     for (int s = 0; s < mesh.subMeshCount; s++) cmd.DrawMesh(mesh, matrix, s_Material, s, 0);
                 }
+                var active = RenderTexture.active;
+                Graphics.ExecuteCommandBuffer(cmd);
+                RenderTexture.active = active;
             }
-            var active = RenderTexture.active;
-            Graphics.ExecuteCommandBuffer(cmd);
-            RenderTexture.active = active;
-            cmd.Release();
             s_Map.GenerateMips();
 
             Shader.SetGlobalTexture(MapId, s_Map);

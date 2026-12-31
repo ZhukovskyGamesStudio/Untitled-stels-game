@@ -242,6 +242,49 @@ namespace Stealth.Level
             if (!s_Rooms[room].Shown) s_NextApply = 0f; // (at the next tick, not a quarter second on)
         }
 
+        /// <summary>
+        /// Everything within <paramref name="sight"/> metres of a camera drawn for it alone though the eye does not see it: a
+        /// room's reflection picture taken from the drive has its things, the rooms through its doorways and the city in its
+        /// windows. <see cref="GiveBack"/> after that camera.
+        /// </summary>
+        public static void Lend(Vector3 camera, float sight)
+        {
+            GiveBack();
+            var plan = ActiveLevel.Layout?.Plan;
+            if (s_Rooms == null || plan == null) return;
+            float reach = sight * sight;
+            if (s_Near == null || s_Near.Length != s_Rooms.Length) s_Near = new bool[s_Rooms.Length];
+            for (int i = 0; i < s_Rooms.Length; i++)
+            {
+                s_Near[i] = i < plan.Rooms.Count && LightBudget.BoxOf(plan.Rooms[i]).SqrDistance(camera) <= reach;
+                if (!s_Near[i] || s_Rooms[i].Shown) continue;
+                foreach (var b in s_Rooms[i].Batches) Borrow(b);
+                foreach (var t in s_Rooms[i].Things) Borrow(t);
+            }
+            foreach (var s in s_Shared)
+                foreach (int id in s.Rooms)
+                    if (s_Near[id]) { Borrow(s.Renderer); break; }
+            foreach (var a in s_Areas)
+                if (a.Renderer != null && a.Renderer.forceRenderingOff && a.Renderer.bounds.SqrDistance(camera) <= reach) Borrow(a.Renderer);
+            if (!CityShown) foreach (var r in s_City) Borrow(r);
+
+            static void Borrow(Renderer r)
+            {
+                if (r == null || !r.forceRenderingOff) return;
+                r.forceRenderingOff = false;
+                s_Lent.Add(r);
+            }
+        }
+
+        /// <summary>What <see cref="Lend"/> drew is hidden again.</summary>
+        public static void GiveBack()
+        {
+            foreach (var r in s_Lent) if (r != null) r.forceRenderingOff = true;
+            s_Lent.Clear();
+        }
+        static readonly List<Renderer> s_Lent = new();
+        static bool[] s_Near;
+
         static void Look(Vector3 eye, float now)
         {
             var root = ActiveLevel.Root;
@@ -621,6 +664,8 @@ namespace Stealth.Level
         {
             Enabled = true;
             s_Paused = default;
+            s_Lent.Clear();
+            s_Near = default;
             s_Shared.Clear();
             s_Areas.Clear();
             s_Doors.Clear();

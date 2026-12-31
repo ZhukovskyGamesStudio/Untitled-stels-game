@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace Stealth.Level
@@ -94,6 +95,29 @@ namespace Stealth.Level
                     if (t.prop == i) terminal.Configure(i, t.kind, l.KioskTerminals.Contains(i));
             Props.Add(go);
             return go;
+        }
+
+        /// <summary>
+        /// The collision shapes of the furniture to come, worked out on a worker thread: left to the first copy of a piece
+        /// as it is placed, one big mesh was a step of up to 30 ms. Done at once outside a budgeted build, by the placing.
+        /// </summary>
+        internal IEnumerable<bool> BakeColliders()
+        {
+            if (!FrameBudget.Running) yield break;
+            var seen = new HashSet<GameObject>();
+            var shapes = new HashSet<(EntityId mesh, bool convex, MeshColliderCookingOptions how)>();
+            foreach (var p in Layout.Props)
+            {
+                if (FrameBudget.Over) yield return true;
+                var prefab = Art.Prop(p.Kind, p.Look);
+                if (prefab == null || !seen.Add(prefab)) continue;
+                foreach (var c in prefab.GetComponentsInChildren<MeshCollider>(true))
+                    if (c.sharedMesh != null && c.sharedMesh.isReadable) shapes.Add((c.sharedMesh.GetEntityId(), c.convex, c.cookingOptions));
+            }
+            foreach (var step in FrameBudget.Await(Task.Run(() =>
+            {
+                foreach (var (mesh, convex, how) in shapes) Physics.BakeMesh(mesh, convex, how);
+            }))) yield return step;
         }
 
         /// <summary>The footprint of the placed model on the map (glowing bits such as lamp shades and screens are left out).</summary>

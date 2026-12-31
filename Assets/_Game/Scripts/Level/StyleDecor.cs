@@ -91,10 +91,17 @@ namespace Stealth.Level
             if (g == null || kit == null || holder == null || !(g.HasArchitecture || vault) || ActiveLevel.Root == null || ActiveLevel.Shell == null) yield break;
             s_Kit = kit;
             var root = ActiveLevel.Root.transform;
+            var levelRoot = ActiveLevel.Root;
             var batcher = new MeshBatcher(root.worldToLocalMatrix);
             AddWallParts(batcher, wallParts, g, kit);
-            var levelRoot = ActiveLevel.Root;
-            foreach (var p in ArchitecturePlanner.Plan(ActiveLevel.Shell, ActiveLevel.Layout, g))
+            var planned = new List<DecorPiece>();
+            foreach (var _ in ArchitecturePlanner.PlanSteps(ActiveLevel.Shell, ActiveLevel.Layout, g, planned))
+            {
+                if (!FrameBudget.Over) continue;
+                yield return true;
+                if (run != s_Run || ActiveLevel.Root != levelRoot || root == null) yield break;
+            }
+            foreach (var p in planned)
             {
                 if (FrameBudget.Over)
                 {
@@ -188,8 +195,16 @@ namespace Stealth.Level
                 }
             for (; keptShadows < shadows.Count; keptShadows++) s_Meshes.Add(shadows[keptShadows].mesh);
             int first = s_Batches.Count;
-            MeshBatcher.Spawn(baked, holder, root, "Decor", s_Batches);
-            MeshBatcher.SpawnShadows(shadows, baked, absorbed, s_Batches.GetRange(first, baked.Count), holder, VisualStyles.Config?.ShadowCaster, VisualStyles.Config?.ShadowCasterTwoSided, root, "Decor", s_Batches);
+            foreach (var _ in MeshBatcher.Spawn(baked, holder, root, "Decor", s_Batches))
+            {
+                yield return true;
+                if (run != s_Run || ActiveLevel.Root != levelRoot || root == null) yield break;
+            }
+            foreach (var _ in MeshBatcher.SpawnShadows(shadows, baked, absorbed, s_Batches.GetRange(first, baked.Count), holder, VisualStyles.Config?.ShadowCaster, VisualStyles.Config?.ShadowCasterTwoSided, root, "Decor", s_Batches))
+            {
+                yield return true;
+                if (run != s_Run || ActiveLevel.Root != levelRoot || root == null) yield break;
+            }
             Version++;
         }
 

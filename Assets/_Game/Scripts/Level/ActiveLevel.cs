@@ -67,8 +67,11 @@ namespace Stealth.Level
             Ready = true;
         }
 
-        /// <summary>Children of the old root destroyed per step when it comes down a piece at a time.</summary>
-        const int DismantlePerStep = 150;
+        /// <summary>
+        /// Pieces of the old house (children of its root, meshes) destroyed a frame when it comes down a piece at a time: a
+        /// destroy's work comes at the frame's end, where the frame's budget does not see it.
+        /// </summary>
+        const int DismantlePerFrame = 60;
 
         /// <summary>The house being taken down a piece at a time.</summary>
         static GameObject s_Leaving;
@@ -112,9 +115,24 @@ namespace Stealth.Level
                 if (t == null) yield break;
                 if (i >= t.childCount) continue;
                 Object.Destroy(t.GetChild(i).gameObject);
-                if (++n % DismantlePerStep == 0) yield return true;
+                if (++n % DismantlePerFrame != 0) continue;
+                FrameBudget.EndFrame();
+                yield return true;
             }
-            DropLeaving();
+            while (s_Leaving == root && s_LeavingMeshes.Count > 0)
+            {
+                for (int k = 0; k < DismantlePerFrame && s_LeavingMeshes.Count > 0; k++)
+                {
+                    int last = s_LeavingMeshes.Count - 1;
+                    if (s_LeavingMeshes[last] != null) Object.Destroy(s_LeavingMeshes[last]);
+                    s_LeavingMeshes.RemoveAt(last);
+                }
+                FrameBudget.EndFrame();
+                yield return true;
+            }
+            if (s_Leaving == root) DropLeaving();
+            FrameBudget.EndFrame(); // (what is destroyed is gone before the next house goes up)
+            yield return true;
         }
 
         /// <summary>The lights that outlive the house leave its budget whole before the next house's budget meets them (a destroy waits for the frame's end).</summary>

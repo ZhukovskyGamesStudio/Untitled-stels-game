@@ -377,7 +377,7 @@ namespace Stealth.Game
 
         public void Unbind()
         {
-            FrameBudget.Covered = false;
+            FrameBudget.Covered = UiFocus.Loading = false;
             Moves.CancelServer();
             CampSite.SaveCampServer();
             ActiveLevel.Clear();
@@ -443,7 +443,7 @@ namespace Stealth.Game
             ItemCatalog.ConfigureLoot(level.Loot.Table); // what this house's loot is (every peer: the same table)
             FrameBudget.Begin(HouseStep.Plan);
             var made = canWait ? Arrivals.TaskFor(info) : null;
-            while (made != null && !made.IsCompleted) yield return null;
+            while (made != null && !made.IsCompleted) { FrameBudget.EndFrame(); yield return null; }
             var layout = made?.Result ?? LevelGenerator.Generate(info.Seed, info.Index, level.Building, GameArrival.SecurityOf(level, info), Mathf.Max(1, info.Players), level.Features, info.Conspiracy);
             // what this house places and the game does not hold always (P27): loaded before it is built — on the drive
             // asynchronously, a house built at once in this frame
@@ -462,7 +462,8 @@ namespace Stealth.Game
             // the house before is let go only now: the styles go on over many frames, and until a piece is dressed anew it still
             // wears the look of the house before — let go earlier, those materials were destroyed under it (pink, for everyone)
             if (Application.isPlaying && isActiveAndEnabled) StartCoroutine(ReleaseAfterTeardown(build));
-            if (Debug.isDebugBuild) VisualStyles.AuditMissing(); // (dev builds: what would draw pink, named)
+            if (Debug.isDebugBuild)
+                foreach (var _ in VisualStyles.AuditMissing()) yield return null; // (dev builds: what would draw pink, named)
             // (the server holds the car's arrival until every peer says so — and a peer says so once its house's light is solved)
             if (Application.isPlaying && isActiveAndEnabled) StartCoroutine(ReportWhenLit(info.Seed));
             else LocalPlayer?.ReportBuilt(info.Seed);
@@ -470,17 +471,33 @@ namespace Stealth.Game
             Debug.Log($"[Game] Level {info.Index} built: seed {info.Seed}, {HouseKinds.Name(layout.Kind)} ({layout.Mass}) {layout.SizeX:0}x{layout.SizeZ:0} m, {layout.Rooms.Count} rooms, {layout.Floors} floors for {layout.Players} players");
         }
 
-        /// <summary>Every peer: says the house is built once its bounce light is solved (<see cref="Arrival.LightWait"/> at most).</summary>
+        /// <summary>Every peer: says the house is built once its bounce light is solved (<see cref="Arrival.LightWait"/> at most) and its rooms' reflections are taken (<see cref="Arrival.PicturesWait"/>).</summary>
         IEnumerator ReportWhenLit(int seed)
         {
             float from = Time.realtimeSinceStartup;
+            var frames = new FrameLog();
             // (a few frames first: the field sees the furniture and the style that went up in the last steps)
             for (int i = 0; i < 3; i++) yield return null;
-            while (!RoomGIField.LightReady(seed) && Time.realtimeSinceStartup - from < Arrival.LightWait) yield return null;
+            while (!RoomGIField.LightReady(seed) && Time.realtimeSinceStartup - from < Arrival.LightWait)
+            {
+                yield return null;
+                frames.Add(Time.unscaledDeltaTime * 1000f);
+            }
             if (BuiltSeed != seed) yield break; // (another house started meanwhile)
             if (!RoomGIField.LightReady(seed)) Debug.LogWarning($"[Game] house {seed}: its light is not solved after {Arrival.LightWait:0} s — it shows unlit until it is");
-            else if (Debug.isDebugBuild) Debug.Log($"[Game] house {seed}: light solved {Time.realtimeSinceStartup - from:0.0} s after it was built");
-            LocalPlayer?.ReportBuilt(seed);
+            else if (Debug.isDebugBuild) Debug.Log($"[Game] house {seed}: light solved {Time.realtimeSinceStartup - from:0.0} s after it was built (the game's frames meanwhile: {frames})");
+            // (then its rooms' reflections, so that nothing of the house is left to do once the team walks in)
+            float lit = Time.realtimeSinceStartup;
+            frames = new FrameLog();
+            while (BuiltSeed == seed && !RoomProbeField.PicturesReady(seed) && Time.realtimeSinceStartup - lit < Arrival.PicturesWait)
+            {
+                yield return null;
+                frames.Add(Time.unscaledDeltaTime * 1000f);
+            }
+            while (BuiltSeed == seed && LocalPlayer == null) yield return null; // (joining on a drive: its player comes later)
+            if (BuiltSeed != seed) yield break;
+            if (Debug.isDebugBuild) Debug.Log($"[Game] house {seed}: its rooms' reflections {(RoomProbeField.PicturesReady(seed) ? "taken" : "not all taken")} after {Time.realtimeSinceStartup - lit:0.0} s (the game's frames meanwhile: {frames})");
+            LocalPlayer.ReportBuilt(seed);
         }
 
         /// <summary>Houses built so far this play: a release belongs to the build that started it.</summary>
@@ -604,7 +621,7 @@ namespace Stealth.Game
         {
             using var frameMark = s_UpdateMark.Auto();
             World.Tell(); // what was opened, shut or switched since the last frame
-            FrameBudget.Covered = Moves.Moving;
+            FrameBudget.Covered = Moves.Moving || UiFocus.Loading;
             if (IsServerSide && Moves.Switching) return; // (half a house: its rules rest until it stands)
             var gmRevealMapMark = s_GmRevealMap.Auto();
             Pings.Expire(Time.time);

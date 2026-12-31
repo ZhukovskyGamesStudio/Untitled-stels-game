@@ -25,6 +25,17 @@ namespace Stealth.Tests
             Assert.AreEqual(-1, RoomProbes.Next(new List<RoomProbes.State> { P(RoomProbes.Reach + 1f, taken: false) }), "too far: its lamps are not drawn");
         }
 
+        /// <summary>On the drive one room follows another without a gap, and the last is waited for: the car arrives after it.</summary>
+        [Test]
+        public void TheNextRoomIsBegunOnceTheViewsOfThisOneAreDrawn()
+        {
+            Assert.IsFalse(RoomProbes.NextMayStart(RoomProbes.Faces - 1, busy: true, last: false, took: 0.1f), "its views are still being drawn");
+            Assert.IsTrue(RoomProbes.NextMayStart(RoomProbes.Faces, busy: true, last: false, took: 0.1f), "only the engine's blur is left");
+            Assert.IsFalse(RoomProbes.NextMayStart(RoomProbes.Faces, busy: true, last: true, took: 0.1f), "the last one to its end");
+            Assert.IsTrue(RoomProbes.NextMayStart(0, busy: false, last: true, took: 0.1f), "the engine is done with it, whatever was counted");
+            Assert.IsTrue(RoomProbes.NextMayStart(0, busy: true, last: true, took: RoomProbes.TakeWithin), "one the engine never draws does not hold the team up");
+        }
+
         [Test]
         public void APictureFadesWithItsLampsAndGoesStaleWhenTheyChange()
         {

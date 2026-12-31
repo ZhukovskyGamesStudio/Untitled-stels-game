@@ -81,12 +81,12 @@ namespace Stealth.Level
 
             FrameBudget.Begin(Game.HouseStep.Windows);
             m_Walls.CutWindows();
+            if (FrameBudget.Over) yield return true;
             FrameBudget.Begin(Game.HouseStep.Walls);
             for (int f = 0; f < l.Floors; f++)
             {
                 m_Site.CurrentFloor = f;
-                m_Walls.BuildWalls(f);
-                yield return true;
+                foreach (var step in m_Walls.BuildWalls(f)) yield return step;
             }
             FrameBudget.Begin(Game.HouseStep.Lights);
             foreach (var r in l.Rooms)
@@ -94,7 +94,7 @@ namespace Stealth.Level
                 m_Fixtures.BuildLights(r);
                 if (FrameBudget.Over) yield return true; // (the whole house's at once was a step of up to 65 ms)
             }
-            m_Fixtures.BuildProbes();
+            foreach (var step in m_Fixtures.BuildProbes()) yield return step;
             if (m_Site.Art.LiveMirror != null) m_Site.Place(m_Site.Art.LiveMirror, "LiveMirror", Vector3.zero, Quaternion.identity);
             foreach (var s in l.Stairs)
             {
@@ -103,9 +103,9 @@ namespace Stealth.Level
             }
             yield return true;
             FrameBudget.Begin(Game.HouseStep.Doors);
-            m_Doors.PlaceDoors();
-            m_Walls.BuildFacade();
-            m_Ways.PlaceSigns(); // (a hospital's: hung at the forks, the floor numbers in the stairwells)
+            foreach (var step in m_Doors.PlaceDoors()) yield return step;
+            foreach (var step in m_Walls.BuildFacade()) yield return step;
+            foreach (var step in m_Ways.PlaceSigns()) yield return step; // (a hospital's: hung at the forks, the floor numbers in the stairwells)
             yield return true;
             // static batching a piece at a time (the whole house in one call was the drive's longest frame, ~0.5 s)
             if (Application.isPlaying)
@@ -117,19 +117,24 @@ namespace Stealth.Level
             FrameBudget.Begin(Game.HouseStep.Utilities);
             foreach (var step in m_Fixtures.BuildUtilitiesSteps()) yield return step; // (in one go a step of up to 95 ms)
             yield return true;
-            m_Fixtures.BuildSwitches();
+            foreach (var step in m_Fixtures.BuildSwitches()) yield return step;
             yield return true;
             FrameBudget.Begin(Game.HouseStep.Props);
             m_Props.PlanDressing();
+            if (FrameBudget.Over) yield return true;
+            foreach (var step in m_Props.BakeColliders()) yield return step;
             for (int i = 0; i < l.Props.Count; i++)
             {
                 m_Props.PlaceProp(i);
                 if (FrameBudget.Over) yield return true; // (by the frame's budget: 80 at a time was a 50 ms step)
             }
             m_Fixtures.BuildCodeNotes(); // after the props: they lie on them
+            if (FrameBudget.Over) yield return true;
             m_Fixtures.BuildSealedRoom();
+            if (FrameBudget.Over) yield return true;
             m_Fixtures.BuildFireLadders();
             m_Fixtures.BuildTheoristFlat();
+            if (FrameBudget.Over) yield return true;
             m_Basement.BuildBasement(); // after the props: the lid over the shaft is one
         }
     }

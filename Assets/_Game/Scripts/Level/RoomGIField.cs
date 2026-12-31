@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -234,7 +235,7 @@ namespace Stealth.Level
         }
 
         /// <summary>Development: the bound field has light still to solve (surfaces to read, a solve waiting or running).</summary>
-        public static bool GIBusy => s_GIStrength > 0f && s_Bound != null && (s_Bound.m_GiTask != null || s_Bound.m_GiDirty || s_Bound.m_SurfaceStale || s_Bound.m_Recombine.Count > 0);
+        public static bool GIBusy => s_GIStrength > 0f && s_Bound != null && (s_Bound.m_GiTask != null || s_Bound.m_Job != null || s_Bound.m_GiDirty || s_Bound.m_SurfaceStale || s_Bound.m_Recombine.Count > 0);
 
         /// <summary>The bound house's bounce is solved and shown: <see cref="RoomLightAt(Vector3, out float)"/> answers with light, not with the zeros of a house still waiting for its solve.</summary>
         public static bool GIReady => s_GIStrength > 0f && s_Bound != null && s_Bound.m_Parts != null;
@@ -257,7 +258,7 @@ namespace Stealth.Level
         }
 
         /// <summary>Solved, put together and nothing waiting.</summary>
-        bool Settled => m_Parts != null && m_GiTask == null && !m_GiDirty && !m_SurfaceStale && m_Recombine.Count == 0;
+        bool Settled => m_Parts != null && m_GiTask == null && m_Job == null && !m_GiDirty && !m_SurfaceStale && m_Recombine.Count == 0;
         bool m_WasSettled; // (this house's light has been whole once: until then it stands behind the loading screen)
 
         /// <summary>How long the last full solve took (ms, off the main thread) and how many patches the biggest room had.</summary>
@@ -469,6 +470,7 @@ namespace Stealth.Level
         uint[] m_GiDirect;
         Vector3[] m_SumDirect = new Vector3[0];
         System.Threading.Tasks.Task m_GiTask;
+        System.Collections.IEnumerator m_Job; // what the main thread is at, by the frame's budget: the surfaces read, or their solve got ready
         bool m_GiDirty;
         int m_LampCount = -1;
 
@@ -567,11 +569,12 @@ namespace Stealth.Level
             if (key != m_SurfaceKey) { m_SurfaceKey = key; m_SurfaceStale = true; m_SurfaceAt = now + 1f; }
             // (nothing is solved while the style does not show it — the old look: what is pending waits)
             bool shown = s_GIStrength > 0f;
-            if (shown && m_SurfaceStale && now >= m_SurfaceAt && m_GiTask == null) ReadSurfaces();
+            if (shown && m_SurfaceStale && now >= m_SurfaceAt && m_GiTask == null && m_Job == null) m_Job = ReadSurfaces();
             // (not before the surfaces are read: a new house would be solved bare, shown, then solved again)
             // (lamps came or went: they are grouped for the solve; a second's wait — a house's lamps come over many frames)
             if (RoomLight.All.Count != m_LampCount) { m_LampCount = RoomLight.All.Count; m_GiDirty = true; m_RetryAt = Mathf.Max(m_RetryAt, now + 1f); }
-            if (shown && m_GiDirty && !m_SurfaceStale && m_GiTask == null && now >= m_RetryAt) StartGi();
+            if (shown && m_GiDirty && !m_SurfaceStale && m_GiTask == null && m_Job == null && now >= m_RetryAt) m_Job = StartGi();
+            Work(now);
             if (!m_WasSettled && shown && Settled) m_WasSettled = true;
             if (now < m_Next)
             {
@@ -589,6 +592,24 @@ namespace Stealth.Level
                 m_BurningInto = m_Burning;
                 Burning(m_Layout, m_Burning);
             }
+        }
+
+        /// <summary>This frame's piece of the job in hand (a tool outside play has no frames to share it between: all of it).</summary>
+        void Work(float now)
+        {
+            if (m_Job == null) return;
+            bool more = false;
+            try
+            {
+                if (Application.isPlaying) more = FrameBudget.Run(m_Job);
+                else while (m_Job.MoveNext()) { }
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                if (++m_Faults <= MaxFaults) { m_SurfaceStale = true; m_SurfaceAt = now + 2f; }
+            }
+            if (!more) m_Job = null;
         }
 
         /// <summary>Which rooms of a house have a ceiling lamp burning, by the lamps that stand in the world (<see cref="RoomLight.All"/>).</summary>
@@ -617,10 +638,10 @@ namespace Stealth.Level
         /// each group of its own lamps at unit colour, then every room under what each of those sends through a passage
         /// into it (one step: light does not go on through a second passage, nor back).
         /// </summary>
-        void StartGi()
+        System.Collections.IEnumerator StartGi()
         {
             m_GiDirty = false;
-            if (m_GiRooms == null) return;
+            if (m_GiRooms == null) yield break;
             Solves++;
             var plan = m_Layout.Plan;
             var rooms = m_GiRooms;
@@ -646,13 +667,15 @@ namespace Stealth.Level
                 GlowsOf(center, yaw, glows[room] ??= new List<RoomRadiosity.Glow>(), width);
                 windows++;
             }
+            if (FrameBudget.Over) yield return null;
             var keys = new List<int>[n];
             var lamps = new List<List<RoomRadiosity.Lamp>>[n];
             var carried = new List<List<RoomRadiosity.Lamp>>[n]; // (of each group: the panels nothing draws as lights)
             for (int i = 0; i < n; i++) { parts.Lamps[i] = new List<RoomLight>(); keys[i] = new List<int>(); lamps[i] = new List<List<RoomRadiosity.Lamp>>(); carried[i] = new List<List<RoomRadiosity.Lamp>>(); }
             int groups = 0;
-            foreach (var lamp in RoomLight.All)
+            foreach (var lamp in new List<RoomLight>(RoomLight.All)) // (a copy: lamps may come and go between two frames)
             {
+                if (FrameBudget.Over) yield return null;
                 if (lamp == null || lamp.Lamp == null || lamp.Dead) continue;
                 var light = lamp.Lamp;
                 var at = light.transform.position;
@@ -724,6 +747,7 @@ namespace Stealth.Level
             m_Solving = parts;
             var grid = m_Grid;
             int passages = 0;
+            string read = $"{m_Screens.Count} screens, {lampsStanding} standing lamps", readIn = $"{m_Finishes} finishes, {m_Furnished} furnished cells read in {m_ReadMs:0} ms; mode {s_GIMode}";
             m_GiTask = System.Threading.Tasks.Task.Run(() =>
             {
                 var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -738,7 +762,7 @@ namespace Stealth.Level
                 var order = new int[n];
                 for (int r = 0; r < n; r++) order[r] = r;
                 Array.Sort(order, (x, y) => rooms[y].PatchCount.CompareTo(rooms[x].PatchCount));
-                var options = new System.Threading.Tasks.ParallelOptions();
+                var options = BackgroundCores.Options;
                 var byRoom = System.Collections.Concurrent.Partitioner.Create(order, true);
                 var cpuFrom = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
                 // (what sees what, every room, before any light: the rays alone)
@@ -898,7 +922,7 @@ namespace Stealth.Level
                         }
                 });
                 LastSolveMs = (float)watch.Elapsed.TotalMilliseconds;
-                LastSolveInfo = $"visibility {seeMs:0} ms ({cpuSee.TotalSeconds:0.0} s CPU), own lamps, windows, screens, standing lamps {ownMs:0} ms ({cpuOwn.TotalSeconds:0.0} s CPU), passages {LastSolveMs - ownMs - seeMs:0} ms; {RoomRadiosity.Times()}; slowest rooms {LastSlowRooms}biggest room {LastBiggestRoom} patches; {n} rooms, {groups} lamp groups, {windows} windows, {m_Screens.Count} screens, {lampsStanding} standing lamps, {passages} passage parts; {m_Finishes} finishes, {m_Furnished} furnished cells read in {m_ReadMs:0} ms; mode {s_GIMode}";
+                LastSolveInfo = $"visibility {seeMs:0} ms ({cpuSee.TotalSeconds:0.0} s CPU), own lamps, windows, screens, standing lamps {ownMs:0} ms ({cpuOwn.TotalSeconds:0.0} s CPU), passages {LastSolveMs - ownMs - seeMs:0} ms; {RoomRadiosity.Times()}; slowest rooms {LastSlowRooms}biggest room {LastBiggestRoom} patches; {n} rooms, {groups} lamp groups, {windows} windows, {read}, {passages} passage parts; {readIn}";
             });
         }
 
@@ -933,7 +957,7 @@ namespace Stealth.Level
                 // (turned since the solve: its patches lie elsewhere)
                 // (or it came on after it; not while a solve runs or after the solves gave up — the next one reads the moon itself)
                 bool turned = parts.MoonBeam.sqrMagnitude < 0.5f || Vector3.Dot(parts.MoonBeam, moonLight.transform.forward) < 0.9995f;
-                if (turned && m_GiTask == null && m_Faults <= MaxFaults) m_GiDirty = true;
+                if (turned && m_GiTask == null && m_Job == null && m_Faults <= MaxFaults) m_GiDirty = true;
             }
             moonNow = NoMoonBounce ? Vector3.zero : moonNow * MoonBounce;
             if (parts.Moon != null && (moonNow - parts.MoonShown).sqrMagnitude > 1e-8f)
@@ -1060,7 +1084,7 @@ namespace Stealth.Level
         }
 
         /// <summary>How long the changed rooms may take of one frame, ms: the rest follow in the next ones (an alarm changes every room of the house).</summary>
-        const double CombineMs = 0.7;
+        const double CombineMs = 0.7, FirstCombineMs = 2.0; // (the second: a house lit for the first time while the game goes on — the drive)
         readonly List<int> m_Changed = new();
         static int s_EyeRoom;
         // (the eye's room, then those it sees the most of: the corridor beyond an open door before a hundred rooms unseen)
@@ -1069,7 +1093,7 @@ namespace Stealth.Level
 
         /// <summary>
         /// The changed rooms' probes put together and sent to the card, those in sight first, as many as fit in the
-        /// frame (all of them at once until the house's light has settled, behind the loading screen). Only those rooms' stretches of the list are sent:
+        /// frame (all of them at once until the house's light has settled, if a loading screen covers it). Only those rooms' stretches of the list are sent:
         /// the whole of a hospital's is 2 × 11 MB, and every lamp the light budget took in or out sent it.
         /// </summary>
         void Combine()
@@ -1078,6 +1102,7 @@ namespace Stealth.Level
             if (parts == null || m_GiProbes == null) return;
             if (m_Recombine.Count == 0) { parts.Metered = true; return; }
             bool first = !parts.Metered || !m_WasSettled;
+            bool whole = first && (FrameBudget.Covered || !Application.isPlaying);
             var glow = Vector3.Max(parts.GlowShown, Vector3.zero);
             var moonNow = Vector3.Max(parts.MoonShown, Vector3.zero);
             var screen = Vector3.Max(parts.ScreenShown, Vector3.zero);
@@ -1094,7 +1119,7 @@ namespace Stealth.Level
             long from0 = System.Diagnostics.Stopwatch.GetTimestamp();
             foreach (int r in m_Changed)
             {
-                if (!first && (System.Diagnostics.Stopwatch.GetTimestamp() - from0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency > CombineMs) return; // (the rest: next frame)
+                if (!whole && (System.Diagnostics.Stopwatch.GetTimestamp() - from0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency > (first ? FirstCombineMs : CombineMs)) return; // (the rest: next frame)
                 m_Recombine.Remove(r);
                 var room = parts.Rooms[r];
                 int count = room.ProbeCount * axes;
@@ -1150,7 +1175,7 @@ namespace Stealth.Level
                         m_GiDirect[at + a] = RoomRadiosity.Pack(m_SumDirect[p * axes + a]);
                     }
                 }
-                if (first || parts.Spans[r] == null) continue;
+                if (whole || parts.Spans[r] == null) continue;
                 foreach (var (from, span) in parts.Spans[r])
                 {
                     m_GiBuffer.SetData(m_GiProbes, from * axes, from * axes, span * axes);
@@ -1158,8 +1183,8 @@ namespace Stealth.Level
                     m_GiDirectBuffer.SetData(m_GiDirect, from * axes, from * axes, span * axes);
                 }
             }
-            if (!first) return;
             parts.Metered = true;
+            if (!whole) return;
             m_GiBuffer.SetData(m_GiProbes);
             m_GiDirectBuffer.SetData(m_GiDirect);
         }
@@ -1213,20 +1238,45 @@ namespace Stealth.Level
             return null;
         }
 
-        void ReadSurfaces()
+        System.Collections.IEnumerator ReadSurfaces()
         {
             m_SurfaceStale = false;
-            if (m_Grid == null || m_Layout?.Plan == null) return;
+            if (m_Grid == null || m_Layout?.Plan == null) yield break;
             var watch = System.Diagnostics.Stopwatch.StartNew();
             var grid = m_Grid;
             float res = HousePlan.Res;
             int Cell(int f, int x, int z) => RoomRadiosity.CellIndex(grid, f, x, z);
             int FloorOfY(float y) => Mathf.Clamp(Mathf.FloorToInt(y / LevelMetrics.FloorHeight), 0, grid.Floors - 1);
 
-            // the finishes, filed by the cells they touch
-            var finishes = StyleDecor.Finishes;
+            // the finishes and what each is painted with (copies: a worker thread reads them below)
+            var finishes = StyleDecor.Finishes.ToArray();
+            var props = ActiveLevel.Props.ToArray();
+            if (FrameBudget.Running)
+            {
+                // (the textures' colours come back from the graphics card frames later: asked for ahead, nobody stands and waits)
+                foreach (var (_, _, material) in finishes) SurfaceAlbedo.Ask(material);
+                foreach (var prop in props)
+                {
+                    if (FrameBudget.Over) yield return null;
+                    if (prop == null || !prop.activeInHierarchy) continue;
+                    foreach (var r in prop.GetComponentsInChildren<MeshRenderer>(true))
+                        foreach (var m in r.sharedMaterials) SurfaceAlbedo.Ask(m);
+                }
+                while (SurfaceAlbedo.Asking)
+                {
+                    FrameBudget.EndFrame();
+                    yield return null;
+                }
+            }
+            var painted = new Vector3[finishes.Length];
+            for (int i = 0; i < finishes.Length; i++)
+            {
+                if (FrameBudget.Over) yield return null;
+                painted[i] = SurfaceAlbedo.Of(finishes[i].material);
+            }
+            // … filed by the cells they touch
             var byCell = new Dictionary<int, List<int>>();
-            for (int i = 0; i < finishes.Count; i++)
+            void File(int i)
             {
                 var box = finishes[i].box;
                 int f = FloorOfY(box.center.y);
@@ -1266,12 +1316,12 @@ namespace Stealth.Level
                 var axis = new Vector3(Mathf.Abs(n.x), Mathf.Abs(n.y), Mathf.Abs(n.z));
                 foreach (int i in list)
                 {
-                    var (k, box, material) = finishes[i];
+                    var (k, box, _) = finishes[i];
                     if (k != kind || Vector3.Dot(box.size, axis) > 0.2f) continue; // (a quad lying across the normal)
                     if (Vector3.Dot(box.center - p, n) < -0.05f) continue;           // (the finish on the other face of the wall)
                     var grown = box;
                     grown.Expand(axis * 0.6f + Vector3.one * 0.04f);
-                    if (grown.Contains(p)) return SurfaceAlbedo.Of(material);
+                    if (grown.Contains(p)) return painted[i];
                 }
                 return null;
             }
@@ -1281,8 +1331,9 @@ namespace Stealth.Level
             boxes.Begin();
             m_Screens.Clear();
             m_Standing.Clear();
-            foreach (var prop in ActiveLevel.Props)
+            foreach (var prop in props)
             {
+                if (FrameBudget.Over) yield return null;
                 if (prop == null || !prop.activeInHierarchy) continue;
                 if (prop.GetComponentInChildren<Light>(true) == null) ScreensOf(prop, m_Screens); // (one with a light of its own lights the room with it)
                 else StandingOf(prop, m_Standing);
@@ -1290,23 +1341,31 @@ namespace Stealth.Level
                 if ((prop.GetComponentInChildren<Light>(true) != null && prop.GetComponentInChildren<EquipmentLight>(true) == null) || prop.GetComponentInChildren<RoomLight>(true) != null) continue;
                 boxes.Meet(prop.GetComponentsInChildren<Collider>(), () => PaintOf(prop));
             }
-            int furnished = boxes.Settle();
+            if (FrameBudget.Over) yield return null;
             var glassDoors = ShutGlassDoors ? null : GlassDoors(m_Layout, grid);
             m_GlassDoors = s_GIMode == 2 ? 0 : glassDoors?.Count ?? 0;
+            if (FrameBudget.Over) yield return null;
             CrawlWays(m_Layout, grid, ref glassDoors);
-            var things = new RoomRadiosity.Surfaces { Finish = Finish, Bottom = boxes.Bottom, Top = boxes.Top, Albedo = boxes.Albedo, Panes = glassDoors };
-            try { m_GiTask?.Wait(); } // (none runs: ReadSurfaces waits for it; kept for safety)
-            catch (AggregateException e) { Debug.LogException(e); }
-            if (s_GIMode == 1) things = new RoomRadiosity.Surfaces { Finish = Finish, Panes = glassDoors };
-            m_GiRooms = RoomRadiosity.Build(grid, m_Layout.Plan.Rooms.Count, s_GIMode == 2 ? null : things);
+            int furnished = 0, mode = s_GIMode, count = m_Layout.Plan.Rooms.Count;
+            RoomRadiosity.Room[] rooms = null;
+            foreach (var _ in FrameBudget.Await(System.Threading.Tasks.Task.Run(() =>
+            {
+                for (int i = 0; i < finishes.Length; i++) File(i);
+                furnished = boxes.Settle();
+                var things = new RoomRadiosity.Surfaces { Finish = Finish, Panes = glassDoors };
+                if (mode == 0) (things.Bottom, things.Top, things.Albedo) = (boxes.Bottom, boxes.Top, boxes.Albedo);
+                rooms = RoomRadiosity.Build(grid, count, mode == 2 ? null : things);
+            }))) yield return null;
+            m_GiRooms = rooms;
             LastBiggestRoom = 0;
             for (int i = 0; i < m_GiRooms.Length; i++) LastBiggestRoom = Mathf.Max(LastBiggestRoom, m_GiRooms[i].PatchCount);
             m_GiDirty = true;
-            m_Finishes = finishes.Count;
+            m_Finishes = finishes.Length;
             m_Furnished = furnished;
             m_ReadMs = (float)watch.Elapsed.TotalMilliseconds;
             // (the same furniture from above, for the shade it casts under the fixtures the room carries)
-            if (s_Bound == this) FurnitureHeights.Bake(ActiveLevel.Props, m_Origin, grid.NX * res, grid.NZ * res, grid.Floors);
+            if (s_Bound == this)
+                foreach (var _ in FurnitureHeights.Bake(props, m_Origin, grid.NX * res, grid.NZ * res, grid.Floors)) yield return null;
         }
 
         /// <summary>
@@ -1456,9 +1515,6 @@ namespace Stealth.Level
             s_Bound = this;
             FurnitureHeights.Clear(); // (another house's map, until this one's furniture is read)
             LampFixtures.Rest(); // (while a house has no fixtures' list it still gives the shaders that list's buffers)
-            m_GiRooms = RoomRadiosity.Build(m_Grid, plan.Rooms.Count);
-            LastBiggestRoom = 0;
-            for (int i = 0; i < m_GiRooms.Length; i++) LastBiggestRoom = Mathf.Max(LastBiggestRoom, m_GiRooms[i].PatchCount);
             m_SurfaceKey = int.MinValue; // (this house's finishes and furniture are read once they have settled)
             m_GiProbes = new uint[2 * m_Grid.Count * RoomRadiosity.Layers * RoomRadiosity.Axes];
             m_GiBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, m_GiProbes.Length, sizeof(uint)) { name = "RoomGI" };
@@ -1552,6 +1608,7 @@ namespace Stealth.Level
             // (a solve still running is left to finish into its own arrays, which nothing reads any more: waiting for it
             // here held the main thread for seconds when a house was taken down)
             m_GiTask = null;
+            m_Job = null;
             m_Faults = 0;
             m_GiBuffer?.Dispose();
             m_GiBuffer = null;

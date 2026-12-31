@@ -64,9 +64,9 @@ namespace Stealth.Game
         /// <summary>Every peer, every frame: the breaches whose keys have arrived are cut into the house (in the same order everywhere).</summary>
         internal void UpdateWallBreaks()
         {
-            if (m_WallRestyle != null && !m_WallRestyle.MoveNext()) m_WallRestyle = null;
+            if (m_WallRestyle != null && !FrameBudget.Run(m_WallRestyle)) m_WallRestyle = null;
             var h = m_House.Value;
-            if (h.NavRebake != null && !h.NavRebake.MoveNext()) h.NavRebake = null;
+            if (h.NavRebake != null && !FrameBudget.Run(h.NavRebake)) h.NavRebake = null;
             var root = ActiveLevel.Root;
             var layout = ActiveLevel.Layout;
             if (!ActiveLevel.Ready || root == null || layout == null || layout.Seed != m_Game.Level.Seed || m_Game.OpenedKeys.VersionOf(OpenKind.Wall) == h.Seen) return;
@@ -90,10 +90,15 @@ namespace Stealth.Game
         /// <summary>Server: the navmesh baked again after a wall changed (a frame for the destroyed blocks to go, then on worker threads).</summary>
         internal static IEnumerator<bool> Rebake(NavMeshSurface surface)
         {
+            FrameBudget.EndFrame();
             yield return true;
             AsyncOperation bake = null;
             foreach (var _ in NavBake.Steps(surface, op => bake = op)) yield return true;
-            while (bake != null && !bake.isDone) yield return true;
+            while (bake != null && !bake.isDone)
+            {
+                FrameBudget.EndFrame();
+                yield return true;
+            }
         }
     }
 }

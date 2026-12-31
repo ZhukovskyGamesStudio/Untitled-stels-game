@@ -144,10 +144,28 @@ namespace Stealth.Game
         IEnumerator ArriveRoutine()
         {
             int next = m_Game.Level.Index + 1, lane = m_Game.ChosenLane;
-            var steps = Timed(m_Game.Starts.StartLevelSteps(next, lane, 0, true, true), "the next house (server)");
-            while (steps.MoveNext()) yield return null;
-            Arriving = false;
-            m_ArriveRoutine = null;
+            // (a house that fails while it goes up: once more, then another of its kind — else the car would drive on for ever)
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                int seed = 0;
+                if (attempt == 2)
+                {
+                    int broken = m_Game.Route.Node(next, Mathf.Clamp(lane, 0, m_Game.Route.LanesAt(next) - 1)).Seed;
+                    seed = HouseKinds.SeedOf(HouseKinds.Of(broken, next), next, broken);
+                }
+                bool failed = false;
+                var steps = Timed(m_Game.Starts.StartLevelSteps(next, lane, seed, true, true), "the next house (server)");
+                while (Step(steps, () => failed = true)) yield return null;
+                if (!failed)
+                {
+                    Arriving = false;
+                    m_ArriveRoutine = null;
+                    yield break;
+                }
+                m_Game.BuiltSeed = 0; // (half a house stands: built anew)
+                yield return null;
+            }
+            Debug.LogError($"[Game] House {next} could not be built: the drive does not end, the run goes on from its save");
         }
 
         /// <summary>Server: the car drives off down the tunnel it stands in, from where it stands.</summary>
@@ -323,10 +341,10 @@ namespace Stealth.Game
             m_Building = false;
         }
 
-        /// <summary>One step of a job; one that throws is over (told in the log) — it must not leave the loading screen up for good.</summary>
-        internal static bool Step(IEnumerator steps, System.Action failed = null)
+        /// <summary>One step of a job (<paramref name="budget"/>: a frame's share of its steps, for a job that is not <see cref="Timed"/>); one that throws is over (told in the log) — it must not leave the loading screen up for good.</summary>
+        internal static bool Step(IEnumerator steps, System.Action failed = null, bool budget = false)
         {
-            try { return steps.MoveNext(); }
+            try { return budget ? FrameBudget.Run(steps) : steps.MoveNext(); }
             catch (System.Exception e)
             {
                 Debug.LogException(e);
@@ -335,31 +353,32 @@ namespace Stealth.Game
             }
         }
 
-        /// <summary>A step of a house built on the drive that took longer than this is logged (development builds): the drive stalled there.</summary>
+        /// <summary>A frame's share of a house built on the drive that took longer than this is logged (development builds): the drive stalled there.</summary>
         const double SlowStepMs = 30.0;
 
         /// <summary>
-        /// The steps of a piece-by-piece job, each timed: in a development build the slow ones are written to the log with
-        /// their number and the total, so a stall on the drive can be found in a playtest's log.
+        /// A piece-by-piece job, a frame's share of it a step (<see cref="FrameBudget.Run"/>), timed: a development build
+        /// writes the slow shares to the log with what was being done, and at the end how even the shares and the frames
+        /// round them were, so a stall on the drive can be found in a playtest's log.
         /// </summary>
         internal static IEnumerator Timed(IEnumerator steps, string what)
         {
             var watch = new System.Diagnostics.Stopwatch();
-            double total = 0, worst = 0;
-            int n = 0;
+            FrameLog work = new(), frames = new();
+            double total = 0;
             while (true)
             {
                 watch.Restart();
-                bool more = steps.MoveNext();
+                bool more = FrameBudget.Run(steps);
                 double ms = watch.Elapsed.TotalMilliseconds;
                 total += ms;
-                worst = System.Math.Max(worst, ms);
-                if (ms > SlowStepMs && Debug.isDebugBuild) Debug.Log($"[Perf] {what}: step {n} took {ms:0} ms ({LoadingSteps.Text(FrameBudget.Step)})");
-                n++;
+                if (ms > (FrameBudget.Covered ? 2.0 * SlowStepMs : SlowStepMs) && Debug.isDebugBuild) Debug.Log($"[Perf] {what}: frame {work.Count} of it took {ms:0} ms ({LoadingSteps.Text(FrameBudget.Step)})");
+                work.Add((float)ms);
                 if (!more) break;
-                yield return steps.Current;
+                yield return null;
+                frames.Add(Time.unscaledDeltaTime * 1000f);
             }
-            if (Debug.isDebugBuild) Debug.Log($"[Perf] {what}: {n} steps, {total:0} ms of work, the longest {worst:0} ms");
+            if (Debug.isDebugBuild) Debug.Log($"[Perf] {what}: {total:0} ms of work ({work}); the game's frames meanwhile: {frames}");
         }
     }
 }

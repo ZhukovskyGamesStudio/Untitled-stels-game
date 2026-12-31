@@ -171,7 +171,7 @@ namespace Stealth.Game
         /// <summary>Every peer, every frame: a new hole key cuts its hole into the built house, then the style is put on again over a few frames.</summary>
         internal void UpdateHoles()
         {
-            if (m_Restyle != null && !m_Restyle.MoveNext()) m_Restyle = null;
+            if (m_Restyle != null && !FrameBudget.Run(m_Restyle)) m_Restyle = null;
             var h = m_House.Value;
             var layout = ActiveLevel.Layout;
             // (the keys are this house's only once it is the house being played: on the drive the old house's are still there)
