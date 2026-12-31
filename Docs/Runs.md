@@ -57,6 +57,25 @@ arrival; a failed run deletes its save. Each run has one file, `runs/run_<id>.js
   they join. The quota follows the players who are here, the house stays as big as it was built.
 - The team stands in the basement beside the car. The autopilot's runs (`DevFlags.SkipLobby`) are not saved.
 
+### Later: safer saves and Steam Cloud
+
+Put off by the user (2026-12-31). Today a crash of the game while saving leaves the old file, but nothing more is guarded.
+
+Safer files, no app id needed:
+
+- Keep the save before the last as a backup, and read it when the last one is broken.
+- Make sure the file has reached the disk before it replaces the old one (a power cut).
+- Tell the player when a save could not be written; now only the log says so.
+
+Before players have saves worth keeping, because both move the folder (AppData/LocalLow/DefaultCompany/USG):
+
+- A company name instead of Unity's "DefaultCompany"; the old camp and runs are moved with it.
+- A folder per Steam account: two people on one computer share the saves now, and Cloud would mix them.
+
+Steam Cloud needs the game's own app id (480 is Steam's public test game). Auto-Cloud needs no code: in the Steamworks settings name `camp.json` and
+`runs/run_*.json`. To check with the real id: a failed run's deleted save is deleted in the cloud too; two computers that both changed; a LAN
+run on another computer, where only the host surely gets their place (LAN players are known by their computer).
+
 ## Stage 3: the length and the last house
 
 The last house is the underground data center: [FinalHouse.md](FinalHouse.md). The lobby gets "short / medium / long" once there is that ending to reach.
