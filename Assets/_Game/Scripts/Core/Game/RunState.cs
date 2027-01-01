@@ -69,6 +69,17 @@ namespace Stealth.Game
         /// <summary>What a difficulty changes (the normal one: nothing).</summary>
         public DifficultyShare ShareOf(Difficulty d) => d switch { Difficulty.Easy => Easy, Difficulty.Hard => Hard, _ => new DifficultyShare(1f, 1f, 1f) };
 
+        [Header("Length (chosen in the lobby)")]
+        [Tooltip("How many houses the route of a short run has.")]
+        [SerializeField] internal int ShortRun = 5;
+        [Tooltip("How many houses the route of a medium run has (the one chosen unless the host changes it).")]
+        [SerializeField] internal int MediumRun = 8;
+        [Tooltip("How many houses the route of a long run has.")]
+        [SerializeField] internal int LongRun = 12;
+
+        /// <summary>How many houses the route of a run this long has.</summary>
+        public int HousesOf(RunLength l) => Mathf.Max(1, l switch { RunLength.Short => ShortRun, RunLength.Long => LongRun, _ => MediumRun });
+
         [Header("Leaving a house")]
         [Tooltip("Seconds the car must stand in a tunnel with the whole team in it before it goes (the countdown on the HUD).")]
         public float VoteDelay = 3f;

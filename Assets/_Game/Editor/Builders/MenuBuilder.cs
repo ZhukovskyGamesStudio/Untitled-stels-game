@@ -120,15 +120,16 @@ namespace Stealth.EditorTools
             Img(page, UiPalette.SteelDeep).raycastTarget = true;
             Img(Stretch(page, "Vignette", -80f), Color.black.A(0.8f), S("Vignette"));
             MetalBuilder.Sheet(page, "Sheet", TopCenter, TopCenter, new Vector2(0, -36), new Vector2(480, 648));
-            var col = Column(page, "Column", new Vector2(0, -62), 400);
+            var col = Column(page, "Column", new Vector2(0, -62), 400, 4f); // (tight: with every line shown it just fits the plate)
             ColumnTitle(col, L("lobby.title"), 28);
             Spacer(col, 6);
             view.Places = new Text[Stealth.Game.LobbyState.MaxPlayers];
             for (int i = 0; i < view.Places.Length; i++)
-                view.Places[i] = ColumnText(col, $"Place{i}", "—", 18, 28, Face.Bold);
+                view.Places[i] = ColumnText(col, $"Place{i}", "—", 18, 26, Face.Bold);
             Spacer(col, 10);
             ColumnText(col, "TermsCaption", L("lobby.terms"), 14, 22, Face.Caps, color: UiPalette.EtchSoft);
             view.Difficulty = ButtonIn(e, col, "Difficulty", "", 36); // the label is set by LobbyView
+            view.Length = ButtonIn(e, col, "Length", "", 36); // its label too
             view.NoSpiders = ToggleIn(e, col, "NoSpiders", L("lobby.no_spiders"));
             Spacer(col, 10);
             view.Status = ColumnText(col, "Status", "", 15, 24, Face.Sans, TextAnchor.MiddleCenter, UiPalette.Amber);

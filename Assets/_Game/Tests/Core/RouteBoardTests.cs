@@ -48,6 +48,20 @@ namespace Stealth.Tests
             }
         }
 
+        [TestCase(5, 5)]
+        [TestCase(5, 9)]
+        [TestCase(5, 10)]
+        [TestCase(8, 8)]
+        [TestCase(12, 23)]
+        public void ARunPastTheEndOfAShortRouteGetsTheNextPage(int houses, int depth)
+        {
+            var map = new RunMap(7, houses: houses);
+            var (stops, ways) = Lay(map, RouteBoard.FromLane(map, depth, 0, -1), depth, 0);
+            int page = depth / houses * houses;
+            Assert.AreEqual((page - 1, page + houses - 1), (stops.Min(s => s.Depth), stops.Max(s => s.Depth)), "from the column the page before ended with");
+            Assert.AreEqual(1, ways.Count(w => w.Driven), "the way the car is on");
+        }
+
         [TestCase(1, 0)]
         [TestCase(7, 5)]
         [TestCase(42, 14)]

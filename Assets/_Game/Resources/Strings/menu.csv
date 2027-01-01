@@ -11,6 +11,7 @@ menu.quit,Выход,Quit
 # Friends in game (Steam)
 saves.title,Сохранённые вылазки,Saved runs
 saves.house,Дом {0} · {1},House {0} · {1}
+saves.house_of,Дом {0} из {1} · {2},House {0} of {1} · {2}
 saves.no_spiders,без пауков,no spiders
 saves.continue,Продолжить,Continue
 saves.delete,Удалить,Delete
@@ -36,6 +37,7 @@ lobby.difficulty,Сложность: {0},Difficulty: {0}
 lobby.difficulty_easy,лёгкая,easy
 lobby.difficulty_normal,обычная,normal
 lobby.difficulty_hard,тяжёлая,hard
+lobby.length,Домов в вылазке: {0},Houses in the run: {0}
 lobby.no_spiders,Без пауков (арахнофобия),No spiders (arachnophobia)
 lobby.host_starts,Вылазку начинает хост,The host starts the run
 lobby.start,Начать,Start

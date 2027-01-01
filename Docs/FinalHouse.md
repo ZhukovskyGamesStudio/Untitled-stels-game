@@ -97,6 +97,6 @@ the height, and it comes first: everything else stands on it.
 1. Where the sewer is, asked of the layout; all other houses unchanged (their fingerprints prove it).
 2. The building: storeys, shaft, rings, stairs, zones, with plan pictures to judge before anything is modelled.
 3. Shutters and defences. 4. The engine, the trolley, the freight lift. 5. The hub: feeding, the lever, the end, winning.
-6. The look: the hub and the AI's rooms, from concepts first. 7. The run's length in the lobby: 5, 8 or 12 houses (agreed 2026-12-31), then this one.
+6. The look: the hub and the AI's rooms, from concepts first. 7. This house after the last of the run's route (5, 8 or 12 houses, chosen in the lobby: [Runs.md](Runs.md)).
 
 A cheat to start this house directly comes with step 2. Quitting inside it restarts it from the dock, as any house (stage 2 of Runs.md).

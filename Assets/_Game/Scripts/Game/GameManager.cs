@@ -402,7 +402,7 @@ namespace Stealth.Game
                 if (Level.RunSeed == 0) JoinedHouse = level.Seed;
                 if (level.RunSeed != Level.RunSeed) Scopes.Begin(Scope.Run); // the server began a run (the camp again)
                 Level = level;
-                EnsureRoute(level.RunSeed);
+                EnsureRoute(level.RunSeed, level.Terms);
                 Arrivals.BuildLocal();
             }
             if (!Moves.Switching) SewerScene.SyncLocation(); // (else once it is over: the house comes before the phase that goes with it)
@@ -418,9 +418,11 @@ namespace Stealth.Game
         /// <summary>Client: the server opened or shut one thing.</summary>
         public void ApplyOpened(int key, bool open) => OpenedKeys.Set(key, open);
 
-        internal void EnsureRoute(int runSeed)
+        /// <summary>The run's route, as long as the lobby chose (every peer lays the same one).</summary>
+        internal void EnsureRoute(int runSeed, RunTerms terms)
         {
-            if (Route == null || Route.RunSeed != runSeed) Route = new RunMap(runSeed, Tuning.Run.Rules.LateHouses);
+            int houses = Tuning.Run.Rules.HousesOf(terms.Length);
+            if (Route == null || Route.RunSeed != runSeed || Route.Houses != houses) Route = new RunMap(runSeed, Tuning.Run.Rules.LateHouses, houses);
         }
 
         // ------------------------------------------------------------------ the sewer between houses

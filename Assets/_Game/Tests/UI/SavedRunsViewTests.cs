@@ -19,6 +19,10 @@ namespace Stealth.Tests
         public void ARowSaysTheHouseTheTeamAndWhatIsMissing()
         {
             StringAssert.Contains("4", SavedRunRowView.TitleOf(Run(true)), "houses are counted from one");
+            var late = Run(true);
+            late.House = 20;
+            StringAssert.Contains("8", SavedRunRowView.TitleOf(Run(true)), "of how many");
+            StringAssert.DoesNotContain("8", SavedRunRowView.TitleOf(late), "past the route's end: only its number");
             string details = SavedRunRowView.DetailsOf(Run(true), true);
             StringAssert.StartsWith("Ann, Bob", details);
             StringAssert.Contains(Loc.T(RunTerms.NameKey(Difficulty.Hard)), details);

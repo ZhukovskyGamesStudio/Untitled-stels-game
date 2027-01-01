@@ -68,7 +68,7 @@ namespace Stealth.Game
                 if (spread && FrameBudget.Over) yield return null;
             }
             m_Game.m_RunSeed = RunMap.SeedFor(m_Game.m_RunSeed, DevFlags.TakeSeed(), () => new System.Random().Next(1, int.MaxValue));
-            m_Game.EnsureRoute(m_Game.m_RunSeed);
+            m_Game.EnsureRoute(m_Game.m_RunSeed, Session.Terms);
             lane = Mathf.Clamp(lane, 0, m_Game.Route.LanesAt(index) - 1);
             int seed = houseSeed != 0 ? houseSeed : m_Game.Route.Node(index, lane).Seed;
             // The house is sized for the team that is here now (friends who join later raise only the quota).
@@ -137,7 +137,7 @@ namespace Stealth.Game
             foreach (var item in WorldItem.All.ToArray()) Session.Despawn(item.gameObject);
             int forcedSeed = DevFlags.TakeSeed();
             m_Game.m_RunSeed = forcedSeed != 0 ? forcedSeed : new System.Random().Next(1, int.MaxValue);
-            m_Game.EnsureRoute(m_Game.m_RunSeed);
+            m_Game.EnsureRoute(m_Game.m_RunSeed, Session.Terms);
             m_Game.m_Run.Difficulty = Session.Terms.Difficulty;
             m_Game.m_Run.BeginRun();
             m_Game.OpenedKeys.Clear();
