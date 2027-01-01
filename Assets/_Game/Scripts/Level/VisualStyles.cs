@@ -288,6 +288,9 @@ namespace Stealth.Level
         {
             var style = Config != null ? Config.Default : null;
             if (style != null) Apply(style);
+            // (the models' maps get their room now, under the launch's loading screen: nothing in the menu asks for them, and made
+            // with the first furniture they held a frame of whoever joined on a drive)
+            if (Config != null && Config.Shapes != null) Config.Shapes.Bind();
         });
 
         /// <summary>Finds a style by asset name or title (case-insensitive); null if there is none.</summary>

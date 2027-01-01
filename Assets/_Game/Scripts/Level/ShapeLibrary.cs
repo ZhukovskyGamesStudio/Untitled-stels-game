@@ -160,14 +160,16 @@ namespace Stealth.Level
         static ShapeMapsContent s_Content;
         static int s_Capacity;
         static float s_NextSweep;
+        static int s_SweptAt = -1; // (the frame of the last sweep)
 
         /// <summary>
-        /// The slots the arrays are made with, behind the launch's loading screen: what a big hospital shows (97 measured) beside the car
-        /// and the team. They never shrink, so a smaller start saved nothing after the first big
-        /// house — and each growth sends arrays of hundreds of megabytes to the card, empty: four of them froze a drive for
-        /// four seconds in all (2026-12-31).
+        /// The slots the arrays are made with, behind the launch's loading screen: what the widest house shows (a data centre
+        /// 157, a headquarters 137, a hospital 135 — the report ShapeRoomAudit) beside the car, the team and the loot. They
+        /// never shrink, so a smaller start saved nothing after the first big house — and each growth sends arrays of
+        /// hundreds of megabytes to the card, empty, in one go (made on the card alone, a texture cannot be given to a
+        /// shader): four of them froze a drive for four seconds in all (2026-12-31), one of 128 for 0.7 s (2027-01-01).
         /// </summary>
-        const int Reserved = 128;
+        const int Reserved = 192;
         /// <summary>Slots are added this many at a time when a house shows more than that.</summary>
         const int GrowBy = 32;
         /// <summary>Pictures loading at once.</summary>
@@ -179,6 +181,8 @@ namespace Stealth.Level
             if (slice < 0) return -1;
             if (!Streams) return slice;
             if (s_SlotOf.TryGetValue(slice, out int k)) return k;
+            // (full: the last house's slots first, if it went since the last sweep — room for two houses would be a growth)
+            if (s_FreeSlots.Count == 0 && s_Capacity > 0 && s_Slots.Count >= s_Capacity && s_SweptAt != Time.frameCount) Sweep();
             if (s_FreeSlots.Count > 0)
             {
                 k = s_FreeSlots.Pop();
@@ -252,6 +256,7 @@ namespace Stealth.Level
         /// <summary>Frees the slots of the models no renderer shows any more (a house taken down): the next model takes them.</summary>
         static void Sweep()
         {
+            s_SweptAt = Time.frameCount;
             ShapeMaps.Prune();
             var shown = ShapeMaps.ShownSlices();
             for (int k = 0; k < s_Slots.Count; k++)
@@ -388,6 +393,7 @@ namespace Stealth.Level
             s_Content = null;
             s_Capacity = 0;
             s_NextSweep = 0f;
+            s_SweptAt = -1;
             Shader.SetGlobalFloat(BoundId, 0f);
             s_Detail = true;
         }

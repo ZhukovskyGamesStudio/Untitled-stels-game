@@ -18,7 +18,7 @@ namespace Stealth.Tests
         public void TheMapsHaveRoomForABigHouseFromTheStart()
         {
             int start = ShapeLibrary.CapacityFor(0);
-            Assert.GreaterOrEqual(start, 100, "a hospital's models, the car and the team: no growth on a drive");
+            Assert.GreaterOrEqual(start, 157 + 20, "the widest house's models (ShapeRoomAudit), the car, the team and the loot: no growth on a drive");
             Assert.AreEqual(start, ShapeLibrary.CapacityFor(start));
             int more = ShapeLibrary.CapacityFor(start + 1);
             Assert.Greater(more, start + 8, "a growth is a long frame: it brings room for many");
