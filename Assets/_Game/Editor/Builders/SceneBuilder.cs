@@ -284,7 +284,8 @@ namespace Stealth.EditorTools
             bloom.threshold.value = 1f;
             bloom.intensity.value = 0.9f;
             bloom.scatter.value = 0.7f;
-            Add<Tonemapping>().mode.value = TonemappingMode.Neutral;
+            // (the style's own curve: the final pass is made ready with it under the boot screen, not when the style comes on)
+            Add<Tonemapping>().mode.value = TonemappingMode.AgX;
             var vignette = Add<Vignette>();
             vignette.intensity.value = 0.22f;
             vignette.smoothness.value = 0.45f;

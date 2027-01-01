@@ -95,21 +95,31 @@ namespace Stealth.Game
             return skip;
         }
 
+        /// <summary>The top levels left out of the models' maps: as many as of every texture, or a measurement's own number.</summary>
+        static int ShapeSkip(int skip) => DevFlags.ShapeSkip >= 0 ? DevFlags.ShapeSkip : skip;
+
+        /// <summary>The textures at the player's size and the room for the models' maps (<see cref="ShapeLibrary.Reserve"/>), before any of them comes (Boot).</summary>
+        public static void PrepareTextures() => ShapeLibrary.Reserve(ShapeSkip(ApplyTextures()));
+
+        /// <summary>The models' own baked maps: on or off (a measurement), at the textures' size, and the ones the frame shows.</summary>
+        static void ApplyShapes()
+        {
+            Shader.SetGlobalFloat(ShapesOffId, DevFlags.OldTextures ? 1f : 0f);
+            ShapeLibrary.Detail = !DevFlags.OldTextures;
+            ShapeLibrary.Skip = ShapeSkip(ApplyTextures());
+            ShapeLibrary.Tick(); // (loaded into their slots, the others' slots freed)
+        }
+
         static void Apply(ScriptableRenderContext context, List<Camera> cameras)
         {
             if (!Application.isPlaying) return;
-            if (Boot.Root == null) return; // (the menu before the game is in: what follows reaches into the content)
+            if (!Boot.Tuned) return; // (the scene's first frames: neither the numbers nor the player's settings are in)
             GameSettings.EnsureLoaded();
-            // the models' own maps on or off (a measurement)
-            Shader.SetGlobalFloat(ShapesOffId, DevFlags.OldTextures ? 1f : 0f);
-            ShapeLibrary.Detail = !DevFlags.OldTextures;
-            int skip = ApplyTextures();
-            ShapeLibrary.Skip = Stealth.Game.DevFlags.ShapeSkip >= 0 ? Stealth.Game.DevFlags.ShapeSkip : skip;
-            ShapeLibrary.Tick(); // (the models' maps the frame shows: loaded into their slots, the others' slots freed)
+            if (Boot.Root != null) ApplyShapes(); // (the models' maps are in the content: nothing to set before it)
             const bool fits = true; // (no screen filter any more — the storybook's outlines and pixels went with it, 2026-11-30)
             // (an upscaler this machine has not runs as TAA; the one it has is switched on in URP before the cameras render)
             var choice = SmoothingRules.Effective(GameSettings.Smoothing, Upscalers.Has(UpscalerKind.Dlss), Upscalers.Has(UpscalerKind.Fsr2));
-            Upscalers.Apply(choice);
+            if (Upscalers.Apply(choice)) return; // (the pipeline is made anew for the next frame: this one is drawn as it was)
             var mode = SmoothingRules.Camera(choice, fits);
             bool final = SmoothingRules.FinalPass(choice, fits);
             Shader.SetGlobalFloat(FinalPassOffId, final ? 0f : 1f);
@@ -174,6 +184,8 @@ namespace Stealth.Game
                 taa.mipBias = tuning.MipBias;
             }
 
+            // (not before the content is in: it is taken in by a slice of each frame, and waiting for the screen gives it fewer)
+            if (Boot.Root == null) return;
             // an autopilot's window runs as fast as it can, whatever the player chose
             int sync = GameSettings.VSync && !DevFlags.SkipPicking ? 1 : 0;
             if (sync == s_Sync) return;

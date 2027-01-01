@@ -25,6 +25,15 @@ namespace Stealth.Tests
             Assert.AreEqual(more, ShapeLibrary.CapacityFor(more), "and is not asked for again before that room is full");
         }
 
+        /// <summary>The arrays are made before the library is in, from constants: the pictures must be what those say, or they are made twice.</summary>
+        [Test]
+        public void TheRoomMadeAtTheLaunchFitsThePictures()
+        {
+            var (normal, mask) = (Library.NeutralNormal, Library.NeutralMask);
+            Assert.AreEqual((ShapeLibrary.NormalSide, ShapeLibrary.NormalSide, ShapeLibrary.NormalFormat, 12), (normal.width, normal.height, normal.graphicsFormat, normal.mipmapCount));
+            Assert.AreEqual((ShapeLibrary.MaskSide, ShapeLibrary.MaskSide, ShapeLibrary.MaskFormat, 11), (mask.width, mask.height, mask.graphicsFormat, mask.mipmapCount));
+        }
+
         const string Textures = "Assets/_Game/Art/Textures/Shapes";
 
         static ShapeLibrary Library => AssetDatabase.LoadAssetAtPath<ShapeLibrary>("Assets/_Game/Data/ShapeLibrary.asset");
