@@ -205,9 +205,9 @@ def hung(head, style):
         return [felt(head, lambda q: hairline(q) - 0.012 - 0.018 * (1 - long(q))), under(head, hair.comb), *clipped(head, low, hair.comb, 0.007),
                 *edge(head, hair.comb, lambda q: 0.010 + 0 * q[:, 0], lambda q: 0.0015 + 0 * q[:, 0]), *parts]
     if isinstance(parted, float):                                        # (over a parting lies no hair from farther up: it has more of its own)
-        seam = lambda q: step(-np.abs(q[:, 0] - parted), -0.018, -0.008) * step(q[:, 2], 1.735, 1.750) * ground(q)              # noqa: E731
-        parts += [patches(head, 60, seam, flow, 24, across=2, along=3), m.cards(150, seam, "hair", "half", (0.0090, 0.0120), 37, gather=0.2, out=-0.003, share=(0.16, 0.26), points=6, own=0.008, low=0.0020, root=0.0012, ease=1.3, over=True),
-                  m.cards(130, seam, "hair", "thin", (0.0070, 0.0095), 38, gather=0.3, out=-0.001, share=(0.18, 0.32), points=6, own=0.012, low=0.0024, root=0.0015, ease=1.3, over=True)]
+        seam = lambda q: step(-np.abs(q[:, 0] - parted), -0.018, -0.008) * np.where(q[:, 1] < 0, step(hairline(q), 0.002, 0.007), step(q[:, 2], 1.735, 1.750)) * ground(q)              # noqa: E731   (from the hairline over the crown)
+        parts += [patches(head, 72, seam, flow, 24, across=2, along=3), m.cards(180, seam, "hair", "half", (0.0090, 0.0120), 37, gather=0.2, out=-0.003, share=(0.16, 0.26), points=6, own=0.008, low=0.0020, root=0.0012, ease=1.3, over=True),
+                  m.cards(156, seam, "hair", "thin", (0.0070, 0.0095), 38, gather=0.3, out=-0.001, share=(0.18, 0.32), points=6, own=0.012, low=0.0024, root=0.0015, ease=1.3, over=True)]
     short = float(ends[2] > 1.560)                                       # (hardly down to the neck: what grows there is no longer)
     begins = lambda q: 1 - (step(q[:, 2], 1.695, 1.705) * step(-q[:, 1], 0.03, 0.05) if with_fringe else 0)       # noqa: E731
     return [felt(head, lambda q: hairline(q) - 0.009), under(head, flow, 150), *edge(head, flow, lambda q: 0.034 - 0.020 * short * step(q[:, 1], 0.010, 0.040), lambda q: 0.0035 + 0 * q[:, 0], stray=0.2, many=0.7, where=begins), *parts]

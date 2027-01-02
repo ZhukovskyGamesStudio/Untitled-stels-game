@@ -1,12 +1,12 @@
-"""More pickup items as they lie in the world: a walkie-talkie, a keyboard, a rugged tablet, a first-aid box, a jar of
-coffee, the fuel finder, a pair of boots, a tin of tomatoes, a folded chessboard, a magazine, pills, toothpaste, duct
+"""More pickup items as they lie in the world: a walkie-talkie, a rugged tablet, a first-aid box, a jar of
+coffee, the fuel finder, a tin of tomatoes, a folded chessboard, a magazine, pills, toothpaste, duct
 tape, matches, a toilet roll, an apple core, soap, work gloves, a necklace, a mop, a teddy bear, rolled-up socks, an
 SSD drive, a game controller, a gaming keyboard, a fuel canister and a roll of bandages; the upgraded tools (a power
-screwdriver, a mechanical keyboard with a radio, a field tablet), a double espresso, spring boots, a gas mask, a
+screwdriver, a mechanical keyboard with a radio, a field tablet), a double espresso, a gas mask, a
 sledgehammer, a floor motion sensor, a chess-piece detector, a field detector with a ring of lamps (the upgraded
 fuel finder), the crafting parts (a blueprint, a circuit board, wires,
 a chip), collectible Staunton chess pieces (each exported twice: item_<piece>_w_model and _b_model), and more junk:
-a wired office mouse and a stethoscope lying coiled.
+a wired office mouse and a stethoscope lying coiled. The keyboard, the screwdriver and the boots are items/tools.py.
 
 Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blender/items_more.py -- Assets/_Game/Art/Models [--only a,b]
       (--only takes model names: item_radio_model,item_mop_model; files land in <root>/Items/item_<id>_model.fbx)
@@ -213,54 +213,7 @@ def _keycap(x, y, wu, hu, z0):
                   seg=8)
 
 
-def model_item_keyboard_model():
-    """A full-size computer keyboard lying flat, 0.46 x 0.16: a case with a raised back rim (Body), real key rows —
-    function row, number row, three letter rows, the space row, the arrow and navigation block and the numpad
-    (Accent), three lock LEDs above the numpad (EyeLed). The space bar is at -Y (the front)."""
-    total = 23 * KEY_U
-    xs = -total / 2
-    case = s.rbox((total + 0.018, 0.158, 0.019), (0, 0.006, 0.0125), r=0.006, seg=2)   # 0.003 .. 0.022
-    rim = s.rbox((total + 0.014, 0.024, 0.025), (0, 0.0725, 0.016), r=0.007, seg=2)     # the raised back edge
-    feet = [s.rbox((0.04, 0.012, 0.0045), (x, 0.07, 0.00225), r=0.0015, seg=1) for x in (-0.18, 0.18)]
-    s.part("Body", [case, rim, *feet])
-    z0 = 0.0198
-    y_of = lambda r: -0.052 + r * KEY_U  # noqa: E731  (row 0 = space row at the front)
-    keys = []
-
-    def row(r, widths, x_off=0.0):
-        x = xs + x_off * KEY_U
-        for w in widths:
-            if w > 0:
-                keys.append(_keycap(x + w * KEY_U / 2, y_of(r), w, 1.0, z0))
-            x += abs(w) * KEY_U
-
-    row(0, [1.25, 1.25, 1.25, 6.25, 1.25, 1.25, 1.25, 1.25])
-    row(1, [2.25] + [1] * 10 + [2.75])
-    row(2, [1.75] + [1] * 11 + [2.25])
-    row(3, [1.5] + [1] * 12 + [1.5])
-    row(4, [1] * 13 + [2])
-    f_row = 5.3                                                   # the function row, a little gap behind
-    row(f_row, [1, -1, 1, 1, 1, 1, -0.5, 1, 1, 1, 1, -0.5, 1, 1, 1, 1])
-    # navigation block and arrows
-    row(f_row, [1, 1, 1], 15.5)
-    row(4, [1, 1, 1], 15.5)
-    row(3, [1, 1, 1], 15.5)
-    row(1, [-1, 1], 15.5)
-    row(0, [1, 1, 1], 15.5)
-    # numpad: + and Enter two rows tall
-    np = 19.5
-    row(4, [1, 1, 1, 1], np)
-    row(3, [1, 1, 1], np)
-    row(2, [1, 1, 1], np)
-    row(1, [1, 1, 1], np)
-    row(0, [2, 1], np)
-    for r in (2.5, 0.5):
-        keys.append(_keycap(xs + (np + 3.5) * KEY_U, y_of(r), 1.0, 2.0, z0))
-    s.part("Accent", keys)
-    leds = [s.rcyl(0.0016, 0.0024, (xs + (np + 0.5 + k * 1.2) * KEY_U, y_of(f_row), 0.0223), seg=10, r=0.0006)
-            for k in range(3)]
-    s.part("EyeLed", leds)
-    return export("item_keyboard_model")
+# (the hacker's keyboard is items/tools.py)
 
 
 def model_item_tablet_model():
@@ -534,58 +487,7 @@ def model_item_mop_model():
 
 # --------------------------------------------------------------------------- soft things
 
-BOOT = [  # (z, front x, back x, half width, n): the upper's horizontal sections, toe box flowing up into the shaft
-    (0.026, 0.146, -0.126, 0.05, 2.8), (0.045, 0.152, -0.133, 0.055, 2.8), (0.06, 0.148, -0.135, 0.056, 2.7),
-    (0.075, 0.136, -0.135, 0.056, 2.6), (0.09, 0.112, -0.134, 0.055, 2.5), (0.105, 0.078, -0.132, 0.053, 2.4),
-    (0.12, 0.042, -0.13, 0.051, 2.4), (0.14, 0.008, -0.129, 0.049, 2.3), (0.165, -0.006, -0.128, 0.048, 2.3),
-    (0.195, -0.008, -0.128, 0.049, 2.3), (0.208, -0.004, -0.132, 0.053, 2.3), (0.217, -0.008, -0.128, 0.049, 2.3),
-    (0.214, -0.016, -0.12, 0.04, 2.3), (0.2, -0.022, -0.114, 0.033, 2.3)]   # padded collar folding into the opening
-
-
-def _boot_front(z):
-    for a, b in zip(BOOT, BOOT[1:10]):
-        if a[0] <= z <= b[0]:
-            return a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0])
-    return BOOT[0][1]
-
-
-def _boot(side):
-    """One chunky boot standing on its sole, toe at +X (side = +1 / -1: right / left): one lofted upper from the
-    rounded toe box up the instep into the padded shaft and its opening, on a thick lugged sole. Returns (upper,
-    sole, laces) bmesh lists."""
-    upper = s.loft([(z, (f - b) / 2, w, n, (f + b) / 2, 0.0) for z, f, b, w, n in BOOT], seg=24)
-    s.groove(upper, "Z", 0.19, width=0.003, depth=0.0016)             # the collar's seam
-    sole = xloft([(-0.138, 0.015, 0.05, 5.0, 0.015), (-0.1, 0.015, 0.058, 5.0, 0.015), (-0.03, 0.015, 0.06, 5.0, 0.015),
-                  (0.04, 0.015, 0.061, 5.0, 0.015), (0.1, 0.015, 0.06, 5.0, 0.015), (0.158, 0.015, 0.046, 5.0, 0.015)],
-                 seg=16, round_caps=0.013)
-    for x in (-0.085, -0.03, 0.04, 0.1):
-        s.groove(sole, "X", x, width=0.006, depth=0.0035)             # lugs
-    pull = s.tube([(-0.12, 0, 0.18), (-0.136, 0, 0.198), (-0.132, 0, 0.228), (-0.117, 0, 0.214)], 0.0042,
-                  res=1, segments_per=3)                              # the pull loop at the back
-    laces = [s.rbox((0.006, 0.044, 0.006), (_boot_front(z) - 0.0016, 0, z), r=0.002, seg=1)
-             for z in (0.1, 0.116, 0.133, 0.152, 0.172)]
-    f = _boot_front(0.172)
-    laces.append(s.tube([(f + 0.001, -0.012, 0.174), (f + 0.012, -0.024, 0.166), (f + 0.008, -0.032, 0.144)],
-                        0.0022, res=1, segments_per=3))               # a loose lace end
-    body, accent, trim = [upper], [sole, pull], laces
-    if side < 0:
-        for b in body + accent + trim:
-            bmesh.ops.scale(b, vec=Vector((1, -1, 1)), verts=b.verts)
-            bmesh.ops.reverse_faces(b, faces=b.faces)
-    return body, accent, trim
-
-
-def model_item_boots_model():
-    """A pair of chunky shock-absorbing boots standing side by side, toes at +X, 0.30 x 0.25 x 0.22: leather uppers
-    with a padded collar (Body), thick lugged soles and pull loops (Accent), laces (Trim)."""
-    parts = {"Body": [], "Accent": [], "Trim": []}
-    for side, y, yaw, dx in ((1, -0.062, math.radians(4), 0.0), (-1, 0.062, math.radians(-6), 0.014)):
-        upper, accent, trim = _boot(side)
-        for key, bms in (("Body", upper), ("Accent", accent), ("Trim", trim)):
-            parts[key] += moved(bms, (dx, y, 0), (0, 0, yaw))
-    for key, bms in parts.items():
-        s.part(key, bms)
-    return export("item_boots_model")
+# (the boots, plain and on springs, are items/tools.py)
 
 
 def _glove(hand):
@@ -1097,32 +999,6 @@ def _helix(cx, cy, r, z0, z1, turns, per_turn=10, phase=0.0):
              z0 + (z1 - z0) * k / (n - 1)) for k in range(n)]
 
 
-def model_item_jumpboots_model():
-    """A pair of spring boots standing side by side, toes at +X, 0.31 x 0.26 x 0.29: the boots' leather uppers (Body)
-    lifted on their lugged soles (Accent) over two coil springs each with a piston inside (TrimSpring, steel) onto a
-    thick rubber foot plate (Accent), laces (Trim)."""
-    lift = 0.062
-    parts = {"Body": [], "Accent": [], "Trim": [], "TrimSpring": []}
-    for side, y, yaw, dx in ((1, -0.064, math.radians(4), 0.0), (-1, 0.064, math.radians(-6), 0.014)):
-        upper, accent, trim = _boot(side)
-        for b in upper + accent + trim:
-            s.place(b, (0, 0, lift))
-        foot = xloft([(-0.13, 0.011, 0.048, 5.0, 0.011), (-0.03, 0.011, 0.056, 5.0, 0.011),
-                      (0.06, 0.011, 0.057, 5.0, 0.011), (0.15, 0.011, 0.044, 5.0, 0.011)], seg=16, round_caps=0.009)
-        tread = [s.rbox((0.012, 0.09, 0.006), (x, 0, 0.003), r=0.002, seg=1) for x in (-0.1, -0.06, 0.04, 0.08, 0.12)]
-        springs = []
-        for x in (-0.075, 0.075):
-            springs.append(s.tube(_helix(x, 0, 0.029, 0.016, lift + 0.006, 3.5, 7), 0.0048, res=1, smooth=False))
-            springs.append(s.rcyl(0.011, lift - 0.006, (x, 0, (lift + 0.016) / 2), seg=12, r=0.002, bevel_seg=1))  # piston
-            springs.append(s.rcyl(0.0175, 0.008, (x, 0, lift + 0.002), seg=12, r=0.002, bevel_seg=1))           # top cup
-            springs.append(s.rcyl(0.0175, 0.008, (x, 0, 0.02), seg=12, r=0.002, bevel_seg=1))                   # bottom cup
-        for key, bms in (("Body", upper), ("Accent", accent + [foot] + tread), ("Trim", trim), ("TrimSpring", springs)):
-            parts[key] += moved(bms, (dx, y, 0), (0, 0, yaw))
-    for key, bms in parts.items():
-        s.part(key, bms)
-    return export("item_jumpboots_model")
-
-
 def _interp(pts, x):
     for (x0, v0), (x1, v1) in zip(pts, pts[1:]):
         if x <= x1:
@@ -1616,7 +1492,6 @@ NEW_MODELS = {
     "item_prokeyboard_model": model_item_prokeyboard_model,
     "item_protablet_model": model_item_protablet_model,
     "item_espresso_model": model_item_espresso_model,
-    "item_jumpboots_model": model_item_jumpboots_model,
     "item_gasmask_model": model_item_gasmask_model,
     "item_hammer_model": model_item_hammer_model,
     "item_robosensor_model": model_item_robosensor_model,
@@ -1775,12 +1650,10 @@ def model_item_stethoscope_model():
 MODELS = {
     "item_stun_model": model_item_stun_model,
     "item_radio_model": model_item_radio_model,
-    "item_keyboard_model": model_item_keyboard_model,
     "item_tablet_model": model_item_tablet_model,
     "item_medkit_model": model_item_medkit_model,
     "item_coffee_model": model_item_coffee_model,
     "item_finder_model": model_item_finder_model,
-    "item_boots_model": model_item_boots_model,
     "item_tomatoes_model": model_item_tomatoes_model,
     "item_chess_model": model_item_chess_model,
     "item_magazine_model": model_item_magazine_model,

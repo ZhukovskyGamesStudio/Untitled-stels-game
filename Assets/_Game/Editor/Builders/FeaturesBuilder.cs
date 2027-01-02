@@ -511,63 +511,29 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// The looks of the classes' tools, the starting items and the junk (Tools/Blender/items_more.py): a colour, a
-        /// smoothness and whether it glows, per part (by the start of the part's name; a part that matches none is the Body).
+        /// What a thing keeps in a flat colour: a colour, a smoothness and whether it glows, per part (by the start of the
+        /// part's name). Everything else of it wears its baked surface (<see cref="Worn"/>); the magazine's cover is printed
+        /// (<see cref="SurfacesBuilder.PrintCovers"/>), the diamond is a cut stone.
         /// </summary>
         static readonly Dictionary<string, (string part, Color color, float smooth, bool glow)[]> GearLooks = new()
         {
-            ["radio"] = new[] { ("Body", new Color(0.13f, 0.14f, 0.12f), 0.45f, false), ("Accent", new Color(0.05f, 0.05f, 0.05f), 0.4f, false), ("Eye", new Color(0.2f, 1f, 0.35f), 0.5f, true) },
-            ["keyboard"] = new[] { ("Body", new Color(0.16f, 0.17f, 0.19f), 0.5f, false), ("Accent", new Color(0.85f, 0.85f, 0.82f), 0.55f, false), ("Eye", new Color(0.3f, 1f, 0.4f), 0.5f, true) },
-            ["tablet"] = new[] { ("Body", new Color(0.92f, 0.66f, 0.12f), 0.25f, false), ("Accent", new Color(0.12f, 0.12f, 0.13f), 0.6f, false), ("Eye", new Color(0.25f, 0.6f, 0.8f), 0.85f, false) },
-            ["medkit"] = new[] { ("Body", new Color(0.78f, 0.1f, 0.08f), 0.6f, false), ("Accent", new Color(0.82f, 0.83f, 0.85f), 0.65f, false), ("Trim", new Color(0.95f, 0.95f, 0.95f), 0.6f, false) },
-            ["coffee"] = new[] { ("Body", new Color(0.25f, 0.13f, 0.06f), 0.85f, false), ("Accent", new Color(0.75f, 0.6f, 0.2f), 0.7f, false), ("Trim", new Color(0.75f, 0.12f, 0.1f), 0.5f, false) },
-            ["finder"] = new[] { ("Body", new Color(0.2f, 0.3f, 0.24f), 0.5f, false), ("Accent", new Color(0.7f, 0.72f, 0.75f), 0.7f, false), ("Eye", new Color(1f, 0.55f, 0.1f), 0.6f, true) }, // (glows: FinderBlink lights it)
-            ["boots"] = new[] { ("Body", new Color(0.36f, 0.22f, 0.12f), 0.4f, false), ("Accent", new Color(0.08f, 0.08f, 0.08f), 0.2f, false), ("Trim", new Color(0.8f, 0.65f, 0.3f), 0.3f, false) },
-            ["tomatoes"] = new[] { ("Body", new Color(0.82f, 0.14f, 0.08f), 0.5f, false), ("Accent", new Color(0.7f, 0.72f, 0.74f), 0.7f, false) },
-            ["chess"] = new[] { ("Body", new Color(0.32f, 0.17f, 0.08f), 0.6f, false), ("Accent", new Color(0.9f, 0.85f, 0.72f), 0.65f, false) },
+            ["radio"] = new[] { ("Eye", new Color(0.2f, 1f, 0.35f), 0.5f, true) },
+            ["keyboard"] = new[] { ("Eye", new Color(0.3f, 1f, 0.4f), 0.5f, true) },
+            ["tablet"] = new[] { ("Eye", new Color(0.25f, 0.6f, 0.8f), 0.85f, false) },
+            ["finder"] = new[] { ("Eye", new Color(1f, 0.55f, 0.1f), 0.6f, true) }, // (glows: FinderBlink lights it)
             ["magazine"] = new[] { ("Body", Color.white, 0.75f, false), ("Accent", new Color(0.92f, 0.9f, 0.86f), 0.3f, false) }, // its cover: PrintCovers
-            ["stun"] = new[] { ("Body", new Color(0.17f, 0.2f, 0.19f), 0.42f, false), ("Accent", new Color(0.05f, 0.05f, 0.052f), 0.25f, false), ("AccentSteel", new Color(0.6f, 0.62f, 0.64f), 0.65f, false), ("AccentCoil", new Color(0.72f, 0.36f, 0.18f), 0.6f, false), ("Trim", new Color(0.86f, 0.62f, 0.06f), 0.4f, false), ("Eye", new Color(0.1f, 0.85f, 0.95f), 0.6f, true) },
             ["diamond"] = new[] { ("Body", new Color(0.75f, 0.92f, 1f), 0.95f, false) }, // poi.py: a cut gem, every facet its own glint (pale as on its picture)
-            ["pills"] = new[] { ("Body", new Color(0.3f, 0.55f, 0.9f), 0.5f, false), ("Accent", new Color(0.78f, 0.8f, 0.82f), 0.75f, false) },
-            ["toothpaste"] = new[] { ("Body", new Color(0.95f, 0.95f, 0.97f), 0.7f, false), ("Accent", new Color(0.15f, 0.4f, 0.85f), 0.65f, false) },
-            ["tape"] = new[] { ("Body", new Color(0.5f, 0.52f, 0.54f), 0.5f, false), ("Accent", new Color(0.62f, 0.45f, 0.27f), 0.2f, false) },
-            ["mouse"] = new[] { ("Body", new Color(0.7f, 0.71f, 0.73f), 0.55f, false), ("Accent", new Color(0.08f, 0.08f, 0.09f), 0.5f, false),
-                ("Trim", new Color(0.12f, 0.12f, 0.13f), 0.2f, false), ("TrimSteel", new Color(0.7f, 0.72f, 0.75f), 0.75f, false) },
-            ["reactor"] = new[] { ("Body", new Color(0.62f, 0.64f, 0.66f), 0.7f, false), ("Accent", new Color(0.8f, 0.6f, 0.25f), 0.65f, false),
-                ("Trim", new Color(0.08f, 0.08f, 0.09f), 0.4f, false), ("Eye", new Color(0.25f, 0.9f, 1f), 0.6f, true) }, // camp.py reactor_item: steel, brass cage, the core glows
-            ["stethoscope"] = new[] { ("Body", new Color(0.42f, 0.06f, 0.1f), 0.6f, false), ("Accent", new Color(0.75f, 0.77f, 0.8f), 0.85f, false),
-                ("Trim", new Color(0.06f, 0.06f, 0.065f), 0.4f, false) },
-            ["matches"] = new[] { ("Body", new Color(0.9f, 0.7f, 0.15f), 0.4f, false), ("Accent", new Color(0.85f, 0.68f, 0.42f), 0.3f, false), ("Trim", new Color(0.75f, 0.1f, 0.08f), 0.5f, false) },
-            ["toiletpaper"] = new[] { ("Body", new Color(0.95f, 0.95f, 0.93f), 0.1f, false), ("Accent", new Color(0.6f, 0.45f, 0.28f), 0.15f, false) },
-            ["applecore"] = new[] { ("Body", new Color(0.95f, 0.9f, 0.72f), 0.4f, false), ("Accent", new Color(0.72f, 0.08f, 0.06f), 0.7f, false), ("Trim", new Color(0.3f, 0.18f, 0.08f), 0.3f, false) },
-            ["soap"] = new[] { ("Body", new Color(0.95f, 0.8f, 0.85f), 0.6f, false), ("Accent", new Color(0.25f, 0.55f, 0.75f), 0.4f, false) },
-            ["cassette"] = new[] { ("Body", new Color(0.08f, 0.08f, 0.09f), 0.45f, false), ("Trim", new Color(0.92f, 0.88f, 0.78f), 0.3f, false),
-                ("AccentStripe", new Color(0.9f, 0.35f, 0.12f), 0.4f, false), ("AccentReel", new Color(0.95f, 0.95f, 0.95f), 0.5f, false), ("Accent", new Color(0.15f, 0.13f, 0.12f), 0.85f, false) },
-            ["ssd"] = new[] { ("Body", new Color(0.1f, 0.1f, 0.11f), 0.55f, false), ("Accent", new Color(0.78f, 0.62f, 0.2f), 0.8f, false), ("Trim", new Color(0.85f, 0.2f, 0.15f), 0.5f, false) },
-            ["gamepad"] = new[] { ("Body", new Color(0.16f, 0.17f, 0.2f), 0.45f, false), ("Accent", new Color(0.06f, 0.06f, 0.07f), 0.35f, false), ("Trim", new Color(0.85f, 0.25f, 0.2f), 0.5f, false), ("Eye", new Color(0.3f, 0.7f, 1f), 0.6f, true) },
-            ["gamekeyboard"] = new[] { ("Body", new Color(0.07f, 0.07f, 0.08f), 0.5f, false), ("Accent", new Color(0.2f, 0.21f, 0.23f), 0.4f, false), ("Trim", new Color(0.92f, 0.92f, 0.94f), 0.45f, false), ("Eye", new Color(0.9f, 0.25f, 0.95f), 0.6f, true) },
-            ["canister"] = new[] { ("Body", new Color(0.72f, 0.1f, 0.07f), 0.45f, false), ("Accent", new Color(0.08f, 0.08f, 0.08f), 0.4f, false), ("Trim", new Color(0.95f, 0.8f, 0.15f), 0.35f, false) },
-            ["bandage"] = new[] { ("Body", new Color(0.93f, 0.91f, 0.85f), 0.1f, false), ("Accent", new Color(0.78f, 0.12f, 0.1f), 0.3f, false) },
-            ["gloves"] = new[] { ("Body", new Color(0.85f, 0.72f, 0.42f), 0.15f, false), ("Accent", new Color(0.2f, 0.35f, 0.65f), 0.2f, false) },
-            ["necklace"] = new[] { ("Body", new Color(1f, 0.76f, 0.3f), 0.75f, false), ("Accent", new Color(0.85f, 0.05f, 0.15f), 0.95f, false) },
-            ["mop"] = new[] { ("Body", new Color(0.2f, 0.45f, 0.75f), 0.6f, false), ("Accent", new Color(0.88f, 0.86f, 0.8f), 0.05f, false) },
-            ["plush"] = new[] { ("Body", new Color(0.6f, 0.4f, 0.22f), 0.05f, false), ("Accent", new Color(0.9f, 0.78f, 0.6f), 0.1f, false), ("Trim", new Color(0.05f, 0.04f, 0.04f), 0.7f, false) },
-            ["socks"] = new[] { ("Body", new Color(0.95f, 0.95f, 0.95f), 0.1f, false), ("Accent", new Color(0.15f, 0.35f, 0.75f), 0.15f, false) },
-            // the car's workbench makes these (items_more.py)
-            ["proscrewdriver"] = new[] { ("Body", new Color(0.95f, 0.5f, 0.08f), 0.6f, false), ("Accent", new Color(0.07f, 0.07f, 0.075f), 0.3f, false), ("Trim", new Color(0.88f, 0.66f, 0.25f), 0.7f, false), ("TrimSteel", new Color(0.7f, 0.72f, 0.75f), 0.75f, false), ("Eye", new Color(1f, 0.95f, 0.8f), 0.6f, true) },
-            ["prokeyboard"] = new[] { ("Body", new Color(0.12f, 0.13f, 0.15f), 0.6f, false), ("Accent", new Color(0.24f, 0.25f, 0.28f), 0.55f, false), ("Eye", new Color(0.2f, 0.9f, 1f), 0.6f, true), ("EyeLed", new Color(0.3f, 1f, 0.4f), 0.6f, true) },
-            ["protablet"] = new[] { ("Body", new Color(0.16f, 0.17f, 0.18f), 0.25f, false), ("Accent", new Color(0.92f, 0.55f, 0.1f), 0.55f, false), ("Eye", new Color(0.25f, 0.6f, 0.8f), 0.85f, false), ("EyeSensor", new Color(1f, 0.2f, 0.15f), 0.6f, true) },
-            ["espresso"] = new[] { ("Body", new Color(0.95f, 0.94f, 0.9f), 0.4f, false), ("Trim", new Color(0.55f, 0.36f, 0.2f), 0.2f, false), ("TrimBand", new Color(0.95f, 0.75f, 0.2f), 0.65f, false), ("Accent", new Color(0.08f, 0.08f, 0.08f), 0.6f, false) },
-            ["jumpboots"] = new[] { ("Body", new Color(0.32f, 0.12f, 0.08f), 0.45f, false), ("Accent", new Color(0.08f, 0.08f, 0.08f), 0.2f, false), ("Trim", new Color(0.95f, 0.8f, 0.2f), 0.4f, false), ("TrimSpring", new Color(0.75f, 0.77f, 0.8f), 0.75f, false) },
-            ["gasmask"] = new[] { ("Body", new Color(0.18f, 0.2f, 0.16f), 0.25f, false), ("Accent", new Color(0.25f, 0.4f, 0.42f), 0.95f, false), ("AccentFilter", new Color(0.35f, 0.38f, 0.22f), 0.5f, false), ("Trim", new Color(0.42f, 0.44f, 0.42f), 0.6f, false) },
-            ["hammer"] = new[] { ("Body", new Color(0.72f, 0.52f, 0.3f), 0.4f, false), ("Accent", new Color(0.3f, 0.31f, 0.33f), 0.65f, false), ("Trim", new Color(0.06f, 0.06f, 0.06f), 0.3f, false) },
-            ["robosensor"] = new[] { ("Body", new Color(0.2f, 0.21f, 0.23f), 0.55f, false), ("Accent", new Color(0.92f, 0.92f, 0.9f), 0.8f, false), ("Trim", new Color(0.95f, 0.75f, 0.15f), 0.5f, false), ("Eye", new Color(1f, 0.15f, 0.1f), 0.6f, true) },
-            ["chessdetector"] = new[] { ("Body", new Color(0.12f, 0.3f, 0.5f), 0.6f, false), ("Accent", new Color(0.08f, 0.08f, 0.09f), 0.5f, false), ("Trim", new Color(0.95f, 0.75f, 0.25f), 0.7f, false), ("Eye", new Color(0.3f, 1f, 0.5f), 0.6f, true) },
-            ["profinder"] = new[] { ("Body", new Color(0.72f, 0.16f, 0.1f), 0.45f, false), ("Accent", new Color(0.62f, 0.64f, 0.66f), 0.6f, false), ("Trim", new Color(0.07f, 0.07f, 0.08f), 0.4f, false), ("TrimLcd", new Color(0.55f, 0.63f, 0.48f), 0.7f, false), ("Eye", new Color(0.05f, 0.13f, 0.07f), 0.85f, true) }, // (dark glass: FinderBlink lights the ring lamp by lamp, GearGlow)
-            ["blueprint"] = new[] { ("Body", new Color(0.12f, 0.3f, 0.7f), 0.15f, false), ("Accent", new Color(0.85f, 0.92f, 1f), 0.2f, false) },
-            ["circuit"] = new[] { ("Body", new Color(0.1f, 0.45f, 0.2f), 0.6f, false), ("Accent", new Color(0.06f, 0.06f, 0.06f), 0.6f, false), ("Trim", new Color(0.75f, 0.77f, 0.8f), 0.7f, false), ("TrimGold", new Color(0.95f, 0.75f, 0.25f), 0.7f, false), ("Eye", new Color(1f, 0.15f, 0.1f), 0.6f, true) },
-            ["wires"] = new[] { ("Body", new Color(0.8f, 0.1f, 0.08f), 0.55f, false), ("Accent", new Color(0.1f, 0.3f, 0.85f), 0.55f, false), ("AccentYellow", new Color(0.95f, 0.8f, 0.1f), 0.55f, false), ("Trim", new Color(0.05f, 0.05f, 0.05f), 0.5f, false), ("TrimCopper", new Color(0.85f, 0.45f, 0.25f), 0.7f, false) },
-            ["chip"] = new[] { ("Body", new Color(0.06f, 0.06f, 0.06f), 0.5f, false), ("Trim", new Color(0.95f, 0.75f, 0.25f), 0.7f, false), ("Accent", new Color(0.78f, 0.8f, 0.82f), 0.75f, false) },
+            ["stun"] = new[] { ("Eye", new Color(0.1f, 0.85f, 0.95f), 0.6f, true) },
+            ["reactor"] = new[] { ("Eye", new Color(0.25f, 0.9f, 1f), 0.6f, true) },
+            ["gamepad"] = new[] { ("Eye", new Color(0.3f, 0.7f, 1f), 0.6f, true) },
+            ["gamekeyboard"] = new[] { ("Eye", new Color(0.9f, 0.25f, 0.95f), 0.6f, true) },
+            ["proscrewdriver"] = new[] { ("Eye", new Color(1f, 0.95f, 0.8f), 0.6f, true) },
+            ["prokeyboard"] = new[] { ("Eye", new Color(0.2f, 0.9f, 1f), 0.6f, true), ("EyeLed", new Color(0.3f, 1f, 0.4f), 0.6f, true) },
+            ["protablet"] = new[] { ("Eye", new Color(0.25f, 0.6f, 0.8f), 0.85f, false), ("EyeSensor", new Color(1f, 0.2f, 0.15f), 0.6f, true) },
+            ["robosensor"] = new[] { ("Eye", new Color(1f, 0.15f, 0.1f), 0.6f, true) },
+            ["chessdetector"] = new[] { ("Eye", new Color(0.3f, 1f, 0.5f), 0.6f, true) },
+            ["profinder"] = new[] { ("Eye", new Color(0.05f, 0.13f, 0.07f), 0.85f, true) },
+            ["circuit"] = new[] { ("Eye", new Color(1f, 0.15f, 0.1f), 0.6f, true) },
         };
 
         /// <summary>A glowing part whose light is not its colour: the upgraded finder's ring lamps are dark glass that lights green.</summary>
@@ -576,37 +542,49 @@ namespace Stealth.EditorTools
             ["profinder_Eye"] = new Color(0.4f, 1.4f, 0.55f),
         };
 
-        /// <summary>The chess pieces' looks: ivory or glossy black, a felt base (items_more.py: the same piece twice, _w and _b).</summary>
-        static (string part, Color color, float smooth, bool glow)[] ChessLooks(string id) => id.EndsWith("_b")
-            ? new[] { ("Body", new Color(0.12f, 0.11f, 0.105f), 0.88f, false), ("Accent", new Color(0.12f, 0.35f, 0.18f), 0.1f, false) }
-            : new[] { ("Body", new Color(0.92f, 0.86f, 0.72f), 0.7f, false), ("Accent", new Color(0.12f, 0.35f, 0.18f), 0.1f, false) };
+        /// <summary>Where the things' baked maps lie (Tools/Blender/items/bake.py): <c>&lt;id&gt;_base / _normal / _mask</c>.</summary>
+        const string ItemTextures = Root + "/Art/Textures/Items";
+
+        /// <summary>A thing's own worn surface, from its baked maps; null for a thing without them (<see cref="GearLooks"/>).</summary>
+        static Material Worn(string id) => FamiliesBuilder.Tex($"{ItemTextures}/{id}_base.png") == null ? null
+            : RiggedRobots.Make($"{Root}/Data/Items/Item{Capital(id)}.mat", $"{ItemTextures}/{id}");
+
+        /// <summary>A thing's model in its worn surface, but for what glows (its own looks) and the glass.</summary>
+        static void Wear(GameObject model, string id)
+        {
+            var worn = Worn(id) ?? throw new System.IO.FileNotFoundException($"{ItemTextures}/{id}_base.png missing: run Tools/Blender/items/bake.py");
+            foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterial = worn;
+        }
+
+        static string Capital(string id) => char.ToUpperInvariant(id[0]) + id.Substring(1);
 
         /// <summary>
-        /// The model of a class's tool, a starting item or a junk thing (Items/&lt;Id&gt;Model), painted by
-        /// <see cref="GearLooks"/>; the fuel finder gets its flashing lamp (<see cref="FinderBlink"/>). Null while its model
-        /// has not been exported yet (the item shows its tinted piece).
+        /// The model of a class's tool, a starting item or a junk thing (Items/&lt;Id&gt;Model) in its worn surface
+        /// (<see cref="Worn"/>) and its own looks (<see cref="GearLooks"/>); the fuel finder gets its flashing lamp
+        /// (<see cref="FinderBlink"/>). Null while its model has not been exported yet (the item shows its tinted piece).
         /// </summary>
         static GameObject GearModel(string id)
         {
             string file = $"item_{id}_model";
             if (AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath(file)) == null)
             {
-                Debug.LogWarning($"[Builder] {file}.fbx missing: run Tools/Blender/items_more.py");
+                Debug.LogWarning($"[Builder] {file}.fbx missing: run its script (the skill stealth-items)");
                 return null;
             }
-            (string part, Color color, float smooth, bool glow)[] looks = GearLooks.TryGetValue(id, out var l) ? l
-                : id.EndsWith("_w") || id.EndsWith("_b") ? ChessLooks(id) : new[] { ("Body", Color.grey, 0.3f, false) };
+            var looks = GearLooks.TryGetValue(id, out var l) ? l : System.Array.Empty<(string part, Color color, float smooth, bool glow)>();
             foreach (var (part, color, smooth, glow) in looks)
                 Mat("Items", $"Gear_{id}_{part}", color, glow ? GearGlow.TryGetValue($"{id}_{part}", out var lit) ? lit : color * 1.6f : (Color?)null, smoothness: smooth);
-            string name = char.ToUpperInvariant(id[0]) + id.Substring(1) + "Model";
+            bool whole = looks.Any(x => x.part == "Body"); // (not baked: the magazine, the diamond)
+            string name = Capital(id) + "Model";
             return Prefab($"{PrefabsDir}/Items/{name}.prefab", () =>
             {
                 var m = Model(file);
                 m.name = name;
+                if (!whole) Wear(m, id);
                 foreach (var r in m.GetComponentsInChildren<MeshRenderer>(true))
                 {
-                    string part = looks.Where(x => r.gameObject.name.StartsWith(x.part)).OrderByDescending(x => x.part.Length).Select(x => x.part).FirstOrDefault() ?? "Body";
-                    r.sharedMaterial = M($"Gear_{id}_{part}");
+                    string part = looks.Where(x => r.gameObject.name.StartsWith(x.part)).OrderByDescending(x => x.part.Length).Select(x => x.part).FirstOrDefault() ?? (whole ? "Body" : null);
+                    if (part != null) r.sharedMaterial = M($"Gear_{id}_{part}");
                 }
                 if (id == "blueprint") BlueprintFace(m);
                 if (id is "finder" or "profinder")
@@ -695,91 +673,47 @@ namespace Stealth.EditorTools
                 Paint(m, "PropBody", "Metal", "LampBulb");
                 return m;
             });
-            // the shovel: wood and steel (Tools/Blender/poi.py item_shovel_model), its backpack picture (Tools/Blender/item_icons.py)
-            Mat("Items", "ShovelWood", new Color(0.42f, 0.27f, 0.14f), smoothness: 0.3f);
-            Mat("Items", "ShovelSteel", new Color(0.5f, 0.52f, 0.55f), smoothness: 0.55f);
-            var shovel = Prefab($"{PrefabsDir}/Items/ShovelModel.prefab", () =>
+            // the things' own worn surfaces (Tools/Blender/items/bake.py), their backpack pictures (Tools/Blender/item_icons.py)
+            RiggedRobots.ConfigureMaps(ItemTextures, "", whole: true);
+            GameObject ItemModel(string id, string name, float scale = 1f) => Prefab($"{PrefabsDir}/Items/{name}.prefab", () =>
             {
-                var m = Model("item_shovel_model");
-                m.name = "ShovelModel";
-                Paint(m, "ShovelWood", "ShovelSteel", "ShovelSteel");
-                return m;
+                var m = Model($"item_{id}_model");
+                Wear(m, id);
+                if (scale == 1f) { m.name = name; return m; }
+                var root = new GameObject(name);
+                m.transform.SetParent(root.transform, false);
+                m.transform.localScale = Vector3.one * scale;
+                return root;
             });
-            // the flashlight (Tools/Blender/poi.py item_flashlight_model) and its batteries (item_battery_model)
-            Mat("Items", "FlashlightBody", new Color(0.09f, 0.09f, 0.1f), smoothness: 0.45f);
-            Mat("Items", "FlashlightMetal", new Color(0.6f, 0.62f, 0.64f), smoothness: 0.7f);
+            var shovel = ItemModel("shovel", "ShovelModel");
             Mat("Items", "FlashlightLens", new Color(0.8f, 0.85f, 0.9f), smoothness: 0.95f);
-            Mat("Items", "BatteryLabel", new Color(0.1f, 0.38f, 0.85f), smoothness: 0.5f);
-            Mat("Items", "BatterySteel", new Color(0.7f, 0.72f, 0.74f), smoothness: 0.7f);
             var flashlight = Prefab($"{PrefabsDir}/Items/FlashlightModel.prefab", () =>
             {
                 var m = Model("item_flashlight_model");
                 m.name = "FlashlightModel";
-                Paint(m, "FlashlightBody", "FlashlightMetal", "FlashlightMetal");
+                Wear(m, "flashlight");
                 foreach (var r in Parts(m, "AccentLens")) r.sharedMaterial = M("FlashlightLens");
                 return m;
             });
-            var battery = Prefab($"{PrefabsDir}/Items/BatteryModel.prefab", () =>
-            {
-                var m = Model("item_battery_model");
-                m.name = "BatteryModel";
-                Paint(m, "BatteryLabel", "BatterySteel", "BatterySteel");
-                return m;
-            });
+            var battery = ItemModel("battery", "BatteryModel");
             // the keys (Tools/Blender/rooms2_special.py): real keys like the shovel, a little larger than life to be found
-            Mat("Items", "KeyBrass", new Color(0.86f, 0.66f, 0.25f), smoothness: 0.75f);
-            Mat("Items", "KeyTag", new Color(0.85f, 0.15f, 0.12f), smoothness: 0.3f);
-            Mat("Items", "CageIron", new Color(0.16f, 0.16f, 0.18f), smoothness: 0.45f);
-            var key = Prefab($"{PrefabsDir}/Items/KeyModel.prefab", () =>
-            {
-                var root = new GameObject("KeyModel");
-                var m = Model("item_key_model");
-                m.transform.SetParent(root.transform, false);
-                m.transform.localScale = Vector3.one * ItemCatalog.KeyScale;
-                Paint(m, "KeyBrass", "ShovelSteel", "ShovelSteel");
-                foreach (var r in m.GetComponentsInChildren<MeshRenderer>(true)) if (r.name.StartsWith("Trim")) r.sharedMaterial = M("KeyTag");
-                return root;
-            });
-            var cageKey = Prefab($"{PrefabsDir}/Items/CageKeyModel.prefab", () =>
-            {
-                var root = new GameObject("CageKeyModel");
-                var m = Model("item_cagekey_model");
-                m.transform.SetParent(root.transform, false);
-                m.transform.localScale = Vector3.one * ItemCatalog.CageKeyScale;
-                Paint(m, "CageIron", "KeyBrass", "KeyBrass");
-                return root;
-            });
+            var key = ItemModel("key", "KeyModel", ItemCatalog.KeyScale);
+            var cageKey = ItemModel("cagekey", "CageKeyModel", ItemCatalog.CageKeyScale);
             // the shelter map, folded (Tools/Blender/apartments.py item_map_model): aged paper tied with a string
-            MapMaterials();
-            var map = Prefab($"{PrefabsDir}/Items/ShelterMapModel.prefab", () =>
-            {
-                var m = Model("item_map_model");
-                m.name = "ShelterMapModel";
-                Paint(m, "MapPaper", "MapString", "MapInk");
-                return m;
-            });
-            // the book, canned food, the screwdriver, the belt bag (Tools/Blender/poi.py item_<id>_model)
+            var map = ItemModel("map", "ShelterMapModel");
+            // the book (Tools/Blender/poi.py): Body the printed cover, Accent pages
             Mat("Items", "BookCover", Color.white, smoothness: 0.25f);
             Mat("Items", "BookPagesFlat", Color.white, smoothness: 0.1f);
-            Mat("Items", "CanTin", new Color(0.72f, 0.74f, 0.76f), smoothness: 0.75f);
-            Mat("Items", "CanLabel", new Color(0.85f, 0.32f, 0.12f), smoothness: 0.35f);
-            Mat("Items", "ScrewHandle", new Color(0.95f, 0.72f, 0.08f), smoothness: 0.6f);
-            Mat("Items", "BagFabric", new Color(0.12f, 0.24f, 0.55f), smoothness: 0.3f);
-            Mat("Items", "BagStrap", new Color(0.06f, 0.06f, 0.07f), smoothness: 0.3f);
-            GameObject ItemModel(string file, string name, string body, string accent, string eye, (string part, string mat)? extra = null) => Prefab($"{PrefabsDir}/Items/{name}.prefab", () =>
+            var book = Prefab($"{PrefabsDir}/Items/BookModel.prefab", () =>
             {
-                var m = Model(file);
-                m.name = name;
-                Paint(m, body, accent, eye);
-                if (extra is var (part, mat)) foreach (var r in Parts(m, part)) r.sharedMaterial = M(mat);
+                var m = Model("item_book_model");
+                m.name = "BookModel";
+                Paint(m, "BookCover", "BookPagesFlat", "BookPagesFlat");
                 return m;
             });
-            // parts: book — Body the printed cover, Accent pages; cans — Body labels, Accent the tins;
-            // screwdriver — Body handle, Accent steel; belt bag — Body nylon, Accent strap and buckle, AccentZip the zips
-            var book = ItemModel("item_book_model", "BookModel", "BookCover", "BookPagesFlat", "BookPagesFlat");
-            var cans = ItemModel("item_cans_model", "CansModel", "CanLabel", "CanTin", "CanTin");
-            var screwdriver = ItemModel("item_screwdriver_model", "ScrewdriverModel", "ScrewHandle", "ShovelSteel", "ShovelSteel");
-            var beltBag = ItemModel("item_beltbag_model", "BeltBagModel", "BagFabric", "BagStrap", "ShovelSteel", ("AccentZip", "ShovelSteel"));
+            var cans = ItemModel("cans", "CansModel");
+            var screwdriver = ItemModel("screwdriver", "ScrewdriverModel");
+            var beltBag = ItemModel("beltbag", "BeltBagModel");
             var icons = new Sprite[ItemCatalog.Shapes.Length];
             icons[ItemCatalog.Book] = ItemIcon("book");
             icons[ItemCatalog.Cans] = ItemIcon("cans");
@@ -823,11 +757,10 @@ namespace Stealth.EditorTools
             EditorUtility.SetDirty(visuals);
         }
 
-        /// <summary>The shelter map's paper, string and ink (its folded model and the one held open).</summary>
+        /// <summary>The paper and ink of the shelter map held open (folded, it wears its baked surface).</summary>
         internal static void MapMaterials()
         {
             Mat("Items", "MapPaper", new Color(0.86f, 0.8f, 0.64f), smoothness: 0.12f);
-            Mat("Items", "MapString", new Color(0.45f, 0.22f, 0.14f), smoothness: 0.2f);
             Mat("Items", "MapInk", new Color(0.2f, 0.16f, 0.12f), smoothness: 0.1f);
         }
 

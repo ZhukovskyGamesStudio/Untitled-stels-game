@@ -537,7 +537,7 @@ namespace Stealth.EditorTools
             return root;
         }
 
-        static Material CarMat(string name) => AssetDatabase.LoadAssetAtPath<Material>($"{CarMaterials}/{name}.mat");
+        internal static Material CarMat(string name) => AssetDatabase.LoadAssetAtPath<Material>($"{CarMaterials}/{name}.mat");
 
         /// <summary>
         /// The cab's materials (car.py interior(): a part Cab&lt;X&gt; wears Car&lt;X&gt;; the seats and the steering wheel too):
@@ -558,19 +558,11 @@ namespace Stealth.EditorTools
             ("CarWood", "oak", new Color(0.62f, 0.45f, 0.28f), 0.5f),               // the van's worktop and shelf board
             ("CarPaint", "powdercoat", new Color(0.36f, 0.42f, 0.48f), 0.4f),       // the van's workbench cabinet: blue-grey enamel
             ("CarAmber", "plastic", new Color(0.95f, 0.55f, 0.1f), 0.2f),           // the indicators' lenses (unlit)
-            ("CarPlate", "plastic", new Color(0.85f, 0.85f, 0.82f), 0.3f),          // the blank number plates
             ("CarAccent", "plastic_rough", new Color(0.2f, 0.21f, 0.22f), 0.35f),   // outside: the bumpers, the arches' flares, the mirrors, the handles
             ("CarDark", "rubber", new Color(0.06f, 0.06f, 0.065f), 0.5f),           // the underbody, the windows' rubbers, the wipers
             ("CarTyre", "rubber", new Color(0.09f, 0.09f, 0.095f), 0.4f),
-            ("CarRim", "powdercoat", new Color(0.6f, 0.6f, 0.57f), 0.4f),           // the van's steel wheels: pale grey enamel
             ("CarHazard", "powdercoat", new Color(0.66f, 0.52f, 0.15f), 0.4f),      // the van's hazard bands and lips: worn yellow enamel
             // what stands in the van (van_interior.py, van_upgrades.py): things off other things, screwed to its floor and walls
-            ("CarCouch", "fabric", new Color(0.47f, 0.395f, 0.265f), 0.5f),         // the found couch: faded mustard cloth
-            ("CarCouchTrim", "cloth", new Color(0.36f, 0.28f, 0.17f), 0.4f),        // its piping
-            ("CarPatch", "cloth", new Color(0.23f, 0.33f, 0.4f), 0.5f),             // the cushion that is not its own
-            ("CarFoam", "felt", new Color(0.8f, 0.7f, 0.42f), 0.4f),                // its foam where it split
-            ("CarKnit", "felt", new Color(0.52f, 0.2f, 0.15f), 0.35f),              // the knitted throw's dark stripes
-            ("CarKnitPale", "felt", new Color(0.74f, 0.66f, 0.5f), 0.35f),          // …and its pale ones
             ("CarBlanket", "felt", new Color(0.45f, 0.17f, 0.14f), 0.5f),           // Linus's blanket
             ("CarCanvas", "cloth", new Color(0.4f, 0.39f, 0.27f), 0.5f),            // the luggage net, bags, rolls
             ("CarStrap", "cloth", new Color(0.55f, 0.3f, 0.12f), 0.3f),             // orange webbing: belts, the nets of the empty bays
@@ -613,15 +605,31 @@ namespace Stealth.EditorTools
         const string VanPaintDir = Root + "/Art/Textures/Car/van";
 
         /// <summary>
-        /// The minibus's body: its painted sheet (Tools/Art/generate_van_paint.py: the muted green, the dark stone guard, the
-        /// cream lines, the mud, the rust, the pressed ribs) over the UVs van.py livery() lays in metres, 9 a tile; over it the
-        /// enamel's own prints, scratches and slow waves. 4K: the default quality reads it a level down (TextureSizeRules).
+        /// The minibus's baked maps (Tools/Blender/minibus). Its outside's (build.py bakes them, export.py puts them here): the sheet metal's, every
+        /// fitting's and the wheels', the headlamps' dark and lit, the dusty glass's; its inside's (inside.py): the cab's, the couch's with the luggage.
+        /// </summary>
+        static readonly (string file, TextureImporterType type, bool srgb)[] VanMaps =
+        {
+            ("albedo.jpg", TextureImporterType.Default, true), ("mask.png", TextureImporterType.Default, false), ("normal.png", TextureImporterType.NormalMap, false),
+            ("trim_base.png", TextureImporterType.Default, true), ("trim_mask.png", TextureImporterType.Default, false), ("trim_normal.png", TextureImporterType.NormalMap, false),
+            ("cab_base.png", TextureImporterType.Default, true), ("cab_mask.png", TextureImporterType.Default, false), ("cab_normal.png", TextureImporterType.NormalMap, false),
+            ("saloon_base.png", TextureImporterType.Default, true), ("saloon_mask.png", TextureImporterType.Default, false), ("saloon_normal.png", TextureImporterType.NormalMap, false),
+            ("custom_base.png", TextureImporterType.Default, true), ("custom_mask.png", TextureImporterType.Default, false), ("custom_normal.png", TextureImporterType.NormalMap, false),
+            ("lamp_base.png", TextureImporterType.Default, true), ("lamp_lit.png", TextureImporterType.Default, true), ("glass.png", TextureImporterType.Default, true),
+        };
+
+        /// <summary>
+        /// The minibus's own materials. Its outside's (VanBuilder.PaintOutside) — VanBody: its sheet's baked paint (the green enamel, its dust, mud and rust, the
+        /// pressings' round edges) over UVs in metres, 7.1 a tile (minibus/shell.py SHEET); over it the enamel's own prints, scratches and
+        /// slow waves. VanTrim: the fittings and the wheels, one sheet; VanTail: the red lamps of that sheet, lit; VanLamp: a headlamp's
+        /// picture, its bulb lit; VanGlass: the panes under road dust, the wipers' arcs kept clear. And the sheets of
+        /// what is baked apart (VanBuilder.OwnSheets): VanCab and VanSaloon inside, VanCustom for the crew's own work outside. The big sheets are 4K: the default quality reads them a level down (TextureSizeRules).
         /// </summary>
         static void VanPaint()
         {
-            foreach (var (file, type, srgb) in new[] { ("albedo.jpg", TextureImporterType.Default, true), ("mask.png", TextureImporterType.Default, false), ("normal.png", TextureImporterType.NormalMap, false) })
+            foreach (var (file, type, srgb) in VanMaps)
             {
-                if (AssetImporter.GetAtPath($"{VanPaintDir}/{file}") is not TextureImporter imp) { Debug.LogError($"[Builder] no van paint {file} (Tools/Art/generate_van_paint.py)"); continue; }
+                if (AssetImporter.GetAtPath($"{VanPaintDir}/{file}") is not TextureImporter imp) { Debug.LogError($"[Builder] the van has no map {file} (Tools/Blender/minibus: export.py, inside.py)"); continue; }
                 if (imp.textureType == type && imp.sRGBTexture == srgb && imp.mipmapEnabled && imp.filterMode == FilterMode.Trilinear && imp.anisoLevel == 4 && imp.maxTextureSize == 4096) continue;
                 imp.textureType = type;
                 imp.sRGBTexture = srgb;
@@ -632,12 +640,63 @@ namespace Stealth.EditorTools
                 imp.SaveAndReimport();
             }
             var m = Mat("Car", "VanBody", Color.white);
-            SurfacesBuilder.SetSurface(m, "gloss", Color.white, scale: 9f, wear: 0.3f, folder: VanPaintDir); // (gloss: a tile a metre)
+            SurfacesBuilder.SetSurface(m, "gloss", Color.white, scale: 7.1f, wear: 0.3f, folder: VanPaintDir); // (gloss: a tile a metre)
             // (the sheet has its own dirt, runs and floor grime, where the body gathers them)
             m.SetFloat("_Stains", 0f);
             m.SetFloat("_Streaks", 0f);
             m.SetFloat("_FloorDirt", 0f);
+            m.SetTexture("_BumpMap", FamiliesBuilder.Tex($"{VanPaintDir}/normal.png")); // (the surfaces' own are normal.jpg: a baked one bears no blocks)
+            m.EnableKeyword("_NORMALMAP");
             EditorUtility.SetDirty(m);
+            string dir = $"{MaterialsDir}/Car";
+            RiggedRobots.Make($"{dir}/VanTrim.mat", $"{VanPaintDir}/trim");
+            RiggedRobots.Make($"{dir}/VanCab.mat", $"{VanPaintDir}/cab");
+            RiggedRobots.Make($"{dir}/VanSaloon.mat", $"{VanPaintDir}/saloon");
+            RiggedRobots.Make($"{dir}/VanCustom.mat", $"{VanPaintDir}/custom");
+            Lit(RiggedRobots.Make($"{dir}/VanTail.mat", $"{VanPaintDir}/trim"), "trim_base.png", 2.5f);
+            var lamp = FamiliesBuilder.LitAsset($"{dir}/VanLamp.mat");
+            lamp.SetColor("_BaseColor", Color.white);
+            lamp.SetTexture("_BaseMap", FamiliesBuilder.Tex($"{VanPaintDir}/lamp_base.png"));
+            lamp.SetFloat("_Smoothness", 0.88f);
+            Lit(lamp, "lamp_lit.png", 4f);
+            var glass = FamiliesBuilder.LitAsset($"{dir}/VanGlass.mat");
+            glass.SetTexture("_BaseMap", FamiliesBuilder.Tex($"{VanPaintDir}/glass.png"));
+            CarPane(glass, Color.white);
+        }
+
+        /// <summary>A lamp of the van's own: its picture gives light back, this many times as bright as it is painted.</summary>
+        static void Lit(Material m, string picture, float bright)
+        {
+            m.SetTexture("_EmissionMap", FamiliesBuilder.Tex($"{VanPaintDir}/{picture}"));
+            m.SetColor("_EmissionColor", Color.white * bright);
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmission | MaterialGlobalIlluminationFlags.RealtimeDirectEmission; // (as Mat's)
+            m.EnableKeyword("_EMISSION");
+            EditorUtility.SetDirty(m);
+        }
+
+        /// <summary>
+        /// A car's glass: it darkens what is behind it and catches the lamps in a soft, broad sheen.
+        /// - No sky: the sky mirrors nothing down there (RenderSettings.reflectionIntensity 0); a room's probe (RoomProbes) does.
+        /// - Not smoothness 0.95: its lamp highlight was a pin of HDR light the bloom blew into a blob in the middle of the
+        ///   view (play of P46), and with the highlights turned off the glass showed nothing at all (play of P48c,
+        ///   2026-12-06: "car glass is completely missing"). A broad sheen at 0.7 is many times dimmer at its peak.
+        /// </summary>
+        static void CarPane(Material glass, Color colour)
+        {
+            glass.SetColor("_BaseColor", colour); // (Mat keeps an existing material's values)
+            glass.SetFloat("_Smoothness", 0.7f);
+            Translucent(glass);
+            // (premultiplied, as URP keeps it for a preserve-specular transparent: left at SrcAlpha, URP's own check put it
+            // back to One later in the build, and the material changed on disk every cycle — a full player build each time)
+            if (glass.GetFloat("_BlendModePreserveSpecular") > 0.5f)
+            {
+                glass.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
+                glass.EnableKeyword("_ALPHAPREMULTIPLY_ON"); // (the shader multiplies what the blend no longer does)
+            }
+            glass.SetFloat("_EnvironmentReflections", 1f);
+            glass.DisableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+            glass.SetFloat("_SpecularHighlights", 1f);
+            glass.DisableKeyword("_SPECULARHIGHLIGHTS_OFF");
         }
 
         static void BuildCarMaterials()
@@ -681,22 +740,8 @@ namespace Stealth.EditorTools
             EditorUtility.SetDirty(gauges);
             Mat("Car", "CarTell", new Color(0.3f, 0.5f, 1f), new Color(0.9f, 1.5f, 4f)); // the high-beam tell-tale: the beams are always on high
             Mat("Car", "CarNeedle", new Color(0.95f, 0.22f, 0.08f), new Color(1.1f, 0.2f, 0.06f)); // the dials' needles: lit red paint
-            // Dark tinted glass: it darkens what is behind it and catches the lamps in a soft, broad sheen.
-            // - No sky: the sky mirrors nothing down there (RenderSettings.reflectionIntensity 0); a room's probe (RoomProbes) does.
-            // - Not smoothness 0.95: its lamp highlight was a pin of HDR light the bloom blew into a blob in the middle of the
-            //   view (play of P46), and with the highlights turned off the glass showed nothing at all (play of P48c,
-            //   2026-12-06: "car glass is completely missing"). A broad sheen at 0.7 is many times dimmer at its peak.
-            var glass = Mat("Car", "CarGlass", new Color(0.04f, 0.05f, 0.06f, 0.5f), smoothness: 0.7f);
-            glass.SetColor("_BaseColor", new Color(0.04f, 0.05f, 0.06f, 0.5f)); // (Mat keeps an existing material's values)
-            glass.SetFloat("_Smoothness", 0.7f);
-            Translucent(glass);
-            // (premultiplied, as URP keeps it for a preserve-specular transparent: left at SrcAlpha, URP's own check put it
-            // back to One later in the build, and the material changed on disk every cycle — a full player build each time)
-            if (glass.GetFloat("_BlendModePreserveSpecular") > 0.5f) glass.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
-            glass.SetFloat("_EnvironmentReflections", 1f);
-            glass.DisableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
-            glass.SetFloat("_SpecularHighlights", 1f);
-            glass.DisableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            var tint = new Color(0.04f, 0.05f, 0.06f, 0.5f);
+            CarPane(Mat("Car", "CarGlass", tint, smoothness: 0.7f), tint);
         }
 
         /// <summary>The car's windscreen for what stands before it (Car.Windscreen): the middle of its outer face, how far it leans back from upright, degrees.</summary>
@@ -707,8 +752,8 @@ namespace Stealth.EditorTools
             return glass;
         }
 
-        /// <summary>The car model's parts their materials by name; the paint is <paramref name="body"/> (the pickup's orange, the van's green).</summary>
-        internal static void PaintCar(GameObject model, string body = "CarBody")
+        /// <summary>A car model's parts their materials by name; what has no other is the pickup's paint (the van's outside: VanBuilder.PaintOutside).</summary>
+        internal static void PaintCar(GameObject model)
         {
             foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
             {
@@ -729,7 +774,7 @@ namespace Stealth.EditorTools
                     : n.StartsWith("Seat") ? CarMat("CarSeat")
                     : n.StartsWith("Dark") ? CarMat("CarDark")
                     : n.StartsWith("Accent") ? CarMat("CarAccent")
-                    : CarMat(body);
+                    : CarMat("CarBody");
                 if (n.StartsWith("Eye") || n.StartsWith("Glass")) r.shadowCastingMode = ShadowCastingMode.Off;
                 if (r.sharedMaterial == null) Debug.LogError($"[Builder] the car's part {n} has no material (SewerBuilder.CarCab)");
             }
@@ -975,7 +1020,7 @@ namespace Stealth.EditorTools
         }
 
         /// <summary>
-        /// Linus asleep in the car (hidden): curled up (a still pose, no animator), his own size and pack, at
+        /// Linus asleep in the car (hidden): curled up, his eyes shut (a still pose, no animator), his own size and pack, at
         /// <paramref name="at"/> under <paramref name="parent"/> facing <paramref name="yaw"/> (180: out at the back of the car); he snores.
         /// </summary>
         internal static GameObject SleepingMule(Transform parent, Vector3 at, float yaw = 180f)
@@ -983,6 +1028,7 @@ namespace Stealth.EditorTools
             var mule = RaccoonBuilder.RaccoonModel(out var muleAnimator, out _);
             var curl = AssetDatabase.LoadAllAssetsAtPath(RaccoonBuilder.RaccoonFbx).OfType<AnimationClip>().FirstOrDefault(c => c.name == "Curl");
             if (curl != null) curl.SampleAnimation(muleAnimator.gameObject, 0f);
+            RaccoonBuilder.SetLids(RaccoonBuilder.Lids(mule), new Stealth.Game.MuleLids(1f, 0f, 0f));
             Object.DestroyImmediate(muleAnimator);
             mule.name = "KennelMule";
             mule.transform.SetParent(parent, false);

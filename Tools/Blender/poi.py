@@ -535,7 +535,7 @@ def model_item_battery_model():
     return export("item_battery_model")
 
 
-# --------------------------------------------------------------------------- book, tins, screwdriver, belt bag
+# --------------------------------------------------------------------------- book, tins, belt bag
 
 def model_item_book_model():
     """A hardback lying flat, 0.24 x 0.17, 0.04 thick: two cover boards and a rounded spine (at -Y) with two raised
@@ -583,28 +583,7 @@ def model_item_cans_model():
     return export("item_cans_model")
 
 
-def model_item_screwdriver_model():
-    """A flat screwdriver lying along X, 0.23 m: a fluted plastic handle (Body) with a domed butt at -X, a steel
-    bolster, shaft and flat blade tip at +X (Accent)."""
-    h = 0.0175                                              # the handle's axis: its widest ring rests on the floor
-    x0 = -0.115
-    handle = s.lathe([(0.0, 0.0), (0.008, 0.0006), (0.0135, 0.003), (0.0165, 0.008), (0.0175, 0.016), (0.0168, 0.04),
-                      (0.0162, 0.058), (0.0168, 0.07), (0.0158, 0.08), (0.0118, 0.09), (0.0098, 0.098), (0.0098, 0.104),
-                      (0.0, 0.1042)], seg=36, axis="X", loc=(x0, 0, h))
-    for v in handle.verts:                                  # six deep flutes along the grip, fading out at both ends
-        t = (v.co.x - x0) / 0.104
-        if 0.06 < t < 0.84:
-            ang = math.atan2(v.co.z - h, v.co.y)
-            k = 1 - 0.16 * max(0.0, math.cos(6 * ang + math.pi)) ** 1.5 * math.sin(math.pi * (t - 0.06) / 0.78) ** 0.6
-            v.co.y *= k
-            v.co.z = h + (v.co.z - h) * k
-    s.part("Body", [handle])
-    bolster = s.rcyl(0.0085, 0.012, (x0 + 0.106, 0, h), axis="X", seg=20, r=0.0015, radius2=0.0048)
-    shaft = s.rcyl(0.0034, 0.12, (x0 + 0.165, 0, h), axis="X", seg=14, r=0.0006)       # 0.105 .. 0.225 from the end
-    tip = s.loft([(0.0, 0.0034, 0.0034, 2.0), (0.006, 0.0016, 0.0036, 3.0), (0.011, 0.0007, 0.0034, 4.0)],
-                 seg=14, axis="X", loc=(x0 + 0.219, 0, h))
-    s.part("Accent", [bolster, shaft, tip])
-    return export("item_screwdriver_model")
+# (the technician's screwdriver is items/tools.py)
 
 
 BAG_RINGS = [(-0.119, 0.0, 0.0), (-0.116, 0.014, 0.026), (-0.108, 0.025, 0.046), (-0.092, 0.032, 0.058),
@@ -680,7 +659,6 @@ MODELS = {
     "item_battery_model": model_item_battery_model,
     "item_book_model": model_item_book_model,
     "item_cans_model": model_item_cans_model,
-    "item_screwdriver_model": model_item_screwdriver_model,
     "item_beltbag_model": model_item_beltbag_model,
 }
 

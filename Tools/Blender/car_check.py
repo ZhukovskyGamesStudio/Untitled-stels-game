@@ -50,9 +50,14 @@ def import_fbx(path):
 
 
 car_objs = import_fbx(MODEL)
+INSIDES = {}                    # the parts of the van's baked sets (minibus/inside.py) -> their sheet
 for extra in (opt("--extra") or "").split(","):
     if extra:
-        car_objs += import_fbx(extra)
+        more = import_fbx(extra)
+        car_objs += more
+        which = os.path.splitext(os.path.basename(extra))[0]
+        if which in ("van_cab", "van_saloon"):
+            INSIDES.update({o.name: which[4:] for o in more})
 occupants = []
 if opt("--occupants"):
     before = set(bpy.data.objects)
@@ -119,11 +124,11 @@ GAME = {  # prefix -> (srgb, roughness, metallic, emission)
     "CabSteel": ((0.55, 0.56, 0.58), 0.45, 1, 0), "CabChrome": ((0.82, 0.82, 0.84), 0.2, 1, 0),
     "CabLiner": ((0.68, 0.65, 0.58), 0.95, 0, 0), "CabWood": ((0.62, 0.45, 0.28), 0.7, 0, 0),
     "CabPaint": ((0.36, 0.42, 0.48), 0.5, 0, 0),
-    "CabRim": ((0.60, 0.60, 0.57), 0.5, 0, 0), "CabHazard": ((0.66, 0.52, 0.15), 0.5, 0, 0), "CabAmber": ((0.95, 0.55, 0.1), 0.3, 0, 0), "CabPlate": ((0.85, 0.85, 0.82), 0.6, 0, 0),
+    "CabHazard": ((0.66, 0.52, 0.15), 0.5, 0, 0), "CabAmber": ((0.95, 0.55, 0.1), 0.3, 0, 0),
     # what stands in the minibus (van_interior.py)
-    "EyeAmber": ((1.0, 0.55, 0.12), 0.3, 0, 5), "EyeGreen": ((0.25, 1.0, 0.45), 0.3, 0, 4), "CabCouch": ((0.47, 0.395, 0.265), 0.97, 0, 0), "CabCouchTrim": ((0.36, 0.28, 0.17), 0.95, 0, 0),
-    "CabPatch": ((0.23, 0.33, 0.40), 0.97, 0, 0), "CabFoam": ((0.80, 0.70, 0.42), 0.97, 0, 0), "CabTape": ((0.52, 0.53, 0.53), 0.45, 0, 0), "CabKnit": ((0.52, 0.20, 0.15), 0.98, 0, 0),
-    "CabKnitPale": ((0.74, 0.66, 0.50), 0.98, 0, 0), "CabPly": ((0.62, 0.47, 0.30), 0.75, 0, 0), "CabRust": ((0.38, 0.25, 0.17), 0.8, 0, 0), "CabComposite": ((0.70, 0.68, 0.61), 0.45, 0, 0),
+    "EyeAmber": ((1.0, 0.55, 0.12), 0.3, 0, 5), "EyeGreen": ((0.25, 1.0, 0.45), 0.3, 0, 4),
+    "CabTape": ((0.52, 0.53, 0.53), 0.45, 0, 0),
+    "CabPly": ((0.62, 0.47, 0.30), 0.75, 0, 0), "CabRust": ((0.38, 0.25, 0.17), 0.8, 0, 0), "CabComposite": ((0.70, 0.68, 0.61), 0.45, 0, 0),
     "CabGraphite": ((0.13, 0.135, 0.14), 0.5, 0, 0), "CabScreen": ((0.03, 0.035, 0.035), 0.12, 0, 0), "CabHole": ((0.05, 0.05, 0.05), 0.9, 0, 0), "CabPaper": ((0.82, 0.78, 0.66), 0.85, 0, 0),
     "CabTin": ((0.58, 0.60, 0.60), 0.35, 1, 0), "CabSpeaker": ((0.42, 0.27, 0.15), 0.6, 0, 0), "CabStrap": ((0.55, 0.30, 0.12), 0.8, 0, 0), "CabCanvas": ((0.40, 0.39, 0.27), 0.95, 0, 0),
     "CabBlanket": ((0.45, 0.17, 0.14), 0.97, 0, 0), "CabBlue": ((0.18, 0.28, 0.45), 0.8, 0, 0), "CabRed": ((0.66, 0.10, 0.07), 0.4, 0, 0), "CabHandle": ((0.56, 0.29, 0.13), 0.5, 0, 0),
@@ -158,13 +163,13 @@ def material(name, rgb, rough=0.6, metal=0.0, emit=0.0, alpha=1.0):
 PAINT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "_Game", "Art", "Textures", "Car", "van")
 
 
-def body_paint():
-    """The van's painted sheet (generate_van_paint.py) over the body's UVs, as SewerBuilder's VanBody tiles it: 9 metres."""
-    m = material("VanPaint", (1, 1, 1), 0.5)
+def van_maps(name, colour, normal, mask, tile):
+    """A material of the van's outside (minibus/export.py), as VanBuilder's VanBody and VanTrim wear it; `tile`: how many units of its UVs the sheet is."""
+    m = material(name, (1, 1, 1), 0.5)
     nodes, links = m.node_tree.nodes, m.node_tree.links
     bsdf = nodes["Principled BSDF"]
     uv, scale = nodes.new("ShaderNodeTexCoord"), nodes.new("ShaderNodeMapping")
-    scale.inputs["Scale"].default_value = (1 / 9, 1 / 9, 1)
+    scale.inputs["Scale"].default_value = (1 / tile, 1 / tile, 1)
     links.new(uv.outputs["UV"], scale.inputs["Vector"])
 
     def sheet(name, data):
@@ -175,12 +180,16 @@ def body_paint():
         links.new(scale.outputs["Vector"], tex.inputs["Vector"])
         return tex
 
-    links.new(sheet("albedo.jpg", False).outputs["Color"], bsdf.inputs["Base Color"])
+    links.new(sheet(colour, False).outputs["Color"], bsdf.inputs["Base Color"])
     rough = nodes.new("ShaderNodeInvert")
-    links.new(sheet("mask.png", True).outputs["Alpha"], rough.inputs["Color"])
+    packed = sheet(mask, True)
+    links.new(packed.outputs["Alpha"], rough.inputs["Color"])
     links.new(rough.outputs["Color"], bsdf.inputs["Roughness"])
+    metal = nodes.new("ShaderNodeSeparateColor")
+    links.new(packed.outputs["Color"], metal.inputs["Color"])
+    links.new(metal.outputs["Red"], bsdf.inputs["Metallic"])
     bend = nodes.new("ShaderNodeNormalMap")
-    links.new(sheet("normal.png", True).outputs["Color"], bend.inputs["Color"])
+    links.new(sheet(normal, True).outputs["Color"], bend.inputs["Color"])
     links.new(bend.outputs["Normal"], bsdf.inputs["Normal"])
     return m
 
@@ -189,11 +198,18 @@ DIALS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "As
 
 
 def paint_game():
-    paint = body_paint() if os.path.exists(os.path.join(PAINT, "albedo.jpg")) and "van" in os.path.basename(MODEL) else None
+    van = any(o.name.startswith("Trim") for o in car_objs)
+    paint = van_maps("VanPaint", "albedo.jpg", "normal.png", "mask.png", 7.1) if van else None        # (minibus/shell.py SHEET)
+    trim = van_maps("VanTrim", "trim_base.png", "trim_normal.png", "trim_mask.png", 1) if van else None
     for o in car_objs + occupants:
-        if paint is not None and (o.name == "Body" or o.name in DOORS):
+        if o.name in INSIDES:
+            sheet = INSIDES[o.name]
             o.data.materials.clear()
-            o.data.materials.append(paint)
+            o.data.materials.append(bpy.data.materials.get("Van_" + sheet) or van_maps("Van_" + sheet, f"{sheet}_base.png", f"{sheet}_normal.png", f"{sheet}_mask.png", 1))
+            continue
+        if van and (o.name == "Body" or o.name in DOORS or o.name.startswith(("Trim", "AccentWheel", "EyeTail"))):
+            o.data.materials.clear()
+            o.data.materials.append(paint if o.name == "Body" or o.name in DOORS else trim)
             continue
         if o.name.startswith("PrintGauges") and os.path.exists(DIALS):
             m = material(o.name, (1, 1, 1), 0.4)

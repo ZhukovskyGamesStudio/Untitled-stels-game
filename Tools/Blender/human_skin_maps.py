@@ -7,7 +7,7 @@ Writes human_base_skin_{base,normal,mask,paint1,paint2,paint3}.png into the fold
 The figure came with hair painted on: the scalp, locks over the forehead, sideburns, brows, stubble. The game's hair is cards
 only, of any colour or none at all, so all of it goes: there the skin gets the tone of the bare skin round it (a smooth field
 over the head, `tone`) and the pores of a bare patch of it. Then the skin's own colour is divided out: the game tints a
-neutral skin by the player's tone (PlayerLooks.SkinTones) — what is left is how the skin varies: lips, ears, knuckles, creases.
+neutral skin by the person's tone (HumanLookRules.SkinTone) — what is left is how the skin varies: lips, ears, knuckles, creases.
 
   base    the variation, sRGB, about 0.95 where the skin is plain
   normal  tangent-space, OpenGL (+Y up)

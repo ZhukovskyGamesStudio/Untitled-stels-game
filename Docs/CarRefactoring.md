@@ -76,7 +76,7 @@ the two shelves over it.
 
 | | Today | New |
 | --- | --- | --- |
-| **Couch** | two rows of van seats | faded corduroy, one back cushion from another couch, a split arm under duct tape, a knitted throw, bolted to the floor with steel angles, a lap belt screwed on for each place |
+| **Couch** | two rows of van seats | faded corduroy, one back cushion from another couch, a split arm under duct tape, a crocheted blanket, bolted to the floor with steel angles, a lap belt screwed on for each place |
 | **AI's terminal** | none | the bunker's own kind: a pre-war console and a tube screen with amber letters, a printer, a loudspeaker, scrap computers under it, the AI's camera under the ceiling |
 | **Results of a house** | one sheet outside the windscreen | **two screens in the car** with the same picture: a wide one on the wall across from the couch, 1.0 × 0.6 m, 1.7 m from the eyes; a small one, 0.5 × 0.3 m, over the middle of the dash between the two front seats, 0.9 m from their eyes and below their view of the road. The sheet outside goes |
 | **Workbench** | a low worktop, 0.65 m over the floor | a worktop at standing height, 0.90 m, a board of tools over it, bins, drawers, a lamp |
@@ -136,7 +136,7 @@ Wheelbase and steering angle are defaults in `CarPhysics.cs`; `Data/Config/Run` 
 
 | | State |
 | --- | --- |
-| The van's model, its inside, the paint | done: `Tools/Blender/van.py`, `van_interior.py`, `van_upgrades.py`, `Tools/Art/generate_van_paint.py` |
+| The van's model, its outside with its paint, its inside | done: `Tools/Blender/van.py`, `minibus/` (the outside, the cab, the couch), `van_interior.py`, `van_upgrades.py` |
 | The prefab's builder, the rules of section 4, the two screens, the terminal | done: `VanBuilder`, `VanTerminalBuilder`, `Car`, `CarTerminal`, `CarAiRules` |
 | The sign, the basement's stop, the camp's bay | done |
 | The AI's voice | English only: the computer it was made on has no Russian voice, so in Russian the tube is read and the English line heard. `python Tools/Audio/generate_voices.py --ai` where «Microsoft Pavel» is installed adds the Russian ones |

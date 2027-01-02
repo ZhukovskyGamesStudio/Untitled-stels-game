@@ -1450,6 +1450,9 @@ namespace Stealth.Level
             return !((a == d.RoomA && b == d.RoomB) || (a == d.RoomB && b == d.RoomA));
         });
 
+        /// <summary>What a material's name says when it is a lamp, a screen, a pane or a shadow: nothing a piece is painted with.</summary>
+        static readonly string[] s_Unpainted = { "Glow", "Eye", "Screen", "Glass", "Shadow", "Lit", "Amber" };
+
         /// <summary>
         /// A piece's colour: its drawn materials' albedos weighed by the size of the parts that wear them. Lights, screens
         /// and what is seen through are left out (what stands behind a pane or a cover sends the light back, taken as the
@@ -1469,7 +1472,8 @@ namespace Stealth.Level
                 {
                     if (m == null) continue;
                     var name = m.name;
-                    if (name.Contains("Glow") || name.Contains("Eye") || name.Contains("Screen") || name.Contains("Glass") || name.Contains("Shadow") || name.Contains("Lit")) continue;
+                    // (a worn sheet is called after its whole piece — WornOpsScreens — and is paint)
+                    if (!name.StartsWith("Worn") && s_Unpainted.Any(name.Contains)) continue;
                     if (SurfaceAlbedo.SeeThrough(m)) { clearSum += SurfaceAlbedo.Of(m) * w; clearWeight += w; continue; }
                     sum += SurfaceAlbedo.Of(m) * w;
                     weight += w;

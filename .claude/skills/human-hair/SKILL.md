@@ -41,7 +41,7 @@ draws them fast only in the other render pipeline.
 | `grown.py` | the engine: guides, cards, layers, hairline, tubes and plaits, the counting |
 | `hair.py` | what hair stands on: `hairline`, `comb`, `worn` (room for the headphones), ears, weights; makes the four brows, the lashes' place, the stubble |
 | `locks.py`, `strands.py` | the two atlases, drawn hair by hair: `hair_locks.png` for hairstyles and the beard, `hair_strands.png` for brows, lashes, stubble |
-| `under.py` | hair pressed under a hat |
+| `under.py` | hair pressed under a hat (`pressed`), drawn in under a head torch's straps (`strapped`) |
 | `collars.py` | the highest collar of the wardrobe all round the neck |
 | `hairview.py`, `heads.py` | looking (section 6) |
 
@@ -101,13 +101,15 @@ far, how long), `flick` (ends out or in), `front` (how far the curtains come bef
 guides of its own. Weighed by its roots, so it goes with the jaw. Stubble is `hair.stubble`: patches, blended and not cut out.
 
 **Brows** → a row of `hair.BROWS` (ends, arc, spread, length, `thin`, `lash`). Styles 0 and 2 are men's, 1 and 3 women's: a woman's brow begins hardly lower than
-its middle, or she frowns. The four are parts of the base, `Brows0`…`Brows3`.
+its middle, or she frowns. The four are parts of the base, `Brows0`…`Brows3`; their material is `HumansBuilder.BrowMaterial`, firmer than hair (`_Opacity` over 1, little light
+through them): a few thin hairs on bright skin, lit as a head of hair they are a pale haze whatever the hair's colour.
 
 **Then name it** everywhere (a miss is a style that exists and nobody can wear):
 
 | Where | What |
 | --- | --- |
 | `cuts.py` | comes by itself from `FALLS`, `CUTS` or `tied.STYLES`; its shine in `SHEEN` if not 1.7; in `HANGS` if it hangs or stands far off the head (`tied.py` has a `SHEEN` and a `HANGS` of its own) |
+| `human_pilot/under.py` | a bun, a knot, a crest: `STANDS` (and `BEHIND`, `HIGHER` when it sits where the band goes), or the head torch flattens it |
 | `human_pilot/build.sh` | `GROWN` (one file for every hat, `<style>@hat`) |
 | `Tools/Blender/human_look.py` | `HAIRS`: do this first, or `human_beside.py` says "no such item" |
 | `HumanLookRules.HairStyles` (`Scripts/Core/Player/HumanLook.cs`) | at the **end**: saves keep a style by its number. The dice pick by the list's length and take the face from the same roll: the camp's people, the stalls' keepers and the courier get other hair and faces. Tell the user |
@@ -121,6 +123,11 @@ A beard is a wardrobe item of the slot `beard`: `cuts.STYLES` and `SHEEN`, the t
 ## 5. What it must live with
 
 - **Hats press hair, they do not cut it away** (`under.py`): flat under the lining, let out under the edge (`hats.BELOW`), left out where nobody sees it.
+- **A head torch lies over the whole hairstyle**: no cut of its own but a shape, `under_torch` (`under.strapped`, added by `pack.drawn_in` to every style, never to an `@` cut),
+  which the game sets while the torch is worn (`HumanLookRules.ShapeWeight`, `onHead`). Hair is squeezed to 3 mm under the band and the strap over the crown and swells out to its own
+  form within 9 cm. What stands on the crown — a bun, a crest — is named in `under.STANDS` and stays up, the strap going into it; so does hair deeper than 5–6 cm (`deep`). What is
+  tied where the battery sits is tied higher with the torch on (`HIGHER`: the neat bun).
+  Look: `hairview.py … bob+torch` (`loose=1`: as it was).
   messy, crop, buzz, bun and bob have a file for each hat, all others one for every hat. Another edge of a hat: `Tools/human_rebuild.sh hair`.
 - **Headphones**: `hair.worn` keeps room for the band and the pads. Pass it to every mane that stands on the head.
 - **Collars**: what hangs lies on the highest collar of the wardrobe and falls into a hood. A new or changed neck: `"$B" -b --factory-startup --python-exit-code 1 --python
@@ -195,7 +202,7 @@ python Tools/Blender/human_pilot/hairview.py <trial> <out.png> <style>:yaw=0 <st
 
 - [ ] The nearest style was the beginning; combing, length, height were right before the layers.
 - [ ] Seen from six sides in black, brown and blond, under one lamp, at 4 m; what hangs also in a take.
-- [ ] Under a hat, with headphones, over the hoodie's hood and the coat's collar.
+- [ ] Under a hat, with the head torch, with headphones, over the hoodie's hood and the coat's collar.
 - [ ] 10–30 k triangles; no skin through it but where it is meant to.
 - [ ] Named in every list of section 4; texts in ru and en; `Tools/dev.sh humans`, the people's tests.
 - [ ] A critic and then the user saw it beside the others.

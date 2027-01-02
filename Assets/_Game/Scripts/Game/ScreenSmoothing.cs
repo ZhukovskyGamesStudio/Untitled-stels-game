@@ -15,11 +15,11 @@ namespace Stealth.Game
     /// </summary>
     public static class ScreenSmoothing
     {
-        static readonly int FinalPassOffId = Shader.PropertyToID("_FxaaOff"), ShapesOffId = Shader.PropertyToID("_ShapesOff"),
-            HairDitherId = Shader.PropertyToID("_HairDither");
+        static readonly int FinalPassOffId = Shader.PropertyToID("_FxaaOff"), ShapesOffId = Shader.PropertyToID("_ShapesOff");
+        internal static readonly int HairDitherId = Shader.PropertyToID("_HairDither");
 
         /// <summary>How far the level at which a hair's edge is cut spreads from pixel to pixel, where the frames are blended (Hair.shader).</summary>
-        const float HairSpread = 0.5f;
+        internal const float HairSpread = 0.5f;
 
         static int s_Sync = -1;
         static RenderObjects s_WorldText;

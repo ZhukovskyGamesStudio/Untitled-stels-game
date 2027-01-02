@@ -61,6 +61,8 @@ namespace Stealth.Player
             "stubble", "freckles", "lip_colour", "eye_shadow",
             // the face's form, 0 … 1
             "sex_face",
+            // the skin's tone, the palest … the deepest (no shapes, and none of the model's: a colour over its skin, SkinTone)
+            "skin",
         };
 
         /// <summary>The first of the paint sliders in <see cref="Params"/> (they run 0 … 1).</summary>
@@ -71,10 +73,33 @@ namespace Stealth.Player
         /// <summary>The face's form in <see cref="Params"/> (0 a man's … 1 a woman's): a shape, and a skin of its own (Stealth/Skin).</summary>
         public static readonly int SexFace = Array.IndexOf(Params, "sex_face");
 
+        /// <summary>The skin's tone in <see cref="Params"/> (see <see cref="SkinTone"/>).</summary>
+        public static readonly int Skin = Array.IndexOf(Params, "skin");
+
+        /// <summary>
+        /// The tones of the skin slider from its one end to the other (sRGB): at, then the colour the skin's map is multiplied by —
+        /// the map times the tone at 0 is light skin, about (196, 148, 124).
+        /// </summary>
+        static readonly (float at, float r, float g, float b)[] s_SkinTones =
+        {
+            (-1f, 1f, 0.89f, 0.80f), (-0.5f, 0.96f, 0.82f, 0.70f), (0f, 0.93f, 0.76f, 0.62f), (0.4f, 0.78f, 0.58f, 0.44f), (0.75f, 0.55f, 0.38f, 0.28f), (1f, 0.38f, 0.255f, 0.19f),
+        };
+
+        /// <summary>The colour the look's skin has (the slider between the tones).</summary>
+        public static (float r, float g, float b) SkinTone(HumanLook look)
+        {
+            float v = Get(look, Skin);
+            int i = 1;
+            while (i < s_SkinTones.Length - 1 && v > s_SkinTones[i].at) i++;
+            var (a, b) = (s_SkinTones[i - 1], s_SkinTones[i]);
+            float t = Math.Clamp((v - a.at) / (b.at - a.at), 0f, 1f);
+            return (a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t);
+        }
+
         /// <summary>The sliders the editor shows now (the rest the presets set; the editor gets more later): parameter indices.</summary>
         public static readonly int[] EditorSliders =
         {
-            Sex, SexFace, Height, Index("shoulders"), Index("waist"), Index("belly"), Index("face_w"), Index("face_len"), Index("jaw_w"),
+            Sex, SexFace, Skin, Height, Index("shoulders"), Index("waist"), Index("belly"), Index("face_w"), Index("face_len"), Index("jaw_w"),
             Index("chin_w"), Index("cheek"), Index("eye_size"), Index("nose_len"), Index("nose_w"), Index("lips"), Index("ear"),
             Index("freckles"), Index("lip_colour"), Index("eye_tilt"), Index("eye_open"), Index("lid"),
         };
@@ -82,7 +107,7 @@ namespace Stealth.Player
         /// <summary>The text key of each editor slider (in <see cref="EditorSliders"/>' order).</summary>
         public static readonly string[] EditorKeys =
         {
-            "look.p_sex", "look.p_sex_face", "look.p_height", "look.p_shoulders", "look.p_waist", "look.p_belly", "look.p_face_w", "look.p_face_len", "look.p_jaw_w",
+            "look.p_sex", "look.p_sex_face", "look.p_skin", "look.p_height", "look.p_shoulders", "look.p_waist", "look.p_belly", "look.p_face_w", "look.p_face_len", "look.p_jaw_w",
             "look.p_chin_w", "look.p_cheek", "look.p_eye_size", "look.p_nose_len", "look.p_nose_w", "look.p_lips", "look.p_ear",
             "look.p_freckles", "look.p_lip_colour", "look.p_eye_tilt", "look.p_eye_open", "look.p_lid",
         };
@@ -234,7 +259,7 @@ namespace Stealth.Player
         public static int Index(string param) => Array.IndexOf(Params, param);
 
         /// <summary>A slider's range (the forms and the paint run 0 … 1, every other -1 … 1).</summary>
-        public static (float min, float max) Range(int param) => param == Sex || param >= FirstPaint ? (0f, 1f) : (-1f, 1f);
+        public static (float min, float max) Range(int param) => param == Sex || (param >= FirstPaint && param != Skin) ? (0f, 1f) : (-1f, 1f);
 
         public static float Get(HumanLook look, int param) =>
             look.Values != null && param >= 0 && param < look.Values.Length ? Math.Clamp(look.Values[param] / 127f, -1f, 1f) : 0f;
@@ -260,13 +285,18 @@ namespace Stealth.Player
             return look;
         }
 
+        /// <summary>How the shapes begin that draw a hairstyle in under a thing on the head (human_pilot/under.py: STRAP).</summary>
+        public const string Under = "under_";
+
         /// <summary>
         /// A blend shape's weight, 0 … 1, by its name: "sex", "sex_face" — the forms; "&lt;param&gt;+" / "&lt;param&gt;-" — a
-        /// slider's two ends. Unknown shapes stay at 0.
+        /// slider's two ends; "under_&lt;item&gt;" — a hairstyle drawn in under what is worn over it on the head
+        /// (<paramref name="onHead"/>: the head torch's straps). Unknown shapes stay at 0.
         /// </summary>
-        public static float ShapeWeight(HumanLook look, string shape)
+        public static float ShapeWeight(HumanLook look, string shape, string onHead = null)
         {
             if (string.IsNullOrEmpty(shape)) return 0f;
+            if (shape.StartsWith(Under, StringComparison.Ordinal)) return onHead != null && shape.Substring(Under.Length) == onHead ? 1f : 0f;
             if (shape == "sex") return Math.Max(0f, Get(look, Sex));
             if (shape == "sex_face") return Math.Max(0f, Get(look, SexFace));
             char end = shape[shape.Length - 1];
@@ -395,6 +425,9 @@ namespace Stealth.Player
             catch (FormatException) { return default; }
         }
 
+        /// <summary>From here on the skin slider's tones are deep: the dice give them dark hair and eyes.</summary>
+        const float DeepSkin = 0.45f;
+
         /// <summary>
         /// A random person (the editor's dice), by random numbers 0 … 1: a man or a woman, every slider round the middle more often
         /// than at its ends (a crowd, not a gallery of extremes), a hairstyle, a hair colour and an outfit. The face is one of the
@@ -406,7 +439,7 @@ namespace Stealth.Player
             var look = default(HumanLook);
             for (int i = 0; i < Params.Length; i++)
             {
-                if (i == SexFace) continue;                                          // (the ready face brings it)
+                if (i == SexFace || i == Skin) continue;                             // (the ready face brings its form; the tone is the eyes' roll's, below)
                 var (min, max) = Range(i);
                 float t = i == Sex ? (next() < 0.5f ? 0f : 1f) : i >= FirstPaint ? next() * next() : (next() + next() + next()) / 3f;
                 look = Set(look, i, min + (max - min) * t);
@@ -418,7 +451,14 @@ namespace Stealth.Player
             look = HumanFaces.Over(look, faces[Math.Min(faces.Count - 1, (int)((hair - (int)hair) * faces.Count))], 0.5f);
             look.HairTone = (byte)(1 + Math.Min(HairColours.Length - 1, (int)(next() * HairColours.Length)));
             look.Brow = HumanFaces.BrowOf(woman, next() < 0.5f ? 0 : 1);
-            look.EyeTone = (byte)(1 + Math.Min(EyeColours.Length - 1, (int)(next() * EyeColours.Length)));
+            float eyes = next() * EyeColours.Length;
+            look.EyeTone = (byte)(1 + Math.Min(EyeColours.Length - 1, (int)eyes));
+            look = Set(look, Skin, 2f * (eyes - (int)eyes) - 1f);
+            if (Get(look, Skin) > DeepSkin)                                        // (dark or grey hair and brown eyes with it, as people mostly have)
+            {
+                if (look.HairTone < HairColours.Length) look.HairTone = (byte)((look.HairTone - 1) % 2 + 1);
+                look.EyeTone = (byte)((look.EyeTone - 1) % 2 + 1);
+            }
             look.Wear = new byte[WearSlots.Length];
             for (int s = 0; s < WearSlots.Length; s++) look.Wear[s] = (byte)(1 + Math.Min(WearItems[s].Length - 1, (int)(next() * WearItems[s].Length)));
             if (woman) look.Wear[Beard] = 1;                                       // ("" — none)

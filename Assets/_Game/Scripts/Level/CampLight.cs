@@ -357,7 +357,11 @@ namespace Stealth.Level
             Unmute();
             Drop();
             foreach (var p in m_Probes)
-                if (p != null) UnityEngine.Object.Destroy(p.gameObject);
+            {
+                if (p == null) continue;
+                if (Application.isPlaying) UnityEngine.Object.Destroy(p.gameObject);
+                else UnityEngine.Object.DestroyImmediate(p.gameObject); // (the editor's pictures of the bunker)
+            }
         }
     }
 }

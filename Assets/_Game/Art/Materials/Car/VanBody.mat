@@ -14,6 +14,7 @@ Material:
   m_ValidKeywords:
   - _ENVIRONMENTREFLECTIONS_OFF
   - _METALLICSPECGLOSSMAP
+  - _NORMALMAP
   - _OCCLUSIONMAP
   m_InvalidKeywords: []
   m_LightmapFlags: 4
@@ -29,11 +30,11 @@ Material:
     m_TexEnvs:
     - _BaseMap:
         m_Texture: {fileID: 2800000, guid: 86a2d2342263edb4ea8dcc4c3cbd346e, type: 3}
-        m_Scale: {x: 0.11111111, y: 0.11111111}
+        m_Scale: {x: 0.14084508, y: 0.14084508}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 0}
-        m_Scale: {x: 0.11111111, y: 0.11111111}
+        m_Texture: {fileID: 2800000, guid: 2dd4d249ee2ffbd4689d25216b8166c5, type: 3}
+        m_Scale: {x: 0.14084508, y: 0.14084508}
         m_Offset: {x: 0, y: 0}
     - _DetailAlbedoMap:
         m_Texture: {fileID: 0}
@@ -57,11 +58,11 @@ Material:
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
         m_Texture: {fileID: 2800000, guid: 9bd04d849b213f94c89183ce99cbb551, type: 3}
-        m_Scale: {x: 0.11111111, y: 0.11111111}
+        m_Scale: {x: 0.14084508, y: 0.14084508}
         m_Offset: {x: 0, y: 0}
     - _OcclusionMap:
         m_Texture: {fileID: 2800000, guid: 9bd04d849b213f94c89183ce99cbb551, type: 3}
-        m_Scale: {x: 0.11111111, y: 0.11111111}
+        m_Scale: {x: 0.14084508, y: 0.14084508}
         m_Offset: {x: 0, y: 0}
     - _ParallaxMap:
         m_Texture: {fileID: 0}

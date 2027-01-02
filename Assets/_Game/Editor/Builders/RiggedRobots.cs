@@ -10,7 +10,7 @@ namespace Stealth.EditorTools
 {
     /// <summary>
     /// What the robots made with a skeleton, takes and baked maps have in common (<see cref="GuardBuilder"/>,
-    /// <see cref="NurseBuilder"/>): how their files and maps are imported, a mesh's material, a blow's state, the stance a file
+    /// <see cref="NurseBuilder"/>; Linus too, <see cref="RaccoonBuilder"/>): how their files and maps are imported, a mesh's material, a blow's state, the stance a file
     /// was modelled in, the empty links of the arm that drags (<see cref="RobotTakes"/> plays them).
     /// </summary>
     static class RiggedRobots
@@ -33,6 +33,7 @@ namespace Stealth.EditorTools
             imp.importNormals = ModelImporterNormals.Import;              // (the normal maps were baked against these)
             imp.importTangents = ModelImporterTangents.CalculateMikk;
             imp.skinWeights = ModelImporterSkinWeights.Standard;
+            imp.importBlendShapeDeformPercent = false;                   // (no take moves a shape: the exporter writes them all as zeros, and the face's own were put back to them)
             imp.userData = version;
             imp.SaveAndReimport();
             // every take by its action name (the exporter writes "Rig|Walk")
@@ -45,22 +46,27 @@ namespace Stealth.EditorTools
             imp.SaveAndReimport();
         }
 
-        /// <summary>The baked maps in <paramref name="folder"/> whose names begin with <paramref name="prefix"/> (<paramref name="wrap"/>: Repeat for a thread's, which runs along it over and over).</summary>
-        internal static void ConfigureMaps(string folder, string prefix, TextureWrapMode wrap = TextureWrapMode.Clamp)
+        /// <summary>The baked maps in <paramref name="folder"/> whose names begin with <paramref name="prefix"/> (<paramref name="wrap"/>: Repeat for a thread's, which runs along it over and over;
+        /// <paramref name="whole"/>: never halved by the textures' setting — what is read from near or spread thin over a big thing; the streaming still takes only what is seen;
+        /// <paramref name="maskMax"/>: the masks no larger than this — metal, occlusion and smoothness change more slowly than the colour; 0: as drawn).</summary>
+        internal static void ConfigureMaps(string folder, string prefix, TextureWrapMode wrap = TextureWrapMode.Clamp, bool whole = false, int maskMax = 0)
         {
             foreach (var guid in AssetDatabase.FindAssets($"t:Texture2D {prefix}", new[] { folder }))
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 var t = (TextureImporter)AssetImporter.GetAtPath(path);
                 var type = path.EndsWith("_normal.png") ? TextureImporterType.NormalMap : TextureImporterType.Default;
-                bool srgb = path.EndsWith("_base.png");
-                if (t.textureType == type && t.sRGBTexture == srgb && t.wrapMode == wrap && t.filterMode == FilterMode.Trilinear) continue;
+                bool srgb = path.EndsWith("_base.png") || path.EndsWith("_glow.png") || path.EndsWith("_fur.png");   // (a coat's hairs: linus/tufts.py writes its numbers so)
+                int size = maskMax > 0 && path.EndsWith("_mask.png") ? maskMax : t.maxTextureSize;
+                if (t.maxTextureSize == size && t.textureType == type && t.sRGBTexture == srgb && t.wrapMode == wrap && t.filterMode == FilterMode.Trilinear && (!whole || t.ignoreMipmapLimit)) continue;
                 t.textureType = type;
                 t.sRGBTexture = srgb;
                 t.wrapMode = wrap;
                 t.mipmapEnabled = true;
                 t.filterMode = FilterMode.Trilinear;
                 t.anisoLevel = 4;
+                t.maxTextureSize = size;
+                if (whole) t.ignoreMipmapLimit = true;
                 t.SaveAndReimport();
             }
         }

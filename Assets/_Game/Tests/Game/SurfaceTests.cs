@@ -1,3 +1,4 @@
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using Stealth.Configs;
@@ -126,13 +127,59 @@ namespace Stealth.Tests
                 }
         }
 
+        /// <summary>A thing in the hand fills half the screen: each has its own sheet, where its edges, prints and dirt are, and only what glows or is glass keeps a flat colour.</summary>
+        [Test]
+        public void EveryThingWearsItsOwnBakedSheet()
+        {
+            var printed = new[] { "LureSpeakerModel", "BookModel", "MagazineModel", "DiamondModel" }; // covers printed on them, a cut stone
+            var worn = new System.Collections.Generic.Dictionary<Material, string>();
+            foreach (var model in Visuals.Models.Where(m => m != null && !printed.Contains(m.name)))
+            {
+                var own = model.GetComponentsInChildren<MeshRenderer>(true).Where(r => !r.name.StartsWith("Eye") && r.name != "AccentLens").Select(r => r.sharedMaterial).Distinct().ToArray();
+                Assert.AreEqual(1, own.Length, $"{model.name}: one sheet for all its parts, not {string.Join(", ", own.Select(m => m.name))}");
+                foreach (var map in new[] { "_BaseMap", "_BumpMap", "_MetallicGlossMap", "_OcclusionMap" }) Assert.IsNotNull(own[0].GetTexture(map), $"{model.name}: no {map}");
+                Assert.IsFalse(worn.TryGetValue(own[0], out var other), $"{model.name} wears the sheet of {other}");
+                worn[own[0]] = model.name;
+                string maps = AssetDatabase.GetAssetPath(own[0].GetTexture("_BaseMap")).Replace("_base.png", "");
+                Assert.AreEqual(TextureImporterType.NormalMap, ((TextureImporter)AssetImporter.GetAtPath(maps + "_normal.png")).textureType, maps);
+                Assert.IsFalse(((TextureImporter)AssetImporter.GetAtPath(maps + "_mask.png")).sRGBTexture, $"{maps}: the mask is numbers, not colour");
+            }
+            Assert.Greater(worn.Count, 60);
+        }
+
+        /// <summary>The bunker's furniture and machines each have their own sheet, as the things have; only the shell, the traces of its people and what glows or is glass keep shared materials.</summary>
+        [Test]
+        public void EveryPieceOfTheBunkerWearsItsOwnBakedSheet()
+        {
+            // (five of the newcomers' seats have a model and stand nowhere)
+            var shared = new System.Text.RegularExpressions.Regex("^bunker_(wall_(blocks|plywood|steel|washroom)|outer_wall|floor|ceiling|front|blast_gate|cubicle_|string_lights|traces_|seat_(bucket|crate|folding|office|stool))");
+            var lit = new[] { "Amber", "Screen", "Glow", "Glass", "Print", "Marks", "Oil", "Soot", "Leak" };
+            var bare = new System.Collections.Generic.HashSet<string>(AssetDatabase.FindAssets("t:Model", new[] { "Assets/_Game/Art/Models/Sewer/Bunker" })
+                .Select(g => Path.GetFileNameWithoutExtension(AssetDatabase.GUIDToAssetPath(g))).Where(n => !shared.IsMatch(n)));
+            Assert.Greater(bare.Count, 50);
+            foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/_Game/Prefabs/Level/Sewer/Bunker" }))
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid));
+                foreach (var f in prefab.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    string model = Path.GetFileNameWithoutExtension(AssetDatabase.GetAssetPath(f.sharedMesh));
+                    if (!model.StartsWith("bunker_") || shared.IsMatch(model) || lit.Any(p => f.name.StartsWith(p))) continue;
+                    var m = f.GetComponent<MeshRenderer>().sharedMaterial;
+                    foreach (var map in new[] { "_BaseMap", "_BumpMap", "_MetallicGlossMap", "_OcclusionMap" }) Assert.IsNotNull(m.GetTexture(map), $"{prefab.name}/{model}/{f.name}: no {map}");
+                    Assert.AreEqual($"Assets/_Game/Art/Textures/Bunker/{model.Substring("bunker_".Length)}_base.png", AssetDatabase.GetAssetPath(m.GetTexture("_BaseMap")), $"{prefab.name}/{f.name}");
+                    bare.Remove(model);
+                }
+            }
+            CollectionAssert.IsEmpty(bare, "furniture of the bunker that stands nowhere in its sheet");
+        }
+
         [Test]
         public void TheStunnerIsAThingNotATintedGlowingPiece()
         {
             var model = Visuals.Model(ItemCatalog.Stun);
             Assert.IsNotNull(model);
             var parts = model.GetComponentsInChildren<MeshRenderer>(true);
-            Assert.GreaterOrEqual(parts.Select(r => r.sharedMaterial).Distinct().Count(), 5, "case, rubber, steel, copper, paint, glow");
+            Assert.AreEqual(2, parts.Select(r => r.sharedMaterial).Distinct().Count(), "its worn sheet (case, rubber, steel, copper, paint) and the glow");
             foreach (var r in parts)
                 Assert.AreEqual(r.name.StartsWith("Eye"), r.sharedMaterial.IsKeywordEnabled("_EMISSION"), r.name);
         }

@@ -8,7 +8,8 @@ Two runs:
   python Tools/Blender/human_pilot/hairview.py <trial folder> <out.png> <item[+item]>[:key=value,…] …
       [yaw=-30] [tone=3] [light=stage|lamp|room] [cols=4] [px=480] [span=0.33] [strands=<png>] [set=_Roughness=0.32,_Depth=0.7] [show=shade|cards]
       every key can also stand behind an item, for that picture alone (crop:yaw=90,tone=6); `far=5`: a head as small as at five metres,
-      its pixels enlarged; `items=<folder>`: another folder's view/ (an older build beside this one).
+      its pixels enlarged; `items=<folder>`: another folder's view/ (an older build beside this one). bob+torch: with the head torch on,
+      the hair drawn in under its straps (under.strapped; `loose=1`: not drawn in).
 
 What it does not have: the stage's softer shadow edges, the room's light of the walls (light=room: a stand-in, from above and one side)."""
 import os
@@ -17,6 +18,7 @@ import sys
 import numpy as np
 
 LAYERS = ("UVMap", "Card", "Count", "Way")
+THINGS = ("torch", "headphones", "glasses")                                                  # (worn with the hair, with a map of their own)
 
 
 def dump():
@@ -48,9 +50,15 @@ def dump():
         return [o for o in here_.objects if o.type == "MESH"]
 
     write("head", {o.name: arrays(o) for o in load(os.path.join(folder, "head.blend"), ("skin", "eyes")) + load(os.path.join(folder, "brows.blend"), ("Brows0",))})
+    import hair
+    import under
+    head = hair.Head(load(os.path.join(folder, "head.blend"), ("skin",))[0])
     for item in items:
         got = load(os.path.join(folder, "items", item + ".blend"))
         parts = {o.name: arrays(o) for o in got}
+        for o in got:
+            if o.name.startswith("Hair"):
+                parts[o.name]["strapped"] = under.strapped(head, o, item)[[q.vertex_index for q in o.data.loops]].astype(np.float32)
         for o in got:
             parts[o.name]["sheen"] = np.array([o.get("sheen", 1.0)], np.float32)
             parts[o.name]["strands"] = np.array(o.get("strands", "strands"))
@@ -62,6 +70,7 @@ def dump():
 TONES = ((0.07, 0.06, 0.06), (0.20, 0.13, 0.09), (0.36, 0.20, 0.11), (0.50, 0.36, 0.24), (0.62, 0.28, 0.12), (0.80, 0.66, 0.42), (0.62, 0.62, 0.62))        # HumanLookRules.HairColours
 MATERIAL = dict(_Cutoff=0.45, _SpecTint=0.45, _SpecStrength=0.9, _Roughness=0.42, _Through=1.2, _Ambient=2.0, _Jitter=0.30, _Vary=0.35, _Round=0.55, _Wrap=0.40, _Depth=0.7,
                 _Absorb=0.22, _ThroughSheen=1.0, _OwnNoise=1.0)                             # HumansBuilder.HairCardMaterial
+BROWS = dict(_Through=0.35, _Ambient=0.7, _Opacity=1.4)                                        # HumansBuilder.BrowMaterial
 SKIN = (0.93, 0.76, 0.62)
 AT = 1.66                                                                                   # the height the camera looks at
 
@@ -365,14 +374,18 @@ def shot(folder, names, how, textures):
     sheets = lambda mesh: textures(how.get("strands", os.path.join(view, "maps", mesh.sheet + ".png")))          # noqa: E731
     skin = textures(os.path.join(folder, "maps", "skin_base.png"))
     meshes = []
-    for name, kind in (("head", None), *((q, "hair") for q in names if q)):
+    for name, kind in (("head", None), *((q, "thing" if q in THINGS else "hair") for q in names if q)):
         with np.load(os.path.join(view if kind else folder, "view", name + ".npz")) as f:
             parts = {}
             for key in f.files:
                 part, what = key.split("/")[::-1][0], key.split("/")[0]
                 parts.setdefault(part, {})[what] = f[key]
         for part, arrays in parts.items():
+            if "torch" in names and "strapped" in arrays and "loose" not in how:
+                arrays["co"] = arrays["strapped"]
             mesh = Mesh(arrays)
+            if kind == "thing":
+                mesh.sheet = name + "_base"
             mesh.kind, mesh.name = kind or {"skin": "skin", "eyes": "eyes"}.get(part, "brows"), part
             mesh.cut, mesh.soft = m["_Cutoff"], mesh.kind == "brows" or name == "stubble"
             mesh.co, mesh.n, mesh.tan = (turned(a, n("yaw", -30)) for a in (mesh.co, mesh.n, mesh.tan))
@@ -391,7 +404,7 @@ def shot(folder, names, how, textures):
         pix, tri, bary, z = fragments(eye(mesh.co), mesh.t, w, w)
         uv = (mesh.uv[mesh.t[tri]] * bary[..., None]).sum(1)
         cards = mesh.kind in ("hair", "brows")
-        tex = sheets(mesh) if cards else skin
+        tex = sheets(mesh) if cards or mesh.kind == "thing" else skin
         metre = eye.k / np.maximum(z, 0.1)
         lod = np.log2(np.maximum((mesh.across if cards else mesh.dense)[tri] / metre * tex.mips[0].shape[1], 1))
         if cards:
@@ -404,6 +417,7 @@ def shot(folder, names, how, textures):
     order = np.lexsort((z, pix))
     pix, z, a, c, tri, bary, which = (q[order] for q in (pix, z, a, c, tri, bary, which))
     is_soft = np.array([q.soft for q in meshes])[which]
+    firm = np.array([BROWS["_Opacity"] if q.kind == "brows" else 0.85 for q in meshes])[which]
     back = linear((0.36, 0.38, 0.41) if how.get("light") in ("lamp", "room") else (0.885, 0.870, 0.808)).astype(np.float32)
     colour, done = np.zeros((len(pix), 3), np.float32), np.zeros(len(pix), bool)
 
@@ -421,7 +435,7 @@ def shot(folder, names, how, textures):
                     r = np.random.default_rng(1).random((len(mesh.co) // 4 + 8, 3))
                     colour[i] = 0.08 + 0.8 * r[mesh.t[tri[i]][:, 0] // max(int(n("per", 28)), 1)]
                     continue
-                colour[i] = lit(m, x, v, c[i], mix(mesh.n), mix(mesh.tan), mix(mesh.hand[:, None])[:, 0], card, tone * (0.5 if mesh.kind == "brows" else 1), scene, 0.45 if mesh.kind == "brows" else mesh.sheen, None if mesh.count is None else mix(mesh.count))
+                colour[i] = lit({**m, **BROWS} if mesh.kind == "brows" else m, x, v, c[i], mix(mesh.n), mix(mesh.tan), mix(mesh.hand[:, None])[:, 0], card, tone * (0.5 if mesh.kind == "brows" else 1), scene, 0.45 if mesh.kind == "brows" else mesh.sheen, None if mesh.count is None else mix(mesh.count))
             else:
                 base = c[i, :3] * linear(SKIN) if mesh.kind == "skin" else c[i, :3] * 0.55
                 colour[i] = skinned(x, v, mix(mesh.n), base.astype(np.float32), scene)
@@ -454,7 +468,7 @@ def shot(folder, names, how, textures):
                 rank[j] = rank[j - 1] + 1
             for r in range(rank.max() + 1):
                 q = s[rank == r]
-                frame[pix[q]] += (colour[q] - frame[pix[q]]) * (c[q, 3] * 0.85)[:, None]
+                frame[pix[q]] += (colour[q] - frame[pix[q]]) * np.minimum(c[q, 3] * firm[q], 1)[:, None]
         out += frame / frames
     out = out.reshape(px, over, px, over, 3).mean((1, 3))
     return out

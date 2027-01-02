@@ -88,7 +88,7 @@ namespace Stealth.EditorTools
                     string part = WardrobeRules.PartOf(r.gameObject.name);
                     // (hair cards — the hair, the brows of hairs: the strand material, tinted per player by HumanRig.ApplyLook)
                     bool brows = part.StartsWith("Brows");                 // (fine hairs on the skin: blended, no shadow of their own)
-                    r.sharedMaterial = brows ? HairCardMaterial($"Human_{who}_Brows", HairColourOf(who), true, 0.45f)
+                    r.sharedMaterial = brows ? BrowMaterial($"Human_{who}_Brows", HairColourOf(who))
                         : part == "Hair" ? HairCardMaterial($"Human_{who}_Hair", HairColourOf(who), false, SidecarOf(fbx).Sheen, SidecarOf(fbx).Strands)
                         : part.StartsWith("AccentHead") ? skin : part.StartsWith("Sclera") ? eyes : OutfitOf(WardrobeRules.SlotOfPart(r.gameObject.name));
                     r.shadowCastingMode = brows ? ShadowCastingMode.Off : ShadowCastingMode.On;
@@ -251,6 +251,7 @@ namespace Stealth.EditorTools
                 Brow = (byte)(System.Array.IndexOf(HumanLookRules.BrowStyles, p.brow) + 1),
             };
             for (int i = 0; i < p.values.Length && i < HumanLookRules.Params.Length; i++) look = HumanLookRules.Set(look, i, p.values[i]);
+            look = HumanLookRules.Set(look, HumanLookRules.Skin, PlayerLooks.DepartmentSkin[System.Array.IndexOf(HumanLookRules.BrowStyles, who)]);   // (the brows are the four people's too, in the departments' order)
             look.Custom = true;
             var c = p.hair_colour != null && p.hair_colour.Length >= 3 ? new Color(p.hair_colour[0], p.hair_colour[1], p.hair_colour[2]).gamma : new Color(0.2f, 0.14f, 0.1f);
             var iris = p.iris != null && p.iris.Length >= 3 ? new Color(p.iris[0], p.iris[1], p.iris[2]).gamma : new Color(0.3f, 0.2f, 0.1f);
@@ -381,6 +382,17 @@ namespace Stealth.EditorTools
             m.SetFloat("_ZWrite", soft ? 0f : 1f);
             m.SetOverrideTag("RenderType", soft ? "Transparent" : "TransparentCutout");
             m.renderQueue = soft ? (int)RenderQueue.Transparent : (int)RenderQueue.AlphaTest;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>The brows and the lashes: a few short hairs each on its own, flat on the skin — firm and dark, little light through them (lit as a head of hair they were a pale haze, whatever its colour).</summary>
+        static Material BrowMaterial(string name, Color colour)
+        {
+            var m = HairCardMaterial(name, colour, true, 0.45f);
+            m.SetFloat("_Opacity", 1.4f);
+            m.SetFloat("_Through", 0.35f);
+            m.SetFloat("_Ambient", 0.7f);
             EditorUtility.SetDirty(m);
             return m;
         }

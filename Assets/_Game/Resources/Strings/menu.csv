@@ -168,6 +168,7 @@ look.p_sex_face,Лицо: мужское — женское,Face: male — femal
 look.man,Мужчина,Man
 look.woman,Женщина,Woman
 look.ready_face,"Лицо {0} / {1}","Face {0} / {1}"
+look.p_skin,Тон кожи: светлый — тёмный,Skin tone: light — deep
 look.p_height,Рост,Height
 look.p_shoulders,Плечи,Shoulders
 look.p_waist,Талия,Waist
@@ -247,6 +248,6 @@ menu.camp_reset_sure,"Точно? Всё построенное пропадёт
 menu.camp_reset_done,Лагерь сброшен,Camp reset
 look.i_parka,анорак,anorak
 look.i_tracksuit,олимпийка,tracksuit top
-look.i_trench,рабочая куртка,work jacket
+look.i_trench,плащ,trench coat
 look.i_joggers,джоггеры,joggers
 look.i_flares,клёш,flares

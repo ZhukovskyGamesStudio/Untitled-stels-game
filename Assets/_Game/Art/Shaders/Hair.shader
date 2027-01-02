@@ -13,6 +13,12 @@
 //    numbers a vertex in the third and fourth UV — so many, more or fewer by the way the light comes, in the card's own axes: they
 //    turn with the head and go with the sliders. Light deep in the hair is dim and has the hair's own colour, its shine is gone first;
 //    a shadow map alone has one edge, lit or dark. A hairstyle without them (0 everywhere) is lit as before;
+//  - a coat (_ByPoint: Linus's fur, Tools/Blender/linus/fur.py): each wisp its own colour, on the mesh's points (sRGB: they have eight bits), and in
+//    their alpha how grizzled it is there: a hair's light is then the strands' blue (its dark root, pale band and black tip), not their red;
+//    thinner than a pixel, the hairs come and go with their true cover (_Spread 1: the cut's level spread over all of it) — cut at one level, a
+//    coat of fine hairs is left with its thickest clumps alone: stiff flakes;
+//  - whiskers (_Thin, blended): a ribbon of the card's own half-width (y, millimetres) turned to the eye, never drawn narrower than a pixel,
+//    but paler by as much — narrower, it is a row of dots;
 //  - what lies under the cards (the felt on the scalp itself: x 0 everywhere) hardly shines;
 //  - cut out by the texture's alpha, both sides drawn; the strands sampled no coarser than 16 texels a pixel (SampleBaseMap); the
 //    cut's edge soft: where frames are blended over time (_HairDither, ScreenSmoothing) each pixel cuts at a level of its own, every
@@ -39,8 +45,11 @@ Shader "Stealth/Hair"
         _Wrap("Wrap Lighting", Range(0, 1)) = 0.40
         _Depth("Depth Shade", Range(0, 1)) = 0.7
         _Absorb("Shade A Hair Before It Gives", Range(0, 1)) = 0.22
+        [Toggle] _ByPoint("Colour On The Points (a coat)", Float) = 0
+        _Spread("Cut By True Cover (a coat)", Range(0, 1)) = 0
+        [Toggle] _Thin("Ribbons Turned To The Eye (whiskers)", Float) = 0
         [Toggle] _Soft("Soft (blended)", Float) = 0
-        _Opacity("Soft Opacity", Range(0, 1)) = 0.8
+        _Opacity("Soft Opacity (over 1: each hair firmer)", Range(0, 2)) = 0.8
         [HideInInspector] _SrcBlend("Src", Float) = 1
         [HideInInspector] _DstBlend("Dst", Float) = 0
         [HideInInspector] _ZWrite("ZWrite", Float) = 1
@@ -76,6 +85,9 @@ Shader "Stealth/Hair"
         half _Wrap;
         half _Depth;
         half _Absorb;
+        half _ByPoint;
+        half _Spread;
+        half _Thin;
         half _Soft;
         half _Opacity;
         CBUFFER_END
@@ -103,8 +115,10 @@ Shader "Stealth/Hair"
                 float noise = frac(52.9829189 * frac(dot(s_Pixel + 5.588238 * _HairDither.y, float2(0.06711056, 0.00583715))));   // (interleaved gradient noise)
                 // (each hair at a level of its own too: by the pixel alone, every card lying there was cut away in the same frames — holes through
                 // all of them at once, where several thin layers should add up to a dense one)
-                noise = frac(noise + tex.g);
-                tex.a += (half)((noise - 0.5) * _HairDither.x) * step(0.02h, tex.a);
+                // (a coat: seen from a step away the hairs' own numbers are one mean; the place on the strands' picture tells its cards apart)
+                noise = frac(noise + tex.g + _Spread * dot(uv, float2(7.7, 5.3)));
+                // (a coat: kept as often as it covers the pixel, whatever the cut's level)
+                tex.a = lerp(tex.a + (half)((noise - 0.5) * _HairDither.x) * step(0.02h, tex.a), tex.a + _Cutoff - (half)noise * 0.98h - 0.01h, _Spread);
             }
             return tex;
         }
@@ -155,6 +169,7 @@ Shader "Stealth/Hair"
                 float2 card : TEXCOORD1;
                 float2 count : TEXCOORD2;                           // the hairs between here and the light: so many …
                 float2 way : TEXCOORD3;                             // … and more or fewer by its way (count.y across the card, way.x along it, way.y its normal)
+                half4 colour : COLOR;                               // (a coat's, _ByPoint; a: how grizzled)
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -170,6 +185,7 @@ Shader "Stealth/Hair"
                 half3 roomWay : TEXCOORD6;                          // the way most of the room's light comes from
                 half3 roomLight : TEXCOORD7;                        // … and what comes that way
                 float4 count : TEXCOORD8;
+                half4 tint : TEXCOORD9;                             // (a coat's own colour here, white on a hairdo; w: how grizzled, or how much of a pixel a whisker fills)
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -203,7 +219,20 @@ Shader "Stealth/Hair"
                 o.positionWS = p.positionWS;
                 o.normalWS = n.normalWS;
                 o.tangentWS = float4(n.tangentWS, i.tangentOS.w * GetOddNegativeScale());
-                AmbientWay(p.positionWS, o.roomWay, o.roomLight);
+                if (_Ambient > 0) AmbientWay(p.positionWS, o.roomWay, o.roomLight);   // (six looks at the room's light a point: a coat has tens of thousands)
+                o.tint = _ByPoint > 0.5h ? half4(SRGBToLinear(i.colour.rgb), i.colour.a) : half4(1, 1, 1, 0);
+                if (_Thin > 0.5h)
+                {
+                    // (its normal is the way it runs)
+                    float3 run = n.normalWS, to = GetWorldSpaceNormalizeViewDir(p.positionWS);
+                    float pixel = p.positionCS.w * 2 / (abs(UNITY_MATRIX_P._m11) * _ScaledScreenParams.y), thick = i.card.y * 0.001, shown = max(thick, 0.62 * pixel);
+                    o.positionWS += SafeNormalize(cross(run, to)) * (i.card.x * shown);
+                    o.positionCS = TransformWorldToHClip(o.positionWS);
+                    o.normalWS = normalize(to + float3(0, 1, 0));
+                    o.tangentWS = float4(cross(run, o.normalWS), 1);
+                    o.tint.w = thick / shown;
+                    i.card = float2(0.02, 1);
+                }
                 o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
                 o.card = float3(i.card, step(0.01, abs(i.card.x)));  // (a card's two edges have an x of their own, ropes and patches lying on the skin next to none, the felt 0)
                 o.count = float4(i.count, i.way);
@@ -269,7 +298,7 @@ Shader "Stealth/Hair"
                 half alpha = 1.0h;
                 if (_Soft > 0.5h)
                 {
-                    alpha = tex.a * _Opacity;
+                    alpha = saturate(tex.a * _Opacity) * (_Thin > 0.5h ? i.tint.w : 1.0h);
                     clip(alpha - 0.01h);
                 }
                 else
@@ -279,8 +308,8 @@ Shader "Stealth/Hair"
                 }
                 // (no two hairs of one colour: a little lighter or darker, a little redder or greyer, each)
                 half own = tex.g * 2.0h - 1.0h;
-                half3 tint = _BaseColor.rgb * (1.0h + _Vary * own * half3(1.15h, 0.95h, 0.70h));
-                half3 albedo = tex.r * tint;
+                half3 tint = _BaseColor.rgb * i.tint.rgb * (1.0h + _Vary * own * half3(1.15h, 0.95h, 0.70h));
+                half3 albedo = (_ByPoint > 0.5h ? lerp(tex.r, tex.b, i.tint.w) : tex.r) * tint;
 
                 // (the normals are the hair's own round, not the card's: turned over on the card's far side, it was lit as if from
                 // within the head — a pale or a dark leaf among its neighbours)
@@ -290,7 +319,7 @@ Shader "Stealth/Hair"
                 s_Count = float4(across * i.count.y + along * i.count.z + n * i.count.w, i.count.x);
                 half x = clamp(i.card.x, -1.0h, 1.0h) * _Round;
                 half3 lock = normalize(n * sqrt(saturate(1.0h - x * x)) + across * x);   // (a lock's round section, not a flat strip)
-                half lean = clamp(tex.b * 2.0h - 1.0h, -0.98h, 0.98h);
+                half lean = _ByPoint > 0.5h ? 0.0h : clamp(tex.b * 2.0h - 1.0h, -0.98h, 0.98h);
                 half frizzy = 0.5h * own;                               // (each hair lifted off its neighbours a little its own way: the shine breaks up; evens out with distance as `own` does)
                 half3 t = normalize(along * sqrt(1.0h - lean * lean) + across * lean + n * (frizzy * _Jitter));
 

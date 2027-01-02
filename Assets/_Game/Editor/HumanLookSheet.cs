@@ -231,6 +231,7 @@ namespace Stealth.EditorTools
                     var look = HumanFaces.Make(new HumanLook { Custom = true }, woman);
                     look = HumanFaces.Put(look, faces[i]);
                     (look.Hair, look.HairTone, look.EyeTone) = (faces[i].Hair, (byte)(1 + i % HumanLookRules.HairColours.Length), (byte)(1 + i % HumanLookRules.EyeColours.Length));
+                    look = HumanLookRules.Set(look, HumanLookRules.Skin, faces.Count > 1 ? 2f * i / (faces.Count - 1) - 1f : 0f);      // (the tones from end to end along the row)
                     bool night = row == 2;
                     foreach (var light in own) light.enabled = !night;
                     lamp.enabled = night;

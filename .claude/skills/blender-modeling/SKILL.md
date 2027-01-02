@@ -193,7 +193,52 @@ fields** in numpy and baked onto the game mesh — the same path suits any organ
   `lean` for the spine. A critic over the takes sheets finds "the arms give up" and "squats on a stool" better than the author.
 
 
-**The beast on the same path is `Tools/Blender/raccoon.py`** (the raccoon mule): one field for the whole body (`body_field`), colouring per vertex (the mask, the tail rings by the share of length `tail_share`, the harness straps — a field strip + a colour), `build.lowpoly/clean/unwrap/pack/bake`, its own four-legged skeleton (`BONES`) and the weights `build.weights`. Poses are `Pose.turn(bone, x, y, z)` in the rest axes (a rotation in armature space, conjugated with the bone's `matrix_local`: x swings a hanging paw back and lowers the front of the spine), `Pose.pivot` rotates the whole body around a point (to get on a ladder, to sit). A rigid accessory is a separate model in the same rest space, in the game it hangs on a bone (`pack`); in the preview it is bound to the bone (`preview_together`: after `parent_bone` — `view_layer.update()`, otherwise the parent's matrix is old). For a cartoon beast the proportions matter more than the details: the raccoon's head is 35–40 % bigger, the body shorter and thicker, the paws shorter, otherwise it comes out a "ferret".
+**The beast is `Tools/Blender/linus/`** (Linus, the raccoon mule; each file's docstring is its contract). `body.py` — his anatomy as one field,
+his measures, and what makes him dear (`kit`: a young animal's large head, low large eyes, short legs). `stuff.py` — worn procedural materials.
+`gear.py`, `parts.py` — bags hung by Blender's cloth, webbing, buckles, patches, and the game mesh of each. `tufts.py`, `fur.py` — the coat.
+`rig.py`, `takes.py` — the skeleton and the takes. `build.py` and `packs.py` bake with the guards' tools (`guards/kit.py`, `guards/bake.py`) and write the
+files; the builder in Unity is `RaccoonBuilder`, the pictures in the game's light — `LinusSheet` (the menu Stealth → Linus Pictures). What he taught:
+- **A character people care about is a face first.** Lids as meshes of their own with shapes (`Half` stands out round the ball: a straight line from open
+  to shut goes through it), a soft dark pupil in a brown iris, one soft glint, both eyes on the player, inner brows raised, one nicked ear, things
+  that are his own (a kerchief with a bottle cap). Ask what the character is for before choosing a look: the finest animal by anatomy was not it.
+- **Look at a face in the game's light with its eyes open, half shut and shut** before calling it done. Each showed a fault no open-eyed render had: the
+  upper lid's skin must stay at its outer edge and be drawn after the lash line (moved past it, it is a strip across the ball); a lid drawn out to twice its
+  height needs a map in one piece (every seam opens); under a ceiling lamp a painted iris is black (the eyes give back a twentieth of their own picture: a third shone in the dark like an enemy's), and a ball this wet has
+  no glint from a step away (the lamp's own is under a pixel), so a soft one is painted on the same side of both (and left out of what they give back, or it is a dot in a dark room): without it the eyes are dead;
+  no edge of a mesh with shapes is hard (it stays a crack in every shape);
+  a whisker thinner than a pixel is a row of dots (they are ribbons the shader turns to the eye and never draws narrower than a pixel: `_Thin`).
+- **Measure the real animal before shaping.** Shares of the head's width off photographs (eye, nose, how far apart and how far out the ears lean, where the
+  mask ends) and the coat's colours off the same ones: by eye the ears were upright and close, the nose small, the coat grey. He stays dear by two or three
+  measures pushed past life (the eyes a quarter larger, the large head, the short legs), not by all of them.
+- **Fur is single hairs lying loosely, not pencils.** A tuft drawn as hairs that run together to a point is a scale: a coat of them is stiff flakes. The
+  sheet (`tufts.py`) has thin hairs at their true size that start here and there, lean together a little and cross; one in three dark all along, one in three
+  black at the tip, the rest pale past a dark root — the grizzled look is theirs (the sheet's blue), not a grey in the colours. Many narrow cards (150,000 triangles
+  near, 0.24 ms) over a short coat modelled and baked into the skin's map: the cards alone show bare stripes.
+- **A coat is lit by the round of the body.** Every card with a normal, a roll or a shade far from its neighbours' is a leaf. The game has no shadow between
+  hairs: what gives the coat its depth is on the points — the roots' light (`LIT`) — and whites stay about 0.6 (0.70 in the colours, by `TIPS`), or a flashlight burns them out and their hairs with them.
+- **A coat is combed, or it is a mess** (the user, of wisps that stood off him, each its own way and its own shade): a healthy coat lies low (its ends a quarter of their
+  length off the skin, `up`), runs one way (a card's own turn about 3°, the rest a slow wander over the skin), is of even length, and no wisp differs from its neighbour in light; roots much
+  darker than the tips (`LIT` of the coat under about 0.7) draw every row of cards as scales. Its life is in single hairs, not in wisps.
+- **Hairs thinner than a pixel are cut by their true cover** (`_Spread` of `Stealth/Hair`, with the frames the game blends): cut at one level only the
+  thickest clumps are left. So a picture of fur is judged with the game's own smoothing — `LinusSheet` blends its frames as the game does — and beside the approved
+  render and the photographs at one size; a soft path-traced preview flatters any fur.
+- **A pose is judged from the player's eyes** — 1.6 m up, a step and a half away, from the side as well as the front (the row in `LinusSheet`): a sloping back with the hands
+  held before the breast was charming from the front and lay floating from above (the same back over planted hands sits). An animal at rest has its weight on something: hands that hold nothing are on the floor.
+- **A lock lies on the skin it grew on, in every pose** (`build.lying`: each point of a card goes as the game skin's face under it, within `APART` of its root's weights). Bound by its
+  root alone it stays straight while the skin bends: it sank into a folded knee and a curled back, and only dark tips came out (the user: "jagged"); by the skin alone it is drawn
+  out to several times its length where a limb swings up. Measure both over the takes: points under the skin, locks longer than twice. Look at every take in even light from all sides:
+  the game's lamp left the sleeping one in the dark, and the fault with it.
+- **What he wears must not leave him bald.** Hair grows in under a blanket's rim and beside a strap, lying flat (`gear.FLAT`), as far in as any take slides the thing off him (measured over
+  all takes: 44 mm), and a worn thing is bound to all that moves under it (the blanket to the thighs too: its corners stood 30 mm off him as he climbed). The short coat under the
+  cards is combed as they are, plain and a little darker (`fur.DEEP`): sharp and pale, every gap in the coat is a spot.
+- **A shut eye needs its line, and black skin has a shine** (`build.lid_map`): on a skin as dark as his mask the shine every surface has is brighter than its colour, so a smooth shut lid is a grey
+  button in the black fur. The part an open eye keeps hidden is darker and partly a "metal" of its own colour, until in the game it measures near the fur beside it, never lighter (at a fifth of it, it
+  was an open black eye); lighter plush along the upper lid's edge draws the arc of a sleeping eye. Blender lights such dark skin otherwise: tune it in `LinusSheet`, from a standing player's eyes too.
+- **What is under the clothes is baked with nothing worn** (`under_clothes`): a strap slides off its place in a pose, and the bake had left black there.
+- **A strap follows the trunk, not the limb it crosses** (weights by part, `only=`); a girth at the hind legs follows them too, or it falls off when he sits.
+  What hangs and is not stiff (the kerchief's corner) has a bone of its own, turned by each pose that tips him up.
+- Poses: how far a bone has moved from the stance he is modelled in (`Pose`), hands and feet put where they stand and the limbs solved to them. Look at each
+  take from the side the player sees it from: asleep he is seen from the walkway.
 
 ## The template for the critic (a subagent, without code)
 

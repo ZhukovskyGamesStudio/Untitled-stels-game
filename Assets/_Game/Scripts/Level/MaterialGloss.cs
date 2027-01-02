@@ -36,7 +36,7 @@ namespace Stealth.Level
             material != null && (material == "Web" || material.StartsWith("Dc_floor_", System.StringComparison.Ordinal) || material.StartsWith("Dc_wall_", System.StringComparison.Ordinal));
 
         /// <summary>A see-through material that is a pane of glass (not water): by its name, as <see cref="Layer"/>.</summary>
-        public static bool Glass(string material) => material is "Window" or "StairGlass" or "CarWindow" or "CarGlass" or "MachinePane" or "BunkerGlass";
+        public static bool Glass(string material) => material is "Window" or "StairGlass" or "CarWindow" or "CarGlass" or "VanGlass" or "MachinePane" or "BunkerGlass";
 
         /// <summary>URP's lit shader or our versions of it: the same properties and keywords, a material made without a surface of ours.</summary>
         public static bool Plain(Shader shader) => shader != null && shader.name is LitShader or RoomLitShader or GlassShader;

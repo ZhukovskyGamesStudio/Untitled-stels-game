@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Stealth.Vehicles
 {
     /// <summary>
-    /// A door of the van, from outside or from inside (on the model's door part, Tools/Blender/van.py: its origin on the hinge): E
+    /// A door of the van, from outside or from inside (on the model's door part, Tools/Blender/minibus/export.py: its origin on the hinge): E
     /// opens it, E shuts it (the server toggles <see cref="Car.DoorsOpen"/>, every peer swings its own door to it). A cab
     /// door turns out about its front edge, a rear door about the body's corner, the sliding door steps out and rolls back
     /// along the body. The way it opens is worked out from where it stands on the car when it starts — after the car took

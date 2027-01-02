@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Stealth.Tests
 {
     /// <summary>
-    /// The minibus (Vehicles/Van, Tools/Blender/van.py and van_interior.py, built left-hand drive): six seats, four of them a couch along the
+    /// The minibus (Vehicles/Van, Tools/Blender/van.py, minibus/ and van_interior.py, built left-hand drive): six seats, four of them a couch along the
     /// driver's wall, doors that open outwards on either side of the road, the shredder under the bonnet, the terminal, the workbench, the
     /// crates over Linus's bed along the other wall, the loot behind the couch, and a clear walkway one goes through upright.
     /// </summary>
@@ -48,7 +48,7 @@ namespace Stealth.Tests
             CollectionAssert.AreEqual(new[] { CarDoors.Driver, CarDoors.Passenger }.Concat(Enumerable.Repeat(CarDoors.Slide, 4)),
                 Enumerable.Range(0, van.SeatCount).Select(van.DoorOf), "the front seats through their doors, the couch through the sliding door");
             // each seat point on a cushion's top: the seats' and the couch's meshes have their top faces there
-            var tops = van.GetComponentsInChildren<MeshFilter>().Where(m => m.name is "Seat" or "CabCouch" or "CabPatch").SelectMany(m => InCar(van, m)).ToArray();
+            var tops = van.GetComponentsInChildren<MeshFilter>().Where(m => m.name is "Seat" or "CabCouch").SelectMany(m => InCar(van, m)).ToArray();
             foreach (var p in seats)
                 Assert.IsTrue(tops.Any(v => Mathf.Abs(v.y - p.y) < 0.03f && new Vector2(v.x - p.x, v.z - p.z).magnitude < 0.32f), $"a seat point at {p} on a cushion");
             Assert.IsNotNull(van.Bed, "the bed");
@@ -66,11 +66,58 @@ namespace Stealth.Tests
 
         static Vector3[] InCar(Car van, MeshFilter m) => m.sharedMesh.vertices.Select(v => van.transform.InverseTransformPoint(m.transform.TransformPoint(v))).ToArray();
 
+        /// <summary>
+        /// The van on its own maps (Tools/Blender/minibus): every door of the painted sheet with its fittings and its card hung under it, the lamps and
+        /// the glass with their pictures, the cab and the couch on their sheets, four wheels that turn about their axles and stand on the ground.
+        /// </summary>
+        [Test]
+        public void TheVanWearsItsOwnMapsAndItsFittingsRideOnTheirDoors()
+        {
+            var van = AssetDatabase.LoadAssetAtPath<Car>(VanPath);
+            var parts = van.GetComponentsInChildren<MeshRenderer>(true);
+            foreach (var door in van.Doors)
+            {
+                Assert.AreEqual("VanBody", door.GetComponent<MeshRenderer>().sharedMaterial.name, $"{door.name}: painted sheet");
+                var trim = parts.FirstOrDefault(r => r.name == "Trim" + door.name);
+                Assert.IsTrue(trim != null && trim.transform.IsChildOf(door.transform), $"{door.name}: its fittings ride on it");
+                if (door.Door == CarDoors.Rear || door.Door == CarDoors.Bonnet)
+                {
+                    var own = parts.FirstOrDefault(r => r.name == "Custom" + door.name);
+                    Assert.IsTrue(own != null && own.transform.IsChildOf(door.transform), $"{door.name}: what the crew bolted onto it rides on it");
+                }
+                if (door.Door == CarDoors.Bonnet) continue;
+                var card = parts.FirstOrDefault(r => r.name == "CabPanel" + door.name);
+                Assert.IsTrue(card != null && card.transform.IsChildOf(door.transform), $"{door.name}: its card rides on it");
+            }
+            foreach (var (part, material, maps) in new[]
+            {
+                ("Body", "VanBody", new[] { "_BaseMap", "_BumpMap", "_MetallicGlossMap" }), ("Trim", "VanTrim", new[] { "_BaseMap", "_BumpMap", "_MetallicGlossMap" }),
+                ("EyeHead", "VanLamp", new[] { "_BaseMap", "_EmissionMap" }), ("EyeTail", "VanTail", new[] { "_BaseMap", "_EmissionMap" }), ("Glass", "VanGlass", new[] { "_BaseMap" }),
+                ("Seat", "VanCab", new[] { "_BaseMap", "_BumpMap", "_MetallicGlossMap" }), ("CabDash", "VanCab", new[] { "_BaseMap" }), ("AccentSteering", "VanCab", new[] { "_BaseMap" }),
+                ("CabCouch", "VanSaloon", new[] { "_BaseMap", "_BumpMap", "_MetallicGlossMap" }), ("CabLuggage", "VanSaloon", new[] { "_BaseMap" }),
+                ("Custom", "VanCustom", new[] { "_BaseMap", "_BumpMap", "_MetallicGlossMap" }),
+            })
+            {
+                var m = parts.Single(r => r.name == part && r.GetComponent<MeshFilter>() != null).sharedMaterial;
+                Assert.AreEqual(material, m.name, part);
+                foreach (var map in maps) Assert.IsNotNull(m.GetTexture(map), $"{material}: {map}");
+                if (maps.Contains("_EmissionMap")) Assert.IsTrue(m.IsKeywordEnabled("_EMISSION"), $"{material} is lit");
+            }
+            Assert.AreEqual(4, van.Wheels.Length);
+            foreach (var wheel in van.Wheels)
+            {
+                var on = wheel.GetComponent<MeshFilter>().sharedMesh.bounds;
+                Assert.Less(Mathf.Abs(on.center.y) + Mathf.Abs(on.center.z), 0.01f, $"{wheel.name}: its axle through its middle");
+                float axle = van.transform.InverseTransformPoint(wheel.position).y;
+                Assert.AreEqual(axle, on.extents.y, 0.01f, $"{wheel.name}: on the ground");
+            }
+        }
+
         /// <summary>How high the shut bonnet's underside (its frame with it) is over a point of the car (its own x and z); nothing over it — as high as one likes.</summary>
         static System.Func<float, float, float> LidOver(Car van)
         {
             var faces = new System.Collections.Generic.List<(Vector3 a, Vector3 b, Vector3 c)>();
-            foreach (var m in van.GetComponentsInChildren<MeshFilter>().Where(m => m.name == "DoorBonnet" || m.name == "DarkDoorBonnet"))
+            foreach (var m in van.GetComponentsInChildren<MeshFilter>().Where(m => m.name.EndsWith("DoorBonnet")))
             {
                 var v = InCar(van, m);
                 var tris = m.sharedMesh.triangles;
@@ -197,7 +244,7 @@ namespace Stealth.Tests
                 Assert.AreEqual(-driver, Mathf.Sign(den.x), "at the door side's wall");
                 Assert.AreEqual(0.665f, den.y, 0.03f, "pressed into his bed");
                 // (curled up his head lies back along his side: his nose tells where he looks, not the way his body lies)
-                var fur = van.GetComponentInChildren<CarUpgradeLook>(true).KennelMule.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.bones.Any(b => b.name == "head"));
+                var fur = van.GetComponentInChildren<CarUpgradeLook>(true).KennelMule.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.name == "Body");
                 int skull = System.Array.FindIndex(fur.bones, b => b.name == "head");
                 var rest = fur.sharedMesh.bindposes[skull];
                 var weights = fur.sharedMesh.boneWeights;
@@ -233,7 +280,7 @@ namespace Stealth.Tests
                     var to = screen.position - eyes;
                     Assert.Less(Vector3.Angle(screen.forward, to), 48f, $"seat {seat}: not from the side or the back"); // (the front two share the one between them)
                     Assert.Less(Vector3.Angle(van.SeatRotation(seat) * Vector3.forward, to), 50f, $"seat {seat}: within a turn of the head");
-                    Assert.IsFalse(Physics.Raycast(eyes, to.normalized, out var hit, to.magnitude - 0.02f), $"seat {seat}: {(hit.collider != null ? hit.collider.name : "")} before the screen");
+                    Assert.IsFalse(Physics.Raycast(eyes, to.normalized, out var hit, to.magnitude - 0.02f), $"seat {seat}: {(hit.collider != null ? $"{hit.collider.name} at {van.transform.InverseTransformPoint(hit.point):0.000}" : "")} before the screen, eyes {van.transform.InverseTransformPoint(eyes):0.000}, screen {van.transform.InverseTransformPoint(screen.position):0.000}");
                 }
                 foreach (var screen in van.OwnScreens)
                 {

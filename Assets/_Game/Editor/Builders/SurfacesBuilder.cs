@@ -1319,58 +1319,10 @@ namespace Stealth.EditorTools
             ["CarBench_Accent"] = ("timber", 0.6f), ["CarBench_AccentBoard"] = ("laminate", 0.6f), ["CarBench_AccentWindow"] = ("plastic_gloss", 0.6f),
         };
 
-        /// <summary>The surface of every item's material (Art/Materials/Items), and how small it is drawn (share of its tile).</summary>
+        /// <summary>The surface of an item's flat material (Art/Materials/Items), and how small it is drawn (share of its tile); most things wear a baked one of their own (FeaturesBuilder.Worn).</summary>
         internal static readonly Dictionary<string, (string surface, float scale)> ItemSurfaces = new()
         {
-            ["Gear_radio_Body"] = ("plastic", 0.5f), ["Gear_radio_Accent"] = ("rubber", 0.5f), ["Gear_keyboard_Body"] = ("plastic", 0.5f), ["Gear_keyboard_Accent"] = ("plastic", 0.4f),
-            ["Gear_tablet_Body"] = ("rubber", 0.5f), ["Gear_tablet_Accent"] = ("plastic", 0.5f), ["Gear_medkit_Body"] = ("plastic", 0.7f), ["Gear_medkit_Accent"] = ("steel", 0.4f),
-            ["Gear_medkit_Trim"] = ("plastic", 0.7f), ["Gear_coffee_Body"] = ("ceramic", 0.4f), ["Gear_coffee_Accent"] = ("steel", 0.3f),             ["Gear_finder_Body"] = ("powdercoat", 0.4f), ["Gear_finder_Accent"] = ("steel", 0.3f), ["Gear_boots_Body"] = ("leather", 0.5f), ["Gear_boots_Accent"] = ("rubber", 0.5f),
-            ["Gear_boots_Trim"] = ("cloth", 0.5f), ["Gear_tomatoes_Accent"] = ("steel", 0.3f), ["Gear_chess_Body"] = ("wood", 0.4f),
-            ["Gear_chess_Accent"] = ("wood", 0.3f), ["Gear_magazine_Accent"] = ("paper", 0.5f), ["Gear_pills_Accent"] = ("steel", 0.2f), ["Gear_diamond_Body"] = ("gloss", 0.02f),
-            ["Gear_toothpaste_Body"] = ("plastic", 0.5f), ["Gear_toothpaste_Accent"] = ("plastic", 0.4f), ["Gear_tape_Body"] = ("cloth", 0.5f), ["Gear_tape_Accent"] = ("cardboard", 0.4f),
-            ["Gear_mouse_Body"] = ("plastic", 0.5f), ["Gear_mouse_Accent"] = ("plastic", 0.4f), ["Gear_mouse_Trim"] = ("rubber", 0.4f), ["Gear_mouse_TrimSteel"] = ("steel", 0.5f),
-            ["Gear_reactor_Body"] = ("steel", 0.5f), ["Gear_reactor_Accent"] = ("steel", 0.4f), ["Gear_reactor_Trim"] = ("rubber", 0.4f),
-            ["Gear_stethoscope_Body"] = ("rubber", 0.5f), ["Gear_stethoscope_Accent"] = ("steel", 0.5f), ["Gear_stethoscope_Trim"] = ("rubber", 0.4f),
-            ["Gear_matches_Accent"] = ("timber", 0.15f), ["Gear_matches_Trim"] = ("rubber", 0.3f), ["Gear_toiletpaper_Body"] = ("paper", 0.4f),
-            ["Gear_toiletpaper_Accent"] = ("cardboard", 0.4f), ["Gear_applecore_Body"] = ("leaf", 0.3f), ["Gear_applecore_Accent"] = ("leaf", 0.4f), ["Gear_applecore_Trim"] = ("timber", 0.1f),
-            ["Gear_soap_Body"] = ("ceramic", 0.3f), ["Gear_soap_Accent"] = ("plastic", 0.4f), ["Gear_cassette_Body"] = ("plastic", 0.4f), ["Gear_cassette_Trim"] = ("paper", 0.4f), ["Gear_cassette_AccentStripe"] = ("paper", 0.4f),
-            ["Gear_cassette_AccentReel"] = ("plastic", 0.3f), ["Gear_cassette_Accent"] = ("plastic", 0.2f), ["Gear_ssd_Body"] = ("powdercoat", 0.3f), ["Gear_ssd_Accent"] = ("steel", 0.2f),
-            ["Gear_ssd_Trim"] = ("paper", 0.4f), ["Gear_gamepad_Body"] = ("plastic", 0.4f), ["Gear_gamepad_Accent"] = ("rubber", 0.4f), ["Gear_gamepad_Trim"] = ("plastic", 0.4f),
-            ["Gear_gamekeyboard_Body"] = ("powdercoat", 0.5f), ["Gear_gamekeyboard_Accent"] = ("plastic", 0.4f), ["Gear_gamekeyboard_Trim"] = ("plastic", 0.4f),
-            ["Gear_canister_Body"] = ("powdercoat", 0.7f), ["Gear_canister_Accent"] = ("rubber", 0.5f), ["Gear_canister_Trim"] = ("plastic", 0.5f), ["Gear_bandage_Body"] = ("cloth", 0.4f),
-            ["Gear_bandage_Accent"] = ("cloth", 0.4f), ["Gear_gloves_Body"] = ("leather", 0.4f), ["Gear_gloves_Accent"] = ("cloth", 0.5f), ["Gear_necklace_Body"] = ("steel", 0.2f),
-            ["Gear_necklace_Accent"] = ("ceramic", 0.3f), ["Gear_mop_Body"] = ("gloss", 0.5f), ["Gear_mop_Accent"] = ("cloth", 0.6f), ["Gear_plush_Body"] = ("felt", 0.5f),
-            ["Gear_plush_Accent"] = ("felt", 0.5f), ["Gear_plush_Trim"] = ("plastic", 0.3f), ["Gear_socks_Body"] = ("fabric", 0.3f), ["Gear_socks_Accent"] = ("fabric", 0.3f),
-            ["Gear_stun_Body"] = ("powdercoat", 0.6f), ["Gear_stun_Accent"] = ("rubber", 0.6f), ["Gear_stun_AccentSteel"] = ("steel", 0.4f), ["Gear_stun_AccentCoil"] = ("steel", 0.3f),
-            ["Gear_stun_Trim"] = ("powdercoat", 0.4f),
-            // the car bench's crafted things (Tools/Blender/items_more.py, «upgraded tools, gadgets, parts»)
-            ["Gear_proscrewdriver_Body"] = ("plastic", 0.4f), ["Gear_proscrewdriver_Accent"] = ("rubber", 0.4f), ["Gear_proscrewdriver_Trim"] = ("steel", 0.2f),
-            ["Gear_proscrewdriver_TrimSteel"] = ("steel", 0.2f), ["Gear_prokeyboard_Body"] = ("powdercoat", 0.5f), ["Gear_prokeyboard_Accent"] = ("plastic", 0.4f),
-            ["Gear_protablet_Body"] = ("rubber", 0.5f), ["Gear_protablet_Accent"] = ("plastic", 0.5f), ["Gear_espresso_Body"] = ("paper", 0.4f),
-            ["Gear_espresso_Trim"] = ("cardboard", 0.4f), ["Gear_espresso_TrimBand"] = ("cardboard", 0.4f), ["Gear_espresso_Accent"] = ("plastic", 0.3f),
-            ["Gear_jumpboots_Body"] = ("leather", 0.5f), ["Gear_jumpboots_Accent"] = ("rubber", 0.5f), ["Gear_jumpboots_Trim"] = ("cloth", 0.5f),
-            ["Gear_jumpboots_TrimSpring"] = ("steel", 0.3f), ["Gear_gasmask_Body"] = ("rubber", 0.5f), ["Gear_gasmask_Accent"] = ("plastic", 0.3f),
-            ["Gear_gasmask_Trim"] = ("plastic", 0.4f), ["Gear_gasmask_AccentFilter"] = ("powdercoat", 0.4f), ["Gear_hammer_Body"] = ("timber", 0.5f),
-            ["Gear_hammer_Accent"] = ("steel", 0.4f), ["Gear_hammer_Trim"] = ("rubber", 0.4f), ["Gear_robosensor_Body"] = ("plastic", 0.4f),
-            ["Gear_robosensor_Accent"] = ("plastic", 0.3f), ["Gear_robosensor_Trim"] = ("rubber", 0.3f), ["Gear_chessdetector_Body"] = ("plastic", 0.4f),
-            ["Gear_chessdetector_Accent"] = ("rubber", 0.4f), ["Gear_chessdetector_Trim"] = ("steel", 0.2f), ["Gear_profinder_Body"] = ("plastic", 0.4f),
-            ["Gear_profinder_Accent"] = ("steel", 0.3f), ["Gear_profinder_Trim"] = ("plastic", 0.3f), ["Gear_profinder_TrimLcd"] = ("gloss", 0.3f),
-            ["Gear_blueprint_Body"] = ("paper", 0.6f), ["Gear_blueprint_Accent"] = ("paper", 0.6f), ["Gear_circuit_Body"] = ("plastic", 0.3f),
-            ["Gear_circuit_Accent"] = ("plastic", 0.2f), ["Gear_circuit_Trim"] = ("steel", 0.2f), ["Gear_circuit_TrimGold"] = ("steel", 0.15f),
-            ["Gear_wires_Body"] = ("rubber", 0.3f), ["Gear_wires_Accent"] = ("rubber", 0.3f), ["Gear_wires_AccentYellow"] = ("rubber", 0.3f),
-            ["Gear_wires_Trim"] = ("plastic", 0.3f), ["Gear_wires_TrimCopper"] = ("steel", 0.15f), ["Gear_chip_Body"] = ("plastic", 0.2f),
-            ["Gear_chip_Accent"] = ("steel", 0.15f), ["Gear_chip_Trim"] = ("steel", 0.15f), ["Gear_magazine_Trim"] = ("paper", 0.5f),
-            // the collectible chess pieces: turned wood on a felt base
-            ["Gear_pawn_w_Body"] = ("wood", 0.3f), ["Gear_pawn_b_Body"] = ("wood", 0.3f), ["Gear_rook_w_Body"] = ("wood", 0.3f), ["Gear_rook_b_Body"] = ("wood", 0.3f),
-            ["Gear_knight_w_Body"] = ("wood", 0.3f), ["Gear_knight_b_Body"] = ("wood", 0.3f), ["Gear_bishop_w_Body"] = ("wood", 0.3f), ["Gear_bishop_b_Body"] = ("wood", 0.3f),
-            ["Gear_queen_w_Body"] = ("wood", 0.3f), ["Gear_queen_b_Body"] = ("wood", 0.3f), ["Gear_king_w_Body"] = ("wood", 0.3f), ["Gear_king_b_Body"] = ("wood", 0.3f),
-            ["Gear_pawn_w_Accent"] = ("felt", 0.3f), ["Gear_pawn_b_Accent"] = ("felt", 0.3f), ["Gear_rook_w_Accent"] = ("felt", 0.3f), ["Gear_rook_b_Accent"] = ("felt", 0.3f),
-            ["Gear_knight_w_Accent"] = ("felt", 0.3f), ["Gear_knight_b_Accent"] = ("felt", 0.3f), ["Gear_bishop_w_Accent"] = ("felt", 0.3f), ["Gear_bishop_b_Accent"] = ("felt", 0.3f),
-            ["Gear_queen_w_Accent"] = ("felt", 0.3f), ["Gear_queen_b_Accent"] = ("felt", 0.3f), ["Gear_king_w_Accent"] = ("felt", 0.3f), ["Gear_king_b_Accent"] = ("felt", 0.3f),
-            ["BagFabric"] = ("cloth", 0.6f), ["BagStrap"] = ("cloth", 0.5f), ["BatteryLabel"] = ("plastic", 0.4f), ["BatterySteel"] = ("steel", 0.3f), ["CageIron"] = ("powdercoat", 0.5f),
-            ["CanLabel"] = ("paper", 0.5f), ["CanTin"] = ("steel", 0.4f), ["FlashlightBody"] = ("rubber", 0.5f), ["FlashlightMetal"] = ("steel", 0.3f), ["KeyBrass"] = ("steel", 0.25f),
-            ["KeyTag"] = ("plastic", 0.4f), ["MapPaper"] = ("paper", 1f), ["MapString"] = ("cloth", 0.3f), ["ScrewHandle"] = ("plastic", 0.3f), ["ShovelSteel"] = ("steel", 0.6f),
-            ["ShovelWood"] = ("timber", 0.4f),
+            ["Gear_magazine_Accent"] = ("paper", 0.5f), ["Gear_diamond_Body"] = ("gloss", 0.02f), ["MapPaper"] = ("paper", 1f),
         };
 
         /// <summary>The printed covers and the page edges: on the materials themselves, in every style.</summary>
@@ -1392,8 +1344,6 @@ namespace Stealth.EditorTools
             foreach (var c in VariantsBuilder.BookColours.Where(Mats.ContainsKey)) Print(c, "spines_" + c.Substring("Book".Length).ToLowerInvariant());
             Print("Printed", "printed");
             Print("Gear_magazine_Body", "printed");
-            // labels of the small things (labels.png, Tools/Art/generate_labels.py): they keep their print in every look
-            foreach (var label in new[] { "Gear_coffee_Trim", "Gear_tomatoes_Body", "Gear_pills_Body", "Gear_matches_Body" }) Print(label, "labels");
             Print("BookCover", "printed");
             Print("BookPagesFlat", "pages_flat", false, 8f);
             Print("Sheets", "sheets");

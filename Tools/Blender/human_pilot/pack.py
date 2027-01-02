@@ -11,23 +11,26 @@ import shutil
 import sys
 
 import bpy
+import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import game  # noqa: E402
+import hair  # noqa: E402
 import human  # noqa: E402
 import sew  # noqa: E402
+import under  # noqa: E402
 from humanlib import anim, build  # noqa: E402
-from morphs import add_shapes  # noqa: E402
+from morphs import FAINT, add_shapes  # noqa: E402
 
 STIFF = ("feet",)                            # (a shoe keeps its last whatever the build)
 CARDS = ("Hair", "Brows")
 KINDS = ("base", "normal", "mask")
 
 
-def objects(path):
+def objects(path, names=None):
     with bpy.data.libraries.load(path) as (there, here):
-        here.objects = list(there.objects)
+        here.objects = [n for n in there.objects if names is None or n in names]
     out = [o for o in here.objects if o is not None and o.type == "MESH"]
     for o in out:
         bpy.context.scene.collection.objects.link(o)
@@ -48,6 +51,17 @@ def fits(o, maps, stem):
         raise SystemExit(f"{stem}: its maps were painted for another layout — run paint.py again")
 
 
+def drawn_in(folder, o, style):
+    """A hairstyle's shape under a head torch's straps (under.strapped): the game sets it while the torch is worn."""
+    skin, = objects(os.path.join(folder, "head.blend"), ("skin",))
+    head = hair.Head(skin)
+    bpy.data.objects.remove(skin)
+    x = sew.points(o)
+    to = under.strapped(head, o, style)
+    still = np.linalg.norm(to - x, axis=1) < FAINT
+    o.shape_key_add(name=under.STRAP, from_mix=False).data.foreach_set("co", np.where(still[:, None], x, to).astype(np.float32).ravel())
+
+
 def dressed(folder, item, rig):
     """An item's meshes on the skeleton, with their shapes: [objects]."""
     slot = human.ITEMS.setdefault(item.split("@")[0], ("hair", None))[0]   # (the styles human.py never made)
@@ -60,6 +74,8 @@ def dressed(folder, item, rig):
             has = o.data.attributes
             add_shapes(o, about=sew.points(o, "under") if "under" in has else None, hang=game.number(o, "hang") if "hang" in has else None,
                        **(dict(rides=game.number(o, "rides"), way=json.loads(o["way"])) if "way" in o else {}))
+        if slot == "hair" and "@" not in item:
+            drawn_in(folder, o, item)
         put(o, rig)
     if own:
         for k in KINDS:

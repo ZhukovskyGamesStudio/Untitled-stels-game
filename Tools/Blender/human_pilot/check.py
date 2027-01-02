@@ -4,7 +4,7 @@ Run:  blender.exe -b --factory-startup --python-exit-code 1 --python Tools/Blend
 
 Every item of the game's folder is there (one that is new to it is only named); parts are named as the game paints them; every point has one to four of the skeleton's
 bones, summing to one; the character editor's shapes are on everything but the shoes, every one moves the figure, and what lies within 8 mm of
-the skin goes with it to 4 mm; the base's hair runs across its cards; the maps are beside it. Prints a line per fault, the triangles, and ends with 1 on any."""
+the skin goes with it to 4 mm; every hairstyle not cut for a hat has its shape under a head torch's straps; the base's hair runs across its cards; the maps are beside it. Prints a line per fault, the triangles, and ends with 1 on any."""
 import glob
 import json
 import os
@@ -15,7 +15,8 @@ import bpy
 import numpy as np
 from mathutils.kdtree import KDTree
 
-sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
+sys.path[:0] = [os.path.dirname(os.path.dirname(os.path.abspath(__file__))), os.path.dirname(os.path.abspath(__file__))]
+import under  # noqa: E402
 from humanlib.morph import PAINTS  # noqa: E402  (sliders of colour alone)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -108,8 +109,11 @@ def main():
                 fault(item, o.name, "has no shapes of the editor's sliders")
             for k, v in moves.items():
                 most[k] = max(most.get(k, 0), np.linalg.norm(v, axis=1).max())
-            if set(moves) - asked:
-                fault(item, o.name, "shapes nobody asks for:", sorted(set(moves) - asked))
+            strap = {under.STRAP} if slot == "hair" and "@" not in item else set()
+            if strap - set(moves):
+                fault(item, o.name, "has no shape under a head torch")
+            if set(moves) - asked - strap:
+                fault(item, o.name, "shapes nobody asks for:", sorted(set(moves) - asked - strap))
             if whole and slot != "feet":
                 pairs = [(i, *tree.find(at[i])[1:]) for i in range(len(at))]
                 pairs = np.array([(i, j) for i, j, d in pairs if d < NEAR]).reshape(-1, 2)

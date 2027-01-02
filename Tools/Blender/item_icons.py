@@ -320,6 +320,45 @@ def material(name, colour, metallic, roughness, emission):
     return m
 
 
+def worn(item_id):
+    """The thing's own baked surface (items/bake.py), or None for one that has none."""
+    maps = os.path.join(MODELS, "..", "Textures", "Items", item_id)
+    if not os.path.exists(maps + "_base.png"):
+        return None
+    m = bpy.data.materials.new(item_id + "_worn")
+    m.use_nodes = True
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    bsdf = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+    sheet = nodes.new("ShaderNodeUVMap")
+    sheet.uv_map = "Skin"
+
+    def read(kind, colour=False):
+        t = nodes.new("ShaderNodeTexImage")
+        t.image = bpy.data.images.load(f"{maps}_{kind}.png")
+        t.image.colorspace_settings.name = "sRGB" if colour else "Non-Color"
+        t.image.alpha_mode = "CHANNEL_PACKED"
+        links.new(sheet.outputs["UV"], t.inputs["Vector"])
+        return t
+    mask = read("mask")
+    parts = nodes.new("ShaderNodeSeparateColor")
+    links.new(mask.outputs["Color"], parts.inputs["Color"])
+    rough = nodes.new("ShaderNodeMath")
+    rough.operation = "SUBTRACT"
+    rough.inputs[0].default_value = 1.0
+    links.new(mask.outputs["Alpha"], rough.inputs[1])
+    bump = nodes.new("ShaderNodeNormalMap")
+    bump.uv_map = "Skin"
+    links.new(read("normal").outputs["Color"], bump.inputs["Color"])
+    bright = nodes.new("ShaderNodeBrightContrast")               # (a picture two centimetres wide on a dark cell: a little livelier than the thing)
+    bright.inputs["Bright"].default_value, bright.inputs["Contrast"].default_value = 0.05, 0.12
+    links.new(read("base", True).outputs["Color"], bright.inputs["Color"])
+    links.new(bright.outputs["Color"], bsdf.inputs["Base Color"])
+    links.new(parts.outputs["Red"], bsdf.inputs["Metallic"])
+    links.new(rough.outputs[0], bsdf.inputs["Roughness"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return m
+
+
 def bounds(objs):
     pts = [o.matrix_world @ Vector(c) for o in objs for c in o.bound_box]
     lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
@@ -333,10 +372,12 @@ def render(item_id, wide, tall, model, looks, view="top"):
     path = os.path.join(MODELS, model + ".fbx") if "/" in model else os.path.join(MODELS, "Items", model + ".fbx")
     bpy.ops.import_scene.fbx(filepath=path)
     objs = [o for o in scene.objects if o.type == "MESH"]
+    surface = worn(item_id)
     for o in objs:
         role = next((k for k in sorted(looks, key=len, reverse=True) if o.name.startswith(k)), "Body")
+        flat = surface is None or o.name.startswith(("Eye", "AccentLens"))    # (what glows, and glass: FeaturesBuilder.GearLooks)
         o.data.materials.clear()
-        o.data.materials.append(material(f"{item_id}_{role}", *looks[role]))
+        o.data.materials.append(material(f"{item_id}_{role}", *looks[role]) if flat else surface)
     # one pivot for the whole model, centred, turned so its length (X in the file) runs up the picture, head up
     holder = bpy.data.objects.new("holder", None)
     scene.collection.objects.link(holder)

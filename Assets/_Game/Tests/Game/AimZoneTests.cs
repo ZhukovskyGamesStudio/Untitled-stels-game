@@ -44,6 +44,10 @@ namespace Stealth.Tests
             }
         }
 
+        /// <summary>A house left standing is round whatever the next test puts up (the van's driver looked at its stairs).</summary>
+        [TearDown]
+        public void ClearTheHouse() => ActiveLevel.Clear();
+
         [Test]
         public void TheCastFindsWhatAskingEveryThingWould()
         {

@@ -82,19 +82,28 @@ namespace Stealth.Player
         /// <summary>
         /// A person (resolved: <see cref="HumanLookRules.Resolve"/>) on this rig: every skinned renderer's blend shapes by name
         /// (the model's own, the own view's, what the wardrobe put on — made on the same model, they carry the same
-        /// shapes), the hair and the beard tinted their colour, the height. Call again after a wardrobe swap.
+        /// shapes), the hair drawn in under a head torch, the skin in its tone, the hair and the beard tinted their colour, the
+        /// height. Call again after a wardrobe swap.
         /// </summary>
         public void ApplyLook(HumanLook look)
         {
             Look = look;
             var hair = HumanLookRules.HairColour(look, out var c) ? new Color(c.r, c.g, c.b) : PresetHairColour;
+            var (tr, tg, tb) = HumanLookRules.SkinTone(look);
+            string onHead = TryGetComponent<HumanWardrobe>(out var wardrobe) ? wardrobe.ItemIn("head") : null;
             var block = new MaterialPropertyBlock();
             foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 var mesh = r.sharedMesh;
                 if (mesh == null) continue;
+                if (r.gameObject.name.StartsWith("AccentHead"))
+                {
+                    r.GetPropertyBlock(block);
+                    block.SetColor("_BaseColor", new Color(tr, tg, tb));
+                    r.SetPropertyBlock(block);
+                }
                 for (int i = 0; i < mesh.blendShapeCount; i++)
-                    r.SetBlendShapeWeight(i, 100f * HumanLookRules.ShapeWeight(look, mesh.GetBlendShapeName(i)));
+                    r.SetBlendShapeWeight(i, 100f * HumanLookRules.ShapeWeight(look, mesh.GetBlendShapeName(i), onHead));
                 string slot = WardrobeRules.SlotOfPart(r.gameObject.name);
                 if (slot == "hair" || slot == "beard")
                 {
@@ -151,6 +160,8 @@ namespace Stealth.Player
         /// its turns (<see cref="HeldGrip"/>). Given together with it.
         /// </summary>
         [System.NonSerialized] internal HeldGrip Hold;
+        /// <summary>How far the held thing came to a hand that does not get to its place this frame, metres (<see cref="HoldInView"/>).</summary>
+        [System.NonSerialized] internal float Came;
 
         /// <summary>
         /// The held tool at work on a thing of the world (a screwdriver on a screw): its working end goes there, the hand
@@ -453,11 +464,14 @@ namespace Stealth.Player
                 if (m_Hold <= 0f) m_Held = null;
                 else if (Grip != null && Hold != null)
                 {
-                    // (the owner's body is moved under the eyes after the animation: last frame's shift; HoldInView then puts
-                    // the hand there exactly)
-                    var at = Grip.position - m_EyeShift + Grip.rotation * Hold.Wrist;
-                    var side = at + Grip.rotation * (HeldGripRules.ElbowFromWrist.normalized * (0.3f * size));
-                    m_Held = (body.InverseTransformPoint(at), Quaternion.Inverse(body.rotation) * (Grip.rotation * Hold.WristTurn), body.InverseTransformPoint(side));
+                    // (another's body: where it had the thing last frame, PlaceHeld — until then the thing hangs at the head, not
+                    // tipped with the look, and an arm that set out for it there came short)
+                    var (place, stands) = m_Placed is { } p ? (body.TransformPoint(p.at), body.rotation * p.turn) : (Grip.position, Grip.rotation);
+                    // (the body is moved under the eyes after the animation: last frame's shift; HoldInView then puts the hand
+                    // there exactly)
+                    var at = place - m_EyeShift + stands * Hold.Wrist;
+                    var side = at + stands * (HeldGripRules.ElbowFromWrist.normalized * (0.3f * size));
+                    m_Held = (body.InverseTransformPoint(at), Quaternion.Inverse(body.rotation) * (stands * Hold.WristTurn), body.InverseTransformPoint(side));
                 }
                 float held = m_Held.HasValue ? m_Hold : 0f;
                 Animator.SetIKPositionWeight(AvatarIKGoal.RightHand, held);
@@ -610,6 +624,16 @@ namespace Stealth.Player
             if (Grip == null || Hold == null || m_Hold <= 0f || HandR == null) return;
             BindBones();
             HandTo(false, Hold);
+            // (past the reach of the arm and its shoulder — a short person looking up — the thing comes to the hand: short of
+            // it the fingers stood in the thing; whoever gives the thing its place does so every frame)
+            Came = 0f;
+            if (HoldLeft == null && m_UpperArmR != null && m_ForearmR != null)
+            {
+                var way = Grip.position + Grip.rotation * Hold.Wrist - m_UpperArmR.position;
+                float arm = (m_ForearmR.position - m_UpperArmR.position).magnitude + (HandR.position - m_ForearmR.position).magnitude;
+                Came = Mathf.Max(0f, way.magnitude - arm * LimbIK.MaxReach) * m_Hold * (1f - Tool.Weight);
+                Grip.position -= way.normalized * Came;
+            }
             if (HoldLeft != null) HandTo(true, HoldLeft);
             else TypeOnHeld();
         }
@@ -663,10 +687,11 @@ namespace Stealth.Player
             // the wrist kept near straight: the elbow lifts and goes out until the forearm runs on in the hand's line (a hand
             // bent far back at the wrist under a hanging upper arm is what made the held things look held unnaturally)
             if (StraightForearm(forearm, hand, keep, out var along))
-                elbow = LimbIK.EaseWrist(elbow, wrist, along, fore, upperArm.position, transform.up, WristEase, ElbowRise * size);
-            // (the open map is wider than the arms are long: short of it, the fingers went through the paper)
-            if (HoldLeft != null) StretchTo(left, wrist, weight);
-            else if (!left && AtTool) StretchTo(false, wrist, weight * Tool.Weight);
+                elbow = LimbIK.EaseWrist(elbow, wrist, along, fore, upperArm.position, transform.up, HeldGripRules.WristEase, HeldGripRules.ElbowRise * size);
+            // (the open map is wider than the arms are long, and a thing held before eyes that look up is out of an arm's
+            // reach: short of its place the hand stopped with its fingers in the thing)
+            float forward = HoldLeft != null ? 1f : !left && AtTool ? Tool.Weight : 0f;
+            StretchTo(left, wrist, weight * Mathf.Max(forward, ReachRules.Raised(wrist - upperArm.position, transform.up, transform.forward)));
             LimbIK.Reach(upperArm, forearm, hand, wrist, elbow, weight);
             keep = Quaternion.Slerp(hand.rotation, keep, weight);
             TurnForearmWith(forearm, keep);
@@ -735,11 +760,6 @@ namespace Stealth.Player
             var to = ReachRules.Stretched(clavicle.position, upperArm.position, wrist, turn);
             clavicle.rotation = Quaternion.FromToRotation(upperArm.position - clavicle.position, to - clavicle.position) * clavicle.rotation;
         }
-
-        /// <summary>How far the elbow goes towards keeping the wrist straight (<see cref="LimbIK.EaseWrist"/>): 0 — as the pose has it, 1 — all the way.</summary>
-        const float WristEase = 0.75f;
-        /// <summary>The highest the elbow lifts over the shoulder for it, metres of a body of the model's size.</summary>
-        const float ElbowRise = 0.1f;
 
         /// <summary>
         /// The forearm's direction (elbow to wrist, world) with which the hand turned to <paramref name="hand"/> would sit
@@ -1034,10 +1054,17 @@ namespace Stealth.Player
         /// </summary>
         void PlaceHeld()
         {
+            m_Placed = null;
             if (Held == null || Hold == null || HeadBone == null || !m_Holding) return;
             var look = Quaternion.AngleAxis(m_Look, transform.right) * transform.rotation;
-            Held.SetPositionAndRotation(EyesNow() + look * HeldAt, look * HeldTurn);
+            Vector3 at = EyesNow() + look * HeldAt;
+            var turn = look * HeldTurn;
+            Held.SetPositionAndRotation(at, turn);
+            m_Placed = (transform.InverseTransformPoint(at), Quaternion.Inverse(transform.rotation) * turn);
         }
+
+        /// <summary>Where <see cref="PlaceHeld"/> put another player's held thing, in the body's space; null when it put none.</summary>
+        (Vector3 at, Quaternion turn)? m_Placed;
 
         /// <summary>The held tool is on its way to a thing or on it.</summary>
         bool AtTool => Tool.Weight > 0f && Grip != null && Hold != null && m_Hold > 0f;

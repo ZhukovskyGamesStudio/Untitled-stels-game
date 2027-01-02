@@ -8,8 +8,8 @@ using UnityEngine;
 namespace Stealth.Game
 {
     /// <summary>
-    /// Linus's backpack, on every peer: a pack of its own for each level of the backpack upgrade (Tools/Blender/raccoon.py:
-    /// a scruffy sack, the plaid pack, a hiking pack with a bedroll, a frame pack), and everything in the team's stash
+    /// Linus's backpack, on every peer: a pack of its own for each level of the backpack upgrade (Tools/Blender/linus/packs.py:
+    /// a mended rucksack, a bigger one with a flask, a tall one with a radio, a crate on a frame of tubes), and everything in the team's stash
     /// strapped round it in its own size — the stash grid wrapped over the pack's sides, top and back
     /// (<see cref="PackWrap"/>): a thing moved on the grid moves on the pack too. Purely visual; rebuilt when the stash or
     /// the level changes.

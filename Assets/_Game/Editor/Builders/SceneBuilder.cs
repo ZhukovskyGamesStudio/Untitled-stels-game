@@ -104,7 +104,7 @@ namespace Stealth.EditorTools
         /// <summary>
         /// The team's storage mule (network prefab): the raccoon with its backpack (<see cref="RaccoonModel"/>), a server
         /// NetworkTransform, a navmesh agent (on the server; the shaft's ladder link it climbs itself), <see cref="StorageBot"/>,
-        /// its twin, its body language (<see cref="StorageBotAnimator"/>) and the pat (<see cref="StorageBotPet"/>). No
+        /// its twin, its body language (<see cref="StorageBotAnimator"/>), its face (<see cref="StorageBotFace"/>) and the pat (<see cref="StorageBotPet"/>). No
         /// collider: the house's robots and the players walk past it.
         /// </summary>
         static GameObject BuildStorageBot()
@@ -125,6 +125,14 @@ namespace Stealth.EditorTools
             anim.Animator = animator;
             anim.Neck = Find(model, "neck");
             anim.Head = Find(model, "head");
+            var face = root.AddComponent<StorageBotFace>();
+            face.Lids = RaccoonBuilder.Lids(model);
+            face.Head = anim.Head;
+            face.EyeL = Find(model, "eye.L");
+            face.EyeR = Find(model, "eye.R");
+            face.EarL = Find(model, "ear.L");
+            face.EarR = Find(model, "ear.R");
+            anim.Face = face;
             var agent = root.AddComponent<NavMeshAgent>();
             agent.enabled = false;
             agent.radius = 0.35f;

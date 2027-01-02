@@ -33,9 +33,13 @@ namespace Stealth.EditorTools
         /// <summary>The room pieces: every kind before the stations' parts (<see cref="CampPieceKind.RigBare"/>).</summary>
         internal static int RoomKinds => (int)CampPieceKind.RigBare;
 
+        /// <summary>The baked sheets of the furniture and the machines (Tools/Blender/bunker/bake.py): <c>&lt;name&gt;_base / _normal / _mask</c>.</summary>
+        const string WornTextures = Root + "/Art/Textures/Bunker";
+
         internal static GameObject[] BuildPieces()
         {
             BuildMaterials();
+            RiggedRobots.ConfigureMaps(WornTextures, "", whole: true, maskMax: 1024);
             var pieces = new GameObject[RoomKinds];
             for (int i = 0; i < pieces.Length; i++)
             {
@@ -122,12 +126,23 @@ namespace Stealth.EditorTools
 
         static Material KitDecal(string name) => AssetDatabase.LoadAssetAtPath<Material>($"{StyleKitBuilder.KitMaterialsDir}/{name}.mat");
 
-        /// <summary>A part's material by its name's prefix (the bunker models' parts, then the camp's, then the sewer's).</summary>
+        /// <summary>A model's own baked sheet, which everything on it wears but what glows, is glass or is printed already.</summary>
+        static Material Sheet(string file)
+        {
+            string name = file.Substring("bunker_".Length);
+            if (FamiliesBuilder.Tex($"{WornTextures}/{name}_base.png") == null)
+                throw new System.IO.FileNotFoundException($"{WornTextures}/{name}_base.png missing: run Tools/Blender/bunker/bake.py");
+            string pascal = Regex.Replace(name, "(?:^|_)([a-z])", m => m.Groups[1].Value.ToUpperInvariant());
+            return RiggedRobots.Make($"{MaterialsDir}/{Category}/Worn{pascal}.mat", $"{WornTextures}/{name}");
+        }
+
+        /// <summary>A part's material by its name's prefix: <c>Worn…</c> the model's own sheet, the rest (the shell, the traces, what glows) the bunker's shared ones, then the camp's, then the sewer's.</summary>
         static Material PartMaterial(string part, string file)
         {
             string p = Regex.Match(part, "^[A-Z][a-z]+").Value;
             switch (p)
             {
+                case "Worn": return Sheet(file);
                 case "Blocks": return BunkerMat("BunkerBlocks");
                 case "Concrete" when file.Contains("wall_blocks") || file.Contains("wall_washroom"): return BunkerMat("BunkerMortar");
                 case "Rust" or "Cage": return BunkerMat("BunkerRust");
@@ -165,7 +180,6 @@ namespace Stealth.EditorTools
                 case "Body":
                     if (file.Contains("washroom") || file.Contains("toilet")) return BunkerMat("BunkerPlywood");
                     if (file.Contains("shower")) return BunkerMat("BunkerRust");
-                    if (file.Contains("locker")) return BunkerMat("BunkerLocker");
                     return SewerBuilder.SewerMat("SewerMetal");
             }
             return SewerBuilder.SewerPart(part);
@@ -187,7 +201,7 @@ namespace Stealth.EditorTools
         {
             foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
             {
-                string n = r.gameObject.name;
+                string n = r.GetComponent<MeshFilter>().sharedMesh.name; // (the part's: a model of one part comes in as its root, and that is called after the file)
                 r.sharedMaterial = PartMaterial(n, file);
                 bool light = n.StartsWith("Glow") || n.StartsWith("Screen") || n.StartsWith("Amber") || n.StartsWith("Glass")
                     || n.StartsWith("Print") || n.StartsWith("Marks") || n.StartsWith("Oil") || n.StartsWith("Soot") || n.StartsWith("Leak"); // (flat on a wall or the floor)

@@ -13,9 +13,9 @@ namespace Stealth.EditorTools
     /// (<see cref="GripKind"/>) — and the fingers close on it together, as a fist does, until they lie on the thing's own
     /// surface (its meshes are the colliders): a thin handle ends in a whole fist without gaps, a jar in an open grasp;
     /// the thumb closes over the fingers of a fist or onto the thing;</item>
-    /// <item>the arm is found for it: the wrist where a hand holding a thing is (<see cref="HeldGripRules.WristFromEyes"/>),
-    /// the hand turned so that the thing shows as it should — but only as far as a wrist at ease lets it
-    /// (<see cref="ArmRules"/>): past that the thing is tilted with the hand instead of the wrist being wrung.</item>
+    /// <item>the arm is found for it: the wrist where a hand holding such a thing is (<see cref="HoldRules.Of"/>), the hand
+    /// turned the way that costs the arm and the thing least together (<see cref="HoldRules.Cost"/>): the thing tilts a
+    /// little with the hand rather than the wrist being bent to show it just so.</item>
     /// </list>
     /// </summary>
     public static class HeldGripSolver
@@ -32,13 +32,15 @@ namespace Stealth.EditorTools
         // by themselves (humanlib/arm.py), and leant together besides the fingertips lay a centimetre inside each other
         static readonly float[] Together = { 0f, 0f, 0f, 0f, 0f };
         static readonly float[] ThumbMost = { 46f, 50f, 66f };
-        const float PalmSkin = 0.013f, LastBone = 0.9f, Ease = 0.85f;
+        const float PalmSkin = 0.013f, LastBone = 0.9f;
         /// <summary>How deep skin may lie in other skin or in the held thing and still be flesh pressed in (the user's rule), metres.</summary>
         const float Give = 0.002f;
         /// <summary>A board is taken by its near edge this far from its right corner, metres (of its box as the anchor turns it: up to a centimetre more on the board itself), the fingers under it slanted so far from straight across the edge, degrees.</summary>
         const float FromCorner = 0.054f, BoardSlant = 34.5f;
         /// <summary>A thumb this near to its place on a flat thing lies on it, metres.</summary>
         const float ThumbThere = 0.004f;
+        /// <summary>How far past the middle of the palm, along a thing that points ahead, the thumb's pad lies on it, metres.</summary>
+        const float ThumbAhead = 0.022f;
 
         public static GripKind KindOf(int shape, Vector3 size)
         {
@@ -292,6 +294,7 @@ namespace Stealth.EditorTools
                 bones[2].rotation = Quaternion.FromToRotation(bones[2].TransformDirection(along[2]), tip - bones[2].position) * bones[2].rotation;
             }
 
+            bool thumbIn = false;                                   // the thumb lies in a thing that points ahead
             float thumbCut = 0f, thumbOff = 0f;                     // how deep the thumb is in a finger; how badly it lies on a flat thing (off its place, lifted, in a finger or in the thing), metres
 
             // A board in one hand: its near edge in the web of the thumb, the fingers flat under it, the thumb's pad down on its
@@ -349,6 +352,9 @@ namespace Stealth.EditorTools
             var kind = force ?? KindOf(shape, modelSize * thing.localScale.x);
             var share = new float[5];
             bool round = false;
+            bool points = kind == GripKind.Wrap && ItemCatalog.PointsAhead(shape), onTop = points && ItemCatalog.ThumbOnTop(shape);
+            var thumbOn = Vector3.zero;                             // where the thumb lies on a thing that points ahead, and out of its surface there
+            var thumbOut = Vector3.zero;
             var turnAbout = P;                                      // what the thing may be turned about in the hand (its length; a flat thing's face)
             var pinchTip = Vector3.zero;
 
@@ -390,8 +396,6 @@ namespace Stealth.EditorTools
                 // across the palm, slanted: from the heel of the hand to the index finger's root, the working end past the thumb
                 // (a thing that points ahead — a flashlight, a finder — lies far more along the hand, as a sword's hilt does: held
                 // square in the fist of an arm before the chest it could only point up)
-                // (not the pistol-shaped detector: its barrel is not its handle — still held as it was)
-                bool points = !pose.Compact && pose.Pitch < 30f && ItemCatalog.Shapes[shape].Id != "chessdetector";
                 var axisH = (T + F * Mathf.Tan((points ? HeldGripRules.PointSlant : HeldGripRules.WrapSlant) * Mathf.Deg2Rad)).normalized;
                 turnAbout = axisH;
 
@@ -400,6 +404,20 @@ namespace Stealth.EditorTools
                     var turn = Quaternion.FromToRotation(thing.TransformDirection(axisL), axisH) * thing.rotation;
                     var face = turn * faceL;
                     thing.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(face, Vector3.ProjectOnPlane(P, axisH), axisH), axisH) * turn;
+                }
+                // the thumb goes along the top of what points ahead, as on a flashlight's switch — the switch is turned under it, and
+                // the thing taken so far along it that the pad reaches it; the finder's dial stays out of the palm, to the eyes
+                var switchL = ItemCatalog.SwitchOf(shape);
+                if (onTop)
+                {
+                    thumbOut = (Vector3.ProjectOnPlane(T, axisH).normalized * 0.85f + P * 0.5f).normalized;
+                    if (switchL != Vector3.zero)
+                    {
+                        var out0 = Vector3.ProjectOnPlane(thing.TransformPoint(switchL) - thing.TransformPoint(gripL), axisH);
+                        thing.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(out0, thumbOut, axisH), axisH) * thing.rotation;
+                        float ahead = Vector3.Dot(thing.TransformPoint(switchL) - thing.TransformPoint(gripL), axisH);
+                        gripL = thing.InverseTransformPoint(thing.TransformPoint(gripL) + axisH * (ahead - ThumbAhead));
+                    }
                 }
                 float deep = round ? thick : thin;                  // (how far its surface is from its middle line towards the palm)
                 float side = Vector3.Dot(bones[6].position - hand.position, T);
@@ -431,6 +449,7 @@ namespace Stealth.EditorTools
                         if (!PalmHits() && !Hits(1, 0, 0.85f, 1) && !Hits(2, 0, 0.85f, 1) && !Hits(3, 0, 0.85f, 1) && !Hits(4, 0, 0.85f, 1)) break;
                     }
                 }
+                if (thumbOut != Vector3.zero) thumbOn = thing.TransformPoint(gripL) + axisH * ThumbAhead;
                 for (int f = 1; f < 5; f++)
                 {
                     Close(f, 0f);
@@ -686,7 +705,37 @@ namespace Stealth.EditorTools
                     return -Vector3.Cross(hinge[f], d).normalized;                          // out of the back of that bone
                 }
 
-                if (kind == GripKind.Wrap && share[1] > 0.6f && share[2] > 0.6f)
+                if (thumbOut != Vector3.zero)
+                {
+                    // Along the top of what points ahead, its pad on the switch — or as near it as the thumb gets without being in
+                    // the thing or in the index finger: a little back along it, a little round it either way, a little off it.
+                    var thumbRest = new[] { bones[0].localRotation, bones[1].localRotation, bones[2].localRotation };
+                    var laid = thumbRest;
+                    float laidCost = float.MaxValue;
+                    thumbOff = 0.1f;                                            // (until a place for it is found)
+                    var pad = Surface(thumbOn + thumbOut * 0.15f, -thumbOut, out var top) ? top + thumbOut * (fitted[2] - Give * 0.5f) : thumbOn;
+                    foreach (float back in new[] { 0f, 0.006f, 0.012f, 0.018f })
+                        foreach (float about in new[] { 0f, 12f, -12f, 24f, -24f })
+                            for (int n = 0; n < 7; n++)
+                            {
+                                var way = Quaternion.AngleAxis(about, turnAbout) * thumbOut;
+                                if (!Surface(thumbOn - turnAbout * back + way * 0.15f, -way, out var on)) continue;
+                                for (int j = 0; j < 3; j++) bones[j].localRotation = thumbRest[j];
+                                var tip = on + way * (fitted[2] - Give * 0.5f + 0.0015f * n);
+                                // (the last bone lies along the thing, its joint a little up off it)
+                                Lay(tip, tip - turnAbout * 0.03f + way * 0.008f);
+                                float cut = Mathf.Max(0f, InFingers(0) - Give) + (Hits(0, 0, 0.85f) ? 0.01f : 0f);
+                                float cost = cut * 3f + (End(2) - tip).magnitude + back * 0.4f + Mathf.Abs(about) * 1e-4f + 0.0015f * n;
+                                if (cost >= laidCost) continue;
+                                laidCost = cost;
+                                thumbCut = Mathf.Max(0f, InFingers(0));
+                                thumbIn = Hits(0, 0, 0.85f);
+                                thumbOff = (End(2) - pad).magnitude;    // (short of the switch, beside it or over it)
+                                laid = new[] { bones[0].localRotation, bones[1].localRotation, bones[2].localRotation };
+                            }
+                    for (int j = 0; j < 3; j++) bones[j].localRotation = laid[j];
+                }
+                else if (kind == GripKind.Wrap && share[1] > 0.6f && share[2] > 0.6f)
                 {
                     // A fist: the thumb over the curled fingers. Where exactly depends on what the fist holds — round a thin
                     // handle it reaches across the index finger onto the middle one (the photos of a bare fist), round a
@@ -774,33 +823,63 @@ namespace Stealth.EditorTools
             var thingInHandTurn = Quaternion.Inverse(hand.rotation) * thing.rotation;
             var thingInHandAt = hand.InverseTransformPoint(thing.position);
 
-            // ---- the arm: the wrist where a hand holding a thing is; the hand turned to show the thing as it should, as far
-            // as a wrist at ease lets it, the rest of the way the thing tilts with the hand
-            var wrist = eyes.TransformPoint(HeldGripRules.WristFromEyes);
-            var hint = wrist + anchor.rotation * new Vector3(0.25f, -1f, -0.35f);
-            LimbIK.Solve(shoulder, upperLen, foreLen, wrist, hint, out var elbow, out _);
-            ArmRules.AtEase(shoulder, elbow, wrist, out var easeFingers, out var easePalm);
-            var easeTurn = HeldGripRules.Turn(fingers0, palm0, easeFingers, easePalm);
+            // ---- the arm: the wrist where a hand holding such a thing is, the hand turned the way that costs least (HoldRules)
+            var wish = HoldRules.Of(kind, onTop, ItemCatalog.HasFace(shape));
+            var wrist = eyes.TransformPoint(force != null ? HeldGripRules.WristFromEyes : wish.Wrist);
+            log?.Append($"[reach {(wrist - shoulder).magnitude / (upperLen + foreLen):0.00} of the arm] ");
+            var hanging = wrist + eyes.rotation * HeldGripRules.ElbowFromWrist.normalized * foreLen;
             // (in the thing's own frame: what it may be turned about in the hand)
             var spin = thing.InverseTransformDirection(turnAbout).normalized;
-            Quaternion best = easeTurn;
-            WristStrain bestStrain = default;
-            float bestTilt = 1f;
-            bool done = false;
-            for (float tilt = 0f; tilt <= 1.0001f && !done; tilt += 0.05f)
+            // a round handle may sit in the fist turned any way about itself; a flat-sided one only a little off its face
+            // … a flat thing lies on the palm turned a little either way in its own plane, a small thing any way
+            bool anyWay = kind == GripKind.Wrap ? round : kind == GripKind.Palm;
+            float Off(Quaternion turn)
             {
-                float lowest = float.MaxValue;
-                // a round handle may sit in the fist turned any way about itself; a flat-sided one only a little off its face
-                // … a flat thing lies on the palm turned a little either way in its own plane, a small thing any way
-                int spins = kind == GripKind.Wrap ? (round ? 36 : 9) : kind == GripKind.Palm ? 36 : 9;
-                for (int n = 0; n < spins; n++)
-                {
-                    float about = spins == 36 ? n * 10f : (n - 4) * 10f;
-                    var turn = Quaternion.Slerp(shown * Quaternion.AngleAxis(about, spin) * Quaternion.Inverse(thingInHandTurn), easeTurn, tilt);
-                    var strain = ArmRules.Of(shoulder, elbow, wrist, turn * fingers0, turn * palm0);
-                    if (strain.Worst < lowest) { lowest = strain.Worst; best = turn; bestStrain = strain; bestTilt = tilt; }
-                }
-                done = lowest <= Ease;
+                float least = float.MaxValue;
+                for (int n = 0; n < (anyWay ? 36 : 9); n++)
+                    least = Mathf.Min(least, Quaternion.Angle(shown * Quaternion.AngleAxis(anyWay ? n * 10f : (n - 4) * 10f, spin), turn * thingInHandTurn));
+                return least;
+            }
+
+            // the arm as the game has it behind a hand turned so (HumanRig.HandAt): its elbow
+            Vector3 Elbow(Quaternion turn)
+            {
+                var hint = LimbIK.EaseWrist(hanging, wrist, turn * fingers0, foreLen, shoulder, Vector3.up, HeldGripRules.WristEase, HeldGripRules.ElbowRise);
+                LimbIK.Solve(shoulder, upperLen, foreLen, wrist, hint, out var elbow, out _);
+                return elbow;
+            }
+
+            // Every turn of the hand a wrist and a forearm have, from the straight one on: the one that costs the arm and the
+            // thing least (HoldRules), then finer about it.
+            LimbIK.Solve(shoulder, upperLen, foreLen, wrist, hanging, out var elbow0, out _);
+            ArmRules.AtEase(shoulder, elbow0, wrist, out var easeFingers, out var easePalm);
+            var best = Quaternion.identity;
+            WristStrain bestStrain = default;
+            float least = float.MaxValue, bestOff = 0f, bestOut = 0f;
+            var at0 = (bend: 0f, side: -8f, twist: -7.5f);
+            for (float step = 8f; step >= 2f; step *= 0.5f)
+            {
+                bool first = step == 8f;
+                int bends = first ? 5 : 2, sides = first ? 3 : 2, twists = first ? 11 : 2;
+                var from = at0;
+                for (int i = -bends; i <= bends; i++)
+                    for (int j = -sides; j <= sides; j++)
+                        for (int k = -twists; k <= twists; k++)
+                        {
+                            var way = (bend: from.bend + i * step, side: from.side + j * step, twist: from.twist + k * step);
+                            // (the thumb's side is palm × fingers: twisted about the forearm, tipped about the palm's normal, bent about the thumb's side)
+                            var fore = Quaternion.AngleAxis(way.twist, easeFingers);
+                            Vector3 palm = fore * easePalm, thumb = Vector3.Cross(palm, easeFingers);
+                            var tipped = Quaternion.AngleAxis(way.side, Vector3.Cross(easeFingers, thumb));
+                            var bent = Quaternion.AngleAxis(way.bend, Vector3.Cross(tipped * easeFingers, palm));
+                            var turn = HeldGripRules.Turn(fingers0, palm0, bent * tipped * easeFingers, bent * palm);
+                            var elbow = Elbow(turn);
+                            var strain = ArmRules.Of(shoulder, elbow, wrist, turn * fingers0, turn * palm0);
+                            float off = Off(turn), elbowOut = HoldRules.ElbowOut(shoulder, elbow, wrist, Vector3.up);
+                            float cost = HoldRules.Cost(strain, elbowOut, off, wish);
+                            if (cost >= least) continue;
+                            (least, best, bestStrain, bestOff, bestOut, at0) = (cost, turn, strain, off, elbowOut, way);
+                        }
             }
 
             hand.SetPositionAndRotation(wrist, best);
@@ -818,7 +897,7 @@ namespace Stealth.EditorTools
             };
             foreach (var c in colliders) Object.DestroyImmediate(c);
             Physics.queriesHitBackfaces = hitBehind;
-            log?.Append($"{ItemCatalog.Shapes[shape].Id}: {kind}{(round ? " round" : "")}, fist {share[1]:0.00}/{share[2]:0.00}/{share[3]:0.00}/{share[4]:0.00}, wrist {bestStrain}, tilted {bestTilt:0.00}{(thumbCut > Give ? $", THUMB CUT {thumbCut * 1000f:0.0} mm" : "")}{(thumbOff > ThumbThere ? $", THUMB OFF {thumbOff * 1000f:0.0} mm" : "")}");
+            log?.Append($"{ItemCatalog.Shapes[shape].Id}: {kind}{(round ? " round" : "")}, fist {share[1]:0.00}/{share[2]:0.00}/{share[3]:0.00}/{share[4]:0.00}, wrist {bestStrain}, elbow out {bestOut:0}, thing off {bestOff:0}, cost {least:0.0}{(thumbCut > Give ? $", THUMB CUT {thumbCut * 1000f:0.0} mm" : "")}{(thumbOff > ThumbThere ? $", THUMB OFF {thumbOff * 1000f:0.0} mm" : "")}{(thumbIn ? ", THUMB IN THE THING" : "")}");
             return made;
         }
 

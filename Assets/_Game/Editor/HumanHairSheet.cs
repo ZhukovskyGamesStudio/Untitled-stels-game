@@ -113,7 +113,7 @@ namespace Stealth.EditorTools
         /// <summary>How much longer the camera's picture takes with these than without, milliseconds: the middle difference of many pairs of pictures,
         /// one right after the other (the card's clock wanders), each waited for
         /// (several in a row would hide the card's share behind the processor's). It repeats to 0.07 ms close up; a head far off costs less than it wanders.</summary>
-        static float Longer(Camera camera, RenderTexture to, SkinnedMeshRenderer[] hair)
+        internal static float Longer(Camera camera, RenderTexture to, SkinnedMeshRenderer[] hair)
         {
             var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
             var clock = new System.Diagnostics.Stopwatch();

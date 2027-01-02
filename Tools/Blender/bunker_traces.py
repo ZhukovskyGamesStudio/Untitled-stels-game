@@ -1,6 +1,6 @@
 """What the people of the bunker leave behind them, a set a room (CampPieceKind.Traces…): papers and photographs on the
 walls, boots and coats by the way out, a robot's leg in pieces on a sheet, washing on a line, firewood by the stove, dirt
-trodden in where they walk, oil where they work. The papers' and marks' pictures: Tools/Art/generate_bunker_papers.py.
+trodden in where they walk, oil where they work, their wiring tied to the old facility's conduit. The papers' and marks' pictures: Tools/Art/generate_bunker_papers.py.
 
     blender -b --factory-startup --python-exit-code 1 --python Tools/Blender/bunker_traces.py -- [models root] [names]
 
@@ -236,6 +236,56 @@ def cables(k, points, n=3, r=0.008, name="Rubber"):
         k.add(name, bp.cable([at(u + rnd.uniform(-0.03, 0.03) + i * 0.02, w + rnd.uniform(-0.03, 0.03) + i * 0.02, z + r) for u, w, z in points], r))
 
 
+def wiring(k, wall, a, b, drops=(), lamp=None, seed=0):
+    """The team's own leads along an outer wall ('-u', '+u', '-w', '+w'), from a to b along it: three of them tied to the old conduit under the ceiling
+    (bunker_shell.py bunker_outer_wall: 2.95 up, 3 cm off the wall), sagging between the ties, their ends gone up into the slab. `drops`: (along, down to, box) —
+    one that leaves them there and goes down the wall, into a socket box or into the thing that stands there; `lamp` (along, how far into the room):
+    the feed of the room's lamp, up from the run and across the ceiling on clips."""
+    rnd = random.Random(seed * 31 + 5)
+    sign = -1 if wall[0] == "-" else 1
+
+    def p(along, out, z):                                                    # (out: off the wall's face, into the room)
+        d = sign * (OUTER - out)
+        return at(d, along, z) if wall[1] == "u" else at(along, d, z)
+
+    def block(name, along, out, z, l, t, h):                                 # (a little box: along the wall, off it, high)
+        k.add(name, s.rbox((t, l, h) if wall[1] == "u" else (l, t, h), p(along, out, z), r=min(l, t, h) * 0.2, seg=1))
+    n = max(2, round((b - a) / 1.05))
+    ties = [a + 0.10 + (b - a - 0.20) * (i + (rnd.uniform(-0.22, 0.22) if 0 < i < n else 0.0)) / n for i in range(n + 1)]
+    for i, (r, name) in enumerate(((0.0065, "Rubber"), (0.0050, "Rubber"), (0.0055, "Rust"))):
+        out, low = (0.036, 0.050, 0.047)[i], (2.926, 2.930, 2.916)[i]
+        up, turn = (0.010, 0.050, 0.060)[i], (0.030, 0.044, 0.020)[i]          # (at the ends the first goes up behind the conduit, the others before it, side by side)
+        under = [(0.062, 2.915)] if i == 0 else []
+        pts = [p(a + turn - 0.05, up, 3.20), p(a + turn, up, 3.02), *(p(a + q, up, z) for q, z in under)]
+        for t0, t1 in zip(ties, ties[1:]):
+            sag = rnd.uniform(0.25, 1.0) * 0.085 * (t1 - t0) / 1.05 * (0.6, 1.0, 1.35)[i]
+            pts += [p(t0, out, low), p(t0 + (t1 - t0) * rnd.uniform(0.42, 0.58), out + 0.004 * i, low - sag)]
+        pts += [p(ties[-1], out, low), *(p(b - q, up, z) for q, z in under), p(b - turn, up, 3.02), p(b - turn + 0.05, up, 3.20)]
+        k.add(name, s.tube(pts, r, res=0, smooth=True, segments_per=4))
+    for t in ties:
+        block("Dark", t, 0.040, 2.934, 0.007, 0.046, 0.062)
+    for along, down, box in drops:
+        x = [along + rnd.uniform(-0.012, 0.012) for _ in range(3)]
+        k.add("Rubber", s.tube([p(along - 0.16, 0.040, 2.925), p(along - 0.04, 0.034, 2.912), *(p(q, 0.010, down + (2.84 - down) * f) for q, f in zip(x, (1.0, 0.62, 0.25))), p(along, 0.018, down)],
+                               0.0055, res=0, smooth=True, segments_per=4))
+        for q, f in zip(x, (1.0, 0.62, 0.25)) if down < 2.3 else ():
+            block("Dark", q, 0.010, down + (2.84 - down) * f, 0.030, 0.016, 0.009)
+        if box:
+            block("Galv", along, 0.022, down - 0.045, 0.085, 0.044, 0.090)
+            for side in (-1, 1):                                             # (two sockets' lids)
+                block("Graphite", along + side * 0.020, 0.046, down - 0.045, 0.032, 0.008, 0.050)
+    if lamp:
+        along, far = lamp
+        steps = [0.10 + (far - 0.10) * i / 4 for i in range(5)]
+        pts = [p(along - 0.14, 0.046, 2.930), p(along - 0.02, 0.044, 3.02), p(along, 0.050, 3.170)]
+        for s0, s1 in zip(steps, steps[1:]):
+            pts += [p(along, s0, 3.189), p(along + rnd.uniform(-0.006, 0.006), (s0 + s1) / 2, 3.180 - rnd.uniform(0.0, 0.012))]
+        k.add("Rubber", s.tube(pts + [p(along, far, 3.189)], 0.0055, res=0, smooth=True, segments_per=4))
+        for q in steps:
+            w = p(along, q, 3.190)
+            k.add("Dark", s.rbox((0.026, 0.026, 0.020), w, r=0.003, seg=1))
+
+
 def robot_leg(k, u, w, z, yaw):
     """A walker's leg on its side, opened: two shells, the joint between them, the bared cylinder, the wires out."""
     m = Matrix.Translation(at(u, w, z)) @ Matrix.Rotation(yaw, 4, "Z")
@@ -294,6 +344,8 @@ def bunker_traces_operations():
     k.mark(-1.0, 2.3, 0.45, 0.45, SPILL, 0.7, 0.008)
     k.mark(2.3, 0.0, 0.8, 1.7, STEPS, -1.5, 0.009)
     cables(k, [(-1.25, 3.93, 0.0), (0.4, 3.9, 0.0), (2.2, 3.92, 0.0), (3.75, 3.86, 0.0)], 3)
+    wiring(k, "-u", -3.9, 3.9, drops=((3.35, 0.45, True),), lamp=(1.3, 1.75), seed=1)
+    wiring(k, "+w", -3.9, 3.9, drops=((0.3, 0.60, True), (3.0, 0.45, True)), seed=2)        # (the first behind the screens' shelf, its socket under it)
     k.export("bunker_traces_operations")
 
 
@@ -318,6 +370,7 @@ def bunker_traces_server():
     path(k, [(0.2, 3.7), (0.6, 0.6), (2.3, -1.6)], 3)
     path(k, [(0.6, 0.6), (0.2, -3.7)], 4)
     k.mark(1.5, -0.6, 0.8, 1.7, STEPS, 2.5, 0.009)
+    wiring(k, "-u", -3.9, 3.9, drops=((-3.45, 0.45, True),), seed=3)
     k.export("bunker_traces_server")
 
 
@@ -337,6 +390,8 @@ def bunker_traces_bunkroom():
     mug(k, tuple(at(2.42, 0.62)))
     path(k, [(0.3, 3.7), (0.0, 0.5), (-0.1, -2.2)], 5)
     k.mark(0.2, 2.2, 0.8, 1.7, STEPS, 3.1, 0.009)
+    wiring(k, "-u", -3.9, 3.9, drops=((1.22, 0.60, True),), lamp=(-0.8, 3.95), seed=4)
+    wiring(k, "-w", -3.9, 3.9, drops=((-0.1, 0.60, True),), seed=5)
     k.export("bunker_traces_bunkroom")
 
 
@@ -366,6 +421,8 @@ def bunker_traces_common():
     path(k, [(0.2, 0.6), (0.0, -3.7)], 7)
     k.mark(1.9, 0.0, 0.8, 1.7, STEPS, 1.6, 0.009)
     k.mark(-1.7, -2.2, 0.4, 0.4, SPILL, 0.4, 0.008)
+    wiring(k, "+w", -3.9, -0.45, drops=((-0.75, 1.30, True),), seed=6)                     # (round the stove's flue)
+    wiring(k, "+w", 0.45, 3.9, drops=((2.0, 2.46, False),), lamp=(1.8, 1.75), seed=7)        # (to the speaker)
     k.export("bunker_traces_common")
 
 
@@ -410,6 +467,7 @@ def bunker_traces_washroom():
     for u, w_ in ((1.9, 1.2), (-2.9, 0.9)):
         k.paper("-w", u, 1.95, w_, 1.9, 0, 0.0, 0.01, "Leak", False)
     path(k, [(0.0, 3.6), (0.0, 0.4), (-1.2, -1.6)], 10, 1.3)
+    wiring(k, "-w", -0.40, 3.9, drops=((0.3, 1.25, True),), seed=8)                         # (beside the shower's barrel, which reaches the ceiling)
     k.export("bunker_traces_washroom")
 
 
@@ -438,6 +496,8 @@ def bunker_traces_outfitting():
     k.mark(-1.9, 0.5, 0.8, 1.7, STEPS, 1.7, 0.009)
     k.mark(1.2, 2.2, 0.5, 0.5, SPILL, 2.6, 0.008)
     k.mark(1.0, 1.4, 0.9, 1.6, SCRAPES, -0.9, 0.0085)
+    wiring(k, "+w", -3.9, -0.1, drops=((-3.3, 0.45, True),), seed=9)                        # (to the radio's mast)
+    wiring(k, "+u", -3.9, 3.9, drops=((3.8, 0.45, True),), lamp=(2.5, 3.55), seed=10)          # (past the radio station's notice)
     k.export("bunker_traces_outfitting")
 
 
@@ -464,6 +524,8 @@ def bunker_traces_quarters():
     boots(k, -0.7, -2.2, 0.2, "Leather")
     path(k, [(0.2, 3.7), (0.0, 0.2), (0.2, -2.0)], 16)
     k.mark(0.1, 1.6, 0.8, 1.7, STEPS, 3.1, 0.009)
+    wiring(k, "-w", -3.9, 3.9, drops=((1.2, 0.55, True),), lamp=(0.0, 2.25), seed=11)
+    wiring(k, "+u", -3.9, 3.9, drops=((2.35, 0.45, True),), seed=12)
     k.export("bunker_traces_quarters")
 
 
