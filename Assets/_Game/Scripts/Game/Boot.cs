@@ -30,6 +30,9 @@ namespace Stealth.Game
         /// <summary>The whole game's content root, once all of it is in (null before, or if the content is missing).</summary>
         public static GameRoot Root { get; private set; }
 
+        /// <summary>The settings' numbers and the player's own are in: the picture can be set up by them (<see cref="ScreenSmoothing"/>).</summary>
+        public static bool Tuned { get; private set; }
+
         /// <summary>The game is still coming in: the menu shows the loading screen instead of its pages.</summary>
         public static bool Loading { get; private set; }
 
@@ -74,6 +77,7 @@ namespace Stealth.Game
         void Awake()
         {
             Root = null;
+            Tuned = false;
             s_Ready = null;
             Loading = true;
             if (Screen != null) Screen.SetActive(true);
@@ -99,8 +103,16 @@ namespace Stealth.Game
             if (start == null) { Debug.LogError($"[Boot] no start root in the game's content ({GameContent.Problem}): the game cannot start"); yield break; }
             Tuning.Apply();
             GameSettings.EnsureLoaded();
-            ScreenSmoothing.ApplyTextures(); // (before the textures come: at the player's size, not loaded whole and then again)
+            ScreenSmoothing.PrepareTextures(); // (before the textures come: at the player's size, not loaded whole and then again)
             AudioListener.volume = DevFlags.Mute ? 0f : GameSettings.MasterVolume; // (the splash sounds before the audio director is in)
+            // (the player's smoothing now, under this still screen: an upscaler makes the whole pipeline anew and loads its
+            // library from the disk — put on with the last of the content it held the loading screen for 2.2 s, 2027-01-01; the scene's own profile
+            // has the style's film curve, so the final pass is made ready here as well; the card's work on the models' maps,
+            // just asked for, ends here too)
+            Tuned = true;
+            float shown = Time.realtimeSinceStartup;
+            for (int i = 0; i < PictureFrames; i++) yield return null;
+            Debug.Log($"[Boot] the picture set up in {Time.realtimeSinceStartup - shown:0.00} s");
             Make(start.Menu);
             yield return null; // (its first frame under the boot screen: the splash sets itself up in Start)
             if (Screen != null) Screen.SetActive(false);
@@ -187,6 +199,9 @@ namespace Stealth.Game
             Debug.Log($"[Boot] the whole game loaded in {loaded:0.0} s ({files} files, {asked} known at the start), ready after {Time.realtimeSinceStartup - from:0.0} s; longest frame {m_Longest * 1000f:0} ms ({m_LongestIn})");
         }
 
+        /// <summary>Frames the picture's setup takes: the switch, the new pipeline's first picture, and two for the card to be done with it.</summary>
+        const int PictureFrames = 4;
+
         /// <summary>Seconds the menu waits at most for its music.</summary>
         const float MusicWait = 5f;
 
@@ -229,7 +244,7 @@ namespace Stealth.Game
             s_Ready = default;
             s_Hurry = default;
             s_Loading = default;
-            Loading = Failed = default;
+            Loading = Failed = Tuned = default;
             Reach(default, 0f);
         }
     }

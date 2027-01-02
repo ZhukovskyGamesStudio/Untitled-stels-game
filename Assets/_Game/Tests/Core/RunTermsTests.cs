@@ -17,13 +17,15 @@ namespace Stealth.Tests
         public void TheTermsTravelInOneByte()
         {
             foreach (var d in RunTerms.Difficulties)
-                foreach (bool no in new[] { false, true })
-                {
-                    var t = new RunTerms { Difficulty = d, NoSpiders = no };
-                    Assert.IsTrue(t.Equals(RunTerms.Unpack(t.Pack())), $"{d} {no}");
-                }
+                foreach (var l in RunTerms.Lengths)
+                    foreach (bool no in new[] { false, true })
+                    {
+                        var t = new RunTerms { Difficulty = d, Length = l, NoSpiders = no };
+                        Assert.IsTrue(t.Equals(RunTerms.Unpack(t.Pack())), $"{d} {l} {no}");
+                    }
             Assert.AreEqual(0, default(RunTerms).Pack(), "nothing chosen is a normal run with everything in it");
-            Assert.AreEqual(Difficulty.Normal, RunTerms.Unpack(60).Difficulty, "unknown: normal");
+            Assert.AreEqual((Difficulty.Normal, RunLength.Medium), (RunTerms.Unpack(60).Difficulty, RunTerms.Unpack(60).Length), "unknown: the usual");
+            Assert.IsFalse(new RunTerms { Length = RunLength.Long }.Equals(default), "another length is other terms");
         }
 
         [Test]
@@ -33,6 +35,33 @@ namespace Stealth.Tests
             var seen = Enumerable.Range(0, 3).Select(_ => d = RunTerms.Next(d)).ToArray();
             CollectionAssert.AreEquivalent(RunTerms.Difficulties, seen);
             Assert.AreEqual(Difficulty.Normal, d);
+        }
+
+        [Test]
+        public void TheButtonGoesThroughEveryLengthAndEachIsLongerThanTheLast()
+        {
+            var l = RunLength.Medium;
+            var seen = Enumerable.Range(0, 3).Select(_ => l = RunTerms.Next(l)).ToArray();
+            CollectionAssert.AreEquivalent(RunTerms.Lengths, seen);
+            Assert.AreEqual(RunLength.Medium, l);
+            CollectionAssert.AreEqual(new[] { 5, 8, 12 }, RunTerms.Lengths.Select(s_Run.HousesOf));
+            Assert.LessOrEqual(s_Run.HousesOf(RunLength.Long), RouteBoard.StripHouses, "the whole route in one strip of the car's map");
+        }
+
+        [Test]
+        public void TheHousesAreTheSameWhateverTheLength()
+        {
+            var (small, big) = (new RunMap(77, houses: s_Run.HousesOf(RunLength.Short)), new RunMap(77, houses: s_Run.HousesOf(RunLength.Long)));
+            Assert.AreEqual((5, 12), (small.Houses, big.Houses));
+            for (int d = 0; d < big.Houses; d++) // (past the short route's end too: the run goes on there)
+            {
+                Assert.AreEqual(big.LanesAt(d), small.LanesAt(d));
+                for (int l = 0; l < big.LanesAt(d); l++)
+                {
+                    Assert.AreEqual(big.Node(d, l).Seed, small.Node(d, l).Seed);
+                    CollectionAssert.AreEqual(big.Next(d, l), small.Next(d, l));
+                }
+            }
         }
 
         [Test]

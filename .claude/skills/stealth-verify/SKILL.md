@@ -77,7 +77,7 @@ rework it. With the editor open `Tools/dev.sh tests` goes through it (MCP), `BAT
 
 ```bash
 Tools/dev.sh tests
-GRAPHICS=1 FILTER='Stealth.Tests.LampBakeTests;Stealth.Tests.LampBakeDoorsTests' Tools/dev.sh tests   # with the graphics card: tests that need one are skipped (Ignored) in a normal run `LampBakeTimings` times a big house's lamp shadows on the card and compares its maps with the ones its first run kept (`Logs/bake_*.bin`).
+GRAPHICS=1 FILTER='Stealth.Tests.LampBakeTests;Stealth.Tests.LampBakeDoorsTests' Tools/dev.sh tests   # with the graphics card: tests that need one are skipped (Ignored) in a normal run `LampBakeTimings` times a big house's lamp shadows on the card and compares its maps with the ones its first run kept (`Logs/bake_*.bin`); `ShapeArrayTimings` times making and growing the models' maps' arrays.
 ```
 At the bottom of the output is `tests: total=… passed=… failed=…` and the failed ones with messages; above it are the compile errors `error CS…`.
 A new rule → a new test in the assembly of its layer: `Assets/_Game/Tests/Core` for a pure rule, `Tests/Game` for a component

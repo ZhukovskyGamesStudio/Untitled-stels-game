@@ -28,6 +28,18 @@ namespace Stealth.Tests
         }
 
         /// <summary>
+        /// The scene's profile draws the first frames with the film curve the style puts on later: a new
+        /// curve is a new final pass for the driver to make, and only the still boot screen may hide that (2027-01-01).
+        /// </summary>
+        [Test]
+        public void TheFirstFramesAreDrawnWithTheStylesFilmCurve()
+        {
+            var profile = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.VolumeProfile>("Assets/_Game/Data/PostProcess.asset");
+            Assert.IsTrue(profile.TryGet<UnityEngine.Rendering.Universal.Tonemapping>(out var tone), "no tonemapping in the scene's profile");
+            StringAssert.AreEqualIgnoringCase(Tuning.Styles.Default.Grade.Tonemap.ToString(), tone.mode.value.ToString(), "the scene's profile and the default style: different film curves");
+        }
+
+        /// <summary>
         /// DLSS and FSR 2 (2026-12-04) run in place of URP's TAA: the camera stays temporal (they need its sub-pixel shake),
         /// nothing is drawn over their picture, and a choice this machine cannot run (DLSS without an RTX card) runs as TAA.
         /// </summary>

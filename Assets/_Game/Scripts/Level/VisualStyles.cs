@@ -288,6 +288,8 @@ namespace Stealth.Level
         {
             var style = Config != null ? Config.Default : null;
             if (style != null) Apply(style);
+            // (the models' maps: their room is there since the first screen, Boot; here it gets the neutral ones)
+            if (Config != null && Config.Shapes != null) Config.Shapes.Bind();
         });
 
         /// <summary>Finds a style by asset name or title (case-insensitive); null if there is none.</summary>

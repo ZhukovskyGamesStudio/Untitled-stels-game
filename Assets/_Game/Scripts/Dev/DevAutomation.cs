@@ -194,7 +194,7 @@ namespace Stealth.Dev
                 // (…and plays with the default settings: the developer's own — texture size, smoothing, field of view — changed
                 // its pictures from one day to the next)
                 DevFlags.DefaultSettings = true;
-                GameSettings.Load();
+                GameSettings.EnsureLoaded(); // (once: read again later it would undo -smoothing)
             }
             if ((Arg("-autotest") != null || Arg("-perfunfocused") != null) && Arg("-autotest-sound") == null)
             {
@@ -205,6 +205,7 @@ namespace Stealth.Dev
             {
                 m_Trace = new UnityEngine.Rendering.GraphicsStateCollection();
                 m_TracePath = trace;
+                UnityEngine.Rendering.GraphicsSettings.logWhenShaderIsCompiled = true; // (and each in the log as the driver is given it: which frame waited for which)
                 Debug.Log($"[Dev] tracing shaders: {(m_Trace.BeginTrace() ? "started" : "REFUSED")}, {SystemInfo.graphicsDeviceType}");
             }
             if (Arg("-ward") != null)

@@ -46,6 +46,7 @@ namespace Stealth.Level
         static bool s_Detail = true;
         static int s_Skip;
         static int s_ArraySkip = -1;              // the Skip the arrays are made at (streaming)
+        static bool s_Blank;                      // made before the library was in (Reserve): no neutral maps in them yet
         static int s_PackedSkip = -1;             // the same, the whole library packed (outside play mode)
 
         /// <summary>Whether the arrays hold only what is shown, loaded on demand (playing), or the whole library (the editor's tools).</summary>
@@ -160,14 +161,16 @@ namespace Stealth.Level
         static ShapeMapsContent s_Content;
         static int s_Capacity;
         static float s_NextSweep;
+        static int s_SweptAt = -1; // (the frame of the last sweep)
 
         /// <summary>
-        /// The slots the arrays are made with, behind the launch's loading screen: what a big hospital shows (97 measured) beside the car
-        /// and the team. They never shrink, so a smaller start saved nothing after the first big
-        /// house — and each growth sends arrays of hundreds of megabytes to the card, empty: four of them froze a drive for
-        /// four seconds in all (2026-12-31).
+        /// The slots the arrays are made with, under the launch's still first screen (<see cref="Reserve"/>): what the widest house shows (a data centre
+        /// 157, a headquarters 137, a hospital 135 — the report ShapeRoomAudit) beside the car, the team and the loot. They
+        /// never shrink, so a smaller start saved nothing after the first big house — and each growth sends arrays of
+        /// hundreds of megabytes to the card, empty, in one go (made on the card alone, a texture cannot be given to a
+        /// shader): four of them froze a drive for four seconds in all (2026-12-31), one of 128 for 0.7 s (2027-01-01).
         /// </summary>
-        const int Reserved = 128;
+        const int Reserved = 192;
         /// <summary>Slots are added this many at a time when a house shows more than that.</summary>
         const int GrowBy = 32;
         /// <summary>Pictures loading at once.</summary>
@@ -179,6 +182,8 @@ namespace Stealth.Level
             if (slice < 0) return -1;
             if (!Streams) return slice;
             if (s_SlotOf.TryGetValue(slice, out int k)) return k;
+            // (full: the last house's slots first, if it went since the last sweep — room for two houses would be a growth)
+            if (s_FreeSlots.Count == 0 && s_Capacity > 0 && s_Slots.Count >= s_Capacity && s_SweptAt != Time.frameCount) Sweep();
             if (s_FreeSlots.Count > 0)
             {
                 k = s_FreeSlots.Pop();
@@ -216,7 +221,8 @@ namespace Stealth.Level
             if (!Streams || lib == null || NoCard) return;
             if (s_Content == null) s_Content = GameContent.Root<ShapeMapsContent>();
             if (s_Content == null || lib.NeutralNormal == null || lib.NeutralMask == null) return;
-            if (s_ArraySkip != s_Skip) Remake(lib);
+            if (s_ArraySkip != s_Skip || s_Blank && !(Fits(lib.NeutralNormal, s_Normals) && Fits(lib.NeutralMask, s_Masks))) Remake(lib);
+            else if (s_Blank) FillBlank(lib);
             if (s_Slots.Count > s_Capacity) Grow(lib, s_Slots.Count);
             if (Time.unscaledTime >= s_NextSweep) { s_NextSweep = Time.unscaledTime + 2f; Sweep(); }
             int loading = 0;
@@ -252,6 +258,7 @@ namespace Stealth.Level
         /// <summary>Frees the slots of the models no renderer shows any more (a house taken down): the next model takes them.</summary>
         static void Sweep()
         {
+            s_SweptAt = Time.frameCount;
             ShapeMaps.Prune();
             var shown = ShapeMaps.ShownSlices();
             for (int k = 0; k < s_Slots.Count; k++)
@@ -263,6 +270,56 @@ namespace Stealth.Level
                 slot.Slice = -1;
                 s_FreeSlots.Push(k);
             }
+        }
+
+        /// <summary>What the pictures of every model are (the builder imports them so, ShapeMapsTests keeps it): a side, a format, all levels.</summary>
+        internal const int NormalSide = 2048, MaskSide = 1024;
+        internal const GraphicsFormat NormalFormat = GraphicsFormat.RG_BC5_UNorm, MaskFormat = GraphicsFormat.RGBA_BC7_UNorm;
+
+        /// <summary>
+        /// The arrays made before the library itself is in (<see cref="Boot"/>, under its still screen): the card takes more
+        /// than half a second to give a gigabyte, and every frame meanwhile waits for it — made with the last of the
+        /// content, that held the loading screen (2027-01-01). Their neutral maps come with the library (<see cref="Tick"/>).
+        /// </summary>
+        public static void Reserve(int skip)
+        {
+            if (!Streams || NoCard || s_Normals != null) return;
+            s_Skip = s_ArraySkip = Mathf.Max(0, skip);
+            s_Capacity = CapacityFor(0);
+            s_Normals = MakeWritten(NormalSide, NormalFormat, "ShapeNormals");
+            s_Masks = MakeWritten(MaskSide, MaskFormat, "ShapeMasks");
+            s_Blank = true;
+        }
+
+        /// <summary>An array with every slot written once: the card gives the memory at the first write, not when the array is made.</summary>
+        static Texture2DArray MakeWritten(int side, GraphicsFormat format, string name)
+        {
+            int levels = Mathf.FloorToInt(Mathf.Log(side, 2f)) + 1;
+            var array = Make(side, format, levels, name, s_Capacity);
+            var one = Make(side, format, levels, name, 1);
+            for (int k = 0; k < s_Capacity; k++)
+                for (int mip = 0; mip < array.mipmapCount; mip++) Graphics.CopyTexture(one, 0, mip, array, k, mip);
+            Destroy(one);
+            return array;
+        }
+
+        /// <summary>Whether a picture's levels go into the array as it is now.</summary>
+        static bool Fits(Texture2D picture, Texture2DArray array)
+        {
+            int skip = array != null ? picture.mipmapCount - array.mipmapCount : -1;
+            return skip >= 0 && picture.width >> skip == array.width && picture.graphicsFormat == array.graphicsFormat;
+        }
+
+        /// <summary>The neutral maps into the arrays made before them, and the arrays to the shaders.</summary>
+        static void FillBlank(ShapeLibrary lib)
+        {
+            s_Blank = false;
+            for (int k = 0; k < s_Capacity; k++)
+            {
+                Copy(lib.NeutralNormal, s_Normals, k);
+                Copy(lib.NeutralMask, s_Masks, k);
+            }
+            Publish();
         }
 
         /// <summary>New arrays at the texture size now, every slot back on its way (a new size: the maps come from disk again).</summary>
@@ -296,14 +353,17 @@ namespace Stealth.Level
             s_Normals = normals;
             s_Masks = masks;
             s_Capacity = capacity;
+            s_Blank = false;
             Publish();
         }
 
-        static Texture2DArray Make(Texture2D like, string name, int depth)
+        static Texture2DArray Make(Texture2D like, string name, int depth) => Make(like.width, like.graphicsFormat, like.mipmapCount, name, depth);
+
+        static Texture2DArray Make(int side, GraphicsFormat format, int levels, string name, int depth)
         {
-            int skip = Mathf.Clamp(s_ArraySkip, 0, Mathf.Max(0, like.mipmapCount - 3)); // (blocks of 4 pixels: the last levels stay)
-            var array = new Texture2DArray(Mathf.Max(1, like.width >> skip), Mathf.Max(1, like.height >> skip), depth, like.graphicsFormat,
-                TextureCreationFlags.MipChain | TextureCreationFlags.DontUploadUponCreate | TextureCreationFlags.DontInitializePixels, like.mipmapCount - skip)
+            int skip = Mathf.Clamp(s_ArraySkip, 0, Mathf.Max(0, levels - 3)); // (blocks of 4 pixels: the last levels stay)
+            var array = new Texture2DArray(Mathf.Max(1, side >> skip), Mathf.Max(1, side >> skip), depth, format,
+                TextureCreationFlags.MipChain | TextureCreationFlags.DontUploadUponCreate | TextureCreationFlags.DontInitializePixels, levels - skip)
             {
                 name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4, hideFlags = HideFlags.HideAndDontSave,
             };
@@ -318,7 +378,7 @@ namespace Stealth.Level
         static void Copy(Texture2D picture, Texture2DArray array, int slot)
         {
             int skip = picture.mipmapCount - array.mipmapCount;
-            if (skip < 0 || (picture.width >> skip) != array.width || picture.graphicsFormat != array.graphicsFormat)
+            if (!Fits(picture, array))
             {
                 Debug.LogWarning($"[Shapes] {picture.name}: {picture.width}×{picture.height} {picture.graphicsFormat} does not fit the array ({array.width}×{array.height} {array.graphicsFormat})");
                 return;
@@ -387,7 +447,9 @@ namespace Stealth.Level
             s_FreeSlots.Clear();
             s_Content = null;
             s_Capacity = 0;
+            s_Blank = false;
             s_NextSweep = 0f;
+            s_SweptAt = -1;
             Shader.SetGlobalFloat(BoundId, 0f);
             s_Detail = true;
         }

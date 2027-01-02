@@ -56,7 +56,7 @@ namespace Stealth.Game
             }
         }
 
-        /// <summary>The run's length when nothing says otherwise.</summary>
+        /// <summary>The longest route the maps are made to show; a run's own length comes from the lobby (<see cref="RunSettings.HousesOf"/>).</summary>
         public const int Planned = 30;
 
         /// <summary>Columns laid out when the run starts, a house of each to go through (later ones, if a run ever gets there, the same way on demand).</summary>

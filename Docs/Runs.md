@@ -10,7 +10,8 @@ player can have several saved ones.
 | --- | --- | --- |
 | 1 | The lobby before the camp, the locked team, difficulty and the arachnophobia mode, six players | built |
 | 2 | Saves between houses: several runs to continue | built, not played |
-| 3 | The length of a run and its special last house | designed in FinalHouse.md, not built |
+| 3a | The length of a run, chosen in the lobby | built, not played |
+| 3b | Its special last house | designed in FinalHouse.md, not built |
 
 ## Stage 1: the lobby
 
@@ -78,4 +79,12 @@ run on another computer, where only the host surely gets their place (LAN player
 
 ## Stage 3: the length and the last house
 
-The last house is the underground data center: [FinalHouse.md](FinalHouse.md). The lobby gets "short / medium / long" once there is that ending to reach.
+- **The length** is one of the lobby's settings (`RunTerms.Length`; short, medium, long — 5, 8 and 12 houses, `RunSettings.HousesOf`; medium unless
+  the host changes it). The button says the number of houses. It travels in the same byte as the other terms and is saved with the run; a run saved
+  before there was a choice goes on as a medium one.
+- **The route** (`GameManager.EnsureRoute` → `RunMap.Houses`) is that long on every peer, so the car's screens show the whole run and nothing more.
+  The houses themselves come from the run's seed alone: a longer run begins with the same ones.
+- **Until the last house is built** nothing ends the run: past the route's end the next houses come as before, and the car's map begins a new page. With
+  the last house the shelter map's sheet must stop at it too (`RouteSheet.Lay` draws three drives on whatever the length).
+
+The last house is the underground data center: [FinalHouse.md](FinalHouse.md).

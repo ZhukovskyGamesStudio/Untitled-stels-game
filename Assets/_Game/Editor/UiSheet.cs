@@ -713,8 +713,10 @@ namespace Stealth.EditorTools
                 menu.Lobby.Places[i].color = taken ? UiPalette.EtchOf(Stealth.Player.PlayerLooks.TeamColor(i)) : UiPalette.EtchFaint;
             }
             menu.Lobby.Difficulty.GetComponentInChildren<Text>().text = Loc.F("lobby.difficulty", Loc.T("lobby.difficulty_hard"));
+            menu.Lobby.Length.GetComponentInChildren<Text>().text = Loc.F("lobby.length", 12);
             menu.Lobby.NoSpiders.isOn = true;
-            On(menu.Lobby.Status, false);
+            menu.Lobby.Status.text = Loc.F("lobby.from_house", 4); // (every line the page can have)
+            On(menu.Lobby.Status);
             return new List<GameObject> { go };
         }
 
@@ -731,7 +733,7 @@ namespace Stealth.EditorTools
             for (int i = 0; i < 8; i++)
             {
                 var run = new Stealth.Game.RunSave { Id = $"r{i}", RunSeed = 1, HouseSeed = 101 + i * 37, House = i, SavedAt = 1798700000 - i * 90000, Steam = i != 3 };
-                run.Terms = new Stealth.Game.RunTerms { Difficulty = Stealth.Game.RunTerms.Difficulties[i % 3], NoSpiders = i == 0 };
+                run.Terms = new Stealth.Game.RunTerms { Difficulty = Stealth.Game.RunTerms.Difficulties[i % 3], Length = Stealth.Game.RunTerms.Lengths[(i + 1) % 3], NoSpiders = i == 0 };
                 for (int p = 0; p < (i == 0 ? 6 : 1 + i % 4); p++) run.Team.Add(new Stealth.Game.SavedMember { Slot = p, Name = names[p] });
                 runs.Add(run);
             }

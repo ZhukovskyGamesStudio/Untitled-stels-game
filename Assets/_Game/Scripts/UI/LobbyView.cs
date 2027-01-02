@@ -1,3 +1,4 @@
+using Stealth.Configs;
 using Stealth.Game;
 using Stealth.Player;
 using UnityEngine;
@@ -15,6 +16,8 @@ namespace Stealth.UI
         [SerializeField] internal Text[] Places = new Text[0];
         [Tooltip("Steps through the difficulties (RunTerms.Difficulties); its label names the current one.")]
         [SerializeField] internal Button Difficulty;
+        [Tooltip("Steps through the run's lengths (RunTerms.Lengths); its label says how many houses.")]
+        [SerializeField] internal Button Length;
         [Tooltip("The arachnophobia mode (RunTerms.NoSpiders).")]
         [SerializeField] internal Toggle NoSpiders;
         [Tooltip("Connecting, or that the host is the one who starts.")]
@@ -24,7 +27,7 @@ namespace Stealth.UI
         [SerializeField] internal Button Settings;
         [SerializeField] internal Button Leave;
 
-        Text m_DifficultyLabel;
+        Text m_DifficultyLabel, m_LengthLabel;
         // what the page was written from: it is asked every frame, the words are made again only on a change
         LobbyState m_Shown;
         int m_Version = -1, m_Loc = -1;
@@ -33,6 +36,8 @@ namespace Stealth.UI
         {
             m_DifficultyLabel = Difficulty.GetComponentInChildren<Text>();
             Difficulty.onClick.AddListener(() => Choose(t => { t.Difficulty = RunTerms.Next(t.Difficulty); return t; }));
+            m_LengthLabel = Length.GetComponentInChildren<Text>();
+            Length.onClick.AddListener(() => Choose(t => { t.Length = RunTerms.Next(t.Length); return t; }));
             NoSpiders.onValueChanged.AddListener(on => Choose(t => { t.NoSpiders = on; return t; }));
             StartRun.onClick.AddListener(() => Session.Launcher.StartRun());
             Invite.onClick.AddListener(() => Session.Launcher.InviteFriends());
@@ -50,7 +55,7 @@ namespace Stealth.UI
         {
             var lobby = net.Lobby;
             bool host = net.IsHost && lobby != null;
-            Difficulty.interactable = NoSpiders.interactable = host && lobby.FromHouse == 0; // (a saved run keeps the terms it was started with)
+            Difficulty.interactable = Length.interactable = NoSpiders.interactable = host && lobby.FromHouse == 0; // (a saved run keeps the terms it was started with)
             Ui.Show(StartRun, host);
             Ui.Show(Invite, net.CanInviteFriends);
             string status = lobby == null ? net.Status : StatusOf(lobby, host);
@@ -67,6 +72,7 @@ namespace Stealth.UI
                         Ui.Set(Places[m.Slot], PlaceText(m), m.Here ? UiPalette.EtchOf(PlayerLooks.TeamColor(m.Slot)) : UiPalette.EtchFaint);
             var terms = lobby != null ? lobby.Terms : default;
             m_DifficultyLabel.text = Loc.F("lobby.difficulty", Loc.T(RunTerms.NameKey(terms.Difficulty)));
+            m_LengthLabel.text = Loc.F("lobby.length", Tuning.Run.Rules.HousesOf(terms.Length));
             NoSpiders.SetIsOnWithoutNotify(terms.NoSpiders);
         }
 

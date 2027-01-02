@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using Stealth.Configs;
 using Stealth.Game;
 using Stealth.Level;
 using UnityEngine;
@@ -25,8 +26,13 @@ namespace Stealth.UI
             Delete.GetComponentInChildren<Text>().text = Loc.T(sure ? "saves.delete_sure" : "saves.delete");
         }
 
-        /// <summary>"House 4 · Hospital" (pure).</summary>
-        internal static string TitleOf(RunSave run) => Loc.F("saves.house", run.House + 1, Loc.T(HouseKinds.NameKey(HouseKinds.Of(run.HouseSeed, run.House))));
+        /// <summary>"House 4 of 8 · Hospital"; past the route's end only the house's number.</summary>
+        internal static string TitleOf(RunSave run)
+        {
+            string kind = Loc.T(HouseKinds.NameKey(HouseKinds.Of(run.HouseSeed, run.House)));
+            int house = run.House + 1, houses = Tuning.Run.Rules.HousesOf(run.Terms.Length);
+            return house <= houses ? Loc.F("saves.house_of", house, houses, kind) : Loc.F("saves.house", house, kind);
+        }
 
         /// <summary>"Zhora, Sasha · hard · no spiders · 2026-12-31 21:40", and that Steam is off when it is needed (pure).</summary>
         internal static string DetailsOf(RunSave run, bool steamOn)

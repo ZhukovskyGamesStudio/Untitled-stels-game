@@ -60,24 +60,26 @@ namespace Stealth.Game
         /// <summary>
         /// Puts URP's scaling to the choice (an effective one: <see cref="SmoothingRules.Effective"/>). Switching scaling on
         /// or off makes the pipeline anew (a frame without the upscaler); the upscaler and its mode are set on the new one.
+        /// True — switched just now: the next frame has the new pipeline.
         /// </summary>
-        public static void Apply(Smoothing choice)
+        public static bool Apply(Smoothing choice)
         {
-            if (Application.isEditor || DevFlags.PinnedPicture) return;
-            if (GraphicsSettings.currentRenderPipeline is not UniversalRenderPipelineAsset asset) return;
+            if (Application.isEditor || DevFlags.PinnedPicture) return false;
+            if (GraphicsSettings.currentRenderPipeline is not UniversalRenderPipelineAsset asset) return false;
             var kind = SmoothingRules.Upscaler(choice);
             var scaling = kind == UpscalerKind.None ? ScalingMode.None : ScalingMode.Upscaling;
-            if (asset.scalingMode != scaling) { asset.scalingMode = scaling; s_Set = null; return; }
-            if (kind == UpscalerKind.None) return;
-            if (RenderPipelineManager.currentPipeline is not UniversalRenderPipeline pipe) return;
+            if (asset.scalingMode != scaling) { asset.scalingMode = scaling; s_Set = null; return true; }
+            if (kind == UpscalerKind.None) return false;
+            if (RenderPipelineManager.currentPipeline is not UniversalRenderPipeline pipe) return false;
             string id = IdOf(kind), mode = SmoothingRules.UpscalerMode(choice);
-            if (s_Set == pipe && s_Id == id && s_Mode == mode) return;
+            if (s_Set == pipe && s_Id == id && s_Mode == mode) return false;
             s_Set = pipe;
             s_Id = id;
             s_Mode = mode;
-            if (!pipe.SetUpscaler(id)) { Debug.LogWarning($"[Picture] upscaler {id} is not registered"); return; }
+            if (!pipe.SetUpscaler(id)) { Debug.LogWarning($"[Picture] upscaler {id} is not registered"); return false; }
             SetMode(mode);
             Debug.Log($"[Picture] upscaler {pipe.activeUpscalerName}, {mode}");
+            return false;
         }
 
         /// <summary>The active upscaler's quality mode (its options' enum property named …QualityMode), by the value's name.</summary>
