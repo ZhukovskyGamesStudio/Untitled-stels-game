@@ -261,11 +261,11 @@ namespace Stealth.Tests
             Assert.AreEqual(3, layouts.Count, $"the dispensary, the stock room and the automated pharmacy all come up\n{seen}");
         }
 
-        /// <summary>What a records archive is furnished with: its shelving, trolleys, racks and desks (and the climb's low shelf).</summary>
+        /// <summary>What a records archive is furnished with: its shelving, trolleys, racks and desks.</summary>
         static readonly HashSet<PropKind> ArchiveOwn = new()
         {
             PropKind.ChartShelf, PropKind.ChartShelfDouble, PropKind.FileTrolley, PropKind.CompactShelving, PropKind.ArchiveShelf,
-            PropKind.KickStool, PropKind.FilmRack, PropKind.MicroficheDesk, PropKind.SortingTable, PropKind.LowShelf,
+            PropKind.KickStool, PropKind.FilmRack, PropKind.MicroficheDesk, PropKind.SortingTable,
         };
 
         /// <summary>
@@ -707,10 +707,6 @@ namespace Stealth.Tests
                     var room = l.Plan.RoomAt(p.Position + Vector3.up * 0.3f);
                     if (room == null || System.Array.IndexOf(medical, room.Type) < 0) continue;
                     if (!inRoom.TryGetValue(room.Id, out var list)) inRoom[room.Id] = list = new List<PropKind>();
-                    // (the desk under a high vent or a ceiling grate is a way up, not the room's desk)
-                    if (p.Kind == PropKind.DoctorDesk && l.IsClimbPiece(p.Position)) continue;
-                    if (p.Kind == PropKind.DoctorDesk && l.Doorways.Any(d => d.High && new Vector2(d.Position.x - p.Position.x, d.Position.z - p.Position.z).magnitude < 0.9f
-                                                                             && LevelLayout.FloorOf(d.Position.y) == LevelLayout.FloorOf(p.Position.y + 0.1f))) continue;
                     list.Add(p.Kind);
                 }
                 foreach (var (id, kinds) in inRoom)

@@ -519,7 +519,7 @@ namespace Stealth.EditorTools
             Paint(duct, "Metal", "Metal", "Metal");
             // the grille: a frame with louvres (vent_grille, its foot at its origin, sized to its place) — shut in the hole on
             // side A (its collider keeps everyone out) until a player works it loose (VentGrille), then leaning on the wall
-            // beside the hole (a high vent's: on the desk under it)
+            // beside the hole, its foot on the floor
             float gw = w * 0.9f, gh = h * 0.9f;
             GameObject Louvres(Transform grille, float lw, float lh)
             {
@@ -531,10 +531,9 @@ namespace Stealth.EditorTools
             }
             var removed = new GameObject("GrilleRemoved").transform;
             removed.SetParent(root.transform, false);
-            removed.localPosition = high ? new Vector3(w / 2f + flange + gw / 2f + 0.06f, LevelMetrics.DeskTop, t / 2f + 0.25f)
-                : new Vector3(w / 2f + flange + gw / 2f + 0.06f, 0f, t / 2f + 0.25f); // the top rests on the wall face
+            removed.localPosition = new Vector3(w / 2f + flange + gw / 2f + 0.06f, 0f, t / 2f + 0.25f); // the top rests on the wall face
             removed.localRotation = Quaternion.Euler(-10f, 0f, 0f); // its foot down, its top against the wall
-            foreach (var screw in Parts(Louvres(removed, gw, gh * (high ? 0.8f : 1f)), "Screw").ToList())
+            foreach (var screw in Parts(Louvres(removed, gw, gh), "Screw").ToList())
                 Object.DestroyImmediate(screw.gameObject); // (they are in a pocket)
             removed.gameObject.SetActive(false);
             removed.gameObject.AddComponent<KeepUnmerged>(); // shown and hidden in play: never merged

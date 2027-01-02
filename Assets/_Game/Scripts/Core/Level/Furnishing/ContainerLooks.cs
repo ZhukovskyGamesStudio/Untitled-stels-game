@@ -131,13 +131,12 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// The piece may wear another model: a container that has some, not a step of a way up to a grate (it was measured on the
-        /// kind's own model), not in the flat the shelter map is hidden in.
+        /// The piece may wear another model: a container that has some, not in the flat the shelter map is hidden in.
         /// </summary>
         static bool Changes(LevelLayout l, int i)
         {
             var p = l.Props[i];
-            if (PropLooks.BrokenOf(p.Kind) + PropLooks.PlainOf(p.Kind) == 0 || l.IsClimbPiece(p.Position)) return false;
+            if (PropLooks.BrokenOf(p.Kind) + PropLooks.PlainOf(p.Kind) == 0) return false;
             return l.MapFlat < 0 || HouseFeatures.FlatAt(l, p.Position) != l.MapFlat;
         }
 

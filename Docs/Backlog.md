@@ -20,6 +20,10 @@ needed or many systems.
 | B5 | Hand pose wrong when holding various items | M |
 | B9 | ~~Blotchy hospital walls~~ — fixed 2026-11-30: the kit's "plaster" texture (`generate_textures.py plaster()`, 12 kit walls) without painted cracks (they repeated every 2 m) and with a third of its slow mottle; before/after `Logs/surfaces/room_*_wall_after_b9{before,after}.png`; waits for the user's play | S |
 | B8 | Light leaks at wall seams (play of 2026-11-29): a bright line along the wall base in a dark corridor with a bench, and a vertical line with specks in the corner of a wood-panel studio. Not reproduced: the `darkbox` scenario is broken (builds no box, measures the entry banner) — fix it first. Suspects: walls butt against posts and the floor without overlap (`WallBuilder.WallPiece`), hairline gaps in the shadow map, widened by the ceiling lamps' shadow bias 0.2 (`LevelLightBuilder.ShadowedLight`); possible fixes — overlapping joints or shadow-only seals, a lower bias. 2026-11-30: new scenario `leaks` (`Tools/dev.sh run leaks`, `-rooms N`): only the room lamps on, each room's own off in turn, its wall bases and corners shot (Builds/shots/leaks) and the brightest pixel logged — 10 rooms of a garage, 10 of a hospital (seeds 8/5, 42/3): every lit patch came through a doorway, no line at a wall base or up a corner. Not reproduced there: the leak needs its place (an office corridor with a bench, the wood-panel studio) — run `leaks` on that house | M |
+| B10 | The thumper keeps pushing the player to the wall, over and over (play of 0.2.5.0, 2027-01-02) | S |
+| B11 | The crafted robot-motion sensor seems to do nothing (play of 0.2.5.0) | S |
+| B12 | The car radio plays none of the cassettes (play of 0.2.5.0) | S |
+| B13 | Some furniture's drawers can be opened from the opposite side of the piece: the reach of its parts goes through the body (play of 0.2.5.0) | M |
 
 ## Level generation
 
@@ -32,6 +36,7 @@ needed or many systems.
 | L5 | Generator road-map step 6: how much of the house stealth routes cover, a guaranteed hidden path | M |
 | L6 | Warehouse layout scores worse than the others | M |
 | L7 | Biggest headquarters takes 8 s to generate — measured 2026-11-30 (`GenerationTimings`, Explicit → Logs/generation_timings.txt): the biggest of 6 late headquarters 10.8 s = drawing the plan 8.75 s (accepted at the 3rd attempt: ~2.9 s a plan, two thrown away) + furnishing 1.4 s, walk checks 0.1 s; office 6 s, business 4.7 s, warehouse 2.5 s. Next: profile inside PlanGenerator (which stage of a plan), and why a headquarters plan fails its check (room counts / areas / corridors / types or an unreachable room). It is generated in the background during the drive: it matters only when the drive is shorter | M |
+| L8 | **The final house in the game** (Docs/FinalHouse.md): only its plan is drawn, no run reaches it — after the last house, the eighth of a short run, the game starts again from the beginning (play of 0.2.5.0) | L |
 
 ## Robots and hacking
 
@@ -59,6 +64,8 @@ needed or many systems.
 | H2 | ~~HUD fuel bar shows every checkpoint, not only the minimum~~ — done 2026-11-28 (`FuelBarRules`) | S |
 | H3 | Update the hand-held map at a map terminal | M |
 | H4 | Add the sewer level to the map | M |
+| H5 | **One simple way to handle loot at the car** (the user, 2027-01-02: «a lot of confusion in the car with UI and button options»: stash all and refuel all can be pressed from different points). No shelves, only crates. The crates take «stash all»; the engine takes «refuel everything» from the player's own inventory — not from the crates, and never what is equipped | M |
+| H6 | A better design of the inventory: the bag of 0.2.5.0 is «kinda okay», the user may come with one of their own | M |
 
 ## Rendering and performance
 
@@ -145,6 +152,7 @@ needed or many systems.
 | --- | --- | --- |
 | A1 | Ladder climbing: boot-on-rung and hand-grab sounds synced to the climb (user: not now) | M |
 | A2 | Russian versions of words drawn into textures (postponed) | M |
+| A3 | A check of the game's sounds one by one with the user: the set remade on 2027-01-02 is «a big mix up» and is not in the game | M |
 
 ## Consistency (no bad examples)
 

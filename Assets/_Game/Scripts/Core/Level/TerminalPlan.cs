@@ -76,12 +76,12 @@ namespace Stealth.Level
                 // (a hospital's plain desks are few: its nurses' workstations with their screens on a pole serve too — the
                 // nurse station's, the lab's, the imaging room's: PropKind.AdvancedPc — not the ICU's: the console is an
                 // office desk with a laptop, and the care unit keeps only its own pieces)
-                if (l.Props[i].Kind is PropKind.Desk or PropKind.AdvancedPc && (l.Props[i].Position - l.HatchPosition).magnitude > HatchPlacer.HatchClear && !LampOn(l, i) && !l.IsClimbPiece(l.Props[i].Position)
+                if (l.Props[i].Kind is PropKind.Desk or PropKind.AdvancedPc && (l.Props[i].Position - l.HatchPosition).magnitude > HatchPlacer.HatchClear && !LampOn(l, i)
                     && !(l.Props[i].Kind == PropKind.AdvancedPc && l.Plan.RoomAt(l.Props[i].Position + Vector3.up * 0.3f)?.Type == RoomType.IntensiveCare)) desks.Add(i);
             // (a doctor's desk, as big: only the camera terminal's last place in its zones, below)
             var doctors = new List<int>();
             for (int i = 0; i < l.Props.Count; i++)
-                if (l.Props[i].Kind == PropKind.DoctorDesk && (l.Props[i].Position - l.HatchPosition).magnitude > HatchPlacer.HatchClear && !l.IsClimbPiece(l.Props[i].Position)) doctors.Add(i);
+                if (l.Props[i].Kind == PropKind.DoctorDesk && (l.Props[i].Position - l.HatchPosition).magnitude > HatchPlacer.HatchClear) doctors.Add(i);
             var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.Terminals, 0));
             var want = new List<TerminalKind>();
             // the hacking terminal first: with a single console in the control room, it is the one there
@@ -100,7 +100,7 @@ namespace Stealth.Level
                     if ((System.Array.IndexOf(KioskSpots, l.Props[i].Kind) >= 0
                             || (l.Props[i].Kind == PropKind.LouvredCupboard && l.Plan.RoomAt(l.Props[i].Position + Vector3.up * 0.3f)?.Type == RoomType.Lab))
                         && (l.Props[i].Position - l.HatchPosition).magnitude > HatchPlacer.HatchClear
-                        && !l.IsClimbPiece(l.Props[i].Position) && l.Plan.RoomAt(l.Props[i].Position + Vector3.up * 0.3f)?.Id != l.LobbyRoom) spares.Add(i);
+                        && l.Plan.RoomAt(l.Props[i].Position + Vector3.up * 0.3f)?.Id != l.LobbyRoom) spares.Add(i);
                 return spares;
             }
             foreach (var kind in want)

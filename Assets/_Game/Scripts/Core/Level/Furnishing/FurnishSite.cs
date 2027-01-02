@@ -92,9 +92,6 @@ namespace Stealth.Level
         /// <summary>Per loot spot: the group it came with.</summary>
         public readonly List<int> ItemGroup = new();
 
-        /// <summary>The ways up to vent grates (room → under the grate, the step's side; <see cref="DuctGrate.ClimbDir"/>).</summary>
-        public readonly Dictionary<int, (Vector3 under, Vector3 side)> Climbs = new();
-
         // ------------------------------------------------------------------ the parts
 
         internal RoomInside Inside;
@@ -103,7 +100,6 @@ namespace Stealth.Level
         public WalkGuard Walker;
         internal WallFurnisher WallFill;
         internal CornerFurnisher CornerFill;
-        internal ClimbPlacer Climber;
         internal AnchorPlacer Anchors;
         internal IslandPlacer IslandFill;
         public RoomFurnisher RoomFill;

@@ -38,7 +38,7 @@ namespace Stealth.Level
                 if (Taken(l, r) || r.Id == l.EntryRoom || r.Id == l.ExitRoom || r.Id == l.StorageRoom || l.HoldsCage(r.Id)) continue;
                 bool onStairs = false;
                 foreach (var st in l.Stairs) onStairs |= st.Room == r.Id || st.RoomAbove == r.Id;
-                if (onStairs || ChargingRooms.HasClimb(l, r)) continue;
+                if (onStairs) continue;
                 int same = 0;
                 foreach (var o in l.Plan.Rooms) if (o.Type == r.Type) same++;
                 if (same <= 1) score -= 4f;

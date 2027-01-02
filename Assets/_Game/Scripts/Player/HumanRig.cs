@@ -31,6 +31,9 @@ namespace Stealth.Player
         HumanRigStrike m_StrikePart;
         /// <summary>A blow that knocks furniture open.</summary>
         public HumanRigStrike Strike => m_StrikePart ??= new HumanRigStrike(this);
+        HumanRigEdge m_EdgePart;
+        /// <summary>Both hands over an edge the body pulls itself up by.</summary>
+        public HumanRigEdge Edge => m_EdgePart ??= new HumanRigEdge(this);
         HumanRigWork m_WorkPart;
         public HumanRigWork Work => m_WorkPart ??= new HumanRigWork(this);
 
@@ -382,7 +385,8 @@ namespace Stealth.Player
             pose = HumanMath.Shown(pose, downed, seated);
             m_Yaw = HumanMath.HeadYaw(yaw, pose, still);
             m_Planted = HumanMath.Planted(downed, seated, pose);
-            m_Crouching = crouching && !downed && !seated && pose == BodyPose.None;
+            bool free = pose is BodyPose.None or BodyPose.PullUp; // (the knees drawn in under the edge are the crouch)
+            m_Crouching = crouching && !downed && !seated && free;
             Kneels = pose == BodyPose.Kneel;
             m_Seated = seated && !downed;
             m_Holding = HumanMath.Carries(holding, downed, seated && Controls.m_Driving, pose); // (a passenger's hand holds its thing; the driver's are on the wheel)
@@ -400,10 +404,10 @@ namespace Stealth.Player
             Animator.SetFloat(SpeedId, walk, 0.1f, Time.deltaTime);
             // faster than the take steps: the steps quicken, the feet do not slide
             Animator.SetFloat(StrideId, HumanMath.StrideRate(walk, crouching), 0.1f, Time.deltaTime);
-            Animator.SetBool(CrouchId, crouching && !downed && !seated && pose == BodyPose.None);
+            Animator.SetBool(CrouchId, m_Crouching);
             Animator.SetBool(DownId, downed);
             Animator.SetBool(SitId, seated && !downed);
-            Animator.SetInteger(PoseId, pose == BodyPose.Struggle ? (int)BodyPose.None : (int)pose); // (it stands: the rig moves the arms)
+            Animator.SetInteger(PoseId, pose is BodyPose.Struggle or BodyPose.PullUp ? (int)BodyPose.None : (int)pose); // (it stands: the rig moves the arms)
             // the Climb take by the body's height on the ladder: a step of each limb is two rungs (it is posed on them)
             Animator.SetFloat(ClimbId, HumanMath.ClimbShare(ClimbFeet, transform.lossyScale.y));
             // a blow's take by its phase, by the hand or the leg it is struck with (none told yet: no take of one)
@@ -514,6 +518,7 @@ namespace Stealth.Player
             Captive.WrapLimbs();
             Captive.StruggleLimbs();
             OnTheRungs();
+            Edge.Arms(dt);
             Controls.GripTheRim();
             PlaceHeld();
             PlaceTool();

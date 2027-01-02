@@ -81,7 +81,6 @@ namespace Stealth.Level
         static void PushOff(LevelLayout l, int stand, int table, float most)
         {
             var was = l.Props[table];
-            if (l.IsClimbPiece(was.Position)) return;
             var floor = FloorBefore(l.Props[stand]);
             var top = PropFootprints.FootAt(was.Kind, was.Position, was.RotationY);
             var foot = Shrunk(top);

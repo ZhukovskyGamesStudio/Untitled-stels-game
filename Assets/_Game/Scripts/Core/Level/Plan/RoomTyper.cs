@@ -197,13 +197,13 @@ namespace Stealth.Level
                 var reg = regions[i];
                 if (reg.Cells.Count == 0) continue;
                 var room = new PlanRoom { Id = plan.Rooms.Count, Floor = f, Type = reg.Type, Shape = reg.Shape, Levels = reg.Levels, Flat = reg.Flat,
-                    Cluster = reg.Cluster, ClusterDoor = reg.Piece is RegionPiece.ClusterHall or RegionPiece.Anteroom, Unit = reg.Unit, Landmark = reg.Landmark };
+                    Cluster = reg.Cluster, ClusterDoor = reg.Piece is RegionPiece.ClusterHall or RegionPiece.Anteroom, Unit = reg.Unit, Landmark = reg.Landmark, Role = reg.Role };
                 room.Rects.AddRange(reg.Rects);
                 plan.Rooms.Add(room);
                 if (reg.Court && reg.Levels > 1) c.CourtRooms.Add(room.Id);
                 for (int lv = 0; lv < reg.Levels; lv++)
                     foreach (var p in reg.Cells) plan.Set(f + lv, p.x, p.y, lv == 0 ? CellKind.Room : CellKind.Void, room.Id);
-                if (reg.Type != RoomType.Lobby) RoomShaper.Shape(c, room, reg, shapeRng);
+                if (reg.Type != RoomType.Lobby && c.Final == null) RoomShaper.Shape(c, room, reg, shapeRng);
                 RoomShaper.Summarize(plan, room);
             }
         }
@@ -223,7 +223,7 @@ namespace Stealth.Level
                         if (o.Floor != r.Floor + lv) continue;
                         double chance = o.Type is RoomType.Corridor or RoomType.Hall or RoomType.Lounge or RoomType.OpenSpace ? 0.85 : 0.35;
                         bool gallery = rng.NextDouble() < chance;
-                        c.Galleries[(o.Floor, r.Id, o.Id)] = gallery || c.CourtRooms.Contains(r.Id) && o.Type == RoomType.Corridor; // (a court's galleries: all open)
+                        c.Galleries[(o.Floor, r.Id, o.Id)] = gallery || (c.CourtRooms.Contains(r.Id) || c.Final != null) && o.Type == RoomType.Corridor; // (a court's galleries, the hub's: all open)
                     }
         }
 

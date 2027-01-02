@@ -151,6 +151,7 @@ namespace Stealth.UI
                 CranksRadio = Audio.VoiceCapture.CranksRadio,
                 HoverItem = hover != null,
                 BigMap = m_Hud.Maps.MapOpen(gm, me),
+                WayUp = me.PullingUp.Offer,
             };
         }
     }

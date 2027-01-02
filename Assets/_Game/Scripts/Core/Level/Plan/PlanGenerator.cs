@@ -38,7 +38,7 @@ namespace Stealth.Level
             public string Mass;
             /// <summary>
             /// How the house is laid out, by name: a scheme of blocks ("streets", "hub", "racetrack", "court", "grid", "sheds",
-            /// "axis"), "linked" pavilions, "garage", "apartments", or "wings" with a spine each (the rooms test).
+            /// "axis"), "linked" pavilions, "garage", "apartments", "shaft" (the final house), or "wings" with a spine each (the rooms test).
             /// </summary>
             internal string Scheme;
             /// <summary>Rooms no doorway, open passage or staircase leads to (0 for a good plan).</summary>
@@ -73,7 +73,7 @@ namespace Stealth.Level
             // cut into the rooms
             List<RectInt> wings = null;
             var linkRng = c.Rng(0x11CC);
-            if (!b.Garage && !b.Hospital && !b.Station && !b.Apartments && b.LinkedChance > 0f && linkRng.NextDouble() < b.LinkedChance)
+            if (!b.Garage && !b.Hospital && !b.Station && !b.Apartments && !b.Final && b.LinkedChance > 0f && linkRng.NextDouble() < b.LinkedChance)
             {
                 var (sizes, storage) = ProgramPlanner.LinkedSizes(linkRng, c);
                 c.Linked = LinkedPlanner.Linked(linkRng, sizes, storage, c.Floors, b);
@@ -86,9 +86,10 @@ namespace Stealth.Level
                 }
             }
             // an office laid out blocks first (not the test house of every room type: its program is its plan)
-            bool officeBlocks = wings == null && !b.Garage && !b.Hospital && !b.Station && !b.Apartments && !b.EveryRoomType
+            bool officeBlocks = wings == null && !b.Garage && !b.Hospital && !b.Station && !b.Apartments && !b.Final && !b.EveryRoomType
                 && c.Rng(0xB0FF).NextDouble() < b.BlocksChance;
-            wings ??= b.Garage ? GaragePlanner.GarageMass(c, c.Rng(0xA55), area, out o.Mass)
+            wings ??= b.Final ? FinalPlanner.Mass(c, c.Rng(0xA55), out o.Mass)
+                : b.Garage ? GaragePlanner.GarageMass(c, c.Rng(0xA55), area, out o.Mass)
                 : b.Hospital || b.Station ? BlockMassPlanner.BlockMass(c, c.Rng(0xA55), area, b.Station, out o.Mass)
                 : b.Apartments ? ApartmentPlanner.ApartmentsMass(c, c.Rng(0xA55), out o.Mass)
                 : officeBlocks ? BlockMassPlanner.OfficeMass(c, c.Rng(0xA55), area, b, out o.Mass)
@@ -112,7 +113,8 @@ namespace Stealth.Level
             }
             CarveCourtyards(c, wings);
 
-            if (c.Garage != null) GaragePlanner.ReserveGarage(c);
+            if (c.Final != null) FinalPlanner.Reserve(c);
+            else if (c.Garage != null) GaragePlanner.ReserveGarage(c);
             else if (c.Apartments != null) ApartmentPlanner.ReserveApartments(c);
             else
             {
@@ -127,7 +129,7 @@ namespace Stealth.Level
                 LiftPlanner.Seal(c, f);
             }
             RiserPlanner.Reserve(c); // (the sloped ducts between storeys: their sealed strips before the walls)
-            o.Scheme = c.Linked != null ? "linked" : c.Garage != null ? "garage" : c.Apartments != null ? "apartments"
+            o.Scheme = c.Final != null ? "shaft" : c.Linked != null ? "linked" : c.Garage != null ? "garage" : c.Apartments != null ? "apartments"
                 : c.Blocks != null ? c.Blocks.Scheme.ToString().ToLowerInvariant() : "wings";
             var plan = c.Plan;
             RoomTyper.SortStairRooms(c);

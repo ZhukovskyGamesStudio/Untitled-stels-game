@@ -27,7 +27,6 @@ namespace Stealth.Level
             s.Walker = new WalkGuard(s);
             s.WallFill = new WallFurnisher(s);
             s.CornerFill = new CornerFurnisher(s);
-            s.Climber = new ClimbPlacer(s);
             s.Anchors = new AnchorPlacer(s);
             s.IslandFill = new IslandPlacer(s);
             s.RoomFill = new RoomFurnisher(s);
@@ -37,9 +36,6 @@ namespace Stealth.Level
             foreach (var d in l.Doorways) s.KeepDoorway(d);
             s.KeepStairs();
         }
-
-        /// <summary>The ways up to vent grates (room → under the grate, the step's side; <see cref="DuctGrate.ClimbDir"/>).</summary>
-        public Dictionary<int, (Vector3 under, Vector3 side)> Climbs => m_Site.Climbs;
 
         /// <summary>Reserves a spot (the hatch, player spawns) before the furniture comes.</summary>
         public void Reserve(int floor, Vector3 centre, float half) => m_Site.Keep(floor, centre - new Vector3(half, 0, half), centre + new Vector3(half, 0, half));
@@ -57,9 +53,6 @@ namespace Stealth.Level
 
         /// <summary>Puts one piece where it is told, outside the rooms' groups (the hatch, a feature's piece): never taken out.</summary>
         public void Put(PlanRoom room, PropKind k, Vector3 p, float yaw) => m_Site.Placer.Put(room, k, p, yaw);
-
-        /// <summary>Under every high vent, on both sides, an ordinary desk against the wall to climb (<see cref="PiecePlacer.PlaceVentDesks"/>).</summary>
-        public void PlaceVentDesks() => m_Site.Placer.PlaceVentDesks();
 
         /// <summary>Furnishes every room, the location's own piece first (<see cref="RoomFurnisher.FurnishRooms"/>).</summary>
         public void FurnishRooms() => m_Site.RoomFill.FurnishRooms();

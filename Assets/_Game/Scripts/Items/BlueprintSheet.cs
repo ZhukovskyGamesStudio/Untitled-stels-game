@@ -60,7 +60,7 @@ namespace Stealth.Items
                 ResultSticker.enabled = any;
                 if (any)
                 {
-                    ResultSticker.color = ItemCatalog.RarityColor(r.Result);
+                    ResultSticker.color = ItemTypes.ColorOf(r.Result);
                     ResultSticker.rectTransform.sizeDelta = new Vector2(side + 2f * Sticker, side + 2f * Sticker);
                     ResultSticker.rectTransform.anchoredPosition = Centre(n - 1);
                 }

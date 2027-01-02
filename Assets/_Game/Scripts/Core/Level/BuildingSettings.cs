@@ -67,7 +67,7 @@ namespace Stealth.Level
         [SerializeField] internal float LoopWindowWeight = 3f;
         [Tooltip("Crawl vents a floor gets, per room on it: the hidden ways round, placed where they cut the longest walk short.")]
         [SerializeField] internal float VentsPerRoom = 0.25f;
-        [Tooltip("Share of the vents that sit up under the ceiling, climbed to by crates stacked under them on both sides.")]
+        [Tooltip("Share of the vents that sit up in the wall, over chest height: one pulls oneself up into them.")]
         [SerializeField] internal float HighVentChance = 0.4f;
         [Tooltip("Narrow slots (players squeeze through, robots do not) a floor gets, per room on it.")]
         [SerializeField] internal float SqueezesPerRoom = 0.1f;
@@ -75,8 +75,6 @@ namespace Stealth.Level
         [Range(0f, 1f)] [SerializeField] internal float VentCoverage = 0.75f;
         [Tooltip("Chance of a grate's lid being screwed shut (a screwdriver in hand takes it off); the arrival room's grate is always open.")]
         [Range(0f, 1f)] [SerializeField] internal float ClosedGrateChance = 0.55f;
-        [Tooltip("Chance of a room's grate having a way up to it: a crate stack under it and a desk beside (never in the team's first room).")]
-        [Range(0f, 1f)] [SerializeField] internal float ClimbChance = 0.65f;
         [Tooltip("A crawl way (vent, slot, hole, window without glass) prefers a room with one way in so far: added to its score per such room (the score is the walk it saves, metres-ish). A loot room with a second way in is a room to sneak into.")]
         [SerializeField] internal float DeadEndSneakBonus = 4f;
         [Header("Shapes")]
@@ -236,6 +234,8 @@ namespace Stealth.Level
         /// (PlanGenerator.Blocks.cs).
         /// </summary>
         [System.NonSerialized] internal bool Station;
+        /// <summary>The run's last house (never saved): the underground data center round its freight shaft (<see cref="FinalPlanner"/>, Docs/FinalHouse.md).</summary>
+        [System.NonSerialized] internal bool Final;
 
         [Tooltip("The hospital: staircases between every two floors (1 = the main one only; fewer where the building has no room for them).")]
         [Range(1, 3)] [SerializeField] internal int HospitalStairs = 2;

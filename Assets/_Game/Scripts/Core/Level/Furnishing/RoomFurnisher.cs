@@ -66,9 +66,6 @@ namespace Stealth.Level
             Windows ??= WindowStrips();
             Walker.BeginRoomWalk(room);
             if (room.Id == Layout.VaultRoom) { VaultRoom(room); return; }
-            // the way up to the grate first — but after the hospital rooms' own pieces (a ward's beds, a theatre's table): they need those walls
-            bool climbLate = RoomTraits.Equipped(room.Type) || (room.Type is RoomType.Infirmary or RoomType.Lab && (Dental || Eye)); // (a dental surgery's chair, an eye room's unit, a clinic lab's benches first)
-            if (!climbLate) Climber.Climb(room);
             // islands in the middle: about one and a half times what an office planner would call "enough" — a house to search
             int islands = room.Type switch
             {
@@ -108,7 +105,6 @@ namespace Stealth.Level
                 Anchors.Anchor(room, AnchorOption.StaffDesk, 1, false, 0.8f);
             Anchors.Anchor(room);
             if (m_Station is PropKind own && WallFill.Station(room, own)) m_Station = null;
-            if (climbLate) Climber.Climb(room);
             WalkReport.BeginAnchor();
             IslandFill.Islands(room, islands);
             if (room.Type == RoomType.Meeting) MeetingTable(room);

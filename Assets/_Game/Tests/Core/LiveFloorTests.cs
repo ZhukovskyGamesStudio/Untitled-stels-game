@@ -97,6 +97,21 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void AFloorNobodyCanCrossAnyMoreIsLetGo()
+        {
+            var shared = Houses.First(h => h.LiveFloors.Count > 0);
+            var l = LevelGenerator.Generate(shared.Seed, shared.LevelIndex); // (its own: the test changes it)
+            LiveFloorPlan.LetGo(l, s_Wards.LiveFloorDash);
+            Assert.AreEqual(1, l.LiveFloors.Count, "it can be crossed: it stays");
+            var room = l.Plan.Rooms[l.LiveFloors[0]];
+            l.Props.RemoveAll(p => l.Plan.RoomAt(p.Position + Vector3.up * 0.3f) == room);
+            LiveFloorPlan.LetGo(l, 0.05f);
+            Assert.IsEmpty(l.LiveFloors, "nothing left to jump from");
+            Assert.IsFalse(l.RobotSpawns.Any(s => s.Kind == RobotKind.LiveFloor), "its box too");
+            Assert.IsTrue(MotionSensorSpot.HasOne(l, room) || !l.WardedRooms.Contains(room.Id) || l.LaserSpots.Any(s => l.Doorways[s.Doorway].RoomA == room.Id || l.Doorways[s.Doorway].RoomB == room.Id), "the room is still watched");
+        }
+
+        [Test]
         public void TheSheetCoversTheRoomAndKnowsItsEdges()
         {
             var l = Houses.First(h => h.LiveFloors.Count > 0);

@@ -202,6 +202,26 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void UnderAGrateTheJumpIsHintedThenTheHandAtTheEdge()
+        {
+            var c = Idle;
+            c.WayUp = Stealth.Player.PullUpOffer.Jump;
+            var keys = Hints(c);
+            Assert.IsTrue(keys.Any(h => h.Key.Equals(Controls.Get(GameAction.Jump))), "jump first");
+            Assert.IsTrue(keys.Any(h => h.Key.Equals(Controls.Get(GameAction.Interact)) && h.Dim), "E after it: not yet in reach");
+            Assert.AreEqual(ReticleIcon.Dot, ReticleRules.Choose(c).Icon);
+            c.CanRevive = true;
+            Assert.IsFalse(Hints(c).Any(h => h.Key.Equals(Controls.Get(GameAction.Jump))), "a teammate first: E is for them");
+            c.CanRevive = false;
+            c.WayUp = Stealth.Player.PullUpOffer.Grab;
+            Assert.IsTrue(Hints(c).Any(h => h.Key.Equals(Controls.Get(GameAction.Interact)) && !h.Dim), "in reach: E now");
+            c.CanRevive = true;
+            Assert.AreEqual(ReticleIcon.Vent, ReticleRules.Choose(c).Icon, "in the air E is the edge's whoever lies below");
+            c.CanRevive = false;
+            Assert.AreEqual(ReticleIcon.Vent, ReticleRules.Choose(c).Icon);
+        }
+
+        [Test]
         public void ThingsToUseShowTheirGlyphAndDimWhenNotPossible()
         {
             var c = Idle;

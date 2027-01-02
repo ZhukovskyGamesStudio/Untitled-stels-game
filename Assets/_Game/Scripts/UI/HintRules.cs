@@ -103,7 +103,13 @@ namespace Stealth.UI
             else if (c.AtCar && c.CarriedItems > 0) into.Add(new Hint(K(GameAction.StashAll), Loc.T("hint.stash_all"))); // onto the bed
             if (c.Knockable && !c.CursorMode) into.Add(new Hint(K(GameAction.HitOpen), Loc.T("hint.hit_open")));
             var target = Target(c);
-            if (target.Text != null) into.Add(target);
+            if (c.WayUp != Player.PullUpOffer.None && !c.CursorMode && (c.WayUp == Player.PullUpOffer.Grab || target.Text == null))
+            {
+                // under an open grate: the jump, then E as the hands come to its edge (its row lights up while it would take hold)
+                if (c.WayUp == Player.PullUpOffer.Jump) into.Add(new Hint(K(GameAction.Jump), Loc.T("hint.jump")));
+                into.Add(new Hint(K(GameAction.Interact), Loc.T("use.vent_up"), c.WayUp == Player.PullUpOffer.Jump));
+            }
+            else if (target.Text != null) into.Add(target);
             return into;
         }
 

@@ -61,6 +61,8 @@ namespace Stealth.Level
         public Landmark Landmark { get; init; }
         /// <summary>A hospital laid out program first: the brief's department the room is in (a filler too), null elsewhere and for the corridors, the halls and the lobby.</summary>
         internal BriefDepartment Department { get; init; }
+        /// <summary>The final house: what the room is for (None elsewhere, in its corridors and stair halls).</summary>
+        internal FinalRole Role { get; init; }
         /// <summary>What the brief names the room for (<see cref="BriefClaim"/>; None in every other house): the level steps read it.</summary>
         public BriefClaim Claim { get; init; }
         /// <summary>The brief's dead room (<see cref="BriefRoom.Dead"/>): the renegades', if the house has them (<see cref="DangerZones"/>).</summary>

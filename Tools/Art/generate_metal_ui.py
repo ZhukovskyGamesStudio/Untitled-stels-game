@@ -12,7 +12,7 @@ crevices, leather, canvas); the height map lights it from the top left (diffuse,
 worn metal). Drawn at RES * SS pixels a UI unit and downsampled to RES: the sprites are RES times their size in the UI,
 MetalBuilder imports them at 100 * RES pixels per unit, so their 9-slice borders (BORDERS, in UI units) stay as wide.
 
-Plates, wells, slots, pockets, buttons and the bag carry their own colours; the segments, the body figure and the grid
+Plates, wells, slots, pockets and buttons carry their own colours; the segments, the body figure and the grid
 are white so Unity tints them (Image.color from UiPalette).
 """
 import math
@@ -30,7 +30,7 @@ K = RES * SS     # render pixels per UI unit
 # 9-slice borders (left, bottom, right, top) in UI units: MetalBuilder passes the same numbers.
 BORDERS = {
     "plate": 26, "plate_light": 26, "well": 12, "slot": 16, "pocket": 8, "button": 14, "button_hot": 14, "tab": 12,
-    "bar": 4, "bar_off": 4, "keycap": 8, "bag": 24,
+    "bar": 4, "bar_off": 4, "keycap": 8,
 }
 
 LIGHT = np.array([-0.55, -0.68, 0.72], np.float32)
@@ -534,104 +534,6 @@ def screw():
     write(c, shade(c, ambient=0.6), "screw")
 
 
-def bag():
-    """The backpack: a padded canvas body with leather binding round its edge (stitched), two leather straps with steel
-    buckles down its sides, a leather name tag on top, a sunk steel tray in the middle where the grid's pockets lie (the
-    HUD draws them), riveted at its corners. Its size is the inventory's bag (InventoryScreenBuilder): nothing stretches."""
-    w, h = 260, 176
-    c = Canvas(w, h)
-    body = c.rrect(3, 7, w - 3, h - 2, 14)
-    e = -body
-    c.alpha = c.cover(body)
-    # padded canvas: a soft pillow rising from the edge, puckered by the stitching
-    pillow = np.sqrt(np.clip(e / 10.0, 0, 1)) * 1.4
-    weave = (np.sin(c.x * K * 1.3) * np.sin(c.y * K * 1.3)) * 0.015
-    c.height = pillow + 0.06 * fbm(c, 80, 6, 3) + weave
-    tray = c.rrect(30, 22, w - 30, h - 20, 6)
-    te = -tray
-    tray_in = c.cover(tray)
-    c.height = c.height * (1 - smooth(-3, 0, te)) + (0.35 - 0.9 * smooth(0, 3.5, te)) * smooth(-3, 0, te)
-    # canvas colour: olive-brown cloth, dirty, darker in the folds
-    base = np.array([96, 82, 58], np.float32) / 255
-    blot = fbm(c, 81, 16, 4)
-    fine = fbm(c, 82, 0.8, 2)
-    cloth = base[None, None, :] * (0.72 + 0.4 * blot[..., None] + 0.18 * (fine[..., None] - 0.5))
-    c.color = cloth
-    c.shine[:] = 0.04
-    # leather binding round the edge
-    bind = smooth(-0.1, 0.4, e) * smooth(7.5, 6.8, e)
-    leather = np.array([78, 46, 26], np.float32) / 255 * (0.75 + 0.5 * fbm(c, 83, 4, 3)[..., None])
-    c.color = c.color * (1 - bind[..., None]) + leather * bind[..., None]
-    c.shine = c.shine * (1 - bind) + 0.3 * bind
-    c.height += bind * 0.4
-    # stitches along the binding's inner edge
-    for line_e in (5.6,):
-        band = np.clip(1 - np.abs(e - line_e) / 0.45, 0, 1)
-        along = np.where(np.abs(c.y - h / 2) > np.abs(c.x - w / 2) * (h / w), c.x, c.y)
-        dash = (np.mod(along, 4.0) < 2.4).astype(np.float32)
-        st = band * dash
-        c.paint(st * 0.9, (214, 192, 150))
-        c.height += st * 0.15
-    # the tray: dark painted steel, riveted
-    tc = Canvas(w, h)
-    tc.height = c.height
-    painted_steel(tc, 84, np.ones_like(c.alpha), (40, 41, 42), wear=0.8, rust=0.12)
-    tm = smooth(-0.6, 0.4, te)
-    c.color = c.color * (1 - tm[..., None]) + tc.color * tm[..., None]
-    c.shine = c.shine * (1 - tm) + tc.shine * tm
-    for i, (bx, by) in enumerate(((35, 27), (w - 35, 27), (35, h - 25), (w - 35, h - 25))):
-        bolt(c, bx, by, 2.0, slot=False, seed=85 + i)
-    # straps down the sides with buckles
-    for side, x0 in ((0, 7), (1, w - 21)):
-        sx0, sx1 = x0, x0 + 14
-        strap = c.rrect(sx0, 2, sx1, h + 4, 2)
-        sm = c.cover(strap) * c.alpha
-        c.height = c.height * (1 - sm) + (c.height + 0.5) * sm
-        sc = np.array([70, 40, 22], np.float32) / 255 * (0.7 + 0.5 * fbm(c, 90 + side, 3, 3)[..., None])
-        c.color = c.color * (1 - sm[..., None]) + sc * sm[..., None]
-        c.shine = c.shine * (1 - sm) + 0.35 * sm
-        for edge in (sx0 + 1.6, sx1 - 1.6):
-            st = np.clip(1 - np.abs(c.x - edge) / 0.4, 0, 1) * (np.mod(c.y, 4) < 2.3) * sm
-            c.paint(st * 0.8, (200, 176, 136))
-        # the buckle: a steel frame across the strap with its tongue
-        by = h * 0.55
-        outer = c.rrect(sx0 - 2.5, by - 9, sx1 + 2.5, by + 9, 2)
-        hole = c.rrect(sx0 - 0.5, by - 6.5, sx1 + 0.5, by + 6.5, 1)
-        ring = c.cover(outer) * (1 - c.cover(hole))
-        c.height += ring * 0.9
-        c.paint(ring, (150, 144, 128))
-        c.shine = np.maximum(c.shine, ring * 0.9)
-        tongue = c.cover(c.rrect((sx0 + sx1) / 2 - 0.8, by - 7, (sx0 + sx1) / 2 + 0.8, by + 2, 0.8))
-        c.height += tongue * 0.7
-        c.paint(tongue, (160, 152, 134))
-        c.shine = np.maximum(c.shine, tongue * 0.9)
-        # the strap's end loop under the buckle
-        loop = c.cover(c.rrect(sx0 - 1, by + 12, sx1 + 1, by + 17, 1)) * c.alpha
-        c.height += loop * 0.35
-        c.paint(loop, (60, 34, 18))
-    # the name tag on top: a leather flap with a brass rivet each side and a paper label
-    tag = c.rrect(w / 2 - 30, 0, w / 2 + 30, 17, 3)
-    tg = c.cover(tag)
-    c.alpha = np.maximum(c.alpha, tg)
-    c.height = c.height * (1 - tg) + (1.6 + 0.4 * smooth(0, 2, -tag)) * tg
-    lc = np.array([84, 50, 28], np.float32) / 255 * (0.75 + 0.5 * fbm(c, 95, 3, 3)[..., None])
-    c.color = c.color * (1 - tg[..., None]) + lc * tg[..., None]
-    c.shine = c.shine * (1 - tg) + 0.35 * tg
-    label = c.cover(c.rrect(w / 2 - 20, 3.5, w / 2 + 20, 13.5, 1))
-    paper = np.array([196, 182, 150], np.float32) / 255 * (0.8 + 0.3 * fbm(c, 96, 2, 3)[..., None])
-    c.color = c.color * (1 - label[..., None]) + paper * label[..., None]
-    c.shine *= (1 - label)
-    c.height -= label * 0.15
-    for bx in (w / 2 - 25, w / 2 + 25):
-        bolt(c, bx, 8.5, 1.6, head=(170, 140, 80), slot=False, seed=int(bx))
-    # a drop shadow under the whole bag
-    rgb = shade(c, ao=0.8)
-    sh = ndimage.gaussian_filter(ndimage.shift(c.alpha, (2.5 * K, 0), order=1, cval=0.0), 2.0 * K)
-    a = np.maximum(c.alpha, sh * 0.55)
-    rgb = rgb * (c.alpha / np.maximum(a, 1e-3))[..., None]
-    write(c, rgb, "bag", alpha=a)
-
-
 # The zone lamp on the clock plate's left edge: an old filament bulb in a brass screw base, held by a bolted steel collar.
 # Two sprites of one size drawn over each other: `lamp` (the collar, the base, the smoky glass) and `lamp_glow` (the
 # filament, the light in the glass and a halo round it: white, tinted by the zone's colour; hidden, the bulb is dark).
@@ -732,7 +634,6 @@ def main():
     warn()
     plus()
     screw()
-    bag()
     lamp()
     lamp_glow()
 

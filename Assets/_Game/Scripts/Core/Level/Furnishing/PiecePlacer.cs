@@ -62,7 +62,6 @@ namespace Stealth.Level
                 int cap = PropBelonging.CapOf(p.Kind);
                 if (cap == int.MaxValue) continue;
                 if (p.Kind == PropKind.AdvancedPc && room.Type == RoomType.IntensiveCare) cap = 2; // (the bays' nurse station: two workstations back to back)
-                if (p.Kind == PropKind.SortingTable && room.Type == RoomType.Archive) cap = 2; // (the vent climb's step besides the one in the middle)
                 int n = RoomCounts.TryGetValue(p.Kind, out int have) ? have : 0;
                 foreach (var q in b.Pieces) if (q.Kind == p.Kind) n++;
                 if (n > cap * CapScale) return WalkReport.No("over the room's cap");
@@ -119,34 +118,6 @@ namespace Stealth.Level
                 HasTable |= p.Kind is PropKind.RoundTable or PropKind.BarCounter;
             }
             return true;
-        }
-
-        /// <summary>
-        /// Under every high vent, on both sides: an ordinary desk against the wall (the players climb it to reach the duct —
-        /// furniture that happens to stand there, not a staircase someone built). Never removed by the walkability check;
-        /// the space in front of it stays free so nothing blocks the climb.
-        /// </summary>
-        public void PlaceVentDesks()
-        {
-            float face = LevelMetrics.WallThickness / 2f;
-            foreach (var d in Layout.Doorways)
-            {
-                if (!d.High) continue;
-                var across = d.Rotation * Vector3.forward;
-                foreach (float side in new[] { -1f, 1f })
-                {
-                    var n = across * side;
-                    var room = Plan.RoomAt(d.Position + n * (face + WallGap + PropFootprints.Foot[PropKind.Desk].height / 2f) + Vector3.up * 0.1f);
-                    if (room == null) continue;
-                    // (a hospital's medical room has no office desk with its PC: the doctor's desk, as high, stands there)
-                    var kind = PropBelonging.BelongsIn(Layout.PlanKind, room.Type, PropKind.Desk) ? PropKind.Desk : PropKind.DoctorDesk;
-                    float half = PropFootprints.Foot[kind].height / 2f;
-                    var pos = d.Position + n * (face + WallGap + half);
-                    float yaw = Mathf.Atan2(n.x, n.z) * Mathf.Rad2Deg; // its front (+Z) to the room, its back to the wall
-                    Put(room, kind, pos, yaw);
-                    Keep(d.Floor, pos + n * half - d.Rotation * Vector3.right * 0.9f, pos + n * (half + LevelMetrics.VentDeskAisle) + d.Rotation * Vector3.right * 0.9f);
-                }
-            }
         }
 
         public void Put(PlanRoom room, PropKind k, Vector3 p, float yaw)

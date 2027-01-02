@@ -300,13 +300,13 @@ namespace Stealth.Items
             }
         }
 
-        /// <summary>Local-only highlight while the item is under the crosshair / cursor: a soft glow of its value's colour.</summary>
+        /// <summary>Local-only highlight while the item is under the crosshair / cursor: a soft glow of its type's colour.</summary>
         public void SetHighlighted(bool on)
         {
             if (m_Model.Shown == null) return;
             m_Block ??= new MaterialPropertyBlock();
             m_Block.Clear();
-            if (on) m_Block.SetColor(EmissionId, ItemCatalog.UiColor(Shape, Color) * 0.6f);
+            if (on) m_Block.SetColor(EmissionId, ItemTypes.ColorOf(Shape) * 0.6f);
             foreach (var r in m_Model.Shown.GetComponentsInChildren<Renderer>())
             {
                 if (!on) { r.SetPropertyBlock(null); continue; }

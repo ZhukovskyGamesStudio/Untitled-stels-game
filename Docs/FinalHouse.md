@@ -99,4 +99,14 @@ the height, and it comes first: everything else stands on it.
 3. Shutters and defences. 4. The engine, the trolley, the freight lift. 5. The hub: feeding, the lever, the end, winning.
 6. The look: the hub and the AI's rooms, from concepts first. 7. This house after the last of the run's route (5, 8 or 12 houses, chosen in the lobby: [Runs.md](Runs.md)).
 
-A cheat to start this house directly comes with step 2. Quitting inside it restarts it from the dock, as any house (stage 2 of Runs.md).
+**Where it stands (2027-01-02).** Of step 2 the plan is there, and only the plan: `BuildingSettings.Final` → `FinalPlanner`, held by
+`FinalPlanTests` over 40 seeds (every room reached, the shaft through all storeys, each storey crossed from stair to stair, the hub two
+storeys high under its gallery, every goal's rooms). No house in the game uses it: there is no `HouseKind` for it, no furniture, guards, zones
+or start yet. Each room knows what it is for (`PlanRoom.Role`, `FinalRole`). Seeds differ in where the shaft stands (each side's halls have
+their own depth), in which way the building is turned, in the order of the rooms and where the ways through the halls run. Two of them:
+
+![Seed 1](Images/FinalHouse/plan_1.png)
+![Seed 2](Images/FinalHouse/plan_2.png)
+
+Step 1 was left for after the building is approved: the car must stop beside the top storey, and today the sewer's depth is a constant that
+many parts read. A cheat to start this house directly comes with that. Quitting inside it restarts it from the dock, as any house (stage 2 of Runs.md).

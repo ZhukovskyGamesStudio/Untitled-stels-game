@@ -232,10 +232,20 @@ namespace Stealth.EditorTools
             return b;
         }
 
-        /// <summary>The leather backpack's frame (the inventory's grid lies on its tray).</summary>
-        internal static Image BagFrame(RectTransform rt)
+        /// <summary>The open backpack seen from above (the inventory's grid lies on its lining): Tools/Art/generate_bag_ui.py, drawn at its own size.</summary>
+        internal static Image BagFrame(RectTransform rt) => Img(rt, Color.white, BagSprite("bag"));
+
+        /// <summary>The belt bag, open: the same cloth, a leather strip on top for its name.</summary>
+        internal static Image PouchFrame(RectTransform rt) => Img(rt, Color.white, BagSprite("pouch"));
+
+        /// <summary>One cell of a bag's lining: threads where cells meet, no pressed steel (drawn under the things, always).</summary>
+        internal static Image BagCell(RectTransform rt)
         {
-            return SlicedImg(rt, Color.white, "bag", 24f);
+            var i = Img(rt, Color.white, BagSprite("bag_cell"));
+            i.raycastTarget = false;
+            return i;
         }
+
+        static Sprite BagSprite(string name) => SlicedSprite($"{MetalDir}/{name}.png", B(0f), false, "python Tools/Art/generate_bag_ui.py", 100f * Res);
     }
 }

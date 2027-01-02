@@ -242,7 +242,7 @@ namespace Stealth.UI
                 var sprite = !result ? InventoryUI.IconOf(r.Ingredients[i]) : known ? InventoryUI.IconOf(r.Result) : s_Question;
                 var place = BlueprintLayout.Place(i, n, columns, rows);
                 var at = new Vector2(origin.x * InventoryUI.Cell + inset + x0 + place.x * (size + gap), -(origin.y * InventoryUI.Cell + inset + y0 + place.y * (size + gap)));
-                if (result) Picture(icons, s_Sticker, at - new Vector2(sticker, -sticker), size + 2f * sticker, ItemCatalog.RarityColor(r.Result).A(alpha), Image.Type.Sliced); // the colour of what it makes
+                if (result) Picture(icons, s_Sticker, at - new Vector2(sticker, -sticker), size + 2f * sticker, ItemTypes.ColorOf(r.Result).A(alpha), Image.Type.Sliced); // the colour of what it makes
                 if (sprite != null) Picture(icons, sprite, at, size, new Color(1f, 1f, 1f, alpha), Image.Type.Simple);
             }
         }

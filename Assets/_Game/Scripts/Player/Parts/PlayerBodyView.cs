@@ -196,6 +196,7 @@ namespace Stealth.Player
             m_Player.HandWork.Show(Rig, holding && grip != null, map != null);
             HoldTheWheel();
             HoldTheLadder();
+            m_Player.PullingUp.ShowHands(Rig);
             Rig.Wrapped = m_Player.Downed && m_Player.Captive == CaptiveKind.Cocoon;
             Rig.LyingEyes = m_Player.Downed && m_Player.Captive != CaptiveKind.Carried; // (carried off: the view from behind, PlayerCarriedView)
             Rig.FaceUp = m_Player.Downed && m_Player.Captive == CaptiveKind.Ward; // laid in her bed: face up at the ceiling
@@ -402,7 +403,7 @@ namespace Stealth.Player
             bool atTerminal = (m_Player.UsingTerminal != null && !m_Player.UsingTerminal.HasTouch && !m_Player.UsingTerminal.HasDial) || (m_Player.Cracking != null && m_Player.CrackingSafe == null) || m_Player.AtConsole != null;
             bool stands = !m_Player.HandWork.SteppingUp && !m_Player.DeskSeat.Holds; // (walking up to its work first, or over to the chair)
             m_Player.Pose = m_Player.Downed ? BodyPose.None
-                : HumanMath.PoseOf(m_Player.Climbing, atTerminal && stands, Time.time < m_WorkingUntil && stands, m_Player.Tearing && m_Player.Netted, m_Player.HandWork.Kneels && stands, m_Player.DeskSeat.Sits, m_Player.FurnitureHit.Swings);
+                : HumanMath.PoseOf(m_Player.Climbing, atTerminal && stands, Time.time < m_WorkingUntil && stands, m_Player.Tearing && m_Player.Netted, m_Player.HandWork.Kneels && stands, m_Player.DeskSeat.Sits, m_Player.FurnitureHit.Swings, m_Player.PullingUp.Holds);
         }
 
         internal bool BodyShown;

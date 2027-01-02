@@ -72,6 +72,8 @@ namespace Stealth.UI
         /// <summary>A world item under the crosshair (it can be taken).</summary>
         public bool HoverItem;
         public bool BigMap { get; init; }
+        /// <summary>Under an open grate, at a crawl way up in a wall: what E does for getting up there.</summary>
+        public Player.PullUpOffer WayUp;
     }
 
     /// <summary>The glyph in the middle of the screen: a dot, or what the thing in front of you is for.</summary>
@@ -288,6 +290,7 @@ namespace Stealth.UI
             // in a net: E tears out of it whatever is under the crosshair - the ring fills while it is held
             if (c.Netted) return new Reticle(ReticleIcon.Hand, true, c.StruggleProgress);
             if (c.HitProgress > 0f) return new Reticle(ReticleIcon.Hand, true, c.HitProgress);
+            if (c.WayUp == Player.PullUpOffer.Grab) return new Reticle(ReticleIcon.Vent); // (the hands are at the edge now; on the floor only offered when E is for nothing else)
             if (c.CanRevive) return new Reticle(ReticleIcon.Revive, true, c.ReviveProgress);
             if (c.CanHack && c.NeedsKeyboard && !c.Unscrew) return new Reticle(ReticleIcon.Hack, false); // dim: not with these hands
             if (c.CanHack && c.TakeCargo) return new Reticle(ReticleIcon.Hand, true, c.HackProgress);

@@ -228,7 +228,7 @@ namespace Stealth.Level
                 if (l.ExitRoom == r.Id || r.ClaimedBut(BriefClaim.Charging)) continue;
                 bool onStairs = false;
                 foreach (var st in l.Stairs) onStairs |= st.Room == r.Id || st.RoomAbove == r.Id;
-                if (onStairs || l.HoldsCage(r.Id) || HasClimb(l, r)) continue;
+                if (onStairs || l.HoldsCage(r.Id)) continue;
                 if (pass == 0 && r.Floor == 0 && Vector3.Distance(r.Center, l.HatchPosition) < AwayFromHatch) continue;
                 float aspect = Mathf.Max(r.Bounds.width, r.Bounds.height) / Mathf.Max(0.5f, Mathf.Min(r.Bounds.width, r.Bounds.height));
                 if (aspect > 3.2f) continue; // a strip of a room: no place for the docks and a way past them
@@ -252,14 +252,6 @@ namespace Stealth.Level
             l.ChargingFrom[r.Id] = r.Type;
             r.Type = RoomType.ChargingStation;
             l.ChargingRooms.Add(r.Id);
-        }
-
-        /// <summary>The room has a way up to the ducts (planned before the rooms are taken: VentPlan keeps the robots' rooms clear of them).</summary>
-        internal static bool HasClimb(LevelLayout l, PlanRoom r)
-        {
-            foreach (var p in l.Props)
-                if (l.IsClimbPiece(p.Position) && l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == r.Id) return true;
-            return false;
         }
 
         /// <summary>The piece the humans left behind in the room they had (pushed aside, askew): what it was is still readable.</summary>

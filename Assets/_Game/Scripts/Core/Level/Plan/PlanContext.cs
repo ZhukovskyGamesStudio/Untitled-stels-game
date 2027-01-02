@@ -12,8 +12,8 @@ namespace Stealth.Level
         public BuildingSettings B { get; init; }
         public HousePlan Plan;
 
-        /// <summary>The street's floor (<see cref="HousePlan.Ground"/>): the apartment block stands over its basement.</summary>
-        public int Ground => Apartments != null && Floors >= 2 ? 1 : 0;
+        /// <summary>The street's floor (<see cref="HousePlan.Ground"/>): the apartment block stands over its basement, the final house hangs under its dock.</summary>
+        public int Ground => Final != null ? Floors - 1 : Apartments != null && Floors >= 2 ? 1 : 0;
         internal bool[,] Footprint;                // [x, z] cells inside the building
         public readonly List<RectInt> Wings = new(); // cells
         public RectInt Lobby;                    // cells, ground floor
@@ -24,6 +24,7 @@ namespace Stealth.Level
         public GarageLayout Garage;                     // the auto repair shop's parts (null: any other house)
         internal BlockPlan Blocks;                        // a building of blocks and corridors between them (the hospital, the station, the offices)
         public ApartmentLayout Apartments;              // the apartment block's landing and bands (null: any other house)
+        internal FinalLayout Final;                     // the final house's shaft and rings (null: any other house)
         public RoomProgram Program { get; init; } // the rooms the house is to have (decided first)
         /// <summary>A hospital's main front: the side of the lobby its street doors are in (a unit step of the raster out of the house; zero: none).</summary>
         internal Vector2Int Entrance;

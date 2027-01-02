@@ -144,7 +144,7 @@ namespace Stealth.UI
 
         static void ShowCells(Image[] cells, bool on)
         {
-            if (cells != null) foreach (var c in cells) Ui.Alpha(c, on ? 0.16f : 0f);
+            if (cells != null) foreach (var c in cells) Ui.Alpha(c, on ? UiPalette.FreeCell.a : 0f);
         }
 
         /// <summary>The backpack's and the belt's things on their cells, all but the <paramref name="dragged"/> one.</summary>
@@ -211,9 +211,9 @@ namespace Stealth.UI
 
         internal static void AddShape(UiPool<InventoryBlockView> pool, UiPool<Image> icons, Vector2Int origin, int shape, int color, int rot, float alpha)
         {
-            var c = ItemCatalog.UiColor(shape, color);
-            foreach (var cell in ItemCatalog.RotatedCells(shape, rot))
-                pool.Next().Set(new Vector2((origin.x + cell.x) * InventoryUI.Cell + 2, -((origin.y + cell.y) * InventoryUI.Cell + 2)), InventoryUI.Cell - 4, c, alpha);
+            var c = ItemTypes.ColorOf(shape);
+            var cells = ItemCatalog.RotatedCells(shape, rot);
+            foreach (var cell in cells) pool.Next().Set(cell, origin, InventoryUI.Cell, cells, c, alpha);
             var sprite = InventoryUI.IconOf(shape);
             if (sprite == null) return;
             // the picture over the cells (made for the base turn), turned and mirrored with the item

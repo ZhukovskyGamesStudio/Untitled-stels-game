@@ -33,11 +33,17 @@ namespace Stealth.Level
 
         public bool Open => Index >= 0 && World.IsOpened(Key);
 
+        /// <summary>Only while it is on: with the grille off E is for the way through (<see cref="PullUp"/> at a high one).</summary>
+        public override bool Usable(PlayerController player) => !Open;
+
         /// <summary>The grille is off, as it is shown now.</summary>
         internal bool Off => m_Shown == 1;
 
         /// <summary>The part is the grille itself, in its hole or leaning by it: it goes from one place to the other (the frame stays).</summary>
         internal bool Moves(Transform part) => (Mounted != null && part.IsChildOf(Mounted.transform)) || (Removed != null && part.IsChildOf(Removed.transform));
+
+        /// <summary>Its hole is up in the wall: one pulls oneself up into it (<see cref="Stealth.Player.PullUp"/>).</summary>
+        internal bool High => Hole != null && transform.InverseTransformPoint(Hole.position).y > LevelMetrics.HighVentSill;
 
         int m_Shown = -1;
 
@@ -227,8 +233,7 @@ namespace Stealth.Level
         /// <summary>
         /// The places the grille may rest, in the frame's space (pure), first choice first: as built (<paramref name="lean"/>:
         /// leaning against the wall beside the hole), the same on the hole's other side, lying flat on the floor before the
-        /// hole, then flat beside it on either side. A high vent's grille leans on the desk under it (as built): its other
-        /// side has no desk, so it is not tried there.
+        /// hole, then flat beside it on either side.
         /// </summary>
         public static List<(Vector3 position, Quaternion rotation)> RestPoses(Vector3 asBuilt, Quaternion lean)
         {

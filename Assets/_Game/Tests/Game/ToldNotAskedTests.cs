@@ -90,5 +90,29 @@ namespace Stealth.Tests
             }
             Assert.AreEqual(0, World.Changed.CountOf(here) + World.Changed.CountOf(there));
         }
+
+        /// <summary>With its grille off a vent is a way in: E is the climb's there (<see cref="Stealth.Player.PullUp"/>), not the grille's.</summary>
+        [Test]
+        public void AGrilleTakenOffIsNoLongerAThingToUse()
+        {
+            var was = World.State;
+            var go = new GameObject("Grille", typeof(VentGrille));
+            try
+            {
+                var grille = go.GetComponent<VentGrille>();
+                grille.Configure(3);
+                var house = new FakeHouse();
+                World.Set(house);
+                Assert.IsTrue(grille.Usable(null), "screwed on");
+                house.Switch(OpenKeys.Crawl(3));
+                Assert.IsFalse(grille.Usable(null), "off");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                World.Set(was);
+                World.Tell();
+            }
+        }
     }
 }

@@ -551,7 +551,7 @@ namespace Stealth.Audio
                 w.Walking = false;
                 var rig = p.BodyView.Rig;
                 if (rig != null) m_RigOf[rig] = p;
-                if (p.SeatIndex >= 0 || p.Pose is Stealth.Player.BodyPose.Ladder or Stealth.Player.BodyPose.Sit) { w.NextStep = Time.time + 0.3f; continue; }
+                if (p.SeatIndex >= 0 || p.Pose is Stealth.Player.BodyPose.Ladder or Stealth.Player.BodyPose.Sit or Stealth.Player.BodyPose.PullUp) { w.NextStep = Time.time + 0.3f; continue; }
                 switch (w.Air.Step(vy, dt, Time.time, FloorUnder(pos)))
                 {
                     case AirEvent.Jump: Body(p, Bank.Jump, pos, volume * 0.8f, Sfx.Group.Footsteps); break;

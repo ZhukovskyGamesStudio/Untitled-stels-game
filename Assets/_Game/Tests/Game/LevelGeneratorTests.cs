@@ -203,14 +203,10 @@ namespace Stealth.Tests
         [Test]
         public void HighVentsCanBeClimbedTo()
         {
-            // the climb in numbers: floor → desk is a jump, desk → sill a crouched step, the duct fits a crouched player
-            float jump = new Stealth.Player.MovementSettings().JumpHeight;
-            const float step = 0.35f, crouched = Stealth.Player.PlayerController.CrouchHeight;
-            var tuned = UnityEditor.AssetDatabase.LoadAssetAtPath<Stealth.Configs.PlayerConfig>("Assets/_Game/Data/Config/Player.asset");
-            if (tuned != null) Assert.AreEqual(jump, tuned.Movement.JumpHeight, 1e-4f, "the tuned jump is the one the desks are made for");
-            Assert.LessOrEqual(LevelMetrics.DeskTop, jump - 0.1f);
-            Assert.LessOrEqual(LevelMetrics.HighVentSill - LevelMetrics.DeskTop, step - 0.03f, "a step up from the desk into the duct");
-            Assert.GreaterOrEqual(LevelMetrics.VentHeight, crouched + step, "room to step in crouched");
+            // from the floor before it the hands are on its sill (PullUp); the duct fits a crouched player
+            const float crouched = Stealth.Player.PlayerController.CrouchHeight;
+            Assert.LessOrEqual(LevelMetrics.HighVentSill, Stealth.Player.PlayerController.StandHeight - 0.3f, "its sill under the eyes");
+            Assert.GreaterOrEqual(LevelMetrics.VentHeight, crouched + 0.3f, "room to pull up into, crouched");
             Assert.LessOrEqual(LevelMetrics.HighVentSill + LevelMetrics.VentHeight, LevelMetrics.WallHeight - 0.2f, "under the ceiling");
 
             int high = 0, low = 0;
@@ -221,13 +217,7 @@ namespace Stealth.Tests
                 {
                     if (!o.High) { if (o.Kind == EdgeType.Vent) low++; continue; }
                     Assert.AreEqual(EdgeType.Vent, o.Kind, "only vents go up");
-                    Assert.IsTrue(LevelGenerator.DesksFit(l, o), $"seed {seed}: the desks under the vent fit");
-                    // a desk on each side, back to the wall under the hole
-                    var w = l.Plan.Walls[o.Wall];
-                    var mid = w.At(o.At);
-                    int desks = l.Props.Count(p => p.Kind is PropKind.Desk or PropKind.Terminal or PropKind.DoctorDesk && // (the doctor's: a hospital's medical room)
-                        (new Vector2(p.Position.x, p.Position.z) - mid).magnitude < 0.75f && LevelLayout.FloorOf(p.Position.y) == w.Floor);
-                    Assert.AreEqual(2, desks, $"seed {seed}: desks under the high vent at {mid}");
+                    Assert.IsTrue(LevelGenerator.RoomBefore(l, o), $"seed {seed}: room to stand before the vent");
                     high++;
                 }
                 Assert.AreEqual(l.Plan.Openings.Count(o => o.High), l.Doorways.Count(d => d.High), "doorways carry it");

@@ -25,6 +25,8 @@ namespace Stealth.Player
         public float CoyoteTime = 0.12f;
         [Tooltip("A jump pressed this long before landing is executed on landing.")]
         public float JumpBuffer = 0.15f;
+        [Tooltip("Pulling oneself up into a duct by its edge, seconds.")]
+        public float PullUpTime = 0.85f;
 
         [Header("Ground")]
         [Tooltip("When walking down steps or slopes, stick to the ground below if it is at most this far.")]

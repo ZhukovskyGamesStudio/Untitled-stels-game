@@ -11,7 +11,7 @@ using UnityEngine.InputSystem;
 namespace Stealth.Player
 {
     /// <summary>
-    /// The player: where the player stands: placed by the server, unstuck, into a duct, up the ladder, teleports (see <see cref="PlayerController"/>).
+    /// The player: where the player stands: placed by the server, unstuck, up the ladder, teleports (see <see cref="PlayerController"/>).
     /// </summary>
     public sealed class PlayerPlacement
     {
@@ -160,25 +160,6 @@ namespace Stealth.Player
             m_Player.SafeCracking.LeaveAllModes();
             TeleportOwner(spot, m_Player.transform.rotation);
             Debug.Log($"[Player] Unstuck: moved to {spot}");
-        }
-
-        float m_LastFeetY;
-
-        /// <summary>
-        /// Owner: a crouched jump up through an open vent grate (from the crates under it): once the feet are nearly at the
-        /// duct's floor the body is set on it, crouched (the motor keeps it so under the duct's low top).
-        /// </summary>
-        internal void IntoDuctIfJumping()
-        {
-            var feet = m_Player.transform.position;
-            bool rising = feet.y > m_LastFeetY + 0.0005f;
-            m_LastFeetY = feet.y;
-            if (m_Player.Motor.Grounded || m_Player.Climbing || m_Player.Downed) return;
-            var grate = VentGrate.Under(feet, m_Player.Motor.IsCrouching, rising);
-            if (grate == null) return;
-            var at = grate.transform.position;
-            TeleportOwner(new Vector3(feet.x, at.y + LevelMetrics.CeilingBoard + 0.03f, feet.z), m_Player.transform.rotation);
-            m_Player.Motor.ForceCrouch();
         }
 
         /// <summary>

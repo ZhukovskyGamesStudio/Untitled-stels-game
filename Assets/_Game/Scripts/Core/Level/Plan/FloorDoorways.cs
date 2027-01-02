@@ -176,7 +176,7 @@ namespace Stealth.Level
                 // else joins without it, then it gets its one door (a dead end)
                 bool circulation = IsCirculation(plan, a) || IsCirculation(plan, bb);
                 // (the shop's paint booth too: sealed, its one door onto the workshop when it can)
-                float w = IsStorage(plan, kv.Key) ? (OwnDoor(plan, kv.Key) ? -0.5f : -1f) : (circulation ? 10f : 0f) + (float)m_Rng.NextDouble();
+                float w = IsStorage(plan, kv.Key) ? (OwnDoor(plan, kv.Key) || m_C.Final != null && circulation ? -0.5f : -1f) : (circulation ? 10f : 0f) + (float)m_Rng.NextDouble();
                 if (Touches(plan, kv.Key, RoomType.FlatHall)) w += 5f; // a flat's rooms open off its hallway, not through each other
                 if (BlockRoomTypes.SameCluster(plan, kv.Key)) w += 5f; // a cluster's rooms off its hall
                 // a hospital's corridors, lobby and stairwells join one another before any room joins them: else a corridor
@@ -215,8 +215,9 @@ namespace Stealth.Level
                 if (Find(key.Item1) == Find(key.Item2) || IsStorage(plan, key) || !ApartmentOpenings.FlatAllows(plan, key, EdgeType.Door) || BlockRoomTypes.ClusterAllows(plan, key)) continue;
                 if (TryOpen(key, EdgeType.Door)) Join(key);
             }
-            // a building of blocks: a room still apart rather gets a second door (a one-door room's) than stays shut in
-            if (m_C.Blocks != null)
+            // a building of blocks, the final house (a corner between two plant rooms): a room still apart rather gets a second
+            // door (a one-door room's) than stays shut in
+            if (m_C.Blocks != null || m_C.Final != null)
                 foreach (var (key, _) in m_Order)
                 {
                     if (Find(key.Item1) == Find(key.Item2) || !ApartmentOpenings.FlatAllows(plan, key, EdgeType.Door)) continue;
@@ -281,7 +282,7 @@ namespace Stealth.Level
         {
             var plan = m_Plan;
             var blocks = m_C.Blocks;
-            if (!m_Plan.FromBrief && (blocks == null || blocks.Scheme < BlockScheme.Racetrack || blocks.Scheme == BlockScheme.Sheds)) return;
+            if (!m_Plan.FromBrief && m_C.Final == null && (blocks == null || blocks.Scheme < BlockScheme.Racetrack || blocks.Scheme == BlockScheme.Sheds)) return;
             var second = m_C.Rng(0xD02, ApartmentOpenings.OpeningsFloor(m_C, m_Floor));
             foreach (var (key, _) in m_Order)
             {
@@ -292,7 +293,7 @@ namespace Stealth.Level
                 var room = ra.Type == RoomType.Corridor ? rb : ra;
                 if (m_Plan.FromBrief ? Shut(room.Id, EdgeType.Door) : OneDoor(room.Type)) continue;
                 if (room.Type is RoomType.Restroom or RoomType.ControlRoom or RoomType.Hall or RoomType.Lobby) continue;
-                if (second.NextDouble() > SecondDoorChance) continue;
+                if (second.NextDouble() > SecondDoorChance && room.Role != FinalRole.Hub) continue;
                 Vector2? door = null;
                 foreach (int wi in m_Pairs[key])
                     foreach (var op in plan.OpeningsOf(wi)) door ??= plan.Walls[wi].At(op.At);

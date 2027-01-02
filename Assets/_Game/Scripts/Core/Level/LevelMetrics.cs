@@ -41,13 +41,12 @@ namespace Stealth.Level
         // the clear height above the sill fits the crouched capsule (1.1 m) + the step-up probe (0.35); standing 1.8 m does not fit.
         public const float VentSill = 0.25f;
         public const float VentHeight = 1.5f;
-        // A high vent: up under the ceiling, over a desk standing against the wall on both sides (the furniture the players
-        // climb: a jump onto the desk, JumpHeight 0.9; from its top a short crouched step into the duct).
+        // A high vent: its sill at the chest of a player standing before it, who pulls up into it by the edge (PullUp).
         public const float HighVentSill = 1.05f;
-        /// <summary>Top of a desk (the climbing furniture under a high vent), metres.</summary>
-        public const float DeskTop = 0.918f;    // the office desk's top (generate_models.DESK_TOP_NEW): taller desks, still a jump up
-        /// <summary>How far the desk under a high vent and the room to climb onto it reach into the room from the wall's face.</summary>
-        public const float VentDeskReach = 0.9f, VentDeskAisle = 1.0f;
+        /// <summary>The floor one stands on before a high vent, metres out from the wall's face.</summary>
+        public const float HighVentFront = 1.0f;
+        /// <summary>Top of an office desk, metres.</summary>
+        public const float DeskTop = 0.918f;    // (generate_models.DESK_TOP_NEW): taller desks, still a jump up
         public const float SqueezeWidth = 1.1f; // nominal; the clear slot is 0.9 m: a player (0.78 m with skin) fits, a robot does not (navmesh volume)
         // Ruins between rooms (EdgeType.Breach / Hole / InnerWindow), the loops that are not doors:
         /// <summary>A breach: a stretch of wall knocked out, everyone walks through (clear 1.6 m, up to the door height).</summary>

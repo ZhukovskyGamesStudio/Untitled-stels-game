@@ -51,6 +51,12 @@ namespace Stealth.UI
         /// <summary>Green on steel: done, ready, a free slot taking a thing.</summary>
         public static readonly Color Ready = Hex(0x7BD86A);
 
+        // ------------------------------------------------------------------ things in the grids, by their type (Items.ItemTypes)
+        /// <summary>A thing's rim in a grid: plain loot is undyed cloth, what the hand uses blue, what is worn green, what is one of a kind amber.</summary>
+        public static readonly Color ItemLoot = Hex(0x8C8474), ItemHand = Hex(0x4A84A8), ItemWorn = Hex(0x709252), ItemSpecial = Hex(0xCE8E34);
+        /// <summary>A free cell while a thing is dragged over the grids.</summary>
+        public static readonly Color FreeCell = Hex(0xB9B3A4, 0.09f);
+
         // ------------------------------------------------------------------ paper
         /// <summary>A sheet of the form: warm off-white.</summary>
         public static readonly Color Paper = Hex(0xF1EDE2);

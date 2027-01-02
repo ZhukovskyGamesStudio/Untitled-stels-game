@@ -80,6 +80,8 @@ namespace Stealth.Player
         public PlayerFurnitureHit FurnitureHit => m_FurnitureHitPart ??= new PlayerFurnitureHit(this);
         PlayerDeskSeat m_DeskSeatPart;
         public PlayerDeskSeat DeskSeat => m_DeskSeatPart ??= new PlayerDeskSeat(this);
+        PlayerPullUp m_PullUpPart;
+        public PlayerPullUp PullingUp => m_PullUpPart ??= new PlayerPullUp(this);
         public PlayerPlacement Placement => m_PlacementPart ??= new PlayerPlacement(this);
         public PlayerSafeCracking SafeCracking => m_SafeCrackingPart ??= new PlayerSafeCracking(this);
         public PlayerTerminals Terminals => m_TerminalsPart ??= new PlayerTerminals(this);
@@ -450,9 +452,9 @@ namespace Stealth.Player
             input = HandWork.StepUp(input, Time.deltaTime);
             EnterHatchIfNeeded();
             Motor.InHatch = InHatch;
-            Placement.UpdateLadder(own, Time.deltaTime);
+            if (!PullingUp.Active) Placement.UpdateLadder(own, Time.deltaTime);
             Placement.UpdatePassThrough();
-            Motor.Seated = SeatIndex >= 0 || Climbing || Choosing || DeskSeat.Holds; // on the ladder: the view turns, the ladder moves the body; picking the look: on the edge of their bed; a console's chair moves it itself
+            Motor.Seated = SeatIndex >= 0 || Climbing || Choosing || DeskSeat.Holds || PullingUp.Active; // on the ladder: the view turns, the ladder moves the body; picking the look: on the edge of their bed; a console's chair moves it itself
             var pcGearCraftedMark = s_PcGearCrafted.Auto();
             UseActions.HoldLook();
             Loadout.UpdateGearMotion();
@@ -469,7 +471,7 @@ namespace Stealth.Player
             else
             Motor.Tick(input, !menu && !Downed && !cracking, Downed, Head, Camera, Time.deltaTime);
             var pcDuctSeatMark = s_PcDuctSeat.Auto();
-            Placement.IntoDuctIfJumping();
+            PullingUp.Update(!menu && !CursorMode && !cracking, Time.deltaTime);
             UseActions.UpdateSeat();
             UpdateCarSpot();
             pcDuctSeatMark.Dispose();
@@ -545,6 +547,13 @@ namespace Stealth.Player
             if (UiFocus.PauseMenu) { ReviveProgress = 0; ReviveTarget = null; FurnitureHit.Stop(); return; }
             if (Controls.Pressed(GameAction.Unstuck) && !CursorMode) Placement.RequestUnstuck();
             if (Downed) { ReviveProgress = 0; ReviveTarget = null; SafeCracking.LeaveAllModes(); return; }
+            if (PullingUp.TakesE)
+            {
+                ReviveProgress = 0;
+                (ReviveTarget, HackTarget, DoorTarget, SafeTarget, StorageTarget, TerminalTarget, UseTarget) = (null, null, null, null, null, null, null);
+                FurnitureHit.Stop();
+                return;
+            }
             FurnitureHit.GiveWay();
             bool holdE = (Controls.Held(GameAction.Interact) || DevFlags.AutoInteract) && !FurnitureHit.Strikes; // (a blow takes the whole body)
             if (UsingTerminal != null) { FurnitureHit.Stop(); Terminals.UpdateTerminal(holdE); return; }

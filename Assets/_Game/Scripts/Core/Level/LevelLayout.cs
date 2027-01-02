@@ -255,7 +255,7 @@ namespace Stealth.Level
         public int RoomB { get; init; }
         public int Wall { get; init; }
         public bool Exterior { get; init; }
-        /// <summary>A vent under the ceiling, climbed to by the crates under it (<see cref="PlanOpening.High"/>).</summary>
+        /// <summary>A vent under the ceiling, one pulls oneself up into it (<see cref="PlanOpening.High"/>).</summary>
         public bool High { get; init; }
         /// <summary>A hospital's main entrance or its ambulances' (<see cref="PlanOpening.Street"/>).</summary>
         public StreetDoor Street { get; init; }
@@ -503,13 +503,6 @@ namespace Stealth.Level
         public readonly List<int> LiveFloors = new();
         /// <summary>The crawl ducts in each storey's ceiling void (index = the storey under it), <see cref="VentPlan"/>.</summary>
         public readonly List<VentNet> Vents = new();
-        /// <summary>Where the pieces of the ways up to the grates stand: never turned into a terminal or anything else.</summary>
-        public readonly List<Vector3> ClimbPieces = new();
-        public bool IsClimbPiece(Vector3 p)
-        {
-            foreach (var c in ClimbPieces) if ((c - p).sqrMagnitude < 0.01f) return true;
-            return false;
-        }
         public readonly List<PropPlacement> Props = new();
         public Bounds BuildingBounds;
         /// <summary>The open air round the house and between its wings (the gas is drawn by it), null without a plan; measured at the first call.</summary>

@@ -352,11 +352,11 @@ namespace Stealth.EditorTools
 
         static void Items(InventoryUI ui, bool hand)
         {
-            void Item(RectTransform layer, Vector2Int at, Vector2Int cells, Color c, byte shape)
+            void Item(RectTransform layer, Vector2Int at, Vector2Int cells, byte shape)
             {
-                for (int x = 0; x < cells.x; x++)
-                    for (int y = 0; y < cells.y; y++)
-                        Add(ui.BlockPrefab, layer).Set(new Vector2((at.x + x) * InventoryUI.Cell + 2, -((at.y + y) * InventoryUI.Cell + 2)), InventoryUI.Cell - 4, c, 1f);
+                var all = new List<Vector2Int>();
+                for (int x = 0; x < cells.x; x++) for (int y = 0; y < cells.y; y++) all.Add(new Vector2Int(x, y));
+                foreach (var cell in all) Add(ui.BlockPrefab, layer).Set(cell, at, InventoryUI.Cell, all, ItemTypes.ColorOf(shape), 1f);
                 var icon = ItemIcon(shape);
                 if (icon == null) return;
                 var img = new GameObject("Icon", typeof(RectTransform)).AddComponent<Image>();
@@ -366,13 +366,19 @@ namespace Stealth.EditorTools
                 img.rectTransform.sizeDelta = new Vector2(cells.x * InventoryUI.Cell - 2, cells.y * InventoryUI.Cell - 2);
                 img.rectTransform.anchoredPosition = new Vector2((at.x + cells.x / 2f) * InventoryUI.Cell, -(at.y + cells.y / 2f) * InventoryUI.Cell);
             }
-            Item(ui.ItemLayer, new Vector2Int(0, 0), new Vector2Int(2, 1), ItemCatalog.UiColor(ItemCatalog.Flashlight, 2), ItemCatalog.Flashlight);
-            Item(ui.ItemLayer, new Vector2Int(3, 0), new Vector2Int(1, 2), ItemCatalog.UiColor(ItemCatalog.Battery, 0), ItemCatalog.Battery);
-            Item(ui.ItemLayer, new Vector2Int(5, 1), new Vector2Int(2, 2), ItemCatalog.UiColor(ItemCatalog.Medkit, 0), ItemCatalog.Medkit);
+            Item(ui.ItemLayer, new Vector2Int(0, 0), new Vector2Int(2, 1), ItemCatalog.Flashlight);
+            Item(ui.ItemLayer, new Vector2Int(3, 0), new Vector2Int(1, 2), ItemCatalog.Battery);
+            Item(ui.ItemLayer, new Vector2Int(4, 1), new Vector2Int(2, 2), ItemCatalog.Medkit);
+            // (one of every type: loot, a thing for the hand, a worn one, a special one)
+            Item(ui.ItemLayer, new Vector2Int(0, 1), new Vector2Int(2, 2), ItemCatalog.Book);
+            Item(ui.ItemLayer, new Vector2Int(2, 2), new Vector2Int(2, 2), ItemCatalog.Boots);
+            Item(ui.ItemLayer, new Vector2Int(4, 0), new Vector2Int(1, 1), ItemCatalog.Key);
             if (!hand) return;
+            // (in the middle of its slot, as InventorySlotsView puts it)
+            void Middle(ItemSlot slot, int w, int h) => slot.Items.anchoredPosition = new Vector2(-w, h) * (InventoryUI.Cell / 2f);
             foreach (var slot in ui.Slots)
-                if (slot.X == Stealth.Player.Backpack.HandX) Item(slot.Items, new Vector2Int(0, 0), new Vector2Int(1, 2), ItemCatalog.UiColor(ItemCatalog.Coffee, 0), ItemCatalog.Coffee);
-                else if (slot.X == Stealth.Player.Backpack.QuickX0) Item(slot.Items, new Vector2Int(0, 0), new Vector2Int(1, 1), ItemCatalog.UiColor(ItemCatalog.Bandage, 0), ItemCatalog.Bandage);
+                if (slot.X == Stealth.Player.Backpack.HandX) { Middle(slot, 1, 2); Item(slot.Items, new Vector2Int(0, 0), new Vector2Int(1, 2), ItemCatalog.Coffee); }
+                else if (slot.X == Stealth.Player.Backpack.QuickX0) { Middle(slot, 1, 1); Item(slot.Items, new Vector2Int(0, 0), new Vector2Int(1, 1), ItemCatalog.Bandage); }
         }
 
         static List<GameObject> HudTerminal()

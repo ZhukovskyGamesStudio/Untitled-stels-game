@@ -61,7 +61,7 @@ namespace Stealth.Level
                 for (int f = 0; f < plan.Floors; f++) stairZones.Add((f, StairHoles.StairArea(o.Stairs[0], 0.35f)));
             for (int f = 0; f < plan.Floors; f++) new FloorDoorways(c, o, f, stairZones).Plan();
             if (c.Apartments != null) OuterDoors.Apartments(c, o, stairZones);
-            else OuterDoors.Exterior(c, o, stairZones);
+            else if (c.Final == null) OuterDoors.Exterior(c, o, stairZones); // (the final house: rock all round, its one way in is the tunnel)
         }
 
         /// <summary>What a loop is made of, by the weights (<see cref="BuildingSettings.LoopDoorWeight"/> and the rest).</summary>

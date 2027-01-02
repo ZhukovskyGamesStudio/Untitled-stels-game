@@ -95,8 +95,8 @@ namespace Stealth.Player
         public static float WalkSpeed(float speed, bool seated) => seated ? 0f : speed;
 
         /// <summary>What the body is busy with: a ladder first, then a terminal (in its chair or before it), then the hands at work (on its knees, if the work is low).</summary>
-        public static BodyPose PoseOf(bool climbing, bool atTerminal, bool working, bool struggling = false, bool kneeling = false, bool sitting = false, bool hitting = false) =>
-            climbing ? BodyPose.Ladder : struggling ? BodyPose.Struggle : hitting ? BodyPose.Hit : sitting ? BodyPose.Sit : atTerminal ? BodyPose.Terminal
+        public static BodyPose PoseOf(bool climbing, bool atTerminal, bool working, bool struggling = false, bool kneeling = false, bool sitting = false, bool hitting = false, bool pullingUp = false) =>
+            climbing ? BodyPose.Ladder : pullingUp ? BodyPose.PullUp : struggling ? BodyPose.Struggle : hitting ? BodyPose.Hit : sitting ? BodyPose.Sit : atTerminal ? BodyPose.Terminal
             : kneeling ? BodyPose.Kneel : working ? BodyPose.Work : BodyPose.None;
 
         /// <summary>The pose the rig shows: lying or seated, the body is busy with nothing else.</summary>
@@ -275,8 +275,8 @@ namespace Stealth.Player
         /// <summary>How fast the hands go to the wheel when the driver sits down (and back when getting out), per second.</summary>
         public const float WheelReachRate = 3f;
 
-        /// <summary>Standing on its feet: not lying, not seated, not on a ladder — the feet are put on the floor.</summary>
-        public static bool Planted(bool downed, bool seated, BodyPose pose) => !downed && !seated && pose != BodyPose.Ladder;
+        /// <summary>Standing on its feet: not lying, not seated, not on a ladder or hanging by its hands — the feet are put on the floor.</summary>
+        public static bool Planted(bool downed, bool seated, BodyPose pose) => !downed && !seated && pose is not (BodyPose.Ladder or BodyPose.PullUp);
 
         /// <summary>
         /// How far to move the body so the lower ankle stands <paramref name="ankleHeight"/> over the floor (− down), clamped

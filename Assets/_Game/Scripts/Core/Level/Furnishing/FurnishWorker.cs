@@ -50,7 +50,6 @@ namespace Stealth.Level
         protected int[] WalkOwner { get => Site.WalkOwner; set => Site.WalkOwner = value; }
         protected List<int> GroupOf => Site.GroupOf;
         protected List<int> ItemGroup => Site.ItemGroup;
-        protected Dictionary<int, (Vector3 under, Vector3 side)> Climbs => Site.Climbs;
 
         protected RoomInside Inside => Site.Inside;
         protected PiecePlacer Placer => Site.Placer;
@@ -58,7 +57,6 @@ namespace Stealth.Level
         protected WalkGuard Walker => Site.Walker;
         protected WallFurnisher WallFill => Site.WallFill;
         protected CornerFurnisher CornerFill => Site.CornerFill;
-        protected ClimbPlacer Climber => Site.Climber;
         protected AnchorPlacer Anchors => Site.Anchors;
         protected IslandPlacer IslandFill => Site.IslandFill;
         protected RoomFurnisher RoomFill => Site.RoomFill;

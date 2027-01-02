@@ -158,6 +158,8 @@ namespace Stealth.Player
         public float ItemRadius = 3f;
         [UnityEngine.Tooltip("The push of a jump (the landing has its own, by how hard it is), metres.")]
         public float JumpRadius = 4f;
+        [UnityEngine.Tooltip("Pulling oneself up into a duct by its edge: the sheet metal takes the weight, metres.")]
+        public float PullUpRadius = 4f;
         [UnityEngine.Tooltip("The car's horn, metres.")]
         public float HornRadius = 20f;
     }
@@ -251,10 +253,10 @@ namespace Stealth.Player
 
         /// <summary>
         /// Whether the hands hold what is in the hand slot (any thing, the shelter map too): not lying, not in a hatch, not
-        /// at a terminal, not at the wheel (both hands on it), not on a ladder (both on its rungs), not in a net (both in it).
+        /// at a terminal, not at the wheel (both hands on it), not on a ladder (both on its rungs), not pulling itself up, not in a net (both in it).
         /// </summary>
         public static bool HandsHold(bool downed, bool inHatch, bool atTerminal, bool driving, BodyPose pose, bool netted) =>
-            !downed && !inHatch && !atTerminal && !driving && pose != BodyPose.Ladder && !netted;
+            !downed && !inHatch && !atTerminal && !driving && pose is not (BodyPose.Ladder or BodyPose.PullUp) && !netted;
 
         /// <summary>How fast a watched teammate's view is followed between its network updates, 1/s (they come ~30 a second).</summary>
         public const float WatchEase = 30f;

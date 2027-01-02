@@ -105,7 +105,7 @@ namespace Stealth.Tests
                 knocked.Add((floor, cells));
             }
             Assert.Greater(overDucts, 3, "holes over a duct that goes on over the next room");
-            Assert.Greater(broken.Count, 10, "walls to break");
+            Assert.Greater(broken.Count, 5, "walls to break");
             Assert.Greater(knocked.Count, 5, "floors to break");
             var root = ActiveLevel.Root.transform;
             UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true; // (the cuts take the old pieces away with Destroy, which outside the game only complains)

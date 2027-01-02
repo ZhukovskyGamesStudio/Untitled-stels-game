@@ -446,8 +446,8 @@ namespace Stealth.Player
         const float FromBeside = 0.52f, FromBesideAtMost = 0.7f, PastIt = 0.005f;
 
         /// <summary>
-        /// A step of the body, as much of it as there is room for: up to what stands in the way (the desk under a high grille
-        /// when one stands on the floor, a chair, the wall), and where there is a floor to stand on (the desk one stands on
+        /// A step of the body, as much of it as there is room for: up to what stands in the way (a desk, a chair, the
+        /// wall), and where there is a floor to stand on (a desk one stands on
         /// is not that wide).
         /// </summary>
         internal Vector3 AsFarAsItGoes(Vector3 to)

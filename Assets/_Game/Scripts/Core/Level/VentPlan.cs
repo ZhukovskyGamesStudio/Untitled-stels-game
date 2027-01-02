@@ -13,11 +13,6 @@ namespace Stealth.Level
         public Vector3 Position { get; init; }
         /// <summary>Its lid is screwed shut: only a screwdriver in hand takes it off (<see cref="VentGrate"/>).</summary>
         public bool Closed;
-        /// <summary>
-        /// The way up to it (−1: none, only down): a chest-high piece right under it and a step beside it on this side
-        /// (0 +x, 1 −x, 2 +z, 3 −z) — floor → step → top → a crouched jump into the duct (<see cref="ClimbRules.ClimbOf"/>).
-        /// </summary>
-        internal int ClimbDir;
     }
 
     /// <summary>The crawl ducts in one storey's ceiling void (between its ceiling and the floor above).</summary>
@@ -62,11 +57,11 @@ namespace Stealth.Level
         public static Vector2Int CellOf(Vector3 p) => new(Mathf.FloorToInt(p.x / Res), Mathf.FloorToInt(p.z / Res));
 
         /// <summary>Plans the ducts of every storey into <see cref="LevelLayout.Vents"/>.</summary>
-        public static void Plan(LevelLayout l, float coverage, float closedChance = 0f, float climbChance = 0f)
+        public static void Plan(LevelLayout l, float coverage, float closedChance = 0f)
         {
             l.Vents.Clear();
             var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.Vents, 0));
-            for (int f = 0; f < l.Floors; f++) l.Vents.Add(PlanFloor(l, f, coverage, rng, climbChance));
+            for (int f = 0; f < l.Floors; f++) l.Vents.Add(PlanFloor(l, f, coverage, rng));
             // some lids are screwed shut (own stream): never the one over the room the team arrives in
             var lids = new System.Random(LevelRandom.Mix(l.Seed, Salt.VentLids, 0));
             foreach (var net in l.Vents)
@@ -75,7 +70,6 @@ namespace Stealth.Level
                     var g = net.Grates[i];
                     bool arrival = net.Floor == 0 && i == 0; // the tree's root: the lobby's grate (or the one nearest it)
                     g.Closed = !arrival && lids.NextDouble() < closedChance;
-                    if (arrival) g.ClimbDir = -1; // never a way up in the room the team arrives in
                     net.Grates[i] = g;
                 }
         }
@@ -183,9 +177,6 @@ namespace Stealth.Level
             return true;
         }
 
-        /// <summary>The side of a climb's step (<see cref="DuctGrate.ClimbDir"/>) as a direction.</summary>
-        public static Vector3 ClimbSide(int dir) => dir switch { 0 => Vector3.right, 1 => Vector3.left, 2 => Vector3.forward, _ => Vector3.back };
-
         /// <summary>Half a ceiling lamp's fixture (two panels, 1.24 × 1.28 m) and the gap a grate keeps from it.</summary>
         public const float LampHalf = 0.65f, LampGap = 0.15f;
         /// <summary>The same for a ceiling grid's small panel (0.58 × 0.56 m).</summary>
@@ -237,105 +228,8 @@ namespace Stealth.Level
             return false;
         }
 
-        /// <summary>
-        /// A climb fits under a grate at <paramref name="c"/> with its desk on side <paramref name="dir"/>: the stack, the
-        /// desk and an aisle in front of the desk all on the room's floor, away from its doors.
-        /// </summary>
-        /// <summary>
-        /// Rooms that never get a way up: the walkways (corridors, halls, the lobby), the exit's room (its hatch), the robots'
-        /// rooms (control, charging: their consoles and docks), storage, the workshop and its booth, a hospital unit's clean and
-        /// dirty utilities (shelving and a sluice, nothing chest-high to stand on), the hostage's room, the prison.
-        /// </summary>
-        static bool NoClimb(LevelLayout l, PlanRoom r)
+        static VentNet PlanFloor(LevelLayout l, int f, float coverage, System.Random rng)
         {
-            if (r.Type is RoomType.Corridor or RoomType.Hall or RoomType.Lobby or RoomType.ControlRoom or RoomType.ChargingStation
-                or RoomType.Storage or RoomType.Workshop or RoomType.PaintBooth or RoomType.CleanUtility or RoomType.DirtyUtility or RoomType.Prison) return true;
-            if (l.ExitRoom == r.Id || r.Claim is BriefClaim.Charging or BriefClaim.MainJob) return true;
-            foreach (var p in l.Props)
-                if (p.Kind is PropKind.Cage or PropKind.Hatch or PropKind.ShaftHatch && l.Plan.RoomAt(p.Position + Vector3.up * 0.3f)?.Id == r.Id) return true;
-            return false;
-        }
-
-        static bool ClimbFits(LevelLayout l, int f, PlanRoom r, Vector2 c, int dir, StairGrid near)
-        {
-            var s = ClimbSide(dir);
-            var side = new Vector2(s.x, s.z);
-            var across = new Vector2(-side.y, side.x);
-            for (float a = -0.75f; a <= 2.6f; a += 0.25f)
-                for (float b = -1.0f; b <= 1.0f; b += 0.25f)
-                {
-                    var q = c + side * a + across * b;
-                    if (l.Plan.SpaceAt(f, q) != r.Id || near.Near(q)) return false;
-                }
-            // clear of the room's middle (its patrol stop is kept free) and of the facade (the top is chest-high: not before a window)
-            var mid = new Vector2(r.Center.x, r.Center.z);
-            for (float a = -0.5f; a <= 1.8f; a += 0.45f)
-            {
-                var q = c + side * a;
-                if ((q - mid).magnitude < 1.3f) return false;
-                foreach (var o in new[] { Vector2.right, Vector2.left, Vector2.up, Vector2.down })
-                    if (l.Plan.SpaceAt(f, q + o * 1.2f) < 0 && !l.Plan.IsInside(q + o * 1.2f)) return false;
-            }
-            foreach (var d in l.Doorways)
-            {
-                if (d.Floor != f || (d.RoomA != r.Id && d.RoomB != r.Id)) continue;
-                var dp = new Vector2(d.Position.x, d.Position.z);
-                for (float a = 0f; a <= 2.2f; a += 0.55f)
-                    if ((c + side * a - dp).magnitude < 1.9f) return false; // clear of the way in
-            }
-            return true;
-        }
-
-        /// <summary>How far a climb (its crates, its desk, the aisle) keeps from a staircase, metres.</summary>
-        const float ClimbStairMargin = 0.8f;
-
-        /// <summary>
-        /// Whether points of one floor are near a staircase (<see cref="LevelLayout.NearStair"/>), looked up on a grid of a
-        /// quarter metre: a climb tries some hundred points round each cell of a room, all on that grid. A point off the
-        /// grid is worked out as before; the answer is the same either way.
-        /// </summary>
-        sealed class StairGrid
-        {
-            const float Step = 0.25f;
-            readonly LevelLayout m_L;
-            readonly int m_Floor, m_W, m_H;
-            readonly float m_Margin;
-            readonly bool[] m_Near;
-
-            public StairGrid(LevelLayout l, int floor, float margin)
-            {
-                m_L = l;
-                m_Floor = floor;
-                m_Margin = margin;
-                m_W = l.Plan.NX * 2 + 1;
-                m_H = l.Plan.NZ * 2 + 1;
-                m_Near = new bool[m_W * m_H];
-                var areas = new List<Rect>();
-                foreach (var st in l.Stairs)
-                    if (st.Floor == floor || st.Floor + 1 == floor) areas.Add(StairHoles.StairArea(st, margin));
-                if (areas.Count == 0) return;
-                for (int j = 0; j < m_H; j++)
-                    for (int i = 0; i < m_W; i++)
-                    {
-                        var p = new Vector2(i * Step, j * Step);
-                        foreach (var a in areas)
-                            if (a.Contains(p)) { m_Near[j * m_W + i] = true; break; }
-                    }
-            }
-
-            public bool Near(Vector2 q)
-            {
-                int i = Mathf.RoundToInt(q.x / Step), j = Mathf.RoundToInt(q.y / Step);
-                if (i >= 0 && j >= 0 && i < m_W && j < m_H && q.x == i * Step && q.y == j * Step) return m_Near[j * m_W + i];
-                return m_L.NearStair(m_Floor, new Vector3(q.x, LevelLayout.FloorY(m_Floor), q.y), m_Margin);
-            }
-        }
-
-        static VentNet PlanFloor(LevelLayout l, int f, float coverage, System.Random rng, float climbChance = 0f)
-        {
-            var climbRng = new System.Random(LevelRandom.Mix(l.Seed, Salt.VentClimbs, f));
-            StairGrid near = null; // (made when the first climb is tried)
-            var climbs = new Dictionary<int, int>();
             var net = new VentNet { Floor = f };
             var plan = l.Plan;
             int nx = plan.NX / 2, nz = plan.NZ / 2;
@@ -370,26 +264,7 @@ namespace Stealth.Level
                 if (r.Floor != f || r.Levels != 1 || r.Area < 6f || r.Id == l.VaultRoom || r.Id == l.StorageRoom) continue;
                 Vector2Int? best = null;
                 float bestD = float.MaxValue;
-                // some rooms get a way up: a crate stack under the grate, a desk beside it (never the lobby: the team's room)
-                bool climb = climbRng.NextDouble() < climbChance && r.Id != l.LobbyRoom && r.Area >= 12f && !NoClimb(l, r);
                 var box = r.Id < boxes.Length ? boxes[r.Id] : new RectInt(0, 0, 0, 0);
-                if (climb)
-                {
-                    float far = -1f;
-                    for (int x = box.xMin; x < box.xMax; x++)
-                        for (int z = box.yMin; z < box.yMax; z++)
-                        {
-                            var c = new Vector2Int(x, z);
-                            if (!allowed[x, z] || !Inside(plan, f, r.Id, c)) continue;
-                            var m = new Vector2((x + 0.5f) * Res, (z + 0.5f) * Res);
-                            for (int dir = 0; dir < 4; dir++)
-                            {
-                                if (!ClimbFits(l, f, r, m, dir, near ??= new StairGrid(l, f, ClimbStairMargin))) continue;
-                                float score = (float)climbRng.NextDouble() - (m - new Vector2(r.Center.x, r.Center.z)).magnitude * 0.05f;
-                                if (score > far && !Lit(c)) { far = score; best = c; climbs[r.Id] = dir; }
-                            }
-                        }
-                }
                 // just inside its main way in (a walkway anyway: the room's own furniture keeps its middle)
                 var centre = new Vector2(r.Center.x, r.Center.z);
                 foreach (var d in l.Doorways)
@@ -466,10 +341,9 @@ namespace Stealth.Level
             Widen(net, (x, z) => Hollowable(l, f, x, z), grates.Values);
             // the root first: the arrival's grate is index 0
             connected.Remove(root);
-            net.Grates.Add(new DuctGrate { Room = root, Cell = grates[root], Position = CellCenter(grates[root], LevelLayout.FloorY(f) + LevelMetrics.WallHeight), ClimbDir = -1 });
+            net.Grates.Add(new DuctGrate { Room = root, Cell = grates[root], Position = CellCenter(grates[root], LevelLayout.FloorY(f) + LevelMetrics.WallHeight) });
             foreach (int id in connected)
-                net.Grates.Add(new DuctGrate { Room = id, Cell = grates[id], Position = CellCenter(grates[id], LevelLayout.FloorY(f) + LevelMetrics.WallHeight),
-                    ClimbDir = climbs.TryGetValue(id, out var dir) ? dir : -1 });
+                net.Grates.Add(new DuctGrate { Room = id, Cell = grates[id], Position = CellCenter(grates[id], LevelLayout.FloorY(f) + LevelMetrics.WallHeight) });
             return net;
         }
 

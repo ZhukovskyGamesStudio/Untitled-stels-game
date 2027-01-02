@@ -260,113 +260,57 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void SomeGratesHaveAWayUpButNeverTheFirstRoom()
+        public void TheFloorUnderEveryGrateIsFreeToJumpFrom()
         {
-            int climbs = 0, grates = 0;
-            var kinds = new System.Collections.Generic.HashSet<PropKind>();
+            // (user, 2027-01-02: no furniture to climb — one jumps under the grate and pulls oneself up)
+            int grates = 0, taken = 0;
+            string first = "";
             foreach (var l in Houses())
-            {
-                Assert.AreEqual(-1, l.Vents[0].Grates[0].ClimbDir, $"seed {l.Seed}: a way up in the team's first room");
                 foreach (var net in l.Vents)
                     foreach (var g in net.Grates)
                     {
-                        // (a hospital's patient and treatment rooms give their walls to the beds and machines first: ClimbPlacer.Climb)
-                        if (g.Room >= 0 && l.Plan.Rooms[g.Room].Type is RoomType.Ward or RoomType.Operating or RoomType.Imaging or RoomType.NurseStation or RoomType.Morgue or RoomType.Pharmacy or RoomType.IntensiveCare or RoomType.Archive) continue;
                         grates++;
-                        if (g.ClimbDir < 0) continue;
-                        climbs++;
-                        Assert.AreNotEqual(l.LobbyRoom, g.Room, "never in the lobby");
-                        // the room's own furniture: the top right under the grate, the step beside it
-                        var under = new Vector3(g.Position.x, LevelLayout.FloorY(net.Floor), g.Position.z);
-                        var type = l.Plan.Rooms[g.Room].Type;
-                        Assert.IsTrue(ClimbRules.HasClimb(l, type, under, VentPlan.ClimbSide(g.ClimbDir)), $"seed {l.Seed}: half a way up in a {type}");
-                        kinds.Add(ClimbRules.ClimbOf(type).Top);
-                        // (crates only where crates are kept: a plant room — the apartment block's basement has several)
-                        if (ClimbRules.ClimbOf(type).Top == PropKind.CrateStack) Assert.AreEqual(RoomType.Utility, type, "crates only where crates are kept");
-                    }
-            }
-            // (corridors, halls, the lobby, the exit and the robots' rooms never have one; a busy room may have no place for it)
-            // (the whole-room walk check keeps a busy room's way up out more often than it used to; grates clear of the lamps and
-            // the smaller hospitals leave fewer rooms with a place for one: a thirtieth at least)
-            Assert.That(climbs, Is.InRange(grates / 30, grates * 3 / 4), $"{climbs} of {grates} grates have a way up");
-            Assert.GreaterOrEqual(kinds.Count, 3, "not the same pile everywhere: " + string.Join(", ", kinds));
-        }
-
-        /// <summary>The highest solid top of a piece at a point of its own floor plan (0: nothing there).</summary>
-        static float TopAt(GameObject go, float x, float z)
-        {
-            float top = 0f;
-            foreach (var c in go.GetComponentsInChildren<Collider>())
-                if (!c.isTrigger && c.Raycast(new Ray(go.transform.position + new Vector3(x, 4f, z), Vector3.down), out var hit, 5f)) top = Mathf.Max(top, hit.point.y - go.transform.position.y);
-            return top;
-        }
-
-        [Test]
-        public void EveryRoomsWayUpCanBeClimbed()
-        {
-            var art = TestAssets.LevelArt;
-            const float jump = 1.05f;
-            foreach (RoomType type in System.Enum.GetValues(typeof(RoomType)))
-            {
-                var set = ClimbRules.ClimbOf(type);
-                float Height(PropKind kind, float at)
-                {
-                    var prefab = art.Prop(kind);
-                    Assert.IsNotNull(prefab, $"{type}: no {kind}");
-                    var go = Object.Instantiate(prefab, new Vector3(700f, 0f, 700f), Quaternion.identity);
-                    try
-                    {
-                        Physics.SyncTransforms();
-                        // most of what is under the feet (a bench's slats have gaps between them)
-                        var tops = new System.Collections.Generic.List<float>();
-                        for (float x = -0.2f; x <= 0.21f; x += 0.08f)
-                            for (float z = -0.14f; z <= 0.15f; z += 0.07f) tops.Add(TopAt(go, at + x, z));
-                        tops.Sort();
-                        return tops[tops.Count / 2];
-                    }
-                    finally { Object.DestroyImmediate(go); }
-                }
-                // (a desk's middle holds its screen: beside it)
-                float step = Height(set.Step, set.Step is PropKind.Desk or PropKind.DoctorDesk or PropKind.WorkTable or PropKind.ReadingTable ? 0.55f : 0f);
-                if (set.Top == PropKind.CrateStack) continue; // as it always was
-                float top = Height(set.Top, 0.1f);
-                Assert.That(step, Is.InRange(0.4f, 1.0f), $"{type}: from the floor onto the {set.Step}");
-                Assert.LessOrEqual(top - step, jump - 0.05f, $"{type}: from the {set.Step} onto the {set.Top}");
-                // under the room's ceiling (user, 2026-12-14: nobody got up): a standing jump from the floor lands on the step
-                // and the player stands there; from the step the jump is tucked (PlayerMotor.TuckHeadroom), crouched over the top
-                float ceiling = LevelMetrics.WallHeight, stand = Player.PlayerController.StandHeight, crouch = Player.PlayerController.CrouchHeight;
-                Assert.LessOrEqual(step, ceiling - stand - 0.02f, $"{type}: standing on the {set.Step} ({step:0.00} m) under the ceiling");
-                Assert.Less(ceiling - stand - step, Player.PlayerMotor.TuckHeadroom, $"{type}: the jump from the {set.Step} is tucked");
-                Assert.LessOrEqual(top, Mathf.Min(step + jump, ceiling - crouch) - 0.03f, $"{type}: a tucked jump from the {set.Step} clears the {set.Top} ({top:0.00} m)");
-                Assert.IsTrue(VentGrate.IntoDuct(new Vector3(0f, top + jump, 0f), new Vector3(0f, LevelMetrics.WallHeight, 0f), true, true), $"{type}: from the {set.Top} ({top:0.00} m) into the duct");
-                Assert.Less(top + 1.1f, LevelMetrics.WallHeight, $"{type}: crouched on the {set.Top}, under the ceiling");
-                // the pieces stand side by side: touching, not in one another, the top under the grate
-                foreach (bool flip in new[] { false, true })
-                {
-                    var pieces = ClimbRules.ClimbPieces(type, Vector3.zero, Vector3.right, flip);
-                    for (int i = 0; i < pieces.Count; i++)
-                        for (int j = 0; j < i; j++)
+                        var hole = new Rect(g.Position.x - 0.35f, g.Position.z - 0.35f, 0.7f, 0.7f);
+                        foreach (var p in l.Props)
                         {
-                            var a = PropFootprints.FootAt(pieces[i].kind, pieces[i].pos, pieces[i].yaw);
-                            var b = PropFootprints.FootAt(pieces[j].kind, pieces[j].pos, pieces[j].yaw);
-                            a = new Rect(a.x + 0.005f, a.y + 0.005f, a.width - 0.01f, a.height - 0.01f);
-                            Assert.IsFalse(a.Overlaps(b), $"{type}: {pieces[i].kind} in {pieces[j].kind}");
+                            if (LevelLayout.FloorOf(p.Position.y + 0.1f) != net.Floor || !PropFootprints.InTheWay(p.Kind) || !PropFootprints.Foot.ContainsKey(p.Kind)) continue;
+                            if (!PropFootprints.FootAt(p.Kind, p.Position, p.RotationY).Overlaps(hole)) continue;
+                            taken++;
+                            if (first == "") first = $"{p.Kind} in a {l.Plan.Rooms[g.Room].Type}, seed {l.Seed}";
+                            break;
                         }
-                    Assert.Less(Mathf.Abs(pieces[pieces.Count - 1].pos.x), 1.6f, $"{type}: the step within reach");
-                }
-            }
+                    }
+            Assert.Greater(grates, 100);
+            Assert.LessOrEqual(taken, grates / 50, $"furniture under {taken} of {grates} grates: {first}…");
         }
 
         [Test]
-        public void ACrouchedJumpFromTheCratesGetsIntoTheDuct()
+        public void EveryOpenGrateOfABuiltHouseLetsAJumpingPlayerIn()
         {
-            var grate = new Vector3(0f, LevelMetrics.WallHeight, 0f);
-            float crates = 1.3f, jump = 1.05f; // (the lowest top: a filing cabinet)
-            Assert.IsTrue(VentGrate.IntoDuct(new Vector3(0.1f, crates + jump, 0f), grate, true, true), "the top of the jump from the crates");
-            Assert.IsFalse(VentGrate.IntoDuct(new Vector3(0.1f, crates + jump, 0f), grate, false, true), "standing: the head bumps");
-            Assert.IsFalse(VentGrate.IntoDuct(new Vector3(0.1f, 0.92f + jump, 0f), grate, true, true), "from the step: too low");
-            Assert.IsFalse(VentGrate.IntoDuct(new Vector3(0.8f, crates + jump, 0f), grate, true, true), "beside the hole");
-            Assert.IsFalse(VentGrate.IntoDuct(new Vector3(0f, crates + jump, 0f), grate, true, false), "falling back down");
+            try
+            {
+                int open = 0;
+                foreach (var l in new[] { TestHouses.First(HouseKind.Hospital, 1, seed => 1 + seed % 4)[0], TestHouses.Get(99991, 4) })
+                {
+                    ActiveLevel.Load(l, TestAssets.LevelArt);
+                    Physics.SyncTransforms();
+                    foreach (var g in ActiveLevel.Root.GetComponentsInChildren<VentGrate>())
+                    {
+                        if (!g.Open) continue;
+                        open++;
+                        var feet = g.transform.position + Vector3.down * LevelMetrics.WallHeight;
+                        Assert.AreEqual(Player.PullUpOffer.Jump, PullUpSpot.At(feet, Vector3.forward, Player.PlayerController.StandHeight, out _), $"seed {l.Seed}: under the grate at {feet}");
+                        foreach (var facing in new[] { Vector3.forward, Vector3.left })
+                        {
+                            Assert.AreEqual(Player.PullUpOffer.Grab, PullUpSpot.At(feet + Vector3.up * 0.8f, facing, Player.PlayerController.StandHeight, out var spot), $"seed {l.Seed}: jumping at {feet}");
+                            Assert.Greater(Mathf.Max(Mathf.Abs(spot.Into.x - g.transform.position.x), Mathf.Abs(spot.Into.z - g.transform.position.z)), VentPlan.Res / 2f + 0.15f, "set down beside the hole, not over it");
+                            Assert.Less(Vector3.Distance(spot.Hand(true), spot.Hand(false)), 0.6f);
+                        }
+                    }
+                }
+                Assert.Greater(open, 5);
+            }
+            finally { ActiveLevel.Clear(); }
         }
     }
 }

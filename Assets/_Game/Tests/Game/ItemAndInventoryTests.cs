@@ -228,22 +228,30 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void ToolsHaveColoursNoLootHas()
+        public void AThingsColourIsItsTypeNotItsWorth()
         {
-            var tools = new[] { ItemCatalog.Key, ItemCatalog.Stun, ItemCatalog.Speaker };
-            foreach (var t in tools)
-                for (int c = 0; c < ItemCatalog.Colors.Length; c++)
-                {
-                    var tool = ItemCatalog.UiColor(t, c);
-                    Assert.AreEqual(tool, ItemCatalog.UiColor(t, 0), "a tool looks the same whatever colour it was spawned with");
-                    foreach (var loot in ItemCatalog.Colors)
-                        Assert.Greater(Mathf.Abs(tool.r - loot.Color.r) + Mathf.Abs(tool.g - loot.Color.g) + Mathf.Abs(tool.b - loot.Color.b), 0.45f,
-                            $"{ItemCatalog.Shapes[t].Id} is told apart from {loot.Name} loot");
-                }
-            for (int a = 0; a < tools.Length; a++)
-                for (int b = a + 1; b < tools.Length; b++)
-                    Assert.AreNotEqual(ItemCatalog.UiColor(tools[a], 0), ItemCatalog.UiColor(tools[b], 0));
-            Assert.AreEqual(ItemCatalog.Colors[3].Color, ItemCatalog.UiColor(0, 3), "loot keeps the colour of its value");
+            Assert.AreEqual(ItemType.Loot, ItemTypes.Of(ItemCatalog.Book));
+            Assert.AreEqual(ItemType.Loot, ItemTypes.Of(ItemCatalog.Canister), "the dearest loot is still loot");
+            Assert.AreEqual(ItemType.Hand, ItemTypes.Of(ItemCatalog.Flashlight));
+            Assert.AreEqual(ItemType.Hand, ItemTypes.Of(ItemCatalog.Speaker), "thrown: from the hand");
+            Assert.AreEqual(ItemType.Special, ItemTypes.Of(ItemCatalog.Key), "held too, but a job's");
+            Assert.AreEqual(ItemType.Special, ItemTypes.Of(ItemCatalog.Reactor));
+            for (int s = 0; s < ItemCatalog.Shapes.Length; s++)
+            {
+                string id = ItemCatalog.Shapes[s].Id;
+                if (ItemCatalog.WornOn(s) != WearSlot.None) Assert.AreEqual(ItemType.Worn, ItemTypes.Of(s), id);
+                else if (ItemCatalog.Holdable(s)) Assert.AreNotEqual(ItemType.Loot, ItemTypes.Of(s), id + ": the hand can use it");
+                if (ItemTypes.Of(s) == ItemType.Loot) Assert.IsFalse(ItemCatalog.Interactive(s), id + " does something: not mere loot");
+            }
+        }
+
+        [Test]
+        public void TheFourTypesAreToldApart()
+        {
+            var colours = new[] { ItemCatalog.Book, ItemCatalog.Flashlight, ItemCatalog.Boots, ItemCatalog.Key }.Select(s => ItemTypes.ColorOf(s)).ToArray();
+            for (int a = 0; a < colours.Length; a++)
+                for (int b = a + 1; b < colours.Length; b++)
+                    Assert.Greater(Mathf.Abs(colours[a].r - colours[b].r) + Mathf.Abs(colours[a].g - colours[b].g) + Mathf.Abs(colours[a].b - colours[b].b), 0.25f, $"{a} and {b}");
         }
     }
 }

@@ -39,14 +39,13 @@ namespace Stealth.Tests
         }
 
         [Test]
-        public void ThePiecesAreModelsThatExistTheMapsFlatAndTheWaysUpAreLeftAlone()
+        public void ThePiecesAreModelsThatExistAndTheMapsFlatIsLeftAlone()
         {
             foreach (var l in TestHouses.Corpus(12))
                 foreach (var p in l.Props)
                 {
                     if (p.Look == PropLooks.Works) continue;
                     CollectionAssert.Contains(PropLooks.Of(p.Kind).ToList(), p.Look, $"{p.Kind}: no such model");
-                    Assert.IsFalse(l.IsClimbPiece(p.Position), $"house {l.Seed}: a step of a way up, {p.Kind}");
                     foreach (var note in l.SealedNotes)
                         if (ContainerLooks.LiesOn(p, note.Note, out _)) Assert.IsTrue(PropLooks.HasRoom(p.Kind, p.Look), $"house {l.Seed}: a hatch code's note under what fell on {p.Kind}{PropLooks.Suffix(p.Look)}");
                     if (ContainerLooks.Laden(l, p)) Assert.IsTrue(PropLooks.HasRoom(p.Kind, p.Look), $"house {l.Seed}: things lie on {p.Kind}{PropLooks.Suffix(p.Look)}, which has no room for them");

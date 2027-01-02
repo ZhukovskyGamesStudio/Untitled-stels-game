@@ -644,7 +644,7 @@ namespace Stealth.EditorTools
             return Used(a, lights, lights, new Vector3(0.25f, 0f, 0.95f), 0.1f, _ => { });
         }
 
-        /// <summary>A ceiling grate's lid let down by the palm, off a chest-high piece under it, the right hand busy with its screwdriver.</summary>
+        /// <summary>A ceiling grate's lid let down by the palm, the right hand busy with its screwdriver.</summary>
         static System.Action<float> CeilingGrate(Actor a, List<GameObject> set, Material wall)
         {
             const float ceiling = 2.8f, stand = 0.9f;

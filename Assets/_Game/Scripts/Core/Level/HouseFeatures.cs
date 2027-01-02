@@ -104,6 +104,11 @@ namespace Stealth.Level
             var rng = new System.Random(LevelRandom.Mix(l.Seed, Salt.ShelterMap, 0));
             int pick = rng.Next(flats.Count), k = 0;
             foreach (int f in flats) { if (k++ == pick) { l.MapFlat = f; break; } }
+            // (he hid it in a cupboard: a flat whose furniture left no room for one is not his)
+            var hidden = new SortedSet<int>();
+            foreach (var p in l.Props) if (p.Kind is PropKind.Wardrobe or PropKind.Dresser or PropKind.ShoeCabinet) hidden.Add(FlatAt(l, p.Position));
+            hidden.IntersectWith(flats);
+            if (hidden.Count > 0) while (!hidden.Contains(l.MapFlat)) l.MapFlat = l.MapFlat >= hidden.Max ? hidden.Min : l.MapFlat + 1;
             PlanRoom best = null;
             foreach (var r in l.Rooms)
             {

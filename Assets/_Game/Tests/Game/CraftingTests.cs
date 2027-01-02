@@ -122,9 +122,6 @@ namespace Stealth.Tests
                     for (int k = 0; k < ItemCatalog.Colors.Length; k++)
                         StringAssert.DoesNotContain(ItemCatalog.ColorName(k), tip, $"{ItemCatalog.Shapes[s].Id}: no colour in «{tip}»");
                 }
-            // the "?" of a blueprint sits on the colour of the rarity of what it makes
-            Assert.AreEqual(ItemCatalog.Colors[ItemCatalog.Rarity(ItemCatalog.ChessDetector)].Color, ItemCatalog.RarityColor(ItemCatalog.ChessDetector));
-            Assert.AreEqual(ItemCatalog.Colors[0].Color, ItemCatalog.RarityColor(ItemCatalog.Key), "no rarity: the first colour");
         }
 
         [Test]

@@ -160,11 +160,11 @@ namespace Stealth.Level
             var l = h.L;
             l.HiddenRoom = HouseFeatures.HideRoom(l, h.Features);
             if (l.HiddenRoom < 0) return;
-            // an illusion wall may now be where a high vent's desks would stand: that vent stays low (no desk in front of the way in)
+            // an illusion wall may now be where one would stand before a high vent: that vent stays low
             for (int i = 0; i < l.Plan.Openings.Count; i++)
             {
                 var o = l.Plan.Openings[i];
-                if (!o.High || DesksFit(l, o)) continue;
+                if (!o.High || RoomBefore(l, o)) continue;
                 o.High = false;
                 l.Plan.Openings[i] = o;
             }
@@ -230,7 +230,6 @@ namespace Stealth.Level
             var off = l.Cellar.ToLocal(l.ExitHatchPosition);
             var up = l.Cellar.Dir(new Vector3(0f, 0f, off.z >= 0f ? 1f : -1f));
             furnisher.Put(exit, PropKind.Hatch, l.ExitHatchPosition, Mathf.Atan2(up.x, up.z) * Mathf.Rad2Deg);
-            furnisher.PlaceVentDesks();
             l.PlayerSpawns.AddRange(Basement.Spawns(l.Cellar));
         }
 
@@ -265,14 +264,15 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// The crawl ducts over the ceilings (the arrival room to the exit room first); a grate is climbed from anywhere
-        /// within reach, so the furniture stays where it would be (VentGrate finds a free spot to drop down to).
+        /// The crawl ducts over the ceilings (the arrival room to the exit room first); the floor under each grate stays free:
+        /// one jumps there and pulls oneself up by its edge (<see cref="Stealth.Player.PullUp"/>).
         /// </summary>
         static void Ducts(House h)
         {
             var b = h.Building;
-            VentPlan.Plan(h.L, b.VentCoverage, b.ClosedGrateChance, b.ClimbChance);
-            PlaceClimbs(h.L, h.Furnisher);
+            VentPlan.Plan(h.L, b.VentCoverage, b.ClosedGrateChance);
+            foreach (var net in h.L.Vents)
+                foreach (var g in net.Grates) h.Furnisher.Reserve(net.Floor, g.Position, UnderGrate);
         }
 
         /// <summary>
@@ -303,7 +303,6 @@ namespace Stealth.Level
             watch.Restart();
             furnisher.EnsureWalkable();
             if (furnisher.RestoreFridges()) furnisher.EnsureWalkable(); // every kitchen keeps its one fridge
-            DropFailedClimbs(l);
             HouseFeatures.ShelveTreasure(l); // the vault's treasure onto its cash shelves, off the floor
             Timing.Walk += watch.ElapsedMilliseconds;
             ChargingRooms.Docks(l);
@@ -348,9 +347,9 @@ namespace Stealth.Level
             HouseFeatures.PointOfInterest(l);
             HouseFeatures.FinishObjective(l);
             ConspiracyRoom.Finish(l, l.ItemSpots); // (its notes before the safes': theirs take the spots left)
+            LiveFloorPlan.LetGo(l, h.Security.Wards.LiveFloorDash); // (the furniture stands as it will)
             HouseFeatures.PlanShelterMap(l);
             SafeCodes.Plan(l, f); // (last: the safes stand where they will, the notes take spots the others left)
-            DropFailedClimbs(l); // (and anything since that changed their pieces)
         }
 
         /// <summary>Which containers open and which only look like it (<see cref="ContainerLooks"/>); the rooms test keeps them all.</summary>
@@ -376,8 +375,8 @@ namespace Stealth.Level
         }
 
         /// <summary>
-        /// Some vents go up under the ceiling (own stream: the rest of the house does not shift) — only where the crates
-        /// under them fit on both sides: inside the rooms, clear of stairs.
+        /// Some vents go up under the ceiling (own stream: the rest of the house does not shift) — only where
+        /// the floor before them is free on both sides: inside the rooms, clear of stairs.
         /// </summary>
         static void RaiseVents(LevelLayout l, BuildingSettings b)
         {
@@ -387,36 +386,39 @@ namespace Stealth.Level
             {
                 var o = plan.Openings[i];
                 bool roll = rng.NextDouble() < b.HighVentChance; // one roll per opening, used or not
-                if (o.Kind != EdgeType.Vent || !roll || !DesksFit(l, o)) continue;
+                if (o.Kind != EdgeType.Vent || !roll || !RoomBefore(l, o)) continue;
                 o.High = true;
                 plan.Openings[i] = o;
             }
         }
 
+        /// <summary>Half the square of floor kept free under a grate, metres: a body and a little — every bit more costs small wards a bed.</summary>
+        const float UnderGrate = 0.42f;
+
         /// <summary>
-        /// A desk can stand under a high vent on both sides, with room in front of it to climb on: inside one room that is
-        /// not a corridor (they stay bare) nor the intensive care (only its own pieces there), clear of stairs and of every other opening's doorway space.
+        /// One can stand before a high vent on both sides and pull oneself up into it: the floor there is inside one room that
+        /// is not a corridor (its pipes and trays run up there), clear of stairs and of every other opening's doorway space.
         /// </summary>
-        public static bool DesksFit(LevelLayout l, PlanOpening o)
+        public static bool RoomBefore(LevelLayout l, PlanOpening o)
         {
             var plan = l.Plan;
             var w = plan.Walls[o.Wall];
             if (w.Exterior || w.Railing || w.Shaped) return false;
             var mid = w.At(o.At);
             var n = new Vector2(-w.Dir.y, w.Dir.x);
-            float face = LevelMetrics.WallThickness / 2f, reach = LevelMetrics.VentDeskReach + LevelMetrics.VentDeskAisle;
+            float face = LevelMetrics.WallThickness / 2f;
             foreach (float side in new[] { -1f, 1f })
             {
                 PlanRoom room = null;
-                for (float depth = 0.1f; depth <= reach + 0.01f; depth += 0.25f)
+                for (float depth = 0.1f; depth <= LevelMetrics.HighVentFront; depth += 0.25f)
                     foreach (float along in new[] { -0.85f, -0.4f, 0f, 0.4f, 0.85f })
                     {
                         var p = mid + n * (side * (face + depth)) + w.Dir * along;
                         var p3 = new Vector3(p.x, LevelLayout.FloorY(w.Floor) + 0.1f, p.y);
                         var here = plan.RoomAt(p3);
-                        if (here == null || here.Type is RoomType.Corridor or RoomType.IntensiveCare || plan.FromBrief && RoomTraits.OneDoor(here.Type) || (room != null && here != room) || l.NearStair(w.Floor, p3, 0.3f)) return false;
+                        if (here == null || here.Type is RoomType.Corridor || plan.FromBrief && RoomTraits.OneDoor(here.Type) || (room != null && here != room) || l.NearStair(w.Floor, p3, 0.3f)) return false;
                         room = here;
-                        // the space a doorway keeps free (Furnisher): a desk there would block the door
+                        // the space a doorway keeps free (Furnisher): one would stand in the door's way
                         foreach (var other in plan.Openings)
                         {
                             if (other.Wall == o.Wall && Mathf.Abs(other.At - o.At) < 0.01f) continue;
@@ -457,35 +459,6 @@ namespace Stealth.Level
                     Street = op.Street,
                 });
             }
-        }
-
-        /// <summary>
-        /// The ways up into the ducts (<see cref="DuctGrate.ClimbDir"/>): handed to the furnisher, which sets them first in
-        /// their room — a chest-high piece right under the grate and a step along its side (ClimbRules.ClimbOf) — checked like any
-        /// group (no overlap, the room still walkable). <see cref="DropFailedClimbs"/> after the furniture.
-        /// </summary>
-        static void PlaceClimbs(LevelLayout l, Furnisher furnisher)
-        {
-            foreach (var net in l.Vents)
-                foreach (var g in net.Grates)
-                    // (not in the rooms whose walls their own pieces need: a ward's beds, a theatre's and an X-ray room's equipment)
-                    if (g.ClimbDir >= 0)
-                        furnisher.Climbs[g.Room] = (new Vector3(g.Position.x, LevelLayout.FloorY(net.Floor), g.Position.z), VentPlan.ClimbSide(g.ClimbDir));
-        }
-
-        /// <summary>A climb whose pieces did not fit (or were taken out by the walkability check) is no way up.</summary>
-        static void DropFailedClimbs(LevelLayout l)
-        {
-            foreach (var net in l.Vents)
-                for (int i = 0; i < net.Grates.Count; i++)
-                {
-                    var g = net.Grates[i];
-                    if (g.ClimbDir < 0) continue;
-                    var under = new Vector3(g.Position.x, LevelLayout.FloorY(net.Floor), g.Position.z);
-                    if (g.Room >= 0 && ClimbRules.HasClimb(l, l.Plan.Rooms[g.Room].Type, under, VentPlan.ClimbSide(g.ClimbDir))) continue;
-                    g.ClimbDir = -1;
-                    net.Grates[i] = g;
-                }
         }
     }
 }

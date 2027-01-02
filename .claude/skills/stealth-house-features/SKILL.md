@@ -23,7 +23,7 @@ Tests — `HouseFeatureTests.EveryLocationHasItsPointOfInterest`, `HospitalTests
 neighbor; `LevelArt.IllusionBlock` — a wall without a collider with a NotWalkable volume; the map and `HousePlan.SightShare` do not see through it;
 the robot walkability check does not require it). **Key doors** (`KeyDoors`: the door is the only way into 1–3 rooms; the key is an item
 `ItemCatalog.Key` in another room, only on an open surface (`HouseFeatures.OnOpenTop`: a desk, a counter, a bench; not in a cabinet and not on a shelf of shelving) or on the floor; `AutoDoor.NeedsKey`, `KeyLock`). **Crates** (`Crates`: shelving/pallet/boxes → `SearchCrate`,
-the contents `GameManager.CrateContents`, key `OpenKeys.Crate`). Tools are special forms of `ItemCatalog` (in the inventory they have their own colors that loot does not have: `ItemCatalog.UiColor`)
+the contents `GameManager.CrateContents`, key `OpenKeys.Crate`). Tools are special forms of `ItemCatalog` (in the inventory a thing wears the color of its type: `ItemTypes`)
 (`LootShapes` = 8; `Diamond`, `Key`, `Stun`, `Speaker`, `CageKey`; they burn into fuel at the price of gray; the keys, the cage key (1×2) and the stunner
 work only from the hand — `PlayerInventory.Holds/TakeHeldServer`; the keys are real models, like the shovel, `ItemCatalog.KeyScale`): a thrown speaker (`WorldItem.PlayServer`, replicated by
 `WorldItemNet`) calls the nearest robot (`GameManager.Features.UpdateLures`), which switches it off; the stunner — `GameAction.Gadget` (X) →

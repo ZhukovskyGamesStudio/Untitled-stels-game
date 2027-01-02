@@ -23,7 +23,7 @@ namespace Stealth.EditorTools
     public static class InventoryScreenBuilder
     {
         /// <summary>
-        /// The backpack as the reference draws it: a leather bag with a steel tray where the grid is, the total etched beside
+        /// The backpack open, seen from above, the grid on its lining; the total etched beside
         /// the quick slots above it (keys 1–3), the hand's slot right of it, the belt bag's grid on a plate left of it; the
         /// body panel at the screen's right while the inventory is open — the blueprint with its hurt marks and the head,
         /// belt and feet slots.
@@ -66,16 +66,16 @@ namespace Stealth.EditorTools
             ui.Grid = R(ui.Panel, "Grid", BottomCenter, TopCenter, Vector2.zero, new Vector2(gw, gh));
             ui.Grid.pivot = TopLeft;
             ui.Grid.anchoredPosition = new Vector2(-gw / 2f, pad + gh);
-            // the pockets pressed into the bag's tray, always there under the things (the reference's grid)
+            // the lining's cells, always there under the things
             for (int y = 0; y < InventoryLayout.Height; y++)
                 for (int x = 0; x < InventoryLayout.Width; x++)
                     if (InventoryLayout.IsCell(x, y))
-                        MetalBuilder.Pocket(R(ui.Grid, $"Pocket_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)));
+                        MetalBuilder.BagCell(R(ui.Grid, $"Pocket_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c, -y * c), new Vector2(c, c)));
             var cells = new List<Image>();
             for (int y = 0; y < InventoryLayout.Height; y++)
                 for (int x = 0; x < InventoryLayout.Width; x++)
                     if (InventoryLayout.IsCell(x, y))
-                        cells.Add(Img(R(ui.Grid, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.Glow.A(0f)));
+                        cells.Add(Img(R(ui.Grid, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.FreeCell.A(0f)));
             ui.Cells = cells.ToArray();
             ui.ItemLayer = Stretch(ui.Grid, "Items");
             ui.ItemLayer.pivot = TopLeft;
@@ -87,18 +87,17 @@ namespace Stealth.EditorTools
             var belt = R(ui.Grid, "Belt", TopLeft, TopLeft, new Vector2(InventoryUI.BeltUi * c, 0f), new Vector2(bs * c, bs * c));
             belt.pivot = TopLeft;
             belt.anchoredPosition = new Vector2(InventoryUI.BeltUi * c, 0f);
-            // the plate reaches above the grid for its label (below it would leave the screen)
+            // the pouch reaches above the grid for its label (below it would leave the screen)
             var beltPlate = R(belt, "Background", Center, Center, new Vector2(0, 12), new Vector2(bs * c + 28, bs * c + 52));
-            MetalBuilder.Plate(beltPlate);
+            MetalBuilder.PouchFrame(beltPlate);
             beltPlate.SetAsFirstSibling();
-            MetalBuilder.Well(R(belt, "Tray", Center, Center, Vector2.zero, new Vector2(bs * c + 6, bs * c + 6)));
             for (int y = 0; y < bs; y++)
                 for (int x = 0; x < bs; x++)
-                    MetalBuilder.Pocket(R(belt, $"Pocket_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)));
+                    MetalBuilder.BagCell(R(belt, $"Pocket_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c, -y * c), new Vector2(c, c)));
             var beltCells = new List<Image>();
             for (int y = 0; y < bs; y++)
                 for (int x = 0; x < bs; x++)
-                    beltCells.Add(Img(R(belt, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.Glow.A(0.06f)));
+                    beltCells.Add(Img(R(belt, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.FreeCell.A(0f)));
             var beltLabel = MetalBuilder.Caption(R(belt, "Label", TopCenter, BottomCenter, new Vector2(0, 4), new Vector2(bs * c, 20)), L("inventory.belt"), 13, TextAnchor.MiddleCenter);
             beltLabel.resizeTextForBestFit = true;
             beltLabel.resizeTextMinSize = 9;
@@ -207,7 +206,7 @@ namespace Stealth.EditorTools
             var cells = new List<Image>();
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
-                    cells.Add(Img(R(grid, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.Glow.A(0f)));
+                    cells.Add(Img(R(grid, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.FreeCell.A(0f)));
             ui.BenchGrid = grid;
             ui.BenchCells = cells.ToArray();
             ui.BenchItems = Stretch(grid, "Items");
@@ -280,7 +279,7 @@ namespace Stealth.EditorTools
                         MetalBuilder.Pocket(R(grid, $"Pocket_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)));
                 for (int y = 0; y < rows; y++)
                     for (int x = 0; x < cols; x++)
-                        cells.Add(Img(R(grid, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.Glow.A(0f)));
+                        cells.Add(Img(R(grid, $"Cell_{x}_{y}", TopLeft, TopLeft, new Vector2(x * c + 1, -(y * c + 1)), new Vector2(c - 2, c - 2)), UiPalette.FreeCell.A(0f)));
                 items[k] = Stretch(grid, "Items");
                 items[k].pivot = TopLeft;
                 highlights[k] = Stretch(grid, "Highlights");

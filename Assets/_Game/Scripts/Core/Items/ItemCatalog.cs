@@ -265,9 +265,6 @@ namespace Stealth.Items
         /// <summary>The fixed rarity of a thing (a colour index), -1 if it has none (<see cref="s_Rarity"/>).</summary>
         public static int Rarity(int shape) => shape >= 0 && shape < s_Rarity.Length ? s_Rarity[shape] : -1;
 
-        /// <summary>The colour of a thing's fixed rarity (a blueprint's "?" sits on the colour of what it makes); none — the first colour.</summary>
-        public static Color RarityColor(int shape) => Colors[Mathf.Clamp(Rarity(shape), 0, Colors.Length - 1)].Color;
-
         /// <summary>The rarity of a thing with this colour byte: a blueprint's comes from its recipe (the more to combine, the rarer).</summary>
         public static int RarityOf(int shape, int color) => shape == Blueprint ? CraftBook.Current.BlueprintRarity(color) : Rarity(shape);
 
@@ -560,32 +557,6 @@ namespace Stealth.Items
         /// <summary>Never becomes fuel, not even one by one at the hatch or the hopper: the shelter map.</summary>
         public static bool Unburnable(int shape) => shape == ShelterMap;
 
-        /// <summary>
-        /// The colour a thing is drawn with in the inventory and the stash: loot by its colour (its value), the tools in
-        /// colours no loot has — magenta key, cyan stun, orange speaker — so they never pass for a cube of loot.
-        /// </summary>
-        public static Color UiColor(int shape, int color) => shape switch
-        {
-            Key => KeyColor,
-            Stun => StunColor,
-            Speaker => SpeakerColor,
-            CageKey => CageKeyColor,
-            Flashlight => FlashlightColor,
-            Battery => BatteryColor,
-            ShelterMap => MapColor,
-            Screwdriver => ScrewdriverColor,
-            BeltBag => BeltBagColor,
-            Radio or Keyboard or Tablet => ClassToolColor,
-            Medkit or Coffee or Finder or Boots => StartItemColor,
-            _ when IsCrafted(shape) => CraftedColor,
-            _ => Colors[Mathf.Clamp(RarityOr(shape, color), 0, Colors.Length - 1)].Color,
-        };
-
-        public static readonly Color KeyColor = new(1.00f, 0.25f, 0.80f), StunColor = new(0.10f, 0.95f, 0.95f), SpeakerColor = new(1.00f, 0.32f, 0.02f),
-            CageKeyColor = new(0.55f, 1.00f, 0.15f), FlashlightColor = new(0.95f, 0.78f, 0.25f), BatteryColor = new(0.35f, 0.75f, 0.95f),
-            ScrewdriverColor = new(0.95f, 0.10f, 0.30f), BeltBagColor = new(0.55f, 0.40f, 0.25f), MapColor = new(0.86f, 0.74f, 0.52f),
-            ClassToolColor = new(0.95f, 0.15f, 0.55f), StartItemColor = new(0.15f, 0.85f, 0.75f),
-            CraftedColor = new(1.00f, 0.55f, 0.10f);
         public static int Cells(int shape) => Shapes[shape].Cells.Length;
 
         public static ItemColor[] DefaultColors() => new[]

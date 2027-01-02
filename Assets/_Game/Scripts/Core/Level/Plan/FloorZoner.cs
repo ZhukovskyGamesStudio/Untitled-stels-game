@@ -13,6 +13,11 @@ namespace Stealth.Level
         internal static void ZoneFloor(PlanContext c, int f)
         {
             var g = new FloorCells(c, f);
+            if (c.Final != null)
+            {
+                FinalPlanner.Zone(c, f, g);
+                return;
+            }
             Reserved(c, f, g);
             if (c.Linked != null)
             {

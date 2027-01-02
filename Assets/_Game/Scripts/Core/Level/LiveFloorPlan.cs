@@ -71,6 +71,27 @@ namespace Stealth.Level
             return reached;
         }
 
+        /// <summary>
+        /// Lets go of a live floor nobody could cross or pass by any more: after it was laid a terminal, a main job or a crate may have
+        /// taken or moved the piece one jumps from. The house has none then; the room gets the usual watcher, a motion sensor.
+        /// </summary>
+        internal static void LetGo(LevelLayout l, float dash)
+        {
+            for (int i = l.LiveFloors.Count - 1; i >= 0; i--)
+            {
+                var room = l.Plan.Rooms[l.LiveFloors[i]];
+                if (Crossable(l, room, dash) && Avoidable(l, room)) continue;
+                l.RobotSpawns.RemoveAll(s => s.Kind == RobotKind.LiveFloor); // (a house has one)
+                l.LiveFloors.Clear();
+                bool laser = l.LaserSpots.Exists(s => l.Doorways[s.Doorway].RoomA == room.Id || l.Doorways[s.Doorway].RoomB == room.Id);
+                if (MotionSensorSpot.HasOne(l, room)) return;
+                if (MotionSensorSpot.In(l, room) is Vector3 ceiling)
+                    l.RobotSpawns.Add(new RobotSpawn { Kind = RobotKind.MotionSensor, Floor = room.Floor, Position = ceiling, Rotation = Quaternion.identity });
+                else if (!laser) l.WardedRooms.Remove(room.Id);
+                return;
+            }
+        }
+
         /// <summary>The room can be crossed over its furniture, and one dash from the door is not enough to rob it.</summary>
         public static bool Crossable(LevelLayout l, PlanRoom room, float dash)
         {

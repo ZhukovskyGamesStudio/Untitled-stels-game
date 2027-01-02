@@ -21,5 +21,7 @@ namespace Stealth.Player
         Sit,
         /// <summary>Knocking a piece of furniture open: the take of the blow (<see cref="HitMove"/>), played by its phase (<see cref="HitRules.Phase"/>).</summary>
         Hit,
+        /// <summary>Both hands on the edge of an open grate or a crawl way up in a wall, the body pulling itself in by them (<see cref="PullUp"/>; no take of its own: <see cref="HumanRigEdge"/>).</summary>
+        PullUp,
     }
 }

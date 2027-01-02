@@ -82,8 +82,7 @@ namespace Stealth.Level
                 // a piece of a group, standing on the floor (not on a top or up on a wall), in someone's way, measured the
                 // same by the walk and by the fit, not a piece something is placed on later
                 if (i >= GroupOf.Count || GroupOf[i] < 0 || Mathf.Abs(p.Position.y - LevelLayout.FloorY(floor)) > 0.05f
-                    || PropFootprints.OnWall.Contains(p.Kind) || PropFootprints.Hung.Contains(p.Kind) || !PropFootprints.InTheWay(p.Kind) || Kept.Contains(p.Kind) || !PropFootprints.Foot.ContainsKey(p.Kind)
-                    || Layout.IsClimbPiece(p.Position)) continue;
+                    || PropFootprints.OnWall.Contains(p.Kind) || PropFootprints.Hung.Contains(p.Kind) || !PropFootprints.InTheWay(p.Kind) || Kept.Contains(p.Kind) || !PropFootprints.Foot.ContainsKey(p.Kind)) continue;
                 if (Plan.RoomAt(p.Position + Vector3.up * 0.3f) is not PlanRoom room || !Zoned(room)) continue;
                 // what makes the room that room stays (the meeting room's table, the station's counter): the robots use it
                 // and so does what a room has only one of (its bath, its toilet, its bed, its stove)

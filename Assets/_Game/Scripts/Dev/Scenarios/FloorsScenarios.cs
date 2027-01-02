@@ -403,14 +403,15 @@ namespace Stealth.Dev
         }
 
         /// <summary>
-        /// A vent under the ceiling: from the floor, jump onto the desk under it (holding jump and forward),
-        /// then crouch and walk on — into the duct, through the wall and down the crates on the other side.
+        /// A vent under the ceiling: from the floor take hold of its sill (E) and pull up into it, then crawl on — through
+        /// the wall and down on the other side.
         /// </summary>
         IEnumerator HighVentClimb(LevelLayout l)
         {
             foreach (var d in l.Doorways)
             {
                 if (!d.High) continue;
+                if (Me.IsServer) GameManager.Instance.OpenedKeys.Add(OpenKeys.Crawl(System.Array.IndexOf(l.Doorways.ToArray(), d))); // (its grille off: this is about the climb)
                 var across = d.Rotation * Vector3.forward;
                 var from = d.Position - across * 2.3f + Vector3.up * 0.05f;
                 if (l.RoomAt(from) == null) { across = -across; from = d.Position - across * 2.3f + Vector3.up * 0.05f; }
@@ -421,23 +422,26 @@ namespace Stealth.Dev
                 Me.Motor.SetPitch(10f);
                 yield return new WaitForSeconds(0.3f);
                 float t0 = Time.time, top = 0f;
-                while (Time.time - t0 < 2.2f)
+                while (Time.time - t0 < 3.5f && !Me.PullingUp.Active)
                 {
-                    DevFlags.Autopilot = new PlayerInputState { Move = Vector2.up * 0.6f, Jump = true };
-                    top = Mathf.Max(top, Me.transform.position.y - d.Position.y);
+                    DevFlags.Autopilot = new PlayerInputState { Move = Vector2.up * 0.6f };
+                    DevFlags.AutoInteract = true;
                     yield return null;
                 }
-                float onDesk = Me.transform.position.y - d.Position.y;
-                yield return Shot("high_vent_on_desk");
+                DevFlags.AutoInteract = false;
+                bool held = Me.PullingUp.Active;
+                while (Me.PullingUp.Active) { top = Mathf.Max(top, Me.transform.position.y - d.Position.y); yield return null; }
+                float inside = Me.transform.position.y - d.Position.y;
+                yield return Shot("high_vent_pulled_up");
                 Drive(Vector2.up * 0.7f, crouch: true);
                 yield return new WaitForSeconds(0.6f);
                 yield return Shot("high_vent_in_duct");
                 yield return new WaitForSeconds(3.4f);
                 Release();
                 float beyond = Vector3.Dot(Me.transform.position - d.Position, across);
-                Log($"high vent at {d.Position}: on the desk y={onDesk:0.00} (highest {top:0.00}), through={beyond > 0.3f} ({beyond:0.0} m past the wall), " +
+                Log($"high vent at {d.Position}: took hold={held}, pulled up to y={inside:0.00} (highest {top:0.00}), through={beyond > 0.3f} ({beyond:0.0} m past the wall), " +
                     $"y now {Me.transform.position.y - d.Position.y:0.00}");
-                // looking back at the hole under the ceiling and the desk under it
+                // looking back at the hole under the ceiling
                 LookAtFrom(new Pose(d.Position + across * 3.2f + Vector3.up * 0.05f, Quaternion.LookRotation(-across)), d.Position + Vector3.up * 1.2f);
                 yield return new WaitForSeconds(0.5f);
                 yield return Shot("high_vent_from_the_other_side");
