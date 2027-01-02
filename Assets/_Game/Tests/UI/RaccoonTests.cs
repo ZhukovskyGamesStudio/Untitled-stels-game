@@ -12,7 +12,7 @@ namespace Stealth.Tests
 {
     /// <summary>
     /// The storage mule as a raccoon with a backpack: it leaps up into a grate after a crouch and drops out of one after
-    /// hanging, it is petted only standing on the floor, its backpack grows with the upgrade and carries the stash wrapped
+    /// hanging, it is petted standing on the floor or sat there, its backpack grows with the upgrade and carries the stash wrapped
     /// round it, its charms swing and hang down again, its body plays the take for what the server says it does — and
     /// the prefab is put together so: facing forward, on its paws, the pack on its back, every take in its animator.
     /// </summary>
@@ -231,6 +231,27 @@ namespace Stealth.Tests
             Assert.Less(Vector3.Angle(Vector3.down, tip - pivot), 2f, "it comes to rest hanging down");
         }
 
+        /// <summary>The bottle cap lies on his kerchief: with his breast leant back it slides along it, it does not hang into it.</summary>
+        [Test]
+        public void WhatLiesOnHimNeverSwingsIntoHim()
+        {
+            var lean = Quaternion.Euler(-50f, 0f, 0f);
+            Vector3 rest = lean * Vector3.down, off = lean * Vector3.forward, tip = rest * 0.1f, before = tip, free = tip, freeBefore = tip;
+            for (int i = 0; i < 300; i++)
+            {
+                tip = DangleMath.Step(Vector3.zero, rest, 0.1f, tip, ref before, Physics.gravity, 1f / 60f, off);
+                free = DangleMath.Step(Vector3.zero, rest, 0.1f, free, ref freeBefore, Physics.gravity, 1f / 60f);
+                Assert.GreaterOrEqual(Vector3.Dot(tip, off), -1e-4f, "not into what it lies on");
+                Assert.AreEqual(0.1f, tip.magnitude, 1e-4f);
+            }
+            Assert.Less(Vector3.Dot(free, off), -0.05f, "(a thing that hangs free goes there)");
+            // leant forward it comes away from him and hangs down
+            var forward = Quaternion.Euler(40f, 0f, 0f);
+            tip = before = forward * Vector3.down * 0.1f;
+            for (int i = 0; i < 300; i++) tip = DangleMath.Step(Vector3.zero, forward * Vector3.down, 0.1f, tip, ref before, Physics.gravity, 1f / 60f, forward * Vector3.forward);
+            Assert.Less(Vector3.Angle(Vector3.down, tip), 2f);
+        }
+
         [Test]
         public void CalledItSitsDownWhereItCameAndWaits()
         {
@@ -239,7 +260,7 @@ namespace Stealth.Tests
             Assert.IsFalse(StorageBotRules.SitsDown(true, false, false), "waiting up in a duct");
             Assert.IsFalse(StorageBotRules.SitsDown(true, true, true), "still on its way");
             Assert.AreEqual(StorageBotRules.Take.Sit, StorageBotRules.TakeOf(BotMotion.Sit, false));
-            Assert.AreEqual(StorageBotRules.Take.Pet, StorageBotRules.TakeOf(BotMotion.Sit, true), "petted sitting: the reaction, then sat again");
+            Assert.AreEqual(StorageBotRules.Take.PetSat, StorageBotRules.TakeOf(BotMotion.Sit, true), "petted sitting: it stays sat");
             Assert.IsTrue(StorageBotRules.CanPet(BotMode.Waiting, BotMotion.Sit), "a sitting raccoon can be petted");
         }
 
@@ -358,8 +379,7 @@ namespace Stealth.Tests
             Assert.IsNotNull(pack);
             Assert.Greater(prefab.transform.InverseTransformPoint(head.position).z, 0.15f, "it faces +Z");
             Assert.Less(prefab.transform.InverseTransformPoint(tail.position).z, 0f, "its tail behind");
-            var renderer = prefab.GetComponentInChildren<SkinnedMeshRenderer>();
-            Assert.IsNotNull(renderer.sharedMaterial, "its fur");
+            Assert.IsTrue(prefab.GetComponentsInChildren<SkinnedMeshRenderer>().All(r => r.sharedMaterial != null), "all of him painted");
             var backpack = all.FirstOrDefault(t => t.name == "Backpack");
             Assert.IsNotNull(backpack);
             Assert.AreSame(pack, backpack.parent, "the pack rides on its bone");
@@ -382,6 +402,170 @@ namespace Stealth.Tests
             Assert.IsTrue(backpack.GetComponentsInChildren<MeshRenderer>(true).Where(r => r.enabled).All(r => r.sharedMaterial != null), "every pack part painted");
             // on its paws: the lowest point of the pack stays above its back, the head is about half a metre up
             Assert.AreEqual(0.45f, prefab.transform.InverseTransformPoint(head.position).y, 0.12f);
+        }
+
+        /// <summary>His face by parts: eyes and ears that turn, lids that blink, and a coat of three thicknesses by the distance.</summary>
+        [Test]
+        public void ThePrefabHasAFaceAndACoatForEveryDistance()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BotPrefab);
+            var face = prefab.GetComponent<StorageBotAnimator>().Face;
+            Assert.IsNotNull(face, "his face");
+            foreach (var (bone, side) in new[] { (face.EyeL, -1f), (face.EyeR, 1f), (face.EarL, -1f), (face.EarR, 1f) })
+            {
+                Assert.AreSame(face.Head, bone.parent, $"{bone.name} on his head");
+                Assert.Greater(prefab.transform.InverseTransformPoint(bone.position).x * side, 0.02f, $"{bone.name} on its own side");
+            }
+            foreach (var shape in new[] { "Half", "Shut", "Smile", "Wide" })
+                Assert.GreaterOrEqual(face.Lids.sharedMesh.GetBlendShapeIndex(shape), 0, $"his lids: {shape}");
+            var eyes = prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r => r.name == "Eyes").sharedMaterial;
+            Assert.LessOrEqual(eyes.GetColor("_EmissionColor").maxColorComponent, 0.15f, "eyes that shine in the dark are an enemy's");
+            Assert.AreNotSame(eyes.GetTexture("_BaseMap"), eyes.GetTexture("_EmissionMap"), "the glint painted on them stays dark with the room");
+            Assert.IsTrue(eyes.GetTexture("_EmissionMap") is { isDataSRGB: true }, "without its map, or with it read as plain numbers, the whole ball glows");
+
+            var coats = prefab.GetComponentInChildren<LODGroup>(true).GetLODs();
+            Assert.AreEqual(3, coats.Length, "near, across a room, far");
+            long before = long.MaxValue;
+            foreach (var coat in coats)
+            {
+                var fur = (SkinnedMeshRenderer)coat.renderers.Single(r => r.name.StartsWith("Fur"));
+                Assert.AreEqual("Stealth/Hair", fur.sharedMaterial.shader.name);
+                var points = fur.sharedMesh.colors32;
+                Assert.Greater(points.Length, 0, "each tuft in its own colour");
+                Assert.Less(points.Min(c => c.a), 30, "his white and his mask are plain");
+                Assert.Greater(points.Max(c => c.a), 200, "his back is grizzled");
+                Assert.AreEqual((1f, 1f), (fur.sharedMaterial.GetFloat("_ByPoint"), fur.sharedMaterial.GetFloat("_Spread")), "in those colours, and cut by the hairs' true cover: at one level a coat is stiff flakes");
+                long now = fur.sharedMesh.GetIndexCount(0);
+                Assert.Less(now, before * 0.5f, "thinner with the distance");
+                before = now;
+            }
+            Assert.AreEqual(3, prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true).Count(r => r.name.StartsWith("Fur")), "no coat drawn from every distance");
+            var whiskers = (SkinnedMeshRenderer)coats[0].renderers.Single(r => r.name == "Whiskers");
+            Assert.AreEqual(1f, whiskers.sharedMaterial.GetFloat("_Thin"), "a whisker is thinner than a pixel: the shader keeps it whole");
+            Assert.AreEqual(1f, whiskers.sharedMaterial.GetFloat("_Soft"), "… and paler by as much: blended");
+            Assert.GreaterOrEqual(whiskers.sharedMaterial.renderQueue, (int)UnityEngine.Rendering.RenderQueue.Transparent);
+            Assert.Greater(whiskers.sharedMesh.GetIndexCount(0) / 3, 300, "its ribbons have next to no breadth in the file: an import could drop them");
+            foreach (var r in prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.name.StartsWith("Fur") || r.name is "Whiskers" or "Eyes"))
+                Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.Off, r.shadowCastingMode, $"{r.name}: his body casts his shadow");
+            Assert.AreEqual(coats[0].renderers.Length + 2, coats.Sum(c => c.renderers.Length), "and they are seen near only");
+            // the cap hangs on his kerchief's corner, before his breast
+            var cap = prefab.GetComponentsInChildren<Dangle>(true).Single(d => d.transform.parent.name == "bib");
+            Assert.Greater(prefab.transform.InverseTransformPoint(cap.transform.position).z, 0.2f);
+            Assert.Greater(Vector3.Dot(prefab.transform.forward, cap.transform.parent.TransformDirection(cap.Off)), 0.7f, "it lies on his breast and does not swing into it");
+            Assert.AreEqual(0f, Vector3.Dot(cap.Off, cap.RestDown), 1e-3f, "and hangs along it");
+        }
+
+        /// <summary>
+        /// Shut, his lids cover his eyes; half shut, the upper one covers the upper half and the lower half looks out. (Its skin once ran away from
+        /// its edge as it came down: a strip across the ball, and asleep his eyes were open.)
+        /// </summary>
+        [Test]
+        public void HisLidsComeDownOverHisEyes()
+        {
+            var face = AssetDatabase.LoadAssetAtPath<GameObject>(BotPrefab).GetComponent<StorageBotAnimator>().Face;
+            var eyes = face.EyeL.root.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r => r.name == "Eyes");
+            var lids = face.Lids.sharedMesh;
+            var triangles = lids.triangles;
+            Vector3[] open = lids.vertices, ball = eyes.sharedMesh.vertices;
+            var moved = new Vector3[open.Length];
+            Vector3[] With(string shape)
+            {
+                lids.GetBlendShapeFrameVertices(lids.GetBlendShapeIndex(shape), 0, moved, null, null);
+                return open.Select((p, i) => p + moved[i]).ToArray();
+            }
+            // how far out a lid lies over the ball along a way out of its middle (0: no lid there)
+            float Over(Vector3[] points, Vector3 middle, Vector3 way)
+            {
+                float far = 0f;
+                for (int i = 0; i < triangles.Length; i += 3)
+                {
+                    Vector3 a = points[triangles[i]] - middle, e1 = points[triangles[i + 1]] - middle - a, e2 = points[triangles[i + 2]] - middle - a, h = Vector3.Cross(way, e2);
+                    float det = Vector3.Dot(e1, h);
+                    if (Mathf.Abs(det) < 1e-14f) continue;
+                    float u = -Vector3.Dot(a, h) / det;
+                    var q = Vector3.Cross(-a, e1);
+                    float v = Vector3.Dot(way, q) / det;
+                    if (u >= 0f && v >= 0f && u + v <= 1f) far = Mathf.Max(far, Vector3.Dot(e2, q) / det);
+                }
+                return far;
+            }
+            foreach (var bone in new[] { face.EyeL, face.EyeR })
+            {
+                var bind = eyes.sharedMesh.bindposes[System.Array.IndexOf(eyes.bones, bone)].inverse;
+                Vector3 middle = bind.GetColumn(3);
+                var mine = ball.Where(p => (p - middle).magnitude < 0.03f).ToArray();
+                float radius = (mine[0] - middle).magnitude;
+                // (the ball is open at the back alone: its points' mean is ahead of its middle)
+                Vector3 ahead = (mine.Aggregate(Vector3.zero, (sum, p) => sum + p) / mine.Length - middle).normalized;
+                var level = face.Lids.transform.InverseTransformDirection(Vector3.up);
+                var up = Vector3.ProjectOnPlane(level, ahead).normalized;
+                Vector3 Tilted(float degrees) => Quaternion.AngleAxis(degrees, Vector3.Cross(ahead, up)) * ahead;
+                Vector3[] shut = With("Shut"), half = With("Half");
+                Assert.AreEqual(0f, Over(open, middle, ahead), $"{bone.name} open");
+                for (float turn = -24f; turn <= 40f; turn += 8f) Assert.Greater(Over(shut, middle, Tilted(turn)), radius, $"{bone.name} shut, {turn} degrees up");
+                for (float turn = 12f; turn <= 40f; turn += 7f) Assert.Greater(Over(half, middle, Tilted(turn)), radius, $"{bone.name} half shut, {turn} degrees up: under the lid");
+                Assert.AreEqual(0f, Over(half, middle, Tilted(-14f)), $"{bone.name} half shut: he looks out under it");
+            }
+        }
+
+        /// <summary>
+        /// The Linus asleep in a car is a still model of its own: curled up as the take has him now (built before his last remodel, his ears lay beside
+        /// his head), and of his lids' shapes only the shut one on (all of them on at once, his eyes looked out through his lids).
+        /// </summary>
+        [TestCase("Assets/_Game/Prefabs/Vehicles/Van.prefab")]
+        [TestCase("Assets/_Game/Prefabs/Vehicles/Car.prefab")]
+        public void AsleepInTheCarHeIsHimselfWithHisEyesShut(string car)
+        {
+            var asleep = AssetDatabase.LoadAssetAtPath<GameObject>(car).GetComponentInChildren<CarUpgradeLook>(true).KennelMule.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            var lids = asleep.Single(r => r.name == "Lids");
+            Assert.GreaterOrEqual(lids.sharedMesh.GetBlendShapeIndex("Shut"), 0, "his lids can shut");
+            for (int i = 0; i < lids.sharedMesh.blendShapeCount; i++)
+                Assert.AreEqual(lids.sharedMesh.GetBlendShapeName(i) == "Shut" ? 100f : 0f, lids.GetBlendShapeWeight(i), $"the lids' shape {lids.sharedMesh.GetBlendShapeName(i)}");
+            var bot = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(BotPrefab));
+            try
+            {
+                var animator = bot.GetComponent<StorageBotAnimator>().Animator;
+                animator.runtimeAnimatorController.animationClips.First(c => c.name == "Curl").SampleAnimation(animator.gameObject, 0f);
+                var curled = bot.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r => r.name == "Body").bones;
+                var his = asleep.Single(r => r.name == "Body").bones;
+                CollectionAssert.AreEqual(curled.Select(b => b.name), his.Select(b => b.name), "the same bones");
+                for (int i = 0; i < his.Length; i++)
+                {
+                    Assert.Less(Vector3.Distance(curled[i].localPosition, his[i].localPosition), 1e-3f, $"{his[i].name} where the take has it: rebuild the car with him");
+                    Assert.Less(Quaternion.Angle(curled[i].localRotation, his[i].localRotation), 0.5f, $"{his[i].name} turned as the take has it: rebuild the car with him");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(bot);
+            }
+        }
+
+        /// <summary>A skin's box stands still while his takes move him: with his eyes out of theirs, they were not drawn in a close look at his face.</summary>
+        [Test]
+        public void NoTakeTakesHisFaceOutOfTheBoxesHeIsDrawnBy()
+        {
+            var bot = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(BotPrefab));
+            try
+            {
+                var body = bot.GetComponent<StorageBotAnimator>();
+                var skins = bot.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                foreach (var clip in body.Animator.runtimeAnimatorController.animationClips)
+                for (int i = 0; i <= 8; i++)
+                {
+                    clip.SampleAnimation(body.Animator.gameObject, clip.length * i / 8f);
+                    foreach (var skin in skins)
+                    foreach (var part in new[] { body.Face.Head, body.Face.EyeL, body.Face.EyeR, body.Face.EarL })
+                    {
+                        var space = skin.rootBone != null ? skin.rootBone : skin.transform;
+                        Assert.IsTrue(skin.localBounds.Contains(space.InverseTransformPoint(part.position)), $"{clip.name} at {i}/8: {part.name} is outside the box of {skin.name}");
+                    }
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(bot);
+            }
         }
     }
 }

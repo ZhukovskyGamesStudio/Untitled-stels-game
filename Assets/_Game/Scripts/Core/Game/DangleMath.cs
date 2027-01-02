@@ -21,7 +21,8 @@ namespace Stealth.Game
         /// <param name="pivot">Where it hangs from now (world).</param>
         /// <param name="rest">The way it hangs at rest on its carrier now (world, unit).</param>
         /// <param name="length">From the pivot to the weight's centre, metres.</param>
-        public static Vector3 Step(Vector3 pivot, Vector3 rest, float length, Vector3 tip, ref Vector3 previous, Vector3 gravity, float dt)
+        /// <param name="off">Out of what it lies on (world, unit): it never swings nearer to it than it hangs at rest. Zero: it hangs free.</param>
+        public static Vector3 Step(Vector3 pivot, Vector3 rest, float length, Vector3 tip, ref Vector3 previous, Vector3 gravity, float dt, Vector3 off = default)
         {
             if (dt <= 0f) return tip;
             float keep = Mathf.Pow(Keep, dt * 60f);
@@ -30,8 +31,10 @@ namespace Stealth.Game
             var dir = next - pivot;
             if (dir.sqrMagnitude < 1e-10f) dir = rest;
             dir.Normalize();
-            float off = Vector3.Angle(rest, dir);
-            if (off > MaxSwing) dir = Vector3.Slerp(rest, dir, MaxSwing / off).normalized;
+            float into = Vector3.Dot(rest - dir, off);
+            if (into > 0f) dir = (dir + off * into).normalized;
+            float swing = Vector3.Angle(rest, dir);
+            if (swing > MaxSwing) dir = Vector3.Slerp(rest, dir, MaxSwing / swing).normalized;
             return pivot + dir * length;
         }
     }

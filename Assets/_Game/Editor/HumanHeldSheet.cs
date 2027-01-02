@@ -170,11 +170,14 @@ namespace Stealth.EditorTools
                             rig.Pose(0f, false, false, pitch, holding: true);
                             rig.Settle();
                         }
+                        float came = 0f;
                         for (int n = 0; n < 4; n++)
                         {
                             rig.Animator.Update(1f / 30f);
                             rig.AfterAnimation(1f / 30f);
+                            came = Mathf.Max(came, rig.Came);
                         }
+                        if (came > 0.001f) Debug.Log($"[Held] {id}: the arm is {came * 1000f:0.0} mm too short for its place");
                     }
 
                     // a picture a thing: four views across, two rows
@@ -187,7 +190,12 @@ namespace Stealth.EditorTools
                         tex.ReadPixels(new Rect(0, 0, tile, tile), 0, 0);
                         tex.Apply();
                         RenderTexture.active = null;
-                        strip.SetPixels((cell % 4) * tile, (1 - cell / 4) * tile, tile, tile, tex.GetPixels());
+                        var seen = tex.GetPixels();
+                        // (the holder's square shows the game's whole 16:9 width: above and below the game's own frame it is darkened)
+                        if (cell == 0)
+                            for (int i = 0; i < seen.Length; i++)
+                                if (Mathf.Abs((i / tile + 0.5f) / tile - 0.5f) > 0.5f * 9f / 16f) seen[i] *= 0.35f;
+                        strip.SetPixels((cell % 4) * tile, (1 - cell / 4) * tile, tile, tile, seen);
                     }
 
                     // 1. as the holder sees it: the game's camera in the eyes, the body without its head
@@ -197,7 +205,6 @@ namespace Stealth.EditorTools
                         else if (HumanMath.OnTheHead(r.name) || r == rig.Skin) r.forceRenderingOff = true;
                     }
                     cam.orthographic = false;
-                    // (the square shows the game's whole 16:9 width: the game's own frame is its middle band, 56% of its height)
                     cam.fieldOfView = Camera.HorizontalToVerticalFieldOfView(Camera.VerticalToHorizontalFieldOfView(player.Camera.fieldOfView, 16f / 9f), 1f);
                     cam.nearClipPlane = player.Camera.nearClipPlane;
                     cam.transform.SetPositionAndRotation(head.position, head.rotation);

@@ -1,8 +1,7 @@
 """What stands in the minibus (van.py) behind and over its front seats: a car a team has made its home (Docs/CarRefactoring.md).
 
-  the couch            found somewhere and bolted along the driver's wall: four places looking across at the wide screen, faded
-                       corduroy, one back cushion of another couch, a split arm taped over, a throw, a lap belt a place; its rear end
-                       is sawn out round the wheel's housing and boarded with plywood; a luggage net over it
+  the luggage net      over the couch, which stands along the driver's wall: four places looking across at the wide screen. The couch, the
+                       blanket on it and the luggage are minibus/saloon.py (Models/Car/van_saloon.fbx), laid out by the measures here
   the AI's terminal    a pre-war console on a frame of rusty sheet by the sliding door: a tube screen, keys, a microphone, a printer,
                        a loudspeaker, scrap computers under it, its eye by the ceiling (turned by the game: AiEye); over it the wide
                        screen the couch looks at
@@ -31,7 +30,6 @@ from collections import defaultdict
 import bmesh
 import bpy
 from mathutils import Matrix, Vector, noise
-from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meshfix  # noqa: E402
@@ -105,159 +103,10 @@ def housing(x, y):
     return abs(x) > van.HOUSING_X - 0.01 and abs(y - van.REAR_Y) < 0.475
 
 
-def soft(m, size, loc, r, crown=0.0, dents=(), seed=0, rot=(0, 0, 0), cuts=14, piping=None):
-    """A cushion: a rounded box that swells (`crown`) and is sat down where `dents` say (x, y, radius, depth), its cloth uneven;
-    a cord sewn round its top edge (`piping`: the cord's material)."""
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.subdivide_edges(bm, edges=list(bm.edges), cuts=cuts, use_grid_fill=True)
-    h = Vector(size) / 2
-    r = min(r, *h)
-
-    def cloth(p, n):
-        """A point of the plain rounded box as the cushion has it."""
-        k = max(0.0, 1 - (p.x / h.x) ** 2) * max(0.0, 1 - (p.y / h.y) ** 2)
-        p = p + n * (0.007 * noise.noise(p * 7 + Vector((seed, 0, 0))) + 0.003 * noise.noise(p * 23 + Vector((0, seed, 0))))
-        if p.z > 0:
-            p.z += crown * k ** 0.6
-            for x, y, rad, depth in dents:
-                p.z -= depth * math.exp(-((p.x - x) ** 2 + (p.y - y) ** 2) / rad ** 2)
-        return p
-
-    for v in bm.verts:
-        # the cube's grid drawn to the edges, where the cushion turns: its middle needs few
-        u = Vector([math.copysign(1 - (1 - min(abs(2 * v.co[k]), 1.0)) ** 1.35, v.co[k]) for k in range(3)])
-        p = Vector([u[k] * h[k] for k in range(3)])
-        q = Vector([max(-(h[k] - r), min(h[k] - r, p[k])) for k in range(3)])
-        d = p - q
-        n = d.normalized() if d.length > 1e-6 else Vector((0, 0, 1))
-        v.co = cloth(q + n * r, n)
-    if piping:
-        corners = []
-        for cx, cy, a0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)):
-            for k in range(4):
-                a = math.radians(a0 + 30 * k)
-                corners.append((Vector((cx * (h.x - r), cy * (h.y - r), h.z - r)), Vector((math.cos(a), math.sin(a), 0))))
-        path = []
-        for (q0, n0), (q1, n1) in zip(corners, corners[1:] + corners[:1]):      # round the box at 45° up its edge, on the cloth
-            steps = max(1, round((q1 - q0).length / 0.06))
-            for k in range(steps):
-                n = (n0.lerp(n1, k / steps).normalized() + Vector((0, 0, 1))).normalized()
-                path.append(cloth(q0.lerp(q1, k / steps) + n * r, n) + n * 0.0015)
-        add(piping, s.place(s.tube(path + path[:1], 0.0055, res=1, smooth=False), loc, rot))
-    s.place(bm, rot=rot)
-    add(m, s.place(bm, loc))
-
-
-# --------------------------------------------------------------------------- the couch and the net over it
-
-def couch():
-    (y0, y1), front, arm, seat = COUCH_Y, COUCH_FRONT, COUCH_ARM, COUCH_SEAT
-    back = -WALL + 0.005
-    mid, long = (y0 + y1) / 2, y1 - y0
-    inner = long - 2 * arm
-    # the frame: a plinth on short legs and the back's box, both sawn out round the wheel's housing, the cut boarded with plywood
-    saw, hx, hz = van.REAR_Y - 0.495, -van.HOUSING_X + 0.02, van.HOUSING_TOP + 0.015
-    soft("CabCouch", (front - back - 0.03, saw - y0 - 0.01, 0.17), ((back + front) / 2 - 0.01, (y0 + saw) / 2, FLOOR + 0.185), 0.035, seed=1, cuts=10)
-    soft("CabCouch", (front - hx - 0.02, y1 - saw + 0.05, 0.17), ((hx + front) / 2 - 0.015, (saw + y1) / 2 - 0.03, FLOOR + 0.185), 0.035, seed=3, cuts=10)
-    soft("CabCouch", (0.10, long - 0.03, FLOOR + 0.81 - hz), (back + 0.052, mid, (FLOOR + 0.81 + hz) / 2), 0.045, seed=2, cuts=12)
-    soft("CabCouch", (0.10, saw - y0 - 0.015, 0.40), (back + 0.052, (y0 + saw) / 2, FLOOR + 0.39), 0.045, seed=4, cuts=10)
-    box("CabPly", back, hx, saw - 0.016, saw, FLOOR + 0.10, hz + 0.02, r=0.002, seg=1)
-    box("CabPly", back, hx + 0.012, saw - 0.016, y1 - 0.004, hz, hz + 0.014, r=0.002, seg=1)
-    for y in (y0 + 0.10, mid, y1 - 0.10):
-        add("CabWood", s.rcyl(0.026, 0.104, (front - 0.07, y, FLOOR + 0.050), seg=16, r=0.004, bevel_seg=1, radius2=0.020))
-    # held to the floor by steel angles
-    for y in (y0 + 0.17, y1 - 0.17):
-        box("CabSteel", front - 0.11, front - 0.02, y - 0.02, y + 0.02, FLOOR - 0.001, FLOOR + 0.006, r=0.001, seg=1)
-        box("CabSteel", front - 0.030, front - 0.024, y - 0.02, y + 0.02, FLOOR, FLOOR + 0.16, r=0.001, seg=1)
-        hexes("CabChrome", [(front - 0.08, y, FLOOR + 0.010)], "Z", 0.010, 0.010)
-        hexes("CabChrome", [(front - 0.022, y, FLOOR + 0.13)], "X", 0.008, 0.008)
-    # two long seat cushions, two sat down on each
-    w = inner / 2
-    for k in range(2):
-        c = y0 + arm + w * (k + 0.5)
-        soft("CabCouch", (0.56, w - 0.008, 0.17), (front - 0.285, c, seat - 0.080), 0.055, crown=0.030, seed=5 + k, cuts=18, piping="CabCouchTrim",
-             dents=[(0.02, dy * w / 4, 0.16, (0.046, 0.034, 0.040, 0.056)[2 * k + i]) for i, dy in enumerate((-1, 1))]
-             + [(0.25, dy * w / 4, 0.10, (0.012, 0.004, 0.006, 0.018)[2 * k + i]) for i, dy in enumerate((-1, 1))])
-    sat = [BVHTree.FromBMesh(bm) for bm in PARTS["CabCouch"][-2:]]
-
-    def cloth(x, y):
-        """How high the seat cushions' cloth is at (x, y)."""
-        return max(hit[0].z for hit in (tree.ray_cast(Vector((x, y, seat + 0.3)), Vector((0, 0, -1))) for tree in sat) if hit[0])
-
-    # four back cushions, the third not this couch's own
-    for k in range(4):
-        c = y0 + arm + inner * (k + 0.5) / 4
-        lean = math.radians(-8 + (3, -2, 5, 0)[k])
-        soft("CabPatch" if k == 2 else "CabCouch", (0.115, inner / 4 - 0.018, 0.37), (back + 0.150 + (0.004, 0, 0.012, 0)[k], c, seat + (0.207, 0.215, 0.196, 0.211)[k]), 0.052,
-             crown=(-0.010, 0, -0.014, -0.006)[k], seed=11 + k, cuts=11, rot=(math.radians((3.0, -1.5, -4.5, 2.5)[k]), lean, 0))
-    # the arms
-    for k, y in enumerate((y0 + arm / 2, y1 - arm / 2)):
-        soft("CabCouch", (front - back - 0.05, arm, 0.48 if k == 0 else FLOOR + 0.585 - hz),
-             ((back + front) / 2 - 0.015, y, FLOOR + 0.345 if k == 0 else (FLOOR + 0.585 + hz) / 2), 0.045, seed=21 + k, cuts=10)
-    soft("CabCouch", (front - hx - 0.045, arm, 0.36), ((hx + front) / 2 - 0.010, y1 - arm / 2, FLOOR + 0.285), 0.045, seed=23, cuts=8)
-    # the rear one split along its top: foam, tape over it, its ends down the arm's sides
-    ax, ay, az = front - 0.21, y1 - arm / 2, FLOOR + 0.585
-    soft("CabFoam", (0.20, 0.040, 0.020), (ax, ay, az - 0.004), 0.009, seed=30, cuts=6)
-    for dx, a in ((-0.075, 8), (0.0, -6), (0.07, 11)):
-        turn = math.radians(a)
-        add("CabTape", s.rbox((0.046, 0.086, 0.003), (ax + dx, ay, az + 0.009), r=0.001, seg=1, rot=(0, 0, turn)))
-        for sgn in (-1, 1):
-            x = ax + dx - sgn * 0.043 * math.sin(turn)
-            add("CabTape", s.rbox((0.046, 0.003, 0.052), (x, ay + sgn * 0.0505, az - 0.040), r=0.001, seg=1),
-                s.rbox((0.046, 0.026, 0.003), (x, ay + sgn * 0.044, az - 0.004), r=0.001, seg=1, rot=(-sgn * math.radians(55), 0, 0)))
-    for y, z, a in ((mid - 0.62, FLOOR + 0.21, 4), (mid - 0.55, FLOOR + 0.18, -7)):    # and on the plinth's front
-        add("CabTape", s.rbox((0.004, 0.17, 0.046), (front - 0.024, y, z), r=0.001, seg=1, rot=(math.radians(a), 0, 0)))
-    # the lap belts, screwed to the frame behind the cushions
-    for k in range(4):
-        c = y0 + arm + inner * (k + 0.5) / 4
-        for sgn in (-1, 1):
-            yb, x0 = c + sgn * 0.20, back + 0.225
-            long_one = (k + (sgn > 0)) % 3 == 0                # (thrown over the front edge by who sat there last)
-            reach = front - x0 - 0.035 if long_one else 0.18 + 0.02 * k
-            pts = [(x0 - 0.03 + (reach + 0.03) * q, yb - sgn * 0.045 * q * q) for q in [j / 8 for j in range(9)]]
-            pts = [(x, y, max(cloth(x, y + w) for w in (-0.016, 0, 0.016)) + 0.0025) for x, y in pts]
-            strip("Accent", pts, 0.040, 0.003, (0, 1, 0))
-            (xa, _, za), (x, y, z) = pts[-2:]
-            tip = -math.atan2(z - za, x - xa)
-            along, up = Vector((math.cos(tip), 0, -math.sin(tip))), Vector((math.sin(tip), 0, math.cos(tip)))
-            end = Vector((x, y, z))
-            add("CabChrome", s.rbox((0.055, 0.048, 0.013), tuple(end + along * 0.018 + up * 0.006), r=0.003, seg=1, rot=(0, tip, 0)))
-            if sgn > 0:
-                add("CabRed", s.rbox((0.018, 0.024, 0.006), tuple(end + along * 0.030 + up * 0.0125), r=0.002, seg=1, rot=(0, tip, 0)))
-    throw(back, seat, y0 + arm + inner * 0.30, 0.24)
-
-
-def throw(back, seat, c, half):
-    """The knitted throw over the couch's back between its first two places: bands of two yarns, hanging in folds."""
-    prof = [(back + 0.235, seat + 0.06), (back + 0.222, seat + 0.20), (back + 0.215, seat + 0.34), (back + 0.19, seat + 0.408), (back + 0.135, seat + 0.418),
-            (back + 0.092, seat + 0.404), (back + 0.066, seat + 0.384)]
-    fine = [(xa + (xb - xa) * t / 4, za + (zb - za) * t / 4) for (xa, za), (xb, zb) in zip(prof, prof[1:]) for t in range(4)] + [prof[-1]]
-    for band in range(8):
-        bm = bmesh.new()
-        rows = []
-        ya, yb = c - half + band * half / 4, c - half + (band + 1) * half / 4 + 0.001
-        for i, (x, z) in enumerate(fine):
-            row = []
-            for j in range(5):
-                y = ya + (yb - ya) * j / 4
-                wave = 0.007 * math.sin(26 * y + 0.4 * i) + 0.004 * noise.noise(Vector((x * 9, y * 9, z * 9)))
-                row.append(bm.verts.new((x + wave + 0.006, y + 0.02 * math.sin(i * 0.31), z + (0.012 * math.sin(17 * y) if i == 0 else 0) + 0.006)))
-            rows.append(row)
-        for a, b in zip(rows, rows[1:]):
-            for j in range(4):
-                bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        bmesh.ops.solidify(bm, geom=list(bm.faces), thickness=0.007)
-        add("CabKnit" if band % 2 else "CabKnitPale", bm)
-    for k in range(24):                                        # its fringe
-        y = c - half + 0.01 + (2 * half - 0.02) * k / 23
-        x, z = prof[0]
-        rod("CabKnitPale" if k // 3 % 2 else "CabKnit", [(x + 0.006 + 0.007 * math.sin(26 * y), y, z + 0.014 + 0.012 * math.sin(17 * y)), (x + 0.012, y + 0.004 * (-1) ** k, z - 0.028)], 0.0028, res=1)
-
+# --------------------------------------------------------------------------- the net over the couch
 
 def luggage_net():
-    """The net along the ceiling's edge over the couch, over the heads of who sits: bedrolls strapped up."""
+    """The net along the ceiling's edge over the couch, over the heads of who sits (what lies in it: minibus/saloon.py)."""
     (y0, y1), z, inner, outer = NET_Y, NET_Z, -0.74, -1.065
     lift = 0.03
     rod("CabSteel", [(inner, y0, z + lift), (inner, y1, z + lift)], 0.010)
@@ -275,20 +124,6 @@ def luggage_net():
     for k in range(1, 6):
         x = inner + (outer - inner) * k / 6
         rod("CabCanvas", [(x, y0, z + lift - 0.005 * k), (x, y1, z + lift - 0.005 * k)], 0.0025, res=1)
-    rnd = random.Random(7)
-    y, k = y0 + 0.08, 0
-    while y + 0.50 < y1:
-        m, rad = ("CabCanvas", "CabBlue", "CabBlanket")[k % 3], 0.085 + 0.015 * rnd.random()
-        w = 0.40 + 0.12 * rnd.random()
-        at = Vector((-0.905, y, z + rad + 0.022))
-        # a rolled mat: its turns seen at the ends
-        prof = [(0.0, 0.0)] + [(rad * q / 6, 0.012 * (q % 2)) for q in range(1, 6)] + [(rad, 0.02), (rad * 1.02, w * 0.25), (rad * 0.97, w * 0.27), (rad * 1.03, w * 0.5), (rad * 0.97, w * 0.75), (rad * 1.02, w * 0.77), (rad, w - 0.02)]
-        prof += [(rad * q / 6, w - 0.012 * (q % 2)) for q in range(5, 0, -1)] + [(0.0, w)]
-        add(m, van.car.orient(s.lathe(prof, seg=24), (0, 1, 0), at))
-        for q in (0.26, 0.76):
-            add("CabStrap" if k % 2 else "Accent", van.car.orient(van.car.torus(rad * 0.985 + 0.002, 0.007, 24, 6), (0, 1, 0), at + Vector((0, w * q, 0))))
-        y += w + 0.10 + 0.2 * rnd.random()
-        k += 1
 
 
 # --------------------------------------------------------------------------- the AI's terminal and the wide screen
@@ -1060,7 +895,6 @@ def dash_screen():
 def build():
     s.clear_scene()
     PARTS.clear()
-    couch()
     luggage_net()
     terminal()
     eye = ai_eye()

@@ -12,16 +12,18 @@ namespace Stealth.Game
     /// where it was called (turning its head to the nearest player within the neck's reach, <see cref="StorageBotRules.HeadTurn"/>);
     /// on the floor its paws are set on the real floor under it (the navmesh lies a little above it, <see cref="StorageBotRules.Ground"/>);
     /// crawling in a duct it is pressed flat and the team sees it through the ceilings, outlined (<see cref="StorageBotRules.XrayOf"/>:
-    /// drawn by the x-ray passes like a marked robot, in its own colours).
+    /// drawn by the x-ray passes like a marked robot, in its own colours). Its face lives on top of every take (<see cref="StorageBotFace"/>).
     /// </summary>
     public class StorageBotAnimator : MonoBehaviour
     {
         [Tooltip("The model (pressed flat in a duct, set down onto the floor).")]
         [SerializeField] internal Transform Model;
-        [Tooltip("The raccoon's animator (Data/Raccoon/Raccoon.controller: states Move, Climb, VentUp, VentDown, Pet, Curl, Sit).")]
+        [Tooltip("The raccoon's animator (Data/Raccoon/Raccoon.controller: states Move, Climb, VentUp, VentDown, Pet, Curl, Sit, PetSat).")]
         public Animator Animator;
         [Tooltip("The bones \"neck\" and \"head\": turned to the nearest player on top of the Sit take.")]
         [SerializeField] internal Transform Neck, Head;
+        [Tooltip("Its eyes, lids and ears (on the same object).")]
+        [SerializeField] internal StorageBotFace Face;
 
         static readonly int SpeedId = Animator.StringToHash("Speed"), StrideId = Animator.StringToHash("Stride"), ClimbId = Animator.StringToHash("ClimbSpeed");
 
@@ -98,7 +100,11 @@ namespace Stealth.Game
                 Model.localScale = Vector3.Scale(m_BaseScale, new Vector3(1f + m_Flat * 0.06f, 1f - m_Flat * 0.2f, 1f + m_Flat * 0.06f));
                 Model.localPosition = m_BaseLocal + Vector3.up * m_Ground;
             }
-            TurnHead(motion == BotMotion.Sit && !petted, dt);
+            bool drawn = Drawn();
+            var eyes = drawn ? NearestPlayer() : null;
+            TurnHead(motion == BotMotion.Sit && !petted ? eyes : null, drawn, dt);
+            if (Face != null && drawn)
+                Face.Show(dt, MuleFace.MoodOf(m_Bot != null ? m_Bot.Mode : BotMode.Waiting, motion, petted), eyes, motion == BotMotion.Sit);
         }
 
         /// <summary>The floor's height right under its middle (colliders, not the navmesh), or null: nothing within a step.</summary>
@@ -110,18 +116,18 @@ namespace Stealth.Game
         }
 
         /// <summary>
-        /// Sat waiting: the neck and head turned to the nearest player (within the neck's reach; not at all to one behind),
-        /// eased; otherwise eased back to the take's own. Applied over the animator's pose — only while it is drawn (culled,
+        /// Sat waiting: the neck and head turned to the nearest player's eyes (within the neck's reach; not at all to one behind),
+        /// eased; to none eased back to the take's own. Applied over the animator's pose — only while it is drawn (culled,
         /// the animator leaves the bones as they were and a turn would add up).
         /// </summary>
-        void TurnHead(bool sitting, float dt)
+        void TurnHead(Vector3? to, bool drawn, float dt)
         {
             var s = Tuning.Run.Mule;
             var aim = Vector2.zero;
-            if (sitting && Head != null && NearestPlayer() is Vector3 eyes) aim = StorageBotRules.HeadTurn(transform.forward, Head.position, eyes, s);
+            if (Head != null && to is Vector3 eyes) aim = StorageBotRules.HeadTurn(transform.forward, Head.position, eyes, s);
             float step = Mathf.Max(1f, s.NeckSpeed) * dt;
             m_Turn = new Vector2(Mathf.MoveTowards(m_Turn.x, aim.x, step), Mathf.MoveTowards(m_Turn.y, aim.y, step));
-            if (m_Turn.sqrMagnitude < 1e-4f || Neck == null || Head == null || !Drawn()) return;
+            if (m_Turn.sqrMagnitude < 1e-4f || Neck == null || Head == null || !drawn) return;
             // half the turn in the neck, half in the head
             var yaw = Quaternion.AngleAxis(m_Turn.x * 0.5f, Vector3.up);
             var right = Quaternion.AngleAxis(m_Turn.x, Vector3.up) * transform.right;

@@ -75,11 +75,19 @@ namespace Stealth.Player
         public static readonly Vector3 ElbowFromWrist = new(0.22f, -0.78f, -0.58f);
 
         /// <summary>
-        /// Where the wrist of a hand holding a thing is, from the eyes: low to the right, a forearm ahead — the whole fist in
+        /// Where the wrist of a hand holding a thing is (what points ahead a little lower and farther: <see cref="HoldRules.Of"/>),
+        /// from the eyes: low to the right, a forearm ahead — the whole fist in
         /// the view's lower right, the thing rising to the view's middle (the user: 0.27 below the eyes was too low — the
         /// wrist was at the frame's very edge, 38° down of the view's 37.5°).
         /// </summary>
         public static readonly Vector3 WristFromEyes = new(0.2f, -0.185f, 0.35f);
+
+        /// <summary>
+        /// The arm goes on in the hand's line (<see cref="LimbIK.EaseWrist"/>): how much of the way the elbow is brought there
+        /// (0 — hanging, 1 — the wrist quite straight), and the highest it lifts over the shoulder for it, metres of a person of
+        /// scale 1. The game's arm and the grips' (Editor/HeldGripSolver) are one.
+        /// </summary>
+        public const float WristEase = 0.75f, ElbowRise = 0.1f;
 
         /// <summary>
         /// The held thing's anchor from the eyes (the player's prefab has it there under the camera; another player's is
@@ -206,7 +214,7 @@ namespace Stealth.Player
         /// <summary>A handle lies across the palm from the heel of the hand to the index finger's root: degrees off the knuckles' line.</summary>
         public const float WrapSlant = 18f;
         /// <summary>… and a thing held to point ahead lies this far off the knuckles' line: along the hand, the thumb on it.</summary>
-        public const float PointSlant = 52f;
+        public const float PointSlant = 60f;
 
         /// <summary>
         /// The hand's turn that puts its own axes — <paramref name="fingers0"/> (wrist to knuckles), <paramref name="palm0"/>
@@ -232,6 +240,64 @@ namespace Stealth.Player
                 Twist > 0f ? Twist / ArmRules.PalmDownMost : -Twist / ArmRules.PalmUpMost));
 
         public override string ToString() => $"bend {Bend:0} side {Side:0} twist {Twist:0} ({Worst:0.00})";
+    }
+
+    /// <summary>How an arm likes to hold a thing of one kind: where the hand is and what it gives up for the thing to show as it should.</summary>
+    public readonly struct HoldWish
+    {
+        /// <summary>The wrist from the eyes, metres.</summary>
+        public readonly Vector3 Wrist;
+        /// <summary>The forearm's twist such a thing is held with at ease, degrees (<see cref="WristStrain.Twist"/>: 0 — a handshake, − the palm up).</summary>
+        public readonly float Twist;
+        /// <summary>How far the thing may be off the way it should show before that is as bad as a wrist bent out of ease, degrees.</summary>
+        public readonly float Off;
+        public HoldWish(Vector3 wrist, float twist, float off) { Wrist = wrist; Twist = twist; Off = off; }
+    }
+
+    /// <summary>
+    /// The hold a person takes of himself (no engine objects: tested): of all the turns of a hand the one that costs the
+    /// arm and the thing least together — not the first one a wrist can bear, which was always at the edge of what it bears:
+    /// a flashlight under a palm turned down, a cup of things on a hand bent back.
+    /// </summary>
+    public static class HoldRules
+    {
+        // off ease by this much, each of the arm's four ways costs one: the wrist bent, tipped (its ease is a little to the
+        // little finger's side), the forearm twisted, the elbow lifted out from under the arm
+        const float Bend = 22f, Side = 14f, SideEase = -6f, Twist = 35f, Out = 40f;
+
+        /// <summary>
+        /// What the arm wants for a thing taken so, its elbow bent: nine tenths of the arm's length away. One that points
+        /// <paramref name="ahead"/> (a flashlight, a screwdriver) is held a little farther and lower, a handshake with the thumb
+        /// on top: the steeper the forearm rises, the more the hand must tip at the wrist to point ahead. One whose
+        /// <paramref name="face"/> is to be read (a radio, a dial) is held with the palm half up.
+        /// </summary>
+        public static HoldWish Of(GripKind kind, bool ahead, bool face = false) =>
+            ahead ? new HoldWish(new Vector3(0.19f, -0.2f, 0.365f), 15f, 14f)
+            : face && kind == GripKind.Wrap ? new HoldWish(HeldGripRules.WristFromEyes, -45f, 20f)
+            : kind switch
+            {
+                GripKind.Plate => new HoldWish(HeldGripRules.WristFromEyes, -50f, 16f), // (a screen and keys are to be read)
+                GripKind.Palm => new HoldWish(HeldGripRules.WristFromEyes, -50f, 28f),
+                GripKind.Pinch => new HoldWish(HeldGripRules.WristFromEyes, 5f, 28f),
+                _ => new HoldWish(HeldGripRules.WristFromEyes, 0f, 16f),                // (a cup stays upright)
+            };
+
+        /// <summary>What a hold costs: how far the arm is from its ease (<paramref name="strain"/>, the elbow <paramref name="elbowOut"/> degrees out) and the thing <paramref name="off"/> degrees from the way it should show.</summary>
+        public static float Cost(WristStrain strain, float elbowOut, float off, HoldWish wish)
+        {
+            float b = strain.Bend / Bend, s = (strain.Side - SideEase) / Side, t = (strain.Twist - wish.Twist) / Twist, o = elbowOut / Out, d = off / wish.Off;
+            float wrung = Mathf.Max(0f, strain.Worst - 0.85f) * 20f;                                       // (past what a wrist bears nothing makes up for it)
+            return b * b + s * s + t * t + o * o + d * d + wrung * wrung;
+        }
+
+        /// <summary>How far an elbow is swung out from under its arm, degrees about the line from the shoulder to the wrist (0: it hangs straight under it).</summary>
+        public static float ElbowOut(Vector3 shoulder, Vector3 elbow, Vector3 wrist, Vector3 up)
+        {
+            var line = (wrist - shoulder).normalized;
+            var hang = Vector3.ProjectOnPlane(-up, line);
+            var now = Vector3.ProjectOnPlane(elbow - shoulder, line);
+            return hang.sqrMagnitude < 1e-8f || now.sqrMagnitude < 1e-8f ? 0f : Vector3.Angle(hang, now);
+        }
     }
 
     /// <summary>

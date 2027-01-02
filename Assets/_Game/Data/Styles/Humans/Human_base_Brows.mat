@@ -88,10 +88,11 @@ Material:
     - _AddPrecomputedVelocity: 0
     - _AlphaClip: 0
     - _AlphaToMask: 0
-    - _Ambient: 2
+    - _Ambient: 0.7
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
     - _BumpScale: 1
+    - _ByPoint: 0
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
     - _Cull: 2
@@ -108,7 +109,7 @@ Material:
     - _Jitter: 0.3
     - _Metallic: 0
     - _OcclusionStrength: 1
-    - _Opacity: 0.85
+    - _Opacity: 1.4
     - _Parallax: 0.005
     - _QueueOffset: 0
     - _ReceiveShadows: 1
@@ -124,10 +125,12 @@ Material:
     - _SpecStrength: 0.40499997
     - _SpecTint: 0.45
     - _SpecularHighlights: 1
+    - _Spread: 0
     - _SrcBlend: 5
     - _SrcBlendAlpha: 1
     - _Surface: 0
-    - _Through: 1.2
+    - _Thin: 0
+    - _Through: 0.35
     - _Vary: 0.35
     - _WorkflowMode: 1
     - _Wrap: 0.4

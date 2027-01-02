@@ -1,7 +1,7 @@
 """The skin everybody shares: what lies between a clean sculpt and a person — blood and melanin by zone, pores, lines, oil, dirt;
 no hair (stubble, brows and hair are cards, hair.py) — laid over the figure's own maps, on the same atlas (human_skin.py). What
 makes a person is not in it: freckles, lips, the shadow round the eyes and the iris are masks that Stealth/Skin lays by the character
-editor's sliders (paint1–3), the tone is the player's (PlayerLooks.SkinTones). A woman's skin is a colour of its own (soft_base: the same
+editor's sliders (paint1–3), the tone is the person's (HumanLookRules.SkinTone). A woman's skin is a colour of its own (soft_base: the same
 skin with little of the sculpt's shade, the bags, the creases, the dirt), which the game lays over by the face's form: on her face the man's read as
 a frown and hollow eyes, whatever its shape.
 

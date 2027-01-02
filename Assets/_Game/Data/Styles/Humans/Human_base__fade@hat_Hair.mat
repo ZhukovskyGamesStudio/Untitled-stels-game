@@ -104,6 +104,7 @@ Material:
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
     - _BumpScale: 1
+    - _ByPoint: 0
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
     - _Cull: 2
@@ -139,9 +140,11 @@ Material:
     - _SpecStrength: 1.3499999
     - _SpecTint: 0.45
     - _SpecularHighlights: 1
+    - _Spread: 0
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
     - _Surface: 0
+    - _Thin: 0
     - _Through: 1.2
     - _UseEmissionIntensity: 0
     - _Vary: 0.35

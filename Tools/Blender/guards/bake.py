@@ -62,11 +62,12 @@ def seen(o, others, rays=26):
     return out
 
 
-def unwrap(o, parts, part_of, uvs, size, others):
+def unwrap(o, parts, part_of, uvs, size, others, shape="CONCAVE", share=None):
     """An even unwrap: tubes unrolled as they are, the rest by smart projection; then every island scaled by its part's
-    texture weight, the hidden ones shrunk, and all packed."""
+    texture weight (and by `share`, a number a face: its area's mean), the hidden ones shrunk, and all packed."""
     me = o.data
     layer = me.uv_layers.new(name="UV")
+    me.uv_layers.active, layer.active_render = layer, True      # (the mesh may bring map coordinates of its own)
     _alone(o)
     me.polygons.foreach_set("select", [u is None for u in uvs])
     bpy.ops.object.mode_set(mode="EDIT")
@@ -113,12 +114,14 @@ def unwrap(o, parts, part_of, uvs, size, others):
         k = math.sqrt(area[f].sum() / max(flat, 1e-12)) * weight[f[0]]
         if (look[f] * area[f]).sum() / max(area[f].sum(), 1e-12) < .02:
             k *= HIDDEN
+        elif share is not None:
+            k *= (share[f] * area[f]).sum() / max(area[f].sum(), 1e-12)
         uv[f] = (u - u.reshape(-1, 2).mean(0)) * k
     layer.data.foreach_set("uv", uv.ravel())
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(rotate=True, rotate_method="ANY", scale=True, margin_method="FRACTION", margin=5 / size, shape_method="CONCAVE")
+    bpy.ops.uv.pack_islands(rotate=True, rotate_method="ANY", scale=True, margin_method="FRACTION", margin=5 / size, shape_method=shape)
     bpy.ops.object.mode_set(mode="OBJECT")
     uv = np.empty(len(me.loops) * 2)
     me.uv_layers["UV"].data.foreach_get("uv", uv)
@@ -141,6 +144,9 @@ def dense(name):
     return first
 
 
+EVEN = False                    # the rays start at the reach off every face, its corners too (boxes, plates); else off every vertex: less at a corner
+
+
 def _cage(o, parts, part_of):
     """The mesh the baking rays start from: every vertex moved out by its part's reach."""
     c = o.copy()
@@ -152,6 +158,12 @@ def _cage(o, parts, part_of):
     co = np.empty_like(n)
     c.data.vertices.foreach_get("co", co)
     reach = np.array([parts[i].reach for i in part_of])
+    if EVEN:
+        way, least = n.reshape(-1, 3), np.ones(len(reach))
+        for p in c.data.polygons:
+            for v in p.vertices:
+                least[v] = min(least[v], way[v] @ np.array(p.normal))
+        reach = reach / np.maximum(least, .4)
     c.data.vertices.foreach_set("co", (co.reshape(-1, 3) + n.reshape(-1, 3) * reach[:, None]).ravel())
     c.data.update()
     c.hide_render = True
@@ -290,6 +302,9 @@ def _drawn(o, size):
     return face
 
 
+SPREAD = 12                     # texels: how wide a miss is filled from round it, and the margin round every sheet
+
+
 def _spread(a, good, turns):
     """The texels without a value filled from their neighbours: first the misses on the faces, then a margin round them."""
     a, good = a.copy(), good.copy()
@@ -307,7 +322,8 @@ def _spread(a, good, turns):
     return a
 
 
-def write(got, deep, o, size, path, name):
+def write(got, deep, o, size, path, name, plain=None):
+    """The maps of what was baked. `plain`: what lies where nothing is drawn (colour, metal, rough, ao, normal)."""
     face = _drawn(o, size)
     drawn = face >= 0
     far = (drawn & deep[face])[..., None]
@@ -315,7 +331,9 @@ def write(got, deep, o, size, path, name):
     hit = got["colour"][..., 3] > .5
     print(f"BAKE {name}: {(drawn & ~hit).sum() / drawn.sum():.1%} of the texels found no shape")
     data = np.concatenate([got["colour"][..., :3], got["metal"][..., :2], got["ao"][..., :1], got["normal"][..., :3]], -1)
-    data = _spread(data, hit & (got["normal"][..., 3] > .5), 12)
+    data = _spread(data, hit & (got["normal"][..., 3] > .5), SPREAD)
+    if plain:
+        data[np.abs(data).sum(-1) < 1e-6] = plain
     colour, metal, rough, ao, normal = data[..., :3], data[..., 3], data[..., 4], np.clip(data[..., 5], 0, 1), data[..., 6:9]
     n = normal * 2 - 1
     n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6)

@@ -24,11 +24,12 @@ namespace Stealth.Tests
                 var team = PlayerLooks.TeamColor(slot);
                 Assert.IsTrue(PlayerLooks.PartColor("Accent", slot, out var accent));
                 Assert.AreEqual(team, accent, "the lanyard, the cable, the headphones' tape");
-                foreach (var part in new[] { "Body", "AccentHead", "EyeGlasses" })
+                foreach (var part in new[] { "Body", "EyeGlasses" })
                 {
                     Assert.IsTrue(PlayerLooks.PartColor(part, slot, out var c), part);
                     Assert.AreNotEqual(team, c, $"{part} must not wear the team colour");
                 }
+                Assert.IsFalse(PlayerLooks.PartColor("AccentHead", slot, out _), "the skin is the look's own, whoever joined when");
                 Assert.IsFalse(PlayerLooks.PartColor("Something", slot, out _));
             }
             Assert.AreEqual(Stealth.Game.LobbyState.MaxPlayers, PlayerLooks.TeamColors.Length, "a colour each");

@@ -198,7 +198,7 @@ in ru and en, tests for the layout and the per-level pieces, the skills and `Doc
 ## 7. The models
 
 74 models from `Tools/Blender/bunker_*.py` on the shared vocabulary `bunker_parts.py` (run any script with an absolute output root;
-several model names comma-separated); every one passes the review gate with no detached pieces, about 322k triangles in all. The 61 the
+several model names comma-separated; **never straight into `Assets/`** for a piece that wears its own sheet, see below); every one passes the review gate with no detached pieces, about 322k triangles in all. The ones the
 bunker uses are in `Assets/_Game/Art/Models/Sewer/Bunker/`; the courier, the kiosk and its machines, the poster, the cable run and the tarp curtain wait
 outside `Assets/` for their prefabs (no model sits in the project without one).
 
@@ -211,6 +211,19 @@ outside `Assets/` for their prefabs (no model sits in the project without one).
 | `bunker_common.py`, `bunker_dressing.py` | stove, kitchen, long table, rug, string lights, eight scavenged seats; crates, jerrycans, workbench, wall shelf, poster |
 | `bunker_courier.py` | the courier at levels 0–2, the kiosk, the plotter at levels 1–3, the trader at 2–3, the sealed case |
 
+**What the pieces wear.** The furniture and the machines (51 models; the five seats that stand nowhere have none) wear a sheet of their own each, `Art/Textures/Bunker/<name>_base / _normal /
+_mask`: the years are baked into it — rubbed paint, rust from the edges, grease where hands go, dirt in the corners, labels, the grain of each
+board. All such parts are one mesh `Worn` (what swings with a door n: `WornDoor<n>`); what glows, glass and printed papers stay parts of their own.
+The shell (walls, floors, ceilings, gates, cubicles), the string lights and the traces (`traces_*`) keep the shared tiled materials.
+`SurfaceTests.EveryPieceOfTheBunkerWearsItsOwnBakedSheet` holds it. To change such a piece:
+1. its model script into a folder of your own (`bunker_crew.py -- <folder> rig_bench`: `<folder>/Sewer/Bunker/`, below `<models>`), the parts named by what they are made of;
+2. what the parts are made of in `Tools/Blender/bunker/looks.py` (a common table part → material of `stuff.py`, the piece's own differences, the
+   sheet's size), and a look at it without the bake: `bunker/bake.py -- <models> <somewhere> rig_bench look=<pictures> bare`;
+3. `bunker/bake.py -- <models> Assets/_Game/Art rig_bench` (a minute or two a piece on the graphics card): it writes the merged model and its
+   three maps, and refuses a model that is baked already;
+4. `REBUILD=` the prefabs it stands in (`Bunker<Kind>`, a station's `BunkerHr`, `BunkerStorehouse`…, `BunkerSeat`, `BunkerTerminal`), then a look at the rooms in the
+   game's light: `Stealth → Bunker Pictures` (`BunkerPictures`: every room from two corners → `Logs/bunker/rooms`; `STAGE=`, `ONLY=Bunkroom`, `TAG=before`).
+
 Facts the code relies on:
 - **Add-ons share the origin of the piece they fit** (the dispenser's coffee, tester and press; the reactor's cooling and hood; the bunk's
   curtain; the kiosk's machines; the AI tray with the core and the cabinet). The AI pieces' origin is the bench's middle on the floor, the
@@ -218,7 +231,7 @@ Facts the code relies on:
 - **Doors**: the blast gate's leaves `BodyDoorR0` / `BodyDoorL1` (what moves with them `<Role>Door0/1`) open only toward the garage; the
   washroom wall and both cubicles have `BodyDoor0` on Blender +X opening toward −Y. In the game they stand posed open
   (`BunkerBuilder.PoseOpen`), not used.
-- **Part-name prefixes** get their materials in `BunkerBuilder.PartMaterial`: Blocks, Poured, Paint, Screed, Plywood, Galv, Composite, Graphite, Screen, Amber,
+- **Part-name prefixes** get their materials in `BunkerBuilder.PartMaterial`: Worn (the piece's own sheet), and for what is not baked Blocks, Poured, Paint, Screed, Plywood, Galv, Composite, Graphite, Screen, Amber,
   Copper, Rubber, Fabric, Tape, Enamel, Glass, Paper, Canvas. Amber is the AI's colour. The shell's concrete, oil paint and slab (Blocks, Poured,
   Paint, Screed) are `Art/Textures/Surfaces/concrete_poured|oil_paint|concrete_slab`, made in their own colours by `Tools/Art/generate_concrete.py`.
 - **Nothing in the bunker is loot**: tins, jars and tools are baked, no `Loose*` parts.
@@ -248,7 +261,9 @@ puts them in the run's first sewer. What differs from the plan above:
   broken station shows it is not built. The tarp curtain waits outside `Assets/`.
 - **The AI's cameras all come at stage 1** (every room but the washroom), not the main rooms first.
 - **Doors stand open**: the washroom's from stage 2, the cubicles' and the blast gates' always; none is used yet.
-- **Not in yet**: the courier and the stalls under the houses (still people), the poster and cable runs, the AI's sounds and voice filter
+- **The team's wiring** runs along the outer walls of seven rooms (`bunker_traces.py` `wiring`, part of each room's traces): three leads tied to the old
+  conduit under the ceiling, sagging between the ties, drops to sockets, the radio and a speaker, in five of them the feed of the room's lamp across the ceiling.
+- **Not in yet**: the courier and the stalls under the houses (still people), the poster, the AI's sounds and voice filter
   (the terminal speaks with the chief's voice lines).
 - **The car stands clear of the gates**: the bigger van (2.4 m wide, 6.6 m long) waits with its tail 1.2 m past the blast gates' frame
   (`SewerPlan.CampCarAhead`), so one walks out between them and its rear doors open.

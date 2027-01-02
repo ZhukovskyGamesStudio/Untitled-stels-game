@@ -177,5 +177,23 @@ namespace Stealth.Tests
             Assert.That((put - collar).magnitude, Is.EqualTo((shoulder - collar).magnitude).Within(1e-4f), "the collar bone keeps its length");
             Assert.That(ReachRules.Stretch(collar, shoulder, shoulder + Vector3.forward * 2f, arm), Is.EqualTo(ReachRules.StretchMost).Within(0.05f), "and never past its most");
         }
+
+        [Test]
+        public void AShoulderGoesAfterAThingHeldUpAndNotAfterOneGoingToThePocket()
+        {
+            // (from the eyes of a person of scale 1: the right shoulder)
+            Vector3 shoulder = new(0.17f, -0.112f, -0.118f);
+            float Raised(float lowered, Vector3 wrist, float pitch)
+            {
+                HeldGripRules.Anchor(lowered, out var at, out var turn);
+                var inAnchor = Quaternion.Inverse(HeldGripRules.AnchorTurn) * (wrist - HeldGripRules.AnchorFromEyes);
+                return ReachRules.Raised(Quaternion.Euler(pitch, 0f, 0f) * (at + turn * inAnchor) - shoulder, Vector3.up, Vector3.forward);
+            }
+            foreach (var wrist in new[] { HeldGripRules.WristFromEyes, HoldRules.Of(GripKind.Wrap, true).Wrist })
+            {
+                foreach (float pitch in new[] { -70f, -40f, -20f, 0f }) Assert.Greater(Raised(0f, wrist, pitch), 0.95f, $"held up, the look {pitch}°");
+                foreach (float pitch in new[] { 0f, 30f, 60f }) Assert.Less(Raised(1f, wrist, pitch), 0.02f, $"in the pocket, the look {pitch}°");
+            }
+        }
     }
 }

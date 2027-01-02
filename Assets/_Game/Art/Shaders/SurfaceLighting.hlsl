@@ -128,6 +128,61 @@ float3 StealthDirect(StealthBrdf b, float3 N, float3 V, float3 L, float3 radianc
     return (diffuse + specular) * radiance * (NoL * StealthMicroShadow(NoL));
 }
 
+#ifdef STEALTH_SKIN
+// Skin (Stealth/Skin): light goes into it and comes out beside where it went in — red some millimetres off, green less, blue least. So the edge of the
+// light on a cheek is soft and red, not a grey line, and the pores and folds under a lamp are filled with red first.
+#define STEALTH_SKIN_REACH float3(0.28, 0.12, 0.07)     // how far past the edge of the light each colour still gets some, as N·L on a face's curves
+
+// How much nearer the lamp (metres) a shadow is asked for, or the head's own shadow cuts that edge off: nothing where the skin faces the lamp (a cuff's
+// and a fringe's shadow stay), a hair's breadth at the edge, and past it the way through a head's round to where the light went in.
+float StealthSkinDeep(float NdotL) { return 0.006 * saturate(1.0 - 4.0 * NdotL) + 0.18 * saturate(-NdotL); }
+
+// The normal each colour sees, a row each: one that goes far sees a smoother face (the mapped normal led towards the mesh's own).
+float3x3 StealthSkinNormals(float3 N, float3 flatN)
+{
+    return float3x3(normalize(lerp(N, flatN, 0.7)), normalize(lerp(N, flatN, 0.35)), normalize(lerp(N, flatN, 0.15)));
+}
+
+// A lamp's diffuse light on skin, in place of N·L: each colour runs softly to nothing past the edge; facing the lamp it is N·L (the albedo is what a
+// flat piece of skin gives back, its scattering in it).
+float3 StealthSkinLight(float3x3 normals, float3 L)
+{
+    float3 nl = mul(normals, L), w = STEALTH_SKIN_REACH, band = saturate((nl + w) / (2.0 * w));
+    return lerp(w * band * band, nl, step(w, nl));
+}
+
+// A half shade on skin: its red edge is wider (a cast shadow's, a fold's) — a little: a strand's thin shadow is half shade all over, and redder it read as a scratch.
+float3 StealthSkinShade(float open) { return 1.0 - pow(saturate(1.0 - open), float3(1.3, 1.1, 1.0)); }
+
+// StealthDirect on skin: that light, and two shines — the skin's own broad one and a thin oily one over it.
+float3 StealthDirectSkin(StealthBrdf b, float3 N, float3x3 normals, float3 V, float3 L, float3 light, float open)
+{
+    float NoL = saturate(dot(N, L));
+    float3 H = SafeNormalize(L + V);
+    float NoH = saturate(dot(N, H)), LoH = saturate(dot(L, H));
+    float2 a2 = float2(b.a2, max(b.a2 * 0.20, HALF_MIN_SQRT * HALF_MIN_SQRT)), d = NoH * NoH * (a2 - 1.0) + 1.0;
+    float2 vis = 0.5 / (NoL * sqrt(b.NoV * b.NoV * (1.0 - a2) + a2) + b.NoV * sqrt(NoL * NoL * (1.0 - a2) + a2) + 1e-5);
+    float shine = dot(a2 / (d * d) * vis, float2(0.90, 0.10));
+    float3 specular = shine * StealthFresnel(b.f0, b.f90, LoH) * b.energy * (NoL * open);
+    float3 diffuse = b.diffuse * (1.0 - b.specAlbedo) * StealthSkinLight(normals, L) * StealthSkinShade(open);
+    return (diffuse + specular) * light * StealthMicroShadow(max(NoL, 0.35));
+}
+#define STEALTH_DIRECT(light) StealthDirectSkin(b, N, skinN, V, light.direction, light.color * light.distanceAttenuation, light.shadowAttenuation)
+#else
+#define STEALTH_DIRECT(light) StealthDirect(b, N, V, light.direction, light.color * (light.distanceAttenuation * light.shadowAttenuation))
+#endif
+
+// Whether a lamp that way (L) can light the surface at all: its N·L is over 0 — skin's as far past the edge as its red goes, by the mapped normal or the
+// mesh's own, whichever is nearer the lamp (each colour's lies between the two: StealthSkinNormals).
+bool StealthFaces(InputData inputData, float3 L)
+{
+#ifdef STEALTH_SKIN
+    return max(dot(inputData.normalWS, L), dot(normalize(inputData.geometricNormalWS), L)) > -STEALTH_SKIN_REACH.r;
+#else
+    return dot(inputData.normalWS, L) > 0.0;
+#endif
+}
+
 // The LTC matrix M^-1 for this roughness and view (transposed for mul(invM, v), as HDRP's EvaluateLTC_Area wants it).
 float3x3 StealthLtcMatrix(float perceptualRoughness, float NoV)
 {
@@ -464,8 +519,7 @@ bool StealthAdditionalLight(uint i, InputData inputData, half4 shadowMask, Ambie
 #endif
     light = GetAdditionalPerObjectLight(lightIndex, inputData.positionWS);
     if (!IsMatchingLightLayer(light, meshRenderingLayers)) return false;
-    half NdotL = saturate(dot((half3)inputData.normalWS, light.direction)); // (as LightingPhysicallyBased: a half3 normal)
-    if (!(light.distanceAttenuation > 0.0) || !(NdotL > 0.0)) return false;
+    if (!(light.distanceAttenuation > 0.0) || !StealthFaces(inputData, light.direction)) return false;
     // A short spot with no shadow map (a desk lamp, equipment's working light) is shut in by the plan's walls: standing
     // by one it lit the next room's floor and corner (RoomGI.hlsl, LightGrid.WallBetween). The ifs are nested: the
     // compiler would walk the cells for every lamp otherwise (&& does not stop early).
@@ -495,7 +549,11 @@ bool StealthAdditionalLight(uint i, InputData inputData, half4 shadowMask, Ambie
     UNITY_BRANCH
     if (!(cookieColor.r + cookieColor.g + cookieColor.b > 0.0)) return false;
     half4 occlusionProbeChannels = _AdditionalLightsOcclusionProbes[lightIndex];
-    light.shadowAttenuation = StealthLampShadow(lightIndex, inputData.positionWS, light.direction, shadowMask, occlusionProbeChannels,
+    float3 shadeAt = inputData.positionWS;
+#ifdef STEALTH_SKIN
+    shadeAt += light.direction * StealthSkinDeep(dot(inputData.normalWS, light.direction));
+#endif
+    light.shadowAttenuation = StealthLampShadow(lightIndex, shadeAt, light.direction, shadowMask, occlusionProbeChannels,
         receiveShadows, inputData.geometricNormalWS, inputData.positionCS.xy);
     light.color *= cookieColor;
     if (!isSurfaceTypeTransparent && ScreenSpaceOcclusionAvailable() && IsLightingFeatureEnabled(DEBUGLIGHTINGFEATUREFLAGS_AMBIENT_OCCLUSION))
@@ -510,7 +568,7 @@ Light StealthMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFa
 {
     Light light = GetMainLight();
     UNITY_BRANCH
-    if (dot(inputData.normalWS, light.direction) > 0.0 && light.color.r + light.color.g + light.color.b > 0.0)
+    if (StealthFaces(inputData, light.direction) && light.color.r + light.color.g + light.color.b > 0.0)
     {
         // (a place the sky's light cannot reach — most of a house: 0.9 ms of a 1440p frame went into that light's shadows, 2026-12-27)
         UNITY_BRANCH
@@ -574,6 +632,9 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
     // from every fixture had none to be hidden from and stayed lit, the next one was shaded — salt on every pack and shelf
     // back inside a cupboard, play of 2026-12-22)
     float3 flatN = normalize(inputData.geometricNormalWS);
+#ifdef STEALTH_SKIN
+    float3x3 skinN = StealthSkinNormals(N, flatN);
+#endif
     float3 shadeFrom = 0;                                              // (the fixtures' mean direction, as each lights this surface)
     // the house's baked lamp shadows (LampBake.cs): x the share of the room's own fixtures' light that arrives here,
     // y the room (its colour in the table), z 1 while the house has its maps
@@ -641,17 +702,22 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
                         UNITY_BRANCH
                         if (walked > 0.0) falls = lerp(falls, StealthLtcRect(identity, mul(basis, toFace), halfX, halfZ) * perArea, walked);
                     }
+                    float3 soft = 0.0;
+#ifdef STEALTH_SKIN
+                    // (what skin gives more, or less, than N·L: the lamp as one small flat face)
+                    soft = (StealthSkinLight(skinN, Lf) - saturate(dot(N, Lf))) * (lamp.w < 0.5 ? 1.0 / max(lampD2, 1e-2) : Lf.y / max(faceD2, 4.0 * size.x * size.y));
+#endif
                     float glint = 0.0;
                     UNITY_BRANCH
                     if (glossyFace) glint = StealthLtcRect(invM, mul(basis, toFace), halfX, halfZ) * perArea;
                     UNITY_BRANCH
-                    if (falls + glint > 0.0)
+                    if (falls + glint + soft.r > 0.0)
                     {
                         float NoLf = saturate(dot(N, Lf)), LoHf = saturate(dot(Lf, SafeNormalize(Lf + V)));
                         float fd90f = 0.5 + 2.0 * b.perceptualRoughness * LoHf * LoHf;
                         float scatterF = (1.0 + (fd90f - 1.0) * pow(1.0 - NoLf, 5.0)) * (1.0 + (fd90f - 1.0) * pow(1.0 - b.NoV, 5.0));
                         float under = lampWindow * baked.x;
-                        float3 lightF = lamp.rgb * (falls * under * scatterF * StealthMicroShadow(max(NoLf, 0.5)));
+                        float3 lightF = lamp.rgb * max(falls * scatterF + soft, 0.0) * (under * StealthMicroShadow(max(NoLf, 0.5)));
                         float3 glintF = lamp.rgb * (glint * under * StealthMicroShadow(NoLf));
                         float2 movers = float2(1.0, 0.0);
                         int tile = (int)size.w - 1;
@@ -724,7 +790,11 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
         doorLight = StealthLampBakeDoorLight(P, flatN, N, baked.y);
         bounce += doorLight;
     }
-    float3 color = bounce * b.diffuse * (1.0 - b.specAlbedo) * lerp(ao, StealthMultiBounce(ao, b.diffuse), 0.5) // (the whole of it lifted a pale floor's corners to nothing)
+    float3 open = lerp(ao, StealthMultiBounce(ao, b.diffuse), 0.5);    // (the whole of it lifted a pale floor's corners to nothing)
+#ifdef STEALTH_SKIN
+    open = StealthSkinShade(ao);
+#endif
+    float3 color = bounce * b.diffuse * (1.0 - b.specAlbedo) * open
         + reflection * b.specAlbedo * b.energy * specOcclusion;
     // (cloth's fibres in the light from all round: about what the lobe above reflects of an even sky — little head on, a third at the rim)
     float rim = 1.0 - b.NoV;
@@ -733,7 +803,7 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
 #ifdef _LIGHT_LAYERS
     if (IsMatchingLightLayer(mainLight.layerMask, meshRenderingLayers))
 #endif
-    color += StealthDirect(b, N, V, mainLight.direction, mainLight.color * (mainLight.distanceAttenuation * mainLight.shadowAttenuation));
+    color += STEALTH_DIRECT(mainLight);
 
     #if defined(_ADDITIONAL_LIGHTS)
     uint pixelLightCount = GetAdditionalLightsCount();
@@ -745,7 +815,7 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
         // (a lamp out of reach or behind the surface skips its shadow and cookie: every term below is 0 for it)
         UNITY_BRANCH
         if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, ReceiveShadows(), IsSurfaceTypeTransparent(), meshRenderingLayers, light))
-            color += StealthDirect(b, N, V, light.direction, light.color * (light.distanceAttenuation * light.shadowAttenuation));
+            color += STEALTH_DIRECT(light);
     }
     #endif
 
@@ -753,7 +823,7 @@ half4 StealthFragmentPBR(InputData inputData, SurfaceData surfaceData, float fuz
         Light light;
         UNITY_BRANCH
         if (StealthAdditionalLight(lightIndex, inputData, shadowMask, aoFactor, ReceiveShadows(), IsSurfaceTypeTransparent(), meshRenderingLayers, light))
-            color += StealthDirect(b, N, V, light.direction, light.color * (light.distanceAttenuation * light.shadowAttenuation));
+            color += STEALTH_DIRECT(light);
     LIGHT_LOOP_END
     #endif
 

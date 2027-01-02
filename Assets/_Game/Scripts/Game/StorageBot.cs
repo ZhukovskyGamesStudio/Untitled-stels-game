@@ -105,7 +105,7 @@ namespace Stealth.Game
         /// Where its origin is from its den's middle as it sleeps, the den's frame, metres: curled (the Curl take) its body
         /// lies beside its origin and its lowest point a little under it.
         /// </summary>
-        public static readonly Vector3 InDen = new(-0.152f, 0.006f, -0.080f);
+        public static readonly Vector3 InDen = new(-0.089f, 0.010f, -0.100f);
 
         /// <summary>Where it sleeps in the car (its den: the van's bed under the crates; else the bed by the tailgate), or null without a car.</summary>
         public static Vector3? TrunkSpot()

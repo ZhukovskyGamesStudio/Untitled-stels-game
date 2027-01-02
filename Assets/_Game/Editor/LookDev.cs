@@ -49,7 +49,7 @@ namespace Stealth.EditorTools
 
         const float BallRadius = 0.1f;
         /// <summary>The layer of the softboxes and the lamp room's ceiling: the probe sees them, the camera does not.</summary>
-        const int SoftboxLayer = 4;
+        internal const int SoftboxLayer = 4;
 
         [MenuItem("Stealth/Look-Dev Turntable")]
         public static void Render()
@@ -300,6 +300,12 @@ namespace Stealth.EditorTools
             QualitySettings.realtimeReflectionProbes = s_HadProbes;
             QualitySettings.globalTextureMipmapLimit = 0; // (TEXHALF)
             Stealth.Level.ShapeLibrary.Skip = s_HadSkip;
+            LampsAsBuilt();
+        }
+
+        /// <summary>What <see cref="Lamp"/> set for every lamp, put back.</summary>
+        internal static void LampsAsBuilt()
+        {
             LightSource.CeilingGlow = 0f;
             LightSource.LampPool = 0f;
             LightSource.GlowScale = 1f;
@@ -368,7 +374,7 @@ namespace Stealth.EditorTools
         /// the piece with the style's look of it, the style's dark ambient and grade, the room's reflection as a house gives
         /// it (its strength the style's). No room fill, bounce or contact shadows: the lamp's own light.
         /// </summary>
-        static GameObject Lamp(Volume volume, VisualStyle style, out ReflectionProbe probe)
+        internal static GameObject Lamp(Volume volume, VisualStyle style, out ReflectionProbe probe)
         {
             var root = new GameObject("LampRoom");
             RenderSettings.ambientMode = AmbientMode.Flat;

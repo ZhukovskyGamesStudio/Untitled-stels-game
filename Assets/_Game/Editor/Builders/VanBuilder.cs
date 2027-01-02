@@ -15,7 +15,7 @@ namespace Stealth.EditorTools
     /// <summary>
     /// The asset builder's minibus (see <see cref="AssetBuilder"/>): BuildVan — the team's car while
     /// <see cref="CarSettings.Van"/> is on, the same <see cref="Car"/> as the pickup without its upgrades: the model
-    /// (Tools/Blender/van.py, built left-hand drive) and what stands in it (van_interior.py), one walks in upright. Six seats:
+    /// (Tools/Blender/van.py, built left-hand drive), its outside, its cab and its couch (minibus/: shapes with maps of their own) and what stands in it (van_interior.py), one walks in upright. Six seats:
     /// the driver's, the passenger's and the found couch along the driver's wall, its four places facing across the car; doors
     /// that open (<see cref="CarOpening"/>); the shredder under the bonnet (<see cref="CarHopper"/>, <see cref="CarShredder"/>:
     /// it takes things with the bonnet open); along the door side's wall the Bunker's terminal (<see cref="CarTerminal"/>) under
@@ -39,21 +39,21 @@ namespace Stealth.EditorTools
         };
 
         /// <summary>
-        /// The doors' handles (van.py front_door, slide_door, rear_door): their middles in the van's space — as its sheets are
+        /// The doors' handles (outside minibus/trim.py handles(), inside minibus/cab.py front_card, slide_card, rear_card): their middles in the van's space — as its sheets are
         /// shaped, the rear doors bowed 3.5 cm back in the middle —, how far off the leaf's face, how thick from the middle line (0: none there, the palm on the sheet), upright or level.
         /// </summary>
         static readonly (string door, bool inside, Vector3 at, float off, float radius, bool upright)[] HandlePlaces =
         {
-            ("DoorFront0", false, new(-1.196f, 1.13f, 0.96f), 0.016f, 0.013f, false),
+            ("DoorFront0", false, new(-1.201f, 1.136f, 0.96f), 0.021f, 0.011f, false),
             ("DoorFront0", true, new(-1.1f, 1.13f, 1.45f), 0.02f, 0.01f, false),
-            ("DoorFront1", false, new(1.196f, 1.13f, 0.96f), 0.016f, 0.013f, false),
+            ("DoorFront1", false, new(1.201f, 1.136f, 0.96f), 0.021f, 0.011f, false),
             ("DoorFront1", true, new(1.1f, 1.13f, 1.45f), 0.02f, 0.01f, false),
-            ("DoorSlide", false, new(1.196f, 1.05f, 0.49f), 0.016f, 0.015f, false),
+            ("DoorSlide", false, new(1.201f, 1.056f, 0.49f), 0.021f, 0.011f, false),
             ("DoorSlide", true, new(1.116f, 0.98f, 0.53f), 0.004f, 0.01f, true),
-            ("DoorRearR", false, new(0.15f, 1.16f, -3.702f), 0.018f, 0.016f, false),
-            ("DoorRearR", true, new(0.2f, 1.12f, -3.538f), 0.047f, 0.011f, true),
+            ("DoorRearR", false, new(0.15f, 1.166f, -3.706f), 0.021f, 0.011f, false),
+            ("DoorRearR", true, new(0.2f, 1.12f, -3.565f), 0.049f, 0.011f, true),
             ("DoorRearL", false, new(-0.3f, 1.16f, -3.684f), 0f, 0f, false),
-            ("DoorRearL", true, new(-0.2f, 1.12f, -3.538f), 0.047f, 0.011f, true),
+            ("DoorRearL", true, new(-0.2f, 1.12f, -3.565f), 0.049f, 0.011f, true),
         };
 
         /// <summary>What a hand takes on a door of the van, outside and inside (<see cref="CarOpening.Bars"/>); the bonnet by the lip at its front.</summary>
@@ -227,7 +227,7 @@ namespace Stealth.EditorTools
             foreach (var name in parts)
             {
                 var part = Find(model, name);
-                if (part == null || on == null) Debug.LogError($"[Builder] the van has no part {name} to turn with its wheel or drum (van.py, van_upgrades.py)");
+                if (part == null || on == null) Debug.LogError($"[Builder] the van has no part {name} to turn with its drum (van.py, van_upgrades.py)");
                 else part.SetParent(on, true);
             }
         }
@@ -365,6 +365,36 @@ namespace Stealth.EditorTools
             car.Terminal = VanTerminalBuilder.Build(car, body, new Vector3(0.8605f, 1.637f, -0.75f), new Vector2(0.252f, 0.166f));
         }
 
+        /// <summary>
+        /// The outside's own materials (<see cref="SewerBuilder"/>, VanPaint): the painted sheet, one sheet of maps for every fitting and the
+        /// wheels, the lamps, the dusty glass. A lamp and a pane throw no shadow.
+        /// </summary>
+        static void PaintOutside(GameObject outside)
+        {
+            foreach (var r in outside.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                string n = r.name, material = n == "EyeHead" ? "VanLamp" : n == "EyeTail" ? "VanTail" : n.StartsWith("Glass") ? "VanGlass"
+                    : n.StartsWith("Trim") || n.StartsWith("AccentWheel") ? "VanTrim" : "VanBody";
+                r.sharedMaterial = SewerBuilder.CarMat(material);
+                if (r.sharedMaterial == null) Debug.LogError($"[Builder] the van's {n} has no material {material}");
+                if (n.StartsWith("Eye") || n.StartsWith("Glass")) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
+
+        /// <summary>
+        /// A model file's parts laid straight under the van's model and its empty root gone: a right-hand car flips the model's own children
+        /// one by one (<see cref="CarLook.Mirror"/>), and a door under a flipped parent would open inwards.
+        /// </summary>
+        static void TakeParts(GameObject from, Transform model)
+        {
+            from.transform.SetParent(model, false);
+            foreach (var part in from.transform.Cast<Transform>().ToArray()) part.SetParent(model, true);
+            Object.DestroyImmediate(from);
+        }
+
+        /// <summary>What is baked apart from the body, each on a sheet of maps of its own (minibus/inside.py): the cab's seats, dash, wheel and door cards; the couch, its blanket and the luggage over it; what the crew built onto the outside.</summary>
+        static readonly (string file, string material)[] OwnSheets = { ("van_cab", "VanCab"), ("van_saloon", "VanSaloon"), ("van_custom", "VanCustom") };
+
         /// <summary>The three lamps on the ceiling over the walkway (van_interior.py STRIPS_Y): dim, no shadows.</summary>
         static readonly float[] StripsZ = { -0.05f, -1.45f, -2.85f };
 
@@ -383,13 +413,22 @@ namespace Stealth.EditorTools
             var body = Child(root.transform, "Body");
             var model = Model("van");
             model.transform.SetParent(body.transform, false);
-            SewerBuilder.PaintCar(model, "VanBody");
+            SewerBuilder.PaintCar(model);
+            var outside = Model("van_outside");
+            PaintOutside(outside);
+            TakeParts(outside, model.transform);
+            foreach (var (file, material) in OwnSheets)
+            {
+                var made = Model(file);
+                if (SewerBuilder.CarMat(material) == null) Debug.LogError($"[Builder] no material {material} for {file}: its maps are missing (Art/Textures/Car/van)");
+                foreach (var r in made.GetComponentsInChildren<MeshRenderer>(true)) r.sharedMaterial = SewerBuilder.CarMat(material);
+                TakeParts(made, model.transform);
+            }
             car.Body = body.transform;
             car.Model = model.transform;
-            car.Windscreen = SewerBuilder.Windscreen(body, new Vector3(0f, 1.585f, 1.721f), 34.55f); // (van.py glass() after form(): the outer face, bowed forward in the middle)
+            car.Windscreen = SewerBuilder.Windscreen(body, new Vector3(0f, 1.585f, 1.721f), 34.55f); // (minibus/build.py glass() after van.form(): the outer face, bowed forward in the middle)
             car.LeftHandModel = true; // (van.py to_left_hand)
             car.Wheels = new[] { "AccentWheelFL", "AccentWheelFR", "AccentWheelRL", "AccentWheelRR" }.Select(n => Find(model, n)).ToArray();
-            foreach (var w in car.Wheels) Ride(model, w, "CabRim" + w.name.Substring(6), "DarkRim" + w.name.Substring(6)); // (AccentWheelFL: CabRimWheelFL)
             car.Steering = Find(model, "AccentSteering");
             BuildDash(car, model);
             car.LightGlow = Parts(model, "EyeHead");
@@ -401,7 +440,7 @@ namespace Stealth.EditorTools
             foreach (var (name, door, moves, angle) in Doors)
             {
                 var leaf = Find(model, name);
-                if (leaf == null) { Debug.LogError($"[Builder] the van has no door {name} (van.py)"); continue; }
+                if (leaf == null) { Debug.LogError($"[Builder] the van has no door {name} (minibus/export.py)"); continue; }
                 foreach (var r in model.GetComponentsInChildren<Renderer>(true).Where(r => r.name != name && r.name.EndsWith(name)).ToArray())
                     r.transform.SetParent(leaf, true);
                 var opening = leaf.gameObject.AddComponent<CarOpening>();
@@ -492,7 +531,7 @@ namespace Stealth.EditorTools
 
             car.Headlights = new[]
             {
-                // at the model's lamps (van.py head_lights: x ±0.66, 0.82 up, the nose at Unity z 2.75), just ahead of the bumper
+                // at the model's inner lamps (minibus/trim.py LAMPS, bent: 0.82 up, the nose at Unity z 2.75), just ahead of the bumper
                 LevelLightBuilder.Lamp(root.transform, "HeadlightL", new Vector3(-0.66f, 0.82f, 2.95f), Quaternion.Euler(2f, -4f, 0f), LightType.Spot, new Color(1f, 0.95f, 0.85f), 45f, 65f),
                 LevelLightBuilder.Lamp(root.transform, "HeadlightR", new Vector3(0.66f, 0.82f, 2.95f), Quaternion.Euler(2f, 4f, 0f), LightType.Spot, new Color(1f, 0.95f, 0.85f), 45f, 65f),
             };

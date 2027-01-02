@@ -205,21 +205,21 @@ namespace Stealth.Game
 
         /// <summary>Up or down the basement shaft's ladder (the navmesh link), metres a second.</summary>
         public const float LadderSpeed = 1.1f;
-        /// <summary>The takes' own speeds (Tools/Blender/raccoon.py): the walk's and the bound's feet keep pace with the floor at these, the climb with the rungs, m/s.</summary>
+        /// <summary>The takes' own speeds (Tools/Blender/linus/takes.py): the walk's and the bound's feet keep pace with the floor at these, the climb with the rungs, m/s.</summary>
         public const float WalkTakeSpeed = 0.55f, RunTakeSpeed = 2.4f, ClimbTakeSpeed = 1.0f;
 
         /// <summary>The raccoon's takes (the animator's states of the same names).</summary>
-        public enum Take : byte { Move, Climb, VentUp, VentDown, Pet, Curl, Sit }
+        public enum Take : byte { Move, Climb, VentUp, VentDown, Pet, Curl, Sit, PetSat }
 
-        /// <summary>The take for what its body does; a pat shows only on the floor (standing or sat).</summary>
+        /// <summary>The take for what its body does; a pat shows only on the floor: standing it sits back into the hand, sat it stays sat.</summary>
         public static Take TakeOf(BotMotion motion, bool petted) => motion switch
         {
             BotMotion.Ladder => Take.Climb,
             BotMotion.VentUp => Take.VentUp,
             BotMotion.VentDown => Take.VentDown,
-            BotMotion.Floor or BotMotion.Sit when petted => Take.Pet,
+            BotMotion.Floor when petted => Take.Pet,
             BotMotion.Curled => Take.Curl,
-            BotMotion.Sit => Take.Sit,
+            BotMotion.Sit => petted ? Take.PetSat : Take.Sit,
             _ => Take.Move,
         };
 
@@ -243,14 +243,30 @@ namespace Stealth.Game
         public static Vector2 HeadTurn(Vector3 forward, Vector3 head, Vector3 target, MuleSettings s)
         {
             s ??= new MuleSettings();
+            return Sight(forward, head, target, s) is Vector2 to
+                ? new Vector2(Mathf.Clamp(to.x, -s.NeckYaw, s.NeckYaw), Mathf.Clamp(to.y, -s.NeckPitch, s.NeckPitch)) : Vector2.zero;
+        }
+
+        /// <summary>Where a player's eyes are from straight ahead of his body, degrees (<c>x</c> to his right, <c>y</c> up); null: out of his look's range or behind him.</summary>
+        public static Vector2? Sight(Vector3 forward, Vector3 head, Vector3 target, MuleSettings s)
+        {
             var to = target - head;
             var flatTo = new Vector3(to.x, 0f, to.z);
             var flatForward = new Vector3(forward.x, 0f, forward.z);
-            if (to.magnitude > s.LookRange || flatTo.sqrMagnitude < 1e-4f || flatForward.sqrMagnitude < 1e-6f) return Vector2.zero;
+            if (to.magnitude > s.LookRange || flatTo.sqrMagnitude < 1e-4f || flatForward.sqrMagnitude < 1e-6f) return null;
             float yaw = Vector3.SignedAngle(flatForward, flatTo, Vector3.up);
-            if (Mathf.Abs(yaw) > s.NeckGiveUp) return Vector2.zero;
-            float pitch = Mathf.Atan2(to.y, flatTo.magnitude) * Mathf.Rad2Deg;
-            return new Vector2(Mathf.Clamp(yaw, -s.NeckYaw, s.NeckYaw), Mathf.Clamp(pitch, -s.NeckPitch, s.NeckPitch));
+            if (Mathf.Abs(yaw) > s.NeckGiveUp) return null;
+            return new Vector2(yaw, Mathf.Atan2(to.y, flatTo.magnitude) * Mathf.Rad2Deg);
+        }
+
+        /// <summary>Where a way is from straight ahead of a head as it is held now, degrees (<c>x</c> to its right, <c>y</c> up): how far its eyes have to turn.</summary>
+        /// <param name="ahead">Where the head faces.</param>
+        /// <param name="up">The head's own up.</param>
+        /// <param name="to">From the head to what it looks at.</param>
+        public static Vector2 FromHead(Vector3 ahead, Vector3 up, Vector3 to)
+        {
+            float x = Vector3.Dot(to, Vector3.Cross(up, ahead)), z = Vector3.Dot(to, ahead);
+            return new Vector2(Mathf.Atan2(x, z), Mathf.Atan2(Vector3.Dot(to, up), Mathf.Sqrt(x * x + z * z))) * Mathf.Rad2Deg;
         }
 
         // ------------------------------------------------------------------ on its paws, up the shaft's ladder
@@ -272,7 +288,7 @@ namespace Stealth.Game
 
         /// <summary>
         /// Up or down the shaft's ladder its middle is this far past the rungs (towards the wall, metres): the Climb take
-        /// holds the forepaws about this far behind its middle (Tools/Blender/raccoon.py, measured), so they grip the rungs.
+        /// holds the forepaws about this far behind its middle (Tools/Blender/linus/takes.py, measured), so they grip the rungs.
         /// </summary>
         public const float ClimbGrip = 0.12f;
 
@@ -455,7 +471,7 @@ namespace Stealth.Game
         }
     }
 
-    /// <summary>Tuning of Linus the mule (Data/Config/Run → Mule): how he turns his head to the team while he sits and waits.</summary>
+    /// <summary>Tuning of Linus the mule (Data/Config/Run → Mule): how he turns his head to the team while he sits and waits, and the life of his face (<see cref="MuleFace"/>).</summary>
     [System.Serializable]
     public class MuleSettings
     {
@@ -469,5 +485,15 @@ namespace Stealth.Game
         [SerializeField] internal float NeckPitch = 25f;
         [Tooltip("How fast the head turns to its aim, degrees a second.")]
         public float NeckSpeed = 150f;
+        [Tooltip("How far his eyes turn in his head, degrees: to the side, up and down.")]
+        [SerializeField] internal Vector2 EyeTurn = new(16f, 10f);
+        [Tooltip("He blinks again after this long, seconds (from, to).")]
+        [SerializeField] internal Vector2 BlinkEvery = new(2.4f, 6f);
+        [Tooltip("Sat with a player near, he shuts his eyes slowly and opens them again after this long, seconds (from, to).")]
+        [SerializeField] internal Vector2 SlowBlinkEvery = new(8f, 18f);
+        [Tooltip("His eyes rest on a place this long, seconds (from, to).")]
+        [SerializeField] internal Vector2 GlanceEvery = new(0.7f, 2.6f);
+        [Tooltip("One of his ears flicks after this long, seconds (from, to).")]
+        [SerializeField] internal Vector2 FlickEvery = new(3f, 10f);
     }
 }

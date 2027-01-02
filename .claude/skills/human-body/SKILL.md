@@ -81,7 +81,10 @@ A new slider or another reach:
 
 `human_pilot/skin.py` paints what lies between a clean sculpt and a person, over the figure's own maps: 2048², one for everybody.
 
-- **Colour**: light skin is about sRGB (196, 148, 124), and that is the map times the player's tone (`PlayerLooks.SkinTones`, four of them): not a white map with a tone over it.
+- **Colour**: light skin is about sRGB (196, 148, 124), and that is the map times the person's tone: not a white map with a tone over it.
+- **The tone** is the look's parameter `skin` (`HumanLookRules.SkinTone`: five stops from pale to deep, mixed between), a slider of the creator, saved and sent with the look; each
+  department's own — `PlayerLooks.DepartmentSkin`. `HumanRig.ApplyLook` lays it on every `AccentHead…` piece: a person without that call is chalk white. Random people take it from a
+  roll they made before, so the camp's people keep their faces; on deep skin they get dark hair and eyes (`DeepSkin`).
   Red where blood is near (cheeks, nose, ears, knuckles, finger tips), yellower on the forehead, darker lids.
 - **Relief**: pores of 0.2–0.4 mm, a millimetre apart, largest on the nose and beside it.
 - **Shine by place**: 0.5 down the middle of the face, 0.38 on the cheeks. One value all over is plastic.
@@ -96,11 +99,12 @@ A new slider or another reach:
 After a change of `skin.py`: `Tools/human_rebuild.sh head` (into a `TRIAL` folder first), look with `human_beside.py who=base shots=head,face,profile,hand`, then beside a guard, then
 `Tools/human_look.sh close` for the game's light. Judge skin in the game's light: the shader is not in Blender's pictures.
 
-**What is missing, in the order of worth** (looked into, not built):
-1. **The tone as a choice.** `PlayerLooks.SkinTones` goes by the order players joined, the creator always shows the first: a slider sent with the look.
-2. **A soft reddish edge of the shadow**, worked out in our own shader. Unity's pipeline has nothing built in; the method that blurs the screen costs the same however small a face is.
-3. Two shines, oily over soft; a fine pore pattern that repeats, for close by.
-Measure each on `close` before and after, with its cost.
+**How light falls on it** (`SurfaceLighting.hlsl`, the blocks of `STEALTH_SKIN`; worked out per pixel, no blur of the screen: that costs the same however small a face is):
+- each colour runs past the edge of the light by its own reach (`STEALTH_SKIN_REACH`: red far, green less, blue least) and sees a smoother face than the one below it: a soft reddish
+  edge in place of a grey line;
+- a lamp's shadow is asked for a little nearer the lamp where the skin turns away (`StealthSkinDeep`), or the head's own shadow cuts that edge off;
+- two shines, a broad one and a thin oily one over it.
+Change a number by `close`, before and after, with the cost it prints. **Missing**: a fine pore pattern that repeats, for close by.
 
 ## 5. The figure and the mannequin
 

@@ -1,6 +1,7 @@
-// (lighting includes as of 2026-12-28 d: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl - a line to change when only an include did, so that builds see it)
+// (lighting includes as of 2027-01-02 c: LitRoom.hlsl, SurfaceLighting.hlsl, RoomGI.hlsl - a line to change when only an include did, so that builds see it)
 // The players' skin (AssetBuilder.HumanMaps): Stealth/Lit's lighting with a woman's face's own colour and the skin's paint — freckles, lips, the
-// shadow round the eyes — laid over its albedo from baked maps, as much as the player's person has (SkinInput.hlsl).
+// shadow round the eyes — laid over its albedo from baked maps, as much as the player's person has (SkinInput.hlsl). Its light goes into it and comes out
+// beside where it went in (STEALTH_SKIN: SurfaceLighting.hlsl): the edge of the light is soft and red.
 Shader "Stealth/Skin"
 {
     Properties
@@ -159,6 +160,7 @@ Shader "Stealth/Skin"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #pragma multi_compile_instancing
             #define STEALTH_LIT_OWN 1
+            #define STEALTH_SKIN 1
             #include "SkinInput.hlsl"
             #include "LitRoom.hlsl" // (URP's lit pass with the room's light, the game's own lighting)
             ENDHLSL

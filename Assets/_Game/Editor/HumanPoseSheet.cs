@@ -117,9 +117,10 @@ namespace Stealth.EditorTools
                     var animator = rig.Animator;
                     var ik = animator.GetComponent<HumanIK>();
                     if (ik != null) ik.enabled = !shot.NoIK;
-                    // dressed as in the game: the department's clothes, a team colour, a skin tone
+                    // dressed as in the game: the department's clothes, a team colour, its person's look (the skin's tone with it)
                     var dept = (Department)System.Array.IndexOf(humans, prefab);
                     PlayerPaint.Paint(go.transform, (int)dept, dept);
+                    rig.ApplyLook(rig.PresetLook);
                     animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                     animator.Rebind();
                     // the thing in the hand as the game holds it, seen by another player

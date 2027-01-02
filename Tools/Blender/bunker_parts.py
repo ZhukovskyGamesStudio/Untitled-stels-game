@@ -425,22 +425,138 @@ def drum(k, loc, r=0.29, h=0.88, name="Rust", lid=True):
         k.add("Dark", s.rcyl(0.03, 0.02, (x + r * 0.55, y, z + h + 0.002), seg=10, r=0.003))
 
 
-def car_seat(k, loc, yaw=0.0, name="Fabric"):
-    """A car seat on a welded tube base: a lofted cushion and backrest with side bolsters, a headrest on two posts."""
+def upholstered(rows, seg=28, n=3.2, front=None):
+    """A stuffed seat part as its cover makes it: rings (z, half-width, half-depth, y) up its length, rounded at both ends; front(u, v) — how far its face (−Y)
+    stands out there, metres (u: −1 … 1 across it, v: 0 … 1 up it)."""
+    bm = bmesh.new()
+    rings = []
+    low, high = rows[0][0], rows[-1][0]
+    for z, w, d, y in rows:
+        ring = []
+        for q in range(seg):
+            a = math.tau * q / seg
+            c, sn = math.cos(a), math.sin(a)
+            px = math.copysign(abs(c) ** (2 / n), c)
+            py = math.copysign(abs(sn) ** (2 / n), sn)
+            out = front(px, (z - low) / (high - low)) * min(1.0, max(0.0, -py) ** 0.5) if front and py < 0 else 0.0
+            ring.append(bm.verts.new((w * px, y + d * py - out, z)))
+        rings.append(ring)
+    for a, b in zip(rings, rings[1:]):
+        for q in range(seg):
+            bm.faces.new((a[q], a[(q + 1) % seg], b[(q + 1) % seg], b[q]))
+    for ring, up in ((rings[0], False), (rings[-1], True)):
+        mid = bm.verts.new(sum((v.co for v in ring), Vector()) / seg)
+        for q in range(seg):
+            f = (ring[q], ring[(q + 1) % seg], mid)
+            bm.faces.new(f if up else f[::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return bm
+
+
+def _stuffed(length, width, depth, ends=0.035, rings=10):
+    """Rings for upholstered(): a part as long as `length`, its ends turned over `ends` round; width(v), depth(v): half of each."""
+    rows = []
+    for a in (0.0, 0.35, 0.75, 1.15):                                        # (the lower end's round, then the length, then the upper end's)
+        k = math.sin(a + 0.42)
+        rows.append((ends * (1 - math.cos(a)) * 1.4, k))
+    body = [(ends * 0.85 + (length - 1.7 * ends) * i / (rings - 1), 1.0) for i in range(rings)]
+    upper = [(length - z, k) for z, k in reversed(rows)]
+    out = []
+    for z, k in rows + body + upper:
+        v = z / length
+        e = ends * (1 - k)
+        out.append((z, width(v) - e, max(0.012, depth(v) - e * 0.9), 0.0))
+    out.sort(key=lambda r: r[0])
+    return out
+
+
+def pillow(w, d, h, seam=0.006, cuts=12):
+    """A stuffed cushion lying on something flat, h high over its seam and a quarter of it under: two covers sewn together along a piped edge, pinched towards its corners and by four buttons."""
+    bm = bmesh.new()
+    sheets = []
+    for up in (1, -1):
+        rows = []
+        for j in range(cuts + 1):
+            row = []
+            for i in range(cuts + 1):
+                u, v = math.sin(math.pi * (i / cuts - 0.5)), math.sin(math.pi * (j / cuts - 0.5))            # (closer together towards the seam: round there)
+                edge = max(0.0, 1 - u * u) ** 0.5 * max(0.0, 1 - v * v) ** 0.5
+                dent = sum(math.exp(-((u - a) ** 2 + (v - b) ** 2) / 0.018) for a in (-0.42, 0.42) for b in (-0.42, 0.42))
+                z = h * edge ** 0.75 * ((1 - 0.55 * dent) if up > 0 else -0.25)
+                pull = 0.018 * (1 - abs(u * v) ** 2) * abs(u) ** 6           # (the edges draw in between the corners)
+                pull_v = 0.018 * (1 - abs(u * v) ** 2) * abs(v) ** 6
+                row.append(bm.verts.new((w / 2 * u - math.copysign(pull, u), d / 2 * v - math.copysign(pull_v, v), z)))
+            rows.append(row)
+        sheets.append(rows)
+    for rows, flip in zip(sheets, (False, True)):
+        for j in range(cuts):
+            for i in range(cuts):
+                f = (rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i])
+                bm.faces.new(f[::-1] if flip else f)
+    rim = [v.co.copy() for v in sheets[0][0]] + [r[-1].co.copy() for r in sheets[0][1:]] + [v.co.copy() for v in sheets[0][-1][-2::-1]] + [r[0].co.copy() for r in sheets[0][-2:0:-1]]
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+    return [bm, ring_tube(rim, seam)]
+
+
+def ring_tube(points, r, seg=5):
+    """A closed cord along a ring of points that lies about flat."""
+    bm = bmesh.new()
+    n = len(points)
+    rings = []
+    for i, p in enumerate(points):
+        way = (points[(i + 1) % n] - points[i - 1]).normalized()
+        out = way.cross(Vector((0, 0, 1))).normalized()
+        rings.append([bm.verts.new(p + out * (r * math.cos(math.tau * q / seg)) + Vector((0, 0, r * math.sin(math.tau * q / seg)))) for q in range(seg)])
+    for a, b in zip(rings, rings[1:] + rings[:1]):
+        for q in range(seg):
+            bm.faces.new((a[q], a[(q + 1) % seg], b[(q + 1) % seg], b[q]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return bm
+
+
+def car_seat(k, loc, yaw=0.0, name="Fabric", sides="Leather"):
+    """A front seat out of a scrapped car on a welded tube base: cushion and backrest with raised bolsters of worn vinyl, the cloth panel let in between them
+    sewn in pleats, a tunnel between cushion and back, the headrest on its two chromed posts."""
     x, y, z = loc
     c, sn = math.cos(yaw), math.sin(yaw)
 
     def P(lx, ly, lz):
         return (x + lx * c - ly * sn, y + lx * sn + ly * c, z + lz)
-    k.add(name, s.loft([(0, 0.25, 0.24, 4), (0.08, 0.26, 0.25, 4), (0.13, 0.24, 0.23, 3)], seg=24, loc=P(0, 0, 0.36)))
-    k.add(name, s.place(s.loft([(0, 0.25, 0.08, 4), (0.32, 0.26, 0.09, 4), (0.6, 0.22, 0.075, 3.5)], seg=24), P(0, 0.26, 0.46), (-0.3, 0, yaw)))
-    k.add(name, s.place(s.rbox((0.26, 0.09, 0.17), (0, 0, 0), r=0.04, seg=3), P(0, 0.48, 1.15), (-0.3, 0, yaw)))
-    for lx in (-0.07, 0.07):
-        k.add("Metal", rod(P(lx, 0.44, 1.0), P(lx, 0.46, 1.08), 0.006, 8))
-    k.add("Metal", s.rbox((0.42, 0.42, 0.03), P(0, 0.02, 0.33), r=0.008, rot=(0, 0, yaw)))
+
+    def bump(a, b, t):                                                       # (0 … 1, soft at both ends)
+        t = min(1.0, max(0.0, (t - a) / (b - a)))
+        return t * t * (3 - 2 * t)
+
+    def bolsters(high, low):                                                 # (the sides stand out of the face; over the top they run out)
+        return lambda u, v: high * bump(0.56, 0.80, abs(u)) * (low + (1 - low) * bump(0.0, 0.3, v) * (1 - bump(0.72, 0.98, v)))
+
+    def pleats(count, deep, end):                                            # (the panel between: stuffed tubes across it, the stitching between them; end: its rounded ends' share, so that a ring lies in every seam)
+        return lambda u, v: deep * abs(math.sin(math.pi * count * min(1.0, max(0.0, (v - end) / (1 - 2 * end))))) ** 0.6 * (1 - bump(0.80, 1.0, abs(u)))
+
+    lean = -0.30
+    # the cushion lies on its back: its length is the seat's depth (front edge up), its face the seat
+    cushion = upholstered(_stuffed(0.50, lambda v: 0.252 - 0.012 * v, lambda v: 0.062 + 0.012 * bump(0.55, 1.0, v), ends=0.040), front=bolsters(0.034, 0.5))
+    panel = upholstered(_stuffed(0.43, lambda v: 0.142, lambda v: 0.020, ends=0.012, rings=25), seg=16, n=5, front=pleats(6, 0.007, 0.0102 / 0.43))
+    for part, bm, up, far in ((sides, cushion, 0.415, 0.245), (name, panel, 0.463, 0.215)):
+        for v in bm.verts:                                                   # (laid down: its length from the back to the front, its face up)
+            v.co = Vector((-v.co.x, -v.co.z, -v.co.y))
+        k.add(part, s.place(bm, P(0, far, up), (-0.045, 0, yaw)))
+    back = upholstered(_stuffed(0.62, lambda v: 0.245 - 0.045 * bump(0.45, 1.0, v) - 0.010 * (1 - bump(0.0, 0.2, v)), lambda v: 0.058 - 0.014 * v, ends=0.040, rings=12),
+                       front=bolsters(0.040, 0.45))
+    inset = upholstered(_stuffed(0.50, lambda v: 0.140 - 0.018 * bump(0.45, 1.0, v), lambda v: 0.018, ends=0.012, rings=29), seg=16, n=5, front=pleats(7, 0.007, 0.0102 / 0.50))
+    k.add(sides, s.place(back, P(0, 0.235, 0.455), (lean, 0, yaw)))
+    step = Matrix.Rotation(yaw, 3, "Z") @ (Matrix.Rotation(lean, 3, "X") @ Vector((0, -0.046, 0.055)))
+    k.add(name, s.place(inset, tuple(Vector(P(0, 0.235, 0.455)) + step), (lean, 0, yaw)))
+    head = upholstered(_stuffed(0.165, lambda v: 0.128 - 0.018 * bump(0.5, 1.0, v), lambda v: 0.044 - 0.010 * v, ends=0.040, rings=5), seg=24,
+                       front=lambda u, v: 0.008 * (1 - u * u) * math.sin(math.pi * v))
+    k.add(sides, s.place(head, P(0, 0.465, 1.075), (lean * 0.8, 0, yaw)))
+    for lx in (-0.062, 0.062):
+        k.add("Metal", rod(P(lx, 0.425, 1.03), P(lx, 0.475, 1.11), 0.0065, 8))
+        k.add("Graphite", s.place(s.rcyl(0.013, 0.014, (0, 0, 0), seg=10, r=0.003), P(lx, 0.432, 1.055), (lean, 0, yaw)))
+    k.add("Metal", s.rbox((0.42, 0.42, 0.03), P(0, 0.02, 0.345), r=0.008, rot=(0, 0, yaw)))
     for lx in (-0.19, 0.19):
         for ly in (-0.17, 0.2):
-            k.add("Metal", rod(P(lx, ly, 0.0), P(lx * 0.9, ly * 0.9, 0.33), 0.012, 8))
+            k.add("Metal", rod(P(lx, ly, 0.0), P(lx * 0.9, ly * 0.9, 0.345), 0.012, 8))
         k.add("Metal", rod(P(lx, -0.17, 0.02), P(lx, 0.2, 0.02), 0.011, 8))
 
 

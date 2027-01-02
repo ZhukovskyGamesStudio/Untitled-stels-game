@@ -269,7 +269,7 @@ def bunker_seat_car():
         k.add("Metal", rod((sx * 0.186, -0.17, 0.02), (sx * 0.186, -0.17, 0.28), 0.012, 8))
     nick_tape(k, (0, -0.176, 0.22), l=0.22)
     # a rip in the backrest held with tape
-    k.add("Tape", s.place(sheet((0.12, 0.0018, 0.035), (0, 0, 0)), (0.07, 0.279, 0.827), (-0.3, 0.5, 0)))
+    k.add("Tape", s.place(s.place(sheet((0.12, 0.0018, 0.035), (0, 0, 0)), (0, 0, 0), (0, 0.5, 0)), (0.045, 0.2800, 0.834), (-0.3, 0, 0)))
     k.export("bunker_seat_car")
 
 
@@ -408,33 +408,69 @@ def bunker_seat_sofa():
     k.export("bunker_seat_sofa")
 
 
+def tyre(k, at, turn=0.0, blocks=26, seed=0):
+    """A car's tyre lying on its side: the bulging walls with their rim bead and a raised ring, and a band of tread round them — two rows of blocks and the shoulders' own,
+    parted by three grooves round the tyre and slots across it, worn unevenly."""
+    cx, cy, cz = at
+    rnd = random.Random(seed)
+    half = [(0.190, 0.066), (0.196, 0.083), (0.214, 0.090), (0.221, 0.0935), (0.226, 0.091), (0.252, 0.0945), (0.278, 0.087), (0.295, 0.070)]
+    k.add("Rubber", turned([(r, -z) for r, z in half] + half[::-1], 36, (cx, cy, cz)))
+    # the tread: a ring of points across it for every edge of a block; down in a groove or a slot, up on a block
+    across = [-0.0705, -0.066, -0.0425, -0.0385, -0.0345, -0.0035, 0.0, 0.0035, 0.0345, 0.0385, 0.0425, 0.066, 0.0705]
+    row = [0, 0, 0, None, 1, 1, None, 2, 2, None, 3, 3, 3]                                      # (which row of blocks a point is on; None: in a groove)
+    bm = bmesh.new()
+    low = [[0.0055 + 0.0035 * rnd.random() if rnd.random() < 0.9 else 0.002 for _ in range(blocks)] for _ in range(4)]
+    rings = []
+    for b in range(blocks):
+        for along, up in ((0.0, True), (0.82, True), (0.91, False)):
+            ring = []
+            for z, r in zip(across, row):
+                a = TAU * (b + along + 1.6 * z * (1 if z > 0 else -1)) / blocks + turn     # (the slots lean back from the middle)
+                edge = 0.0045 if abs(z) > 0.068 else 0.0
+                high = low[r][b] if r is not None and up else 0.0
+                radius = 0.3015 + high - edge - 0.55 * max(0.0, abs(z) - 0.035) ** 1.5
+                ring.append(bm.verts.new((radius * math.cos(a), radius * math.sin(a), z)))
+            ring.append(bm.verts.new((0.270 * math.cos(a), 0.270 * math.sin(a), 0.0)))         # (its back, inside the walls)
+            rings.append(ring)
+    for a_, b_ in zip(rings, rings[1:] + rings[:1]):
+        for q in range(len(a_)):
+            w = (q + 1) % len(a_)
+            bm.faces.new((a_[q], b_[q], b_[w], a_[w]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    k.add("Rubber", s.place(bm, (cx, cy, cz)))
+
+
+def turned(profile, seg, at):
+    """A closed profile (radius, height) turned round the vertical."""
+    bm = bmesh.new()
+    rings = [[bm.verts.new((r * math.cos(TAU * i / seg), r * math.sin(TAU * i / seg), z)) for r, z in profile] for i in range(seg)]
+    for a, b in zip(rings, rings[1:] + rings[:1]):
+        for q in range(len(a)):
+            w = (q + 1) % len(a)
+            bm.faces.new((a[q], b[q], b[w], a[w]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return s.place(bm, at)
+
+
 def bunker_seat_tyres():
-    """Two car tyres stacked (Ø 0.62, 0.19 wide each), a plywood disc on top with a cushion pad: seat at 0.43. The name
-    tape is wrapped round the top tyre's tread at the front. From 3–5 m: the black doughnuts with their dark hole,
-    the pale disc."""
+    """Two car tyres stacked, a round of plywood screwed on top with a cushion tied to it by its four corners: seat at 0.43. The name tape is wrapped round the top tyre's
+    tread at the front. From 3–5 m: the black rings with their tread and the dark hole between them, the pale disc, the cushion."""
     k = bp.Kit()
     for i in range(2):
-        z = 0.095 + i * 0.185
-        cx, cy = 0.025 * i, -0.012 * i
-        k.add("Rubber", torus(0.245, 0.068, 0.093, (cx, cy, z), seg=32, minor=10, n=2.4))
-        rt = random.Random(40 + i)
-        for j in range(44):     # a worn road tread: low, uneven blocks, some worn away
-            if rt.random() < 0.3:
-                continue
-            a = TAU * (j + 0.3 * rt.random()) / 44 + i * 0.1
-            zz = z + (0.028 if j % 2 else -0.028) + 0.008 * (rt.random() - 0.5)
-            k.add("Rubber", rb((0.005 + 0.003 * rt.random(), 0.022 + 0.012 * rt.random(), 0.03 + 0.02 * rt.random()),
-                               (cx + 0.3105 * math.cos(a), cy + 0.3105 * math.sin(a), zz), r=0.0, rot=(0, 0, a + 0.15 + 0.15 * rt.random())))
-        k.add("Rubber", torus(0.215, 0.006, 0.006, (cx, cy, z + 0.09), seg=24, minor=5))     # the bead on the sidewall
-    rc = random.Random(3)
-    for j in range(7):          # weather cracks on the top tyre's sidewall (dark slits lying in it)
-        a = TAU * rc.random()
-        rr = 0.24 + 0.05 * rc.random()
-        k.add("Dark", rb((0.004, 0.03 + 0.03 * rc.random(), 0.002), (0.025 + rr * math.cos(a), -0.012 + rr * math.sin(a), 0.372), r=0.0,
-                         rot=(0, 0, a + 0.3 * (rc.random() - 0.5))))
-    k.add("Plywood", s.rcyl(0.3, 0.018, (0.02, -0.01, 0.38), seg=28, r=0.004))
-    k.add("Fabric", s.smooth(rb((0.42, 0.42, 0.05), (0.02, -0.01, 0.398), r=0.02, seg=1), 1))
-    k.add("Tape", band(0.3155, 0.3155, 0.245, 0.29, -0.3, 0.3, center=(0.025, -0.012), seg=8))
+        tyre(k, (0.025 * i, -0.012 * i, 0.0945 + i * 0.186), turn=0.4 * i, seed=40 + i)
+    top = (0.02, -0.01)
+    k.add("Plywood", s.rcyl(0.3, 0.018, (*top, 0.383), seg=40, r=0.003))
+    for q in range(4):
+        a = TAU * (q + 0.5) / 4 + 0.2
+        k.add("Metal", s.rcyl(0.007, 0.004, (top[0] + 0.272 * math.cos(a), top[1] + 0.272 * math.sin(a), 0.393), seg=8, r=0.001))
+    k.add("Fabric", [s.place(b, (*top, 0.402), (0, 0, 0.12)) for b in bp.pillow(0.40, 0.40, 0.042, 0.006)])
+    for sx in (-1, 1):                                                       # (the cushion's ties, knotted through holes in the board)
+        for sy in (-1, 1):
+            a = (top[0] + sx * 0.178 - sy * 0.024, top[1] + sy * 0.178 + sx * 0.024, 0.402)
+            b = (top[0] + sx * 0.200 - sy * 0.027, top[1] + sy * 0.200 + sx * 0.027, 0.392)
+            k.add("Canvas", s.tube([a, ((a[0] + b[0]) / 2 + 0.006, (a[1] + b[1]) / 2, 0.406), b], 0.0035, res=2, segments_per=2, smooth=False))
+            k.add("Canvas", s.rcyl(0.007, 0.007, (*b[:2], 0.394), seg=8, r=0.002))
+    k.add("Tape", band(0.3125, 0.3125, 0.252, 0.297, -0.3, 0.3, center=(0.025, -0.012), seg=10))
     k.export("bunker_seat_tyres")
 
 

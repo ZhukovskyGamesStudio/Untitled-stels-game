@@ -51,6 +51,9 @@ namespace Stealth.Tests
             Assert.AreEqual(0f, HumanLookRules.ShapeWeight(look, "waist-"));
             look = HumanLookRules.Set(look, HumanLookRules.Index("nose_w"), -0.4f);
             Assert.AreEqual(0.4f, HumanLookRules.ShapeWeight(look, "nose_w-"), 0.01f);
+            Assert.AreEqual(1f, HumanLookRules.ShapeWeight(look, "under_torch", "torch"), "drawn in under what is worn");
+            Assert.AreEqual(0f, HumanLookRules.ShapeWeight(look, "under_torch", "headphones"), "and under nothing else");
+            Assert.AreEqual(0f, HumanLookRules.ShapeWeight(look, "under_torch"));
             Assert.AreEqual(1f, HumanLookRules.ShapeWeight(HumanLookRules.Set(default, HumanLookRules.Sex, 1f), "sex"), 0.01f);
             Assert.AreEqual(1f, HumanLookRules.ShapeWeight(HumanLookRules.Set(default, HumanLookRules.SexFace, 1f), "sex_face"), 0.01f);
             Assert.AreEqual(1f + HumanLookRules.HeightRange, HumanLookRules.HeightScale(HumanLookRules.Set(default, HumanLookRules.Height, 1f)), 1e-3f);
@@ -141,13 +144,47 @@ namespace Stealth.Tests
             Assert.IsFalse(HumanFaces.IsWoman(him));
         }
 
+        /// <summary>The skin's tone is the look's: saved with it, darker all along the slider, the first tone in a save made before it.</summary>
+        [Test]
+        public void TheSkinsToneIsTheLooksOwn()
+        {
+            float last = float.MaxValue;
+            for (float v = -1f; v <= 1.001f; v += 0.1f)
+            {
+                var look = HumanLookRules.Set(new HumanLook { Hair = 2 }, HumanLookRules.Skin, v);
+                Assert.AreEqual(look, HumanLookRules.Load(HumanLookRules.Save(look)));
+                var (r, g, b) = HumanLookRules.SkinTone(look);
+                Assert.Less(r + g + b, last, $"darker at {v:0.0}");
+                Assert.That(r > g && g > b, $"a skin's colour at {v:0.0}");
+                last = r + g + b;
+            }
+            string saved = HumanLookRules.Save(HumanLookRules.Set(new HumanLook(), HumanLookRules.Skin, 1f));
+            var old = HumanLookRules.Load(saved.Substring(0, saved.Length - 2));
+            Assert.AreEqual(HumanLookRules.SkinTone(default), HumanLookRules.SkinTone(old), "a save without the slider: the tone the creator showed then");
+            // the dice: every tone comes up, and a deep one never with fair hair or blue eyes
+            int deep = 0, pale = 0;
+            for (int seed = 0; seed < 200; seed++)
+            {
+                var rng = new System.Random(seed);
+                var look = HumanLookRules.Random(() => (float)rng.NextDouble());
+                float v = HumanLookRules.Get(look, HumanLookRules.Skin);
+                if (v < -0.5f) pale++;
+                if (v <= 0.5f) continue;
+                deep++;
+                Assert.That(look.HairTone is 1 or 2 or 7, $"seed {seed}: hair {look.HairTone}");
+                Assert.That(look.EyeTone is 1 or 2, $"seed {seed}: eyes {look.EyeTone}");
+            }
+            Assert.Greater(deep, 25);
+            Assert.Greater(pale, 25);
+        }
+
         [Test]
         public void ASaveOfOneFormForBothGivesTheFaceTheBodys()
         {
             var her = HumanLookRules.Set(new HumanLook { Hair = 2 }, HumanLookRules.Sex, 1f);
             string saved = HumanLookRules.Save(her);
             Assert.AreEqual(0f, HumanLookRules.Get(HumanLookRules.Load(saved), HumanLookRules.SexFace), "a woman's body with a man's face, chosen so");
-            string before = saved.Substring(0, saved.Length - 2);                   // (one parameter fewer: made before the face had a form of its own)
+            string before = saved.Substring(0, saved.Length - 4);                   // (without the face's form and what came after it: made before the face had a form of its own)
             Assert.AreEqual(1f, HumanLookRules.Get(HumanLookRules.Load(before), HumanLookRules.SexFace), 0.01f, "it was one form then");
         }
 
@@ -161,7 +198,7 @@ namespace Stealth.Tests
             int open = json.IndexOf('[', start), close = json.IndexOf(']', start);
             var names = System.Text.RegularExpressions.Regex.Matches(json.Substring(open, close - open + 1), "\"([a-z_]+)\"")
                 .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).ToArray();
-            CollectionAssert.AreEqual(names, HumanLookRules.Params.Skip(2).ToArray());
+            CollectionAssert.AreEqual(names, HumanLookRules.Params.Skip(2).Where(p => p != "skin").ToArray(), "(the skin's tone is the game's own: a colour over the model's skin)");
         }
 
         /// <summary>
@@ -178,6 +215,7 @@ namespace Stealth.Tests
                 Assert.IsTrue(rig.PresetLook.Custom, "a preset");
                 Assert.AreEqual(department == 1 || department == 3 ? 1f : 0f, HumanLookRules.Get(rig.PresetLook, HumanLookRules.Sex), 0.01f, "the tester and the designer are women");
                 Assert.AreEqual(department == 1 || department == 3, HumanFaces.IsWoman(rig.PresetLook), "and their faces");
+                Assert.AreEqual(PlayerLooks.DepartmentSkin[department], HumanLookRules.Get(rig.PresetLook, HumanLookRules.Skin), 0.01f, "its own skin's tone");
                 var skin = System.Array.Find(go.GetComponentsInChildren<SkinnedMeshRenderer>(true), r => r.name == "AccentHead");
                 Assert.IsNotNull(skin);
                 foreach (var shape in new[] { "sex", "sex_face", "jaw_w+", "jaw_w-", "nose_len+", "face_w-" })
@@ -459,6 +497,43 @@ namespace Stealth.Tests
                 wardrobe.Dress(HumanLookRules.Outfit(look, Styles.PlayerOutfits[0].Items), Styles.Wardrobe);
                 for (int s = 0; s < HumanLookRules.WearSlots.Length; s++)
                     Assert.AreEqual(HumanLookRules.WearItems[s][look.Wear[s] - 1], wardrobe.ItemIn(HumanLookRules.WearSlots[s]), HumanLookRules.WearSlots[s]);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        /// <summary>A head torch's straps lie over the whole hairstyle and draw it in: every one has that shape, set while the torch is worn and by nothing else.</summary>
+        [Test]
+        public void TheHeadTorchDrawsEveryHairstyleInUnderItsStraps()
+        {
+            string shape = HumanLookRules.Under + "torch";
+            var go = Object.Instantiate(Styles.PlayerHumans[0]);
+            try
+            {
+                var rig = go.GetComponent<HumanRig>();
+                var wardrobe = go.GetComponent<HumanWardrobe>();
+                WearItem Of(string item) => Styles.Wardrobe.First(p => p != null && p.Item == item);
+                float Drawn(string style)
+                {
+                    wardrobe.WearHair(style, Styles.Wardrobe);
+                    rig.ApplyLook(rig.PresetLook);
+                    // (the rig's own hair stays under it, switched off, while another is worn)
+                    var hair = go.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => WardrobeRules.SlotOfPart(r.name) == "hair");
+                    int i = hair.sharedMesh.GetBlendShapeIndex(shape);
+                    Assert.GreaterOrEqual(i, 0, style);
+                    return hair.GetBlendShapeWeight(i);
+                }
+                foreach (var style in HumanLookRules.HairStyles)
+                {
+                    wardrobe.Wear(Of("torch"));
+                    Assert.AreEqual(100f, Drawn(style), 1e-3f, style);
+                    wardrobe.Wear(Of("headphones"));
+                    Assert.AreEqual(0f, Drawn(style), 1e-3f, style);
+                    wardrobe.TakeOff("head");
+                    Assert.AreEqual(0f, Drawn(style), 1e-3f, style);
+                }
             }
             finally
             {

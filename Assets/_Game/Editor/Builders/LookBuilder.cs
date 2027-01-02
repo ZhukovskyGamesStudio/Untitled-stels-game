@@ -144,7 +144,7 @@ namespace Stealth.EditorTools
             }
             int n = HumanLookRules.EditorSliders.Length, rows = (n + 2) / 3;
             menu.LookSliders = new Slider[n];
-            const float top = -244f; // (under the outfit's rows)
+            const float top = -236f; // (under the outfit's rows; eight sliders a column end at the foot)
             var cols = new[] { Column(page, "Sliders1", new Vector2(-455, top), 205, 2f), Column(page, "Sliders2", new Vector2(-230, top), 205, 2f), Column(page, "Sliders3", new Vector2(-5, top), 205, 2f) };
             for (int i = 0; i < n; i++)
             {
@@ -152,7 +152,6 @@ namespace Stealth.EditorTools
                 var (min, max) = HumanLookRules.Range(HumanLookRules.EditorSliders[i]);
                 ColumnText(col, "Label" + i, L(HumanLookRules.EditorKeys[i]), 14, 18);
                 menu.LookSliders[i] = SliderIn(e, col, "Slider" + i, min, max, false);
-                Spacer(col, 2);
             }
             var foot = Column(page, "Foot", new Vector2(-230, -576), 660);
             var row = Row(foot, "Buttons");

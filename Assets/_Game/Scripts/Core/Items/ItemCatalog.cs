@@ -473,6 +473,21 @@ namespace Stealth.Items
             return new HeldPose(0.12f, 0f, 0f, 0f);
         }
 
+        /// <summary>Whether a thing in the fist points ahead along the hand: a flashlight, a screwdriver, the fuel finder (not the pistol-shaped chess detector: its barrel is not its handle).</summary>
+        public static bool PointsAhead(int shape) => HeldPoseOf(shape) is var pose && !pose.Compact && pose.Pitch < 30f && shape != ChessDetector;
+
+        /// <summary>Whether the thumb lies along the top of a thing that points ahead (the finder's dial is there: it is turned to the eyes).</summary>
+        public static bool ThumbOnTop(int shape) => shape != Finder && PointsAhead(shape);
+
+        /// <summary>Whether a thing held in the fist has a face to read (a display, a dial): the palm turned half up shows it to the eyes.</summary>
+        public static bool HasFace(int shape) => shape is Radio or Finder or ProFinder;
+
+        /// <summary>
+        /// Where the thumb goes on a thing held to point ahead — its switch —, in its model's own space (Unity's import: Blender's
+        /// X mirrored); zero: it has none, the thumb lies along its top wherever that is.
+        /// </summary>
+        public static Vector3 SwitchOf(int shape) => shape == Flashlight ? new Vector3(0.010f, 0.056f, 0f) : Vector3.zero;
+
         /// <summary>The models' sizes from <see cref="Radio"/> on (x length, y up, z width), metres.</summary>
         static readonly Vector3[] GearSizes =
         {
@@ -482,7 +497,7 @@ namespace Stealth.Items
             new(0.300f, 0.102f, 0.226f), // medkit
             new(0.126f, 0.083f, 0.083f), // coffee
             new(0.241f, 0.051f, 0.076f), // finder
-            new(0.317f, 0.231f, 0.257f), // boots
+            new(0.294f, 0.220f, 0.251f), // boots
             new(0.111f, 0.079f, 0.079f), // tomatoes
             new(0.300f, 0.084f, 0.160f), // chess
             new(0.280f, 0.023f, 0.211f), // magazine
@@ -508,7 +523,7 @@ namespace Stealth.Items
             new(0.398f, 0.032f, 0.110f), // prokeyboard
             new(0.317f, 0.034f, 0.223f), // protablet
             new(0.105f, 0.078f, 0.078f), // espresso
-            new(0.317f, 0.295f, 0.261f), // jumpboots
+            new(0.297f, 0.288f, 0.251f), // jumpboots
             new(0.262f, 0.110f, 0.245f), // gasmask
             new(0.876f, 0.094f, 0.180f), // hammer
             new(0.153f, 0.176f, 0.147f), // robosensor

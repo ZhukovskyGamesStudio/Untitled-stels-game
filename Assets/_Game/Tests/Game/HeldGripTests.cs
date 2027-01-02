@@ -237,6 +237,57 @@ namespace Stealth.Tests
             finally { foreach (var o in new[] { go, head.gameObject }) Object.DestroyImmediate(o); }
         }
 
+        /// <summary>
+        /// An arm of each length gets to every place a thing is held at, before its own eyes and a teammate's, looking level, up
+        /// and down: an arm short of it stops nearer to the body, its fingers through the thing (a torch held too far out was).
+        /// Only for a short person looking far up the thing comes a little to the hand.
+        /// </summary>
+        [Test]
+        public void AnArmReachesEveryPlaceAThingIsHeldAt([Values(0.93f, 1f, 1.07f)] float size, [Values(false, true)] bool seen, [Values(-40f, 0f, 35f)] float pitch)
+        {
+            const float dt = 1f / 30f;
+            var grips = UnityEditor.AssetDatabase.LoadAssetAtPath<HeldGrips>("Assets/_Game/Data/HeldGrips.asset");
+            var places = new System.Collections.Generic.Dictionary<Vector3, int>();                 // (the things of one way of holding share their place)
+            for (int shape = 0; shape < grips.ByShape.Length; shape++)
+                if (grips.Of(shape) is { } g) places.TryAdd(new Vector3(Mathf.Round(g.Wrist.x * 200f), Mathf.Round(g.Wrist.y * 200f), Mathf.Round(g.Wrist.z * 200f)), shape);
+            Assert.Greater(places.Count, 1, "what points ahead has a place of its own");
+            var bad = new System.Text.StringBuilder();
+            foreach (int shape in places.Values)
+            {
+                var go = Object.Instantiate(GameConfig.Load().Styles.PlayerHumans[0]);
+                var head = new GameObject("View").transform;
+                try
+                {
+                    go.transform.localScale *= size;
+                    var anchor = new GameObject("Anchor").transform;
+                    anchor.SetParent(head, false);
+                    var rig = go.GetComponent<HumanRig>();
+                    rig.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                    rig.Animator.Rebind();
+                    (rig.Eyes, rig.Grip, rig.Hold) = (seen ? null : head, anchor, grips.Of(shape));
+                    rig.Held = seen ? anchor : null;
+                    rig.Cupped = Stealth.Items.ItemCatalog.HeldPoseOf(shape).Compact;
+                    for (int i = 0; i < 45; i++)
+                    {
+                        head.SetPositionAndRotation(Vector3.up * (rig.EyeHeight > 0f ? rig.EyeHeight : 1.65f * size) + rig.ViewLean, Quaternion.Euler(pitch, 0f, 0f));
+                        anchor.SetLocalPositionAndRotation(HeldGripRules.AnchorFromEyes, HeldGripRules.AnchorTurn);
+                        // (another's thing hangs at a head that does not pitch before his body places it: PlayerHand.UpdateHeldThing)
+                        if (seen) head.rotation = Quaternion.identity;
+                        if (seen) anchor.localRotation = HeldGripRules.AnchorTurn * Quaternion.Euler(pitch * 0.6f, 0f, 0f);
+                        rig.Pose(0f, false, false, pitch, holding: true);
+                        if (i == 0) rig.Settle();
+                        rig.Animator.Update(dt);
+                        rig.AfterAnimation(dt);
+                    }
+                    if (rig.Came > (size < 1f && pitch < 0f ? 0.035f : 0.004f)) bad.AppendLine($"{Stealth.Items.ItemCatalog.Shapes[shape].Id}: the arm is {rig.Came * 1000f:0} mm too short for its place");
+                    float off = (anchor.position + anchor.rotation * rig.Hold.Wrist - rig.Animator.GetBoneTransform(HumanBodyBones.RightHand).position).magnitude;
+                    if (off > 0.002f) bad.AppendLine($"{Stealth.Items.ItemCatalog.Shapes[shape].Id}: the hand is {off * 1000f:0} mm short of its place");
+                }
+                finally { foreach (var o in new[] { go, head.gameObject }) Object.DestroyImmediate(o); }
+            }
+            Assert.IsEmpty(bad.ToString());
+        }
+
         /// <summary>No finger of a baked grip is bent backwards at its middle or last joint: let out of its neighbour too far, it looked broken.</summary>
         [Test]
         public void NoHoldingFingerIsBentBackwards()
@@ -270,6 +321,32 @@ namespace Stealth.Tests
         }
 
         [Test]
+        public void AThingsSwitchIsWhereItsModelHasIt()
+        {
+            var visuals = UnityEditor.AssetDatabase.LoadAssetAtPath<Stealth.Items.ItemVisuals>("Assets/_Game/Data/ItemVisuals.asset");
+            int switches = 0;
+            for (int shape = 0; shape < Stealth.Items.ItemCatalog.Shapes.Length; shape++)
+            {
+                var at = Stealth.Items.ItemCatalog.SwitchOf(shape);
+                if (at == Vector3.zero) continue;
+                switches++;
+                var model = visuals.Model(shape);
+                float near = float.MaxValue, over = 0f;
+                foreach (var part in model.GetComponentsInChildren<MeshFilter>(true))
+                    foreach (var v in part.sharedMesh.vertices)
+                    {
+                        var p = model.transform.InverseTransformPoint(part.transform.TransformPoint(v));
+                        near = Mathf.Min(near, (p - at).magnitude);
+                        if (new Vector2(p.x - at.x, p.z - at.z).magnitude < 0.01f) over = Mathf.Max(over, p.y - at.y);
+                    }
+                string id = Stealth.Items.ItemCatalog.Shapes[shape].Id;
+                Assert.Less(near, 0.009f, $"{id}: nothing of its model is where its switch is said to be");
+                Assert.Less(over, 0.002f, $"{id}: its switch is under its skin");
+            }
+            Assert.Greater(switches, 0, "the flashlight's at least");
+        }
+
+        [Test]
         public void EveryThingHasAModelAndABakedGripOfAnArmAtEase()
         {
             var grips = UnityEditor.AssetDatabase.LoadAssetAtPath<HeldGrips>("Assets/_Game/Data/HeldGrips.asset");
@@ -287,7 +364,8 @@ namespace Stealth.Tests
                 // the hand is by the thing, before the eyes, low on the right — not across the view or behind it
                 Assert.Less((g.Wrist - g.Thing).magnitude, 0.5f, $"{id}: the hand is not at the thing");
                 var wrist = HeldGripRules.AnchorFromEyes + HeldGripRules.AnchorTurn * g.Wrist;
-                Assert.Less((wrist - HeldGripRules.WristFromEyes).magnitude, 0.02f, $"{id}: the wrist is not where a holding hand is");
+                var wish = HoldRules.Of(g.Kind, g.Kind == GripKind.Wrap && Stealth.Items.ItemCatalog.ThumbOnTop(shape));
+                Assert.Less((wrist - wish.Wrist).magnitude, 0.02f, $"{id}: the wrist is not where a hand holding such a thing is");
                 foreach (var q in g.Fingers)
                     Assert.AreEqual(1f, Mathf.Sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w), 1e-3f, $"{id}: a finger's turn is no turn");
                 Assert.AreEqual(1f, Quaternion.Dot(g.ThingTurn, g.ThingTurn), 1e-3f, id);

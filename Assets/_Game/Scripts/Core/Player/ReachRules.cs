@@ -66,6 +66,17 @@ namespace Stealth.Player
             return hi;
         }
 
+        /// <summary>
+        /// How much of <see cref="Stretch"/> a shoulder gives a held thing, by the way to its hand from the shoulder: all of it to
+        /// a hand out before it or over it, none to one going down to the pocket (the shoulder went to the hip with it).
+        /// </summary>
+        public static float Raised(Vector3 toHand, Vector3 up, Vector3 ahead)
+        {
+            var way = toHand.normalized;
+            float over = Mathf.Max(0f, Vector3.Dot(way, up)), before = Mathf.Max(0f, Vector3.Dot(way, ahead));
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.77f, 0.96f, Mathf.Sqrt(over * over + before * before))); // (50° and 74° up from hanging)
+        }
+
         /// <summary>Where the shoulder's point is with the collar bone turned <paramref name="degrees"/> towards <paramref name="target"/>.</summary>
         public static Vector3 Stretched(Vector3 collar, Vector3 shoulder, Vector3 target, float degrees) =>
             collar + Vector3.RotateTowards(shoulder - collar, target - collar, degrees * Mathf.Deg2Rad, 0f);

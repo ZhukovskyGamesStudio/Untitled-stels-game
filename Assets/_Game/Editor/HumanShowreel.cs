@@ -292,6 +292,7 @@ namespace Stealth.EditorTools
                         float turn = 14f * Mathf.Sin(t * 0.7f);
                         s.Go.transform.rotation = Quaternion.Euler(0f, turn, 0f);
                         s.Rig.Eyes.SetPositionAndRotation(s.Go.transform.position + Vector3.up * 1.6f, Quaternion.Euler(s.Pitch, turn, 0f));
+                        if (s.Rig.Grip != null) s.Rig.Grip.SetLocalPositionAndRotation(HeldGripRules.AnchorFromEyes, HeldGripRules.AnchorTurn); // (every frame, as the game does)
                         s.Cam.transform.SetPositionAndRotation(s.Rig.Eyes.position, s.Rig.Eyes.rotation);
                     },
                 };

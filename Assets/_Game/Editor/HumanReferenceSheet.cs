@@ -128,6 +128,7 @@ namespace Stealth.EditorTools
             if (ik != null) ik.enabled = false;
             var dept = (Department)System.Array.IndexOf(humans, prefab);
             PlayerPaint.Paint(go.transform, (int)dept, dept);
+            rig.ApplyLook(rig.PresetLook);
             // (several pictures in one editor frame: without this the skin is posed once a frame, and every picture showed the first pose)
             foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.forceMatrixRecalculationPerRender = r.updateWhenOffscreen = true;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;

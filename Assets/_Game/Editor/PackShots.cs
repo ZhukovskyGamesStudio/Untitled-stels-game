@@ -108,7 +108,7 @@ namespace Stealth.EditorTools
         static void Report(string layout, int level, RaccoonPack pack, List<InventoryEntry> items)
         {
             var body = pack.Levels[level].GetComponentsInChildren<MeshRenderer>(true);
-            var main = System.Array.Find(body, r => r.name == $"Sack_L{level}" || r.name == $"Canvas_L{level}");
+            var main = System.Array.Find(body, r => r.name == $"Pack_L{level}");
             if (main == null) return;
             var mb = main.bounds;
             for (int i = 0; i < items.Count && i < pack.Pieces.Length; i++)
